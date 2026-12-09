@@ -1,0 +1,50 @@
+# Folio Verification Feature Map
+
+This directory is the maintained source of truth for verifying all user-facing behavior of **Folio**. Every coding agent that adds or changes a user-facing feature must add or update the corresponding feature file here and prove it live.
+
+> **Status:** Seeded for `v0.1`. Feature files and `../SKILL.md` (`verify-folio`) will be populated and live-proven as each `v0.1` slice becomes runnable. Never commit an unproven verification recipe.
+
+## Baseline Preconditions
+
+- Launch Folio against a disposable copy of `fixtures/` (never against a user's real portfolio directory).
+- Set `FOLIO_DATA_DIR=/tmp/folio-verify-$RUN_ID` and an isolated port so concurrent runs never collide.
+- Run the verification harness `doctor` check and confirm healthy status, expected URL, data directory, and build version before driving any feature.
+- Never drive an instance that was not started by the current verification run.
+
+## Driving Conventions
+
+- Start every recipe from the baseline state unless its `Preconditions:` say otherwise.
+- Prefer ARIA roles and accessible names over CSS selectors or DOM positions.
+- Treat every command as literal; keep quoted names and flags unchanged.
+- Verify both UI rendering and underlying API/file side effects where applicable.
+- Clean up disposable state after the run, **never** deleting captured proof artifacts.
+
+## Proof & Skip Reporting
+
+- Capture both the user action and the resulting observable state (not just a final screenshot).
+- UI proof includes an accessibility/ARIA snapshot and a screenshot showing Folio's rendered state.
+- API proof includes the exact command, HTTP status, and key response fields.
+- Mutation proof (from `v0.2` / EoD quote saves) includes reloading from disk and confirming persistence + atomic safety.
+- Report an unreachable path honestly with the attempted command and the unmet precondition; never report a skipped entry point as verified via a different path.
+
+## Feature Entry Contract
+
+Every feature file `<feature-id>.md` starts with an H1 title and one concise paragraph describing the user-visible behavior, followed by **exactly four H2 sections** in this order:
+
+1. `## Sub-features` — short IDs with one line per behavior.
+2. `## How to get to it (user POV)` — every user entry point (nav link, shortcut, URL, API endpoint).
+3. `## Driving it with <harness>` — starts with `Preconditions:` and uses labeled bullets pairing each user action with an exact command and observable result.
+4. `## Gotchas` — traps, edge cases, or fixture limitations that can invalidate a run.
+
+Keep implementation details out of the map. Document only user paths, stable handles, required state, commands, and observable proof.
+
+## Features
+
+*(To be populated and live-proven during `v0.1` implementation:)*
+
+- `dashboard-overview` — Portfolio KPIs, performance chart, timeframe pills, and allocation donut.
+- `depot-and-file-filtering` — Global depot/account filter (`ClientFilter`), reporting currency switcher, and multi-file switcher.
+- `holdings-and-instrument-detail` — Sortable/filterable holdings table and single-instrument detail view.
+- `dividends-and-taxonomies` — Monthly/annual dividend breakdown and taxonomy allocation views.
+- `transactions-feed` — Searchable, filterable transaction history across accounts and depots.
+- `eod-quote-update-and-reload` — EoD quote refresh, atomic save, and external file-watcher auto-reload.

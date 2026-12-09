@@ -1,0 +1,72 @@
+# AGENTS.md — Folio Engineering Constitution
+
+Folio is built primarily by coding agents. **Architectural cleanliness is Priority #1.** Slop compounds: every shortcut, duplicated calculation, or leaky abstraction gets copy-pasted by the next agent. Follow these rules strictly.
+
+## 1. Repository Layout
+
+```text
+folio/
+├── backend/       # Java 21 + Javalin 6 + Gradle (Kotlin DSL) wrapping Portfolio Performance Core
+├── frontend/      # React 19 + TypeScript + Vite + Tailwind v4 + shadcn/ui + Apache ECharts (PWA)
+├── docker/        # Multi-stage Dockerfile (amd64 + arm64) and docker-compose.yml
+├── docs/          # Architecture decisions (ADRs), design docs, API docs
+├── fixtures/      # Sanitized sample portfolio files for local dev & automated verification
+└── .agents/skills/
+    ├── verify-folio/            # Live verification skill + maintained Feature Map
+    └── maintain-verification/   # Periodic gardening & drift-audit skill
+```
+
+Language: **All code, comments, commit messages, docs, and skills must be in English.** (The Web UI itself supports EN + DE via `react-i18next`.)
+
+## 2. Hard Architectural Boundaries
+
+### Backend (`backend/`)
+Dependencies flow strictly **downward**. Never invert a layer:
+
+1. `api/` — Javalin HTTP routes, request validation, query parsing, JSON DTO serialization, auth middleware, MCP transport. **Zero business logic or direct `Client` mutation.**
+2. `service/` — Application services (`PortfolioRegistry`, `CalculationService`, `QuoteUpdateService`, `PersistenceService`), per-file `ReadWriteLock`, Caffeine caching keyed by `(fileId, revision, params)`, file-watcher auto-reload, optimistic `mtime`/hash guards.
+3. `core/` — Thin, isolated adapter over `name.abuchen.portfolio` (`ClientFactory`, `ClientSnapshot`, `PerformanceIndex`, `ClientFilter`, `QuoteFeed`, `PDFImportAssistant`). **No Javalin/HTTP types allowed here.**
+
+**Non-negotiable backend invariants:**
+- **Never re-implement Portfolio Performance math.** All valuations, TTWROR, IRR, FX conversions, FIFO/moving-average cost basis, and taxonomy aggregations must come from `name.abuchen.portfolio`.
+- **Never mutate `Client` outside a write lock.** Portfolio Performance's `Client` is not thread-safe. Reads acquire a read lock (or read from an immutable cached DTO); writes acquire the write lock, bump `revision`, and invalidate caches.
+- **Never write directly to the user's file in place.** Always write to a sibling `.tmp` file, `fsync`, verify `mtime`/hash matches what was loaded (preventing silent clobber of external desktop edits), and perform an atomic `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`.
+- **Never embed broker credentials or broker-specific sync logic inside Folio.** Folio is broker-agnostic; broker syncs live externally and talk to Folio's REST/MCP API.
+- **Use Java 21 `record`s for all API DTOs.** Keep payloads explicit, typed, and stable.
+
+### Frontend (`frontend/`)
+Dependencies flow strictly **downward**:
+
+1. `pages/` — Route-level views composing hooks and components.
+2. `components/` — Reusable UI components (`ui/` for shadcn primitives, `charts/` for ECharts wrappers, domain components).
+3. `hooks/` — TanStack Query hooks and shared UI state (selected file, depot filter, timeframe, currency).
+4. `api/` — Typed HTTP client and OpenAPI-aligned TypeScript types.
+
+**Non-negotiable frontend invariants:**
+- **Zero financial calculation in TypeScript.** Display values computed by the backend. Only format numbers/dates via `Intl.NumberFormat` / `Intl.DateTimeFormat` according to the active locale.
+- **Strict TypeScript:** `strict: true`, no `any`, no `@ts-ignore`.
+- **Theme & Accessibility:** Every component must work cleanly in both Dark Mode (Linear-style charcoal) and Light Mode (Notion-style warm light), use `tabular-nums` for financial figures, and expose stable accessible roles/names (`aria-label`, semantic HTML) so verification harnesses never rely on brittle CSS selectors.
+- **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`.
+- **Mobile-first responsiveness:** Every view must be usable on a 375px mobile viewport as well as desktop.
+
+## 3. Anti-Slop Discipline
+
+- **Subtract before adding:** Delete dead code, unused props, and obsolete helpers immediately.
+- **No copy-paste drift:** Extract shared helpers once a pattern repeats across 2+ files.
+- **Test behavior, not implementation:** Backend tests verify real Portfolio Performance calculations against `fixtures/` and HTTP/concurrency contracts. Avoid brittle mock-heavy tests.
+- **Keep comments minimal and high-signal:** Explain *why* (workarounds, concurrency ordering, PP core quirks), never *what* the code already says.
+- **Record non-trivial decisions:** Add a short ADR in `docs/adr/` whenever changing an architectural invariant, API contract, or persistence rule.
+
+## 4. Verification & Feature Map Contract
+
+Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a live, agent-executable verification suite under `.agents/skills/verify-folio/`:
+
+- **Every user-facing feature must be mapped** in `.agents/skills/verify-folio/features/<feature-id>.md` using the exact 4-section contract documented in [features/README.md](.agents/skills/verify-folio/features/README.md):
+  1. `Sub-features`
+  2. `How to get to it (user POV)`
+  3. `Driving it with <harness>`
+  4. `Gotchas`
+- **Prove changes live:** Whenever you add or change a user-facing feature, update its feature map entry and prove the real user path end-to-end (backend + frontend + observable side effects) against a disposable fixture directory.
+- **Never weaken a check to make it pass.** If a feature or fixture lacks a precondition, report the failure honestly and document it under `Gotchas`.
+- **Periodic gardening:** After development sessions, run `.agents/skills/maintain-verification/SKILL.md` to audit source vs. feature map drift and verify every mapped feature live.
+- **Formal verification target:** Once `PersistenceService` (ReadWriteLock + File-Watcher Auto-Reload + Optimistic `mtime`/Hash Guard + Atomic Save) is implemented, create a dedicated formal verification skill (e.g., TLA+ / property-based concurrency check) guarding against lost updates and corrupted saves.

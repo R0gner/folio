@@ -1,0 +1,35 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+.settings/
+.classpath
+.project
+
+# Java / Gradle
+backend/.gradle/
+backend/build/
+backend/pp-libs/
+*.jar
+*.war
+*.class
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# Runtime / Local Data / Verification Artifacts
+data/
+artifacts/
+*.portfolio
+*.xml
+!fixtures/*.xml
+!backend/**/pom.xml
+.env
+.env.*
+!.env.example
