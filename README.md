@@ -2,23 +2,29 @@
 
 **Hosted Portfolio Performance** — a fast, lightweight, self-hosted web app (PWA), REST API, and MCP server built directly on top of the unmodified [Portfolio Performance](https://github.com/portfolio-performance/portfolio) Java core.
 
-> **Status:** Early development (`v0.1` architecture & prototype phase).
+[**Live Interactive Demo**](https://r0gner.github.io/folio/) · [**Component Gallery**](https://r0gner.github.io/folio/dev/components) · [**Architecture & Roadmap**](docs/architecture.md) · [**PP Feature Coverage**](docs/feature-coverage.md)
+
+![Folio — Hosted Portfolio Performance](docs/images/hero-collage.png)
 
 ## Why Folio?
 
-[Portfolio Performance](https://www.portfolio-performance.info/) has one of the best open-source financial domain models in existence (TTWROR, IRR, multi-currency, taxes, fees, splits, cash accounts, taxonomies, and 100+ bank PDF importers), but it is a desktop-first Java/SWT application.
+[Portfolio Performance](https://www.portfolio-performance.info/) has one of the best open-source financial domain models in existence (TTWROR, IRR, multi-currency FX, FIFO/moving-average cost basis, taxes, fees, splits, cash accounts, taxonomies, and 100+ bank PDF importers), but it is a desktop-first Java/SWT application.
 
-Folio keeps **100% native compatibility** with your existing `.portfolio` and `.xml` files and delegates all calculations to the real Portfolio Performance core — while giving you:
+Folio keeps **100% native compatibility** with your existing `.portfolio` and `.xml` files and delegates **all financial math** to the unmodified Portfolio Performance core — while giving you a modern, installable PWA for Desktop & Mobile, a single-container homelab footprint (~120–150 MiB RAM), and an agent-ready REST/MCP architecture.
 
-- **Modern, fast Web UI & PWA** (Desktop & Mobile, Linear/Notion-inspired Dark & Light Mode, EN + DE)
-- **Zero lock-in:** Continue opening the exact same file in the Portfolio Performance desktop app whenever you want (with automatic file-watcher reload and safe atomic writes)
-- **Lightweight Homelab Docker container** (single container, multi-arch `amd64`/`arm64`, Java 21 + Javalin + static React bundle)
-- **Built-in EoD Quote Updater** using Portfolio Performance's own quote & FX feeds
-- **Agent-ready (v0.2):** Clean Write REST API, PDF import endpoint, and MCP server for automated broker syncing (e.g., Scalable Capital, Trading 212, OpenClaw)
+## What's in v0.1
+
+- **Overview & Hero Performance:** Cohesive Hero module combining Total Value, symmetrical 2×2/4-col period KPIs (Total Gain, TTWROR, IRR, Cash), interactive ECharts performance line (`Return %` & `Value` with green/red period-baseline fill, compact currency Y-axis, 200ms hold-to-scrub on mobile, and Portrait 2-row / Landscape 1-row Fullscreen mode), plus smart-default Allocation Donut and Top Holdings.
+- **Holdings (`List | Donut` & Sort):** Clean segmented `List | Donut` view over open positions with live search, Mobile + Desktop sorting (`Market Value`, `Weight`, `Return %`, `Gain`, `Name`), and zero-jump state & scroll restoration.
+- **Security Detail & Buy/Sell Markers:** Canonical `/securities/:uuid` view with persistent sticky `←` Back navigation + security title, position KPIs, period-baseline green/red price history with high-contrast `▲ Buy` / `▼ Sell` trade markers and scrub-snapped trade tooltips, and unified `TransactionBadge` history.
+- **Dividends & Earnings:** Gross dividends, taxes paid, net earnings, Monthly/Annual stacked bar chart with inline legend, timeframe filtering, and per-security breakdown.
+- **Taxonomies & Allocation:** Shared smart-default taxonomy selector (`Wertpapierart` / `Asset` / `Anlagekategorien` or highest classified), multi-level **Drill-Down Donut** (categories → sub-categories → individual holdings), **Over Time** stacked area chart, and non-roaming **Treemap**.
+- **Infinite-Scroll Transactions:** Smooth `useInfiniteQuery` feed with 600px background prefetch (zero scroll jump), search, type filter, depot filter, and consistent semantic `TransactionBadge` styling.
+- **Homelab-Ready & Native-Safe:** Multi-file auto-discovery (header file switcher when >1 file exists), debounced `WatchService` auto-reload, per-file `ReentrantReadWriteLock`, atomic `.tmp` → `fsync` → rename saves with `mtime`/SHA-256 conflict guard, scheduled/manual EoD quote & FX updates, `AUTH_MODE=none|password` + Bearer tokens, Linear Dark & Notion Light themes, EN + DE localization, and auto-updating PWA (`skipWaiting` + `clientsClaim`).
 
 ## Quickstart (Docker)
 
-Run Folio against the included sample portfolio (`fixtures/sample.xml`) or your own `.portfolio` / `.xml` directory:
+Run Folio against the included Kommer sample portfolio (`fixtures/sample.xml`) or your own `.portfolio` / `.xml` directory:
 
 ```bash
 # 1. Copy the example configuration
@@ -50,13 +56,15 @@ See [.env.example](.env.example) for the full list:
 | `FOLIO_BACKUP_ENABLED` | `true` | Keep daily backup snapshots before saving files |
 | `FOLIO_BACKUP_RETENTION_DAYS` | `7` | Days to retain daily backups |
 
-## Architecture & Roadmap
+## Documentation & Roadmap
 
-See [docs/architecture.md](docs/architecture.md) for the full system design, tech stack, and milestone roadmap (`v0.1` → `v0.3`).
+- [docs/architecture.md](docs/architecture.md) — System architecture, tech stack, and `v0.1` → `v0.4` roadmap (Automated Agent Transaction Sync, PDF Import API, MCP Server, Trades & All-Securities views)
+- [docs/api-contract.md](docs/api-contract.md) — Full v0.1 REST API schemas and conventions
+- [docs/feature-coverage.md](docs/feature-coverage.md) — Portfolio Performance 0.91.0 vs. Folio v0.1 coverage matrix
 
 ## For Coding Agents & Contributors
 
-Read [AGENTS.md](AGENTS.md) before making any changes. Folio enforces strict architectural boundaries, zero-slop conventions, and a maintained user-facing [Feature Map](.agents/skills/verify-folio/features/README.md).
+Read [AGENTS.md](AGENTS.md) before making any changes. Folio enforces strict architectural boundaries, zero-slop conventions, an automated `control-folio.mjs audit-ui` verification harness (WCAG AA contrast, tap targets, overflow, canvas health), and a maintained user-facing [Feature Map](.agents/skills/verify-folio/features/README.md).
 
 ## License
 

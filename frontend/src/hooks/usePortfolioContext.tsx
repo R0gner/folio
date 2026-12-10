@@ -133,7 +133,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   });
   const [filter, setFilter] = useState<string>('all');
   const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
-  const [timeframe, setTimeframe] = useState<TimeframeKey>('1Y');
+  const [timeframe, setTimeframe] = useState<TimeframeKey>(
+    import.meta.env.VITE_DEMO_MODE === 'true' ? 'MAX' : '1Y',
+  );
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [taxonomyByFile, setTaxonomyByFile] = useState<Record<string, string>>({});
   const [detailTitle, setDetailTitle] = useState<string | null>(null);

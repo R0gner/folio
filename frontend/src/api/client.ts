@@ -13,8 +13,11 @@ import type {
   QuoteRefreshResponse,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
+  TimeframeKey,
   TransactionsResponse,
 } from './types';
+
+export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -75,6 +78,66 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+// --- Static Demo Mode support (serves pre-exported PP Core JSON from public/demo-api) ---
+
+const demoCache = new Map<string, Promise<unknown>>();
+
+function fetchDemoJson<T>(relativePath: string): Promise<T> {
+  const base = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`;
+  const url = `${base}demo-api/${relativePath}`;
+  const existing = demoCache.get(url);
+  if (existing) return existing as Promise<T>;
+
+  const promise = fetch(url, { headers: { Accept: 'application/json' } }).then(async (res) => {
+    if (!res.ok) {
+      throw new ApiError(res.status, `Demo asset not found: ${relativePath}`);
+    }
+    return (await res.json()) as T;
+  });
+  demoCache.set(url, promise);
+  return promise;
+}
+
+function formatLocalIso(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function resolveDemoTimeframe(from?: string): TimeframeKey {
+  if (!from) return 'MAX';
+  const today = new Date();
+  const candidates: TimeframeKey[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y'];
+  for (const tf of candidates) {
+    const start = new Date(today);
+    switch (tf) {
+      case '1M':
+        start.setMonth(start.getMonth() - 1);
+        break;
+      case '3M':
+        start.setMonth(start.getMonth() - 3);
+        break;
+      case 'YTD':
+        start.setMonth(0, 1);
+        break;
+      case '1Y':
+        start.setFullYear(start.getFullYear() - 1);
+        break;
+      case '3Y':
+        start.setFullYear(start.getFullYear() - 3);
+        break;
+      case '5Y':
+        start.setFullYear(start.getFullYear() - 5);
+        break;
+    }
+    if (formatLocalIso(start) === from) return tf;
+  }
+  return 'MAX';
+}
+
 export interface CommonQueryParams {
   filter?: string;
   from?: string;
@@ -83,111 +146,158 @@ export interface CommonQueryParams {
 }
 
 export const api = {
-  getHealth: () => request<HealthResponse>('/health'),
+  getHealth: () =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<HealthResponse>('health.json')
+      : request<HealthResponse>('/health'),
 
-  getAuthStatus: () => request<AuthStatusResponse>('/auth/status'),
+  getAuthStatus: () =>
+    IS_DEMO_MODE
+      ? Promise.resolve<AuthStatusResponse>({ authMode: 'none', authenticated: true })
+      : request<AuthStatusResponse>('/auth/status'),
 
   login: (password: string) =>
-    request<AuthActionResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    }),
+    IS_DEMO_MODE
+      ? Promise.resolve<AuthActionResponse>({ authenticated: true })
+      : request<AuthActionResponse>('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        }),
 
   logout: () =>
-    request<AuthActionResponse>('/auth/logout', {
-      method: 'POST',
-    }),
+    IS_DEMO_MODE
+      ? Promise.resolve<AuthActionResponse>({ authenticated: true })
+      : request<AuthActionResponse>('/auth/logout', {
+          method: 'POST',
+        }),
 
-  getFiles: () => request<FilesResponse>('/files'),
+  getFiles: () =>
+    IS_DEMO_MODE ? fetchDemoJson<FilesResponse>('files.json') : request<FilesResponse>('/files'),
 
   getAccounts: (fileId: string, params?: { asOf?: string; currency?: string }) =>
-    request<AccountsResponse>(
-      `/files/${encodeURIComponent(fileId)}/accounts${buildQuery({
-        asOf: params?.asOf,
-        currency: params?.currency,
-      })}`,
-    ),
+    IS_DEMO_MODE
+      ? fetchDemoJson<AccountsResponse>(`files/${encodeURIComponent(fileId)}/accounts.json`)
+      : request<AccountsResponse>(
+          `/files/${encodeURIComponent(fileId)}/accounts${buildQuery({
+            asOf: params?.asOf,
+            currency: params?.currency,
+          })}`,
+        ),
 
   getOverview: (fileId: string, params?: CommonQueryParams) =>
-    request<OverviewResponse>(
-      `/files/${encodeURIComponent(fileId)}/overview${buildQuery({
-        filter: params?.filter,
-        from: params?.from,
-        to: params?.to,
-        currency: params?.currency,
-      })}`,
-    ),
+    IS_DEMO_MODE
+      ? fetchDemoJson<OverviewResponse>(
+          `files/${encodeURIComponent(fileId)}/overview/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<OverviewResponse>(
+          `/files/${encodeURIComponent(fileId)}/overview${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
 
   getHoldings: (
     fileId: string,
     params?: { filter?: string; to?: string; currency?: string; includeZero?: boolean },
   ) =>
-    request<HoldingsResponse>(
-      `/files/${encodeURIComponent(fileId)}/holdings${buildQuery({
-        filter: params?.filter,
-        to: params?.to,
-        currency: params?.currency,
-        includeZero: params?.includeZero ? 'true' : undefined,
-      })}`,
-    ),
+    IS_DEMO_MODE
+      ? fetchDemoJson<HoldingsResponse>(`files/${encodeURIComponent(fileId)}/holdings.json`)
+      : request<HoldingsResponse>(
+          `/files/${encodeURIComponent(fileId)}/holdings${buildQuery({
+            filter: params?.filter,
+            to: params?.to,
+            currency: params?.currency,
+            includeZero: params?.includeZero ? 'true' : undefined,
+          })}`,
+        ),
 
   getPerformance: (fileId: string, params?: CommonQueryParams) =>
-    request<PerformanceResponse>(
-      `/files/${encodeURIComponent(fileId)}/performance${buildQuery({
-        filter: params?.filter,
-        from: params?.from,
-        to: params?.to,
-        currency: params?.currency,
-      })}`,
-    ),
+    IS_DEMO_MODE
+      ? fetchDemoJson<PerformanceResponse>(
+          `files/${encodeURIComponent(fileId)}/performance/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<PerformanceResponse>(
+          `/files/${encodeURIComponent(fileId)}/performance${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
 
-  getInstrumentDetail: (fileId: string, uuid: string, params?: CommonQueryParams) =>
-    request<InstrumentDetailResponse>(
+  getInstrumentDetail: async (fileId: string, uuid: string, params?: CommonQueryParams) => {
+    if (IS_DEMO_MODE) {
+      const full = await fetchDemoJson<InstrumentDetailResponse>(
+        `files/${encodeURIComponent(fileId)}/instruments/${encodeURIComponent(uuid)}.json`,
+      );
+      if (!params?.from && !params?.to) return full;
+      const filteredPrices = full.prices.filter(
+        (p) => (!params.from || p.date >= params.from) && (!params.to || p.date <= params.to),
+      );
+      return {
+        ...full,
+        prices: filteredPrices.length > 0 ? filteredPrices : full.prices,
+      };
+    }
+    return request<InstrumentDetailResponse>(
       `/files/${encodeURIComponent(fileId)}/instruments/${encodeURIComponent(uuid)}${buildQuery({
         filter: params?.filter,
         from: params?.from,
         to: params?.to,
         currency: params?.currency,
       })}`,
-    ),
+    );
+  },
 
   getDividends: (fileId: string, params?: CommonQueryParams) =>
-    request<DividendsResponse>(
-      `/files/${encodeURIComponent(fileId)}/dividends${buildQuery({
-        filter: params?.filter,
-        from: params?.from,
-        to: params?.to,
-        currency: params?.currency,
-      })}`,
-    ),
+    IS_DEMO_MODE
+      ? fetchDemoJson<DividendsResponse>(
+          `files/${encodeURIComponent(fileId)}/dividends/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<DividendsResponse>(
+          `/files/${encodeURIComponent(fileId)}/dividends${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
 
   getTaxonomies: (
     fileId: string,
     params?: { filter?: string; to?: string; currency?: string },
   ) =>
-    request<TaxonomiesResponse>(
-      `/files/${encodeURIComponent(fileId)}/taxonomies${buildQuery({
-        filter: params?.filter,
-        to: params?.to,
-        currency: params?.currency,
-      })}`,
-    ),
+    IS_DEMO_MODE
+      ? fetchDemoJson<TaxonomiesResponse>(`files/${encodeURIComponent(fileId)}/taxonomies.json`)
+      : request<TaxonomiesResponse>(
+          `/files/${encodeURIComponent(fileId)}/taxonomies${buildQuery({
+            filter: params?.filter,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
 
   getTaxonomyHistory: (
     fileId: string,
     taxonomyId: string,
     params?: CommonQueryParams,
   ) =>
-    request<TaxonomyHistoryResponse>(
-      `/files/${encodeURIComponent(fileId)}/taxonomies/${encodeURIComponent(taxonomyId)}/history${buildQuery({
-        filter: params?.filter,
-        from: params?.from,
-        to: params?.to,
-        currency: params?.currency,
-      })}`,
-    ),
+    IS_DEMO_MODE
+      ? fetchDemoJson<TaxonomyHistoryResponse>(
+          `files/${encodeURIComponent(fileId)}/taxonomy-history/${encodeURIComponent(taxonomyId)}/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<TaxonomyHistoryResponse>(
+          `/files/${encodeURIComponent(fileId)}/taxonomies/${encodeURIComponent(taxonomyId)}/history${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
 
-  getTransactions: (
+  getTransactions: async (
     fileId: string,
     params?: CommonQueryParams & {
       type?: string;
@@ -196,8 +306,46 @@ export const api = {
       limit?: number;
       offset?: number;
     },
-  ) =>
-    request<TransactionsResponse>(
+  ) => {
+    if (IS_DEMO_MODE) {
+      const full = await fetchDemoJson<TransactionsResponse>(
+        `files/${encodeURIComponent(fileId)}/transactions.json`,
+      );
+      let list = full.transactions;
+      if (params?.type) {
+        const allowed = new Set(params.type.split(',').map((s) => s.trim()));
+        list = list.filter((tx) => allowed.has(tx.type));
+      }
+      if (params?.securityUuid) {
+        list = list.filter((tx) => tx.securityUuid === params.securityUuid);
+      }
+      if (params?.filter && params.filter !== 'all') {
+        list = list.filter(
+          (tx) => tx.portfolioUuid === params.filter || tx.accountUuid === params.filter,
+        );
+      }
+      if (params?.search) {
+        const q = params.search.toLowerCase();
+        list = list.filter(
+          (tx) =>
+            (tx.securityName?.toLowerCase().includes(q) ?? false) ||
+            (tx.securityIsin?.toLowerCase().includes(q) ?? false) ||
+            (tx.accountName?.toLowerCase().includes(q) ?? false) ||
+            (tx.portfolioName?.toLowerCase().includes(q) ?? false) ||
+            (tx.note?.toLowerCase().includes(q) ?? false),
+        );
+      }
+      const offset = params?.offset ?? 0;
+      const limit = params?.limit ?? 50;
+      return {
+        ...full,
+        totalCount: list.length,
+        limit,
+        offset,
+        transactions: list.slice(offset, offset + limit),
+      };
+    }
+    return request<TransactionsResponse>(
       `/files/${encodeURIComponent(fileId)}/transactions${buildQuery({
         filter: params?.filter,
         from: params?.from,
@@ -209,10 +357,22 @@ export const api = {
         limit: params?.limit,
         offset: params?.offset,
       })}`,
-    ),
+    );
+  },
 
   refreshQuotes: (fileId: string) =>
-    request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh`, {
-      method: 'POST',
-    }),
+    IS_DEMO_MODE
+      ? Promise.resolve<QuoteRefreshResponse>({
+          fileId,
+          revision: 1,
+          updatedSecurities: 0,
+          failedSecurities: 0,
+          skippedSecurities: 0,
+          saved: false,
+          durationMs: 0,
+          errors: [],
+        })
+      : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh`, {
+          method: 'POST',
+        }),
 };

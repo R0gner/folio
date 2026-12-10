@@ -15,7 +15,9 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/EChart';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -181,10 +183,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             <h1 className="text-sm font-semibold tracking-tight text-fg truncate">
               {mobileTitle}
             </h1>
+            {IS_DEMO_MODE && !isSecurityDetail && (
+              <Badge variant="accent" className="text-[10px] px-1.5 py-0 shrink-0">
+                Demo
+              </Badge>
+            )}
           </div>
 
           {/* Desktop Global Controls */}
-          <div className="hidden md:flex flex-1 justify-end min-w-0">
+          <div className="hidden md:flex flex-1 items-center justify-end gap-3 min-w-0">
+            {IS_DEMO_MODE && (
+              <Badge variant="accent" className="shrink-0">
+                {t('controls.demoBadge')}
+              </Badge>
+            )}
             <GlobalControls layout="desktop" />
           </div>
 

@@ -1,8 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { PriceHistoryChart } from '@/components/charts/PriceHistoryChart';
+import {
+  BUY_MARKER_COLOR,
+  PriceHistoryChart,
+  SELL_MARKER_COLOR,
+} from '@/components/charts/PriceHistoryChart';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
@@ -27,6 +31,24 @@ export function InstrumentDetailPage() {
   const sec = data?.security;
   const pos = data?.position;
   const isInitialLoading = !data && detailQuery.isPending;
+
+  const { hasVisibleBuys, hasVisibleSells } = useMemo(() => {
+    const prices = data?.prices ?? [];
+    const txs = data?.transactions ?? [];
+    if (prices.length === 0 || txs.length === 0) {
+      return { hasVisibleBuys: false, hasVisibleSells: false };
+    }
+    const minDate = prices[0].date;
+    const maxDate = prices[prices.length - 1].date;
+    let buys = false;
+    let sells = false;
+    for (const tx of txs) {
+      if (tx.date < minDate || tx.date > maxDate) continue;
+      if (tx.type === 'BUY' || tx.type === 'DELIVERY_INBOUND') buys = true;
+      if (tx.type === 'SELL' || tx.type === 'DELIVERY_OUTBOUND') sells = true;
+    }
+    return { hasVisibleBuys: buys, hasVisibleSells: sells };
+  }, [data]);
 
   // Scroll to top when opening a security detail page
   useEffect(() => {
@@ -167,10 +189,30 @@ export function InstrumentDetailPage() {
         />
       </section>
 
-      {/* Price History Chart with Inline Timeframe Pills right below */}
+      {/* Price History Chart with Buy/Sell Markers & Inline Timeframe Pills */}
       <Card bleed className="border-t-0 md:border-t">
         <CardHeader>
           <CardTitle>{t('instrument.priceHistory')}</CardTitle>
+          {(hasVisibleBuys || hasVisibleSells) && (
+            <div className="flex items-center gap-3 text-xs text-fg-muted">
+              {hasVisibleBuys && (
+                <span className="inline-flex items-center gap-1">
+                  <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">
+                    ▲
+                  </span>
+                  {t('instrument.buyMarker')}
+                </span>
+              )}
+              {hasVisibleSells && (
+                <span className="inline-flex items-center gap-1">
+                  <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">
+                    ▼
+                  </span>
+                  {t('instrument.sellMarker')}
+                </span>
+              )}
+            </div>
+          )}
         </CardHeader>
         <CardContent
           className={`px-1 pb-2 md:px-4 md:pb-4 transition-opacity duration-150 ${
@@ -184,6 +226,7 @@ export function InstrumentDetailPage() {
           ) : data && data.prices.length > 0 ? (
             <PriceHistoryChart
               prices={data.prices}
+              transactions={data.transactions}
               currency={data.security.currency}
               securityName={data.security.name}
               className="h-[240px] sm:h-[290px]"

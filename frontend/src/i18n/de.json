@@ -22,6 +22,8 @@
     "refreshQuotes": "Kurse aktualisieren",
     "refreshingQuotes": "Kurse werden aktualisiert…",
     "quotesRefreshed": "Kurse aktualisiert",
+    "demoBadge": "Demo (Kommer-Beispiel)",
+    "demoRefreshDisabled": "Demo-Modus nutzt statische Beispieldaten",
     "filters": "Filter",
     "settings": "Einstellungen",
     "back": "Zurück",
@@ -85,6 +87,8 @@
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
     "priceHistory": "Kursverlauf",
+    "buyMarker": "Kauf",
+    "sellMarker": "Verkauf",
     "positionSummary": "Positionsübersicht",
     "shares": "Stück",
     "marketValue": "Marktwert",

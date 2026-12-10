@@ -22,6 +22,8 @@
     "refreshQuotes": "Refresh EoD quotes",
     "refreshingQuotes": "Refreshing quotes…",
     "quotesRefreshed": "Quotes updated",
+    "demoBadge": "Demo (Kommer Sample)",
+    "demoRefreshDisabled": "Demo mode uses static sample data",
     "filters": "Filters",
     "settings": "Settings",
     "back": "Back",
@@ -85,6 +87,8 @@
   "instrument": {
     "backToHoldings": "Back to Holdings",
     "priceHistory": "Price History",
+    "buyMarker": "Buy",
+    "sellMarker": "Sell",
     "positionSummary": "Position Summary",
     "shares": "Shares",
     "marketValue": "Market Value",

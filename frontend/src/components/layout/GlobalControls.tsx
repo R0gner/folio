@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Check, LogOut, Moon, RefreshCw, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { IS_DEMO_MODE } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import {
   Select,
@@ -219,10 +220,12 @@ export function SettingsControls({ layout }: ControlLayoutProps) {
       <Button
         variant="secondary"
         size={isMobile ? 'lg' : 'sm'}
-        onClick={() => refreshMutation.mutate()}
-        disabled={refreshMutation.isPending || !selectedFileId}
-        aria-label={t('controls.refreshQuotes')}
-        title={t('controls.refreshQuotes')}
+        onClick={() => {
+          if (!IS_DEMO_MODE) refreshMutation.mutate();
+        }}
+        disabled={IS_DEMO_MODE || refreshMutation.isPending || !selectedFileId}
+        aria-label={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
+        title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
         className={cn(isMobile && 'w-full h-11')}
       >
         {refreshMutation.isSuccess && !refreshMutation.isPending ? (

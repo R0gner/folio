@@ -22,6 +22,7 @@ backend/pp-libs/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/public/demo-api/
 *.local
 
 # Runtime / Local Data / Verification Artifacts

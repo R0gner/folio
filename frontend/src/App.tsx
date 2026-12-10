@@ -91,7 +91,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <PortfolioProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
             <FolioRoutes />
           </BrowserRouter>
         </PortfolioProvider>
