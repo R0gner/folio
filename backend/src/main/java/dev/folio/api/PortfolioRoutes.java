@@ -101,6 +101,12 @@ public class PortfolioRoutes {
             ctx.json(calculations.getPerformance(id, filter, from, to, currency));
         });
 
+        app.get("/api/v1/files/{id}/instruments", ctx -> {
+            String id = ctx.pathParam("id");
+            boolean includeRetired = !"false".equalsIgnoreCase(ctx.queryParam("includeRetired"));
+            ctx.json(calculations.getInstruments(id, includeRetired));
+        });
+
         app.get("/api/v1/files/{id}/instruments/{uuid}", ctx -> {
             String id = ctx.pathParam("id");
             String uuid = ctx.pathParam("uuid");

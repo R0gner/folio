@@ -322,6 +322,23 @@ export function useAccountingRulesQuery() {
   });
 }
 
+export function useSaveAccountingRulesMutation() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { content: string; scope?: 'file' | 'global' }) => {
+      if (!selectedFileId) throw new Error('No file selected');
+      return api.saveAccountingRules(selectedFileId, params.content, params.scope ?? 'file');
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['accounting-rules', selectedFileId] }),
+        queryClient.invalidateQueries({ queryKey: ['audit', selectedFileId] }),
+      ]);
+    },
+  });
+}
+
 export function useImportMutation() {
   const { selectedFileId } = usePortfolio();
   const queryClient = useQueryClient();

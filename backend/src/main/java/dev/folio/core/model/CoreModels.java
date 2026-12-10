@@ -198,6 +198,34 @@ public final class CoreModels {
         LocalDate latestPriceDate
     ) {}
 
+    public record InstrumentsListReport(
+        String fileId,
+        List<InstrumentMetadata> instruments
+    ) {}
+
+    public record InstrumentMetadata(
+        String uuid,
+        String name,
+        String isin,
+        String wkn,
+        String ticker,
+        String currency,
+        String feed,
+        String feedUrl,
+        String latestFeed,
+        String latestFeedUrl,
+        boolean retired,
+        String note,
+        int priceCount,
+        LocalDate latestPriceDate,
+        List<InstrumentTaxonomyRef> taxonomies
+    ) {}
+
+    public record InstrumentTaxonomyRef(
+        String taxonomyName,
+        String categoryPath
+    ) {}
+
     public record InstrumentPosition(
         double shares,
         double marketValue,

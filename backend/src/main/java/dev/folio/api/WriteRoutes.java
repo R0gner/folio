@@ -93,6 +93,13 @@ public class WriteRoutes {
             ctx.json(writeService.getAccountingRules(id));
         });
 
+        app.put("/api/v1/files/{id}/accounting-rules", ctx -> {
+            String id = ctx.pathParam("id");
+            var req = parseBody(ctx, dev.folio.service.AccountingRulesService.SaveAccountingRulesRequest.class);
+            String source = ctx.queryParam("source");
+            ctx.json(writeService.saveAccountingRules(id, req.content(), req.scope(), source));
+        });
+
         if (importService != null) {
             app.post("/api/v1/files/{id}/import/pdf", ctx -> {
                 String id = ctx.pathParam("id");

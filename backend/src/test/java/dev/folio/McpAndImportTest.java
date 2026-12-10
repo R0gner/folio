@@ -115,9 +115,9 @@ class McpAndImportTest {
                 HttpResponse.BodyHandlers.ofString());
             assertEquals(202, notif.statusCode());
 
-            // 3. tools/list -> 17 tools
+            // 3. tools/list -> 19 tools
             JsonNode tools = mcpCall(http, base, 2, "tools/list", "{}");
-            assertEquals(17, tools.path("result").path("tools").size());
+            assertEquals(19, tools.path("result").path("tools").size());
 
             // 4. tools/call read tools
             JsonNode filesRes = callTool(http, base, 3, "folio_list_files", "{}");
@@ -171,14 +171,33 @@ class McpAndImportTest {
                 "{\"uri\":\"folio://files/sample/accounting-rules\"}");
             assertTrue(resRead.path("result").path("contents").get(0).path("text").asText().contains("BuySellEntry"));
 
-            // 7. prompts/list & prompts/get
+            // 7. prompts/list & prompts/get (folio-broker-sync + folio-discover-accounting-rules)
             JsonNode prompts = mcpCall(http, base, 11, "prompts/list", "{}");
-            assertEquals("folio-broker-sync", prompts.path("result").path("prompts").get(0).path("name").asText());
+            assertEquals(2, prompts.path("result").path("prompts").size());
             JsonNode prompt = mcpCall(http, base, 12, "prompts/get",
                 "{\"name\":\"folio-broker-sync\",\"arguments\":{\"fileId\":\"sample\",\"broker\":\"Scalable\"}}");
             String promptText = prompt.path("result").path("messages").get(0).path("content").path("text").asText();
             assertTrue(promptText.contains("Scalable"));
             assertTrue(promptText.contains("folio_reconcile_portfolio"));
+            assertTrue(promptText.contains("folio-discover-accounting-rules"),
+                "When starter template is active, folio-broker-sync should suggest discovery prompt");
+
+            JsonNode discoverPrompt = mcpCall(http, base, 13, "prompts/get",
+                "{\"name\":\"folio-discover-accounting-rules\",\"arguments\":{\"fileId\":\"sample\"}}");
+            String discoverText = discoverPrompt.path("result").path("messages").get(0).path("content").path("text").asText();
+            assertTrue(discoverText.contains("folio_list_instruments"));
+            assertTrue(discoverText.contains("folio_save_accounting_rules"));
+
+            // 8. MCP folio_list_instruments & folio_save_accounting_rules
+            JsonNode mcpInsts = callTool(http, base, 14, "folio_list_instruments", "{\"fileId\":\"sample\"}");
+            assertTrue(mcpInsts.get("instruments").size() > 0);
+            assertTrue(mcpInsts.get("instruments").get(0).has("feed"));
+            assertTrue(mcpInsts.get("instruments").get(0).has("taxonomies"));
+
+            JsonNode savedRules = callTool(http, base, 15, "folio_save_accounting_rules",
+                "{\"fileId\":\"sample\",\"content\":\"# Custom MCP Rules\\n1. Always BUY/SELL\",\"scope\":\"file\"}");
+            assertTrue(savedRules.get("custom").asBoolean());
+            assertEquals("file", savedRules.get("source").asText());
         }
     }
 
@@ -258,6 +277,94 @@ class McpAndImportTest {
             assertEquals(200, pdfRes.statusCode(), pdfRes.body());
             JsonNode pdfJson = JSON.readTree(pdfRes.body());
             assertEquals(1, pdfJson.get("files").size());
+        }
+    }
+
+    @Test
+    void v022InstrumentsMetadataEditableAccountingRulesAndPwaCacheControl() throws Exception {
+        // Create a minimal static dir to verify Cache-Control headers on SPA/SW/manifest/assets
+        Path staticDir = tempDir.resolve("static-dist");
+        Files.createDirectories(staticDir.resolve("assets"));
+        Files.writeString(staticDir.resolve("index.html"), "<!doctype html><html><body>Folio</body></html>");
+        Files.writeString(staticDir.resolve("sw.js"), "// sw");
+        Files.writeString(staticDir.resolve("manifest.webmanifest"), "{}");
+        Files.writeString(staticDir.resolve("assets/app-abc123.js"), "console.log('ok');");
+
+        Path source = Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
+        Files.copy(source, tempDir.resolve("sample.xml"));
+
+        FolioConfig config = new FolioConfig(
+            0, tempDir, staticDir, "none", null, Set.of(), Map.of(), false, 7, false, 22, false, 20, Set.of());
+        PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
+        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(readAdapter);
+        PersistenceService persistence = new PersistenceService(readAdapter, false, 7, 20);
+        try (PortfolioRegistry registry = new PortfolioRegistry(tempDir, readAdapter, Map.of());
+             QuoteUpdateService quotes = new QuoteUpdateService(registry, readAdapter, persistence, false, 22, false)) {
+            registry.start();
+            CalculationService calc = new CalculationService(registry, readAdapter);
+            AuditLogService audit = new AuditLogService(tempDir);
+            AccountingRulesService rules = new AccountingRulesService(tempDir);
+            WriteService ws = new WriteService(config, registry, readAdapter, writeAdapter, persistence, calc, audit, rules);
+            try (FolioServer server = new FolioServer(config, registry, calc, quotes, ws, null, rules)) {
+                int port = server.start(0);
+                String base = "http://127.0.0.1:" + port;
+                HttpClient http = HttpClient.newHttpClient();
+
+                // 1. PWA Cache-Control headers
+                for (String p : new String[] { "/", "/index.html", "/sw.js", "/manifest.webmanifest", "/holdings" }) {
+                    HttpResponse<String> r = http.send(
+                        HttpRequest.newBuilder(URI.create(base + p)).GET().build(),
+                        HttpResponse.BodyHandlers.ofString());
+                    assertEquals(200, r.statusCode(), "Expected 200 for " + p);
+                    String cc = r.headers().firstValue("Cache-Control").orElse("");
+                    assertTrue(cc.contains("no-store"), "Expected no-store Cache-Control on " + p + ", got: " + cc);
+                }
+                HttpResponse<String> assetRes = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/assets/app-abc123.js")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, assetRes.statusCode());
+                assertTrue(assetRes.headers().firstValue("Cache-Control").orElse("").contains("immutable"));
+
+                // 2. GET /instruments metadata
+                JsonNode instList = JSON.readTree(http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/instruments")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()).body());
+                assertTrue(instList.get("instruments").size() >= 10);
+                boolean anyHasTaxonomy = false;
+                for (JsonNode inst : instList.get("instruments")) {
+                    if (inst.get("taxonomies").size() > 0) {
+                        anyHasTaxonomy = true;
+                        assertNotNull(inst.get("taxonomies").get(0).get("taxonomyName").asText());
+                        assertNotNull(inst.get("taxonomies").get(0).get("categoryPath").asText());
+                    }
+                }
+                assertTrue(anyHasTaxonomy, "Sample instruments should report taxonomy paths");
+
+                // 3. GET starter template (custom=false) -> PUT custom rules (custom=true) -> Audit entry
+                JsonNode starter = JSON.readTree(http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/accounting-rules")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()).body());
+                assertFalse(starter.get("custom").asBoolean());
+                assertEquals("default", starter.get("source").asText());
+                assertTrue(starter.get("content").asText().contains("## 10. Reconciliation Tolerances"));
+
+                HttpResponse<String> putRes = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/accounting-rules"))
+                        .header("Content-Type", "application/json")
+                        .PUT(HttpRequest.BodyPublishers.ofString("{\"content\":\"# My Rules\\n- Book BUY/SELL\",\"scope\":\"file\"}"))
+                        .build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, putRes.statusCode(), putRes.body());
+                JsonNode putJson = JSON.readTree(putRes.body());
+                assertTrue(putJson.get("custom").asBoolean());
+                assertEquals("file", putJson.get("source").asText());
+                assertEquals("# My Rules\n- Book BUY/SELL", putJson.get("content").asText());
+
+                JsonNode auditRes = JSON.readTree(http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/audit")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()).body());
+                assertEquals("ACCOUNTING_RULES_UPDATED", auditRes.get("entries").get(0).get("action").asText());
+            }
         }
     }
 

@@ -555,21 +555,35 @@ export const api = {
           `/files/${encodeURIComponent(fileId)}/audit${buildQuery({ limit })}`,
         ),
 
-  getAccountingRules: (fileId: string) =>
-    IS_DEMO_MODE
-      ? Promise.resolve<AccountingRulesResponse>({
-          fileId,
-          source: 'default',
-          markdown:
-            '# Folio Accounting Rules (Demo Mode)\n\n' +
-            '- Record BUY and SELL transactions via coupled Portfolio + Cash Account counter-entries.\n' +
-            '- Record external cash inflows as DEPOSIT on the settlement cash account.\n' +
-            '- Keep dividends and interest on the settlement cash account.\n' +
-            '- Always run dry-run preview before committing and reconcile holdings & cash balances afterwards.\n',
-        })
-      : request<AccountingRulesResponse>(
-          `/files/${encodeURIComponent(fileId)}/accounting-rules`,
-        ),
+  getAccountingRules: (fileId: string) => {
+    if (IS_DEMO_MODE) {
+      const md =
+        '# Folio Accounting Rules (Demo Mode)\n\n' +
+        '- Record BUY and SELL transactions via coupled Portfolio + Cash Account counter-entries.\n' +
+        '- Record external cash inflows as DEPOSIT on the settlement cash account.\n' +
+        '- Keep dividends and interest on the settlement cash account.\n' +
+        '- Always run dry-run preview before committing and reconcile holdings & cash balances afterwards.\n';
+      return Promise.resolve<AccountingRulesResponse>({
+        fileId,
+        custom: false,
+        source: 'default',
+        content: md,
+        markdown: md,
+      });
+    }
+    return request<AccountingRulesResponse>(
+      `/files/${encodeURIComponent(fileId)}/accounting-rules`,
+    );
+  },
+
+  saveAccountingRules: (fileId: string, content: string, scope: 'file' | 'global' = 'file') =>
+    request<AccountingRulesResponse>(
+      `/files/${encodeURIComponent(fileId)}/accounting-rules`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ content, scope }),
+      },
+    ),
 
   importPdf: (
     fileId: string,

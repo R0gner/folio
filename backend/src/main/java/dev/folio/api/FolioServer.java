@@ -81,15 +81,40 @@ public class FolioServer implements AutoCloseable {
             }
 
             if (staticDir != null && Files.isDirectory(staticDir)) {
+                Path assetsDir = staticDir.resolve("assets");
+                if (Files.isDirectory(assetsDir)) {
+                    javalinConfig.staticFiles.add(sf -> {
+                        sf.hostedPath = "/assets";
+                        sf.directory = assetsDir.toString();
+                        sf.location = Location.EXTERNAL;
+                        sf.headers = java.util.Map.of("Cache-Control", "public, max-age=31536000, immutable");
+                    });
+                }
                 javalinConfig.staticFiles.add(sf -> {
+                    sf.hostedPath = "/";
                     sf.directory = staticDir.toString();
                     sf.location = Location.EXTERNAL;
+                    sf.headers = java.util.Map.of("Cache-Control", "no-cache, no-store, must-revalidate");
                 });
                 Path indexHtml = staticDir.resolve("index.html");
                 if (Files.exists(indexHtml)) {
                     javalinConfig.spaRoot.addFile("/", indexHtml.toString(), Location.EXTERNAL);
                 }
                 log.info("Serving static SPA assets from {}", staticDir);
+            }
+        });
+
+        // Ensure SPA fallback HTML responses (e.g. /holdings, /activity) never get cached by mobile browsers/PWAs
+        app.after(ctx -> {
+            String path = ctx.path();
+            if (path.startsWith("/api/") || "/mcp".equals(path)) {
+                return;
+            }
+            if (path.startsWith("/assets/")) {
+                ctx.header("Cache-Control", "public, max-age=31536000, immutable");
+            } else if ("/".equals(path) || "/index.html".equals(path) || "/sw.js".equals(path)
+                    || "/manifest.webmanifest".equals(path) || !path.contains(".")) {
+                ctx.header("Cache-Control", "no-cache, no-store, must-revalidate");
             }
         });
 

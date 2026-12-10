@@ -280,6 +280,17 @@ public class WriteService {
         return accountingRules.getRules(fileId);
     }
 
+    public AccountingRulesService.AccountingRulesResponse saveAccountingRules(
+            String fileId, String content, String scope, String source) throws IOException {
+        requireWritable();
+        registry.require(fileId);
+        AccountingRulesService.AccountingRulesResponse saved = accountingRules.saveRules(fileId, content, scope);
+        auditLog.append(fileId, "ACCOUNTING_RULES_UPDATED",
+            "Saved " + saved.source() + " accounting rules (" + content.length() + " chars)",
+            null, List.of(), (source == null || source.isBlank()) ? "api" : source);
+        return saved;
+    }
+
     /**
      * Fix #2: Restores the live in-memory Client from the immutable pre-write snapshot file
      * with the exact prior (mtime, sha256), never touching or mis-hashing the live file.

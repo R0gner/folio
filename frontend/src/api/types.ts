@@ -509,7 +509,9 @@ export interface AuditResponse {
 
 export interface AccountingRulesResponse {
   fileId: string;
+  custom?: boolean;
   source: string;
+  content?: string;
   markdown: string;
 }
 

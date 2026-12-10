@@ -8,7 +8,9 @@ import {
   History,
   Info,
   RotateCcw,
+  Save,
   ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -28,9 +30,11 @@ import {
   useBackupsQuery,
   useHealthQuery,
   useRestoreBackupMutation,
+  useSaveAccountingRulesMutation,
 } from '@/hooks/useQueries';
 
 type ActivitySection = 'audit' | 'backups' | 'rules';
+type RulesViewMode = 'edit' | 'preview';
 
 function formatTimestamp(iso: string, locale: 'en' | 'de'): string {
   const parsed = new Date(iso);
@@ -60,14 +64,24 @@ export function ActivityPage() {
   const [restoreTarget, setRestoreTarget] = useState<BackupItem | null>(null);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const [copiedRules, setCopiedRules] = useState(false);
+  const [rulesMode, setRulesMode] = useState<RulesViewMode>('edit');
+  const [rulesDraft, setRulesDraft] = useState<string | null>(null);
+  const [rulesSavedNotice, setRulesSavedNotice] = useState(false);
 
   const healthQuery = useHealthQuery();
   const auditQuery = useAuditLogQuery(50);
   const backupsQuery = useBackupsQuery();
   const rulesQuery = useAccountingRulesQuery();
   const restoreMutation = useRestoreBackupMutation();
+  const saveRulesMutation = useSaveAccountingRulesMutation();
 
   const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
+  const serverRulesContent = rulesQuery.data?.content ?? rulesQuery.data?.markdown ?? '';
+  const activeRulesText = rulesDraft !== null ? rulesDraft : serverRulesContent;
+  const hasUnsavedRules = rulesDraft !== null && rulesDraft !== serverRulesContent;
+  const isStarterTemplate =
+    rulesQuery.data !== undefined &&
+    (rulesQuery.data.custom === false || rulesQuery.data.source === 'default');
 
   const auditColumns = useMemo<DataTableColumn<AuditEntry>[]>(
     () => [
@@ -173,15 +187,29 @@ export function ActivityPage() {
   };
 
   const handleCopyRules = async () => {
-    const text = rulesQuery.data?.markdown;
-    if (!text) return;
+    if (!activeRulesText) return;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(activeRulesText);
       setCopiedRules(true);
       setTimeout(() => setCopiedRules(false), 2000);
     } catch {
       // ignore clipboard errors
     }
+  };
+
+  const handleSaveRules = () => {
+    if (isReadOnly || !hasUnsavedRules) return;
+    setRulesSavedNotice(false);
+    saveRulesMutation.mutate(
+      { content: activeRulesText, scope: 'file' },
+      {
+        onSuccess: () => {
+          setRulesDraft(null);
+          setRulesSavedNotice(true);
+          setTimeout(() => setRulesSavedNotice(false), 4000);
+        },
+      },
+    );
   };
 
   return (
@@ -389,41 +417,124 @@ export function ActivityPage() {
                 <span>{t('activity.tabRules')}</span>
               </CardTitle>
               {rulesQuery.data && (
-                <Badge variant={rulesQuery.data.source === 'default' ? 'default' : 'accent'}>
-                  {rulesQuery.data.source === 'default'
+                <Badge variant={isStarterTemplate ? 'default' : 'accent'}>
+                  {isStarterTemplate
                     ? t('activity.rulesSourceDefault')
                     : t('activity.rulesSourceCustom')}
                 </Badge>
               )}
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!rulesQuery.data?.markdown}
-              onClick={() => void handleCopyRules()}
-            >
-              {copiedRules ? (
-                <Check className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              {hasUnsavedRules && (
+                <Badge variant="default">{t('activity.unsavedChanges')}</Badge>
               )}
-              <span>{copiedRules ? t('activity.copied') : t('activity.copyRules')}</span>
-            </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {!isReadOnly && (
+                <SegmentedControl
+                  value={rulesMode}
+                  onValueChange={setRulesMode}
+                  ariaLabel={t('activity.tabRules')}
+                  size="sm"
+                  options={[
+                    { value: 'edit', label: t('activity.editMode') },
+                    { value: 'preview', label: t('activity.previewMode') },
+                  ]}
+                />
+              )}
+              {!isReadOnly && hasUnsavedRules && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={saveRulesMutation.isPending}
+                  onClick={() => {
+                    setRulesDraft(null);
+                    saveRulesMutation.reset();
+                  }}
+                >
+                  {t('activity.discardChanges')}
+                </Button>
+              )}
+              {!isReadOnly && (
+                <Button
+                  variant="default"
+                  size="sm"
+                  disabled={!hasUnsavedRules || saveRulesMutation.isPending}
+                  onClick={handleSaveRules}
+                >
+                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {saveRulesMutation.isPending
+                      ? t('activity.savingRules')
+                      : t('activity.saveRules')}
+                  </span>
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!activeRulesText}
+                onClick={() => void handleCopyRules()}
+              >
+                {copiedRules ? (
+                  <Check className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{copiedRules ? t('activity.copied') : t('activity.copyRules')}</span>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-fg-muted">
               {t('activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
             </p>
+
+            {isStarterTemplate && (
+              <div className="flex items-start gap-2.5 rounded-lg border border-accent/25 bg-accent/8 px-3.5 py-2.5 text-xs text-fg">
+                <Sparkles className="h-4 w-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="leading-relaxed">{t('activity.starterTemplateHint')}</span>
+              </div>
+            )}
+
+            {rulesSavedNotice && (
+              <div className="flex items-center gap-2 rounded-lg border border-positive/30 bg-positive/10 px-3.5 py-2 text-xs text-positive">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('activity.rulesSaved')}</span>
+              </div>
+            )}
+
+            {saveRulesMutation.isError && (
+              <ErrorBanner
+                message={
+                  saveRulesMutation.error instanceof Error
+                    ? saveRulesMutation.error.message
+                    : undefined
+                }
+              />
+            )}
+
             {rulesQuery.isError ? (
               <ErrorBanner
                 message={rulesQuery.error instanceof Error ? rulesQuery.error.message : undefined}
                 onRetry={() => void rulesQuery.refetch()}
               />
             ) : rulesQuery.isPending ? (
-              <Skeleton className="h-48 w-full" />
+              <Skeleton className="h-64 w-full" />
+            ) : !isReadOnly && rulesMode === 'edit' ? (
+              <textarea
+                value={activeRulesText}
+                onChange={(e) => {
+                  setRulesDraft(e.target.value);
+                  if (rulesSavedNotice) setRulesSavedNotice(false);
+                }}
+                aria-label={t('activity.tabRules')}
+                placeholder={t('activity.rulesEditorPlaceholder')}
+                spellCheck={false}
+                className="w-full min-h-[380px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
+              />
             ) : (
               <pre className="rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg whitespace-pre-wrap break-words overflow-x-auto leading-relaxed">
-                {rulesQuery.data?.markdown}
+                {activeRulesText}
               </pre>
             )}
           </CardContent>

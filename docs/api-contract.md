@@ -924,13 +924,68 @@ Response (`200 OK`):
 ```
 
 ### `GET /api/v1/files/{id}/accounting-rules`
-Reads `<dataDir>/<fileId>.accounting.md` or `<dataDir>/accounting-rules.md`, falling back to Folio's built-in default accounting rules template.
+Reads `<dataDir>/<fileId>.accounting.md` (`source: "file"`) or `<dataDir>/accounting-rules.md` (`source: "global"`), falling back to Folio's neutral 10-category Markdown starter template (`source: "default"`, `custom: false`).
 Response (`200 OK`):
 ```json
 {
   "fileId": "sample",
+  "custom": false,
   "source": "default",
-  "markdown": "# Folio Accounting Rules\n..."
+  "content": "# Portfolio Accounting Rules (Starter Template)\n...",
+  "markdown": "# Portfolio Accounting Rules (Starter Template)\n..."
+}
+```
+*Note:* `markdown` mirrors `content` for backward compatibility.
+
+### `PUT /api/v1/files/{id}/accounting-rules`
+Saves custom accounting rules atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync), respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
+Request:
+```json
+{
+  "content": "# My Portfolio Accounting Rules\n...",
+  "scope": "file"
+}
+```
+(`scope`: `"file"` [default -> `<dataDir>/<fileId>.accounting.md`] or `"global"` [-> `<dataDir>/accounting-rules.md`]).
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "custom": true,
+  "source": "file",
+  "content": "# My Portfolio Accounting Rules\n...",
+  "markdown": "# My Portfolio Accounting Rules\n..."
+}
+```
+
+### `GET /api/v1/files/{id}/instruments`
+Query params: `includeRetired` (boolean, default `true`).
+
+Returns full metadata for all securities in the portfolio (quote feeds, URLs, price counts, taxonomy classifications) so AI agents and tools can inspect exact provider & taxonomy conventions.
+```json
+{
+  "fileId": "sample",
+  "instruments": [
+    {
+      "uuid": "c770a389-0a84-442c-ad85-2a58c3066924",
+      "name": "iShares Core MSCI Europe UCITS ETF EUR (Dist)",
+      "isin": "IE00B1YZSC51",
+      "wkn": "A0MZWQ",
+      "ticker": "IQQY.DE",
+      "currency": "EUR",
+      "feed": "PP",
+      "feedUrl": null,
+      "latestFeed": null,
+      "latestFeedUrl": null,
+      "retired": false,
+      "note": null,
+      "priceCount": 1420,
+      "latestPriceDate": "2026-12-08",
+      "taxonomies": [
+        { "taxonomyName": "Asset Classes", "categoryPath": "Equity / Developed Markets" }
+      ]
+    }
+  ]
 }
 ```
 

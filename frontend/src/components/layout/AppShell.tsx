@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -92,6 +93,28 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (open) dismissAllChartTooltips();
     setMobileNavOpen(open);
   };
+
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  // Escape key & clean body scroll lock for mobile drawer (never touches pointer-events)
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileNavOpen]);
 
   const handleFilterOpenChange = (open: boolean) => {
     if (open) dismissAllChartTooltips();
@@ -188,62 +211,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             ) : (
-              <Dialog.Root open={mobileNavOpen} onOpenChange={handleMobileNavOpenChange}>
-                <Dialog.Trigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('controls.openMenu')}
-                    className="h-11 w-11 -ml-1.5 shrink-0 text-fg"
-                  >
-                    <Menu className="h-5 w-5" />
-                  </Button>
-                </Dialog.Trigger>
-                <Dialog.Portal>
-                  <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs" />
-                  <Dialog.Content
-                    aria-describedby={undefined}
-                    className="fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl focus:outline-none"
-                  >
-                    <div className="h-12 px-3.5 border-b border-border flex items-center justify-between gap-2">
-                      <Dialog.Title className="flex items-center gap-2.5 min-w-0">
-                        <FolioLogo className="h-7 w-7" />
-                        <span className="text-sm font-semibold tracking-tight text-fg truncate">
-                          {t('app.name')}
-                        </span>
-                      </Dialog.Title>
-                      <Dialog.Close asChild>
-                        <Button variant="ghost" size="icon" aria-label="Close" className="h-11 w-11 -mr-1.5">
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </Dialog.Close>
-                    </div>
-                    <nav aria-label="Mobile navigation" className="flex-1 p-2.5 space-y-1 overflow-y-auto">
-                      {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
-                        <NavLink
-                          key={to}
-                          to={to}
-                          end={end}
-                          onClick={() => setMobileNavOpen(false)}
-                          aria-current={isSecurityDetail && fromTab === to ? 'page' : undefined}
-                          className={({ isActive }) => {
-                            const active = isActive || (isSecurityDetail && fromTab === to);
-                            return cn(
-                              'flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium transition-colors',
-                              active
-                                ? 'bg-accent/12 text-accent'
-                                : 'text-fg-muted hover:text-fg hover:bg-surface-hover',
-                            );
-                          }}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{t(labelKey)}</span>
-                        </NavLink>
-                      ))}
-                    </nav>
-                  </Dialog.Content>
-                </Dialog.Portal>
-              </Dialog.Root>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => handleMobileNavOpenChange(true)}
+                aria-label={t('controls.openMenu')}
+                aria-expanded={mobileNavOpen}
+                aria-controls="folio-mobile-nav-drawer"
+                className="h-11 w-11 -ml-1.5 shrink-0 text-fg"
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
             )}
             <h1 className="text-sm font-semibold tracking-tight text-fg truncate">
               {mobileTitle}
@@ -351,6 +329,73 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+
+      {/* Mobile Slide-Out Navigation Drawer (Direct Portal — zero Radix pointer-events lock!) */}
+      {mobileNavOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="md:hidden">
+            <div
+              className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs"
+              aria-hidden="true"
+              onClick={() => setMobileNavOpen(false)}
+            />
+            <div
+              id="folio-mobile-nav-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile navigation"
+              className="fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl"
+            >
+              <div className="h-12 px-3.5 border-b border-border flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FolioLogo className="h-7 w-7" />
+                  <span className="text-sm font-semibold tracking-tight text-fg truncate">
+                    {t('app.name')}
+                  </span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Close"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="h-11 w-11 -mr-1.5"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <nav aria-label="Mobile navigation" className="flex-1 p-2.5 space-y-1 overflow-y-auto">
+                {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => {
+                  const isRouteMatch = end
+                    ? location.pathname === to
+                    : location.pathname === to || location.pathname.startsWith(`${to}/`);
+                  const active = isRouteMatch || (isSecurityDetail && fromTab === to);
+                  return (
+                    <button
+                      key={to}
+                      type="button"
+                      onClick={() => {
+                        setMobileNavOpen(false);
+                        navigate(to);
+                      }}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left transition-colors cursor-pointer',
+                        active
+                          ? 'bg-accent/12 text-accent'
+                          : 'text-fg-muted hover:text-fg hover:bg-surface-hover active:bg-surface-hover',
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t(labelKey)}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* PDF / CSV Drag-and-Drop Import Modal */}
       <ImportModal open={importModalOpen} onOpenChange={setImportModalOpen} />

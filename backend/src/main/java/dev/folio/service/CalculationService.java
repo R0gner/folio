@@ -70,6 +70,11 @@ public class CalculationService {
                     "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
     }
 
+    public InstrumentsListReport getInstruments(String fileId, boolean includeRetired) {
+        return computeCached(fileId, "instruments-list", null, null, null, null, String.valueOf(includeRetired),
+            managed -> adapter.computeInstruments(fileId, managed.client(), includeRetired));
+    }
+
     public DividendsReport getDividends(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "dividends", filter, from, to, currency, null,
             managed -> adapter.computeDividends(fileId, managed.client(), filter, from, to, currency));

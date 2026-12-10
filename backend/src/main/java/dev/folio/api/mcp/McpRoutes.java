@@ -169,12 +169,16 @@ public class McpRoutes {
                 reqStr(args, "fileId"), optStr(args, "filter"), optStr(args, "currency"),
                 optStr(args, "status", "all"), optStr(args, "security"),
                 optStr(args, "sortBy", "entryDate"), optStr(args, "sortDir", "desc"));
+            case "folio_list_instruments" -> calculations.getInstruments(
+                reqStr(args, "fileId"), optBool(args, "includeRetired", true));
             case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"));
             case "folio_list_backups" -> Map.of("fileId", reqStr(args, "fileId"),
                 "backups", writeService.listBackups(reqStr(args, "fileId")));
             case "folio_get_audit_log" -> writeService.listAudit(
                 reqStr(args, "fileId"), optInt(args, "limit", 50));
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
+            case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
+                reqStr(args, "fileId"), reqStr(args, "content"), optStr(args, "scope", "file"), "mcp");
             case "folio_create_instrument" -> {
                 String fileId = reqStr(args, "fileId");
                 CreateInstrumentRequest req = mapper.treeToValue(args, CreateInstrumentRequest.class);
@@ -252,42 +256,96 @@ public class McpRoutes {
     }
 
     private List<Map<String, Object>> buildPromptList() {
-        return List.of(Map.of(
-            "name", "folio-broker-sync",
-            "description", "Deterministic broker-to-Folio sync & reconciliation workflow embedding active accounting rules.",
-            "arguments", List.of(
-                Map.of("name", "fileId", "description", "Target portfolio file ID (optional)", "required", false),
-                Map.of("name", "broker", "description", "Broker name e.g. Scalable Capital, Trading 212 (optional)", "required", false)
+        return List.of(
+            Map.of(
+                "name", "folio-broker-sync",
+                "description", "Deterministic broker-to-Folio sync & reconciliation workflow embedding active accounting rules.",
+                "arguments", List.of(
+                    Map.of("name", "fileId", "description", "Target portfolio file ID (optional)", "required", false),
+                    Map.of("name", "broker", "description", "Broker name e.g. Scalable Capital, Trading 212 (optional)", "required", false)
+                )
+            ),
+            Map.of(
+                "name", "folio-discover-accounting-rules",
+                "description", "Inspect a portfolio's real history, instruments, feeds, and taxonomies to draft personalized accounting rules for user approval.",
+                "arguments", List.of(
+                    Map.of("name", "fileId", "description", "Target portfolio file ID", "required", true)
+                )
             )
-        ));
+        );
     }
 
     private Map<String, Object> handlePromptGet(JsonNode params) throws Exception {
         String name = params != null ? params.path("name").asText("") : "";
+        JsonNode args = params != null ? params.path("arguments") : mapper.createObjectNode();
+
+        if ("folio-discover-accounting-rules".equals(name)) {
+            String fileId = reqStr(args, "fileId");
+            var currentRules = writeService.getAccountingRules(fileId);
+            String discoverText = """
+                You are discovering the real-world Portfolio Performance accounting conventions used in Folio file `%s`.
+
+                ## Step-by-Step Discovery Workflow
+                1. **Inspect Accounts & Depots:** Call `folio_list_accounts(fileId="%s")` to map all depots, reference accounts, checking accounts, and currencies.
+                2. **Inspect All Instruments & Quote Feeds:** Call `folio_list_instruments(fileId="%s", includeRetired=true)` to observe:
+                   - Quote providers (`feed`, `feedUrl`, `latestFeed`) per asset class (stocks/ETFs vs derivatives/warrants vs crypto),
+                   - Exchange ticker suffixes (`.DE`, `.TG`, etc.), identifier completeness (ISIN/WKN/Ticker), naming style, and which taxonomies are actively populated vs ignored.
+                3. **Inspect Open & Closed Holdings:** Call `folio_list_holdings(fileId="%s", includeClosed=true)`.
+                4. **Sample Historical Transactions:** Call `folio_list_transactions(fileId="%s", limit=200, offset=0)` (and sample older pages across years) to measure exact empirical patterns:
+                   - Trade booking ratio (`BUY`/`SELL` vs `DELIVERY_INBOUND`/`DELIVERY_OUTBOUND`) per depot,
+                   - Cash funding (`DEPOSIT`/`REMOVAL` vs `TRANSFER`),
+                   - Foreign currency & FX conventions,
+                   - Dividends/interest booking (kept on cash account vs withdrawn, gross+tax vs net, DRIP),
+                   - Taxes & special cases (e.g. German `Vorabpauschale`, `TAX_REFUND`),
+                   - Existing note & external-reference patterns.
+                5. **Draft Evidence-Based `accounting-rules.md`:** Synthesize a clear, concrete Markdown document covering all 10 categories from the starter template below, citing observed counts/percentages and concrete examples from this file. Flag any inconsistencies or open questions for the user.
+                6. **User Approval Gate:** Present the complete draft to the user for review FIRST. **Only after explicit user approval**, call `folio_save_accounting_rules(fileId="%s", content=..., scope="file")` to persist it!
+
+                ## Current Rules / Starter Template Reference
+                %s
+                """.formatted(fileId, fileId, fileId, fileId, fileId, fileId, currentRules.content());
+
+            return Map.of(
+                "description", "Discover and draft evidence-based accounting rules from portfolio history",
+                "messages", List.of(Map.of(
+                    "role", "user",
+                    "content", Map.of("type", "text", "text", discoverText)
+                ))
+            );
+        }
+
         if (!"folio-broker-sync".equals(name)) {
             throw new IllegalArgumentException("Unknown prompt: " + name);
         }
-        JsonNode args = params != null ? params.path("arguments") : mapper.createObjectNode();
         String fileId = optStr(args, "fileId");
         String broker = optStr(args, "broker", "your broker");
-        String rulesText = (fileId != null)
-            ? writeService.getAccountingRules(fileId).markdown()
-            : accountingRules.getRules("default").markdown();
+        var rules = (fileId != null)
+            ? writeService.getAccountingRules(fileId)
+            : accountingRules.getRules("default");
+
+        String starterNotice = !rules.custom()
+            ? """
+              > **Note:** No custom `accounting-rules.md` has been saved yet (starter template is active).
+              > Inspect existing historical transactions & instruments in this file to match the user's observed conventions,
+              > and suggest running the `folio-discover-accounting-rules` prompt afterward to codify them permanently.
+
+              """
+            : "";
 
         String promptText = """
             You are syncing transactions from %s into Folio%s.
 
-            ## Active Accounting Rules
+            %s## Active Accounting Rules (%s)
             %s
 
             ## Mandatory Step-by-Step Workflow
-            1. **Inspect Folio State:** Call `folio_list_files`, `folio_list_accounts`, and `folio_list_holdings` to map exact `portfolioUuid`, `accountUuid`, and existing securities.
+            1. **Inspect Folio State:** Call `folio_list_files`, `folio_list_accounts`, `folio_list_instruments`, and `folio_list_holdings` to map exact `portfolioUuid`, `accountUuid`, and existing securities.
             2. **Resolve Missing Securities:** For any new ISIN/ticker in broker data, call `folio_search_securities` and `folio_create_instrument` first.
             3. **Mandatory Dry-Run:** Call `folio_create_transactions` with `dryRun: true`, `skipDuplicates: true`, and a deterministic `externalId` on every item. Inspect all `created`, `skippedDuplicates`, and `warnings`.
             4. **Commit Batch:** Only after dry-run is clean, call `folio_create_transactions` with `dryRun: false`. Record the returned `backupId`.
             5. **Mandatory Reconciliation:** Call `folio_reconcile_portfolio` comparing live broker holdings & cash balances against Folio.
             6. **Safety Abort Gate:** If `reconciled === false` (ANY holding or cash discrepancy beyond tolerance) or any transaction is ambiguous, **STOP immediately**, optionally restore `backupId` via `folio_restore_backup`, and ask the human for guidance.
-            """.formatted(broker, fileId != null ? " (file `" + fileId + "`)" : "", rulesText);
+            """.formatted(broker, fileId != null ? " (file `" + fileId + "`)" : "", starterNotice, rules.source(), rules.content());
 
         return Map.of(
             "description", "Folio broker sync and reconciliation workflow",
@@ -311,6 +369,8 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "search", strProp("Substring filter"), "type", strProp("Comma-separated types"), "limit", intProp("Page size"), "offset", intProp("Offset")), List.of("fileId"))));
         tools.add(tool("folio_list_trades", "List matched FIFO trades with P&L, return %, IRR, and holding period.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "status", strProp("all|open|closed"), "security", strProp("Security UUID")), List.of("fileId"))));
+        tools.add(tool("folio_list_instruments", "List full metadata for all securities (identifiers, quote feeds, URLs, price counts, taxonomy paths).",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_search_securities", "Search PP Core security providers (Yahoo Finance, Portfolio Report) by ISIN, ticker, or name.",
             objSchema(Map.of("query", strProp("Search query (ISIN, ticker, or name)")), List.of("query"))));
         tools.add(tool("folio_list_backups", "List Pre-Write Snapshot Backups for a file.",
@@ -319,6 +379,8 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "limit", intProp("Max entries (default 50)")), List.of("fileId"))));
         tools.add(tool("folio_get_accounting_rules", "Read active accounting guidelines markdown for a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "content", strProp("Markdown content"), "scope", strProp("file (default) or global")), List.of("fileId", "content"))));
         tools.add(tool("folio_create_instrument", "Create a new security/instrument (with ISIN duplicate check and optional quote fetch).",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "name", strProp("Security name"), "isin", strProp("ISIN"), "ticker", strProp("Ticker"), "currency", strProp("ISO currency"), "feed", strProp("Quote feed ID"), "fetchQuotes", boolProp("Fetch EoD quotes immediately")), List.of("fileId", "name"))));
         tools.add(tool("folio_update_instrument", "Update metadata or quote feed of an existing security.",

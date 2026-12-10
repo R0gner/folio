@@ -732,6 +732,63 @@ public class PortfolioClientAdapter {
         return Optional.of(new InstrumentDetail(fileId, currency, secInfo, position, prices, txs));
     }
 
+    public InstrumentsListReport computeInstruments(String fileId, Client client, boolean includeRetired) {
+        // Pre-index taxonomy category paths per security UUID
+        Map<String, List<InstrumentTaxonomyRef>> taxBySecUuid = new HashMap<>();
+        for (Taxonomy tax : client.getTaxonomies()) {
+            String taxName = tax.getName();
+            for (Classification top : tax.getRoot().getChildren()) {
+                collectSecurityTaxonomies(taxName, top, "", taxBySecUuid);
+            }
+        }
+
+        List<InstrumentMetadata> list = new ArrayList<>();
+        for (Security s : client.getSecurities()) {
+            if (!includeRetired && s.isRetired()) {
+                continue;
+            }
+            List<SecurityPrice> prices = s.getPrices();
+            int priceCount = prices != null ? prices.size() : 0;
+            LocalDate latestDate = priceCount > 0 ? prices.get(priceCount - 1).getDate() : null;
+            if (latestDate == null && s.getLatest() != null) {
+                latestDate = s.getLatest().getDate();
+            }
+            list.add(new InstrumentMetadata(
+                s.getUUID(),
+                s.getName(),
+                emptyToNull(s.getIsin()),
+                emptyToNull(s.getWkn()),
+                emptyToNull(s.getTickerSymbol()),
+                s.getCurrencyCode(),
+                emptyToNull(s.getFeed()),
+                emptyToNull(s.getFeedURL()),
+                emptyToNull(s.getLatestFeed()),
+                emptyToNull(s.getLatestFeedURL()),
+                s.isRetired(),
+                emptyToNull(s.getNote()),
+                priceCount,
+                latestDate,
+                List.copyOf(taxBySecUuid.getOrDefault(s.getUUID(), List.of()))
+            ));
+        }
+        list.sort(Comparator.comparing(InstrumentMetadata::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        return new InstrumentsListReport(fileId, List.copyOf(list));
+    }
+
+    private static void collectSecurityTaxonomies(String taxName, Classification node, String prefix,
+                                                  Map<String, List<InstrumentTaxonomyRef>> out) {
+        String path = prefix.isEmpty() ? node.getName() : prefix + " / " + node.getName();
+        for (Classification.Assignment a : node.getAssignments()) {
+            if (a.getInvestmentVehicle() instanceof Security sec) {
+                out.computeIfAbsent(sec.getUUID(), k -> new ArrayList<>())
+                    .add(new InstrumentTaxonomyRef(taxName, path));
+            }
+        }
+        for (Classification child : node.getChildren()) {
+            collectSecurityTaxonomies(taxName, child, path, out);
+        }
+    }
+
     public DividendsReport computeDividends(String fileId, Client rawClient, String filter,
                                             LocalDate from, LocalDate to, String requestedCurrency) {
         String normalizedFilter = normalizeFilter(filter);
