@@ -428,12 +428,37 @@ export const api = {
       }
       const sortBy = params?.sortBy || 'entryDate';
       const dir = params?.sortDir === 'asc' ? 1 : -1;
+      const compareNullableNum = (aVal: number | null | undefined, bVal: number | null | undefined): number => {
+        const aNull = aVal === null || aVal === undefined || Number.isNaN(aVal);
+        const bNull = bVal === null || bVal === undefined || Number.isNaN(bVal);
+        if (aNull && bNull) return 0;
+        if (aNull) return 1; // nulls ALWAYS last
+        if (bNull) return -1;
+        return (aVal - bVal) * dir;
+      };
+      const compareNullableStr = (aVal: string | null | undefined, bVal: string | null | undefined): number => {
+        const aNull = !aVal;
+        const bNull = !bVal;
+        if (aNull && bNull) return 0;
+        if (aNull) return 1; // nulls ALWAYS last
+        if (bNull) return -1;
+        return aVal.localeCompare(bVal) * dir;
+      };
       list.sort((a, b) => {
         let cmp = 0;
         switch (sortBy) {
           case 'exitDate':
-            cmp = (a.exitDate ?? '9999-12-31').localeCompare(b.exitDate ?? '9999-12-31');
-            break;
+            cmp = compareNullableStr(a.exitDate, b.exitDate);
+            if (cmp !== 0) return cmp;
+            return b.entryDate.localeCompare(a.entryDate);
+          case 'returnPct':
+            cmp = compareNullableNum(a.returnPct, b.returnPct);
+            if (cmp !== 0) return cmp;
+            return b.entryDate.localeCompare(a.entryDate);
+          case 'irr':
+            cmp = compareNullableNum(a.irr, b.irr);
+            if (cmp !== 0) return cmp;
+            return b.entryDate.localeCompare(a.entryDate);
           case 'security':
             cmp = a.securityName.localeCompare(b.securityName);
             break;
@@ -448,12 +473,6 @@ export const api = {
             break;
           case 'profitLoss':
             cmp = a.profitLoss - b.profitLoss;
-            break;
-          case 'returnPct':
-            cmp = (a.returnPct ?? -Infinity) - (b.returnPct ?? -Infinity);
-            break;
-          case 'irr':
-            cmp = (a.irr ?? -Infinity) - (b.irr ?? -Infinity);
             break;
           case 'holdingPeriodDays':
             cmp = a.holdingPeriodDays - b.holdingPeriodDays;

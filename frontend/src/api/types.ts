@@ -181,6 +181,18 @@ export interface PerformanceSeriesPoint {
   netTransfer: number;
 }
 
+export interface PerformanceCashflowItem {
+  type: 'DEPOSIT' | 'REMOVAL' | 'DELIVERY_INBOUND' | 'DELIVERY_OUTBOUND' | string;
+  label: string;
+  amount: number;
+}
+
+export interface PerformanceCashflow {
+  date: string;
+  netAmount: number;
+  items: PerformanceCashflowItem[];
+}
+
 export interface PerformanceResponse {
   fileId: string;
   filter: string;
@@ -189,6 +201,7 @@ export interface PerformanceResponse {
   to: string;
   kpis: PerformanceKpis;
   series: PerformanceSeriesPoint[];
+  cashflows?: PerformanceCashflow[];
 }
 
 export interface InstrumentSecurity {

@@ -510,10 +510,14 @@ public class PortfolioClientAdapter {
         long[] transfers = index.getTransferals();
 
         List<PerformancePoint> series = new ArrayList<>(dates.length);
+        Map<LocalDate, Double> nonZeroTransferByDate = new LinkedHashMap<>();
         double netTransfersSum = 0.0;
         for (int i = 0; i < dates.length; i++) {
             double transfer = PpNumberUtil.amount(transfers[i]);
             netTransfersSum += transfer;
+            if (transfers[i] != 0L) {
+                nonZeroTransferByDate.put(dates[i], round2(transfer));
+            }
             series.add(new PerformancePoint(
                 dates[i],
                 PpNumberUtil.amount(totals[i]),
@@ -523,6 +527,8 @@ public class PortfolioClientAdapter {
                 transfer
             ));
         }
+
+        List<CashflowDay> cashflows = buildCashflowDays(client, converter, nonZeroTransferByDate);
 
         double startValue = totals.length > 0 ? PpNumberUtil.amount(totals[0]) : 0.0;
         double endValue = totals.length > 0 ? PpNumberUtil.amount(totals[totals.length - 1]) : 0.0;
@@ -555,8 +561,56 @@ public class PortfolioClientAdapter {
             interval.getStart(),
             interval.getEnd(),
             kpis,
-            series
+            series,
+            cashflows
         );
+    }
+
+    private static List<CashflowDay> buildCashflowDays(Client client, CurrencyConverter converter,
+                                                       Map<LocalDate, Double> nonZeroTransferByDate) {
+        if (nonZeroTransferByDate.isEmpty()) {
+            return List.of();
+        }
+        Map<LocalDate, List<CashflowItem>> itemsByDate = new HashMap<>();
+        for (TransactionPair<?> pair : client.getAllTransactions()) {
+            Transaction tx = pair.getTransaction();
+            LocalDate date = tx.getDateTime().toLocalDate();
+            if (!nonZeroTransferByDate.containsKey(date)) {
+                continue;
+            }
+            if (tx instanceof AccountTransaction at) {
+                AccountTransaction.Type type = at.getType();
+                if (type != AccountTransaction.Type.DEPOSIT && type != AccountTransaction.Type.REMOVAL) {
+                    continue;
+                }
+                double amt = round2(PpNumberUtil.money(converter.convert(date, at.getMonetaryAmount())));
+                double signed = type == AccountTransaction.Type.REMOVAL ? -Math.abs(amt) : Math.abs(amt);
+                String label = pair.getOwner() instanceof Account a ? a.getName() : "Account";
+                itemsByDate.computeIfAbsent(date, k -> new ArrayList<>())
+                    .add(new CashflowItem(type.name(), label, signed));
+            } else if (tx instanceof PortfolioTransaction pt) {
+                PortfolioTransaction.Type type = pt.getType();
+                if (type != PortfolioTransaction.Type.DELIVERY_INBOUND
+                        && type != PortfolioTransaction.Type.DELIVERY_OUTBOUND) {
+                    continue;
+                }
+                double amt = round2(PpNumberUtil.money(converter.convert(date, pt.getMonetaryAmount())));
+                double signed = type == PortfolioTransaction.Type.DELIVERY_OUTBOUND ? -Math.abs(amt) : Math.abs(amt);
+                String label = pt.getSecurity() != null
+                    ? pt.getSecurity().getName()
+                    : (pair.getOwner() instanceof Portfolio p ? p.getName() : "Portfolio");
+                itemsByDate.computeIfAbsent(date, k -> new ArrayList<>())
+                    .add(new CashflowItem(type.name(), label, signed));
+            }
+        }
+
+        List<CashflowDay> result = new ArrayList<>(nonZeroTransferByDate.size());
+        for (Map.Entry<LocalDate, Double> entry : nonZeroTransferByDate.entrySet()) {
+            LocalDate date = entry.getKey();
+            List<CashflowItem> dayItems = itemsByDate.getOrDefault(date, List.of());
+            result.add(new CashflowDay(date, entry.getValue(), List.copyOf(dayItems)));
+        }
+        return result;
     }
 
     public Optional<InstrumentDetail> computeInstrumentDetail(String fileId, Client rawClient, String securityUuid,
@@ -1490,29 +1544,41 @@ public class PortfolioClientAdapter {
                 "Invalid sortDir '" + sortDir + "'. Expected 'asc' or 'desc'.");
         };
 
-        Comparator<String> ciNullsLast = Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER);
-        Comparator<Double> dblNullsLast = Comparator.nullsLast(Comparator.naturalOrder());
-        Comparator<LocalDate> dateNullsLast = Comparator.nullsLast(Comparator.naturalOrder());
+        Comparator<String> ciOrdered = Comparator.nullsLast(
+            ascending ? String.CASE_INSENSITIVE_ORDER : String.CASE_INSENSITIVE_ORDER.reversed());
+        Comparator<Double> dblOrdered = Comparator.nullsLast(
+            ascending ? Comparator.<Double>naturalOrder() : Comparator.<Double>reverseOrder());
+        Comparator<LocalDate> dateOrdered = Comparator.nullsLast(
+            ascending ? Comparator.<LocalDate>naturalOrder() : Comparator.<LocalDate>reverseOrder());
 
-        Comparator<TradeItem> primary = switch (key) {
-            case "entryDate" -> Comparator.comparing(TradeItem::entryDate, dateNullsLast);
-            case "exitDate" -> Comparator.comparing(TradeItem::exitDate, dateNullsLast);
-            case "security" -> Comparator.comparing(TradeItem::securityName, ciNullsLast);
-            case "shares" -> Comparator.comparingDouble(TradeItem::shares);
-            case "entryValue" -> Comparator.comparingDouble(TradeItem::entryValue);
-            case "exitValue" -> Comparator.comparingDouble(TradeItem::exitValue);
-            case "profitLoss" -> Comparator.comparingDouble(TradeItem::profitLoss);
-            case "returnPct" -> Comparator.comparing(TradeItem::returnPct, dblNullsLast);
-            case "irr" -> Comparator.comparing(TradeItem::irr, dblNullsLast);
-            case "holdingPeriodDays" -> Comparator.comparingLong(TradeItem::holdingPeriodDays);
+        Comparator<TradeItem> ordered = switch (key) {
+            case "entryDate" -> Comparator.comparing(TradeItem::entryDate, dateOrdered);
+            case "exitDate" -> Comparator.comparing(TradeItem::exitDate, dateOrdered);
+            case "security" -> Comparator.comparing(TradeItem::securityName, ciOrdered);
+            case "shares" -> ascending
+                ? Comparator.comparingDouble(TradeItem::shares)
+                : Comparator.comparingDouble(TradeItem::shares).reversed();
+            case "entryValue" -> ascending
+                ? Comparator.comparingDouble(TradeItem::entryValue)
+                : Comparator.comparingDouble(TradeItem::entryValue).reversed();
+            case "exitValue" -> ascending
+                ? Comparator.comparingDouble(TradeItem::exitValue)
+                : Comparator.comparingDouble(TradeItem::exitValue).reversed();
+            case "profitLoss" -> ascending
+                ? Comparator.comparingDouble(TradeItem::profitLoss)
+                : Comparator.comparingDouble(TradeItem::profitLoss).reversed();
+            case "returnPct" -> Comparator.comparing(TradeItem::returnPct, dblOrdered);
+            case "irr" -> Comparator.comparing(TradeItem::irr, dblOrdered);
+            case "holdingPeriodDays" -> ascending
+                ? Comparator.comparingLong(TradeItem::holdingPeriodDays)
+                : Comparator.comparingLong(TradeItem::holdingPeriodDays).reversed();
             default -> throw new IllegalArgumentException(
                 "Invalid sortBy '" + sortBy
                     + "'. Expected one of: entryDate, exitDate, security, shares, entryValue, exitValue, profitLoss, returnPct, irr, holdingPeriodDays.");
         };
 
-        Comparator<TradeItem> ordered = ascending ? primary : primary.reversed();
         return ordered
-            .thenComparing(TradeItem::entryDate, Comparator.reverseOrder())
+            .thenComparing(TradeItem::entryDate, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(TradeItem::id);
     }
 

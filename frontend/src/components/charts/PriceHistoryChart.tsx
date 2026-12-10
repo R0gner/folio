@@ -228,7 +228,7 @@ export function PriceHistoryChart({
 
     return {
       animationDuration: 250,
-      grid: { top: 10, right: 8, bottom: 20, left: 4, containLabel: true },
+      grid: { top: 10, right: 24, bottom: 24, left: 10, containLabel: true },
       tooltip: {
         trigger: 'axis',
         triggerOn: 'mousemove',
@@ -312,6 +312,10 @@ export function PriceHistoryChart({
         axisLabel: {
           color: tokens.mutedColor,
           fontSize: 10,
+          margin: 10,
+          hideOverlap: true,
+          alignMinLabel: 'left',
+          alignMaxLabel: 'right',
           formatter: (val: string) => formatDate(val, locale, 'short'),
         },
       },

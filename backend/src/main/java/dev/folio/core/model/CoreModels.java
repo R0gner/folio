@@ -136,7 +136,20 @@ public final class CoreModels {
         LocalDate from,
         LocalDate to,
         PerformanceKpis kpis,
-        List<PerformancePoint> series
+        List<PerformancePoint> series,
+        List<CashflowDay> cashflows
+    ) {}
+
+    public record CashflowDay(
+        LocalDate date,
+        double netAmount,
+        List<CashflowItem> items
+    ) {}
+
+    public record CashflowItem(
+        String type,
+        String label,
+        double amount
     ) {}
 
     public record PerformanceKpis(

@@ -376,4 +376,106 @@ class PortfolioCalculationTest {
         assertEquals(0.25, t.returnPct(), 0.001);
         assertTrue(t.holdingPeriodDays() > 140);
     }
+
+    @Test
+    void tradeSortingAlwaysPlacesNullsLastAndPerformanceExposesCashflows() {
+        // Test exitDate desc puts closed trades before open (exitDate == null) trades
+        TradesReport byExitDesc = adapter.computeTrades("sample", client, "all", "EUR", "all", null, "exitDate", "desc");
+        boolean sawNullExit = false;
+        for (TradeItem item : byExitDesc.trades()) {
+            if (item.exitDate() == null) {
+                sawNullExit = true;
+            } else {
+                assertFalse(sawNullExit, "Non-null exitDate must precede null exitDate even in desc sort");
+            }
+        }
+
+        // Synthetic portfolio with a 0-day trade (null IRR) + a multi-month profitable trade (numeric IRR)
+        Client synthetic = new Client();
+        synthetic.setBaseCurrency("EUR");
+        var account = new name.abuchen.portfolio.model.Account("Main Cash");
+        account.setCurrencyCode("EUR");
+        var portfolio = new name.abuchen.portfolio.model.Portfolio("Depot");
+        portfolio.setReferenceAccount(account);
+        synthetic.addAccount(account);
+        synthetic.addPortfolio(portfolio);
+
+        var secNormal = new name.abuchen.portfolio.model.Security("Normal ETF", "EUR");
+        secNormal.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2023, 1, 10),
+            name.abuchen.portfolio.money.Values.Quote.factorize(100)));
+        secNormal.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2023, 6, 10),
+            name.abuchen.portfolio.money.Values.Quote.factorize(120)));
+        synthetic.addSecurity(secNormal);
+
+        var secSameDay = new name.abuchen.portfolio.model.Security("SameDay ETF", "EUR");
+        secSameDay.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2023, 3, 15),
+            name.abuchen.portfolio.money.Values.Quote.factorize(50)));
+        synthetic.addSecurity(secSameDay);
+
+        account.addTransaction(new name.abuchen.portfolio.model.AccountTransaction(
+            LocalDate.of(2023, 1, 5).atStartOfDay(), "EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(2000), null,
+            name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
+
+        var buy1 = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        buy1.setDate(LocalDate.of(2023, 1, 10).atStartOfDay());
+        buy1.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY);
+        buy1.setSecurity(secNormal);
+        buy1.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        buy1.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1000)));
+        buy1.insert();
+
+        var sell1 = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        sell1.setDate(LocalDate.of(2023, 6, 10).atStartOfDay());
+        sell1.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.SELL);
+        sell1.setSecurity(secNormal);
+        sell1.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        sell1.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1200)));
+        sell1.insert();
+
+        // 0-day buy & sell on same date -> PP yields NaN -> null IRR
+        var buy2 = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        buy2.setDate(LocalDate.of(2023, 3, 15).atStartOfDay());
+        buy2.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY);
+        buy2.setSecurity(secSameDay);
+        buy2.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        buy2.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(500)));
+        buy2.insert();
+
+        var sell2 = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        sell2.setDate(LocalDate.of(2023, 3, 15).atStartOfDay());
+        sell2.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.SELL);
+        sell2.setSecurity(secSameDay);
+        sell2.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        sell2.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(510)));
+        sell2.insert();
+
+        TradesReport irrDesc = adapter.computeTrades("syn", synthetic, "all", "EUR", "all", null, "irr", "desc");
+        assertEquals(2, irrDesc.trades().size());
+        assertNotNull(irrDesc.trades().get(0).irr(), "Highest numeric IRR must be first in desc sort");
+        assertNull(irrDesc.trades().get(1).irr(), "Null IRR must be last in desc sort");
+
+        TradesReport irrAsc = adapter.computeTrades("syn", synthetic, "all", "EUR", "all", null, "irr", "asc");
+        assertNotNull(irrAsc.trades().get(0).irr(), "Lowest numeric IRR must be first in asc sort");
+        assertNull(irrAsc.trades().get(1).irr(), "Null IRR must be last in asc sort");
+
+        // Performance cashflows on synthetic + sample
+        PerformanceReport synPerf = adapter.computePerformance(
+            "syn", synthetic, "all", LocalDate.of(2023, 1, 1), LocalDate.of(2023, 12, 31), "EUR");
+        assertEquals(1, synPerf.cashflows().size());
+        CashflowDay cf = synPerf.cashflows().get(0);
+        assertEquals(LocalDate.of(2023, 1, 5), cf.date());
+        assertEquals(2000.0, cf.netAmount(), 0.01);
+        assertEquals(1, cf.items().size());
+        assertEquals("DEPOSIT", cf.items().get(0).type());
+        assertEquals("Main Cash", cf.items().get(0).label());
+
+        PerformanceReport samplePerf = adapter.computePerformance("sample", client, "all", null, null, "EUR");
+        assertFalse(samplePerf.cashflows().isEmpty(), "Sample portfolio should have non-zero cashflow days");
+        assertTrue(samplePerf.cashflows().stream().allMatch(c -> Math.abs(c.netAmount()) > 0.0));
+    }
 }

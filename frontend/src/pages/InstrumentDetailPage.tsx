@@ -34,7 +34,8 @@ type InstrumentTxSortField =
   | 'taxes'
   | 'amount';
 
-type ActivityTab = 'transactions' | 'trades';
+type ActivityTab = 'transactions' | 'trades' | 'dividends';
+type InstrumentDivSortField = 'date' | 'account' | 'shares' | 'taxes' | 'amount';
 
 export function InstrumentDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
@@ -45,6 +46,8 @@ export function InstrumentDetailPage() {
   const [activeTab, setActiveTab] = useState<ActivityTab>('transactions');
   const [txSortBy, setTxSortBy] = useState<InstrumentTxSortField>('date');
   const [txSortDir, setTxSortDir] = useState<'asc' | 'desc'>('desc');
+  const [divSortBy, setDivSortBy] = useState<InstrumentDivSortField>('date');
+  const [divSortDir, setDivSortDir] = useState<'asc' | 'desc'>('desc');
   const [tradeStatus, setTradeStatus] = useState<TradeStatusFilter>('all');
   const [tradeSortBy, setTradeSortBy] = useState<TradeSortField>('entryDate');
   const [tradeSortDir, setTradeSortDir] = useState<'asc' | 'desc'>('desc');
@@ -127,6 +130,89 @@ export function InstrumentDetailPage() {
       setTxSortDir(field === 'type' || field === 'portfolio' || field === 'account' ? 'asc' : 'desc');
     }
   };
+
+  const sortedDividends = useMemo(() => {
+    const list = (data?.transactions ?? []).filter((tx) => tx.type === 'DIVIDENDS');
+    const dir = divSortDir === 'asc' ? 1 : -1;
+    list.sort((a, b) => {
+      let cmp = 0;
+      switch (divSortBy) {
+        case 'account':
+          cmp = (a.accountName ?? '').localeCompare(b.accountName ?? '');
+          break;
+        case 'shares':
+          cmp = (a.shares ?? 0) - (b.shares ?? 0);
+          break;
+        case 'taxes':
+          cmp = a.taxes - b.taxes;
+          break;
+        case 'amount':
+          cmp = a.amount - b.amount;
+          break;
+        case 'date':
+        default:
+          cmp = a.dateTime.localeCompare(b.dateTime);
+          break;
+      }
+      if (cmp !== 0) return cmp * dir;
+      return b.dateTime.localeCompare(a.dateTime);
+    });
+    return list;
+  }, [data?.transactions, divSortBy, divSortDir]);
+
+  const handleDivSort = (key: string) => {
+    const field = key as InstrumentDivSortField;
+    if (divSortBy === field) {
+      setDivSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setDivSortBy(field);
+      setDivSortDir(field === 'account' ? 'asc' : 'desc');
+    }
+  };
+
+  const divColumns = useMemo<DataTableColumn<InstrumentTransaction>[]>(
+    () => [
+      {
+        id: 'date',
+        header: t('transactions.date'),
+        sortKey: 'date',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => formatDate(tx.date, locale),
+      },
+      {
+        id: 'account',
+        header: t('transactions.cashAccount'),
+        sortKey: 'account',
+        cellClassName: 'text-xs text-fg-muted max-w-[220px] truncate',
+        cell: (tx) => tx.accountName || tx.portfolioName || '—',
+      },
+      {
+        id: 'shares',
+        header: t('transactions.shares'),
+        align: 'right',
+        sortKey: 'shares',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => (tx.shares !== null && tx.shares !== 0 ? formatShares(tx.shares, locale) : '—'),
+      },
+      {
+        id: 'taxes',
+        header: t('transactions.taxes'),
+        align: 'right',
+        sortKey: 'taxes',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => (tx.taxes > 0 ? formatCurrency(tx.taxes, tx.currency, locale) : '—'),
+      },
+      {
+        id: 'amount',
+        header: t('transactions.amount'),
+        align: 'right',
+        sortKey: 'amount',
+        cellClassName: 'font-semibold tabular-nums text-positive whitespace-nowrap',
+        cell: (tx) => formatCurrency(tx.amount, tx.currency, locale),
+      },
+    ],
+    [t, locale],
+  );
 
   const txColumns = useMemo<DataTableColumn<InstrumentTransaction>[]>(
     () => [
@@ -434,13 +520,14 @@ export function InstrumentDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Unified Activity Card: Transactions (N) | Trades (M) */}
+      {/* Unified Activity Card: Transactions (N) | Trades (M) | Dividends (K) */}
       <Card bleed className="border-t-0 md:border-t overflow-hidden">
-        <CardHeader>
+        <CardHeader className="px-3.5 py-2.5 md:px-4 md:py-2.5">
           <SegmentedControl
             value={activeTab}
             onValueChange={setActiveTab}
             ariaLabel={t('instrument.transactions')}
+            size="sm"
             options={[
               {
                 value: 'transactions',
@@ -453,6 +540,12 @@ export function InstrumentDetailPage() {
                 label: tradesQuery.data
                   ? `${t('trades.title')} (${tradesQuery.data.trades.length})`
                   : t('trades.title'),
+              },
+              {
+                value: 'dividends',
+                label: isInitialLoading
+                  ? t('dividends.dividendsLabel')
+                  : `${t('dividends.dividendsLabel')} (${sortedDividends.length})`,
               },
             ]}
           />
@@ -490,6 +583,14 @@ export function InstrumentDetailPage() {
               />
             </div>
           )}
+          {activeTab === 'dividends' && pos && sortedDividends.length > 0 && (
+            <span
+              title={t('instrument.dividendsReceived')}
+              className="text-xs font-semibold tabular-nums text-positive"
+            >
+              {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
+            </span>
+          )}
         </CardHeader>
         <CardContent className="px-0 pb-1 md:px-0 md:pb-0">
           {activeTab === 'transactions' ? (
@@ -516,7 +617,7 @@ export function InstrumentDetailPage() {
                 </div>
 
                 {/* Mobile Compact 2-Line List (< 768px) */}
-                <div className="md:hidden divide-y divide-border">
+                <div className="md:hidden divide-y divide-border border-t border-border">
                   {sortedTransactions.map((tx) => (
                     <div
                       key={tx.uuid}
@@ -548,24 +649,84 @@ export function InstrumentDetailPage() {
                 </div>
               </>
             )
-          ) : !tradesQuery.data && tradesQuery.isPending ? (
+          ) : activeTab === 'trades' ? (
+            !tradesQuery.data && tradesQuery.isPending ? (
+              <div className="px-3.5 md:px-5 md:pb-5">
+                <Skeleton className="h-24 w-full" />
+              </div>
+            ) : tradesQuery.data && tradesQuery.data.trades.length > 0 ? (
+              <TradesTable
+                trades={tradesQuery.data.trades}
+                currency={tradesQuery.data.currency || activeCurrency}
+                showSecurity={false}
+                sortBy={tradeSortBy}
+                sortDir={tradeSortDir}
+                onSortChange={(field, dir) => {
+                  setTradeSortBy(field);
+                  setTradeSortDir(dir);
+                }}
+              />
+            ) : (
+              <EmptyState title={t('trades.empty')} />
+            )
+          ) : isInitialLoading ? (
             <div className="px-3.5 md:px-5 md:pb-5">
               <Skeleton className="h-24 w-full" />
             </div>
-          ) : tradesQuery.data && tradesQuery.data.trades.length > 0 ? (
-            <TradesTable
-              trades={tradesQuery.data.trades}
-              currency={tradesQuery.data.currency || activeCurrency}
-              showSecurity={false}
-              sortBy={tradeSortBy}
-              sortDir={tradeSortDir}
-              onSortChange={(field, dir) => {
-                setTradeSortBy(field);
-                setTradeSortDir(dir);
-              }}
-            />
+          ) : sortedDividends.length === 0 ? (
+            <EmptyState title={t('dividends.empty')} />
           ) : (
-            <EmptyState title={t('trades.empty')} />
+            <>
+              {/* Desktop Sortable Dividends DataTable */}
+              <div className="hidden md:block">
+                <DataTable
+                  data={sortedDividends}
+                  columns={divColumns}
+                  getRowKey={(tx) => tx.uuid}
+                  sortBy={divSortBy}
+                  sortDir={divSortDir}
+                  onSort={handleDivSort}
+                  compact
+                  borderedTop
+                />
+              </div>
+
+              {/* Mobile Compact Dividends List */}
+              <div className="md:hidden divide-y divide-border border-t border-border">
+                {sortedDividends.map((tx) => (
+                  <div
+                    key={tx.uuid}
+                    className="flex items-center justify-between gap-3 py-2.5 px-3.5 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-fg tabular-nums">
+                        {formatDate(tx.date, locale)}
+                      </div>
+                      <div className="text-xs text-fg-muted truncate mt-0.5 tabular-nums">
+                        {[
+                          tx.accountName || tx.portfolioName,
+                          tx.shares !== null && tx.shares !== 0
+                            ? `${formatShares(tx.shares, locale)} ${t('instrument.shares')}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-semibold tabular-nums text-positive">
+                        {formatCurrency(tx.amount, tx.currency, locale)}
+                      </div>
+                      {tx.taxes > 0 && (
+                        <div className="text-[11px] text-fg-muted tabular-nums">
+                          {t('dividends.taxes')}: {formatCurrency(tx.taxes, tx.currency, locale)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

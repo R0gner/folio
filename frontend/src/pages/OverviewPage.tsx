@@ -263,6 +263,7 @@ export function OverviewPage() {
             {performanceQuery.data && performanceQuery.data.series.length > 0 ? (
               <PerformanceChart
                 series={performanceQuery.data.series}
+                cashflows={performanceQuery.data.cashflows}
                 mode={chartMode}
                 currency={performanceQuery.data.currency}
                 className="h-full w-full min-h-0"
@@ -285,6 +286,7 @@ export function OverviewPage() {
           ) : performanceQuery.data && performanceQuery.data.series.length > 0 ? (
             <PerformanceChart
               series={performanceQuery.data.series}
+              cashflows={performanceQuery.data.cashflows}
               mode={chartMode}
               currency={performanceQuery.data.currency}
               className="h-[235px] sm:h-[290px]"

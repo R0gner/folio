@@ -315,9 +315,23 @@ Query params: `filter`, `from`, `to`, `currency`.
       "delta": 420.40,
       "netTransfer": 0.0
     }
+  ],
+  "cashflows": [
+    {
+      "date": "2026-03-15",
+      "netAmount": 1000.00,
+      "items": [
+        {
+          "type": "DEPOSIT",
+          "label": "Verrechnungskonto",
+          "amount": 1000.00
+        }
+      ]
+    }
   ]
 }
 ```
+*Note:* `cashflows` contains only dates within `[from, to]` that have non-zero net transferals (`PerformanceIndex.getTransferals()`), respecting `filter` and `currency`. `items` lists the underlying `DEPOSIT`, `REMOVAL`, `DELIVERY_INBOUND`, and `DELIVERY_OUTBOUND` events on that date with signed `amount` (+ inflow, - outflow).
 
 ---
 

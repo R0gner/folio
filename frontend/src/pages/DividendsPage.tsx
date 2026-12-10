@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowUpRight,
   ChevronRight,
   Coins,
   ExternalLink,
@@ -165,9 +166,13 @@ export function DividendsPage() {
               e.stopPropagation();
               saveRouteScroll('/dividends');
             }}
-            className="font-medium text-fg hover:text-accent hover:underline cursor-pointer block truncate"
+            className="folio-link-hover font-medium text-fg hover:text-accent hover:underline underline-offset-4 inline-flex items-center gap-1 max-w-full group/link cursor-pointer"
           >
-            {sec.name}
+            <span className="truncate">{sec.name}</span>
+            <ArrowUpRight
+              className="folio-link-icon w-3.5 h-3.5 shrink-0 text-fg-muted group-hover/link:text-accent transition-colors"
+              aria-hidden="true"
+            />
           </Link>
         ),
       },
@@ -553,10 +558,23 @@ export function DividendsPage() {
                               : ''}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <span className="text-sm font-semibold tabular-nums text-positive whitespace-nowrap">
                             {formatCurrency(sec.totalAmount, activeCurrency, locale)}
                           </span>
+                          <Link
+                            to={`/securities/${sec.securityUuid}`}
+                            state={{ fromTab: '/dividends' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              saveRouteScroll('/dividends');
+                            }}
+                            aria-label={`${t('dividends.viewSecurity')}: ${sec.name}`}
+                            title={t('dividends.viewSecurity')}
+                            className="folio-link-hover inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-lg text-fg-muted hover:text-accent hover:bg-surface-hover active:bg-surface-hover transition-colors"
+                          >
+                            <ArrowUpRight className="folio-link-icon h-4 w-4" aria-hidden="true" />
+                          </Link>
                           <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
                         </div>
                       </div>

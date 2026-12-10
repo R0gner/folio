@@ -1,15 +1,40 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
 import { CHART_PALETTE } from '@/components/charts/EChart';
-import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { saveRouteScroll } from '@/hooks/useScrollRestoration';
 import { formatCurrency, formatPercent } from '@/lib/format';
+
+function readStoredDrillPath(key: string): string[] {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
+function writeStoredDrillPath(key: string, path: string[]) {
+  try {
+    if (path.length === 0) {
+      sessionStorage.removeItem(key);
+    } else {
+      sessionStorage.setItem(key, JSON.stringify(path));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface DrilldownEntry extends DonutSliceInput {
   entryKind: 'category' | 'position';
@@ -61,17 +86,36 @@ export function DrilldownDonut({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { locale } = usePortfolio();
+  const { locale, selectedFileId } = usePortfolio();
 
-  // Store path keyed by taxonomy.id so switching taxonomy cleanly starts at root
-  const [pathByTax, setPathByTax] = useState<Record<string, string[]>>({});
-  const path = useMemo(() => pathByTax[taxonomy.id] ?? [], [pathByTax, taxonomy.id]);
+  const storageKey = `folio:donut-path:${selectedFileId ?? 'default'}:${location.pathname}:${taxonomy.id}`;
+  const prevTaxIdRef = useRef<string>(taxonomy.id);
+
+  const [pathByKey, setPathByKey] = useState<Record<string, string[]>>(() => ({
+    [storageKey]: readStoredDrillPath(storageKey),
+  }));
+
+  // Reset stored path when the user explicitly switches taxonomy while on the same page
+  useEffect(() => {
+    if (prevTaxIdRef.current !== taxonomy.id) {
+      prevTaxIdRef.current = taxonomy.id;
+      writeStoredDrillPath(storageKey, []);
+    }
+  }, [taxonomy.id, storageKey]);
+
+  const path = useMemo(() => {
+    if (storageKey in pathByKey) {
+      return pathByKey[storageKey];
+    }
+    return readStoredDrillPath(storageKey);
+  }, [pathByKey, storageKey]);
 
   const setPath = useCallback(
     (next: string[]) => {
-      setPathByTax((prev) => ({ ...prev, [taxonomy.id]: next }));
+      writeStoredDrillPath(storageKey, next);
+      setPathByKey((prev) => ({ ...prev, [storageKey]: next }));
     },
-    [taxonomy.id],
+    [storageKey],
   );
 
   // Resolve breadcrumb trail of categories from root
@@ -164,51 +208,44 @@ export function DrilldownDonut({
 
   return (
     <>
-      {/* Unified Single Header Row: Root title OR in-place Back + Clickable Breadcrumb */}
-      <CardHeader className="min-h-[48px] flex-nowrap">
-        {trail.length > 0 ? (
-          <div
-            aria-label="Allocation breadcrumb"
-            className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden text-xs"
-          >
-            <Button
-              variant="ghost"
-              size="iconSm"
-              onClick={() => setPath(trail.slice(0, -1).map((c) => c.id))}
-              aria-label={t('taxonomies.back')}
-              className="h-7 w-7 -ml-1.5 shrink-0 text-fg-muted hover:text-fg"
+      {/* Fixed-Height Single Header Row: Root title + inline clickable breadcrumb (ZERO vertical jump) */}
+      <CardHeader className="h-12 py-0 md:py-0 flex-nowrap items-center">
+        <div className="h-8 flex items-center min-w-0 flex-1 overflow-hidden">
+          {trail.length > 0 ? (
+            <nav
+              aria-label="Allocation breadcrumb"
+              className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden text-sm tracking-tight"
             >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div className="flex items-center gap-1 min-w-0 truncate">
               <button
                 type="button"
                 onClick={() => setPath([])}
-                className="text-fg-muted hover:text-fg transition-colors cursor-pointer truncate shrink"
+                className="font-semibold text-fg-muted hover:text-accent hover:underline underline-offset-4 transition-colors cursor-pointer truncate shrink"
               >
-                {taxonomy.name}
+                {rootTitle || taxonomy.name}
               </button>
               {trail.map((cat, idx) => (
-                <span key={cat.id} className="inline-flex items-center gap-1 min-w-0">
-                  <span className="text-fg-subtle shrink-0">/</span>
+                <span key={cat.id} className="inline-flex items-center gap-1.5 min-w-0">
+                  <span className="text-fg-subtle shrink-0" aria-hidden="true">
+                    ›
+                  </span>
                   {idx === trail.length - 1 ? (
                     <span className="font-semibold text-fg truncate">{cat.name}</span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setPath(trail.slice(0, idx + 1).map((c) => c.id))}
-                      className="text-fg-muted hover:text-fg transition-colors cursor-pointer truncate"
+                      className="font-semibold text-fg-muted hover:text-accent hover:underline underline-offset-4 transition-colors cursor-pointer truncate"
                     >
                       {cat.name}
                     </button>
                   )}
                 </span>
               ))}
-            </div>
-          </div>
-        ) : (
-          <CardTitle className="truncate">{rootTitle || taxonomy.name}</CardTitle>
-        )}
+            </nav>
+          ) : (
+            <CardTitle className="truncate">{rootTitle || taxonomy.name}</CardTitle>
+          )}
+        </div>
 
         {headerRight && <div className="shrink-0">{headerRight}</div>}
       </CardHeader>
