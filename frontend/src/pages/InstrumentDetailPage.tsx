@@ -34,12 +34,15 @@ type InstrumentTxSortField =
   | 'taxes'
   | 'amount';
 
+type ActivityTab = 'transactions' | 'trades';
+
 export function InstrumentDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { currency, locale, setDetailTitle } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<ActivityTab>('transactions');
   const [txSortBy, setTxSortBy] = useState<InstrumentTxSortField>('date');
   const [txSortDir, setTxSortDir] = useState<'asc' | 'desc'>('desc');
   const [tradeStatus, setTradeStatus] = useState<TradeStatusFilter>('all');
@@ -431,118 +434,138 @@ export function InstrumentDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Security Matched FIFO Trades Section (right above Instrument Transactions) */}
-      {(tradesQuery.isPending || (tradesQuery.data && tradesQuery.data.summary.totalTrades > 0)) && (
-        <Card bleed className="border-t-0 md:border-t overflow-hidden">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CardTitle>{t('trades.title')}</CardTitle>
-              {tradesQuery.data && (
-                <span className="text-xs text-fg-muted tabular-nums">
-                  ({tradesQuery.data.trades.length})
-                </span>
-              )}
-            </div>
-            {tradesQuery.data &&
-              tradesQuery.data.summary.openTrades > 0 &&
-              tradesQuery.data.summary.closedTrades > 0 && (
-                <SegmentedControl
-                  value={tradeStatus}
-                  onValueChange={setTradeStatus}
-                  ariaLabel={t('trades.status')}
-                  size="sm"
-                  options={[
-                    { value: 'all', label: t('trades.statusAll') },
-                    { value: 'open', label: t('trades.statusOpen') },
-                    { value: 'closed', label: t('trades.statusClosed') },
-                  ]}
-                />
-              )}
-          </CardHeader>
-          <CardContent className="px-0 pb-1 md:px-0 md:pb-0">
-            {!tradesQuery.data && tradesQuery.isPending ? (
-              <div className="px-3.5 md:px-5 md:pb-5">
-                <Skeleton className="h-24 w-full" />
-              </div>
-            ) : tradesQuery.data && tradesQuery.data.trades.length > 0 ? (
-              <TradesTable
-                trades={tradesQuery.data.trades}
-                currency={tradesQuery.data.currency || activeCurrency}
-                showSecurity={false}
-                sortBy={tradeSortBy}
-                sortDir={tradeSortDir}
-                onSortChange={(field, dir) => {
-                  setTradeSortBy(field);
-                  setTradeSortDir(dir);
-                }}
-              />
-            ) : (
-              <EmptyState title={t('trades.empty')} />
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Instrument Transactions: Desktop single-line sortable table + Mobile 2-line list */}
+      {/* Unified Activity Card: Transactions (N) | Trades (M) */}
       <Card bleed className="border-t-0 md:border-t overflow-hidden">
         <CardHeader>
-          <CardTitle>{t('instrument.transactions')}</CardTitle>
+          <SegmentedControl
+            value={activeTab}
+            onValueChange={setActiveTab}
+            ariaLabel={t('instrument.transactions')}
+            options={[
+              {
+                value: 'transactions',
+                label: isInitialLoading
+                  ? t('transactions.title')
+                  : `${t('transactions.title')} (${sortedTransactions.length})`,
+              },
+              {
+                value: 'trades',
+                label: tradesQuery.data
+                  ? `${t('trades.title')} (${tradesQuery.data.trades.length})`
+                  : t('trades.title'),
+              },
+            ]}
+          />
+          {activeTab === 'trades' && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {tradesQuery.data && tradesQuery.data.trades.length > 0 && (
+                <span
+                  title={t('trades.totalPnl')}
+                  className={`text-xs font-semibold tabular-nums ${
+                    tradesQuery.data.summary.totalProfitLoss > 0
+                      ? 'text-positive'
+                      : tradesQuery.data.summary.totalProfitLoss < 0
+                        ? 'text-negative'
+                        : 'text-fg-muted'
+                  }`}
+                >
+                  {formatCurrency(
+                    tradesQuery.data.summary.totalProfitLoss,
+                    tradesQuery.data.currency || activeCurrency,
+                    locale,
+                    { signed: true },
+                  )}
+                </span>
+              )}
+              <SegmentedControl
+                value={tradeStatus}
+                onValueChange={setTradeStatus}
+                ariaLabel={t('trades.status')}
+                size="sm"
+                options={[
+                  { value: 'all', label: t('trades.statusAll') },
+                  { value: 'open', label: t('trades.statusOpen') },
+                  { value: 'closed', label: t('trades.statusClosed') },
+                ]}
+              />
+            </div>
+          )}
         </CardHeader>
         <CardContent className="px-0 pb-1 md:px-0 md:pb-0">
-          {isInitialLoading ? (
-            <div className="px-3.5 md:px-5 md:pb-5">
-              <Skeleton className="h-32 w-full" />
-            </div>
-          ) : sortedTransactions.length === 0 ? (
-            <EmptyState title={t('instrument.noTransactions')} />
-          ) : (
-            <>
-              {/* Canonical Desktop Single-Line Sortable DataTable (>= 768px) */}
-              <div className="hidden md:block">
-                <DataTable
-                  data={sortedTransactions}
-                  columns={txColumns}
-                  getRowKey={(tx) => tx.uuid}
-                  sortBy={txSortBy}
-                  sortDir={txSortDir}
-                  onSort={handleTxSort}
-                  compact
-                  borderedTop
-                />
+          {activeTab === 'transactions' ? (
+            isInitialLoading ? (
+              <div className="px-3.5 md:px-5 md:pb-5">
+                <Skeleton className="h-32 w-full" />
               </div>
+            ) : sortedTransactions.length === 0 ? (
+              <EmptyState title={t('instrument.noTransactions')} />
+            ) : (
+              <>
+                {/* Canonical Desktop Single-Line Sortable DataTable (>= 768px) */}
+                <div className="hidden md:block">
+                  <DataTable
+                    data={sortedTransactions}
+                    columns={txColumns}
+                    getRowKey={(tx) => tx.uuid}
+                    sortBy={txSortBy}
+                    sortDir={txSortDir}
+                    onSort={handleTxSort}
+                    compact
+                    borderedTop
+                  />
+                </div>
 
-              {/* Mobile Compact 2-Line List (< 768px) */}
-              <div className="md:hidden divide-y divide-border">
-                {sortedTransactions.map((tx) => (
-                  <div
-                    key={tx.uuid}
-                    className="flex items-center justify-between gap-3 py-2.5 px-3.5 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <TransactionBadge type={tx.type} compact />
-                        <span className="text-xs text-fg-muted tabular-nums">
-                          {formatDate(tx.date, locale)}
-                        </span>
-                      </div>
-                      <div className="text-xs text-fg-muted mt-1 truncate">
-                        {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-medium tabular-nums text-fg">
-                        {formatCurrency(tx.amount, tx.currency, locale)}
-                      </div>
-                      {tx.shares !== null && tx.shares !== 0 && (
-                        <div className="text-xs text-fg-muted tabular-nums">
-                          {formatShares(tx.shares, locale)} {t('instrument.shares')}
+                {/* Mobile Compact 2-Line List (< 768px) */}
+                <div className="md:hidden divide-y divide-border">
+                  {sortedTransactions.map((tx) => (
+                    <div
+                      key={tx.uuid}
+                      className="flex items-center justify-between gap-3 py-2.5 px-3.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <TransactionBadge type={tx.type} compact />
+                          <span className="text-xs text-fg-muted tabular-nums">
+                            {formatDate(tx.date, locale)}
+                          </span>
                         </div>
-                      )}
+                        <div className="text-xs text-fg-muted mt-1 truncate">
+                          {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-medium tabular-nums text-fg">
+                          {formatCurrency(tx.amount, tx.currency, locale)}
+                        </div>
+                        {tx.shares !== null && tx.shares !== 0 && (
+                          <div className="text-xs text-fg-muted tabular-nums">
+                            {formatShares(tx.shares, locale)} {t('instrument.shares')}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </>
+                  ))}
+                </div>
+              </>
+            )
+          ) : !tradesQuery.data && tradesQuery.isPending ? (
+            <div className="px-3.5 md:px-5 md:pb-5">
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : tradesQuery.data && tradesQuery.data.trades.length > 0 ? (
+            <TradesTable
+              trades={tradesQuery.data.trades}
+              currency={tradesQuery.data.currency || activeCurrency}
+              showSecurity={false}
+              sortBy={tradeSortBy}
+              sortDir={tradeSortDir}
+              onSortChange={(field, dir) => {
+                setTradeSortBy(field);
+                setTradeSortDir(dir);
+              }}
+            />
+          ) : (
+            <EmptyState title={t('trades.empty')} />
           )}
         </CardContent>
       </Card>

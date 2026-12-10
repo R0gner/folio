@@ -466,9 +466,20 @@ export const api = {
         if (cmp !== 0) return cmp * dir;
         return b.entryDate.localeCompare(a.entryDate);
       });
+      const isFiltered = Boolean(params?.security || (params?.status && params.status !== 'all'));
+      const summary = isFiltered
+        ? {
+            ...full.summary,
+            totalTrades: list.length,
+            openTrades: list.filter((tr) => tr.status === 'OPEN').length,
+            closedTrades: list.filter((tr) => tr.status === 'CLOSED').length,
+            totalProfitLoss: list.reduce((sum, tr) => sum + tr.profitLoss, 0),
+          }
+        : full.summary;
       return {
         ...full,
         status: params?.status ?? 'all',
+        summary,
         trades: list,
       };
     }
