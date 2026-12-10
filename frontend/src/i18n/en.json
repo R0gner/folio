@@ -6,6 +6,7 @@
   "nav": {
     "overview": "Overview",
     "holdings": "Holdings",
+    "trades": "Trades",
     "dividends": "Dividends",
     "taxonomies": "Allocation",
     "transactions": "Transactions"
@@ -178,6 +179,33 @@
       "TRANSFER_IN": "Transfer In",
       "TRANSFER_OUT": "Transfer Out"
     }
+  },
+  "trades": {
+    "title": "Trades",
+    "totalPnl": "Total P&L",
+    "openClosed": "Open / Closed",
+    "winRate": "Win Rate",
+    "winLoss": "{{wins}} W / {{losses}} L",
+    "avgDuration": "Avg. Duration",
+    "statusAll": "All",
+    "statusOpen": "Open",
+    "statusClosed": "Closed",
+    "searchPlaceholder": "Search security or depot…",
+    "security": "Security",
+    "status": "Status",
+    "start": "Start",
+    "end": "End",
+    "duration": "Duration",
+    "shares": "Shares",
+    "entryValue": "Entry",
+    "exitValue": "Exit / Current",
+    "pnl": "P&L",
+    "returnPct": "Return %",
+    "irr": "IRR",
+    "daysShort": "d",
+    "yearsShort": "y",
+    "count": "{{count}} trades",
+    "empty": "No trades match your filter."
   },
   "auth": {
     "title": "Sign in to Folio",

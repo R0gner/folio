@@ -415,4 +415,59 @@ export interface QuoteRefreshResponse {
   errors: string[];
 }
 
+export type TradeStatus = 'OPEN' | 'CLOSED';
+export type TradeStatusFilter = 'all' | 'open' | 'closed';
+export type TradeSortField =
+  | 'entryDate'
+  | 'exitDate'
+  | 'security'
+  | 'shares'
+  | 'entryValue'
+  | 'exitValue'
+  | 'profitLoss'
+  | 'returnPct'
+  | 'irr'
+  | 'holdingPeriodDays';
+
+export interface TradeItem {
+  id: string;
+  securityUuid: string;
+  securityName: string;
+  ticker: string | null;
+  portfolioName: string | null;
+  status: TradeStatus;
+  shares: number;
+  entryDate: string;
+  exitDate: string | null;
+  holdingPeriodDays: number;
+  entryValue: number;
+  exitValue: number;
+  profitLoss: number;
+  returnPct: number | null;
+  irr: number | null;
+  currency: string;
+}
+
+export interface TradesSummary {
+  totalTrades: number;
+  openTrades: number;
+  closedTrades: number;
+  winningTrades: number;
+  losingTrades: number;
+  winRate: number | null;
+  totalProfitLoss: number;
+  averageReturnPct: number | null;
+  averageHoldingPeriodDays: number | null;
+}
+
+export interface TradesResponse {
+  fileId: string;
+  filter: string;
+  currency: string;
+  status: TradeStatusFilter;
+  summary: TradesSummary;
+  trades: TradeItem[];
+  warnings?: string[];
+}
+
 export type TimeframeKey = '1M' | '3M' | 'YTD' | '1Y' | '3Y' | '5Y' | 'MAX';

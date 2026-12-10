@@ -96,6 +96,9 @@ async function main() {
     const taxonomies = await fetchJson(`/files/${fid}/taxonomies`);
     writeJson(`${fdir}/taxonomies.json`, taxonomies);
 
+    const trades = await fetchJson(`/files/${fid}/trades`);
+    writeJson(`${fdir}/trades.json`, trades);
+
     // Export all transactions (up to 1000 per page)
     const firstTx = await fetchJson(`/files/${fid}/transactions?limit=1000&offset=0`);
     const allTx = [...(firstTx.transactions ?? [])];

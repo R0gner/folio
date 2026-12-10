@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
-  ArrowUpDown,
   ChevronRight,
   Coins,
   ExternalLink,
@@ -12,12 +9,15 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { DividendBySecurity, DividendPayment } from '@/api/types';
 import { DividendBarChart } from '@/components/charts/DividendBarChart';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery } from '@/hooks/useQueries';
@@ -130,7 +130,8 @@ export function DividendsPage() {
   const isInitialLoading = !dividendsQuery.data && dividendsQuery.isPending;
   const hasInterest = (data?.totalInterest ?? 0) > 0;
 
-  const handleSummarySort = (field: BreakdownSortField) => {
+  const handleSummarySort = (key: string) => {
+    const field = key as BreakdownSortField;
     if (sortBy === field) {
       setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
     } else {
@@ -139,7 +140,8 @@ export function DividendsPage() {
     }
   };
 
-  const handlePayoutSort = (field: PayoutSortField) => {
+  const handlePayoutSort = (key: string) => {
+    const field = key as PayoutSortField;
     if (payoutSortBy === field) {
       setPayoutSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
     } else {
@@ -147,6 +149,114 @@ export function DividendsPage() {
       setPayoutSortDir(field === 'accountName' ? 'asc' : 'desc');
     }
   };
+
+  const summaryColumns = useMemo<DataTableColumn<DividendBySecurity>[]>(
+    () => [
+      {
+        id: 'name',
+        header: t('dividends.security'),
+        sortKey: 'name',
+        cellClassName: 'max-w-[320px]',
+        cell: (sec) => (
+          <Link
+            to={`/securities/${sec.securityUuid}`}
+            state={{ fromTab: '/dividends' }}
+            onClick={(e) => {
+              e.stopPropagation();
+              saveRouteScroll('/dividends');
+            }}
+            className="font-medium text-fg hover:text-accent hover:underline cursor-pointer block truncate"
+          >
+            {sec.name}
+          </Link>
+        ),
+      },
+      {
+        id: 'paymentsCount',
+        header: t('dividends.payments'),
+        align: 'right',
+        sortKey: 'paymentsCount',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (sec) => sec.paymentsCount,
+      },
+      {
+        id: 'lastPaymentDate',
+        header: t('dividends.lastPayment'),
+        align: 'right',
+        sortKey: 'lastPaymentDate',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (sec) => formatDate(sec.lastPaymentDate, locale),
+      },
+      {
+        id: 'totalAmount',
+        header: t('dividends.grossAmount'),
+        align: 'right',
+        sortKey: 'totalAmount',
+        cellClassName: 'whitespace-nowrap',
+        cell: (sec) => (
+          <div className="inline-flex items-center justify-end gap-1.5">
+            <span className="font-semibold tabular-nums text-positive">
+              {formatCurrency(sec.totalAmount, activeCurrency, locale)}
+            </span>
+            <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
+          </div>
+        ),
+      },
+    ],
+    [t, locale, activeCurrency],
+  );
+
+  const payoutColumns = useMemo<DataTableColumn<DividendPayment>[]>(
+    () => [
+      {
+        id: 'date',
+        header: t('transactions.date'),
+        sortKey: 'date',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (p) => formatDate(p.date, locale),
+      },
+      {
+        id: 'accountName',
+        header: t('transactions.account'),
+        sortKey: 'accountName',
+        cellClassName: 'text-xs text-fg-muted max-w-[200px] truncate',
+        cell: (p) => p.accountName || '—',
+      },
+      {
+        id: 'shares',
+        header: t('transactions.shares'),
+        align: 'right',
+        sortKey: 'shares',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (p) => (p.shares !== null && p.shares !== 0 ? formatShares(p.shares, locale) : '—'),
+      },
+      {
+        id: 'grossAmount',
+        header: t('dividends.grossAmount'),
+        align: 'right',
+        sortKey: 'grossAmount',
+        cellClassName: 'tabular-nums text-fg whitespace-nowrap',
+        cell: (p) => formatCurrency(p.grossAmount, p.currency, locale),
+      },
+      {
+        id: 'taxes',
+        header: t('dividends.taxes'),
+        align: 'right',
+        sortKey: 'taxes',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (p) => (p.taxes > 0 ? formatCurrency(p.taxes, p.currency, locale) : '—'),
+      },
+      {
+        id: 'netAmount',
+        header: t('dividends.netAmount'),
+        align: 'right',
+        sortKey: 'netAmount',
+        cellClassName: 'font-semibold tabular-nums text-positive whitespace-nowrap',
+        cell: (p) => formatCurrency(p.netAmount, p.currency, locale),
+      },
+    ],
+    [t, locale],
+  );
 
   const openSecurityDividends = (secUuid: string) => {
     saveRouteScroll('/dividends');
@@ -236,36 +346,15 @@ export function DividendsPage() {
               </div>
             </div>
 
-            <div
-              role="group"
-              aria-label={t('dividends.chartTitle')}
-              className="inline-flex rounded-lg border border-border bg-bg p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setGroupMode('monthly')}
-                aria-pressed={groupMode === 'monthly'}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                  groupMode === 'monthly'
-                    ? 'bg-surface text-fg shadow-xs'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
-              >
-                {t('dividends.monthly')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setGroupMode('annual')}
-                aria-pressed={groupMode === 'annual'}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                  groupMode === 'annual'
-                    ? 'bg-surface text-fg shadow-xs'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
-              >
-                {t('dividends.annual')}
-              </button>
-            </div>
+            <SegmentedControl
+              value={groupMode}
+              onValueChange={setGroupMode}
+              ariaLabel={t('dividends.chartTitle')}
+              options={[
+                { value: 'monthly', label: t('dividends.monthly') },
+                { value: 'annual', label: t('dividends.annual') },
+              ]}
+            />
           </CardHeader>
           <CardContent
             className={`px-1 pb-2.5 md:px-4 md:pb-4 transition-opacity duration-150 ${
@@ -352,80 +441,17 @@ export function DividendsPage() {
                 <EmptyState title={t('dividends.empty')} />
               ) : (
                 <>
-                  {/* Desktop Sortable Per-Security Payouts Table */}
-                  <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-sm border-collapse">
-                      <thead>
-                        <tr className="border-b border-border bg-surface-subtle text-xs">
-                          {(
-                            [
-                              { field: 'date', label: t('transactions.date'), align: 'left' },
-                              { field: 'accountName', label: t('transactions.account'), align: 'left' },
-                              { field: 'shares', label: t('transactions.shares'), align: 'right' },
-                              { field: 'grossAmount', label: t('dividends.grossAmount'), align: 'right' },
-                              { field: 'taxes', label: t('dividends.taxes'), align: 'right' },
-                              { field: 'netAmount', label: t('dividends.netAmount'), align: 'right' },
-                            ] as const
-                          ).map(({ field, label, align }) => {
-                            const active = payoutSortBy === field;
-                            return (
-                              <th
-                                key={field}
-                                scope="col"
-                                className={`px-4 py-2.5 font-medium whitespace-nowrap ${
-                                  active ? 'text-fg' : 'text-fg-muted'
-                                } ${align === 'right' ? 'text-right' : 'text-left'}`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => handlePayoutSort(field)}
-                                  className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
-                                    align === 'right' ? 'flex-row-reverse' : ''
-                                  }`}
-                                >
-                                  <span>{label}</span>
-                                  {active ? (
-                                    payoutSortDir === 'asc' ? (
-                                      <ArrowUp className="h-3.5 w-3.5 text-accent" />
-                                    ) : (
-                                      <ArrowDown className="h-3.5 w-3.5 text-accent" />
-                                    )
-                                  ) : (
-                                    <ArrowUpDown className="h-3 w-3 opacity-50" />
-                                  )}
-                                </button>
-                              </th>
-                            );
-                          })}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {securityPayouts.map((p) => (
-                          <tr key={p.uuid} className="hover:bg-surface-hover transition-colors">
-                            <td className="px-4 py-2.5 tabular-nums text-fg-muted whitespace-nowrap">
-                              {formatDate(p.date, locale)}
-                            </td>
-                            <td className="px-4 py-2.5 text-xs text-fg-muted max-w-[200px] truncate">
-                              {p.accountName || '—'}
-                            </td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                              {p.shares !== null && p.shares !== 0
-                                ? formatShares(p.shares, locale)
-                                : '—'}
-                            </td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-fg whitespace-nowrap">
-                              {formatCurrency(p.grossAmount, p.currency, locale)}
-                            </td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                              {p.taxes > 0 ? formatCurrency(p.taxes, p.currency, locale) : '—'}
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-positive whitespace-nowrap">
-                              {formatCurrency(p.netAmount, p.currency, locale)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  {/* Canonical Desktop Sortable Per-Security Payouts DataTable */}
+                  <div className="hidden md:block">
+                    <DataTable
+                      data={securityPayouts}
+                      columns={payoutColumns}
+                      getRowKey={(p) => p.uuid}
+                      sortBy={payoutSortBy}
+                      sortDir={payoutSortDir}
+                      onSort={handlePayoutSort}
+                      compact
+                    />
                   </div>
 
                   {/* Mobile Compact Payouts List */}
@@ -484,101 +510,21 @@ export function DividendsPage() {
                 <EmptyState title={t('dividends.empty')} />
               ) : (
                 <>
-                  {/* Desktop Single-Line Sortable Breakdown Table */}
-                  <div className="hidden md:block overflow-x-auto border-t border-border">
-                    <table className="w-full text-sm border-collapse">
-                      <thead>
-                        <tr className="border-b border-border bg-surface-subtle text-xs">
-                          {(
-                            [
-                              { field: 'name', label: t('dividends.security'), align: 'left' },
-                              { field: 'paymentsCount', label: t('dividends.payments'), align: 'right' },
-                              { field: 'lastPaymentDate', label: t('dividends.lastPayment'), align: 'right' },
-                              { field: 'totalAmount', label: t('dividends.grossAmount'), align: 'right' },
-                            ] as const
-                          ).map(({ field, label, align }) => {
-                            const active = sortBy === field;
-                            return (
-                              <th
-                                key={field}
-                                scope="col"
-                                className={`px-4 py-2.5 font-medium whitespace-nowrap ${
-                                  active ? 'text-fg' : 'text-fg-muted'
-                                } ${align === 'right' ? 'text-right' : 'text-left'}`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => handleSummarySort(field)}
-                                  className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
-                                    align === 'right' ? 'flex-row-reverse' : ''
-                                  }`}
-                                >
-                                  <span>{label}</span>
-                                  {active ? (
-                                    sortDir === 'asc' ? (
-                                      <ArrowUp className="h-3.5 w-3.5 text-accent" />
-                                    ) : (
-                                      <ArrowDown className="h-3.5 w-3.5 text-accent" />
-                                    )
-                                  ) : (
-                                    <ArrowUpDown className="h-3 w-3 opacity-50" />
-                                  )}
-                                </button>
-                              </th>
-                            );
-                          })}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {sortedBySecurity.map((sec) => (
-                          <tr
-                            key={sec.securityUuid}
-                            onClick={() => openSecurityDividends(sec.securityUuid)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                openSecurityDividends(sec.securityUuid);
-                              }
-                            }}
-                            tabIndex={0}
-                            role="button"
-                            aria-label={sec.name}
-                            className="hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-surface-hover"
-                          >
-                            <td className="px-4 py-2.5 max-w-[320px]">
-                              <Link
-                                to={`/securities/${sec.securityUuid}`}
-                                state={{ fromTab: '/dividends' }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  saveRouteScroll('/dividends');
-                                }}
-                                className="font-medium text-fg hover:text-accent hover:underline cursor-pointer block truncate"
-                              >
-                                {sec.name}
-                              </Link>
-                            </td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                              {sec.paymentsCount}
-                            </td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                              {formatDate(sec.lastPaymentDate, locale)}
-                            </td>
-                            <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center justify-end gap-1.5">
-                                <span className="font-semibold tabular-nums text-positive">
-                                  {formatCurrency(sec.totalAmount, activeCurrency, locale)}
-                                </span>
-                                <ChevronRight
-                                  className="h-4 w-4 text-fg-subtle shrink-0"
-                                  aria-hidden="true"
-                                />
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  {/* Canonical Desktop Sortable Breakdown DataTable */}
+                  <div className="hidden md:block">
+                    <DataTable
+                      data={sortedBySecurity}
+                      columns={summaryColumns}
+                      getRowKey={(sec) => sec.securityUuid}
+                      sortBy={sortBy}
+                      sortDir={sortDir}
+                      onSort={handleSummarySort}
+                      onRowClick={(sec) => openSecurityDividends(sec.securityUuid)}
+                      getRowAriaLabel={(sec) => sec.name}
+                      rowRole="button"
+                      compact
+                      borderedTop
+                    />
                   </div>
 
                   {/* Mobile Compact Breakdown List */}

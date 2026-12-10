@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import * as Dialog from '@radix-ui/react-dialog';
 import {
   ArrowRight,
   Banknote,
@@ -8,19 +7,20 @@ import {
   Maximize2,
   Percent,
   TrendingUp,
-  X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DonutChart } from '@/components/charts/DonutChart';
-import { CHART_PALETTE, dismissAllChartTooltips } from '@/components/charts/EChart';
+import { CHART_PALETTE } from '@/components/charts/EChart';
+import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
-import { TIMEFRAMES, TimeframeBar } from '@/components/domain/TimeframeBar';
+import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
   Select,
   SelectContent,
@@ -44,8 +44,6 @@ export function OverviewPage() {
   const {
     currency,
     locale,
-    timeframe,
-    setTimeframe,
     setSelectedTaxonomyId,
     resolveActiveTaxonomy,
   } = usePortfolio();
@@ -223,191 +221,56 @@ export function OverviewPage() {
 
         {/* Performance Chart Header + Canvas + Inline Timeframe Pills */}
         <div className="flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-1 md:px-5 md:pt-3.5">
-          <div
-            role="group"
-            aria-label={t('overview.performanceChart')}
-            className="inline-flex rounded-lg border border-border bg-bg p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setChartMode('percent')}
-              aria-pressed={chartMode === 'percent'}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                chartMode === 'percent'
-                  ? 'bg-surface text-fg shadow-xs'
-                  : 'text-fg-muted hover:text-fg'
-              }`}
-            >
-              {t('overview.performanceModePercent')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartMode('value')}
-              aria-pressed={chartMode === 'value'}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                chartMode === 'value'
-                  ? 'bg-surface text-fg shadow-xs'
-                  : 'text-fg-muted hover:text-fg'
-              }`}
-            >
-              {t('overview.performanceModeValue')}
-            </button>
-          </div>
+          <SegmentedControl
+            value={chartMode}
+            onValueChange={setChartMode}
+            ariaLabel={t('overview.performanceChart')}
+            options={[
+              { value: 'value', label: t('overview.performanceModeValue') },
+              { value: 'percent', label: t('overview.performanceModePercent') },
+            ]}
+          />
 
-          <Dialog.Root
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setFullscreenOpen(true)}
+            aria-label={t('overview.expandChart')}
+            title={t('overview.expandChart')}
+            className="h-9 w-9"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </Button>
+
+          <ExpandableChartModal
             open={fullscreenOpen}
-            onOpenChange={(open) => {
-              dismissAllChartTooltips();
-              setFullscreenOpen(open);
-            }}
+            onOpenChange={setFullscreenOpen}
+            title={t('overview.performanceChart')}
+            rightControls={
+              <SegmentedControl
+                value={chartMode}
+                onValueChange={setChartMode}
+                ariaLabel={t('overview.performanceChart')}
+                size="sm"
+                variant="accent"
+                options={[
+                  { value: 'value', label: t('overview.performanceModeValue') },
+                  { value: 'percent', label: t('overview.performanceModePercent') },
+                ]}
+              />
+            }
           >
-            <Dialog.Trigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t('overview.expandChart')}
-                title={t('overview.expandChart')}
-                className="h-9 w-9"
-              >
-                <Maximize2 className="h-4 w-4" />
-              </Button>
-            </Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70" />
-              <Dialog.Content
-                aria-describedby={undefined}
-                className="fixed inset-0 h-[100dvh] w-screen z-50 flex flex-col bg-bg pb-[env(safe-area-inset-bottom)] focus:outline-none overflow-hidden"
-              >
-                <Dialog.Title className="sr-only">
-                  {t('overview.performanceChart')}
-                </Dialog.Title>
-
-                {/* Portrait (<640px & portrait): 2 Clean Rows (Zero horizontal scroll) */}
-                <div className="flex flex-col sm:hidden landscape:hidden border-b border-border bg-surface shrink-0">
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border/60">
-                    <span className="text-sm font-semibold text-fg truncate">
-                      {t('overview.performanceChart')}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="inline-flex rounded-lg border border-border bg-bg p-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setChartMode('percent')}
-                          aria-pressed={chartMode === 'percent'}
-                          className={`px-2 py-0.5 text-xs font-medium rounded-md cursor-pointer ${
-                            chartMode === 'percent' ? 'bg-accent/15 text-accent' : 'text-fg-muted'
-                          }`}
-                        >
-                          {t('overview.performanceModePercent')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setChartMode('value')}
-                          aria-pressed={chartMode === 'value'}
-                          className={`px-2 py-0.5 text-xs font-medium rounded-md cursor-pointer ${
-                            chartMode === 'value' ? 'bg-accent/15 text-accent' : 'text-fg-muted'
-                          }`}
-                        >
-                          {t('overview.performanceModeValue')}
-                        </button>
-                      </div>
-                      <Dialog.Close asChild>
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          aria-label={t('overview.closeFullscreen')}
-                          className="h-9 w-9"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </Dialog.Close>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-7 gap-1 px-2 py-1.5" role="group" aria-label="Timeframe">
-                    {TIMEFRAMES.map((tf) => (
-                      <Button
-                        key={tf}
-                        variant={timeframe === tf ? 'pillActive' : 'pill'}
-                        size="sm"
-                        onClick={() => setTimeframe(tf)}
-                        aria-pressed={timeframe === tf}
-                        className="h-8 px-1 justify-center"
-                      >
-                        {t(`timeframes.${tf}`)}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Landscape & Desktop: Ultra-Compact Single Row */}
-                <div className="hidden sm:flex landscape:flex h-11 px-2 border-b border-border items-center justify-between gap-1.5 shrink-0 bg-surface">
-                  <div role="group" aria-label="Timeframe" className="flex items-center gap-0.5 min-w-0">
-                    {TIMEFRAMES.map((tf) => (
-                      <Button
-                        key={tf}
-                        variant={timeframe === tf ? 'pillActive' : 'pill'}
-                        size="sm"
-                        onClick={() => setTimeframe(tf)}
-                        aria-pressed={timeframe === tf}
-                        className="h-7 px-2 shrink-0"
-                      >
-                        {t(`timeframes.${tf}`)}
-                      </Button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="inline-flex rounded-lg border border-border bg-bg p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setChartMode('percent')}
-                        aria-pressed={chartMode === 'percent'}
-                        className={`px-2 py-0.5 text-xs font-medium rounded-md cursor-pointer ${
-                          chartMode === 'percent' ? 'bg-accent/15 text-accent' : 'text-fg-muted'
-                        }`}
-                      >
-                        {t('overview.performanceModePercent')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setChartMode('value')}
-                        aria-pressed={chartMode === 'value'}
-                        className={`px-2 py-0.5 text-xs font-medium rounded-md cursor-pointer ${
-                          chartMode === 'value' ? 'bg-accent/15 text-accent' : 'text-fg-muted'
-                        }`}
-                      >
-                        {t('overview.performanceModeValue')}
-                      </button>
-                    </div>
-
-                    <Dialog.Close asChild>
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        aria-label={t('overview.closeFullscreen')}
-                        className="h-9 w-9"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </Dialog.Close>
-                  </div>
-                </div>
-
-                <div className="flex-1 min-h-0 w-full px-1 pt-1">
-                  {performanceQuery.data && performanceQuery.data.series.length > 0 ? (
-                    <PerformanceChart
-                      series={performanceQuery.data.series}
-                      mode={chartMode}
-                      currency={performanceQuery.data.currency}
-                      className="h-full w-full min-h-0"
-                    />
-                  ) : (
-                    <EmptyState title={t('overview.noData')} />
-                  )}
-                </div>
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
+            {performanceQuery.data && performanceQuery.data.series.length > 0 ? (
+              <PerformanceChart
+                series={performanceQuery.data.series}
+                mode={chartMode}
+                currency={performanceQuery.data.currency}
+                className="h-full w-full min-h-0"
+              />
+            ) : (
+              <EmptyState title={t('overview.noData')} />
+            )}
+          </ExpandableChartModal>
         </div>
 
         <div
@@ -439,75 +302,94 @@ export function OverviewPage() {
 
       {/* Secondary Modules (Clearly separated below Hero): Allocation Donut + Top Holdings */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-3 md:gap-5">
-        {/* Allocation Donut Chart with Multi-Level Drill-Down + Shared Quick Taxonomy Switcher */}
+        {/* Allocation Donut Chart with Unified Single-Row Drill-Down Header */}
         <Card bleed className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="truncate">{allocationTitle}</CardTitle>
-            {taxonomies.length > 1 && selectedTaxonomy && (
-              <Select value={selectedTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
-                <SelectTrigger
-                  aria-label={t('overview.allocationTaxonomy')}
-                  className="h-8 max-w-[150px] text-xs"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {taxonomies.map((tax) => (
-                    <SelectItem key={tax.id} value={tax.id}>
-                      {tax.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </CardHeader>
-          <CardContent>
-            {overviewInitialLoading && !taxonomiesQuery.data ? (
-              <Skeleton className="h-[250px] w-full" />
-            ) : selectedTaxonomy ? (
-              <DrilldownDonut
-                taxonomy={selectedTaxonomy}
-                currency={activeCurrency}
-                chartClassName="h-[200px]"
-                maxLegendItems={8}
-              />
-            ) : overviewAllocation && overviewAllocation.slices.length > 0 ? (
-              <div className="space-y-3">
-                <DonutChart
-                  slices={overviewAllocation.slices}
-                  currency={activeCurrency}
-                  ariaLabel={allocationTitle}
-                  className="h-[200px]"
-                  centerValue={formatCurrency(kpis?.totalValue, activeCurrency, locale)}
-                  centerLabel={t('common.total')}
-                />
-                <ul className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
-                  {overviewAllocation.slices.slice(0, 6).map((slice, idx) => (
-                    <li
-                      key={slice.id}
-                      className="flex items-center justify-between gap-2 text-xs"
+          {overviewInitialLoading && !taxonomiesQuery.data ? (
+            <>
+              <CardHeader>
+                <CardTitle>{t('nav.taxonomies')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-[250px] w-full" />
+              </CardContent>
+            </>
+          ) : selectedTaxonomy ? (
+            <DrilldownDonut
+              taxonomy={selectedTaxonomy}
+              currency={activeCurrency}
+              rootTitle={t('nav.taxonomies')}
+              headerRight={
+                taxonomies.length > 1 ? (
+                  <Select value={selectedTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
+                    <SelectTrigger
+                      aria-label={t('overview.allocationTaxonomy')}
+                      className="h-8 max-w-[150px] text-xs"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full shrink-0"
-                          style={{
-                            backgroundColor:
-                              slice.color || CHART_PALETTE[idx % CHART_PALETTE.length],
-                          }}
-                        />
-                        <span className="truncate text-fg">{slice.name}</span>
-                      </div>
-                      <span className="tabular-nums text-fg-muted shrink-0">
-                        {formatPercent(slice.weight, locale, { isRatio: true, fractionDigits: 1 })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <EmptyState title={t('overview.noData')} />
-            )}
-          </CardContent>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {taxonomies.map((tax) => (
+                        <SelectItem key={tax.id} value={tax.id}>
+                          {tax.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : undefined
+              }
+              chartClassName="h-[200px]"
+              maxLegendItems={8}
+            />
+          ) : overviewAllocation && overviewAllocation.slices.length > 0 ? (
+            <>
+              <CardHeader>
+                <CardTitle className="truncate">{allocationTitle}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <DonutChart
+                    slices={overviewAllocation.slices}
+                    currency={activeCurrency}
+                    ariaLabel={allocationTitle}
+                    className="h-[200px]"
+                    centerValue={formatCurrency(kpis?.totalValue, activeCurrency, locale)}
+                    centerLabel={t('common.total')}
+                  />
+                  <ul className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
+                    {overviewAllocation.slices.slice(0, 6).map((slice, idx) => (
+                      <li
+                        key={slice.id}
+                        className="flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0"
+                            style={{
+                              backgroundColor:
+                                slice.color || CHART_PALETTE[idx % CHART_PALETTE.length],
+                            }}
+                          />
+                          <span className="truncate text-fg">{slice.name}</span>
+                        </div>
+                        <span className="tabular-nums text-fg-muted shrink-0">
+                          {formatPercent(slice.weight, locale, { isRatio: true, fractionDigits: 1 })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </CardContent>
+            </>
+          ) : (
+            <>
+              <CardHeader>
+                <CardTitle>{t('nav.taxonomies')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EmptyState title={t('overview.noData')} />
+              </CardContent>
+            </>
+          )}
         </Card>
 
         {/* Top Holdings Snapshot — Full-row clickable (>= 44px) with chevron */}

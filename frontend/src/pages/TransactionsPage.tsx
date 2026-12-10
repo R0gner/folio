@@ -1,19 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowDown,
-  ArrowDownWideNarrow,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowUpNarrowWide,
-  ChevronRight,
-  Loader2,
-  Search,
-} from 'lucide-react';
+import { ChevronRight, Loader2, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { TransactionItem } from '@/api/types';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
 import {
   Select,
@@ -23,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { SortSelect } from '@/components/ui/SortSelect';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInfiniteTransactionsQuery } from '@/hooks/useQueries';
@@ -111,19 +104,26 @@ export function TransactionsPage() {
 
   useScrollRestoration(Boolean(txQuery.data));
 
-  const openSecurity = (uuid: string) => {
-    saveRouteScroll('/transactions');
-    navigate(`/securities/${uuid}`, { state: { fromTab: '/transactions' } });
-  };
+  const openSecurity = useCallback(
+    (uuid: string) => {
+      saveRouteScroll('/transactions');
+      navigate(`/securities/${uuid}`, { state: { fromTab: '/transactions' } });
+    },
+    [navigate],
+  );
 
-  const handleHeaderSort = (field: TxSortField) => {
-    if (sortBy === field) {
-      setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setSortBy(field);
-      setSortDir(field === 'security' || field === 'account' || field === 'type' ? 'asc' : 'desc');
-    }
-  };
+  const handleSort = useCallback(
+    (key: string) => {
+      const field = key as TxSortField;
+      if (sortBy === field) {
+        setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+      } else {
+        setSortBy(field);
+        setSortDir(field === 'security' || field === 'account' || field === 'type' ? 'asc' : 'desc');
+      }
+    },
+    [sortBy],
+  );
 
   const transactions = useMemo(
     () => txQuery.data?.pages.flatMap((page) => page.transactions) ?? [],
@@ -134,6 +134,90 @@ export function TransactionsPage() {
   const totalCount = firstPage?.totalCount;
   const activeCurrency = firstPage?.currency ?? currency;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = txQuery;
+
+  const columns = useMemo<DataTableColumn<TransactionItem>[]>(
+    () => [
+      {
+        id: 'date',
+        header: t('transactions.date'),
+        sortKey: 'date',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => formatDate(tx.date, locale),
+      },
+      {
+        id: 'type',
+        header: t('transactions.type'),
+        sortKey: 'type',
+        cellClassName: 'whitespace-nowrap',
+        cell: (tx) => <TransactionBadge type={tx.type} />,
+      },
+      {
+        id: 'security',
+        header: t('transactions.security'),
+        sortKey: 'security',
+        cellClassName: 'max-w-[260px]',
+        cell: (tx) => (
+          <>
+            {tx.securityUuid && tx.securityName ? (
+              <Link
+                to={`/securities/${tx.securityUuid}`}
+                state={{ fromTab: '/transactions' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  saveRouteScroll('/transactions');
+                }}
+                className="font-medium text-fg hover:text-accent hover:underline block truncate"
+              >
+                {tx.securityName}
+              </Link>
+            ) : (
+              <span className="text-fg-muted">—</span>
+            )}
+            {tx.note && <div className="text-xs text-fg-subtle truncate">{tx.note}</div>}
+          </>
+        ),
+      },
+      {
+        id: 'account',
+        header: t('transactions.account'),
+        sortKey: 'account',
+        cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
+        cell: (tx) => [tx.portfolioName, tx.accountName].filter(Boolean).join(' · ') || '—',
+      },
+      {
+        id: 'shares',
+        header: t('transactions.shares'),
+        align: 'right',
+        sortKey: 'shares',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => (tx.shares !== null && tx.shares !== 0 ? formatShares(tx.shares, locale) : '—'),
+      },
+      {
+        id: 'amount',
+        header: t('transactions.amount'),
+        align: 'right',
+        sortKey: 'amount',
+        cellClassName: 'whitespace-nowrap',
+        cell: (tx) => (
+          <>
+            <div className="font-medium tabular-nums text-fg">
+              {formatCurrency(tx.amountInReportingCurrency, activeCurrency, locale)}
+            </div>
+            {(tx.fees > 0 || tx.taxes > 0) && (
+              <div className="text-[11px] text-fg-subtle tabular-nums">
+                {tx.fees > 0 &&
+                  `${t('transactions.fees')}: ${formatCurrency(tx.fees, tx.currency, locale)}`}
+                {tx.fees > 0 && tx.taxes > 0 && ' · '}
+                {tx.taxes > 0 &&
+                  `${t('transactions.taxes')}: ${formatCurrency(tx.taxes, tx.currency, locale)}`}
+              </div>
+            )}
+          </>
+        ),
+      },
+    ],
+    [t, locale, activeCurrency],
+  );
 
   // True infinite scroll with early 600px prefetch and zero scroll reset
   useEffect(() => {
@@ -164,15 +248,6 @@ export function TransactionsPage() {
   }
 
   const isInitialLoading = !txQuery.data && txQuery.isPending;
-
-  const renderSortIcon = (field: TxSortField) => {
-    if (sortBy !== field) return <ArrowUpDown className="h-3 w-3 opacity-50" />;
-    return sortDir === 'asc' ? (
-      <ArrowUp className="h-3.5 w-3.5 text-accent" />
-    ) : (
-      <ArrowDown className="h-3.5 w-3.5 text-accent" />
-    );
-  };
 
   return (
     <div className="space-y-0 md:space-y-5">
@@ -221,44 +296,23 @@ export function TransactionsPage() {
             </Select>
           </div>
 
-          {/* Compact Mobile-Only Sort Controls */}
-          <div className="flex md:hidden items-center gap-1.5">
-            <Select
-              value={sortBy}
-              onValueChange={(val) => {
-                const next = val as TxSortField;
-                setSortBy(next);
-                setSortDir(next === 'security' || next === 'account' || next === 'type' ? 'asc' : 'desc');
-              }}
-            >
-              <SelectTrigger aria-label={t('holdings.sortBy')} className="flex-1 h-10">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="date">{t('transactions.date')}</SelectItem>
-                <SelectItem value="amount">{t('transactions.amount')}</SelectItem>
-                <SelectItem value="security">{t('transactions.security')}</SelectItem>
-                <SelectItem value="type">{t('transactions.type')}</SelectItem>
-                <SelectItem value="account">{t('transactions.account')}</SelectItem>
-                <SelectItem value="shares">{t('transactions.shares')}</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button
-              variant="secondary"
-              size="icon"
-              onClick={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
-              aria-label={t('holdings.sortDirection')}
-              title={t('holdings.sortDirection')}
-              className="h-10 w-10 shrink-0"
-            >
-              {sortDir === 'desc' ? (
-                <ArrowDownWideNarrow className="h-4 w-4" />
-              ) : (
-                <ArrowUpNarrowWide className="h-4 w-4" />
-              )}
-            </Button>
-          </div>
+          <SortSelect
+            sortBy={sortBy}
+            sortDir={sortDir}
+            onSortFieldChange={(next) => {
+              setSortBy(next);
+              setSortDir(next === 'security' || next === 'account' || next === 'type' ? 'asc' : 'desc');
+            }}
+            onToggleDir={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+            options={[
+              { value: 'date', label: t('transactions.date') },
+              { value: 'amount', label: t('transactions.amount') },
+              { value: 'security', label: t('transactions.security') },
+              { value: 'type', label: t('transactions.type') },
+              { value: 'account', label: t('transactions.account') },
+              { value: 'shares', label: t('transactions.shares') },
+            ]}
+          />
         </div>
       </div>
 
@@ -275,109 +329,23 @@ export function TransactionsPage() {
         </Card>
       ) : (
         <>
-          {/* Desktop Sortable Table */}
+          {/* Canonical Desktop DataTable */}
           <Card className="hidden md:block overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-surface-subtle text-xs">
-                    {(
-                      [
-                        { field: 'date', label: t('transactions.date'), align: 'left' },
-                        { field: 'type', label: t('transactions.type'), align: 'left' },
-                        { field: 'security', label: t('transactions.security'), align: 'left' },
-                        { field: 'account', label: t('transactions.account'), align: 'left' },
-                        { field: 'shares', label: t('transactions.shares'), align: 'right' },
-                        { field: 'amount', label: t('transactions.amount'), align: 'right' },
-                      ] as const
-                    ).map(({ field, label, align }) => {
-                      const active = sortBy === field;
-                      return (
-                        <th
-                          key={field}
-                          scope="col"
-                          className={`px-4 py-3 font-medium whitespace-nowrap ${
-                            active ? 'text-fg' : 'text-fg-muted'
-                          } ${align === 'right' ? 'text-right' : 'text-left'}`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleHeaderSort(field)}
-                            className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
-                              align === 'right' ? 'flex-row-reverse' : ''
-                            }`}
-                          >
-                            <span>{label}</span>
-                            {renderSortIcon(field)}
-                          </button>
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {transactions.map((tx) => (
-                    <tr
-                      key={tx.uuid}
-                      onClick={tx.securityUuid ? () => openSecurity(tx.securityUuid!) : undefined}
-                      className={`hover:bg-surface-hover transition-colors ${tx.securityUuid ? 'cursor-pointer' : ''}`}
-                    >
-                      <td className="px-4 py-3 tabular-nums text-fg-muted whitespace-nowrap">
-                        {formatDate(tx.date, locale)}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <TransactionBadge type={tx.type} />
-                      </td>
-                      <td className="px-4 py-3 max-w-[260px]">
-                        {tx.securityUuid && tx.securityName ? (
-                          <Link
-                            to={`/securities/${tx.securityUuid}`}
-                            state={{ fromTab: '/transactions' }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              saveRouteScroll('/transactions');
-                            }}
-                            className="font-medium text-fg hover:text-accent transition-colors block truncate"
-                          >
-                            {tx.securityName}
-                          </Link>
-                        ) : (
-                          <span className="text-fg-muted">—</span>
-                        )}
-                        {tx.note && (
-                          <div className="text-xs text-fg-subtle truncate">{tx.note}</div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-fg-muted max-w-[180px] truncate">
-                        {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ') || '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                        {tx.shares !== null && tx.shares !== 0
-                          ? formatShares(tx.shares, locale)
-                          : '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="font-medium tabular-nums text-fg">
-                          {formatCurrency(tx.amountInReportingCurrency, activeCurrency, locale)}
-                        </div>
-                        {(tx.fees > 0 || tx.taxes > 0) && (
-                          <div className="text-[11px] text-fg-subtle tabular-nums">
-                            {tx.fees > 0 &&
-                              `${t('transactions.fees')}: ${formatCurrency(tx.fees, tx.currency, locale)}`}
-                            {tx.fees > 0 && tx.taxes > 0 && ' · '}
-                            {tx.taxes > 0 &&
-                              `${t('transactions.taxes')}: ${formatCurrency(tx.taxes, tx.currency, locale)}`}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              data={transactions}
+              columns={columns}
+              getRowKey={(tx) => tx.uuid}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onSort={handleSort}
+              onRowClick={(tx) => {
+                if (tx.securityUuid) openSecurity(tx.securityUuid);
+              }}
+              getRowAriaLabel={(tx) => tx.securityName ?? tx.type}
+            />
           </Card>
 
-          {/* Mobile Dense Full-Width Feed (< 768px) — full-row clickable for security transactions */}
+          {/* Mobile Dense Full-Width Feed (< 768px) */}
           <div className="md:hidden bg-surface divide-y divide-border border-b border-border">
             {transactions.map((tx) => {
               const clickable = Boolean(tx.securityUuid);
@@ -438,7 +406,7 @@ export function TransactionsPage() {
             })}
           </div>
 
-          {/* Early-prefetch Infinite Scroll Sentinel (never unmounts existing rows) */}
+          {/* Early-prefetch Infinite Scroll Sentinel */}
           {hasNextPage && (
             <div
               ref={sentinelRef}

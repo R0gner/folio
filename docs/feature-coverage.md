@@ -47,7 +47,7 @@ Legend: `✅ Implemented` · `🟡 Partial` · `📋 Planned` · `❌ Not in Sco
 | **Transactions** | Automated PDF / CSV broker statement import (100+ brokers) | Yes (`PDFImportAssistant`, `CSVImporter`) | 📋 Planned (`POST /import/pdf` + MCP) | 📋 Planned | v0.2 |
 | **Quotes & Market Data** | Historical End-of-Day quote updates via PP `QuoteFeed`s | Yes (`Security.feed`, `Security.prices`) | ✅ `POST /quotes/refresh` + nightly scheduler | ✅ Manual refresh button | v0.1 |
 | **Quotes & Market Data** | On-demand intraday streaming quotes (SSE, zero idle polling) | In-memory (`Security.latest`) | 📋 Planned | 📋 Planned | v0.3 |
-| **Trades & Planning** | Closed/open trades analysis (holding period, return per trade) | Computed (`TradeCollector`) | 📋 Planned | 📋 Planned | v0.3 |
+| **Trades & Planning** | Closed/open trades analysis (holding period, return per trade) | Computed (`TradeCollector`) | ✅ `GET /trades` (status, security, sort) | ✅ `/trades` & Security Detail table | v0.1.3 |
 | **Trades & Planning** | Watchlists & Price Alerts | Yes (`client.getWatchlists()`) | 📋 Planned | 📋 Planned | v0.3 / v0.4 |
 | **Trades & Planning** | Savings Plans (Investment Plans / Sparpläne) | Yes (`client.getPlans()`) | 📋 Planned | 📋 Planned | v0.3 / v0.4 |
 | **AI & External Automation** | MCP Server (`/mcp`, Streamable HTTP) + reconciliation Skill | N/A (Folio extension) | 📋 Planned | N/A | v0.2 |

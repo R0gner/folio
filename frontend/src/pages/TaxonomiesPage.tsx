@@ -169,65 +169,70 @@ export function TaxonomiesPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 md:gap-5">
-          {/* Interactive Chart (Multi-Level Drill-Down Donut / Stacked Area / Treemap) */}
+          {/* Interactive Chart (Unified Single-Row Drill-Down Donut / Stacked Area / Treemap) */}
           <Card bleed className="border-t-0 md:border-t">
-            <CardHeader>
-              <CardTitle>{activeTaxonomy.name}</CardTitle>
-              {viewMode !== 'donut' && (
-                <span className="text-xs text-fg-muted tabular-nums">
-                  {formatCurrency(activeTaxonomy.totalValue, activeCurrency, locale)}
-                </span>
-              )}
-            </CardHeader>
-            <CardContent
-              className={viewMode === 'history' ? 'px-1 pb-2.5 md:px-4 md:pb-4' : undefined}
-            >
-              {viewMode === 'donut' ? (
-                <DrilldownDonut
-                  taxonomy={activeTaxonomy}
-                  currency={activeCurrency}
-                  chartClassName="h-[240px] sm:h-[280px]"
-                  maxLegendItems={12}
-                />
-              ) : viewMode === 'history' ? (
-                !historyQuery.data && historyQuery.isPending ? (
-                  <Skeleton className="h-[280px] w-full" />
-                ) : historyQuery.isError ? (
-                  <ErrorBanner
-                    message={
-                      historyQuery.error instanceof Error ? historyQuery.error.message : undefined
-                    }
-                    onRetry={() => void historyQuery.refetch()}
-                  />
-                ) : historyQuery.data && historyQuery.data.dates.length > 0 ? (
-                  <div
-                    className={`space-y-2 transition-opacity duration-150 ${
-                      historyQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'
-                    }`}
-                  >
-                    <TaxonomyHistoryChart
-                      dates={historyQuery.data.dates}
-                      categories={historyQuery.data.categories}
-                      currency={historyQuery.data.currency}
+            {viewMode === 'donut' ? (
+              <DrilldownDonut
+                taxonomy={activeTaxonomy}
+                currency={activeCurrency}
+                rootTitle={activeTaxonomy.name}
+                chartClassName="h-[240px] sm:h-[280px]"
+                maxLegendItems={12}
+              />
+            ) : (
+              <>
+                <CardHeader>
+                  <CardTitle>{activeTaxonomy.name}</CardTitle>
+                  <span className="text-xs text-fg-muted tabular-nums">
+                    {formatCurrency(activeTaxonomy.totalValue, activeCurrency, locale)}
+                  </span>
+                </CardHeader>
+                <CardContent
+                  className={viewMode === 'history' ? 'px-1 pb-2.5 md:px-4 md:pb-4' : undefined}
+                >
+                  {viewMode === 'history' ? (
+                    !historyQuery.data && historyQuery.isPending ? (
+                      <Skeleton className="h-[280px] w-full" />
+                    ) : historyQuery.isError ? (
+                      <ErrorBanner
+                        message={
+                          historyQuery.error instanceof Error
+                            ? historyQuery.error.message
+                            : undefined
+                        }
+                        onRetry={() => void historyQuery.refetch()}
+                      />
+                    ) : historyQuery.data && historyQuery.data.dates.length > 0 ? (
+                      <div
+                        className={`space-y-2 transition-opacity duration-150 ${
+                          historyQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'
+                        }`}
+                      >
+                        <TaxonomyHistoryChart
+                          dates={historyQuery.data.dates}
+                          categories={historyQuery.data.categories}
+                          currency={historyQuery.data.currency}
+                          ariaLabel={activeTaxonomy.name}
+                          className="h-[250px] sm:h-[300px]"
+                        />
+                        <div className="px-1.5 pt-2 border-t border-border/60 flex justify-center md:justify-start">
+                          <TimeframeBar className="w-full md:w-auto" />
+                        </div>
+                      </div>
+                    ) : (
+                      <EmptyState title={t('overview.noData')} />
+                    )
+                  ) : (
+                    <TreemapChart
+                      categories={activeTaxonomy.categories}
+                      currency={activeCurrency}
                       ariaLabel={activeTaxonomy.name}
-                      className="h-[250px] sm:h-[300px]"
+                      className="h-[260px] sm:h-[320px]"
                     />
-                    <div className="px-1.5 pt-2 border-t border-border/60 flex justify-center md:justify-start">
-                      <TimeframeBar className="w-full md:w-auto" />
-                    </div>
-                  </div>
-                ) : (
-                  <EmptyState title={t('overview.noData')} />
-                )
-              ) : (
-                <TreemapChart
-                  categories={activeTaxonomy.categories}
-                  currency={activeCurrency}
-                  ariaLabel={activeTaxonomy.name}
-                  className="h-[260px] sm:h-[320px]"
-                />
-              )}
-            </CardContent>
+                  )}
+                </CardContent>
+              </>
+            )}
           </Card>
 
           {/* Breakdown Table */}

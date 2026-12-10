@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Maximize2, X } from 'lucide-react';
+import { ArrowLeft, Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { dismissAllChartTooltips } from '@/components/charts/EChart';
+import type { InstrumentTransaction, TradeSortField, TradeStatusFilter } from '@/api/types';
+import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import {
   BUY_MARKER_COLOR,
   PriceHistoryChart,
@@ -11,14 +11,17 @@ import {
 } from '@/components/charts/PriceHistoryChart';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
-import { TIMEFRAMES, TimeframeBar } from '@/components/domain/TimeframeBar';
+import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { TradesTable } from '@/components/domain/TradesTable';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useInstrumentDetailQuery } from '@/hooks/useQueries';
+import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { formatCurrency, formatDate, formatPercent, formatShares } from '@/lib/format';
 
 type InstrumentTxSortField =
@@ -35,11 +38,20 @@ export function InstrumentDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { currency, locale, timeframe, setTimeframe, setDetailTitle } = usePortfolio();
+  const { currency, locale, setDetailTitle } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [txSortBy, setTxSortBy] = useState<InstrumentTxSortField>('date');
   const [txSortDir, setTxSortDir] = useState<'asc' | 'desc'>('desc');
+  const [tradeStatus, setTradeStatus] = useState<TradeStatusFilter>('all');
+  const [tradeSortBy, setTradeSortBy] = useState<TradeSortField>('entryDate');
+  const [tradeSortDir, setTradeSortDir] = useState<'asc' | 'desc'>('desc');
   const detailQuery = useInstrumentDetailQuery(uuid);
+  const tradesQuery = useTradesQuery({
+    security: uuid,
+    status: tradeStatus,
+    sortBy: tradeSortBy,
+    sortDir: tradeSortDir,
+  });
 
   const data = detailQuery.data;
   const activeCurrency = data?.currency ?? currency;
@@ -103,7 +115,8 @@ export function InstrumentDetailPage() {
     return list;
   }, [data?.transactions, txSortBy, txSortDir]);
 
-  const handleTxSort = (field: InstrumentTxSortField) => {
+  const handleTxSort = (key: string) => {
+    const field = key as InstrumentTxSortField;
     if (txSortBy === field) {
       setTxSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
     } else {
@@ -111,6 +124,72 @@ export function InstrumentDetailPage() {
       setTxSortDir(field === 'type' || field === 'portfolio' || field === 'account' ? 'asc' : 'desc');
     }
   };
+
+  const txColumns = useMemo<DataTableColumn<InstrumentTransaction>[]>(
+    () => [
+      {
+        id: 'date',
+        header: t('transactions.date'),
+        sortKey: 'date',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => formatDate(tx.date, locale),
+      },
+      {
+        id: 'type',
+        header: t('transactions.type'),
+        sortKey: 'type',
+        cellClassName: 'whitespace-nowrap',
+        cell: (tx) => <TransactionBadge type={tx.type} />,
+      },
+      {
+        id: 'portfolio',
+        header: t('transactions.portfolio'),
+        sortKey: 'portfolio',
+        cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
+        cell: (tx) => tx.portfolioName || '—',
+      },
+      {
+        id: 'account',
+        header: t('transactions.cashAccount'),
+        sortKey: 'account',
+        cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
+        cell: (tx) => tx.accountName || '—',
+      },
+      {
+        id: 'shares',
+        header: t('transactions.shares'),
+        align: 'right',
+        sortKey: 'shares',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => (tx.shares !== null && tx.shares !== 0 ? formatShares(tx.shares, locale) : '—'),
+      },
+      {
+        id: 'fees',
+        header: t('transactions.fees'),
+        align: 'right',
+        sortKey: 'fees',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => (tx.fees > 0 ? formatCurrency(tx.fees, tx.currency, locale) : '—'),
+      },
+      {
+        id: 'taxes',
+        header: t('transactions.taxes'),
+        align: 'right',
+        sortKey: 'taxes',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (tx) => (tx.taxes > 0 ? formatCurrency(tx.taxes, tx.currency, locale) : '—'),
+      },
+      {
+        id: 'amount',
+        header: t('transactions.amount'),
+        align: 'right',
+        sortKey: 'amount',
+        cellClassName: 'font-medium tabular-nums text-fg whitespace-nowrap',
+        cell: (tx) => formatCurrency(tx.amount, tx.currency, locale),
+      },
+    ],
+    [t, locale],
+  );
 
   // Scroll to top when opening a security detail page
   useEffect(() => {
@@ -277,148 +356,52 @@ export function InstrumentDetailPage() {
               </div>
             )}
 
-            <Dialog.Root
-              open={fullscreenOpen}
-              onOpenChange={(open) => {
-                dismissAllChartTooltips();
-                setFullscreenOpen(open);
-              }}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setFullscreenOpen(true)}
+              aria-label={t('overview.expandChart')}
+              title={t('overview.expandChart')}
+              className="h-9 w-9"
             >
-              <Dialog.Trigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('overview.expandChart')}
-                  title={t('overview.expandChart')}
-                  className="h-9 w-9"
-                >
-                  <Maximize2 className="h-4 w-4" />
-                </Button>
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70" />
-                <Dialog.Content
-                  aria-describedby={undefined}
-                  className="fixed inset-0 h-[100dvh] w-screen z-50 flex flex-col bg-bg pb-[env(safe-area-inset-bottom)] focus:outline-none overflow-hidden"
-                >
-                  <Dialog.Title className="sr-only">
-                    {sec?.name ? `${sec.name} — ${t('instrument.priceHistory')}` : t('instrument.priceHistory')}
-                  </Dialog.Title>
+              <Maximize2 className="h-4 w-4" />
+            </Button>
 
-                  {/* Portrait (<640px & portrait): 2 Clean Rows */}
-                  <div className="flex flex-col sm:hidden landscape:hidden border-b border-border bg-surface shrink-0">
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border/60">
-                      <span className="text-sm font-semibold text-fg truncate">
-                        {sec?.name ?? t('instrument.priceHistory')}
+            <ExpandableChartModal
+              open={fullscreenOpen}
+              onOpenChange={setFullscreenOpen}
+              title={sec?.name ?? t('instrument.priceHistory')}
+              rightControls={
+                hasVisibleBuys || hasVisibleSells ? (
+                  <div className="flex items-center gap-2 text-xs text-fg-muted">
+                    {hasVisibleBuys && (
+                      <span className="inline-flex items-center gap-1">
+                        <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">▲</span>
+                        {t('instrument.buyMarker')}
                       </span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {(hasVisibleBuys || hasVisibleSells) && (
-                          <div className="flex items-center gap-2 text-[11px] text-fg-muted">
-                            {hasVisibleBuys && (
-                              <span className="inline-flex items-center gap-0.5">
-                                <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">▲</span>
-                                {t('instrument.buyMarker')}
-                              </span>
-                            )}
-                            {hasVisibleSells && (
-                              <span className="inline-flex items-center gap-0.5">
-                                <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">▼</span>
-                                {t('instrument.sellMarker')}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        <Dialog.Close asChild>
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            aria-label={t('overview.closeFullscreen')}
-                            className="h-9 w-9"
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </Dialog.Close>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-7 gap-1 px-2 py-1.5" role="group" aria-label="Timeframe">
-                      {TIMEFRAMES.map((tf) => (
-                        <Button
-                          key={tf}
-                          variant={timeframe === tf ? 'pillActive' : 'pill'}
-                          size="sm"
-                          onClick={() => setTimeframe(tf)}
-                          aria-pressed={timeframe === tf}
-                          className="h-8 px-1 justify-center"
-                        >
-                          {t(`timeframes.${tf}`)}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Landscape & Desktop: Ultra-Compact Single Row */}
-                  <div className="hidden sm:flex landscape:flex h-11 px-2 border-b border-border items-center justify-between gap-2 shrink-0 bg-surface">
-                    <div role="group" aria-label="Timeframe" className="flex items-center gap-0.5 min-w-0">
-                      {TIMEFRAMES.map((tf) => (
-                        <Button
-                          key={tf}
-                          variant={timeframe === tf ? 'pillActive' : 'pill'}
-                          size="sm"
-                          onClick={() => setTimeframe(tf)}
-                          aria-pressed={timeframe === tf}
-                          className="h-7 px-2 shrink-0"
-                        >
-                          {t(`timeframes.${tf}`)}
-                        </Button>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      {(hasVisibleBuys || hasVisibleSells) && (
-                        <div className="flex items-center gap-2.5 text-xs text-fg-muted">
-                          {hasVisibleBuys && (
-                            <span className="inline-flex items-center gap-1">
-                              <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">▲</span>
-                              {t('instrument.buyMarker')}
-                            </span>
-                          )}
-                          {hasVisibleSells && (
-                            <span className="inline-flex items-center gap-1">
-                              <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">▼</span>
-                              {t('instrument.sellMarker')}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      <Dialog.Close asChild>
-                        <Button
-                          variant="ghost"
-                          size="iconSm"
-                          aria-label={t('overview.closeFullscreen')}
-                          className="h-9 w-9"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </Dialog.Close>
-                    </div>
-                  </div>
-
-                  <div className="flex-1 min-h-0 w-full px-1 pt-1">
-                    {data && data.prices.length > 0 ? (
-                      <PriceHistoryChart
-                        prices={data.prices}
-                        transactions={data.transactions}
-                        currency={data.security.currency}
-                        securityName={data.security.name}
-                        className="h-full w-full min-h-0"
-                      />
-                    ) : (
-                      <EmptyState title={t('overview.noData')} />
+                    )}
+                    {hasVisibleSells && (
+                      <span className="inline-flex items-center gap-1">
+                        <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">▼</span>
+                        {t('instrument.sellMarker')}
+                      </span>
                     )}
                   </div>
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+                ) : undefined
+              }
+            >
+              {data && data.prices.length > 0 ? (
+                <PriceHistoryChart
+                  prices={data.prices}
+                  transactions={data.transactions}
+                  currency={data.security.currency}
+                  securityName={data.security.name}
+                  className="h-full w-full min-h-0"
+                />
+              ) : (
+                <EmptyState title={t('overview.noData')} />
+              )}
+            </ExpandableChartModal>
           </div>
         </CardHeader>
         <CardContent
@@ -448,6 +431,58 @@ export function InstrumentDetailPage() {
         </CardContent>
       </Card>
 
+      {/* Security Matched FIFO Trades Section (right above Instrument Transactions) */}
+      {(tradesQuery.isPending || (tradesQuery.data && tradesQuery.data.summary.totalTrades > 0)) && (
+        <Card bleed className="border-t-0 md:border-t overflow-hidden">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <CardTitle>{t('trades.title')}</CardTitle>
+              {tradesQuery.data && (
+                <span className="text-xs text-fg-muted tabular-nums">
+                  ({tradesQuery.data.trades.length})
+                </span>
+              )}
+            </div>
+            {tradesQuery.data &&
+              tradesQuery.data.summary.openTrades > 0 &&
+              tradesQuery.data.summary.closedTrades > 0 && (
+                <SegmentedControl
+                  value={tradeStatus}
+                  onValueChange={setTradeStatus}
+                  ariaLabel={t('trades.status')}
+                  size="sm"
+                  options={[
+                    { value: 'all', label: t('trades.statusAll') },
+                    { value: 'open', label: t('trades.statusOpen') },
+                    { value: 'closed', label: t('trades.statusClosed') },
+                  ]}
+                />
+              )}
+          </CardHeader>
+          <CardContent className="px-0 pb-1 md:px-0 md:pb-0">
+            {!tradesQuery.data && tradesQuery.isPending ? (
+              <div className="px-3.5 md:px-5 md:pb-5">
+                <Skeleton className="h-24 w-full" />
+              </div>
+            ) : tradesQuery.data && tradesQuery.data.trades.length > 0 ? (
+              <TradesTable
+                trades={tradesQuery.data.trades}
+                currency={tradesQuery.data.currency || activeCurrency}
+                showSecurity={false}
+                sortBy={tradeSortBy}
+                sortDir={tradeSortDir}
+                onSortChange={(field, dir) => {
+                  setTradeSortBy(field);
+                  setTradeSortDir(dir);
+                }}
+              />
+            ) : (
+              <EmptyState title={t('trades.empty')} />
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Instrument Transactions: Desktop single-line sortable table + Mobile 2-line list */}
       <Card bleed className="border-t-0 md:border-t overflow-hidden">
         <CardHeader>
@@ -462,88 +497,18 @@ export function InstrumentDetailPage() {
             <EmptyState title={t('instrument.noTransactions')} />
           ) : (
             <>
-              {/* Desktop Single-Line Sortable Table (>= 768px) */}
-              <div className="hidden md:block overflow-x-auto border-t border-border">
-                <table className="w-full text-sm border-collapse">
-                  <thead>
-                    <tr className="border-b border-border bg-surface-subtle text-xs">
-                      {(
-                        [
-                          { field: 'date', label: t('transactions.date'), align: 'left' },
-                          { field: 'type', label: t('transactions.type'), align: 'left' },
-                          { field: 'portfolio', label: t('transactions.portfolio'), align: 'left' },
-                          { field: 'account', label: t('transactions.cashAccount'), align: 'left' },
-                          { field: 'shares', label: t('transactions.shares'), align: 'right' },
-                          { field: 'fees', label: t('transactions.fees'), align: 'right' },
-                          { field: 'taxes', label: t('transactions.taxes'), align: 'right' },
-                          { field: 'amount', label: t('transactions.amount'), align: 'right' },
-                        ] as const
-                      ).map(({ field, label, align }) => {
-                        const active = txSortBy === field;
-                        return (
-                          <th
-                            key={field}
-                            scope="col"
-                            className={`px-4 py-2.5 font-medium whitespace-nowrap ${
-                              active ? 'text-fg' : 'text-fg-muted'
-                            } ${align === 'right' ? 'text-right' : 'text-left'}`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleTxSort(field)}
-                              className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
-                                align === 'right' ? 'flex-row-reverse' : ''
-                              }`}
-                            >
-                              <span>{label}</span>
-                              {active ? (
-                                txSortDir === 'asc' ? (
-                                  <ArrowUp className="h-3.5 w-3.5 text-accent" />
-                                ) : (
-                                  <ArrowDown className="h-3.5 w-3.5 text-accent" />
-                                )
-                              ) : (
-                                <ArrowUpDown className="h-3 w-3 opacity-50" />
-                              )}
-                            </button>
-                          </th>
-                        );
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {sortedTransactions.map((tx) => (
-                      <tr key={tx.uuid} className="hover:bg-surface-hover transition-colors">
-                        <td className="px-4 py-2.5 tabular-nums text-fg-muted whitespace-nowrap">
-                          {formatDate(tx.date, locale)}
-                        </td>
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <TransactionBadge type={tx.type} />
-                        </td>
-                        <td className="px-4 py-2.5 text-xs text-fg-muted max-w-[180px] truncate">
-                          {tx.portfolioName || '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-xs text-fg-muted max-w-[180px] truncate">
-                          {tx.accountName || '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                          {tx.shares !== null && tx.shares !== 0
-                            ? formatShares(tx.shares, locale)
-                            : '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                          {tx.fees > 0 ? formatCurrency(tx.fees, tx.currency, locale) : '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-fg-muted whitespace-nowrap">
-                          {tx.taxes > 0 ? formatCurrency(tx.taxes, tx.currency, locale) : '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-medium tabular-nums text-fg whitespace-nowrap">
-                          {formatCurrency(tx.amount, tx.currency, locale)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {/* Canonical Desktop Single-Line Sortable DataTable (>= 768px) */}
+              <div className="hidden md:block">
+                <DataTable
+                  data={sortedTransactions}
+                  columns={txColumns}
+                  getRowKey={(tx) => tx.uuid}
+                  sortBy={txSortBy}
+                  sortDir={txSortDir}
+                  onSort={handleTxSort}
+                  compact
+                  borderedTop
+                />
               </div>
 
               {/* Mobile Compact 2-Line List (< 768px) */}

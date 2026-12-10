@@ -6,6 +6,7 @@
   "nav": {
     "overview": "Übersicht",
     "holdings": "Bestände",
+    "trades": "Trades",
     "dividends": "Dividenden",
     "taxonomies": "Allokation",
     "transactions": "Buchungen"
@@ -178,6 +179,33 @@
       "TRANSFER_IN": "Umbuchung (Eingang)",
       "TRANSFER_OUT": "Umbuchung (Ausgang)"
     }
+  },
+  "trades": {
+    "title": "Trades",
+    "totalPnl": "Gesamt-G/V",
+    "openClosed": "Offen / Geschlossen",
+    "winRate": "Trefferquote",
+    "winLoss": "{{wins}} Gew. / {{losses}} Verl.",
+    "avgDuration": "Ø Haltedauer",
+    "statusAll": "Alle",
+    "statusOpen": "Offen",
+    "statusClosed": "Geschlossen",
+    "searchPlaceholder": "Wertpapier oder Depot suchen…",
+    "security": "Wertpapier",
+    "status": "Status",
+    "start": "Start",
+    "end": "Ende",
+    "duration": "Dauer",
+    "shares": "Stück",
+    "entryValue": "Einstand",
+    "exitValue": "Ausstieg / Aktuell",
+    "pnl": "G/V",
+    "returnPct": "Rendite %",
+    "irr": "IZF",
+    "daysShort": "T.",
+    "yearsShort": "J.",
+    "count": "{{count}} Trades",
+    "empty": "Keine Trades entsprechen dem Filter."
   },
   "auth": {
     "title": "Bei Folio anmelden",

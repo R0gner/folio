@@ -601,7 +601,63 @@ Returns transactions sorted across the full filtered result set before paginatio
 
 ---
 
-## 13. Quote Refresh (EoD)
+## 13. Trades (Matched FIFO Trades)
+
+### `GET /api/v1/files/{id}/trades`
+Query params:
+- `filter`: `"all"` (default) | portfolio UUID | account UUID (respects `ClientFilter`)
+- `currency`: 3-letter ISO-4217 reporting currency (optional; default file's `baseCurrency`)
+- `status`: `"all"` (default) | `"open"` | `"closed"` (invalid returns `400 bad-request`)
+- `security`: optional security UUID to filter trades for a single instrument
+- `sortBy`: `"entryDate"` (default) | `"exitDate"` | `"security"` | `"shares"` | `"entryValue"` | `"exitValue"` | `"profitLoss"` | `"returnPct"` | `"irr"` | `"holdingPeriodDays"` (invalid returns `400 bad-request`)
+- `sortDir`: `"desc"` (default) | `"asc"` (invalid returns `400 bad-request`)
+
+Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). Per-security collector exceptions (if any) are reported in `warnings` rather than failing the whole request.
+
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "status": "all",
+  "summary": {
+    "totalTrades": 14,
+    "openTrades": 10,
+    "closedTrades": 4,
+    "winningTrades": 9,
+    "losingTrades": 5,
+    "winRate": 0.64285714,
+    "totalProfitLoss": 1245.60,
+    "averageReturnPct": 0.084215,
+    "averageHoldingPeriodDays": 412.5
+  },
+  "trades": [
+    {
+      "id": "c770a389-0a84-442c-ad85-2a58c3066924:8c5d0b4f-...:2019-01-15:open:0",
+      "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
+      "securityName": "iShares Core MSCI Europe UCITS ETF EUR (Dist)",
+      "ticker": "IQQY.DE",
+      "portfolioName": "Depot",
+      "status": "OPEN",
+      "shares": 45.0,
+      "entryDate": "2019-01-15",
+      "exitDate": null,
+      "holdingPeriodDays": 1240,
+      "entryValue": 1000.00,
+      "exitValue": 1250.00,
+      "profitLoss": 250.00,
+      "returnPct": 0.25,
+      "irr": 0.0682,
+      "currency": "EUR"
+    }
+  ],
+  "warnings": []
+}
+```
+
+---
+
+## 14. Quote Refresh (EoD)
 
 ### `POST /api/v1/files/{id}/quotes/refresh`
 Triggers an on-demand End-of-Day quote refresh for all non-retired securities in the file using Portfolio Performance's configured `QuoteFeed` providers, persists the updated file atomically (with optimistic `mtime`/hash guard), bumps `revision`, and invalidates caches.

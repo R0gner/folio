@@ -48,6 +48,7 @@ Dependencies flow strictly **downward**:
 - **Theme & Accessibility:** Every component must work cleanly in both Dark Mode (Linear-style charcoal) and Light Mode (Notion-style warm light), use `tabular-nums` for financial figures, and expose stable accessible roles/names (`aria-label`, semantic HTML) so verification harnesses never rely on brittle CSS selectors.
 - **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`.
 - **Mobile-first responsiveness:** Every view must be usable on a 375px mobile viewport as well as desktop.
+- **Canonical UI Primitives:** Always reuse shared primitives from `frontend/src/components/ui/` (`DataTable`, `SegmentedControl`, `SortSelect`, `TransactionBadge`, `Card`, `Button`, `Badge`, `Input`, `Select`) and `components/charts/` (`EChart`, `DonutChart`) instead of writing raw tables or ad-hoc toggles; keep `/dev/components` (`DevComponentsPage.tsx`) in sync.
 
 ## 3. Anti-Slop Discipline
 

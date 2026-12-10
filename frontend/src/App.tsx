@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
@@ -15,6 +15,7 @@ import { HoldingsPage } from '@/pages/HoldingsPage';
 import { InstrumentDetailPage } from '@/pages/InstrumentDetailPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { TaxonomiesPage } from '@/pages/TaxonomiesPage';
+import { TradesPage } from '@/pages/TradesPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
 
 const queryClient = new QueryClient({
@@ -28,6 +29,8 @@ const queryClient = new QueryClient({
 
 function FolioRoutes() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const isStandaloneGallery = location.pathname === '/dev/components';
   const { authMode, authenticated, isChecking } = useAuth();
   const { setFiles } = usePortfolio();
   const filesQuery = useFilesQuery();
@@ -37,6 +40,10 @@ function FolioRoutes() {
       setFiles(filesQuery.data.files);
     }
   }, [filesQuery.data, setFiles]);
+
+  if (isStandaloneGallery) {
+    return <DevComponentsPage />;
+  }
 
   if (isChecking) {
     return (
@@ -74,13 +81,13 @@ function FolioRoutes() {
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         <Route path="/holdings" element={<HoldingsPage />} />
+        <Route path="/trades" element={<TradesPage />} />
         <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
         <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />
         <Route path="/dividends" element={<DividendsPage />} />
         <Route path="/dividends/:uuid" element={<DividendsPage />} />
         <Route path="/taxonomies" element={<TaxonomiesPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
-        <Route path="/dev/components" element={<DevComponentsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>

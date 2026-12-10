@@ -1,0 +1,150 @@
+import type { ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { cn } from '@/lib/cn';
+
+export interface DataTableColumn<T> {
+  id: string;
+  header: string;
+  align?: 'left' | 'right';
+  /** If set, column header becomes clickable and dispatches `onSort(sortKey)`. */
+  sortKey?: string;
+  headerClassName?: string;
+  cellClassName?: string;
+  cell: (row: T) => ReactNode;
+}
+
+export interface DataTableProps<T> {
+  data: T[];
+  columns: DataTableColumn<T>[];
+  getRowKey: (row: T) => string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
+  onSort?: (sortKey: string) => void;
+  onRowClick?: (row: T) => void;
+  getRowAriaLabel?: (row: T) => string;
+  rowRole?: 'link' | 'button';
+  compact?: boolean;
+  borderedTop?: boolean;
+  className?: string;
+}
+
+/**
+ * Canonical Desktop DataTable primitive.
+ * Uses `border-separate border-spacing-0` + static `border-b border-border` on `<td>`
+ * and `transition-[background-color]` on `<tr>` so reordering rows during sort toggles
+ * NEVER flashes white borders (no `divide-y` + `transition-colors` border-color interpolation).
+ */
+export function DataTable<T>({
+  data,
+  columns,
+  getRowKey,
+  sortBy,
+  sortDir = 'desc',
+  onSort,
+  onRowClick,
+  getRowAriaLabel,
+  rowRole = 'link',
+  compact = false,
+  borderedTop = false,
+  className,
+}: DataTableProps<T>) {
+  const cellPy = compact ? 'py-2.5' : 'py-3';
+  const cellPx = compact ? 'px-3 first:pl-4 last:pr-4' : 'px-4';
+
+  return (
+    <div className={cn('overflow-x-auto', borderedTop && 'border-t border-border', className)}>
+      <table className="w-full text-sm border-separate border-spacing-0">
+        <thead>
+          <tr className="bg-surface-subtle text-xs">
+            {columns.map((col) => {
+              const isSortable = Boolean(col.sortKey && onSort);
+              const isActive = Boolean(col.sortKey && sortBy === col.sortKey);
+              const isRight = col.align === 'right';
+              return (
+                <th
+                  key={col.id}
+                  scope="col"
+                  className={cn(
+                    'border-b border-border font-medium whitespace-nowrap',
+                    cellPx,
+                    cellPy,
+                    isActive ? 'text-fg' : 'text-fg-muted',
+                    isRight ? 'text-right' : 'text-left',
+                    col.headerClassName,
+                  )}
+                >
+                  {isSortable && col.sortKey ? (
+                    <button
+                      type="button"
+                      onClick={() => onSort?.(col.sortKey!)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded hover:text-fg transition-[color] duration-100 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                        isRight && 'flex-row-reverse',
+                      )}
+                    >
+                      <span>{col.header}</span>
+                      {isActive ? (
+                        sortDir === 'asc' ? (
+                          <ArrowUp className="h-3.5 w-3.5 text-accent shrink-0" />
+                        ) : (
+                          <ArrowDown className="h-3.5 w-3.5 text-accent shrink-0" />
+                        )
+                      ) : (
+                        <ArrowUpDown className="h-3 w-3 opacity-50 shrink-0" />
+                      )}
+                    </button>
+                  ) : (
+                    <span>{col.header}</span>
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((row) => {
+            const clickable = Boolean(onRowClick);
+            return (
+              <tr
+                key={getRowKey(row)}
+                onClick={clickable ? () => onRowClick?.(row) : undefined}
+                onKeyDown={
+                  clickable
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onRowClick?.(row);
+                        }
+                      }
+                    : undefined
+                }
+                tabIndex={clickable ? 0 : undefined}
+                role={clickable ? rowRole : undefined}
+                aria-label={clickable ? getRowAriaLabel?.(row) : undefined}
+                className={cn(
+                  'group/row transition-[background-color] duration-100 hover:bg-surface-hover',
+                  clickable && 'cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
+                )}
+              >
+                {columns.map((col) => (
+                  <td
+                    key={col.id}
+                    className={cn(
+                      'border-b border-border group-last/row:border-b-0',
+                      cellPx,
+                      cellPy,
+                      col.align === 'right' ? 'text-right' : 'text-left',
+                      col.cellClassName,
+                    )}
+                  >
+                    {col.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

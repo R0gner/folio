@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   PieChart,
   Settings,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +36,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
   { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
+  { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
   { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
@@ -43,6 +45,7 @@ const NAV_ITEMS: NavItem[] = [
 function resolveMobileTitleKey(pathname: string): string {
   if (pathname === '/') return 'nav.overview';
   if (pathname === '/holdings') return 'nav.holdings';
+  if (pathname.startsWith('/trades')) return 'nav.trades';
   if (pathname.startsWith('/dividends')) return 'nav.dividends';
   if (pathname.startsWith('/taxonomies')) return 'nav.taxonomies';
   if (pathname.startsWith('/transactions')) return 'nav.transactions';
@@ -96,7 +99,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-bg text-fg">
+    <div
+      style={{ '--folio-sidebar-width': collapsed ? '4rem' : '14rem' } as CSSProperties}
+      className="min-h-screen flex bg-bg text-fg"
+    >
       {/* Desktop Collapsible Sidebar (>= 768px) — toggle always anchored at the top */}
       <aside
         aria-label="Primary navigation"

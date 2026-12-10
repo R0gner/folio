@@ -381,4 +381,45 @@ public final class CoreModels {
         int skippedSecurities,
         List<String> errors
     ) {}
+
+    public record TradesReport(
+        String fileId,
+        String filter,
+        String currency,
+        String status,
+        TradesSummary summary,
+        List<TradeItem> trades,
+        List<String> warnings
+    ) {}
+
+    public record TradesSummary(
+        int totalTrades,
+        int openTrades,
+        int closedTrades,
+        int winningTrades,
+        int losingTrades,
+        Double winRate,
+        double totalProfitLoss,
+        Double averageReturnPct,
+        Double averageHoldingPeriodDays
+    ) {}
+
+    public record TradeItem(
+        String id,
+        String securityUuid,
+        String securityName,
+        String ticker,
+        String portfolioName,
+        String status,
+        double shares,
+        LocalDate entryDate,
+        LocalDate exitDate,
+        long holdingPeriodDays,
+        double entryValue,
+        double exitValue,
+        double profitLoss,
+        Double returnPct,
+        Double irr,
+        String currency
+    ) {}
 }

@@ -101,6 +101,15 @@ public class CalculationService {
                 sortBy, sortDir, limit, offset));
     }
 
+    public TradesReport getTrades(String fileId, String filter, String currency, String status,
+                                  String securityUuid, String sortBy, String sortDir) {
+        String extra = Objects.toString(status, "all") + "|" + Objects.toString(securityUuid, "")
+            + "|" + Objects.toString(sortBy, "entryDate") + "|" + Objects.toString(sortDir, "desc");
+        return computeCached(fileId, "trades", filter, null, null, currency, extra,
+            managed -> adapter.computeTrades(
+                fileId, managed.client(), filter, currency, status, securityUuid, sortBy, sortDir));
+    }
+
     @SuppressWarnings("unchecked")
     private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to,
                                 String currency, String extra, java.util.function.Function<ManagedPortfolio, T> compute) {

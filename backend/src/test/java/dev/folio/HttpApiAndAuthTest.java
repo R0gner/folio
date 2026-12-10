@@ -127,6 +127,18 @@ class HttpApiAndAuthTest {
                 assertEquals(400, badSort.statusCode());
                 assertTrue(badSort.headers().firstValue("Content-Type").orElse("").contains("application/problem+json"));
 
+                // Trades endpoint (valid + invalid 400 RFC 9457)
+                JsonNode trades = getJson(
+                    http, base + "/api/v1/files/sample/trades?status=all&sortBy=profitLoss&sortDir=desc", 200);
+                assertTrue(trades.get("summary").get("totalTrades").asInt() > 0);
+                assertEquals(trades.get("summary").get("totalTrades").asInt(), trades.get("trades").size());
+
+                HttpResponse<String> badTradeStatus = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/trades?status=bogus")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(400, badTradeStatus.statusCode());
+                assertTrue(badTradeStatus.headers().firstValue("Content-Type").orElse("").contains("application/problem+json"));
+
                 // RFC 9457 404 Not Found
                 HttpResponse<String> notFound = http.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/v1/files/missing/overview")).GET().build(),

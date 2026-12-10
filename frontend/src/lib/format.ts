@@ -124,6 +124,25 @@ export function formatShares(
   }).format(value);
 }
 
+export function formatDurationDays(
+  days: number | null | undefined,
+  locale: SupportedLocale,
+): string {
+  if (days === null || days === undefined || Number.isNaN(days)) {
+    return '—';
+  }
+  const intlLocale = resolveIntlLocale(locale);
+  if (days >= 365) {
+    const years = new Intl.NumberFormat(intlLocale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(days / 365.25);
+    return locale === 'de' ? `${years} J.` : `${years} y`;
+  }
+  const rounded = Math.round(days);
+  return locale === 'de' ? `${rounded} T.` : `${rounded} d`;
+}
+
 export function formatDate(
   isoDate: string | null | undefined,
   locale: SupportedLocale,

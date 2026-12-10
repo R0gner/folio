@@ -1,56 +1,54 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  createColumnHelper,
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type SortingState,
-} from '@tanstack/react-table';
-import {
-  ArrowDown,
-  ArrowDownWideNarrow,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowUpNarrowWide,
-  ChevronRight,
-  Search,
-} from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { HoldingItem } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
 import { CHART_PALETTE } from '@/components/charts/EChart';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { Input } from '@/components/ui/Input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/Select';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { SortSelect } from '@/components/ui/SortSelect';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery } from '@/hooks/useQueries';
 import { saveRouteScroll, useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { formatCurrency, formatPercent, formatShares } from '@/lib/format';
 
-const columnHelper = createColumnHelper<HoldingItem>();
 const MAX_DONUT_SLICES = 10;
-const HOLDINGS_STATE_KEY = 'folio.holdingsState.v2';
+const HOLDINGS_STATE_KEY = 'folio.holdingsState.v3';
 
 type HoldingsViewMode = 'list' | 'donut';
-type SortField = 'marketValue' | 'weight' | 'unrealizedGainPct' | 'unrealizedGain' | 'name';
+type SortField =
+  | 'marketValue'
+  | 'weight'
+  | 'unrealizedGainPct'
+  | 'unrealizedGain'
+  | 'costBasis'
+  | 'currentPrice'
+  | 'shares'
+  | 'name';
 
 interface PersistedHoldingsState {
   viewMode: HoldingsViewMode;
   search: string;
-  sorting: SortingState;
+  sortBy: SortField;
+  sortDir: 'asc' | 'desc';
 }
+
+const VALID_SORT_FIELDS = new Set<string>([
+  'marketValue',
+  'weight',
+  'unrealizedGainPct',
+  'unrealizedGain',
+  'costBasis',
+  'currentPrice',
+  'shares',
+  'name',
+]);
 
 function loadHoldingsState(): PersistedHoldingsState {
   try {
@@ -60,16 +58,17 @@ function loadHoldingsState(): PersistedHoldingsState {
       return {
         viewMode: parsed.viewMode === 'donut' ? 'donut' : 'list',
         search: typeof parsed.search === 'string' ? parsed.search : '',
-        sorting:
-          Array.isArray(parsed.sorting) && parsed.sorting.length > 0
-            ? parsed.sorting
-            : [{ id: 'marketValue', desc: true }],
+        sortBy:
+          typeof parsed.sortBy === 'string' && VALID_SORT_FIELDS.has(parsed.sortBy)
+            ? (parsed.sortBy as SortField)
+            : 'marketValue',
+        sortDir: parsed.sortDir === 'asc' ? 'asc' : 'desc',
       };
     }
   } catch {
     // ignore storage errors
   }
-  return { viewMode: 'list', search: '', sorting: [{ id: 'marketValue', desc: true }] };
+  return { viewMode: 'list', search: '', sortBy: 'marketValue', sortDir: 'desc' };
 }
 
 export function HoldingsPage() {
@@ -80,18 +79,19 @@ export function HoldingsPage() {
   const initial = useMemo(() => loadHoldingsState(), []);
   const [viewMode, setViewMode] = useState<HoldingsViewMode>(initial.viewMode);
   const [search, setSearch] = useState(initial.search);
-  const [sorting, setSorting] = useState<SortingState>(initial.sorting);
+  const [sortBy, setSortBy] = useState<SortField>(initial.sortBy);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>(initial.sortDir);
 
   useEffect(() => {
     try {
       sessionStorage.setItem(
         HOLDINGS_STATE_KEY,
-        JSON.stringify({ viewMode, search, sorting }),
+        JSON.stringify({ viewMode, search, sortBy, sortDir }),
       );
     } catch {
       // ignore
     }
-  }, [viewMode, search, sorting]);
+  }, [viewMode, search, sortBy, sortDir]);
 
   // Open positions only in v0.1 Holdings view
   const holdingsQuery = useHoldingsQuery(false);
@@ -107,37 +107,67 @@ export function HoldingsPage() {
     [navigate],
   );
 
-  const filteredHoldings = useMemo(() => {
+  const sortedHoldings = useMemo(() => {
     const items = holdingsQuery.data?.holdings ?? [];
     const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (h) =>
-        h.name.toLowerCase().includes(q) ||
-        (h.ticker?.toLowerCase().includes(q) ?? false) ||
-        (h.isin?.toLowerCase().includes(q) ?? false) ||
-        (h.wkn?.toLowerCase().includes(q) ?? false),
-    );
-  }, [holdingsQuery.data, search]);
+    const filtered = q
+      ? items.filter(
+          (h) =>
+            h.name.toLowerCase().includes(q) ||
+            (h.ticker?.toLowerCase().includes(q) ?? false) ||
+            (h.isin?.toLowerCase().includes(q) ?? false) ||
+            (h.wkn?.toLowerCase().includes(q) ?? false),
+        )
+      : items.slice();
 
-  const activeSort = sorting[0] ?? { id: 'marketValue', desc: true };
-  const activeSortField: SortField = (
-    ['marketValue', 'weight', 'unrealizedGainPct', 'unrealizedGain', 'name'].includes(activeSort.id)
-      ? activeSort.id
-      : 'marketValue'
-  ) as SortField;
-  const isDesc = activeSort.desc;
+    const dir = sortDir === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      let cmp = 0;
+      switch (sortBy) {
+        case 'name':
+          cmp = a.name.localeCompare(b.name);
+          break;
+        case 'shares':
+          cmp = a.shares - b.shares;
+          break;
+        case 'currentPrice':
+          cmp = (a.currentPrice ?? 0) - (b.currentPrice ?? 0);
+          break;
+        case 'costBasis':
+          cmp = a.costBasis - b.costBasis;
+          break;
+        case 'unrealizedGain':
+          cmp = a.unrealizedGain - b.unrealizedGain;
+          break;
+        case 'unrealizedGainPct':
+          cmp = (a.unrealizedGainPct ?? -Infinity) - (b.unrealizedGainPct ?? -Infinity);
+          break;
+        case 'weight':
+          cmp = a.weight - b.weight;
+          break;
+        case 'marketValue':
+        default:
+          cmp = a.marketValue - b.marketValue;
+          break;
+      }
+      if (cmp !== 0) return cmp * dir;
+      return b.marketValue - a.marketValue;
+    });
+    return filtered;
+  }, [holdingsQuery.data, search, sortBy, sortDir]);
 
-  const handleSortFieldChange = (field: string) => {
-    const nextField = field as SortField;
-    // Default Name to ascending, numeric metrics to descending
-    const defaultDesc = nextField !== 'name';
-    setSorting([{ id: nextField, desc: defaultDesc }]);
-  };
-
-  const toggleSortDirection = () => {
-    setSorting([{ id: activeSortField, desc: !isDesc }]);
-  };
+  const handleSort = useCallback(
+    (key: string) => {
+      const next = key as SortField;
+      if (sortBy === next) {
+        setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+      } else {
+        setSortBy(next);
+        setSortDir(next === 'name' ? 'asc' : 'desc');
+      }
+    },
+    [sortBy],
+  );
 
   // Parqet-style Portfolio Positions Donut Chart (top 10 open holdings + "Other" bucket)
   const positionDonutSlices: DonutSliceInput[] = useMemo(() => {
@@ -180,56 +210,69 @@ export function HoldingsPage() {
     [openSecurity],
   );
 
-  const columns = useMemo(
+  const columns = useMemo<DataTableColumn<HoldingItem>[]>(
     () => [
-      columnHelper.accessor('name', {
+      {
+        id: 'name',
         header: t('holdings.security'),
-        cell: (info) => {
-          const item = info.row.original;
-          return (
-            <div className="min-w-0 max-w-[280px]">
-              <div className="font-medium text-fg truncate">{item.name}</div>
-              <div className="text-xs text-fg-muted truncate">
-                {[item.ticker, item.isin].filter(Boolean).join(' · ') || item.securityCurrency}
-              </div>
+        sortKey: 'name',
+        cell: (item) => (
+          <div className="min-w-0 max-w-[280px]">
+            <div className="font-medium text-fg truncate">{item.name}</div>
+            <div className="text-xs text-fg-muted truncate">
+              {[item.ticker, item.isin].filter(Boolean).join(' · ') || item.securityCurrency}
             </div>
-          );
-        },
-      }),
-      columnHelper.accessor('shares', {
+          </div>
+        ),
+      },
+      {
+        id: 'shares',
         header: t('holdings.shares'),
-        cell: (info) => (
-          <span className="tabular-nums text-fg-muted">{formatShares(info.getValue(), locale)}</span>
+        align: 'right',
+        sortKey: 'shares',
+        cell: (item) => (
+          <span className="tabular-nums text-fg-muted">{formatShares(item.shares, locale)}</span>
         ),
-      }),
-      columnHelper.accessor('currentPrice', {
+      },
+      {
+        id: 'currentPrice',
         header: t('holdings.price'),
-        cell: (info) => (
+        align: 'right',
+        sortKey: 'currentPrice',
+        cell: (item) => (
           <span className="tabular-nums text-fg-muted">
-            {formatCurrency(info.getValue(), info.row.original.securityCurrency, locale)}
+            {formatCurrency(item.currentPrice, item.securityCurrency, locale)}
           </span>
         ),
-      }),
-      columnHelper.accessor('marketValue', {
+      },
+      {
+        id: 'marketValue',
         header: t('holdings.marketValue'),
-        cell: (info) => (
+        align: 'right',
+        sortKey: 'marketValue',
+        cell: (item) => (
           <span className="font-semibold tabular-nums text-fg">
-            {formatCurrency(info.getValue(), activeCurrency, locale)}
+            {formatCurrency(item.marketValue, activeCurrency, locale)}
           </span>
         ),
-      }),
-      columnHelper.accessor('costBasis', {
+      },
+      {
+        id: 'costBasis',
         header: t('holdings.costBasis'),
-        cell: (info) => (
+        align: 'right',
+        sortKey: 'costBasis',
+        cell: (item) => (
           <span className="tabular-nums text-fg-muted">
-            {formatCurrency(info.getValue(), activeCurrency, locale)}
+            {formatCurrency(item.costBasis, activeCurrency, locale)}
           </span>
         ),
-      }),
-      columnHelper.accessor('unrealizedGain', {
+      },
+      {
+        id: 'unrealizedGain',
         header: t('holdings.gain'),
-        cell: (info) => {
-          const item = info.row.original;
+        align: 'right',
+        sortKey: 'unrealizedGain',
+        cell: (item) => {
           const variant =
             item.unrealizedGain > 0
               ? 'positive'
@@ -255,38 +298,24 @@ export function HoldingsPage() {
             </div>
           );
         },
-      }),
-      columnHelper.accessor('unrealizedGainPct', {
-        header: t('holdings.returnPct'),
-        cell: (info) => (
-          <span className="tabular-nums text-fg-muted">
-            {formatPercent(info.getValue(), locale, { signed: true, isRatio: true })}
-          </span>
-        ),
-      }),
-      columnHelper.accessor('weight', {
+      },
+      {
+        id: 'weight',
         header: t('holdings.weight'),
-        cell: (info) => (
+        align: 'right',
+        sortKey: 'weight',
+        cell: (item) => (
           <div className="inline-flex items-center justify-end gap-1.5">
             <span className="tabular-nums text-fg-muted">
-              {formatPercent(info.getValue(), locale, { isRatio: true, fractionDigits: 1 })}
+              {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
             </span>
             <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
           </div>
         ),
-      }),
+      },
     ],
     [t, locale, activeCurrency],
   );
-
-  const table = useReactTable({
-    data: filteredHoldings,
-    columns,
-    state: { sorting, columnVisibility: { unrealizedGainPct: false } },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  });
 
   if (holdingsQuery.isError) {
     return (
@@ -312,46 +341,24 @@ export function HoldingsPage() {
             </h1>
             {holdingsQuery.data && (
               <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums">
-                {t('holdings.count', { count: filteredHoldings.length })} ·{' '}
+                {t('holdings.count', { count: sortedHoldings.length })} ·{' '}
                 {formatCurrency(holdingsQuery.data.securitiesValue, activeCurrency, locale)}
               </p>
             )}
           </div>
 
-          {/* Clean List | Donut Segmented Toggle */}
-          <div
-            role="group"
-            aria-label={t('holdings.title')}
-            className="inline-flex rounded-lg border border-border bg-bg p-0.5 shrink-0"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              aria-pressed={viewMode === 'list'}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-surface text-fg shadow-xs'
-                  : 'text-fg-muted hover:text-fg'
-              }`}
-            >
-              {t('holdings.viewList')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('donut')}
-              aria-pressed={viewMode === 'donut'}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                viewMode === 'donut'
-                  ? 'bg-surface text-fg shadow-xs'
-                  : 'text-fg-muted hover:text-fg'
-              }`}
-            >
-              {t('holdings.viewDonut')}
-            </button>
-          </div>
+          <SegmentedControl
+            value={viewMode}
+            onValueChange={setViewMode}
+            ariaLabel={t('holdings.title')}
+            options={[
+              { value: 'list', label: t('holdings.viewList') },
+              { value: 'donut', label: t('holdings.viewDonut') },
+            ]}
+          />
         </div>
 
-        {/* List Mode Controls: Search + Sort Field + Sort Direction (Mobile & Desktop) */}
+        {/* List Mode Controls: Search + Mobile-Only SortSelect */}
         {viewMode === 'list' && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <div className="relative flex-1 sm:max-w-xs">
@@ -366,38 +373,22 @@ export function HoldingsPage() {
               />
             </div>
 
-            <div className="flex md:hidden items-center gap-1.5">
-              <Select value={activeSortField} onValueChange={handleSortFieldChange}>
-                <SelectTrigger
-                  aria-label={t('holdings.sortBy')}
-                  className="flex-1 sm:w-40 h-10 md:h-9"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="marketValue">{t('holdings.marketValue')}</SelectItem>
-                  <SelectItem value="weight">{t('holdings.weight')}</SelectItem>
-                  <SelectItem value="unrealizedGainPct">{t('holdings.returnPct')}</SelectItem>
-                  <SelectItem value="unrealizedGain">{t('holdings.gain')}</SelectItem>
-                  <SelectItem value="name">{t('holdings.security')}</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Button
-                variant="secondary"
-                size="icon"
-                onClick={toggleSortDirection}
-                aria-label={t('holdings.sortDirection')}
-                title={t('holdings.sortDirection')}
-                className="h-10 w-10 md:h-9 md:w-9 shrink-0"
-              >
-                {isDesc ? (
-                  <ArrowDownWideNarrow className="h-4 w-4" />
-                ) : (
-                  <ArrowUpNarrowWide className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
+            <SortSelect
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onSortFieldChange={(field) => {
+                setSortBy(field);
+                setSortDir(field === 'name' ? 'asc' : 'desc');
+              }}
+              onToggleDir={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+              options={[
+                { value: 'marketValue', label: t('holdings.marketValue') },
+                { value: 'weight', label: t('holdings.weight') },
+                { value: 'unrealizedGainPct', label: t('holdings.returnPct') },
+                { value: 'unrealizedGain', label: t('holdings.gain') },
+                { value: 'name', label: t('holdings.security') },
+              ]}
+            />
           </div>
         )}
       </div>
@@ -491,86 +482,29 @@ export function HoldingsPage() {
             </CardContent>
           </Card>
         )
-      ) : filteredHoldings.length === 0 ? (
+      ) : sortedHoldings.length === 0 ? (
         <Card bleed className="border-t-0 md:border-t">
           <EmptyState title={t('holdings.empty')} />
         </Card>
       ) : (
         <>
-          {/* Desktop Table (>= 768px) */}
+          {/* Canonical Desktop DataTable (>= 768px) — zero border flicker on sort */}
           <Card className="hidden md:block overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  {table.getHeaderGroups().map((hg) => (
-                    <tr key={hg.id} className="border-b border-border bg-surface-subtle">
-                      {hg.headers.map((header, idx) => {
-                        const sortDir = header.column.getIsSorted();
-                        return (
-                          <th
-                            key={header.id}
-                            scope="col"
-                            className={`px-4 py-3 text-xs font-medium whitespace-nowrap ${
-                              sortDir ? 'text-fg' : 'text-fg-muted'
-                            } ${idx === 0 ? 'text-left' : 'text-right'}`}
-                          >
-                            <button
-                              type="button"
-                              onClick={header.column.getToggleSortingHandler()}
-                              className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
-                                idx === 0 ? '' : 'flex-row-reverse'
-                              }`}
-                            >
-                              {flexRender(header.column.columnDef.header, header.getContext())}
-                              {sortDir === 'asc' ? (
-                                <ArrowUp className="h-3.5 w-3.5 text-accent" />
-                              ) : sortDir === 'desc' ? (
-                                <ArrowDown className="h-3.5 w-3.5 text-accent" />
-                              ) : (
-                                <ArrowUpDown className="h-3 w-3 opacity-50" />
-                              )}
-                            </button>
-                          </th>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {table.getRowModel().rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      onClick={() => openSecurity(row.original.securityUuid)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openSecurity(row.original.securityUuid);
-                        }
-                      }}
-                      tabIndex={0}
-                      role="link"
-                      aria-label={row.original.name}
-                      className="hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-surface-hover"
-                    >
-                      {row.getVisibleCells().map((cell, idx) => (
-                        <td
-                          key={cell.id}
-                          className={`px-4 py-3 ${idx === 0 ? 'text-left' : 'text-right'}`}
-                        >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              data={sortedHoldings}
+              columns={columns}
+              getRowKey={(row) => row.securityUuid}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onSort={handleSort}
+              onRowClick={(row) => openSecurity(row.securityUuid)}
+              getRowAriaLabel={(row) => row.name}
+            />
           </Card>
 
           {/* Mobile Dense Full-Width List (< 768px) */}
           <div className="md:hidden bg-surface divide-y divide-border border-b border-border">
-            {table.getRowModel().rows.map((row) => {
-              const item = row.original;
+            {sortedHoldings.map((item) => {
               const variant =
                 item.unrealizedGain > 0
                   ? 'positive'

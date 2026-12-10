@@ -290,4 +290,90 @@ class PortfolioCalculationTest {
             }
         }
     }
+
+    @Test
+    void computesMatchedFifoTradesWithFilteringAndSorting() {
+        TradesReport allTrades = adapter.computeTrades("sample", client, "all", "EUR", "all", null, "profitLoss", "desc");
+        assertTrue(allTrades.summary().totalTrades() > 0, "Sample portfolio should have matched trades");
+        assertEquals(allTrades.summary().totalTrades(), allTrades.trades().size());
+        assertEquals(
+            allTrades.summary().totalTrades(),
+            allTrades.summary().openTrades() + allTrades.summary().closedTrades());
+        for (int i = 1; i < allTrades.trades().size(); i++) {
+            assertTrue(allTrades.trades().get(i - 1).profitLoss() >= allTrades.trades().get(i).profitLoss() - 0.001,
+                "Trades should be sorted by profitLoss desc");
+        }
+
+        // Filter by status=open
+        TradesReport openOnly = adapter.computeTrades("sample", client, "all", "EUR", "open", null, "entryDate", "asc");
+        assertTrue(openOnly.trades().stream().allMatch(t -> "OPEN".equals(t.status()) && t.exitDate() == null));
+        for (int i = 1; i < openOnly.trades().size(); i++) {
+            assertFalse(openOnly.trades().get(i).entryDate().isBefore(openOnly.trades().get(i - 1).entryDate()),
+                "Trades should be sorted by entryDate asc");
+        }
+
+        // Filter by specific security UUID
+        String targetSecUuid = allTrades.trades().get(0).securityUuid();
+        TradesReport singleSec = adapter.computeTrades("sample", client, "all", "EUR", "all", targetSecUuid, "entryDate", "desc");
+        assertFalse(singleSec.trades().isEmpty());
+        assertTrue(singleSec.trades().stream().allMatch(t -> targetSecUuid.equals(t.securityUuid())));
+
+        // Verify exact closed trade math on synthetic portfolio
+        Client synthetic = new Client();
+        synthetic.setBaseCurrency("EUR");
+        var account = new name.abuchen.portfolio.model.Account("Cash");
+        account.setCurrencyCode("EUR");
+        var portfolio = new name.abuchen.portfolio.model.Portfolio("Depot");
+        portfolio.setReferenceAccount(account);
+        synthetic.addAccount(account);
+        synthetic.addPortfolio(portfolio);
+
+        var sec = new name.abuchen.portfolio.model.Security("Closed Trade ETF", "EUR");
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2023, 1, 10),
+            name.abuchen.portfolio.money.Values.Quote.factorize(100)));
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2023, 6, 10),
+            name.abuchen.portfolio.money.Values.Quote.factorize(125)));
+        synthetic.addSecurity(sec);
+
+        account.addTransaction(new name.abuchen.portfolio.model.AccountTransaction(
+            LocalDate.of(2023, 1, 5).atStartOfDay(), "EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1000), null,
+            name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
+
+        var buy = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        buy.setDate(LocalDate.of(2023, 1, 10).atStartOfDay());
+        buy.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY);
+        buy.setSecurity(sec);
+        buy.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        buy.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1000)));
+        buy.insert();
+
+        var sell = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        sell.setDate(LocalDate.of(2023, 6, 10).atStartOfDay());
+        sell.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.SELL);
+        sell.setSecurity(sec);
+        sell.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        sell.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1250)));
+        sell.insert();
+
+        TradesReport closedReport = adapter.computeTrades("syn", synthetic, "all", "EUR", "closed", null, "entryDate", "desc");
+        assertEquals(1, closedReport.summary().totalTrades());
+        assertEquals(1, closedReport.summary().closedTrades());
+        assertEquals(0, closedReport.summary().openTrades());
+        assertEquals(1, closedReport.summary().winningTrades());
+        assertEquals(1.0, closedReport.summary().winRate(), 0.001);
+        assertEquals(250.0, closedReport.summary().totalProfitLoss(), 0.01);
+
+        TradeItem t = closedReport.trades().get(0);
+        assertEquals("CLOSED", t.status());
+        assertEquals(LocalDate.of(2023, 1, 10), t.entryDate());
+        assertEquals(LocalDate.of(2023, 6, 10), t.exitDate());
+        assertEquals(1000.0, t.entryValue(), 0.01);
+        assertEquals(1250.0, t.exitValue(), 0.01);
+        assertEquals(250.0, t.profitLoss(), 0.01);
+        assertEquals(0.25, t.returnPct(), 0.001);
+        assertTrue(t.holdingPeriodDays() > 140);
+    }
 }

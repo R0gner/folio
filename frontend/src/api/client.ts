@@ -14,6 +14,9 @@ import type {
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
   TimeframeKey,
+  TradeSortField,
+  TradesResponse,
+  TradeStatusFilter,
   TransactionsResponse,
 } from './types';
 
@@ -396,6 +399,87 @@ export const api = {
         sortDir: params?.sortDir,
         limit: params?.limit,
         offset: params?.offset,
+      })}`,
+    );
+  },
+
+  getTrades: async (
+    fileId: string,
+    params?: {
+      filter?: string;
+      currency?: string;
+      status?: TradeStatusFilter;
+      security?: string;
+      sortBy?: TradeSortField;
+      sortDir?: 'asc' | 'desc';
+    },
+  ) => {
+    if (IS_DEMO_MODE) {
+      const full = await fetchDemoJson<TradesResponse>(
+        `files/${encodeURIComponent(fileId)}/trades.json`,
+      );
+      let list = full.trades.slice();
+      if (params?.security) {
+        list = list.filter((tr) => tr.securityUuid === params.security);
+      }
+      if (params?.status && params.status !== 'all') {
+        const want = params.status.toUpperCase();
+        list = list.filter((tr) => tr.status === want);
+      }
+      const sortBy = params?.sortBy || 'entryDate';
+      const dir = params?.sortDir === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        let cmp = 0;
+        switch (sortBy) {
+          case 'exitDate':
+            cmp = (a.exitDate ?? '9999-12-31').localeCompare(b.exitDate ?? '9999-12-31');
+            break;
+          case 'security':
+            cmp = a.securityName.localeCompare(b.securityName);
+            break;
+          case 'shares':
+            cmp = a.shares - b.shares;
+            break;
+          case 'entryValue':
+            cmp = a.entryValue - b.entryValue;
+            break;
+          case 'exitValue':
+            cmp = a.exitValue - b.exitValue;
+            break;
+          case 'profitLoss':
+            cmp = a.profitLoss - b.profitLoss;
+            break;
+          case 'returnPct':
+            cmp = (a.returnPct ?? -Infinity) - (b.returnPct ?? -Infinity);
+            break;
+          case 'irr':
+            cmp = (a.irr ?? -Infinity) - (b.irr ?? -Infinity);
+            break;
+          case 'holdingPeriodDays':
+            cmp = a.holdingPeriodDays - b.holdingPeriodDays;
+            break;
+          case 'entryDate':
+          default:
+            cmp = a.entryDate.localeCompare(b.entryDate);
+            break;
+        }
+        if (cmp !== 0) return cmp * dir;
+        return b.entryDate.localeCompare(a.entryDate);
+      });
+      return {
+        ...full,
+        status: params?.status ?? 'all',
+        trades: list,
+      };
+    }
+    return request<TradesResponse>(
+      `/files/${encodeURIComponent(fileId)}/trades${buildQuery({
+        filter: params?.filter,
+        currency: params?.currency,
+        status: params?.status,
+        security: params?.security,
+        sortBy: params?.sortBy,
+        sortDir: params?.sortDir,
       })}`,
     );
   },

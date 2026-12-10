@@ -33,6 +33,11 @@ public class PortfolioRoutes {
     private static final Set<String> ALLOWED_TX_SORT_BY = Set.of(
         "date", "type", "security", "account", "shares", "amount", "fees", "taxes"
     );
+    private static final Set<String> ALLOWED_TRADE_STATUS = Set.of("all", "open", "closed");
+    private static final Set<String> ALLOWED_TRADE_SORT_BY = Set.of(
+        "entryDate", "exitDate", "security", "shares", "entryValue", "exitValue",
+        "profitLoss", "returnPct", "irr", "holdingPeriodDays"
+    );
     private static final Set<String> ALLOWED_SORT_DIR = Set.of("asc", "desc");
 
     private final FolioConfig config;
@@ -148,6 +153,17 @@ public class PortfolioRoutes {
                 id, filter, from, to, currency, types, securityUuid, search, sortBy, sortDir, limit, offset));
         });
 
+        app.get("/api/v1/files/{id}/trades", ctx -> {
+            String id = ctx.pathParam("id");
+            String filter = ctx.queryParam("filter");
+            String currency = parseOptionalCurrency(ctx);
+            String status = parseEnumParam(ctx, "status", "all", ALLOWED_TRADE_STATUS);
+            String security = ctx.queryParam("security");
+            String sortBy = parseExactEnumParam(ctx, "sortBy", "entryDate", ALLOWED_TRADE_SORT_BY);
+            String sortDir = parseEnumParam(ctx, "sortDir", "desc", ALLOWED_SORT_DIR);
+            ctx.json(calculations.getTrades(id, filter, currency, status, security, sortBy, sortDir));
+        });
+
         app.post("/api/v1/files/{id}/quotes/refresh", ctx -> {
             String id = ctx.pathParam("id");
             ctx.json(quoteUpdates.refreshFile(id));
@@ -200,6 +216,21 @@ public class PortfolioRoutes {
                 "Invalid value for '" + param + "': " + raw + " (allowed: " + String.join(", ", allowed) + ")");
         }
         return normalized;
+    }
+
+    private static String parseExactEnumParam(Context ctx, String param, String fallback, Set<String> allowed) {
+        String raw = ctx.queryParam(param);
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String trimmed = raw.trim();
+        for (String candidate : allowed) {
+            if (candidate.equalsIgnoreCase(trimmed)) {
+                return candidate;
+            }
+        }
+        throw new InvalidQueryException(
+            "Invalid value for '" + param + "': " + raw + " (allowed: " + String.join(", ", allowed) + ")");
     }
 
     private static int parseOptionalInt(Context ctx, String param, int fallback, int min, int max) {

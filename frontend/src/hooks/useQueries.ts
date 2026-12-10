@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { api } from '@/api/client';
+import type { TradeSortField, TradeStatusFilter } from '@/api/types';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
 
@@ -210,6 +211,41 @@ export function useInfiniteTransactionsQuery(params: {
       const nextOffset = lastPage.offset + lastPage.transactions.length;
       return nextOffset < lastPage.totalCount ? nextOffset : undefined;
     },
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: LIST_STALE_TIME,
+    gcTime: LIST_GC_TIME,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTradesQuery(params: {
+  status?: TradeStatusFilter;
+  security?: string;
+  sortBy?: TradeSortField;
+  sortDir?: 'asc' | 'desc';
+}) {
+  const { selectedFileId, filter, currency } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: [
+      'trades',
+      selectedFileId,
+      filter,
+      currency,
+      params.status ?? 'all',
+      params.security ?? '',
+      params.sortBy ?? 'entryDate',
+      params.sortDir ?? 'desc',
+    ],
+    queryFn: () =>
+      api.getTrades(selectedFileId!, {
+        filter,
+        currency,
+        status: params.status,
+        security: params.security,
+        sortBy: params.sortBy,
+        sortDir: params.sortDir,
+      }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: LIST_STALE_TIME,
     gcTime: LIST_GC_TIME,
