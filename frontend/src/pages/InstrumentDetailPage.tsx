@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
-import { formatCurrency, formatDate, formatPercent, formatShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatIrr, formatPercent, formatShares } from '@/lib/format';
 
 type InstrumentTxSortField =
   | 'date'
@@ -326,7 +326,7 @@ export function InstrumentDetailPage() {
           value={formatCurrency(pos?.dividendsTotal, activeCurrency, locale)}
           subValue={
             pos?.irr !== null && pos?.irr !== undefined
-              ? `IRR ${formatPercent(pos.irr, locale, { signed: true, isRatio: true })}`
+              ? `IRR ${formatIrr(pos.irr, locale)}`
               : undefined
           }
           loading={isInitialLoading}

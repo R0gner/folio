@@ -49,7 +49,7 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   const cellPy = compact ? 'py-2.5' : 'py-3';
-  const cellPx = compact ? 'px-3 first:pl-4 last:pr-4' : 'px-4';
+  const cellPx = compact ? 'px-2.5 first:pl-4 last:pr-4' : 'px-4';
 
   return (
     <div className={cn('overflow-x-auto', borderedTop && 'border-t border-border', className)}>

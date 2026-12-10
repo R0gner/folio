@@ -11,6 +11,7 @@ import {
   formatCurrency,
   formatDate,
   formatDurationDays,
+  formatIrr,
   formatPercent,
   formatShares,
 } from '@/lib/format';
@@ -64,7 +65,7 @@ export function TradesTable({
               id: 'security',
               header: t('trades.security'),
               sortKey: 'security',
-              cellClassName: 'max-w-[220px]',
+              cellClassName: 'max-w-[170px] xl:max-w-[230px]',
               cell: (tr: TradeItem) => (
                 <>
                   <Link
@@ -101,14 +102,25 @@ export function TradesTable({
         header: t('trades.start'),
         sortKey: 'entryDate',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => formatDate(tr.entryDate, locale),
+        cell: (tr) => (
+          <span title={formatDate(tr.entryDate, locale)}>
+            {formatDate(tr.entryDate, locale, 'short')}
+          </span>
+        ),
       },
       {
         id: 'exitDate',
         header: t('trades.end'),
         sortKey: 'exitDate',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => (tr.exitDate ? formatDate(tr.exitDate, locale) : '—'),
+        cell: (tr) =>
+          tr.exitDate ? (
+            <span title={formatDate(tr.exitDate, locale)}>
+              {formatDate(tr.exitDate, locale, 'short')}
+            </span>
+          ) : (
+            '—'
+          ),
       },
       {
         id: 'holdingPeriodDays',
@@ -177,7 +189,14 @@ export function TradesTable({
         align: 'right',
         sortKey: 'irr',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (tr) => formatPercent(tr.irr, locale, { signed: true, isRatio: true }),
+        cell: (tr) => {
+          const isExtreme =
+            tr.irr !== null && tr.irr !== undefined && Number.isFinite(tr.irr) && Math.abs(tr.irr) >= 100;
+          const exactTitle = isExtreme
+            ? formatPercent(tr.irr, locale, { signed: true, isRatio: true })
+            : undefined;
+          return <span title={exactTitle}>{formatIrr(tr.irr, locale)}</span>;
+        },
       },
     ],
     [showSecurity, t, fromTab, onBeforeNavigate, locale, currency],

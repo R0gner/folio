@@ -61,6 +61,32 @@ export function formatPercent(
   return `${formatted}%`;
 }
 
+/**
+ * Format an annualized IRR ratio (e.g. 0.125 -> +12.50%) while clamping extreme
+ * short-duration annualized spikes (>= +10,000% or <= -10,000%) so table columns
+ * never blow out horizontally. Pass the un-clamped `formatPercent` in `title` on hover.
+ */
+export function formatIrr(
+  value: number | null | undefined,
+  locale: SupportedLocale,
+  options?: { signed?: boolean; fractionDigits?: number },
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  if (value >= 100) {
+    return locale === 'de' ? '> +9.999 %' : '> +9,999%';
+  }
+  if (value <= -100) {
+    return locale === 'de' ? '< -9.999 %' : '< -9,999%';
+  }
+  return formatPercent(value, locale, {
+    signed: options?.signed ?? true,
+    isRatio: true,
+    fractionDigits: options?.fractionDigits ?? 2,
+  });
+}
+
 function resolveCurrencySymbol(currency: string, intlLocale: string): string {
   try {
     const parts = new Intl.NumberFormat(intlLocale, {

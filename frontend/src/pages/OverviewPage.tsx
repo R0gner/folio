@@ -37,7 +37,7 @@ import {
   useTaxonomiesQuery,
 } from '@/hooks/useQueries';
 import { saveRouteScroll, useScrollRestoration } from '@/hooks/useScrollRestoration';
-import { formatCurrency, formatDate, formatPercent } from '@/lib/format';
+import { formatCurrency, formatDate, formatIrr, formatPercent } from '@/lib/format';
 
 export function OverviewPage() {
   const { t } = useTranslation();
@@ -186,7 +186,7 @@ export function OverviewPage() {
           />
           <KpiCard
             label={t('overview.irr')}
-            value={formatPercent(kpis?.irr, locale, { signed: true, isRatio: true })}
+            value={formatIrr(kpis?.irr, locale)}
             subValue={
               kpis?.maxDrawdown !== null && kpis?.maxDrawdown !== undefined
                 ? `DD ${formatPercent(kpis.maxDrawdown, locale, { isRatio: true })}`
