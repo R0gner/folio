@@ -76,12 +76,6 @@ export function topPinnedTooltipPosition(
 // and allowing drawers / scroll events to dismiss all tooltips + crosshairs immediately.
 const chartRegistry = new Map<string, () => void>();
 let scrollListenerAttached = false;
-let touchScrubActive = false;
-
-/** True while a chart tooltip is being displayed via mobile touch-scrubbing. */
-export function isChartTouchScrubbing(): boolean {
-  return touchScrubActive;
-}
 
 export function dismissAllChartTooltips(exceptId?: string): void {
   for (const [id, hideFn] of chartRegistry.entries()) {
@@ -249,7 +243,6 @@ export function EChart({
 
       timer = setTimeout(() => {
         scrubbing = true;
-        touchScrubActive = true;
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
           navigator.vibrate(10);
         }
@@ -277,7 +270,6 @@ export function EChart({
       e.stopPropagation();
       clearTimer();
       scrubbing = false;
-      touchScrubActive = false;
       hideAll();
     };
 

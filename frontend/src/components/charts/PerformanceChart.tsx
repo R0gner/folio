@@ -7,7 +7,6 @@ import { formatCompactAxis, formatCurrency, formatDate, formatPercent } from '@/
 import {
   EChart,
   getChartThemeTokens,
-  isChartTouchScrubbing,
   topPinnedTooltipPosition,
 } from './EChart';
 
@@ -250,7 +249,7 @@ export function PerformanceChart({
           const inv = formatCurrency(pt.investedCapital, currency, locale);
 
           let cashflowHtml = '';
-          if (hasCashflowBars && !isChartTouchScrubbing()) {
+          if (hasCashflowBars) {
             const cf = cashflowByDate.get(pt.date);
             if (cf) {
               const cfLines =
