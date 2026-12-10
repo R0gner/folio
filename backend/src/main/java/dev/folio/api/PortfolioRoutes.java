@@ -25,6 +25,7 @@ public class PortfolioRoutes {
         String version,
         String ppCoreVersion,
         String authMode,
+        boolean readOnly,
         int filesLoaded
     ) {}
 
@@ -59,6 +60,7 @@ public class PortfolioRoutes {
             FolioConfig.VERSION,
             FolioConfig.PP_CORE_VERSION,
             config.authMode(),
+            config.readOnly(),
             registry.count()
         )));
 

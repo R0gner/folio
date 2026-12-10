@@ -43,14 +43,14 @@ Legend: `✅ Implemented` · `🟡 Partial` · `📋 Planned` · `❌ Not in Sco
 | **Accounts & Filtering** | Depots (portfolios) & cash accounts balances + multi-currency FX | Yes (`Account`, `Portfolio`, `ExchangeRateProviderFactory`) | ✅ `GET /accounts`, `?currency=` | ✅ Global depot/account filter + currency selector | v0.1 |
 | **Accounts & Filtering** | Saved custom `ClientFilter` groups & saved `ReportingPeriod`s | Yes (`ConfigurationSet`: `CLIENT_FILTER_DEFINITIONS`, `REPORTING_PERIODS`) | 📋 Planned (readable natively) | 📋 Planned | v0.3 |
 | **Transactions** | Paginated, searchable, type-filtered transaction feed | Yes (`client.getAllTransactions()`) | ✅ `GET /transactions` | ✅ Searchable, filterable feed | v0.1 |
-| **Transactions** | Create / edit / delete transactions & securities | Yes (`BuySellEntry`, `AccountTransaction`, etc.) | 📋 Planned (Write API + MCP) | 📋 Planned (after agent sync) | v0.2 |
-| **Transactions** | Automated PDF / CSV broker statement import (100+ brokers) | Yes (`PDFImportAssistant`, `CSVImporter`) | 📋 Planned (`POST /import/pdf` + MCP) | 📋 Planned | v0.2 |
+| **Transactions** | Create / edit / delete transactions & securities | Yes (`BuySellEntry`, `AccountTransaction`, etc.) | ✅ `POST /transactions`, `DELETE /transactions/{uuid}`, `POST`/`PATCH /instruments`, `POST /reconcile` | ✅ Activity/Audit & Backups UI (`/activity`) | v0.2.0 |
+| **Transactions** | Automated PDF / CSV broker statement import (100+ brokers) | Yes (`PDFImportAssistant`, `CSVImporter`) | ✅ `POST /import/pdf`, `POST /import/csv` (`dryRun` preview → commit) | ✅ Drag-and-drop `ImportModal` | v0.2.1 |
 | **Quotes & Market Data** | Historical End-of-Day quote updates via PP `QuoteFeed`s | Yes (`Security.feed`, `Security.prices`) | ✅ `POST /quotes/refresh` + nightly scheduler | ✅ Manual refresh button | v0.1 |
 | **Quotes & Market Data** | On-demand intraday streaming quotes (SSE, zero idle polling) | In-memory (`Security.latest`) | 📋 Planned | 📋 Planned | v0.3 |
 | **Trades & Planning** | Closed/open trades analysis (holding period, return per trade) | Computed (`TradeCollector`) | ✅ `GET /trades` (status, security, sort) | ✅ `/trades` & Security Detail table | v0.1.3 |
 | **Trades & Planning** | Watchlists & Price Alerts | Yes (`client.getWatchlists()`) | 📋 Planned | 📋 Planned | v0.3 / v0.4 |
 | **Trades & Planning** | Savings Plans (Investment Plans / Sparpläne) | Yes (`client.getPlans()`) | 📋 Planned | 📋 Planned | v0.3 / v0.4 |
-| **AI & External Automation** | MCP Server (`/mcp`, Streamable HTTP) + reconciliation Skill | N/A (Folio extension) | 📋 Planned | N/A | v0.2 |
+| **AI & External Automation** | MCP Server (`/mcp`, Streamable HTTP) + reconciliation Skill | N/A (Folio extension) | ✅ `POST /mcp` (17 tools, accounting-rules resources, `folio-broker-sync` prompt) | N/A | v0.2.1 |
 | **Broker Execution** | Optional broker order execution module (user-supplied tokens) | N/A (external/optional module) | 📋 Planned (opt-in) | 📋 Planned | v0.4+ |
 
 ---

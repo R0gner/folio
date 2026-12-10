@@ -12,15 +12,20 @@
 
 Folio keeps **100% native compatibility** with your existing `.portfolio` and `.xml` files and delegates **all financial math** to the unmodified Portfolio Performance core — while giving you a modern, installable PWA for Desktop & Mobile, a single-container homelab footprint (~120–150 MiB RAM), and an agent-ready REST/MCP architecture.
 
-## What's in v0.1
+## What's in v0.2 (Safe Write API, MCP Server & PDF/CSV Import)
 
-- **Overview & Hero Performance:** Cohesive Hero module combining Total Value, symmetrical 2×2/4-col period KPIs (Total Gain, TTWROR, IRR, Cash), interactive ECharts performance line (`Return %` & `Value` with green/red period-baseline fill, compact currency Y-axis, 200ms hold-to-scrub on mobile, and Portrait 2-row / Landscape 1-row Fullscreen mode), plus smart-default Allocation Donut and Top Holdings.
-- **Holdings (`List | Donut` & Sort):** Clean segmented `List | Donut` view over open positions with live search, Mobile + Desktop sorting (`Market Value`, `Weight`, `Return %`, `Gain`, `Name`), and zero-jump state & scroll restoration.
-- **Security Detail & Buy/Sell Markers:** Canonical `/securities/:uuid` view with persistent sticky `←` Back navigation + security title, position KPIs, period-baseline green/red price history with high-contrast `▲ Buy` / `▼ Sell` trade markers and scrub-snapped trade tooltips, and unified `TransactionBadge` history.
-- **Dividends & Earnings:** Gross dividends, taxes paid, net earnings, Monthly/Annual stacked bar chart with inline legend, timeframe filtering, and per-security breakdown.
-- **Taxonomies & Allocation:** Shared smart-default taxonomy selector (`Wertpapierart` / `Asset` / `Anlagekategorien` or highest classified), multi-level **Drill-Down Donut** (categories → sub-categories → individual holdings), **Over Time** stacked area chart, and non-roaming **Treemap**.
-- **Infinite-Scroll Transactions:** Smooth `useInfiniteQuery` feed with 600px background prefetch (zero scroll jump), search, type filter, depot filter, and consistent semantic `TransactionBadge` styling.
-- **Homelab-Ready & Native-Safe:** Multi-file auto-discovery (header file switcher when >1 file exists), debounced `WatchService` auto-reload, per-file `ReentrantReadWriteLock`, atomic `.tmp` → `fsync` → rename saves with `mtime`/SHA-256 conflict guard, scheduled/manual EoD quote & FX updates, `AUTH_MODE=none|password` + Bearer tokens, Linear Dark & Notion Light themes, EN + DE localization, and auto-updating PWA (`skipWaiting` + `clientsClaim`).
+- **Native Streamable HTTP MCP Server (`POST /mcp`):** JSON-RPC 2.0 MCP endpoint with **17 read/write/safety tools**, accounting-rules resources (`folio://accounting-rules`, `folio://files/{id}/accounting-rules`), and a built-in `folio-broker-sync` prompt embedding your accounting rules and mandatory `dryRun` → commit → `reconcile` → rollback-on-discrepancy workflow for AI agents (OpenClaw, Claude, etc.).
+- **Safe Write REST API & Broker Reconciliation:** Atomic all-or-nothing `POST /transactions` (`?dryRun=true`, `skipDuplicates`, portable `[ref:<externalId>]` idempotency inside `transaction.note`), `DELETE /transactions/{uuid}`, `GET /search/securities`, `POST/PATCH /instruments`, and `POST /reconcile` (holdings + cash balance verification).
+- **PDF & CSV Import (`POST /import/pdf`, `POST /import/csv` + Web UI):** Drag-and-drop multi-PDF and CSV import powered by Portfolio Performance's 100+ native bank extractors (`PDFImportAssistant` + `CSVImporter`), with mandatory `dryRun=true` preview before committing.
+- **Activity, Pre-Write Snapshot Backups & Accounting Rules (`/activity`):** Automatic fsynced Pre-Write Snapshot Backup before every structural mutation, 1-click safe restore (with pre-restore safety snapshot), append-only JSONL Audit Log, and customizable `/data/accounting-rules.md`.
+- **Formally Verified Persistence Protocol:** Exhaustive zero-dependency BFS model checker (`.agents/skills/verify-folio-persistence/`) verifying 5 safety invariants across 89,059 reachable states in CI.
+
+## Core Views (v0.1+)
+
+- **Overview & Hero Performance:** Cohesive Hero module combining Total Value, symmetrical 2×2/4-col period KPIs (Total Gain, TTWROR, IRR, Cash), interactive ECharts performance line (`Value` & `Return %` with green/red period-baseline fill, subtle inflow/outflow cashflow bars, compact currency Y-axis, 200ms hold-to-scrub on mobile, and Desktop in-content / Mobile fullscreen expand), plus smart-default Allocation Donut and Top Holdings.
+- **Holdings (`List | Donut` & Sort) & Trades (`/trades`):** Clean segmented `List | Donut` view over open positions with centered Donut totals, plus native PP `TradeCollector` matched FIFO Trades view (`All | Open | Closed`, win rate, P&L, IRR) and Security Detail (`Transactions | Trades | Dividends` tabs + `▲ Buy` / `▼ Sell` chart markers).
+- **Dividends & Taxonomies:** Monthly/Annual stacked bar chart with per-security dividend drill-down (`/dividends/:uuid`), zero-jump inline Drill-Down Donut (`Root › Category`), **Over Time** stacked area chart, and non-roaming **Treemap**.
+- **Infinite-Scroll Transactions & Homelab Safety:** Sortable `useInfiniteQuery` feed, collapsible Desktop & Mobile slide-out sidebar, multi-file auto-discovery, `WatchService` reload, EoD quote updater, `AUTH_MODE=none|password` + Bearer tokens, `FOLIO_READ_ONLY` gate, Linear Dark & Notion Light themes, EN + DE i18n, and auto-updating PWA.
 
 ## Quickstart (Docker)
 
@@ -55,12 +60,16 @@ See [.env.example](.env.example) for the full list:
 | `FOLIO_QUOTE_REFRESH_HOUR_UTC` | `22` | UTC hour (`0`–`23`) for scheduled EoD quote updates |
 | `FOLIO_BACKUP_ENABLED` | `true` | Keep daily backup snapshots before saving files |
 | `FOLIO_BACKUP_RETENTION_DAYS` | `7` | Days to retain daily backups |
+| `FOLIO_READ_ONLY` | `false` | When `true`, blocks all mutating REST & MCP endpoints (`403 read-only`) |
+| `FOLIO_WRITE_BACKUP_KEEP` | `20` | Number of pre-write snapshot backups retained per file |
+| `FOLIO_CORS_ORIGINS` | *(empty)* | Optional comma-separated browser origins allowed for CORS |
 
 ## Documentation & Roadmap
 
-- [docs/architecture.md](docs/architecture.md) — System architecture, tech stack, and `v0.1` → `v0.4` roadmap (Automated Agent Transaction Sync, PDF Import API, MCP Server, Trades & All-Securities views)
-- [docs/api-contract.md](docs/api-contract.md) — Full v0.1 REST API schemas and conventions
-- [docs/feature-coverage.md](docs/feature-coverage.md) — Portfolio Performance 0.91.0 vs. Folio v0.1 coverage matrix
+- [docs/architecture.md](docs/architecture.md) — System architecture, tech stack, and `v0.1` → `v0.4` roadmap
+- [docs/v0.2-plan.md](docs/v0.2-plan.md) — Folio v0.2 Safe Write, MCP & Import design plan
+- [docs/api-contract.md](docs/api-contract.md) — Full REST API & Streamable HTTP MCP (`/mcp`) contract
+- [docs/feature-coverage.md](docs/feature-coverage.md) — Portfolio Performance 0.91.0 vs. Folio coverage matrix
 
 ## For Coding Agents & Contributors
 

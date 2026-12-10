@@ -1,11 +1,14 @@
 package dev.folio.api;
 
+import dev.folio.core.model.ImportModels.ImportResponse;
 import dev.folio.core.model.WriteModels.*;
+import dev.folio.service.ImportService;
 import dev.folio.service.PersistenceService.BackupInfo;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.WriteService;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -16,9 +19,15 @@ public class WriteRoutes {
     public record BackupsListResponse(String fileId, List<BackupInfo> backups) {}
 
     private final WriteService writeService;
+    private final ImportService importService;
 
     public WriteRoutes(WriteService writeService) {
+        this(writeService, null);
+    }
+
+    public WriteRoutes(WriteService writeService, ImportService importService) {
         this.writeService = writeService;
+        this.importService = importService;
     }
 
     public void register(Javalin app) {
@@ -83,6 +92,76 @@ public class WriteRoutes {
             String id = ctx.pathParam("id");
             ctx.json(writeService.getAccountingRules(id));
         });
+
+        if (importService != null) {
+            app.post("/api/v1/files/{id}/import/pdf", ctx -> {
+                String id = ctx.pathParam("id");
+                List<dev.folio.core.model.ImportModels.UploadedFile> uploads = extractUploads(ctx);
+                boolean dryRun = parseImportDryRun(ctx);
+                boolean skipDuplicates = parseImportBool(ctx, "skipDuplicates", true);
+                String portfolioUuid = paramOrForm(ctx, "portfolioUuid");
+                String accountUuid = paramOrForm(ctx, "accountUuid");
+                String source = paramOrForm(ctx, "source");
+                ImportResponse res = importService.importPdf(
+                    id, uploads, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
+                ctx.status(res.dryRun() ? 200 : 201).json(res);
+            });
+
+            app.post("/api/v1/files/{id}/import/csv", ctx -> {
+                String id = ctx.pathParam("id");
+                List<dev.folio.core.model.ImportModels.UploadedFile> uploads = extractUploads(ctx);
+                if (uploads.isEmpty()) {
+                    throw new InvalidQueryException("Missing multipart file field ('file' or 'files').");
+                }
+                boolean dryRun = parseImportDryRun(ctx);
+                boolean skipDuplicates = parseImportBool(ctx, "skipDuplicates", true);
+                String preset = paramOrForm(ctx, "preset");
+                String portfolioUuid = paramOrForm(ctx, "portfolioUuid");
+                String accountUuid = paramOrForm(ctx, "accountUuid");
+                String source = paramOrForm(ctx, "source");
+                ImportResponse res = importService.importCsv(
+                    id, uploads.get(0), preset, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
+                ctx.status(res.dryRun() ? 200 : 201).json(res);
+            });
+        }
+    }
+
+    private static List<dev.folio.core.model.ImportModels.UploadedFile> extractUploads(Context ctx) throws Exception {
+        List<io.javalin.http.UploadedFile> raw = new ArrayList<>();
+        raw.addAll(ctx.uploadedFiles("files"));
+        raw.addAll(ctx.uploadedFiles("file"));
+        if (raw.isEmpty()) {
+            raw.addAll(ctx.uploadedFiles());
+        }
+        List<dev.folio.core.model.ImportModels.UploadedFile> out = new ArrayList<>(raw.size());
+        for (io.javalin.http.UploadedFile uf : raw) {
+            try (var in = uf.content()) {
+                out.add(new dev.folio.core.model.ImportModels.UploadedFile(uf.filename(), in.readAllBytes()));
+            }
+        }
+        return out;
+    }
+
+    private static String paramOrForm(Context ctx, String name) {
+        String q = ctx.queryParam(name);
+        if (q != null && !q.isBlank()) return q.trim();
+        String f = ctx.formParam(name);
+        return (f != null && !f.isBlank()) ? f.trim() : null;
+    }
+
+    private static boolean parseImportDryRun(Context ctx) {
+        String q = ctx.queryParam("dryRun");
+        String f = ctx.formParam("dryRun");
+        if (q == null && f == null) return true; // default dryRun=true
+        return "true".equalsIgnoreCase(q) || "true".equalsIgnoreCase(f);
+    }
+
+    private static boolean parseImportBool(Context ctx, String name, boolean fallback) {
+        String raw = paramOrForm(ctx, name);
+        if (raw == null) return fallback;
+        if ("true".equalsIgnoreCase(raw)) return true;
+        if ("false".equalsIgnoreCase(raw)) return false;
+        throw new InvalidQueryException("Invalid boolean for '" + name + "': " + raw);
     }
 
     private static <T> T parseBody(Context ctx, Class<T> clazz) {

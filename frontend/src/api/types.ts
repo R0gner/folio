@@ -21,6 +21,7 @@ export interface HealthResponse {
   ppCoreVersion: string;
   authMode: 'none' | 'password';
   filesLoaded: number;
+  readOnly?: boolean;
 }
 
 export interface PortfolioFileSummary {
@@ -471,6 +472,83 @@ export interface TradesSummary {
   totalProfitLoss: number;
   averageReturnPct: number | null;
   averageHoldingPeriodDays: number | null;
+}
+
+export interface BackupItem {
+  backupId: string;
+  createdAt: string;
+  sizeBytes: number;
+  sha256: string;
+}
+
+export interface BackupsResponse {
+  fileId: string;
+  backups: BackupItem[];
+}
+
+export interface RestoreBackupResponse {
+  fileId: string;
+  restoredBackupId: string;
+  preRestoreBackupId: string;
+  revision: number;
+}
+
+export interface AuditEntry {
+  timestamp: string;
+  action: string;
+  summary: string;
+  backupId: string | null;
+  transactionUuids: string[];
+  source: string | null;
+}
+
+export interface AuditResponse {
+  fileId: string;
+  entries: AuditEntry[];
+}
+
+export interface AccountingRulesResponse {
+  fileId: string;
+  source: string;
+  markdown: string;
+}
+
+export type CsvImportPreset = 'auto' | 'traderepublic' | 'xtb' | 'scalable' | 'generic';
+
+export interface ImportFileResult {
+  filename: string;
+  extractorLabel: string | null;
+  itemCount: number;
+  errors: string[];
+}
+
+export interface ImportPreviewItem {
+  index: number;
+  filename: string;
+  type: string;
+  date: string;
+  securityName: string | null;
+  isin: string | null;
+  ticker: string | null;
+  shares: number | null;
+  amount: number;
+  fees: number;
+  taxes: number;
+  currency: string;
+  duplicate: boolean;
+  duplicateReason: string | null;
+  warnings: string[];
+}
+
+export interface ImportResponse {
+  fileId: string;
+  dryRun: boolean;
+  revision: number;
+  backupId: string | null;
+  importedCount: number;
+  skippedDuplicates: number;
+  files: ImportFileResult[];
+  items: ImportPreviewItem[];
 }
 
 export interface TradesResponse {

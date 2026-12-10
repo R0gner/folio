@@ -3,8 +3,11 @@ package dev.folio.api;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import dev.folio.api.mcp.McpRoutes;
+import dev.folio.service.AccountingRulesService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
+import dev.folio.service.ImportService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
 import dev.folio.service.ServiceExceptions.DuplicateConflictException;
@@ -38,12 +41,19 @@ public class FolioServer implements AutoCloseable {
 
     public FolioServer(FolioConfig config, PortfolioRegistry registry,
                        CalculationService calculations, QuoteUpdateService quoteUpdates) {
-        this(config, registry, calculations, quoteUpdates, null);
+        this(config, registry, calculations, quoteUpdates, null, null, null);
     }
 
     public FolioServer(FolioConfig config, PortfolioRegistry registry,
                        CalculationService calculations, QuoteUpdateService quoteUpdates,
                        WriteService writeService) {
+        this(config, registry, calculations, quoteUpdates, writeService, null, null);
+    }
+
+    public FolioServer(FolioConfig config, PortfolioRegistry registry,
+                       CalculationService calculations, QuoteUpdateService quoteUpdates,
+                       WriteService writeService, ImportService importService,
+                       AccountingRulesService accountingRules) {
         ObjectMapper mapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -86,12 +96,17 @@ public class FolioServer implements AutoCloseable {
         // Fix #9: Reject cross-origin mutating requests from untrusted browser origins (CSRF defense for AUTH_MODE=none)
         Set<String> allowedOrigins = config.corsOrigins() != null ? config.corsOrigins() : Set.of();
         app.before("/api/*", ctx -> enforceSameOrAllowedOrigin(ctx, allowedOrigins));
+        app.before("/mcp", ctx -> enforceSameOrAllowedOrigin(ctx, allowedOrigins));
 
         // Auth middleware & routes
         new AuthMiddleware(config).register(app);
         new PortfolioRoutes(config, registry, calculations, quoteUpdates).register(app);
         if (writeService != null) {
-            new WriteRoutes(writeService).register(app);
+            new WriteRoutes(writeService, importService).register(app);
+            if (accountingRules != null) {
+                new McpRoutes(mapper, config, registry, calculations, writeService, quoteUpdates, accountingRules)
+                    .register(app);
+            }
         }
 
         // RFC 9457 error handling

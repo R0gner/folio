@@ -1,0 +1,434 @@
+package dev.folio.core;
+
+import dev.folio.core.PortfolioWriteAdapter.CoreValidationException;
+import dev.folio.core.model.ImportModels.*;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import name.abuchen.portfolio.datatransfer.Extractor;
+import name.abuchen.portfolio.datatransfer.ImportAction;
+import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
+import name.abuchen.portfolio.datatransfer.actions.CheckSecurityRelatedValuesAction;
+import name.abuchen.portfolio.datatransfer.actions.CheckTransactionDateAction;
+import name.abuchen.portfolio.datatransfer.actions.CheckValidTypesAction;
+import name.abuchen.portfolio.datatransfer.actions.DetectDuplicatesAction;
+import name.abuchen.portfolio.datatransfer.actions.InsertAction;
+import name.abuchen.portfolio.datatransfer.csv.CSVConfig;
+import name.abuchen.portfolio.datatransfer.csv.CSVConfigManager;
+import name.abuchen.portfolio.datatransfer.csv.CSVImporter;
+import name.abuchen.portfolio.datatransfer.pdf.PDFImportAssistant;
+import name.abuchen.portfolio.datatransfer.traderepublic.TradeRepublicCSVExtractor;
+import name.abuchen.portfolio.datatransfer.xtb.XTBCSVExtractor;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AccountTransferEntry;
+import name.abuchen.portfolio.model.Annotated;
+import name.abuchen.portfolio.model.BuySellEntry;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.Transaction;
+import org.eclipse.core.runtime.NullProgressMonitor;
+
+/**
+ * Isolated core adapter over Portfolio Performance's native PDFImportAssistant,
+ * CSVImporter, TradeRepublicCSVExtractor, XTBCSVExtractor, DetectDuplicatesAction, and InsertAction.
+ */
+public class PortfolioImportAdapter {
+
+    public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads,
+                                      String portfolioUuid, String accountUuid,
+                                      boolean dryRun, boolean skipDuplicates) throws IOException {
+        if (uploads == null || uploads.isEmpty()) {
+            throw new CoreValidationException("At least one PDF file is required.");
+        }
+        Path tmpDir = Files.createTempDirectory("folio-pdf-import-");
+        try {
+            List<File> files = new ArrayList<>();
+            Map<File, String> displayNames = new HashMap<>();
+            for (int i = 0; i < uploads.size(); i++) {
+                UploadedFile u = uploads.get(i);
+                String safeName = sanitizeFilename(u.filename(), "upload-" + i + ".pdf");
+                Path p = tmpDir.resolve(i + "-" + safeName);
+                Files.write(p, u.bytes());
+                files.add(p.toFile());
+                displayNames.put(p.toFile(), safeName);
+            }
+
+            PDFImportAssistant assistant = new PDFImportAssistant(client, files);
+            Map<File, List<Exception>> errorsByFile = new LinkedHashMap<>();
+            Map<Extractor, List<Extractor.Item>> extracted = assistant.run(new NullProgressMonitor(), errorsByFile);
+
+            List<ImportedFileSummary> fileSummaries = new ArrayList<>();
+            List<ExtractedRecord> allItems = new ArrayList<>();
+
+            // Group extracted items by extractor & file
+            Map<String, List<Extractor.Item>> itemsByFileName = new LinkedHashMap<>();
+            Map<String, String> labelByFileName = new LinkedHashMap<>();
+            for (Map.Entry<Extractor, List<Extractor.Item>> entry : extracted.entrySet()) {
+                String label = entry.getKey().getLabel();
+                for (Extractor.Item item : entry.getValue()) {
+                    String srcName = item.getSource() != null ? item.getSource() : "document.pdf";
+                    // Match against original display name if prefixed with index
+                    for (Map.Entry<File, String> dn : displayNames.entrySet()) {
+                        if (dn.getKey().getName().equals(srcName) || dn.getValue().equals(srcName)) {
+                            srcName = dn.getValue();
+                            break;
+                        }
+                    }
+                    itemsByFileName.computeIfAbsent(srcName, k -> new ArrayList<>()).add(item);
+                    labelByFileName.putIfAbsent(srcName, label);
+                    allItems.add(new ExtractedRecord(srcName, item));
+                }
+            }
+
+            for (File f : files) {
+                String name = displayNames.get(f);
+                List<String> errs = errorsByFile.getOrDefault(f, List.of()).stream()
+                    .map(e -> e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())
+                    .toList();
+                int count = itemsByFileName.getOrDefault(name, List.of()).size();
+                String label = labelByFileName.getOrDefault(name, count > 0 ? "PDF Extractor" : "Unrecognized PDF");
+                fileSummaries.add(new ImportedFileSummary(name, label, count, errs));
+            }
+
+            return evaluateAndApply(client, allItems, fileSummaries, portfolioUuid, accountUuid, dryRun, skipDuplicates);
+        } finally {
+            deleteRecursively(tmpDir);
+        }
+    }
+
+    public ImportCoreResult importCsv(Client client, UploadedFile upload, String preset,
+                                      String portfolioUuid, String accountUuid,
+                                      boolean dryRun, boolean skipDuplicates) throws IOException {
+        if (upload == null || upload.bytes() == null || upload.bytes().length == 0) {
+            throw new CoreValidationException("A non-empty CSV file is required.");
+        }
+        String normPreset = (preset == null || preset.isBlank()) ? "auto" : preset.trim().toLowerCase(Locale.ROOT);
+        String safeName = sanitizeFilename(upload.filename(), "upload.csv");
+        Path tmpDir = Files.createTempDirectory("folio-csv-import-");
+        try {
+            Path csvPath = tmpDir.resolve(safeName);
+            Files.write(csvPath, upload.bytes());
+            File csvFile = csvPath.toFile();
+
+            List<Exception> errors = new ArrayList<>();
+            List<Extractor.Item> items = new ArrayList<>();
+            String extractorLabel = "CSV Importer";
+
+            if ("traderepublic".equals(normPreset)) {
+                TradeRepublicCSVExtractor ext = new TradeRepublicCSVExtractor(client);
+                extractorLabel = ext.getLabel();
+                items = ext.extract(List.of(new Extractor.InputFile(csvFile)), errors);
+            } else if ("xtb".equals(normPreset)) {
+                XTBCSVExtractor ext = new XTBCSVExtractor(client);
+                extractorLabel = ext.getLabel();
+                items = ext.extract(List.of(new Extractor.InputFile(csvFile)), errors);
+            } else {
+                // Auto or preset ("scalable", "generic", etc.)
+                if ("auto".equals(normPreset)) {
+                    List<Exception> trErr = new ArrayList<>();
+                    TradeRepublicCSVExtractor tr = new TradeRepublicCSVExtractor(client);
+                    List<Extractor.Item> trItems = tr.extract(List.of(new Extractor.InputFile(csvFile)), trErr);
+                    if (!trItems.isEmpty()) {
+                        extractorLabel = tr.getLabel();
+                        items = trItems;
+                        errors = trErr;
+                    } else {
+                        List<Exception> xtbErr = new ArrayList<>();
+                        XTBCSVExtractor xtb = new XTBCSVExtractor(client);
+                        List<Extractor.Item> xtbItems = xtb.extract(List.of(new Extractor.InputFile(csvFile)), xtbErr);
+                        if (!xtbItems.isEmpty()) {
+                            extractorLabel = xtb.getLabel();
+                            items = xtbItems;
+                            errors = xtbErr;
+                        }
+                    }
+                }
+
+                if (items.isEmpty()) {
+                    CSVImporter importer = new CSVImporter(client, csvFile);
+                    applyBuiltInPresetIfMatched(importer, normPreset);
+                    importer.processFile(true);
+                    // Detect best delimiter if semicolon CSV had only 1 column with default
+                    if (importer.getColumns().length <= 1 && importer.getDelimiter() != ';') {
+                        importer.setDelimiter(';');
+                        importer.processFile(true);
+                    }
+                    extractorLabel = importer.getExtractor() != null
+                        ? importer.getExtractor().getLabel()
+                        : "PP CSV Importer";
+                    items = importer.createItems(errors);
+                }
+            }
+
+            List<ExtractedRecord> records = items.stream()
+                .map(it -> new ExtractedRecord(safeName, it))
+                .toList();
+            List<String> errMessages = errors.stream()
+                .map(e -> e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())
+                .toList();
+            List<ImportedFileSummary> fileSummaries = List.of(
+                new ImportedFileSummary(safeName, extractorLabel, records.size(), errMessages));
+
+            return evaluateAndApply(client, records, fileSummaries, portfolioUuid, accountUuid, dryRun, skipDuplicates);
+        } finally {
+            deleteRecursively(tmpDir);
+        }
+    }
+
+    private static void applyBuiltInPresetIfMatched(CSVImporter importer, String preset) {
+        if ("auto".equals(preset) || "generic".equals(preset)) {
+            return;
+        }
+        CSVConfigManager mgr = new CSVConfigManager();
+        for (CSVConfig cfg : mgr.getBuiltInConfigurations()) {
+            if (cfg.getLabel() != null && cfg.getLabel().toLowerCase(Locale.ROOT).contains(preset)) {
+                cfg.writeTo(importer);
+                return;
+            }
+        }
+    }
+
+    private record ExtractedRecord(String filename, Extractor.Item item) {}
+
+    private ImportCoreResult evaluateAndApply(Client client, List<ExtractedRecord> extracted,
+                                              List<ImportedFileSummary> fileSummaries,
+                                              String portfolioUuid, String accountUuid,
+                                              boolean dryRun, boolean skipDuplicates) {
+        Portfolio targetPortfolio = resolvePortfolio(client, portfolioUuid);
+        Account targetAccount = resolveAccount(client, accountUuid, targetPortfolio);
+
+        ImportAction.Context context = new ImportAction.Context() {
+            @Override
+            public Account getAccount(String currencyCode) {
+                if (targetAccount != null) return targetAccount;
+                if (currencyCode != null) {
+                    for (Account a : client.getActiveAccounts()) {
+                        if (currencyCode.equalsIgnoreCase(a.getCurrencyCode())) return a;
+                    }
+                }
+                return client.getAccounts().isEmpty() ? null : client.getAccounts().get(0);
+            }
+
+            @Override
+            public Portfolio getPortfolio() {
+                return targetPortfolio;
+            }
+
+            @Override
+            public Account getSecondaryAccount(String currencyCode) {
+                for (Account a : client.getActiveAccounts()) {
+                    if (targetAccount == null || !a.getUUID().equals(targetAccount.getUUID())) {
+                        return a;
+                    }
+                }
+                return targetAccount;
+            }
+
+            @Override
+            public Portfolio getSecondaryPortfolio() {
+                for (Portfolio p : client.getActivePortfolios()) {
+                    if (targetPortfolio == null || !p.getUUID().equals(targetPortfolio.getUUID())) {
+                        return p;
+                    }
+                }
+                return targetPortfolio;
+            }
+        };
+
+        DetectDuplicatesAction dupDetector = new DetectDuplicatesAction(client);
+        CheckTransactionDateAction checkDate = new CheckTransactionDateAction();
+        CheckValidTypesAction checkTypes = new CheckValidTypesAction();
+        CheckCurrenciesAction checkCurrencies = new CheckCurrenciesAction();
+        CheckSecurityRelatedValuesAction checkSecVals = new CheckSecurityRelatedValuesAction();
+        InsertAction insertAction = new InsertAction(client);
+
+        List<ImportedItemPreview> previews = new ArrayList<>();
+        List<Extractor.Item> toInsertSecurity = new ArrayList<>();
+        List<Extractor.Item> toInsertTransactions = new ArrayList<>();
+        List<String> createdUuids = new ArrayList<>();
+        int skippedDuplicates = 0;
+
+        int idx = 0;
+        for (ExtractedRecord rec : extracted) {
+            Extractor.Item item = rec.item();
+            if (item instanceof Extractor.SecurityItem) {
+                toInsertSecurity.add(item);
+                continue;
+            }
+            if (item.isSkipped()) {
+                continue;
+            }
+
+            List<String> warnings = new ArrayList<>();
+            if (item.isFailure() && item.getFailureMessage() != null) {
+                warnings.add(item.getFailureMessage());
+            }
+
+            // Run PP validation checks
+            for (ImportAction check : List.of(checkDate, checkTypes, checkCurrencies, checkSecVals)) {
+                ImportAction.Status st = item.apply(check, context);
+                if (st != null && st.getCode() != ImportAction.Status.Code.OK && st.getMessage() != null) {
+                    warnings.add(st.getMessage());
+                }
+            }
+
+            ImportAction.Status dupStatus = item.apply(dupDetector, context);
+            boolean isDup = dupStatus != null && dupStatus.getCode() == ImportAction.Status.Code.WARNING;
+            String dupReason = isDup ? dupStatus.getMessage() : null;
+
+            if (isDup && skipDuplicates) {
+                skippedDuplicates++;
+            } else if (!item.isFailure()) {
+                toInsertTransactions.add(item);
+            }
+
+            previews.add(toPreview(idx++, rec.filename(), item, isDup, dupReason, warnings));
+        }
+
+        int importedCount = 0;
+        if (!dryRun) {
+            // Insert any newly referenced securities first, then transactions
+            for (Extractor.Item secItem : toInsertSecurity) {
+                secItem.apply(insertAction, context);
+            }
+            for (Extractor.Item txItem : toInsertTransactions) {
+                ImportAction.Status st = txItem.apply(insertAction, context);
+                if (st == null || st.getCode() != ImportAction.Status.Code.ERROR) {
+                    importedCount++;
+                    String uuid = extractUuid(txItem.getSubject());
+                    if (uuid != null) {
+                        createdUuids.add(uuid);
+                    }
+                }
+            }
+        }
+
+        return new ImportCoreResult(importedCount, skippedDuplicates, createdUuids, fileSummaries, previews);
+    }
+
+    private static ImportedItemPreview toPreview(int index, String filename, Extractor.Item item,
+                                                 boolean duplicate, String dupReason, List<String> warnings) {
+        Annotated subject = item.getSubject();
+        Security sec = item.getSecurity();
+        String type = resolveTypeName(subject, item.getTypeInformation());
+        LocalDate date = item.getDate() != null ? item.getDate().toLocalDate() : null;
+        double shares = PpNumberUtil.shares(item.getShares());
+        double amount = item.getAmount() != null ? PpNumberUtil.money(item.getAmount()) : 0.0;
+        String currency = item.getAmount() != null ? item.getAmount().getCurrencyCode() : null;
+        double fees = 0.0;
+        double taxes = 0.0;
+
+        Transaction tx = null;
+        if (subject instanceof BuySellEntry bse) {
+            tx = bse.getPortfolioTransaction();
+        } else if (subject instanceof Transaction t) {
+            tx = t;
+        }
+        if (tx != null) {
+            fees = PpNumberUtil.money(tx.getUnitSum(Transaction.Unit.Type.FEE));
+            taxes = PpNumberUtil.money(tx.getUnitSum(Transaction.Unit.Type.TAX));
+            if (currency == null) currency = tx.getCurrencyCode();
+        }
+
+        return new ImportedItemPreview(
+            index,
+            filename,
+            type,
+            date,
+            sec != null ? sec.getName() : null,
+            sec != null ? emptyToNull(sec.getIsin()) : null,
+            sec != null ? emptyToNull(sec.getTickerSymbol()) : null,
+            shares,
+            round2(amount),
+            round2(fees),
+            round2(taxes),
+            currency,
+            duplicate,
+            dupReason,
+            warnings
+        );
+    }
+
+    private static String resolveTypeName(Annotated subject, String fallback) {
+        if (subject instanceof BuySellEntry bse) {
+            return bse.getPortfolioTransaction().getType().name();
+        }
+        if (subject instanceof PortfolioTransaction pt) {
+            return pt.getType().name();
+        }
+        if (subject instanceof AccountTransaction at) {
+            return at.getType().name();
+        }
+        if (subject instanceof AccountTransferEntry) {
+            return "TRANSFER";
+        }
+        return fallback != null ? fallback : "UNKNOWN";
+    }
+
+    private static String extractUuid(Annotated subject) {
+        if (subject instanceof BuySellEntry bse) return bse.getPortfolioTransaction().getUUID();
+        if (subject instanceof Transaction tx) return tx.getUUID();
+        if (subject instanceof AccountTransferEntry ate) return ate.getSourceTransaction().getUUID();
+        return null;
+    }
+
+    private static Portfolio resolvePortfolio(Client client, String portfolioUuid) {
+        if (portfolioUuid != null && !portfolioUuid.isBlank()) {
+            return client.getPortfolios().stream()
+                .filter(p -> portfolioUuid.trim().equals(p.getUUID()))
+                .findFirst()
+                .orElseThrow(() -> new CoreValidationException("Unknown portfolioUuid: " + portfolioUuid));
+        }
+        List<Portfolio> active = client.getActivePortfolios();
+        if (!active.isEmpty()) return active.get(0);
+        return client.getPortfolios().isEmpty() ? null : client.getPortfolios().get(0);
+    }
+
+    private static Account resolveAccount(Client client, String accountUuid, Portfolio targetPortfolio) {
+        if (accountUuid != null && !accountUuid.isBlank()) {
+            return client.getAccounts().stream()
+                .filter(a -> accountUuid.trim().equals(a.getUUID()))
+                .findFirst()
+                .orElseThrow(() -> new CoreValidationException("Unknown accountUuid: " + accountUuid));
+        }
+        if (targetPortfolio != null && targetPortfolio.getReferenceAccount() != null) {
+            return targetPortfolio.getReferenceAccount();
+        }
+        List<Account> active = client.getActiveAccounts();
+        if (!active.isEmpty()) return active.get(0);
+        return client.getAccounts().isEmpty() ? null : client.getAccounts().get(0);
+    }
+
+    private static String sanitizeFilename(String name, String fallback) {
+        if (name == null || name.isBlank()) return fallback;
+        String base = Path.of(name).getFileName().toString().replaceAll("[^A-Za-z0-9._-]", "_");
+        return base.isBlank() ? fallback : base;
+    }
+
+    private static void deleteRecursively(Path dir) {
+        try (var stream = Files.walk(dir)) {
+            stream.sorted((a, b) -> b.compareTo(a)).forEach(p -> {
+                try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+            });
+        } catch (IOException ignored) {}
+    }
+
+    private static String emptyToNull(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+}

@@ -7,6 +7,7 @@ import {
   Briefcase,
   Coins,
   Filter,
+  History,
   LayoutDashboard,
   Menu,
   PanelLeftClose,
@@ -19,6 +20,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/EChart';
+import { ImportModal } from '@/components/domain/ImportModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FolioLogo } from '@/components/ui/FolioLogo';
@@ -40,6 +42,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
   { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
+  { to: '/activity', labelKey: 'nav.activity', icon: History },
 ];
 
 function resolveMobileTitleKey(pathname: string): string {
@@ -49,6 +52,7 @@ function resolveMobileTitleKey(pathname: string): string {
   if (pathname.startsWith('/dividends')) return 'nav.dividends';
   if (pathname.startsWith('/taxonomies')) return 'nav.taxonomies';
   if (pathname.startsWith('/transactions')) return 'nav.transactions';
+  if (pathname.startsWith('/activity')) return 'nav.activity';
   return 'app.name';
 }
 
@@ -61,6 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   const isSecurityDetail =
     location.pathname.startsWith('/securities/') || /^\/holdings\/.+/.test(location.pathname);
@@ -257,7 +262,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {t('controls.demoBadge')}
               </Badge>
             )}
-            <GlobalControls layout="desktop" />
+            <GlobalControls
+              layout="desktop"
+              onOpenImport={() => {
+                dismissAllChartTooltips();
+                setImportModalOpen(true);
+              }}
+            />
           </div>
 
           {/* Mobile Split Controls: Filter (Funnel) + Settings (Gear) */}
@@ -321,7 +332,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </Button>
                     </Dialog.Close>
                   </div>
-                  <SettingsControls layout="mobile" />
+                  <SettingsControls
+                    layout="mobile"
+                    onOpenImport={() => {
+                      setSettingsDrawerOpen(false);
+                      dismissAllChartTooltips();
+                      setImportModalOpen(true);
+                    }}
+                  />
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
@@ -333,6 +351,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+
+      {/* PDF / CSV Drag-and-Drop Import Modal */}
+      <ImportModal open={importModalOpen} onOpenChange={setImportModalOpen} />
     </div>
   );
 }

@@ -2,11 +2,13 @@ package dev.folio;
 
 import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
+import dev.folio.service.ImportService;
 import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
@@ -24,6 +26,7 @@ public final class FolioApplication {
 
         PortfolioClientAdapter adapter = new PortfolioClientAdapter();
         PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(adapter);
+        PortfolioImportAdapter importAdapter = new PortfolioImportAdapter();
         PersistenceService persistence = new PersistenceService(
             adapter, config.backupEnabled(), config.backupRetentionDays(), config.writeBackupKeep());
         PortfolioRegistry registry = new PortfolioRegistry(
@@ -39,8 +42,11 @@ public final class FolioApplication {
         AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());
         WriteService writeService = new WriteService(
             config, registry, adapter, writeAdapter, persistence, calculations, auditLog, accountingRules);
+        ImportService importService = new ImportService(
+            config, registry, adapter, importAdapter, persistence, calculations, auditLog);
 
-        FolioServer server = new FolioServer(config, registry, calculations, quoteUpdates, writeService);
+        FolioServer server = new FolioServer(
+            config, registry, calculations, quoteUpdates, writeService, importService, accountingRules);
         int boundPort = server.start(config.port());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

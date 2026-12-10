@@ -1,16 +1,22 @@
 import type {
+  AccountingRulesResponse,
   AccountsResponse,
+  AuditResponse,
   AuthActionResponse,
   AuthStatusResponse,
+  BackupsResponse,
+  CsvImportPreset,
   DividendsResponse,
   FilesResponse,
   HealthResponse,
   HoldingsResponse,
+  ImportResponse,
   InstrumentDetailResponse,
   OverviewResponse,
   PerformanceResponse,
   ProblemDetail,
   QuoteRefreshResponse,
+  RestoreBackupResponse,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
   TimeframeKey,
@@ -53,11 +59,12 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
   const res = await fetch(`/api/v1${path}`, {
     credentials: 'include',
     headers: {
       Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(init?.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...init?.headers,
     },
     ...init,
@@ -529,4 +536,97 @@ export const api = {
       : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh`, {
           method: 'POST',
         }),
+
+  getBackups: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<BackupsResponse>({ fileId, backups: [] })
+      : request<BackupsResponse>(`/files/${encodeURIComponent(fileId)}/backups`),
+
+  restoreBackup: (fileId: string, backupId: string) =>
+    request<RestoreBackupResponse>(
+      `/files/${encodeURIComponent(fileId)}/backups/${encodeURIComponent(backupId)}/restore`,
+      { method: 'POST' },
+    ),
+
+  getAuditLog: (fileId: string, limit = 50) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<AuditResponse>({ fileId, entries: [] })
+      : request<AuditResponse>(
+          `/files/${encodeURIComponent(fileId)}/audit${buildQuery({ limit })}`,
+        ),
+
+  getAccountingRules: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<AccountingRulesResponse>({
+          fileId,
+          source: 'default',
+          markdown:
+            '# Folio Accounting Rules (Demo Mode)\n\n' +
+            '- Record BUY and SELL transactions via coupled Portfolio + Cash Account counter-entries.\n' +
+            '- Record external cash inflows as DEPOSIT on the settlement cash account.\n' +
+            '- Keep dividends and interest on the settlement cash account.\n' +
+            '- Always run dry-run preview before committing and reconcile holdings & cash balances afterwards.\n',
+        })
+      : request<AccountingRulesResponse>(
+          `/files/${encodeURIComponent(fileId)}/accounting-rules`,
+        ),
+
+  importPdf: (
+    fileId: string,
+    params: {
+      files: File[];
+      dryRun: boolean;
+      portfolioUuid?: string;
+      accountUuid?: string;
+      skipDuplicates?: boolean;
+      source?: string;
+    },
+  ) => {
+    const fd = new FormData();
+    for (const file of params.files) {
+      fd.append('files', file);
+    }
+    fd.append('dryRun', String(params.dryRun));
+    fd.append('skipDuplicates', String(params.skipDuplicates ?? true));
+    if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
+    if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
+    if (params.source) fd.append('source', params.source);
+    return request<ImportResponse>(
+      `/files/${encodeURIComponent(fileId)}/import/pdf${buildQuery({
+        dryRun: params.dryRun,
+        skipDuplicates: params.skipDuplicates ?? true,
+      })}`,
+      { method: 'POST', body: fd },
+    );
+  },
+
+  importCsv: (
+    fileId: string,
+    params: {
+      file: File;
+      preset?: CsvImportPreset;
+      dryRun: boolean;
+      portfolioUuid?: string;
+      accountUuid?: string;
+      skipDuplicates?: boolean;
+      source?: string;
+    },
+  ) => {
+    const fd = new FormData();
+    fd.append('file', params.file);
+    fd.append('dryRun', String(params.dryRun));
+    fd.append('skipDuplicates', String(params.skipDuplicates ?? true));
+    if (params.preset) fd.append('preset', params.preset);
+    if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
+    if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
+    if (params.source) fd.append('source', params.source);
+    return request<ImportResponse>(
+      `/files/${encodeURIComponent(fileId)}/import/csv${buildQuery({
+        preset: params.preset,
+        dryRun: params.dryRun,
+        skipDuplicates: params.skipDuplicates ?? true,
+      })}`,
+      { method: 'POST', body: fd },
+    );
+  },
 };

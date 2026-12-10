@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Check, LogOut, Moon, RefreshCw, Sun } from 'lucide-react';
+import { Check, LogOut, Moon, RefreshCw, Sun, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { Button } from '@/components/ui/Button';
@@ -15,13 +15,14 @@ import {
 } from '@/components/ui/Select';
 import { useAuth } from '@/hooks/useAuth';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useAccountsQuery, useRefreshQuotesMutation } from '@/hooks/useQueries';
+import { useAccountsQuery, useHealthQuery, useRefreshQuotesMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 
 const COMMON_CURRENCIES = ['EUR', 'USD', 'CHF', 'GBP', 'JPY', 'CAD', 'AUD'];
 
 interface ControlLayoutProps {
   layout: 'desktop' | 'mobile';
+  onOpenImport?: () => void;
 }
 
 export function FilterControls({ layout }: ControlLayoutProps) {
@@ -151,12 +152,14 @@ export function FilterControls({ layout }: ControlLayoutProps) {
   );
 }
 
-export function SettingsControls({ layout }: ControlLayoutProps) {
+export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
   const { t } = useTranslation();
   const { authMode, logout } = useAuth();
   const { selectedFileId, theme, toggleTheme, locale, setLocale } = usePortfolio();
+  const healthQuery = useHealthQuery();
   const refreshMutation = useRefreshQuotesMutation();
 
+  const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
   const isMobile = layout === 'mobile';
 
   return (
@@ -216,14 +219,30 @@ export function SettingsControls({ layout }: ControlLayoutProps) {
         </Button>
       </div>
 
+      {/* Import PDF / CSV (hidden cleanly in Demo Mode or Read-Only mode) */}
+      {!isReadOnly && onOpenImport && (
+        <Button
+          variant="secondary"
+          size={isMobile ? 'lg' : 'sm'}
+          onClick={onOpenImport}
+          disabled={!selectedFileId}
+          aria-label={t('controls.import')}
+          title={t('import.title')}
+          className={cn(isMobile && 'w-full h-11')}
+        >
+          <Upload className="h-3.5 w-3.5" />
+          <span className={cn(!isMobile && 'hidden xl:inline')}>{t('controls.import')}</span>
+        </Button>
+      )}
+
       {/* Manual EoD Quote Refresh */}
       <Button
         variant="secondary"
         size={isMobile ? 'lg' : 'sm'}
         onClick={() => {
-          if (!IS_DEMO_MODE) refreshMutation.mutate();
+          if (!isReadOnly) refreshMutation.mutate();
         }}
-        disabled={IS_DEMO_MODE || refreshMutation.isPending || !selectedFileId}
+        disabled={isReadOnly || refreshMutation.isPending || !selectedFileId}
         aria-label={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
         title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
         className={cn(isMobile && 'w-full h-11')}
@@ -260,7 +279,7 @@ export function SettingsControls({ layout }: ControlLayoutProps) {
   );
 }
 
-export function GlobalControls({ layout }: ControlLayoutProps) {
+export function GlobalControls({ layout, onOpenImport }: ControlLayoutProps) {
   return (
     <div
       className={cn(
@@ -271,7 +290,7 @@ export function GlobalControls({ layout }: ControlLayoutProps) {
     >
       <FilterControls layout={layout} />
       {layout === 'desktop' && <div className="h-4 w-px bg-border" aria-hidden="true" />}
-      <SettingsControls layout={layout} />
+      <SettingsControls layout={layout} onOpenImport={onOpenImport} />
     </div>
   );
 }

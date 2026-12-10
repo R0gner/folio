@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { api } from '@/api/client';
-import type { TradeSortField, TradeStatusFilter } from '@/api/types';
+import type { CsvImportPreset, TradeSortField, TradeStatusFilter } from '@/api/types';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
 
@@ -263,6 +263,103 @@ export function useRefreshQuotesMutation() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries();
+    },
+  });
+}
+
+export function useHealthQuery() {
+  return useQuery({
+    queryKey: ['health'],
+    queryFn: () => api.getHealth(),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useBackupsQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['backups', selectedFileId],
+    queryFn: () => api.getBackups(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 30_000,
+  });
+}
+
+export function useRestoreBackupMutation() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (backupId: string) => {
+      if (!selectedFileId) throw new Error('No file selected');
+      return api.restoreBackup(selectedFileId, backupId);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  });
+}
+
+export function useAuditLogQuery(limit = 50) {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['audit', selectedFileId, limit],
+    queryFn: () => api.getAuditLog(selectedFileId!, limit),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 30_000,
+  });
+}
+
+export function useAccountingRulesQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['accounting-rules', selectedFileId],
+    queryFn: () => api.getAccountingRules(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useImportMutation() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: {
+      kind: 'pdf' | 'csv';
+      files: File[];
+      preset?: CsvImportPreset;
+      dryRun: boolean;
+      portfolioUuid?: string;
+      accountUuid?: string;
+      skipDuplicates?: boolean;
+    }) => {
+      if (!selectedFileId) throw new Error('No file selected');
+      if (params.kind === 'csv') {
+        return api.importCsv(selectedFileId, {
+          file: params.files[0],
+          preset: params.preset,
+          dryRun: params.dryRun,
+          portfolioUuid: params.portfolioUuid,
+          accountUuid: params.accountUuid,
+          skipDuplicates: params.skipDuplicates,
+          source: 'web-ui',
+        });
+      }
+      return api.importPdf(selectedFileId, {
+        files: params.files,
+        dryRun: params.dryRun,
+        portfolioUuid: params.portfolioUuid,
+        accountUuid: params.accountUuid,
+        skipDuplicates: params.skipDuplicates,
+        source: 'web-ui',
+      });
+    },
+    onSuccess: async (data) => {
+      if (!data.dryRun) {
+        await queryClient.invalidateQueries();
+      }
     },
   });
 }

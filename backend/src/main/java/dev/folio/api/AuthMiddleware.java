@@ -45,6 +45,7 @@ public class AuthMiddleware {
 
     public void register(Javalin app) {
         app.before("/api/*", this::enforceAuth);
+        app.before("/mcp", this::enforceAuth);
 
         app.get("/api/v1/auth/status", ctx ->
             ctx.json(new AuthStatusResponse(authMode, isAuthenticated(ctx))));

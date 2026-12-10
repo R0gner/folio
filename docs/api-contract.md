@@ -94,9 +94,10 @@ Standard problem types:
 ```json
 {
   "status": "ok",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "ppCoreVersion": "0.91.0",
   "authMode": "none",
+  "readOnly": false,
   "filesLoaded": 1
 }
 ```
@@ -932,3 +933,81 @@ Response (`200 OK`):
   "markdown": "# Folio Accounting Rules\n..."
 }
 ```
+
+---
+
+## 16. PDF & CSV Import and Streamable HTTP MCP Server (v0.2.1)
+
+### `POST /api/v1/files/{id}/import/pdf`
+Content-Type: `multipart/form-data`
+- Form file field: `files` (one or more `.pdf` files; also accepts single `file` field)
+- Query or form params:
+  - `dryRun`: boolean (default `true`; OR-combined between query and form)
+  - `portfolioUuid`: optional target depot UUID (defaults to first active portfolio)
+  - `accountUuid`: optional target cash account UUID (defaults to target portfolio's reference account or first active account)
+  - `skipDuplicates`: boolean (default `true`)
+  - `source`: optional audit actor label (default `"pdf-import"`)
+
+Runs Portfolio Performance's native `PDFImportAssistant` (100+ bank extractors) + `DetectDuplicatesAction`.
+- On `dryRun=true`: returns `200 OK` with zero mutation to live `Client`, disk, backups, or audit log.
+- On `dryRun=false`: enforces `FOLIO_READ_ONLY`, takes 1 Pre-Write Snapshot Backup, inserts non-duplicate items via PP's `InsertAction` under `writeLock`, saves atomically (`mtime` + SHA-256 guard, rollback/poison on failure), bumps `revision`, invalidates Caffeine caches, and appends an audit entry.
+
+Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
+```json
+{
+  "fileId": "sample",
+  "dryRun": true,
+  "revision": 1,
+  "backupId": null,
+  "importedCount": 0,
+  "skippedDuplicates": 1,
+  "files": [
+    {
+      "filename": "scalable-buy-2026-03.pdf",
+      "extractorLabel": "Baader Bank / Scalable Capital",
+      "itemCount": 2,
+      "errors": []
+    }
+  ],
+  "items": [
+    {
+      "index": 0,
+      "filename": "scalable-buy-2026-03.pdf",
+      "type": "BUY",
+      "date": "2026-03-15",
+      "securityName": "iShares Core MSCI World UCITS ETF",
+      "isin": "IE00B4L5Y983",
+      "ticker": "EUNL.DE",
+      "shares": 10.0,
+      "amount": 1005.00,
+      "fees": 0.99,
+      "taxes": 0.0,
+      "currency": "EUR",
+      "duplicate": false,
+      "duplicateReason": null,
+      "warnings": []
+    }
+  ]
+}
+```
+
+### `POST /api/v1/files/{id}/import/csv`
+Content-Type: `multipart/form-data`
+- Form file field: `file` (single `.csv` file; also accepts `files`)
+- Query or form params:
+  - `preset`: optional (`auto` [default], `traderepublic`, `xtb`, `scalable`, `generic`)
+  - `dryRun`: boolean (default `true`)
+  - `portfolioUuid`: optional target depot UUID
+  - `accountUuid`: optional target cash account UUID
+  - `skipDuplicates`: boolean (default `true`)
+  - `source`: optional audit actor label (default `"csv-import"`)
+
+Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
+
+### `POST /mcp` (Streamable HTTP MCP Server — JSON-RPC 2.0)
+- Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
+- Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
+- Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_refresh_quotes`, `folio_restore_backup`.
+- Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
+- Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).

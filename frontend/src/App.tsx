@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { PortfolioProvider, usePortfolio } from '@/hooks/usePortfolioContext';
 import { useFilesQuery } from '@/hooks/useQueries';
+import { ActivityPage } from '@/pages/ActivityPage';
 import { DevComponentsPage } from '@/pages/DevComponentsPage';
 import { DividendsPage } from '@/pages/DividendsPage';
 import { HoldingsPage } from '@/pages/HoldingsPage';
@@ -88,6 +89,7 @@ function FolioRoutes() {
         <Route path="/dividends/:uuid" element={<DividendsPage />} />
         <Route path="/taxonomies" element={<TaxonomiesPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/activity" element={<ActivityPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>
