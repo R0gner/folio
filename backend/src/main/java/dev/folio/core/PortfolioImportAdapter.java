@@ -64,9 +64,22 @@ public class PortfolioImportAdapter {
                 displayNames.put(p.toFile(), safeName);
             }
 
-            PDFImportAssistant assistant = new PDFImportAssistant(client, files);
             Map<File, List<Exception>> errorsByFile = new LinkedHashMap<>();
-            Map<Extractor, List<Extractor.Item>> extracted = assistant.run(new NullProgressMonitor(), errorsByFile);
+            Map<Extractor, List<Extractor.Item>> extracted = new LinkedHashMap<>();
+            // Run per-file so a legacy PDFBox 1 fallback LinkageError on an unrecognized PDF
+            // never aborts other valid PDFs on a PDFBox-3-only flat classpath.
+            for (File f : files) {
+                try {
+                    PDFImportAssistant assistant = new PDFImportAssistant(client, List.of(f));
+                    Map<Extractor, List<Extractor.Item>> perFile = assistant.run(new NullProgressMonitor(), errorsByFile);
+                    for (Map.Entry<Extractor, List<Extractor.Item>> entry : perFile.entrySet()) {
+                        extracted.computeIfAbsent(entry.getKey(), k -> new ArrayList<>()).addAll(entry.getValue());
+                    }
+                } catch (LinkageError e) {
+                    errorsByFile.computeIfAbsent(f, k -> new ArrayList<>())
+                        .add(new IOException("PDF could not be parsed with PDFBox 3 (" + e.getClass().getSimpleName() + ")"));
+                }
+            }
 
             List<ImportedFileSummary> fileSummaries = new ArrayList<>();
             List<ExtractedRecord> allItems = new ArrayList<>();

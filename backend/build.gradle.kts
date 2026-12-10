@@ -30,7 +30,6 @@ val ppLibsDir = layout.projectDirectory.dir("pp-libs")
 val requiredPpJarPrefixes = listOf(
     "name.abuchen.portfolio_",
     "name.abuchen.portfolio.pdfbox3_",
-    "name.abuchen.portfolio.pdfbox1_",
     "bcpg_",
     "bcprov_",
     "bcutil_",
@@ -52,10 +51,9 @@ val requiredPpJarPrefixes = listOf(
     "org.apache.httpcomponents.client5.httpclient5_",
     "org.apache.httpcomponents.core5.httpcore5_",
     "org.apache.httpcomponents.core5.httpcore5-h2_",
-    "org.apache.pdfbox_",
-    "org.apache.pdfbox.fontbox_",
-    "org.apache.pdfbox.io_",
-    "org.apache.pdfbox.jempbox_",
+    "org.apache.pdfbox_3.",
+    "org.apache.pdfbox.fontbox_3.",
+    "org.apache.pdfbox.io_3.",
     "org.apache.servicemix.bundles.xpp3_",
     "org.apache.servicemix.bundles.xstream_",
     "org.eclipse.core.contenttype_",
@@ -123,7 +121,7 @@ val downloadPpLibs by tasks.registering {
     description = "Downloads, verifies (SHA-256), extracts, and strips signatures from pinned Portfolio Performance core JARs."
 
     val markerFile = ppLibsDir.file(".version").asFile
-    val expectedMarker = "$ppVersion:$ppSha256"
+    val expectedMarker = "$ppVersion:$ppSha256:pdfbox3"
 
     outputs.dir(ppLibsDir)
     outputs.upToDateWhen {
