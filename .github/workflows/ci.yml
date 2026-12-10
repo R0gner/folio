@@ -68,6 +68,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Formal Persistence Model Check
+        working-directory: .
+        run: |
+          node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs --self-test
+          node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs
+
   docker:
     name: Docker Image Build Check
     runs-on: ubuntu-latest

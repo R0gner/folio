@@ -16,8 +16,38 @@ public final class ServiceExceptions {
         }
     }
 
+    public static class DuplicateConflictException extends RuntimeException {
+        public DuplicateConflictException(String message) {
+            super(message);
+        }
+    }
+
     public static class InvalidQueryException extends RuntimeException {
         public InvalidQueryException(String message) {
+            super(message);
+        }
+    }
+
+    public static class ValidationException extends RuntimeException {
+        public ValidationException(String message) {
+            super(message);
+        }
+    }
+
+    public static class ReadOnlyException extends RuntimeException {
+        public ReadOnlyException(String message) {
+            super(message);
+        }
+    }
+
+    public static class ServiceUnavailableException extends RuntimeException {
+        public ServiceUnavailableException(String message) {
+            super(message);
+        }
+    }
+
+    public static class ForbiddenOriginException extends RuntimeException {
+        public ForbiddenOriginException(String message) {
             super(message);
         }
     }

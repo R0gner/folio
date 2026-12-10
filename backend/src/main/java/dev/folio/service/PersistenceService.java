@@ -1,12 +1,15 @@
 package dev.folio.service;
 
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.ServiceExceptions.OptimisticLockConflictException;
+import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -14,50 +17,80 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import name.abuchen.portfolio.model.Client;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Atomic, conflict-guarded file persistence for Portfolio Performance files.
- * Enforces: optimistic mtime/SHA-256 guard -> optional daily backup -> sibling .tmp -> fsync -> atomic move.
+ * Atomic, conflict-guarded file persistence, daily EoD backups, and Pre-Write Snapshot Backups.
+ * Enforces: optimistic mtime/SHA-256 guard -> sibling .tmp -> fsync -> hash/mtime from tmp
+ * -> immediate re-check of optimistic guard -> atomic move -> fsync parent dir.
  */
 public class PersistenceService {
 
     private static final Logger log = LoggerFactory.getLogger(PersistenceService.class);
+    private static final DateTimeFormatter SNAPSHOT_TS =
+        DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssSSS'Z'").withZone(ZoneOffset.UTC);
+    private static final Pattern SAFE_BACKUP_ID = Pattern.compile("^[A-Za-z0-9._-]+$");
+
+    public record BackupInfo(
+        String backupId,
+        Instant createdAt,
+        long sizeBytes,
+        String sha256
+    ) {}
+
+    public record RestoreResult(
+        String fileId,
+        String restoredBackupId,
+        String preRestoreBackupId,
+        long revision
+    ) {}
 
     private final PortfolioClientAdapter adapter;
     private final boolean backupEnabled;
     private final int backupRetentionDays;
+    private final int writeBackupKeep;
 
     public PersistenceService(PortfolioClientAdapter adapter, boolean backupEnabled, int backupRetentionDays) {
+        this(adapter, backupEnabled, backupRetentionDays, 20);
+    }
+
+    public PersistenceService(PortfolioClientAdapter adapter, boolean backupEnabled,
+                              int backupRetentionDays, int writeBackupKeep) {
         this.adapter = adapter;
         this.backupEnabled = backupEnabled;
         this.backupRetentionDays = Math.max(1, backupRetentionDays);
+        this.writeBackupKeep = Math.max(1, writeBackupKeep);
+    }
+
+    /**
+     * Saves the managed portfolio atomically (used for EoD quote refreshes with optional daily backup).
+     * Caller MUST hold {@code managed.lock().writeLock()}.
+     */
+    public void saveAtomically(ManagedPortfolio managed) throws IOException {
+        saveAtomically(managed, true);
     }
 
     /**
      * Saves the managed portfolio atomically. Caller MUST hold {@code managed.lock().writeLock()}.
+     * Computes new mtime + SHA-256 from {@code tmpFile} BEFORE atomic rename (Fix #1) and
+     * re-checks the optimistic guard immediately before rename (Fix #3).
      */
-    public void saveAtomically(ManagedPortfolio managed) throws IOException {
+    public void saveAtomically(ManagedPortfolio managed, boolean createDailyBackup) throws IOException {
         Path target = managed.path();
+        verifyOptimisticGuard(managed);
 
-        // Optimistic guard: verify on-disk file hasn't changed externally since we loaded it
-        if (Files.exists(target)) {
-            Instant diskMtime = Files.getLastModifiedTime(target).toInstant();
-            String diskSha = computeSha256(target);
-            boolean mtimeDiffers = !diskMtime.equals(managed.loadedMtime());
-            boolean hashDiffers = !diskSha.equals(managed.loadedSha256());
-            if (mtimeDiffers || hashDiffers) {
-                throw new OptimisticLockConflictException(
-                    "External modification detected for '" + managed.fileId()
-                        + "' (disk mtime/hash differs from loaded state). Refusing to overwrite."
-                );
-            }
-        }
-
-        if (backupEnabled && Files.exists(target)) {
+        if (createDailyBackup && backupEnabled && Files.exists(target)) {
             writeDailyBackup(managed);
         }
 
@@ -65,24 +98,218 @@ public class PersistenceService {
         Path tmpFile = target.resolveSibling("." + fileName + ".folio.tmp");
         try {
             adapter.save(managed.client(), tmpFile, managed.password());
+            fsyncFile(tmpFile);
 
-            // Force file contents to durable storage before atomic rename
-            try (FileChannel channel = FileChannel.open(tmpFile, StandardOpenOption.WRITE)) {
-                channel.force(true);
-            }
+            // Fix #1: Read mtime & SHA-256 from tmpFile BEFORE atomic rename (rename preserves both)
+            Instant newMtime = Files.getLastModifiedTime(tmpFile).toInstant();
+            String newSha = computeSha256(tmpFile);
 
-            try {
-                Files.move(tmpFile, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmpFile, target, StandardCopyOption.REPLACE_EXISTING);
-            }
+            // Fix #3: Re-verify optimistic guard immediately before atomic rename to close TOCTOU window
+            verifyOptimisticGuard(managed);
 
-            Instant newMtime = Files.getLastModifiedTime(target).toInstant();
-            String newSha = computeSha256(target);
+            moveAtomically(tmpFile, target);
+            fsyncDirectory(target.getParent());
+
             managed.markSaved(newMtime, newSha);
             log.info("Atomically saved portfolio '{}' (revision={})", managed.fileId(), managed.revision());
         } finally {
             Files.deleteIfExists(tmpFile);
+        }
+    }
+
+    /**
+     * Creates exactly one durable Pre-Write Snapshot Backup of the current on-disk file in
+     * {@code <dataDir>/backups/<fileId>/} before a structural write.
+     * Caller MUST hold {@code managed.lock().writeLock()}.
+     */
+    public String createPreWriteSnapshot(ManagedPortfolio managed) throws IOException {
+        return createPreWriteSnapshot(managed, null);
+    }
+
+    public String createPreWriteSnapshot(ManagedPortfolio managed, String protectedBackupId) throws IOException {
+        Path target = managed.path();
+        verifyOptimisticGuard(managed);
+
+        Path backupDir = snapshotDirFor(target.getParent(), managed.fileId());
+        Files.createDirectories(backupDir);
+
+        String name = target.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        String ext = dot >= 0 ? name.substring(dot) : ".portfolio";
+        String shortRand = UUID.randomUUID().toString().substring(0, 8);
+        String backupId = SNAPSHOT_TS.format(Instant.now()) + "-" + shortRand + ext;
+
+        Path snapshotFile = backupDir.resolve(backupId);
+        Files.copy(target, snapshotFile, StandardCopyOption.COPY_ATTRIBUTES);
+        // Fix #5: Ensure snapshot file and backup directory are durable before returning
+        fsyncFile(snapshotFile);
+        fsyncDirectory(backupDir);
+
+        pruneWriteSnapshots(backupDir, protectedBackupId);
+        log.info("Created pre-write snapshot '{}' for portfolio '{}'", backupId, managed.fileId());
+        return backupId;
+    }
+
+    public Path resolveBackupPath(Path dataDir, String fileId, String backupId) throws IOException {
+        validateBackupId(backupId);
+        Path backupDir = snapshotDirFor(dataDir, fileId).toAbsolutePath().normalize();
+        Path backupFile = backupDir.resolve(backupId).toAbsolutePath().normalize();
+        if (!backupFile.startsWith(backupDir) || !backupFile.getParent().equals(backupDir)) {
+            throw new InvalidQueryException("Invalid backupId: path traversal is not allowed.");
+        }
+        // Fix #10: Reject symlinks and verify real path stays strictly inside backupDir
+        if (!Files.isRegularFile(backupFile, LinkOption.NOFOLLOW_LINKS)) {
+            if (Files.isSymbolicLink(backupFile)) {
+                throw new InvalidQueryException("Invalid backupId: symbolic links are not allowed.");
+            }
+            throw new PortfolioNotFoundException("Backup '" + backupId + "' not found for file '" + fileId + "'.");
+        }
+        Path realDir = backupDir.toRealPath();
+        Path realFile = backupFile.toRealPath();
+        if (!realFile.startsWith(realDir) || !realFile.getParent().equals(realDir)) {
+            throw new InvalidQueryException("Invalid backupId: symlink escape is not allowed.");
+        }
+        return realFile;
+    }
+
+    public List<BackupInfo> listBackups(Path dataDir, String fileId) throws IOException {
+        Path backupDir = snapshotDirFor(dataDir, fileId);
+        if (!Files.isDirectory(backupDir)) {
+            return List.of();
+        }
+        List<BackupInfo> result = new ArrayList<>();
+        try (Stream<Path> stream = Files.list(backupDir)) {
+            List<Path> files = stream
+                .filter(f -> Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS))
+                .toList();
+            for (Path f : files) {
+                String id = f.getFileName().toString();
+                if (!SAFE_BACKUP_ID.matcher(id).matches()) continue;
+                Instant created = Files.getLastModifiedTime(f).toInstant();
+                long size = Files.size(f);
+                String sha = computeSha256(f);
+                result.add(new BackupInfo(id, created, size, sha));
+            }
+        }
+        result.sort(Comparator.comparing(BackupInfo::backupId).reversed());
+        return result;
+    }
+
+    /**
+     * Restores a Pre-Write Snapshot Backup atomically under writeLock after taking a pre-restore safety snapshot.
+     * Copies & validates backupFile -> tmp BEFORE taking pre-restore snapshot (Fix #4),
+     * computes mtime/SHA from tmp BEFORE rename (Fix #1), and re-checks guard immediately before rename (Fix #3).
+     */
+    public RestoreResult restoreBackup(ManagedPortfolio managed, String backupId) throws IOException {
+        Path target = managed.path();
+        Path backupFile = resolveBackupPath(target.getParent(), managed.fileId(), backupId);
+
+        String fileName = target.getFileName().toString();
+        Path tmpFile = target.resolveSibling("." + fileName + ".restore.tmp");
+        try {
+            // Fix #4: Copy backupFile -> tmp & validate BEFORE creating pre-restore snapshot (so pruning cannot delete source)
+            Files.copy(backupFile, tmpFile, StandardCopyOption.REPLACE_EXISTING);
+            fsyncFile(tmpFile);
+
+            // Fix #1: Compute mtime & SHA from tmpFile BEFORE rename
+            Instant newMtime = Files.getLastModifiedTime(tmpFile).toInstant();
+            String newSha = computeSha256(tmpFile);
+
+            // Validate restored file loads cleanly via PP Core before touching live file
+            Client reloaded = adapter.load(tmpFile, managed.password());
+
+            // Take durable pre-restore safety snapshot (also verifies optimistic guard)
+            String preRestoreBackupId = createPreWriteSnapshot(managed, backupId);
+
+            // Fix #3: Re-verify optimistic guard immediately before atomic rename
+            verifyOptimisticGuard(managed);
+
+            moveAtomically(tmpFile, target);
+            fsyncDirectory(target.getParent());
+
+            managed.updateState(reloaded, newMtime, newSha);
+            log.info("Restored portfolio '{}' from backup '{}' (preRestore='{}', revision={})",
+                managed.fileId(), backupId, preRestoreBackupId, managed.revision());
+            return new RestoreResult(managed.fileId(), backupId, preRestoreBackupId, managed.revision());
+        } finally {
+            Files.deleteIfExists(tmpFile);
+        }
+    }
+
+    /**
+     * Verifies the on-disk file still exists and matches the exact mtime & SHA-256 we loaded.
+     * Fix #6: Missing/deleted file is treated as a 409 conflict (never silently resurrected).
+     */
+    public void verifyOptimisticGuard(ManagedPortfolio managed) throws IOException {
+        Path target = managed.path();
+        if (!Files.exists(target)) {
+            throw new OptimisticLockConflictException(
+                "Target portfolio file '" + managed.fileId()
+                    + "' no longer exists on disk (externally deleted or renamed). Refusing to write."
+            );
+        }
+        Instant diskMtime = Files.getLastModifiedTime(target).toInstant();
+        String diskSha = computeSha256(target);
+        boolean mtimeDiffers = !diskMtime.equals(managed.loadedMtime());
+        boolean hashDiffers = !diskSha.equals(managed.loadedSha256());
+        if (mtimeDiffers || hashDiffers) {
+            throw new OptimisticLockConflictException(
+                "External modification detected for '" + managed.fileId()
+                    + "' (disk mtime/hash differs from loaded state). Refusing to overwrite."
+            );
+        }
+    }
+
+    public static void validateBackupId(String backupId) {
+        if (backupId == null || backupId.isBlank()
+                || backupId.contains("..") || backupId.contains("/") || backupId.contains("\\")
+                || !SAFE_BACKUP_ID.matcher(backupId).matches()) {
+            throw new InvalidQueryException("Invalid backupId '" + backupId + "'.");
+        }
+    }
+
+    public static Path snapshotDirFor(Path dataDir, String fileId) {
+        return dataDir.resolve("backups").resolve(fileId);
+    }
+
+    private void pruneWriteSnapshots(Path backupDir, String protectedBackupId) {
+        try (Stream<Path> stream = Files.list(backupDir)) {
+            List<Path> sortedNewestFirst = stream
+                .filter(f -> Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS))
+                .sorted(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed())
+                .toList();
+            for (int i = writeBackupKeep; i < sortedNewestFirst.size(); i++) {
+                Path candidate = sortedNewestFirst.get(i);
+                if (protectedBackupId != null && protectedBackupId.equals(candidate.getFileName().toString())) {
+                    continue;
+                }
+                Files.deleteIfExists(candidate);
+            }
+        } catch (IOException ignored) {
+            // Best-effort retention pruning
+        }
+    }
+
+    private static void fsyncFile(Path file) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
+            channel.force(true);
+        }
+    }
+
+    private static void fsyncDirectory(Path dir) {
+        if (dir == null) return;
+        try (FileChannel channel = FileChannel.open(dir, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (IOException ignored) {
+            // Some filesystems (e.g., certain tmpfs/Windows) do not support directory fsync
+        }
+    }
+
+    private static void moveAtomically(Path tmpFile, Path target) throws IOException {
+        try {
+            Files.move(tmpFile, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmpFile, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -98,6 +325,8 @@ public class PersistenceService {
             Path backupFile = backupDir.resolve(managed.fileId() + "-" + LocalDate.now() + ext);
             if (!Files.exists(backupFile)) {
                 Files.copy(target, backupFile, StandardCopyOption.REPLACE_EXISTING);
+                fsyncFile(backupFile);
+                fsyncDirectory(backupDir);
             }
             pruneOldBackups(backupDir);
         } catch (IOException e) {

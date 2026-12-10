@@ -20,10 +20,51 @@ public record FolioConfig(
     boolean backupEnabled,
     int backupRetentionDays,
     boolean quoteRefreshEnabled,
-    int quoteRefreshHourUtc
+    int quoteRefreshHourUtc,
+    boolean readOnly,
+    int writeBackupKeep,
+    Set<String> corsOrigins
 ) {
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0";
     public static final String PP_CORE_VERSION = "0.91.0";
+
+    /** Backward-compatible constructor defaulting readOnly=false, writeBackupKeep=20, corsOrigins=empty. */
+    public FolioConfig(
+        int port,
+        Path dataDir,
+        Path staticDir,
+        String authMode,
+        String password,
+        Set<String> apiTokens,
+        Map<String, char[]> filePasswords,
+        boolean backupEnabled,
+        int backupRetentionDays,
+        boolean quoteRefreshEnabled,
+        int quoteRefreshHourUtc
+    ) {
+        this(port, dataDir, staticDir, authMode, password, apiTokens, filePasswords,
+            backupEnabled, backupRetentionDays, quoteRefreshEnabled, quoteRefreshHourUtc, false, 20, Set.of());
+    }
+
+    /** Convenience constructor defaulting corsOrigins=empty. */
+    public FolioConfig(
+        int port,
+        Path dataDir,
+        Path staticDir,
+        String authMode,
+        String password,
+        Set<String> apiTokens,
+        Map<String, char[]> filePasswords,
+        boolean backupEnabled,
+        int backupRetentionDays,
+        boolean quoteRefreshEnabled,
+        int quoteRefreshHourUtc,
+        boolean readOnly,
+        int writeBackupKeep
+    ) {
+        this(port, dataDir, staticDir, authMode, password, apiTokens, filePasswords,
+            backupEnabled, backupRetentionDays, quoteRefreshEnabled, quoteRefreshHourUtc, readOnly, writeBackupKeep, Set.of());
+    }
 
     public static FolioConfig fromEnv() {
         int port = parseInt(System.getenv("FOLIO_PORT"), 8080);
@@ -37,6 +78,9 @@ public record FolioConfig(
         int backupRetentionDays = parseInt(System.getenv("FOLIO_BACKUP_RETENTION_DAYS"), 7);
         boolean quoteRefreshEnabled = "true".equalsIgnoreCase(envOrDefault("FOLIO_QUOTE_REFRESH_ENABLED", "false"));
         int quoteRefreshHourUtc = parseInt(System.getenv("FOLIO_QUOTE_REFRESH_HOUR_UTC"), 22);
+        boolean readOnly = "true".equalsIgnoreCase(envOrDefault("FOLIO_READ_ONLY", "false"));
+        int writeBackupKeep = Math.max(1, parseInt(System.getenv("FOLIO_WRITE_BACKUP_KEEP"), 20));
+        Set<String> corsOrigins = parseCsvSet(System.getenv("FOLIO_CORS_ORIGINS"));
 
         return new FolioConfig(
             port,
@@ -49,7 +93,10 @@ public record FolioConfig(
             backupEnabled,
             backupRetentionDays,
             quoteRefreshEnabled,
-            quoteRefreshHourUtc
+            quoteRefreshHourUtc,
+            readOnly,
+            writeBackupKeep,
+            corsOrigins
         );
     }
 

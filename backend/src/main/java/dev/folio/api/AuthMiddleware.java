@@ -69,7 +69,8 @@ public class AuthMiddleware {
     }
 
     public boolean isAuthenticated(Context ctx) {
-        if (!"password".equalsIgnoreCase(authMode)) {
+        boolean requiresAuth = "password".equalsIgnoreCase(authMode) || !apiTokens.isEmpty();
+        if (!requiresAuth) {
             return true;
         }
         String authHeader = ctx.header("Authorization");

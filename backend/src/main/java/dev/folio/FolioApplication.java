@@ -2,11 +2,15 @@ package dev.folio;
 
 import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.service.AccountingRulesService;
+import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
+import dev.folio.service.WriteService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,18 +23,24 @@ public final class FolioApplication {
         FolioConfig config = FolioConfig.fromEnv();
 
         PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(adapter);
         PersistenceService persistence = new PersistenceService(
-            adapter, config.backupEnabled(), config.backupRetentionDays());
+            adapter, config.backupEnabled(), config.backupRetentionDays(), config.writeBackupKeep());
         PortfolioRegistry registry = new PortfolioRegistry(
             config.dataDir(), adapter, config.filePasswords());
         registry.start();
 
         CalculationService calculations = new CalculationService(registry, adapter);
         QuoteUpdateService quoteUpdates = new QuoteUpdateService(
-            registry, adapter, persistence, config.quoteRefreshEnabled(), config.quoteRefreshHourUtc());
+            registry, adapter, persistence, config.quoteRefreshEnabled(), config.quoteRefreshHourUtc(), config.readOnly());
         quoteUpdates.startScheduler();
 
-        FolioServer server = new FolioServer(config, registry, calculations, quoteUpdates);
+        AuditLogService auditLog = new AuditLogService(config.dataDir());
+        AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());
+        WriteService writeService = new WriteService(
+            config, registry, adapter, writeAdapter, persistence, calculations, auditLog, accountingRules);
+
+        FolioServer server = new FolioServer(config, registry, calculations, quoteUpdates, writeService);
         int boundPort = server.start(config.port());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -40,8 +50,8 @@ public final class FolioApplication {
             registry.close();
         }, "folio-shutdown"));
 
-        log.info("Folio v{} started on http://0.0.0.0:{} in {} ms (dataDir={}, files={}, authMode={})",
+        log.info("Folio v{} started on http://0.0.0.0:{} in {} ms (dataDir={}, files={}, authMode={}, readOnly={})",
             FolioConfig.VERSION, boundPort, System.currentTimeMillis() - startMs,
-            config.dataDir(), registry.count(), config.authMode());
+            config.dataDir(), registry.count(), config.authMode(), config.readOnly());
     }
 }

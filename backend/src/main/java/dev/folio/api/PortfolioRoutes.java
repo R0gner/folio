@@ -165,6 +165,10 @@ public class PortfolioRoutes {
         });
 
         app.post("/api/v1/files/{id}/quotes/refresh", ctx -> {
+            if (config.readOnly()) {
+                throw new dev.folio.service.ServiceExceptions.ReadOnlyException(
+                    "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
+            }
             String id = ctx.pathParam("id");
             ctx.json(quoteUpdates.refreshFile(id));
         });

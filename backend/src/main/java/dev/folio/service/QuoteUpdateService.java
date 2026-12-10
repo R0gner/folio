@@ -2,14 +2,18 @@ package dev.folio.service;
 
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
+import dev.folio.service.ServiceExceptions.ReadOnlyException;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import name.abuchen.portfolio.model.Client;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,19 +40,28 @@ public class QuoteUpdateService implements AutoCloseable {
     private final PersistenceService persistence;
     private final boolean schedulerEnabled;
     private final int scheduleHourUtc;
+    private final boolean readOnly;
     private ScheduledExecutorService scheduler;
 
     public QuoteUpdateService(PortfolioRegistry registry, PortfolioClientAdapter adapter,
                               PersistenceService persistence, boolean schedulerEnabled, int scheduleHourUtc) {
+        this(registry, adapter, persistence, schedulerEnabled, scheduleHourUtc, false);
+    }
+
+    public QuoteUpdateService(PortfolioRegistry registry, PortfolioClientAdapter adapter,
+                              PersistenceService persistence, boolean schedulerEnabled, int scheduleHourUtc,
+                              boolean readOnly) {
         this.registry = registry;
         this.adapter = adapter;
         this.persistence = persistence;
         this.schedulerEnabled = schedulerEnabled;
         this.scheduleHourUtc = Math.max(0, Math.min(23, scheduleHourUtc));
+        this.readOnly = readOnly;
     }
 
     public void startScheduler() {
-        if (!schedulerEnabled) {
+        // Fix #8: Never start nightly disk-writing quote scheduler when FOLIO_READ_ONLY=true
+        if (!schedulerEnabled || readOnly) {
             return;
         }
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -83,13 +96,23 @@ public class QuoteUpdateService implements AutoCloseable {
     }
 
     public QuoteRefreshResult refreshFile(String fileId) throws IOException {
+        if (readOnly) {
+            throw new ReadOnlyException("Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
+        }
         long start = System.currentTimeMillis();
         return registry.writeLocked(fileId, managed -> {
+            // Fix #8: Verify optimistic guard before mutating, and rollback/poison if save fails
+            persistence.verifyOptimisticGuard(managed);
             QuoteRefreshCoreResult coreResult = adapter.refreshQuotes(managed.client());
             boolean saved = false;
             if (coreResult.updatedSecurities() > 0) {
-                persistence.saveAtomically(managed);
-                saved = true;
+                try {
+                    persistence.saveAtomically(managed);
+                    saved = true;
+                } catch (IOException | RuntimeException e) {
+                    rollbackFromDiskOrPoison(managed, e);
+                    throw e;
+                }
             }
             long duration = System.currentTimeMillis() - start;
             return new QuoteRefreshResult(
@@ -103,6 +126,22 @@ public class QuoteUpdateService implements AutoCloseable {
                 coreResult.errors()
             );
         });
+    }
+
+    private void rollbackFromDiskOrPoison(ManagedPortfolio managed, Exception cause) {
+        try {
+            if (Files.isRegularFile(managed.path())) {
+                // Hash BEFORE load to prevent lost-edit race (Fix #2a)
+                Instant diskMtime = Files.getLastModifiedTime(managed.path()).toInstant();
+                String diskSha = PersistenceService.computeSha256(managed.path());
+                Client fresh = adapter.load(managed.path(), managed.password());
+                managed.rollbackState(fresh, diskMtime, diskSha);
+                return;
+            }
+        } catch (Exception rollbackErr) {
+            log.error("Failed to rollback '{}' after quote refresh error: {}", managed.fileId(), rollbackErr.getMessage());
+        }
+        managed.poison("Failed to save quotes and could not reload clean state: " + cause.getMessage());
     }
 
     @Override

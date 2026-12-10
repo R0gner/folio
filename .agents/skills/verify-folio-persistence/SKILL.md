@@ -1,0 +1,79 @@
+---
+name: verify-folio-persistence
+description: "Formal exhaustive state-space verification of Folio's file persistence, optimistic locking, pre-write snapshot backups, restore, crash recovery, and file-watcher reload protocol. Use whenever modifying PersistenceService, PortfolioRegistry, ManagedPortfolio, WriteService rollback/persistence paths, or QuoteUpdateService."
+---
+
+# Verify Folio Persistence
+
+An exhaustive, deterministic, zero-dependency BFS state-space model checker (Node 22+) for Folio's atomic persistence protocol across concurrent external edits (Portfolio Performance Desktop / sync clients), the `WatchService` reload thread, I/O failures, and sudden process crashes / power loss.
+
+Checker script: `.agents/skills/verify-folio-persistence/scripts/check-persistence.mjs`
+
+## Properties Checked
+
+1. **I1 — No Lost External Edit:** An external modification on disk is never silently replaced by a Folio save or backup restore.
+   *Harm prevented:* User changes saved in Portfolio Performance Desktop are silently overwritten by Folio.
+2. **I2 — No Corrupt Disk File:** A process crash or power loss at any point leaves the live portfolio file holding either the exact old valid content or the exact new valid content, never a torn/unflushed file.
+   *Harm prevented:* Power loss during a save corrupts the user's portfolio file.
+3. **I3 — Memory/Disk Consistency:** Whenever the write lock is free and a portfolio is healthy (not poisoned), the live `Client` holds no uncommitted (ghost) mutations from a failed write and Folio's recorded fingerprint matches the content the `Client` represents.
+   *Harm prevented:* Subsequent reads serve phantom transactions/quotes or subsequent writes pass the optimistic guard against an unseen external edit.
+4. **I4 — Pre-Write Snapshot Guarantee:** Every committed structural mutation (`POST /transactions`, `DELETE /transactions/{uuid}`, `POST/PATCH /instruments`, `POST /backups/{id}/restore`) is preceded by a durable (`fsync`ed) snapshot of the exact live file content being replaced.
+   *Harm prevented:* A structural write cannot be rolled back cleanly after an agent mistake or crash.
+5. **I5 — Restore Source Survives:** `restoreBackup` never loses the backup file it is restoring to its own pre-restore snapshot pruning (even when `FOLIO_WRITE_BACKUP_KEEP=1`).
+   *Harm prevented:* Restoring the oldest retained backup fails with `NoSuchFileException` after already creating a pre-restore snapshot.
+
+## One-Command Invocation
+
+Run from the repository root (`/home/pete/src/folio`):
+
+```bash
+# 1. Verify the current protocol model (default bounds: ~1.5s, 89k states)
+node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs
+
+# 2. Prove the checker still catches every modeled protocol regression (including the v0.2.0 pre-audit baseline)
+node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs --self-test
+```
+
+Useful options:
+- `--break=<flag>` — disable one protocol guarantee and print the shortest plain-English counterexample trace (list all flags with `--list-breaks`).
+- `--variant=pre-audit` — run against the pre-audit v0.2.0 protocol (fails in 4 steps).
+- `--ops=3 --ext=2` — deeper bound check (~12s, ~698k states, max depth 39).
+- `--keep=1` — stress-test `FOLIO_WRITE_BACKUP_KEEP=1`.
+
+## Coverage Record
+
+**Sync base commit:** `70e8aa30f5636961193428a746eb7fc2eec9967b` (`70e8aa3`) + v0.2.0 post-audit working tree.
+*(Move this sync commit forward only after confirming that `check-persistence.mjs` still accurately describes every listed function at the new commit and `--self-test` passes.)*
+
+| File | Covered Functions | Modeled Guarantees (`FLAGS`) |
+|---|---|---|
+| `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots`, `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `restoreCopyFirst` |
+| `backend/src/main/java/dev/folio/service/WriteService.java` | `createTransactions`, `deleteTransaction`, `createInstrument`, `patchInstrument`, `restoreBackup`, `rollbackFromSnapshotOrPoison` | `rollbackFallback`, `reloadHashFirst` |
+| `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `rollbackFallback` |
+| `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked` | `watcherLocked`, `rollbackFallback` (poisoned 503 gate) |
+| `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `poison`, `isPoisoned` | `I3` state tracking & poisoning |
+
+Check whether a change touches covered code:
+```bash
+git diff --name-only <sync-commit>..HEAD -- \
+  backend/src/main/java/dev/folio/service/PersistenceService.java \
+  backend/src/main/java/dev/folio/service/WriteService.java \
+  backend/src/main/java/dev/folio/service/QuoteUpdateService.java \
+  backend/src/main/java/dev/folio/service/PortfolioRegistry.java \
+  backend/src/main/java/dev/folio/service/ManagedPortfolio.java
+```
+
+## Interpreting Results & Maintaining the Model
+
+- **When a check fails:** Read the numbered counterexample trace step by step against the real Java methods in the Coverage Record.
+  - **Real bug:** Every step in the trace is possible in the actual Java code (same lock scope, same call order, same error handling). Fix the Java code and add a JUnit 5 regression test in `AuditRegressionTest.java` / `PersistenceAndConcurrencyTest.java`.
+  - **Modeling drift:** The Java code intentionally changed its step order or guarantee (e.g., a new save path or lock strategy) so a trace step no longer matches the code. Update the transition relation and `FLAGS`/`CODE` in `check-persistence.mjs` to match the real code, run `--self-test` to verify the updated model still catches regressions, and update the Coverage Record + sync commit here.
+- **Never weaken an invariant (`I1`–`I5`)** to make a failing check pass without explicit architectural approval.
+
+## Scope & Bounds
+
+- **Default bounds:** `ops=2` Folio operations (`WRITE`, `QUOTE`, `RESTORE`), `ext=2` external filesystem actions (atomic PP Desktop save, half-written in-place save, or external delete/rename), `keep=2` retained snapshots, up to `1` sudden crash/power loss, up to `1` disk I/O failure.
+- **What this check does NOT cover:**
+  - OS/kernel-level non-atomic rename races *within* the `verifyOptimisticGuard -> Files.move` microsecond window (Linux `rename(2)` has no conditional compare-and-swap on file content without `flock`/advisory locking, which PP Desktop does not acquire).
+  - Filesystems that ignore `FileChannel.force(true)` or do not support `ATOMIC_MOVE`.
+  - Portfolio Performance XML/binary parsing bugs, HTTP authentication/CORS, or financial calculation accuracy (covered by `WriteApiAndSafetyTest.java`, `AuditRegressionTest.java`, and `PortfolioCalculationTest.java`).

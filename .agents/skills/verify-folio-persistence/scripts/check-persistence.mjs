@@ -1,0 +1,626 @@
+#!/usr/bin/env node
+// Exhaustive explicit-state model checker for Folio's file persistence protocol.
+// Zero dependencies, deterministic (BFS => shortest counterexample). Node >= 20.
+//
+// Models the atomic steps of:
+//   PersistenceService.saveAtomically / createPreWriteSnapshot / restoreBackup / verifyOptimisticGuard
+//   WriteService.createTransactions (+ deleteTransaction / createInstrument / patchInstrument: same shape)
+//   WriteService.reloadClientSafely (rollback on failed write)
+//   QuoteUpdateService.refreshFile (non-structural save)
+//   PortfolioRegistry.loadOrReloadFile / watcher debounce task / removeFile
+// interleaved with a concurrent external editor (PP Desktop), a Folio process crash, and an IO failure.
+//
+// Usage:
+//   node check-persistence.mjs                      # check the model of the code as it is (CODE flags)
+//   node check-persistence.mjs --variant=pre-audit  # the v0.2.0 code before the audit fixes (expected FAIL)
+//   node check-persistence.mjs --break=<flag>       # flip one protocol guarantee off (expected FAIL)
+//   node check-persistence.mjs --self-test          # clean model passes AND every --break fails
+//   node check-persistence.mjs --list-breaks
+//   Bounds: --ops=N (Folio ops, default 2) --ext=N (external actions, default 2) --keep=N (FOLIO_WRITE_BACKUP_KEEP, default 2)
+//           --no-crash --no-io-fail
+
+// ---------------------------------------------------------------------------------------------
+// Protocol flags. Each flag = one concrete code-level guarantee. `true` = guarantee present.
+// ---------------------------------------------------------------------------------------------
+const FLAGS = {
+  guard:             'verifyOptimisticGuard compares disk mtime+SHA-256 with the loaded fingerprint before writing',
+  guardAtMove:       'the optimistic guard is re-run immediately before Files.move (no serialize/fsync/PP-load in between)',
+  missingIsConflict: 'a missing target file is treated as an external modification (409), not as "OK to write"',
+  fsyncTmp:          'the sibling .tmp file is fsynced (FileChannel.force) before the atomic move',
+  hashFromTmp:       'the new loaded fingerprint (mtime+SHA) is computed from the fsynced .tmp BEFORE the move, not re-read from the target after it',
+  fsyncSnapshot:     'the pre-write snapshot is fsynced before the atomic replace of the live file',
+  restoreCopyFirst:  'restoreBackup copies the backup into its .tmp before taking (and pruning for) the pre-restore snapshot',
+  reloadHashFirst:   'rollback reload hashes and parses the same bytes (fingerprint can never be newer than the parsed Client)',
+  rollbackFallback:  'if the rollback reload fails, the pre-mutation Client is restored from the pre-write snapshot or the portfolio is unregistered (never keep the mutated Client)',
+  quoteRollback:     'QuoteUpdateService.refreshFile rolls back the in-memory Client when its save fails',
+  watcherLocked:     'the watcher computes the disk fingerprint and parses the file under the write lock, from the same bytes',
+};
+
+// Model of the code as it currently is. Update together with the coverage record in SKILL.md.
+const CODE = Object.fromEntries(Object.keys(FLAGS).map((k) => [k, true]));
+
+// The v0.2.0 working tree as first audited (findings #1-#8 of board post #156).
+const PRE_AUDIT = {
+  guard: true, guardAtMove: false, missingIsConflict: false, fsyncTmp: true, hashFromTmp: false,
+  fsyncSnapshot: false, restoreCopyFirst: false, reloadHashFirst: false, rollbackFallback: false,
+  quoteRollback: false, watcherLocked: false,
+};
+
+// ---------------------------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------------------------
+const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+  const m = a.match(/^--([^=]+)(?:=(.*))?$/);
+  return m ? [m[1], m[2] ?? true] : [a, true];
+}));
+const BOUNDS = {
+  ops: Number(args.ops ?? 2),
+  ext: Number(args.ext ?? 2),
+  keep: Number(args.keep ?? 2),
+  crash: !args['no-crash'],
+  ioFail: !args['no-io-fail'],
+};
+
+// ---------------------------------------------------------------------------------------------
+// State
+//   toks[]  content table: {kind: ok|extPartial|crashPartial|missing, ext: bitmask of external edits in its history}
+//           A token id doubles as the file's SHA-256 (same id <=> same bytes).
+//   disk    token id of the live portfolio file; diskDur = durable on stable storage
+//   tmp     {tok, dur} sibling .tmp (Folio thread only)
+//   snaps   [{tok, dur, id}] <dataDir>/backups/<fileId>/ oldest -> newest
+//   mem     {reg, base, loaded, dirty}: base = content the live Client represents, loaded = fingerprint Folio
+//           believes is on disk, dirty = Client holds uncommitted mutations
+//   lock    null | 'F' (request thread) | 'W' (watcher)
+//   f       Folio request thread {op, pc, ...locals} | null
+//   w       watcher {pc, fp} | null ; evt = a watch event is pending (debounced/coalesced)
+// ---------------------------------------------------------------------------------------------
+function initialState() {
+  return {
+    toks: [
+      { kind: 'ok', ext: 0, name: 'v0' },     // 0: live file as loaded at startup
+      { kind: 'ok', ext: 0, name: 'bkA' },    // 1: older backup A
+      { kind: 'ok', ext: 0, name: 'bkB' },    // 2: older backup B
+    ],
+    disk: 0, diskDur: true,
+    tmp: null,
+    snaps: [{ tok: 1, dur: true, id: 'A' }, { tok: 2, dur: true, id: 'B' }],
+    snapSeq: 0,
+    mem: { reg: true, base: 0, loaded: 0, dirty: false },
+    lock: null, f: null, w: null, evt: false,
+    ext: 0, extPartial: false, crashed: false, ioFails: 0, ops: 0,
+  };
+}
+
+const clone = (s) => JSON.parse(JSON.stringify(s));
+const key = (s) => JSON.stringify(s);
+const tokName = (s, t) => {
+  const k = s.toks[t];
+  return k.name;
+};
+
+function newTok(s, kind, ext, name) {
+  s.toks.push({ kind, ext, name });
+  return s.toks.length - 1;
+}
+
+class Violation extends Error {
+  constructor(inv, detail) { super(detail); this.inv = inv; }
+}
+
+const INVARIANTS = {
+  I1: ['No Lost External Edit', 'An external modification on disk is never silently replaced by a Folio save or restore.'],
+  I2: ['No Corrupt Disk File', 'A crash at any point leaves the live file holding exactly the old valid content or exactly the new valid content.'],
+  I3: ['Memory/Disk Consistency', 'Whenever the write lock is free, the live Client holds no uncommitted (ghost) mutation and Folio\'s recorded fingerprint names exactly the content the Client was parsed from / written as.'],
+  I4: ['Pre-Write Snapshot Guarantee', 'Every structural replace of the live file is preceded by a durable (fsynced) snapshot of exactly the content being replaced.'],
+  I5: ['Restore Source Survives', 'restoreBackup never loses the backup it is restoring to its own pre-restore snapshot pruning.'],
+};
+
+// ---------------------------------------------------------------------------------------------
+// Transition relation
+// ---------------------------------------------------------------------------------------------
+function successors(s, F) {
+  const out = [];
+  const step = (actor, text, mut) => {
+    const n = clone(s);
+    try {
+      mut(n);
+      out.push({ actor, text, state: n });
+    } catch (e) {
+      if (e instanceof Violation) out.push({ actor, text, state: n, violation: e });
+      else throw e;
+    }
+  };
+  if (s.crashed) return out;
+
+  // Guard semantics: returns true if writing may proceed.
+  const guardOk = (n) => {
+    if (!F.guard) return true;
+    const t = n.toks[n.disk];
+    if (t.kind === 'missing') return !F.missingIsConflict;
+    return n.disk === n.mem.loaded;
+  };
+
+  const changeDisk = (n, tok, dur) => {
+    n.disk = tok; n.diskDur = dur; n.evt = true;
+  };
+
+  // Folio's atomic replace of the live file (Files.move ATOMIC_MOVE). Checks I1 and (structural) I4.
+  const folioRename = (n, structural) => {
+    const replaced = n.disk;
+    const lost = n.toks[replaced].ext & ~n.toks[n.mem.base].ext;
+    const tmp = n.tmp;
+    changeDisk(n, tmp.tok, tmp.dur);
+    n.tmp = null;
+    if (lost) {
+      throw new Violation('I1', `Folio replaced ${tokName(n, replaced)} (containing external edit(s) the live Client never saw) with ${tokName(n, tmp.tok)}.`);
+    }
+    if (structural && !n.snaps.some((x) => x.tok === replaced && x.dur)) {
+      throw new Violation('I4', `Folio replaced ${tokName(n, replaced)} but no fsynced snapshot of exactly that content exists.`);
+    }
+  };
+
+  const release = (n) => { n.f = null; n.lock = null; };
+  const prune = (n) => { while (n.snaps.length > BOUNDS.keep) n.snaps.shift(); };
+
+  // ---------------- Folio request thread ----------------
+  if (s.f === null) {
+    if (s.ops < BOUNDS.ops && s.mem.reg && s.lock === null) {
+      step('Folio', 'POST /transactions (WriteService.createTransactions) acquires the write lock', (n) => {
+        n.ops++; n.lock = 'F'; n.f = { op: 'WRITE', pc: 'snapGuard' };
+      });
+      step('Folio', 'POST /quotes/refresh (QuoteUpdateService.refreshFile) acquires the write lock', (n) => {
+        n.ops++; n.lock = 'F'; n.f = { op: 'QUOTE', pc: 'qMutate' };
+      });
+      for (const sn of s.snaps) {
+        if (s.toks[sn.tok].kind !== 'ok') continue;
+        step('Folio', `POST /backups/${sn.id}/restore (WriteService.restoreBackup) acquires the write lock`, (n) => {
+          n.ops++; n.lock = 'F';
+          n.f = { op: 'RESTORE', b: sn.id, bTok: sn.tok, pc: F.restoreCopyFirst ? 'rCopy' : 'rSnapGuard' };
+        });
+      }
+    }
+  } else {
+    const f = s.f;
+    const failNoMutation = (why) => (n) => { n.tmp = null; release(n); n.lastError = why; };
+    switch (f.pc) {
+      // ----- createPreWriteSnapshot (WRITE + RESTORE) -----
+      case 'snapGuard':
+      case 'rSnapGuard': {
+        const next = f.pc === 'snapGuard' ? 'snapCopy' : 'rSnapCopy';
+        if (guardOk(s)) {
+          step('Folio', 'createPreWriteSnapshot: verifyOptimisticGuard passes', (n) => { n.f.pc = next; });
+        } else {
+          step('Folio', 'createPreWriteSnapshot: verifyOptimisticGuard detects an external change -> 409, nothing mutated', failNoMutation('409'));
+        }
+        break;
+      }
+      case 'snapCopy':
+      case 'rSnapCopy': {
+        const restore = f.pc === 'rSnapCopy';
+        if (s.toks[s.disk].kind === 'missing') {
+          step('Folio', 'createPreWriteSnapshot: Files.copy(target) fails (file missing) -> 500, nothing mutated', failNoMutation('500'));
+          break;
+        }
+        step('Folio', `createPreWriteSnapshot: Files.copy(target -> backups/S${s.snapSeq + 1}) copies ${tokName(s, s.disk)}` +
+          (F.fsyncSnapshot ? '' : ' (no fsync) and prunes to FOLIO_WRITE_BACKUP_KEEP'), (n) => {
+          n.snapSeq++;
+          n.snaps.push({ tok: n.disk, dur: false, id: 'S' + n.snapSeq });
+          n.f.snapTok = n.disk;
+          if (F.fsyncSnapshot) {
+            n.f.pc = restore ? 'rSnapFsync' : 'snapFsync';
+          } else {
+            prune(n);
+            n.f.pc = restore ? (F.restoreCopyFirst ? 'rLoad' : 'rCopy') : 'mutate';
+          }
+        });
+        break;
+      }
+      case 'snapFsync':
+      case 'rSnapFsync': {
+        const restore = f.pc === 'rSnapFsync';
+        step('Folio', 'createPreWriteSnapshot: fsyncs the snapshot and prunes to FOLIO_WRITE_BACKUP_KEEP', (n) => {
+          n.snaps[n.snaps.length - 1].dur = true;
+          prune(n);
+          n.f.pc = restore ? (F.restoreCopyFirst ? 'rLoad' : 'rCopy') : 'mutate';
+        });
+        break;
+      }
+      // ----- WRITE: mutate live Client, then saveAtomically(managed, false) -----
+      case 'mutate':
+        step('Folio', 'PortfolioWriteAdapter.applyTransactionBatch(dryRun=false) mutates the live Client', (n) => {
+          n.mem.dirty = true; n.f.prevLoaded = n.mem.loaded; n.f.pc = 'saveGuard';
+        });
+        break;
+      case 'qMutate':
+        step('Folio', 'PortfolioClientAdapter.refreshQuotes mutates the live Client (new prices)', (n) => {
+          n.mem.dirty = true; n.f.prevLoaded = n.mem.loaded; n.f.pc = 'saveGuard';
+        });
+        break;
+      case 'saveGuard':
+        if (guardOk(s)) {
+          step('Folio', 'saveAtomically: verifyOptimisticGuard passes', (n) => { n.f.pc = 'serialize'; });
+        } else {
+          step('Folio', 'saveAtomically: verifyOptimisticGuard detects an external change -> throws 409', (n) => { n.f.pc = 'fail'; });
+        }
+        break;
+      case 'serialize':
+        step('Folio', 'saveAtomically: adapter.save(Client -> .tmp) writes the new file', (n) => {
+          const t = newTok(n, 'ok', n.toks[n.mem.base].ext, 'folio' + n.toks.length);
+          n.tmp = { tok: t, dur: false };
+          n.f.newTok = t;
+          n.f.pc = F.fsyncTmp ? 'fsyncTmp' : 'preMove';
+        });
+        if (BOUNDS.ioFail && s.ioFails < 1) {
+          step('Folio', 'saveAtomically: adapter.save throws IOException (disk full)', (n) => {
+            n.ioFails++; n.f.pc = 'fail';
+          });
+        }
+        break;
+      case 'fsyncTmp':
+        step('Folio', 'saveAtomically: FileChannel.force(true) on .tmp', (n) => {
+          n.tmp.dur = true; n.f.pc = 'preMove';
+        });
+        break;
+      case 'preMove': {
+        const structural = f.op !== 'QUOTE';
+        if (F.guardAtMove) {
+          if (guardOk(s)) {
+            step('Folio', 'saveAtomically: re-verifies the guard and Files.move(.tmp -> target, ATOMIC_MOVE)', (n) => {
+              if (F.hashFromTmp) n.f.fp = n.tmp.tok;
+              folioRename(n, structural);
+              n.f.pc = F.hashFromTmp ? 'markSaved' : 'fpTarget';
+            });
+          } else {
+            step('Folio', 'saveAtomically: guard re-check right before the move detects an external change -> throws 409', (n) => { n.f.pc = 'fail'; });
+          }
+        } else {
+          step('Folio', 'saveAtomically: Files.move(.tmp -> target, ATOMIC_MOVE) without re-checking the guard', (n) => {
+            if (F.hashFromTmp) n.f.fp = n.tmp.tok;
+            folioRename(n, structural);
+            n.f.pc = F.hashFromTmp ? 'markSaved' : 'fpTarget';
+          });
+        }
+        break;
+      }
+      case 'fpTarget':
+        step('Folio', `saveAtomically: reads mtime+SHA of the target after the move (sees ${tokName(s, s.disk)})`, (n) => {
+          n.f.fp = n.disk; n.f.pc = 'markSaved';
+        });
+        break;
+      case 'markSaved':
+        step('Folio', `managed.markSaved(fingerprint=${tokName(s, f.fp)}); audit append; write lock released`, (n) => {
+          n.mem.base = n.f.newTok; n.mem.loaded = n.f.fp; n.mem.dirty = false;
+          release(n);
+        });
+        break;
+      case 'fail': {
+        // finally { deleteIfExists(tmp) } then catch -> reloadClientSafely (WRITE) / nothing (QUOTE pre-audit)
+        const rollback = f.op === 'QUOTE' ? F.quoteRollback : true;
+        if (!rollback) {
+          step('Folio', 'refreshFile propagates the save error; write lock released WITHOUT rolling back the Client', (n) => {
+            n.tmp = null; release(n);
+          });
+        } else if (F.reloadHashFirst) {
+          step('Folio', 'reloadClientSafely: reads the target bytes once, hashes and parses them', (n) => {
+            n.tmp = null; n.f.pc = 'rbAtomic';
+          });
+        } else {
+          step('Folio', 'reloadClientSafely: adapter.load(target) re-parses the live file', (n) => {
+            n.tmp = null; n.f.pc = 'rbLoad';
+          });
+        }
+        break;
+      }
+      case 'rbLoad':
+        if (s.toks[s.disk].kind === 'ok') {
+          step('Folio', `reloadClientSafely: parse succeeds (${tokName(s, s.disk)})`, (n) => { n.f.rbTok = n.disk; n.f.pc = 'rbHash'; });
+        } else {
+          rollbackFailure(s, F, step, f, `reloadClientSafely: parse of ${tokName(s, s.disk)} fails`);
+        }
+        break;
+      case 'rbHash':
+        if (s.toks[s.disk].kind === 'missing') {
+          rollbackFailure(s, F, step, f, 'reloadClientSafely: getLastModifiedTime fails (file missing)');
+        } else {
+          step('Folio', `reloadClientSafely: reads mtime+SHA (${tokName(s, s.disk)}) and calls updateState; write lock released`, (n) => {
+            n.mem.base = n.f.rbTok; n.mem.loaded = n.disk; n.mem.dirty = false; release(n);
+          });
+        }
+        break;
+      case 'rbAtomic':
+        if (s.toks[s.disk].kind === 'ok') {
+          step('Folio', `reloadClientSafely: updateState(${tokName(s, s.disk)}); write lock released`, (n) => {
+            n.mem.base = n.disk; n.mem.loaded = n.disk; n.mem.dirty = false; release(n);
+          });
+        } else {
+          rollbackFailure(s, F, step, f, `reloadClientSafely: parse of ${tokName(s, s.disk)} fails`);
+        }
+        break;
+      // ----- RESTORE -----
+      case 'rCopy': {
+        const exists = s.snaps.some((x) => x.id === f.b);
+        if (!exists) {
+          step('Folio', `restoreBackup: Files.copy(backups/${f.b} -> .restore.tmp) fails: the backup was pruned by this restore's own pre-restore snapshot -> 500`, (n) => {
+            n.tmp = null; release(n);
+            throw new Violation('I5', `Restoring backup ${f.b} failed because createPreWriteSnapshot pruned it.`);
+          });
+        } else {
+          step('Folio', `restoreBackup: Files.copy(backups/${f.b} -> .restore.tmp) + fsync`, (n) => {
+            n.tmp = { tok: n.f.bTok, dur: true };
+            n.f.pc = F.restoreCopyFirst ? 'rSnapGuard' : 'rLoad';
+          });
+        }
+        break;
+      }
+      case 'rLoad':
+        step('Folio', 'restoreBackup: adapter.load(.restore.tmp) validates the backup parses', (n) => { n.f.pc = 'rMove'; });
+        break;
+      case 'rMove':
+        if (F.guardAtMove) {
+          if (guardOk(s)) {
+            step('Folio', 'restoreBackup: re-verifies the guard and Files.move(.restore.tmp -> target, ATOMIC_MOVE)', (n) => {
+              if (F.hashFromTmp) n.f.fp = n.tmp.tok;
+              folioRename(n, true);
+              n.f.pc = F.hashFromTmp ? 'rUpdate' : 'rFpTarget';
+            });
+          } else {
+            step('Folio', 'restoreBackup: guard re-check right before the move detects an external change -> 409, nothing mutated', failNoMutation('409'));
+          }
+        } else {
+          step('Folio', 'restoreBackup: Files.move(.restore.tmp -> target, ATOMIC_MOVE) without re-checking the guard', (n) => {
+            if (F.hashFromTmp) n.f.fp = n.tmp.tok;
+            folioRename(n, true);
+            n.f.pc = F.hashFromTmp ? 'rUpdate' : 'rFpTarget';
+          });
+        }
+        break;
+      case 'rFpTarget':
+        step('Folio', `restoreBackup: reads mtime+SHA of the target after the move (sees ${tokName(s, s.disk)})`, (n) => {
+          n.f.fp = n.disk; n.f.pc = 'rUpdate';
+        });
+        break;
+      case 'rUpdate':
+        step('Folio', `restoreBackup: managed.updateState(Client of ${f.b}, fingerprint=${tokName(s, f.fp)}); write lock released`, (n) => {
+          n.mem.base = n.f.bTok; n.mem.loaded = n.f.fp; n.mem.dirty = false; release(n);
+        });
+        break;
+      default:
+        throw new Error('unknown pc ' + f.pc);
+    }
+  }
+
+  // ---------------- Watcher (PortfolioRegistry debounce task) ----------------
+  if (s.w === null && s.evt) {
+    if (F.watcherLocked) {
+      if (s.lock === null) {
+        step('Watcher', 'debounced watch event: loadOrReloadFile acquires the write lock', (n) => {
+          n.evt = false; n.lock = 'W'; n.w = { pc: 'wRead' };
+        });
+      }
+    } else {
+      const t = s.toks[s.disk];
+      if (t.kind === 'missing') {
+        if (s.mem.reg) {
+          step('Watcher', 'debounced watch event: file missing -> removeFile unregisters the portfolio (no lock)', (n) => {
+            n.evt = false; n.mem.reg = false; n.mem.dirty = false;
+          });
+        } else {
+          step('Watcher', 'debounced watch event: file missing, already unregistered', (n) => { n.evt = false; });
+        }
+      } else {
+        step('Watcher', `debounced watch event: loadOrReloadFile reads mtime+SHA OUTSIDE the lock (sees ${tokName(s, s.disk)})`, (n) => {
+          n.evt = false; n.w = { pc: 'wLock', fp: n.disk };
+        });
+      }
+    }
+  } else if (s.w !== null) {
+    const w = s.w;
+    if (w.pc === 'wLock') {
+      if (s.lock === null && (s.mem.reg || s.f === null)) {
+        step('Watcher', 'loadOrReloadFile acquires the write lock', (n) => { n.lock = 'W'; n.w.pc = 'wCmp'; });
+      }
+    } else if (w.pc === 'wCmp') {
+      if (s.mem.reg && w.fp === s.mem.loaded) {
+        step('Watcher', 'SHA equals loaded fingerprint -> treated as Folio\'s own save, skip; lock released', (n) => { n.w = null; n.lock = null; });
+      } else if (s.toks[s.disk].kind === 'ok') {
+        step('Watcher', `adapter.load(target) parses ${tokName(s, s.disk)}; updateState(fingerprint=${tokName(s, w.fp)}); lock released`, (n) => {
+          n.mem = { reg: true, base: n.disk, loaded: n.w.fp, dirty: false };
+          n.w = null; n.lock = null;
+        });
+      } else {
+        step('Watcher', `adapter.load(target) fails on ${tokName(s, s.disk)} (logged); lock released`, (n) => { n.w = null; n.lock = null; });
+      }
+    } else if (w.pc === 'wRead') {
+      const t = s.toks[s.disk];
+      if (t.kind === 'missing') {
+        step('Watcher', 'file missing -> unregister portfolio; lock released', (n) => {
+          n.mem.reg = false; n.mem.dirty = false; n.w = null; n.lock = null;
+        });
+      } else if (s.mem.reg && s.disk === s.mem.loaded) {
+        step('Watcher', 'SHA of the bytes equals loaded fingerprint -> own save, skip; lock released', (n) => { n.w = null; n.lock = null; });
+      } else if (t.kind === 'ok') {
+        step('Watcher', `parses the same bytes it hashed (${tokName(s, s.disk)}) -> updateState; lock released`, (n) => {
+          n.mem = { reg: true, base: n.disk, loaded: n.disk, dirty: false };
+          n.w = null; n.lock = null;
+        });
+      } else {
+        step('Watcher', `parse fails on ${tokName(s, s.disk)} (logged; next event retries); lock released`, (n) => { n.w = null; n.lock = null; });
+      }
+    }
+  }
+
+  // ---------------- External editor (PP Desktop / sync client) ----------------
+  if (s.extPartial) {
+    step('PP Desktop', 'finishes writing its in-place save', (n) => {
+      const p = n.toks[n.disk];
+      if (p.kind === 'extPartial') {
+        const t = newTok(n, 'ok', p.ext, 'ext' + n.ext);
+        changeDisk(n, t, true);
+      }
+      // else: PP Desktop was writing to an inode Folio already unlinked by its rename; the edit vanishes.
+      n.extPartial = false;
+    });
+  } else if (s.ext < BOUNDS.ext) {
+    const lin = s.toks[s.disk].ext;
+    step('PP Desktop', 'saves the file atomically (external edit)', (n) => {
+      n.ext++;
+      const t = newTok(n, 'ok', lin | (1 << n.ext), 'ext' + n.ext);
+      changeDisk(n, t, true);
+    });
+    step('PP Desktop', 'starts an in-place save (file temporarily half-written)', (n) => {
+      n.ext++;
+      const t = newTok(n, 'extPartial', lin | (1 << n.ext), 'half-written-ext' + n.ext);
+      changeDisk(n, t, true);
+      n.extPartial = true;
+    });
+    if (s.toks[s.disk].kind !== 'missing') {
+      step('PP Desktop', 'user deletes/renames the portfolio file', (n) => {
+        n.ext++;
+        const t = newTok(n, 'missing', lin | (1 << n.ext), 'deleted-by-user' + n.ext);
+        changeDisk(n, t, true);
+      });
+    }
+  }
+
+  // ---------------- Crash ----------------
+  if (BOUNDS.crash && s.f !== null) {
+    step('System', 'Folio process crashes / power loss (unsynced page cache is lost)', (n) => {
+      n.crashed = true;
+      for (const sn of n.snaps) {
+        if (!sn.dur) { sn.tok = newTok(n, 'crashPartial', 0, `torn-${sn.id}`); sn.dur = true; }
+      }
+      if (!n.diskDur) {
+        n.disk = newTok(n, 'crashPartial', 0, 'torn-live-file');
+        n.diskDur = true;
+        throw new Violation('I2', 'After the crash the live portfolio file is torn (renamed before its contents were durable).');
+      }
+    });
+  }
+  return out;
+}
+
+function rollbackFailure(s, F, step, f, text) {
+  if (!F.rollbackFallback) {
+    step('Folio', `${text}; exception swallowed, live Client keeps the mutation; write lock released`, (n) => {
+      n.tmp = null; n.f = null; n.lock = null;
+    });
+    return;
+  }
+  const snap = s.snaps.find((x) => x.tok === f.prevLoaded);
+  if (f.op !== 'QUOTE' && snap && s.toks[snap.tok].kind === 'ok') {
+    step('Folio', `${text}; restores the pre-mutation Client from snapshot ${snap.id} (fingerprint ${tokName(s, f.prevLoaded)}); write lock released`, (n) => {
+      n.mem.base = n.f.prevLoaded; n.mem.loaded = n.f.prevLoaded; n.mem.dirty = false;
+      n.tmp = null; n.f = null; n.lock = null;
+    });
+  } else {
+    step('Folio', `${text}; unregisters the portfolio (503) instead of serving the mutated Client; write lock released`, (n) => {
+      n.mem.reg = false; n.mem.dirty = false;
+      n.tmp = null; n.f = null; n.lock = null;
+    });
+  }
+}
+
+// State invariants (checked on every reachable state). Transition invariants (I1, I2, I4, I5) throw in successors().
+function checkState(s) {
+  if (s.crashed) return null;
+  if (s.lock === null && s.f === null && s.mem.reg) {
+    if (s.mem.dirty) return new Violation('I3', 'The write lock is free but the live Client still holds the mutation of a write that failed (ghost mutation).');
+    if (s.mem.base !== s.mem.loaded) {
+      return new Violation('I3', `The live Client represents ${tokName(s, s.mem.base)} but Folio's loaded fingerprint names ${tokName(s, s.mem.loaded)}.`);
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// BFS
+// ---------------------------------------------------------------------------------------------
+function check(F, { quiet = false } = {}) {
+  const t0 = Date.now();
+  const init = initialState();
+  const seen = new Map();          // key -> parent index
+  const nodes = [{ state: init, parent: -1, actor: null, text: null }];
+  seen.set(key(init), 0);
+  let transitions = 0;
+  let maxDepth = 0;
+  const depth = [0];
+  for (let i = 0; i < nodes.length; i++) {
+    const s = nodes[i].state;
+    for (const succ of successors(s, F)) {
+      transitions++;
+      const v = succ.violation || checkState(succ.state);
+      if (v) {
+        const trace = [];
+        trace.push({ actor: succ.actor, text: succ.text });
+        for (let j = i; nodes[j].parent !== -1; j = nodes[j].parent) trace.push({ actor: nodes[j].actor, text: nodes[j].text });
+        trace.reverse();
+        return { ok: false, inv: v.inv, detail: v.message, trace, states: nodes.length, transitions, ms: Date.now() - t0 };
+      }
+      const k = key(succ.state);
+      if (!seen.has(k)) {
+        seen.set(k, nodes.length);
+        nodes.push({ state: succ.state, parent: i, actor: succ.actor, text: succ.text });
+        depth.push(depth[i] + 1);
+        if (depth[i] + 1 > maxDepth) maxDepth = depth[i] + 1;
+      }
+    }
+  }
+  return { ok: true, states: nodes.length, transitions, maxDepth, ms: Date.now() - t0 };
+}
+
+function report(label, res) {
+  const b = `bounds: ops=${BOUNDS.ops} externalActions=${BOUNDS.ext} keep=${BOUNDS.keep} crash=${BOUNDS.crash ? '<=1' : 'off'} ioFailures=${BOUNDS.ioFail ? '<=1' : 'off'}`;
+  if (res.ok) {
+    console.log(`PASS  ${label}`);
+    console.log(`      ${b}`);
+    console.log(`      ${res.states} states, ${res.transitions} transitions, max depth ${res.maxDepth}, ${res.ms} ms`);
+    for (const [id, [name]] of Object.entries(INVARIANTS)) console.log(`      ${id} ${name}: holds`);
+  } else {
+    const [name, prop] = INVARIANTS[res.inv];
+    console.log(`FAIL  ${label}`);
+    console.log(`      ${b}`);
+    console.log(`      Violated ${res.inv} ${name}: ${prop}`);
+    console.log(`      Harm: ${res.detail}`);
+    console.log(`      Shortest counterexample (${res.trace.length} steps; initial: live file v0 loaded, backups A,B exist):`);
+    res.trace.forEach((t, i) => console.log(`        ${String(i + 1).padStart(2)}. [${t.actor}] ${t.text}`));
+    console.log(`      (${res.states} states explored, ${res.ms} ms)`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+if (args['list-breaks']) {
+  for (const [k, v] of Object.entries(FLAGS)) console.log(`${k.padEnd(18)} ${v}`);
+  process.exit(0);
+}
+
+if (args['self-test']) {
+  let failures = 0;
+  const clean = check(CODE);
+  report('model of current code (CODE)', clean);
+  if (!clean.ok) failures++;
+  for (const flag of Object.keys(FLAGS)) {
+    if (!CODE[flag]) continue;
+    const res = check({ ...CODE, [flag]: false });
+    console.log(`${res.ok ? 'MISSED' : 'caught'}  --break=${flag.padEnd(18)} ${res.ok ? '' : `-> ${res.inv} in ${res.trace.length} steps`}`);
+    if (res.ok) failures++;
+  }
+  const pre = check(PRE_AUDIT);
+  console.log(`${pre.ok ? 'MISSED' : 'caught'}  --variant=pre-audit          ${pre.ok ? '' : `-> ${pre.inv} in ${pre.trace.length} steps`}`);
+  if (pre.ok) failures++;
+  console.log(failures === 0 ? 'SELF-TEST OK' : `SELF-TEST FAILED (${failures})`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+
+let F = CODE;
+let label = 'model of current code (CODE)';
+if (args.variant === 'pre-audit') { F = PRE_AUDIT; label = 'v0.2.0 pre-audit variant'; }
+if (args.break) {
+  for (const flag of String(args.break).split(',')) {
+    if (!(flag in FLAGS)) { console.error(`unknown flag ${flag}; see --list-breaks`); process.exit(2); }
+    F = { ...F, [flag]: false };
+  }
+  label += ` with --break=${args.break}`;
+}
+const res = check(F);
+report(label, res);
+process.exit(res.ok ? 0 : 1);

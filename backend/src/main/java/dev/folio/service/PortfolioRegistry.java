@@ -169,14 +169,19 @@ public class PortfolioRegistry implements AutoCloseable {
         }
         try {
             String existingId = pathToId.get(normalized);
-            Instant diskMtime = Files.getLastModifiedTime(normalized).toInstant();
-            String diskSha = PersistenceService.computeSha256(normalized);
 
             if (existingId != null) {
                 ManagedPortfolio managed = portfolios.get(existingId);
                 if (managed != null) {
                     managed.lock().writeLock().lock();
                     try {
+                        if (!Files.isRegularFile(normalized)) {
+                            return;
+                        }
+                        // Fix #7: Compute mtime & SHA-256 INSIDE the write lock, BEFORE loading
+                        Instant diskMtime = Files.getLastModifiedTime(normalized).toInstant();
+                        String diskSha = PersistenceService.computeSha256(normalized);
+
                         // Skip reload if this was our own atomic save
                         if (diskSha.equals(managed.loadedSha256())) {
                             return;
@@ -192,6 +197,8 @@ public class PortfolioRegistry implements AutoCloseable {
                 }
             }
 
+            Instant diskMtime = Files.getLastModifiedTime(normalized).toInstant();
+            String diskSha = PersistenceService.computeSha256(normalized);
             String id = allocateFileId(normalized);
             boolean encrypted = adapter.isEncrypted(normalized);
             char[] password = resolvePassword(id, normalized.getFileName().toString());
@@ -290,6 +297,11 @@ public class PortfolioRegistry implements AutoCloseable {
         ManagedPortfolio managed = require(fileId);
         managed.lock().readLock().lock();
         try {
+            if (managed.isPoisoned()) {
+                throw new ServiceExceptions.ServiceUnavailableException(
+                    "Portfolio '" + fileId + "' is temporarily unavailable after a failed recovery: "
+                        + managed.poisonedReason());
+            }
             return action.apply(managed);
         } finally {
             managed.lock().readLock().unlock();
@@ -300,6 +312,11 @@ public class PortfolioRegistry implements AutoCloseable {
         ManagedPortfolio managed = require(fileId);
         managed.lock().writeLock().lock();
         try {
+            if (managed.isPoisoned()) {
+                throw new ServiceExceptions.ServiceUnavailableException(
+                    "Portfolio '" + fileId + "' is temporarily unavailable after a failed recovery: "
+                        + managed.poisonedReason());
+            }
             return action.apply(managed);
         } finally {
             managed.lock().writeLock().unlock();

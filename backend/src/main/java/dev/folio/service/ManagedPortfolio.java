@@ -22,6 +22,7 @@ public final class ManagedPortfolio {
     private Client client;
     private Instant loadedMtime;
     private String loadedSha256;
+    private volatile String poisonedReason;
 
     public ManagedPortfolio(String fileId, Path path, boolean encrypted, char[] password,
                             Client client, Instant loadedMtime, String loadedSha256) {
@@ -44,13 +45,29 @@ public final class ManagedPortfolio {
     public Client client() { return client; }
     public Instant loadedMtime() { return loadedMtime; }
     public String loadedSha256() { return loadedSha256; }
+    public boolean isPoisoned() { return poisonedReason != null; }
+    public String poisonedReason() { return poisonedReason; }
+
+    /** Must only be called while holding the write lock. */
+    public void poison(String reason) {
+        this.poisonedReason = reason;
+    }
 
     /** Must only be called while holding the write lock. */
     public void updateState(Client newClient, Instant newMtime, String newSha256) {
         this.client = newClient;
         this.loadedMtime = newMtime;
         this.loadedSha256 = newSha256;
+        this.poisonedReason = null;
         this.revision.incrementAndGet();
+    }
+
+    /** Restores previous in-memory Client without bumping revision (rollback after failed save). */
+    public void rollbackState(Client restoredClient, Instant prevMtime, String prevSha256) {
+        this.client = restoredClient;
+        this.loadedMtime = prevMtime;
+        this.loadedSha256 = prevSha256;
+        this.poisonedReason = null;
     }
 
     /** Must only be called while holding the write lock. */

@@ -80,8 +80,10 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 Standard problem types:
 - `bad-request` (400)
 - `unauthorized` (401)
+- `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints)
 - `not-found` (404)
-- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save)
+- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN)
+- `unprocessable-entity` (422 — batch transaction validation error; atomic abort with zero mutation)
 - `internal-error` (500)
 
 ---
@@ -687,5 +689,246 @@ Response (`200 OK`):
   "saved": true,
   "durationMs": 1420,
   "errors": []
+}
+```
+
+---
+
+## 15. Write API, Security Search, Reconciliation, Backups & Audit (v0.2.0)
+
+All mutating endpoints (`POST`/`PATCH`/`DELETE` on portfolio data, backup restore, quote refresh) respect:
+- `AUTH_MODE` (same auth rules as read endpoints; `none` allows writes without token, `password` requires session cookie or Bearer token in `FOLIO_API_TOKENS`).
+- `FOLIO_READ_ONLY=true` -> immediately returns `403 read-only` (RFC 9457 Problem JSON).
+- Pre-Write Snapshot Backup: every structural write creates 1 snapshot in `<dataDir>/backups/<fileId>/` before applying changes, saves atomically (`mtime` + SHA-256 guard, `.tmp` -> `fsync` -> `ATOMIC_MOVE`), bumps `revision`, invalidates Caffeine caches, and appends an entry to `<dataDir>/audit/<fileId>.jsonl`.
+
+### `POST /api/v1/files/{id}/transactions`
+Query params: optional `dryRun=true|false` (overrides/combines with body `dryRun`).
+
+Request:
+```json
+{
+  "dryRun": false,
+  "skipDuplicates": true,
+  "source": "broker-sync",
+  "transactions": [
+    {
+      "type": "BUY",
+      "date": "2026-03-15",
+      "amount": 1005.00,
+      "currency": "EUR",
+      "shares": 10.0,
+      "fees": 5.00,
+      "taxes": 0.0,
+      "fxRate": null,
+      "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
+      "portfolioUuid": "8c5d0b4f-...",
+      "accountUuid": "3f1e2a9c-...",
+      "externalId": "scalable:tx-001",
+      "note": "Monthly savings plan"
+    },
+    {
+      "type": "TRANSFER",
+      "date": "2026-03-14",
+      "amount": 1000.00,
+      "currency": "EUR",
+      "fromAccountUuid": "giro-uuid",
+      "toAccountUuid": "verrechnung-uuid",
+      "externalId": "bank:tr-001",
+      "note": "Funding"
+    }
+  ]
+}
+```
+Supported `type` values:
+- Coupled portfolio+cash: `BUY`, `SELL` (`BuySellEntry`)
+- Portfolio-only: `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` (`PortfolioTransaction`)
+- Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEE_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — `fees`/`taxes` units are allowed on `DIVIDENDS` and `INTEREST` only)
+- Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; does not accept `fees`, `taxes`, or `fxRate`)
+
+**Currency & `fxRate` convention:**
+- If `currency` is omitted, it defaults to the booking account's currency (or `client.baseCurrency` when no account applies).
+- When `security.currency != transaction.currency` and `fxRate` is supplied, `fxRate` follows Portfolio Performance's `GROSS_VALUE` convention: **transaction (account) currency per 1 unit of security currency** (`amount ≈ forexAmount × fxRate`; e.g., a EUR account buying a USD stock uses `fxRate ≈ 0.92`, NOT `1.08`).
+
+**Idempotency & Dry-Run:**
+- `externalId` is stored portably in `transaction.note` as `[ref:<externalId>]`. User `note` must not contain `[ref:` (rejected with `422`).
+- Duplicates are detected via `[ref:<externalId>]` scan AND PP's `DetectDuplicatesAction`. When a transaction carries a **new, unseen `externalId`**, a PP heuristic match emits a `warnings` entry rather than skipping/409 (allowing legitimate same-day partial fills or split savings plans).
+- `dryRun` uses OR logic (`query ?dryRun=true || body.dryRun == true`). All items are validated before mutating anything; any validation error aborts atomically (`422 unprocessable-entity`), and any duplicate with `skipDuplicates=false` aborts atomically (`409 conflict`).
+
+Response (`201 Created` on commit, `200 OK` on `dryRun=true`):
+```json
+{
+  "fileId": "sample",
+  "dryRun": false,
+  "revision": 2,
+  "backupId": "20261210T170000Z-abc12345.xml",
+  "created": [
+    {
+      "index": 0,
+      "uuid": "tx-uuid-1",
+      "type": "BUY",
+      "date": "2026-03-15",
+      "amount": 1005.00,
+      "currency": "EUR",
+      "externalId": "scalable:tx-001"
+    }
+  ],
+  "skippedDuplicates": [],
+  "warnings": []
+}
+```
+
+### `DELETE /api/v1/files/{id}/transactions/{uuid}`
+Deletes the transaction and its coupled `CrossEntry` (if any) atomically under `writeLock` with a Pre-Write Snapshot and audit entry.
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "deletedUuid": "tx-uuid-1",
+  "deletedCrossEntry": true,
+  "revision": 3,
+  "backupId": "20261210T170100Z-def67890.xml"
+}
+```
+
+### `GET /api/v1/search/securities?q=<query>`
+Searches PP Core's native `SecuritySearchProvider`s (Yahoo Finance + Portfolio Report).
+Response (`200 OK`):
+```json
+{
+  "query": "IE00B4L5Y983",
+  "results": [
+    {
+      "name": "iShares Core MSCI World UCITS ETF USD (Acc)",
+      "isin": "IE00B4L5Y983",
+      "wkn": "A0RPWH",
+      "ticker": "EUNL.DE",
+      "currency": "EUR",
+      "feed": "YAHOO",
+      "feedUrl": null,
+      "exchange": "XETRA",
+      "source": "Yahoo Finance"
+    }
+  ]
+}
+```
+
+### `POST /api/v1/files/{id}/instruments`
+Creates a new security (rejects duplicate ISIN with `409 conflict`; optional `fetchQuotes: true` runs EoD feed immediately).
+Request:
+```json
+{
+  "name": "iShares Core MSCI World UCITS ETF",
+  "isin": "IE00B4L5Y983",
+  "wkn": "A0RPWH",
+  "ticker": "EUNL.DE",
+  "currency": "EUR",
+  "feed": "YAHOO",
+  "feedUrl": null,
+  "note": null,
+  "fetchQuotes": false,
+  "source": "broker-sync"
+}
+```
+Response (`201 Created`): `{ "fileId", "revision", "backupId", "quotesFetched", "security": { ...SecurityInfo } }`.
+
+### `PATCH /api/v1/files/{id}/instruments/{uuid}`
+Updates non-null metadata fields (`name`, `isin`, `wkn`, `ticker`, `currency`, `feed`, `feedUrl`, `note`, `retired`, optional `fetchQuotes`).
+Response (`200 OK`): `{ "fileId", "revision", "backupId", "quotesFetched", "security": { ...SecurityInfo } }`.
+
+### `POST /api/v1/files/{id}/reconcile`
+Compares broker-reported holdings & cash balances against Folio's exact computed holdings & account balances.
+Request:
+```json
+{
+  "portfolioUuid": null,
+  "accountUuid": null,
+  "asOf": null,
+  "holdings": [
+    { "isin": "IE00B1YZSC51", "ticker": "IQQY.DE", "shares": 450.0 }
+  ],
+  "cashBalances": [
+    { "accountUuid": "3f1e2a9c-...", "balance": 3420.15, "currency": "EUR" }
+  ],
+  "shareTolerance": 0.0001,
+  "cashTolerance": 0.01
+}
+```
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "asOf": "2026-12-10",
+  "reconciled": true,
+  "shareTolerance": 0.0001,
+  "cashTolerance": 0.01,
+  "holdingMatches": [
+    { "isin": "IE00B1YZSC51", "securityUuid": "...", "name": "...", "brokerShares": 450.0, "folioShares": 450.0, "diff": 0.0 }
+  ],
+  "holdingDiscrepancies": [],
+  "missingInFolio": [],
+  "missingAtBroker": [],
+  "cashMatches": [
+    { "accountUuid": "3f1e2a9c-...", "name": "Verrechnungskonto", "currency": "EUR", "brokerBalance": 3420.15, "folioBalance": 3420.15, "diff": 0.0 }
+  ],
+  "cashDiscrepancies": []
+}
+```
+
+### `GET /api/v1/files/{id}/backups`
+Lists Pre-Write Snapshot Backups in `<dataDir>/backups/<fileId>/`, newest first.
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "backups": [
+    {
+      "backupId": "20261210T170000Z-abc12345.xml",
+      "createdAt": "2026-12-10T17:00:00Z",
+      "sizeBytes": 493912,
+      "sha256": "..."
+    }
+  ]
+}
+```
+
+### `POST /api/v1/files/{id}/backups/{backupId}/restore`
+Strictly validates `backupId` (no path traversal), takes a pre-restore safety snapshot, atomically restores the backup under `writeLock`, reloads `Client`, bumps `revision`, invalidates caches, and records an audit entry.
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "restoredBackupId": "20261210T170000Z-abc12345.xml",
+  "preRestoreBackupId": "20261210T170500Z-99887766.xml",
+  "revision": 4
+}
+```
+
+### `GET /api/v1/files/{id}/audit?limit=50`
+Returns recent entries from `<dataDir>/audit/<fileId>.jsonl`, newest first.
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "entries": [
+    {
+      "timestamp": "2026-12-10T17:00:00Z",
+      "action": "TRANSACTIONS_CREATED",
+      "summary": "Created 1 transaction(s) (skipped 0 duplicates)",
+      "backupId": "20261210T170000Z-abc12345.xml",
+      "transactionUuids": ["tx-uuid-1"],
+      "source": "broker-sync"
+    }
+  ]
+}
+```
+
+### `GET /api/v1/files/{id}/accounting-rules`
+Reads `<dataDir>/<fileId>.accounting.md` or `<dataDir>/accounting-rules.md`, falling back to Folio's built-in default accounting rules template.
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "source": "default",
+  "markdown": "# Folio Accounting Rules\n..."
 }
 ```
