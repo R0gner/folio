@@ -1,0 +1,124 @@
+package dev.folio.service;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.model.CoreModels.*;
+import dev.folio.service.ServiceExceptions.InvalidQueryException;
+import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
+
+/**
+ * Application service providing cached, read-locked portfolio calculations.
+ * Every cache key includes (fileId, revision) so writes/reloads automatically bypass stale entries.
+ */
+public class CalculationService {
+
+    private record CacheKey(
+        String fileId,
+        long revision,
+        String operation,
+        String filter,
+        LocalDate from,
+        LocalDate to,
+        String currency,
+        String extra
+    ) {}
+
+    private final PortfolioRegistry registry;
+    private final PortfolioClientAdapter adapter;
+    private final Cache<CacheKey, Object> cache;
+
+    public CalculationService(PortfolioRegistry registry, PortfolioClientAdapter adapter) {
+        this.registry = registry;
+        this.adapter = adapter;
+        this.cache = Caffeine.newBuilder()
+            .maximumSize(500)
+            .expireAfterWrite(Duration.ofMinutes(10))
+            .build();
+    }
+
+    public AccountsSummary getAccounts(String fileId, LocalDate asOf, String currency) {
+        return computeCached(fileId, "accounts", null, null, asOf, currency, null,
+            managed -> adapter.computeAccounts(fileId, managed.client(), asOf, currency));
+    }
+
+    public OverviewReport getOverview(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "overview", filter, from, to, currency, null,
+            managed -> adapter.computeOverview(fileId, managed.client(), filter, from, to, currency));
+    }
+
+    public HoldingsReport getHoldings(String fileId, String filter, LocalDate asOf, String currency, boolean includeZero) {
+        return computeCached(fileId, "holdings", filter, null, asOf, currency, String.valueOf(includeZero),
+            managed -> adapter.computeHoldings(fileId, managed.client(), filter, asOf, currency, includeZero));
+    }
+
+    public PerformanceReport getPerformance(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "performance", filter, from, to, currency, null,
+            managed -> adapter.computePerformance(fileId, managed.client(), filter, from, to, currency));
+    }
+
+    public InstrumentDetail getInstrumentDetail(String fileId, String securityUuid, String filter,
+                                                LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "instrument", filter, from, to, currency, securityUuid,
+            managed -> adapter.computeInstrumentDetail(fileId, managed.client(), securityUuid, filter, from, to, currency)
+                .orElseThrow(() -> new PortfolioNotFoundException(
+                    "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
+    }
+
+    public DividendsReport getDividends(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "dividends", filter, from, to, currency, null,
+            managed -> adapter.computeDividends(fileId, managed.client(), filter, from, to, currency));
+    }
+
+    public TaxonomiesReport getTaxonomies(String fileId, String filter, LocalDate asOf, String currency) {
+        return computeCached(fileId, "taxonomies", filter, null, asOf, currency, null,
+            managed -> adapter.computeTaxonomies(fileId, managed.client(), filter, asOf, currency));
+    }
+
+    public TaxonomyHistoryReport getTaxonomyHistory(String fileId, String taxonomyId, String filter,
+                                                    LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "taxonomy-history", filter, from, to, currency, taxonomyId,
+            managed -> adapter.computeTaxonomyHistory(fileId, managed.client(), taxonomyId, filter, from, to, currency)
+                .orElseThrow(() -> new PortfolioNotFoundException(
+                    "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.")));
+    }
+
+    public TransactionsPage getTransactions(String fileId, String filter, LocalDate from, LocalDate to,
+                                            String currency, Set<String> types, String securityUuid,
+                                            String search, int limit, int offset) {
+        String extra = Objects.toString(types, "") + "|" + Objects.toString(securityUuid, "")
+            + "|" + Objects.toString(search, "") + "|" + limit + "|" + offset;
+        return computeCached(fileId, "transactions", filter, from, to, currency, extra,
+            managed -> adapter.computeTransactions(
+                fileId, managed.client(), filter, from, to, currency, types, securityUuid, search, limit, offset));
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to,
+                                String currency, String extra, java.util.function.Function<ManagedPortfolio, T> compute) {
+        ManagedPortfolio managed = registry.require(fileId);
+        CacheKey key = new CacheKey(fileId, managed.revision(), op, filter, from, to, currency, extra);
+        Object existing = cache.getIfPresent(key);
+        if (existing != null) {
+            return (T) existing;
+        }
+        T computed = registry.readLocked(fileId, m -> {
+            try {
+                return compute.apply(m);
+            } catch (IllegalArgumentException e) {
+                throw new InvalidQueryException(e.getMessage());
+            }
+        });
+        cache.put(new CacheKey(fileId, managed.revision(), op, filter, from, to, currency, extra), computed);
+        return computed;
+    }
+
+    public void invalidateAll() {
+        cache.invalidateAll();
+    }
+}

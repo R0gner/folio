@@ -2,7 +2,7 @@
 
 This directory is the maintained source of truth for verifying all user-facing behavior of **Folio**. Every coding agent that adds or changes a user-facing feature must add or update the corresponding feature file here and prove it live.
 
-> **Status:** Seeded for `v0.1`. Feature files and `../SKILL.md` (`verify-folio`) will be populated and live-proven as each `v0.1` slice becomes runnable. Never commit an unproven verification recipe.
+> **Status:** Live-proven for `v0.1` via [`../SKILL.md`](../SKILL.md) and [`../scripts/control-folio.mjs`](../scripts/control-folio.mjs). Update the relevant feature file and re-prove live whenever a user-facing behavior changes.
 
 ## Baseline Preconditions
 
@@ -40,11 +40,9 @@ Keep implementation details out of the map. Document only user paths, stable han
 
 ## Features
 
-*(To be populated and live-proven during `v0.1` implementation:)*
-
-- `dashboard-overview` — Portfolio KPIs, performance chart, timeframe pills, and allocation donut.
-- `depot-and-file-filtering` — Global depot/account filter (`ClientFilter`), reporting currency switcher, and multi-file switcher.
-- `holdings-and-instrument-detail` — Sortable/filterable holdings table and single-instrument detail view.
-- `dividends-and-taxonomies` — Monthly/annual dividend breakdown and taxonomy allocation views.
-- `transactions-feed` — Searchable, filterable transaction history across accounts and depots.
-- `eod-quote-update-and-reload` — EoD quote refresh, atomic save, and external file-watcher auto-reload.
+- [`dashboard-overview.md`](dashboard-overview.md) — Portfolio KPIs, performance chart, timeframe pills, allocation donut, theme & locale toggles.
+- [`depot-and-file-filtering.md`](depot-and-file-filtering.md) — Global depot/account filter (`ClientFilter`), reporting currency switcher, and multi-file switcher.
+- [`holdings-and-instrument-detail.md`](holdings-and-instrument-detail.md) — Sortable/searchable holdings table (Desktop), card list (Mobile), and single-instrument detail view.
+- [`dividends-and-taxonomies.md`](dividends-and-taxonomies.md) — Monthly/annual dividend breakdown and taxonomy Donut/Treemap allocation views.
+- [`transactions-feed.md`](transactions-feed.md) — Searchable, type-filterable, paginated transaction history across accounts and depots.
+- [`eod-quote-update-and-reload.md`](eod-quote-update-and-reload.md) — EoD quote refresh, atomic save, external file-watcher auto-reload, and password/Bearer auth.

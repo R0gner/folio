@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bg: var(--folio-bg);
+  --color-surface: var(--folio-surface);
+  --color-surface-hover: var(--folio-surface-hover);
+  --color-surface-subtle: var(--folio-surface-subtle);
+  --color-border: var(--folio-border);
+  --color-border-strong: var(--folio-border-strong);
+  --color-fg: var(--folio-fg);
+  --color-fg-muted: var(--folio-fg-muted);
+  --color-fg-subtle: var(--folio-fg-subtle);
+  --color-accent: var(--folio-accent);
+  --color-accent-fg: var(--folio-accent-fg);
+  --color-positive: var(--folio-positive);
+  --color-positive-bg: var(--folio-positive-bg);
+  --color-negative: var(--folio-negative);
+  --color-negative-bg: var(--folio-negative-bg);
+  --color-warning: var(--folio-warning);
+  --color-warning-bg: var(--folio-warning-bg);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Notion-inspired Light Mode */
+:root {
+  --folio-bg: #fbfbfa;
+  --folio-surface: #ffffff;
+  --folio-surface-hover: #f4f4f2;
+  --folio-surface-subtle: #f7f6f3;
+  --folio-border: #e6e5e1;
+  --folio-border-strong: #d3d2cc;
+  --folio-fg: #1f1f1d;
+  --folio-fg-muted: #686762;
+  --folio-fg-subtle: #96958f;
+  --folio-accent: #4f46e5;
+  --folio-accent-fg: #ffffff;
+  --folio-positive: #059669;
+  --folio-positive-bg: rgba(5, 150, 105, 0.1);
+  --folio-negative: #dc2626;
+  --folio-negative-bg: rgba(220, 38, 38, 0.1);
+  --folio-warning: #d97706;
+  --folio-warning-bg: rgba(217, 119, 6, 0.12);
+  color-scheme: light;
+}
+
+/* Linear-inspired Dark Mode */
+.dark {
+  --folio-bg: #0b0c0f;
+  --folio-surface: #12141a;
+  --folio-surface-hover: #191c24;
+  --folio-surface-subtle: #15171e;
+  --folio-border: #222631;
+  --folio-border-strong: #313647;
+  --folio-fg: #f3f4f6;
+  --folio-fg-muted: #8b91a0;
+  --folio-fg-subtle: #5e6473;
+  --folio-accent: #818cf8;
+  --folio-accent-fg: #0b0c0f;
+  --folio-positive: #34d399;
+  --folio-positive-bg: rgba(52, 211, 153, 0.12);
+  --folio-negative: #f87171;
+  --folio-negative-bg: rgba(248, 113, 113, 0.12);
+  --folio-warning: #fbbf24;
+  --folio-warning-bg: rgba(251, 191, 36, 0.12);
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  background-color: var(--folio-bg);
+  color: var(--folio-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--folio-border-strong);
+  border-radius: 9999px;
+}

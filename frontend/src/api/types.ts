@@ -1,0 +1,418 @@
+export interface ProblemDetail {
+  type?: string;
+  title?: string;
+  status: number;
+  detail?: string;
+  instance?: string;
+}
+
+export interface AuthStatusResponse {
+  authMode: 'none' | 'password';
+  authenticated: boolean;
+}
+
+export interface AuthActionResponse {
+  authenticated: boolean;
+}
+
+export interface HealthResponse {
+  status: string;
+  version: string;
+  ppCoreVersion: string;
+  authMode: 'none' | 'password';
+  filesLoaded: number;
+}
+
+export interface PortfolioFileSummary {
+  id: string;
+  name: string;
+  baseCurrency: string;
+  revision: number;
+  lastModified: string;
+  securitiesCount: number;
+  accountsCount: number;
+  portfoliosCount: number;
+  transactionsCount: number;
+  encrypted: boolean;
+}
+
+export interface FilesResponse {
+  files: PortfolioFileSummary[];
+}
+
+export interface PortfolioAccountSummary {
+  uuid: string;
+  name: string;
+  referenceAccountUuid: string | null;
+  retired: boolean;
+  marketValue: number;
+  positionsCount: number;
+}
+
+export interface CashAccountSummary {
+  uuid: string;
+  name: string;
+  currency: string;
+  retired: boolean;
+  balance: number;
+  balanceInReportingCurrency: number;
+}
+
+export interface AccountsResponse {
+  fileId: string;
+  currency: string;
+  asOf: string;
+  portfolios: PortfolioAccountSummary[];
+  accounts: CashAccountSummary[];
+}
+
+export interface OverviewKpis {
+  totalValue: number;
+  securitiesValue: number;
+  cashValue: number;
+  investedCapital: number;
+  absoluteGain: number;
+  unrealizedGain: number;
+  realizedGain: number;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  fees: number;
+  ttwror: number | null;
+  ttwrorAnnualized: number | null;
+  irr: number | null;
+  maxDrawdown: number | null;
+  volatility: number | null;
+  dayChange: number | null;
+  dayChangePct: number | null;
+}
+
+export interface AllocationSlice {
+  id: string;
+  name: string;
+  color: string | null;
+  value: number;
+  weight: number;
+}
+
+export interface OverviewAllocation {
+  taxonomyId: string | null;
+  taxonomyName: string;
+  slices: AllocationSlice[];
+}
+
+export interface OverviewResponse {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: string;
+  to: string;
+  kpis: OverviewKpis;
+  allocation: OverviewAllocation;
+}
+
+export interface HoldingItem {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  securityCurrency: string;
+  shares: number;
+  currentPrice: number | null;
+  currentPriceDate: string | null;
+  marketValue: number;
+  costBasis: number;
+  averagePurchasePrice: number | null;
+  unrealizedGain: number;
+  unrealizedGainPct: number | null;
+  realizedGain?: number;
+  totalGain?: number;
+  totalGainPct?: number | null;
+  ttwror?: number | null;
+  irr?: number | null;
+  closed?: boolean;
+  weight: number;
+  dividendsTotal: number;
+  retired: boolean;
+}
+
+export interface HoldingCashAccount {
+  accountUuid: string;
+  name: string;
+  accountCurrency: string;
+  balance: number;
+  valueInReportingCurrency: number;
+  weight: number;
+}
+
+export interface HoldingsResponse {
+  fileId: string;
+  filter: string;
+  currency: string;
+  asOf: string;
+  totalValue: number;
+  securitiesValue: number;
+  cashValue: number;
+  holdings: HoldingItem[];
+  cashAccounts: HoldingCashAccount[];
+}
+
+export interface PerformanceKpis {
+  startValue: number;
+  endValue: number;
+  netTransfers: number;
+  absoluteGain: number;
+  ttwror: number | null;
+  ttwrorAnnualized: number | null;
+  irr: number | null;
+  volatility: number | null;
+  maxDrawdown: number | null;
+  maxDrawdownFrom: string | null;
+  maxDrawdownTo: string | null;
+}
+
+export interface PerformanceSeriesPoint {
+  date: string;
+  totalValue: number;
+  investedCapital: number;
+  accumulatedReturn: number;
+  delta: number;
+  netTransfer: number;
+}
+
+export interface PerformanceResponse {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: string;
+  to: string;
+  kpis: PerformanceKpis;
+  series: PerformanceSeriesPoint[];
+}
+
+export interface InstrumentSecurity {
+  uuid: string;
+  name: string;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  currency: string;
+  feed: string | null;
+  note: string | null;
+  retired: boolean;
+  latestPrice: number | null;
+  latestPriceDate: string | null;
+}
+
+export interface InstrumentPosition {
+  shares: number;
+  marketValue: number;
+  costBasis: number;
+  averagePurchasePrice: number | null;
+  unrealizedGain: number;
+  unrealizedGainPct: number | null;
+  realizedGain: number;
+  dividendsTotal: number;
+  irr: number | null;
+  ttwror: number | null;
+}
+
+export interface PricePoint {
+  date: string;
+  close: number;
+}
+
+export interface InstrumentTransaction {
+  uuid: string;
+  date: string;
+  dateTime: string;
+  type: string;
+  amount: number;
+  currency: string;
+  shares: number | null;
+  price: number | null;
+  fees: number;
+  taxes: number;
+  portfolioName: string | null;
+  accountName: string | null;
+  note: string | null;
+}
+
+export interface InstrumentDetailResponse {
+  fileId: string;
+  currency: string;
+  security: InstrumentSecurity;
+  position: InstrumentPosition;
+  prices: PricePoint[];
+  transactions: InstrumentTransaction[];
+}
+
+export interface DividendByMonth {
+  year: number;
+  month: number;
+  yearMonth: string;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  net: number;
+}
+
+export interface DividendByYear {
+  year: number;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  net: number;
+}
+
+export interface DividendBySecurity {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  totalAmount: number;
+  paymentsCount: number;
+  lastPaymentDate: string | null;
+}
+
+export interface DividendPayment {
+  uuid: string;
+  date: string;
+  securityUuid: string | null;
+  securityName: string | null;
+  accountUuid: string | null;
+  accountName: string | null;
+  type: string;
+  grossAmount: number;
+  taxes: number;
+  netAmount: number;
+  currency: string;
+  shares: number | null;
+}
+
+export interface DividendsResponse {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: string;
+  to: string;
+  totalDividends: number;
+  totalInterest: number;
+  totalTaxes: number;
+  netEarnings: number;
+  byMonth: DividendByMonth[];
+  byYear: DividendByYear[];
+  bySecurity: DividendBySecurity[];
+  payments: DividendPayment[];
+}
+
+export interface TaxonomyItem {
+  kind: 'SECURITY' | 'ACCOUNT' | string;
+  uuid: string;
+  name: string;
+  value: number;
+  weight: number;
+}
+
+export interface TaxonomyPositionItem {
+  id: string;
+  uuid: string;
+  name: string;
+  ticker: string | null;
+  type: 'security' | 'account' | string;
+  marketValue: number;
+  weight: number;
+}
+
+export interface TaxonomyCategory {
+  id: string;
+  name: string;
+  color: string | null;
+  targetWeight: number | null;
+  actualValue: number;
+  actualWeight: number;
+  children: TaxonomyCategory[];
+  items: TaxonomyItem[];
+  positions?: TaxonomyPositionItem[];
+}
+
+export interface TaxonomyDetail {
+  id: string;
+  name: string;
+  totalValue: number;
+  unassignedValue: number;
+  categories: TaxonomyCategory[];
+}
+
+export interface TaxonomiesResponse {
+  fileId: string;
+  filter: string;
+  currency: string;
+  asOf: string;
+  taxonomies: TaxonomyDetail[];
+}
+
+export interface TaxonomyHistorySeries {
+  id: string;
+  name: string;
+  color: string | null;
+  values: number[];
+}
+
+export interface TaxonomyHistoryResponse {
+  fileId: string;
+  filter: string;
+  taxonomyId: string;
+  taxonomyName: string;
+  currency: string;
+  from: string;
+  to: string;
+  dates: string[];
+  categories: TaxonomyHistorySeries[];
+}
+
+export interface TransactionItem {
+  uuid: string;
+  date: string;
+  dateTime: string;
+  source: 'PORTFOLIO' | 'ACCOUNT' | string;
+  type: string;
+  amount: number;
+  currency: string;
+  amountInReportingCurrency: number;
+  shares: number | null;
+  price: number | null;
+  fees: number;
+  taxes: number;
+  securityUuid: string | null;
+  securityName: string | null;
+  securityIsin: string | null;
+  portfolioUuid: string | null;
+  portfolioName: string | null;
+  accountUuid: string | null;
+  accountName: string | null;
+  note: string | null;
+}
+
+export interface TransactionsResponse {
+  fileId: string;
+  filter: string;
+  currency: string;
+  totalCount: number;
+  limit: number;
+  offset: number;
+  transactions: TransactionItem[];
+}
+
+export interface QuoteRefreshResponse {
+  fileId: string;
+  revision: number;
+  updatedSecurities: number;
+  failedSecurities: number;
+  skippedSecurities: number;
+  saved: boolean;
+  durationMs: number;
+  errors: string[];
+}
+
+export type TimeframeKey = '1M' | '3M' | 'YTD' | '1Y' | '3Y' | '5Y' | 'MAX';

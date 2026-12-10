@@ -1,0 +1,154 @@
+/**
+ * Locale-aware number, currency, percentage, and date formatters.
+ * Invariant (AGENTS.md): ZERO financial math in TypeScript — formatting only.
+ */
+
+export type SupportedLocale = 'en' | 'de';
+
+function resolveIntlLocale(locale: SupportedLocale): string {
+  return locale === 'de' ? 'de-DE' : 'en-US';
+}
+
+export function formatCurrency(
+  value: number | null | undefined,
+  currency: string,
+  locale: SupportedLocale,
+  options?: { compact?: boolean; signed?: boolean },
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  const intlLocale = resolveIntlLocale(locale);
+  try {
+    return new Intl.NumberFormat(intlLocale, {
+      style: 'currency',
+      currency: currency || 'EUR',
+      notation: options?.compact ? 'compact' : 'standard',
+      signDisplay: options?.signed ? 'exceptZero' : 'auto',
+      minimumFractionDigits: options?.compact ? 1 : 2,
+      maximumFractionDigits: options?.compact ? 1 : 2,
+    }).format(value);
+  } catch {
+    return `${value.toFixed(2)} ${currency}`;
+  }
+}
+
+export function formatPercent(
+  value: number | null | undefined,
+  locale: SupportedLocale,
+  options?: { signed?: boolean; isRatio?: boolean; fractionDigits?: number },
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  const intlLocale = resolveIntlLocale(locale);
+  const digits = options?.fractionDigits ?? 2;
+  // Backend percentage values: if isRatio is true (e.g. 0.125 -> 12.50%), use style: 'percent'.
+  // Otherwise format as plain number with '%' suffix to avoid dividing/multiplying in TS.
+  if (options?.isRatio) {
+    return new Intl.NumberFormat(intlLocale, {
+      style: 'percent',
+      signDisplay: options?.signed ? 'exceptZero' : 'auto',
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
+  }
+  const formatted = new Intl.NumberFormat(intlLocale, {
+    signDisplay: options?.signed ? 'exceptZero' : 'auto',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+  return `${formatted}%`;
+}
+
+function resolveCurrencySymbol(currency: string, intlLocale: string): string {
+  try {
+    const parts = new Intl.NumberFormat(intlLocale, {
+      style: 'currency',
+      currency: currency || 'EUR',
+      currencyDisplay: 'narrowSymbol',
+    }).formatToParts(0);
+    return parts.find((p) => p.type === 'currency')?.value ?? currency;
+  } catch {
+    return currency || 'EUR';
+  }
+}
+
+export function formatCompactAxis(
+  value: number | null | undefined,
+  currency: string,
+  locale: SupportedLocale,
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '';
+  }
+  const intlLocale = resolveIntlLocale(locale);
+  const symbol = resolveCurrencySymbol(currency, intlLocale);
+  if (value === 0) {
+    return locale === 'de' ? `0 ${symbol}` : `${symbol}0`;
+  }
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  let numStr: string;
+  if (abs >= 1_000_000) {
+    const scaled = new Intl.NumberFormat(intlLocale, {
+      maximumFractionDigits: 1,
+      minimumFractionDigits: 0,
+    }).format(abs / 1_000_000);
+    numStr = `${scaled}M`;
+  } else if (abs >= 1_000) {
+    const scaled = new Intl.NumberFormat(intlLocale, {
+      maximumFractionDigits: abs >= 10_000 ? 0 : 1,
+      minimumFractionDigits: 0,
+    }).format(abs / 1_000);
+    numStr = `${scaled}k`;
+  } else {
+    numStr = new Intl.NumberFormat(intlLocale, {
+      maximumFractionDigits: abs < 10 ? 1 : 0,
+      minimumFractionDigits: 0,
+    }).format(abs);
+  }
+  return locale === 'de' ? `${sign}${numStr} ${symbol}` : `${sign}${symbol}${numStr}`;
+}
+
+export function formatShares(
+  value: number | null | undefined,
+  locale: SupportedLocale,
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  return new Intl.NumberFormat(resolveIntlLocale(locale), {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 4,
+  }).format(value);
+}
+
+export function formatDate(
+  isoDate: string | null | undefined,
+  locale: SupportedLocale,
+  style: 'short' | 'medium' | 'monthYear' = 'medium',
+): string {
+  if (!isoDate) return '—';
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  const intlLocale = resolveIntlLocale(locale);
+  if (style === 'monthYear') {
+    return new Intl.DateTimeFormat(intlLocale, {
+      month: 'short',
+      year: 'numeric',
+    }).format(parsed);
+  }
+  if (style === 'short') {
+    return new Intl.DateTimeFormat(intlLocale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+    }).format(parsed);
+  }
+  return new Intl.DateTimeFormat(intlLocale, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed);
+}

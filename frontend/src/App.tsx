@@ -1,0 +1,101 @@
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
+import { AppShell } from '@/components/layout/AppShell';
+import { LoginScreen } from '@/components/layout/LoginScreen';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { PortfolioProvider, usePortfolio } from '@/hooks/usePortfolioContext';
+import { useFilesQuery } from '@/hooks/useQueries';
+import { DevComponentsPage } from '@/pages/DevComponentsPage';
+import { DividendsPage } from '@/pages/DividendsPage';
+import { HoldingsPage } from '@/pages/HoldingsPage';
+import { InstrumentDetailPage } from '@/pages/InstrumentDetailPage';
+import { OverviewPage } from '@/pages/OverviewPage';
+import { TaxonomiesPage } from '@/pages/TaxonomiesPage';
+import { TransactionsPage } from '@/pages/TransactionsPage';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+function FolioRoutes() {
+  const { t } = useTranslation();
+  const { authMode, authenticated, isChecking } = useAuth();
+  const { setFiles } = usePortfolio();
+  const filesQuery = useFilesQuery();
+
+  useEffect(() => {
+    if (filesQuery.data?.files) {
+      setFiles(filesQuery.data.files);
+    }
+  }, [filesQuery.data, setFiles]);
+
+  if (isChecking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-bg p-6">
+        <Skeleton className="h-10 w-48" />
+      </div>
+    );
+  }
+
+  if (authMode === 'password' && !authenticated) {
+    return <LoginScreen />;
+  }
+
+  if (filesQuery.isError) {
+    return (
+      <AppShell>
+        <ErrorBanner
+          message={filesQuery.error instanceof Error ? filesQuery.error.message : undefined}
+          onRetry={() => void filesQuery.refetch()}
+        />
+      </AppShell>
+    );
+  }
+
+  if (!filesQuery.isLoading && filesQuery.data && filesQuery.data.files.length === 0) {
+    return (
+      <AppShell>
+        <EmptyState title={t('common.noFiles')} description={t('common.noFilesDesc')} />
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <Routes>
+        <Route path="/" element={<OverviewPage />} />
+        <Route path="/holdings" element={<HoldingsPage />} />
+        <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
+        <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />
+        <Route path="/dividends" element={<DividendsPage />} />
+        <Route path="/taxonomies" element={<TaxonomiesPage />} />
+        <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/dev/components" element={<DevComponentsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AppShell>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <PortfolioProvider>
+          <BrowserRouter>
+            <FolioRoutes />
+          </BrowserRouter>
+        </PortfolioProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}

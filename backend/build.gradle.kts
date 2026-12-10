@@ -1,0 +1,225 @@
+import java.io.File
+import java.io.FileOutputStream
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+plugins {
+    java
+    application
+}
+
+group = "dev.folio"
+version = "0.1.0"
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+    mavenCentral()
+}
+
+val ppVersion: String by project
+val ppSha256: String by project
+val ppLibsDir = layout.projectDirectory.dir("pp-libs")
+
+val requiredPpJarPrefixes = listOf(
+    "name.abuchen.portfolio_",
+    "name.abuchen.portfolio.pdfbox3_",
+    "name.abuchen.portfolio.pdfbox1_",
+    "bcpg_",
+    "bcprov_",
+    "bcutil_",
+    "com.google.gson_",
+    "com.google.guava_",
+    "com.google.guava.failureaccess_",
+    "com.google.protobuf_",
+    "com.googlecode.json-simple_",
+    "jakarta.annotation-api_",
+    "jakarta.inject.jakarta.inject-api_",
+    "json-path_",
+    "net.minidev.accessors-smart_",
+    "net.minidev.json-smart_",
+    "org.apache.commons.commons-codec_",
+    "org.apache.commons.commons-csv_",
+    "org.apache.commons.commons-io_",
+    "org.apache.commons.commons-logging_",
+    "org.apache.commons.math3_",
+    "org.apache.httpcomponents.client5.httpclient5_",
+    "org.apache.httpcomponents.core5.httpcore5_",
+    "org.apache.httpcomponents.core5.httpcore5-h2_",
+    "org.apache.pdfbox_",
+    "org.apache.pdfbox.fontbox_",
+    "org.apache.pdfbox.io_",
+    "org.apache.pdfbox.jempbox_",
+    "org.apache.servicemix.bundles.xpp3_",
+    "org.apache.servicemix.bundles.xstream_",
+    "org.eclipse.core.contenttype_",
+    "org.eclipse.core.jobs_",
+    "org.eclipse.core.net_",
+    "org.eclipse.core.runtime_",
+    "org.eclipse.e4.core.di.annotations_",
+    "org.eclipse.e4.core.di.extensions_",
+    "org.eclipse.equinox.app_",
+    "org.eclipse.equinox.common_",
+    "org.eclipse.equinox.preferences_",
+    "org.eclipse.equinox.registry_",
+    "org.eclipse.equinox.security_",
+    "org.eclipse.osgi_",
+    "org.eclipse.osgi.util_",
+    "org.jsoup_",
+    "org.osgi.service.component_",
+    "org.osgi.service.component.annotations_",
+    "org.osgi.service.prefs_",
+    "wrapped.com.auth0.java-jwt_"
+)
+
+fun sha256Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(8192)
+        var read = input.read(buffer)
+        while (read != -1) {
+            digest.update(buffer, 0, read)
+            read = input.read(buffer)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+fun stripJarSignatures(inputJar: File, outputJar: File) {
+    ZipFile(inputJar).use { zip ->
+        ZipOutputStream(FileOutputStream(outputJar)).use { out ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                val name = entry.name
+                val isSignature = name.startsWith("META-INF/") && (
+                    name.endsWith(".SF", ignoreCase = true) ||
+                    name.endsWith(".RSA", ignoreCase = true) ||
+                    name.endsWith(".DSA", ignoreCase = true) ||
+                    name.endsWith(".EC", ignoreCase = true)
+                )
+                if (isSignature) continue
+
+                val newEntry = ZipEntry(name)
+                newEntry.time = entry.time
+                out.putNextEntry(newEntry)
+                if (!entry.isDirectory) {
+                    zip.getInputStream(entry).use { it.copyTo(out) }
+                }
+                out.closeEntry()
+            }
+        }
+    }
+}
+
+val downloadPpLibs by tasks.registering {
+    group = "build setup"
+    description = "Downloads, verifies (SHA-256), extracts, and strips signatures from pinned Portfolio Performance core JARs."
+
+    val markerFile = ppLibsDir.file(".version").asFile
+    val expectedMarker = "$ppVersion:$ppSha256"
+
+    outputs.dir(ppLibsDir)
+    outputs.upToDateWhen {
+        markerFile.exists() && markerFile.readText().trim() == expectedMarker &&
+            (ppLibsDir.asFile.listFiles { f -> f.extension == "jar" }?.isNotEmpty() == true)
+    }
+
+    doLast {
+        val cacheDir = layout.buildDirectory.dir("pp-cache").get().asFile
+        cacheDir.mkdirs()
+        val archiveFile = File(cacheDir, "PortfolioPerformance-$ppVersion-linux.gtk.x86_64.tar.gz")
+
+        if (!archiveFile.exists() || sha256Hex(archiveFile) != ppSha256) {
+            val url = "https://github.com/portfolio-performance/portfolio/releases/download/$ppVersion/PortfolioPerformance-$ppVersion-linux.gtk.x86_64.tar.gz"
+            logger.lifecycle("Downloading Portfolio Performance $ppVersion from $url ...")
+            URI(url).toURL().openStream().use { input ->
+                FileOutputStream(archiveFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            val actualHash = sha256Hex(archiveFile)
+            if (actualHash != ppSha256) {
+                archiveFile.delete()
+                throw GradleException(
+                    "SHA-256 mismatch for Portfolio Performance $ppVersion archive! " +
+                        "Expected $ppSha256, got $actualHash"
+                )
+            }
+        }
+
+        val targetDir = ppLibsDir.asFile
+        if (targetDir.exists()) {
+            targetDir.listFiles()?.forEach { it.deleteRecursively() }
+        }
+        targetDir.mkdirs()
+
+        val stagingDir = File(cacheDir, "extracted-$ppVersion")
+        stagingDir.deleteRecursively()
+        stagingDir.mkdirs()
+
+        copy {
+            from(tarTree(resources.gzip(archiveFile)))
+            include("portfolio/plugins/*.jar")
+            eachFile {
+                path = name
+            }
+            includeEmptyDirs = false
+            into(stagingDir)
+        }
+
+        var count = 0
+        stagingDir.listFiles { f -> f.extension == "jar" }?.forEach { jar ->
+            val matches = requiredPpJarPrefixes.any { prefix -> jar.name.startsWith(prefix) }
+            if (matches) {
+                stripJarSignatures(jar, File(targetDir, jar.name))
+                count++
+            }
+        }
+
+        stagingDir.deleteRecursively()
+        if (count == 0) {
+            throw GradleException("No Portfolio Performance core JARs were extracted from $archiveFile")
+        }
+        markerFile.writeText(expectedMarker)
+        logger.lifecycle("Prepared $count signature-stripped Portfolio Performance $ppVersion JARs in ${targetDir.absolutePath}")
+    }
+}
+
+dependencies {
+    implementation(fileTree(ppLibsDir) { include("*.jar") })
+
+    implementation("io.javalin:javalin:6.4.0")
+    implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.2")
+    implementation("org.slf4j:slf4j-simple:2.0.16")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+application {
+    mainClass.set("dev.folio.FolioApplication")
+}
+
+tasks.compileJava {
+    dependsOn(downloadPpLibs)
+    options.encoding = "UTF-8"
+}
+
+tasks.test {
+    useJUnitPlatform()
+    dependsOn(downloadPpLibs)
+    systemProperty("folio.fixtures.dir", rootProject.projectDir.resolve("../fixtures").canonicalPath)
+}
+
+tasks.named<CreateStartScripts>("startScripts") {
+    applicationName = "folio-backend"
+}

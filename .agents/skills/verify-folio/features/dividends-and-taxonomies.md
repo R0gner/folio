@@ -1,0 +1,35 @@
+# Dividends and Taxonomies
+
+Dividends displays total dividends, taxes paid, net earnings, a monthly/annual ECharts bar chart, and a per-security breakdown table. Taxonomies displays a selector over all Portfolio Performance taxonomies with a Donut/Treemap chart toggle and actual-vs-target category breakdown.
+
+## Sub-features
+
+- `dividends-summary-and-chart` shows KPI cards (`Total Dividends`, `Taxes Paid`, `Net Earnings`), sticky timeframe bar (`from`/`to`), inline legend (`Dividends`/`Interest`), and switches between `Monthly` and `Annual` bar chart views.
+- `dividends-security-breakdown` lists payment counts and gross/net totals by security with full-row click targets (`>= 44px`).
+- `taxonomies-selector-and-charts` shares the selected smart-default taxonomy with Overview, switches between all defined taxonomies (5 in `sample.xml`), toggles between `Donut`, `Over Time` (Stacked Area Chart via `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`), and `Treemap` visualizations, and supports multi-level Donut drill-down (category -> sub-categories -> individual assigned `positions` with breadcrumb & Back navigation).
+- `taxonomies-category-table` shows each category's value, actual weight, and target weight.
+
+## How to get to it (user POV)
+
+- Choose `Dividends` (`/dividends`) or `Allocation` (`/taxonomies`) in the desktop sidebar or mobile bottom nav.
+- API: `GET /api/v1/files/{id}/dividends` and `GET /api/v1/files/{id}/taxonomies`.
+
+## Driving it with control-folio
+
+Preconditions:
+
+- Folio is launched via `control-folio launch` and `control-folio doctor` reports `ok: true`.
+- Headless Chrome is running via `control-folio browser start`.
+
+- **Open Dividends (Desktop).** Run `$CTRL browser open /dividends --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Dividends & Earnings"`, `canvasCount` is `1`, `brokenCanvasCount` is `0`, `errors` is `[]`.
+- **Switch Dividends to Annual.** Run `$CTRL browser click --role button --name "Annual"` and `$CTRL browser audit`. Chart re-renders with `brokenCanvasCount: 0` and `errors: []`.
+- **Open Taxonomies (Desktop).** Run `$CTRL browser open /taxonomies --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Taxonomies & Allocation"`, `canvasCount` is `1`, `brokenCanvasCount` is `0`, `errors` is `[]`.
+- **Switch Taxonomies to Treemap.** Run `$CTRL browser click --role button --name "Treemap"` and `$CTRL browser audit`. Treemap canvas renders with `brokenCanvasCount: 0` and `errors: []`.
+- **Verify Mobile 375x812.** Open `/dividends` and `/taxonomies` with `--viewport 375x812` and run `$CTRL browser audit` on each. Both report `viewport.width: 375`, `horizontalOverflow: false`, `canvasCount: 1`, `brokenCanvasCount: 0`, and `errors: []`.
+- **Verify API backing.** Run `$CTRL api GET /api/v1/files/sample/dividends` (HTTP `200`, `totalDividends: 882.59`, `totalTaxes: 220.61`, `netEarnings: 661.98`, `49` months, `6` years) and `$CTRL api GET /api/v1/files/sample/taxonomies` (HTTP `200`, `5` taxonomies).
+- **Proof.** Capture `$CTRL browser screenshot --path "$EVIDENCE_DIR/dividends.png"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/taxonomies.png"`.
+
+## Gotchas
+
+- `fixtures/sample.xml` contains dividend payments from 2019–2024; filtering by a date range outside that span legitimately returns zero bars.
+- Taxonomy target weights in `sample.xml` (`Anlagekategorien`) are defined at the root/category level in Portfolio Performance; actual weights sum to 100%.

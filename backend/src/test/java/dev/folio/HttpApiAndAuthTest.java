@@ -1,0 +1,219 @@
+package dev.folio;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.folio.api.FolioServer;
+import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.service.CalculationService;
+import dev.folio.service.FolioConfig;
+import dev.folio.service.PersistenceService;
+import dev.folio.service.PortfolioRegistry;
+import dev.folio.service.QuoteUpdateService;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class HttpApiAndAuthTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @TempDir
+    Path tempDir;
+
+    private Path setupFixtureDir() throws Exception {
+        Path source = Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
+        Files.copy(source, tempDir.resolve("sample.xml"));
+        return tempDir;
+    }
+
+    @Test
+    void allReadEndpointsAndRfc9457ErrorsWorkInNoAuthMode() throws Exception {
+        Path dataDir = setupFixtureDir();
+        FolioConfig config = new FolioConfig(0, dataDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22);
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, false, 7);
+
+        try (PortfolioRegistry registry = new PortfolioRegistry(dataDir, adapter, Map.of());
+             QuoteUpdateService quotes = new QuoteUpdateService(registry, adapter, persistence, false, 22)) {
+            registry.start();
+            CalculationService calc = new CalculationService(registry, adapter);
+
+            try (FolioServer server = new FolioServer(config, registry, calc, quotes)) {
+                int port = server.start(0);
+                String base = "http://127.0.0.1:" + port;
+                HttpClient http = HttpClient.newHttpClient();
+
+                // Health
+                JsonNode health = getJson(http, base + "/api/v1/health", 200);
+                assertEquals("ok", health.get("status").asText());
+                assertEquals(1, health.get("filesLoaded").asInt());
+
+                // Files
+                JsonNode files = getJson(http, base + "/api/v1/files", 200);
+                assertEquals("sample", files.get("files").get(0).get("id").asText());
+
+                // Accounts
+                JsonNode accounts = getJson(http, base + "/api/v1/files/sample/accounts", 200);
+                assertTrue(accounts.get("portfolios").size() > 0);
+                assertTrue(accounts.get("accounts").size() > 0);
+
+                // Overview
+                JsonNode overview = getJson(http, base + "/api/v1/files/sample/overview", 200);
+                assertTrue(overview.get("kpis").get("totalValue").asDouble() > 0);
+
+                // Holdings
+                JsonNode holdings = getJson(http, base + "/api/v1/files/sample/holdings", 200);
+                assertTrue(holdings.get("holdings").size() > 0);
+                String secUuid = holdings.get("holdings").get(0).get("securityUuid").asText();
+
+                // Performance
+                JsonNode perf = getJson(http, base + "/api/v1/files/sample/performance?from=2020-01-01&to=2020-12-31", 200);
+                assertTrue(perf.get("series").size() > 0);
+
+                // Instrument detail
+                JsonNode inst = getJson(http, base + "/api/v1/files/sample/instruments/" + secUuid, 200);
+                assertEquals(secUuid, inst.get("security").get("uuid").asText());
+
+                // Dividends
+                JsonNode divs = getJson(http, base + "/api/v1/files/sample/dividends", 200);
+                assertTrue(divs.get("totalDividends").asDouble() > 0);
+
+                // Taxonomies
+                JsonNode tax = getJson(http, base + "/api/v1/files/sample/taxonomies", 200);
+                assertTrue(tax.get("taxonomies").size() > 0);
+                String taxId = tax.get("taxonomies").get(0).get("id").asText();
+
+                // Taxonomy History
+                JsonNode taxHist = getJson(
+                    http, base + "/api/v1/files/sample/taxonomies/" + taxId + "/history?from=2019-01-01&to=2020-12-31", 200);
+                assertEquals(taxId, taxHist.get("taxonomyId").asText());
+                assertTrue(taxHist.get("dates").size() > 1);
+                assertTrue(taxHist.get("categories").size() > 0);
+                assertEquals(
+                    taxHist.get("dates").size(),
+                    taxHist.get("categories").get(0).get("values").size());
+
+                // Unknown taxonomy history -> 404 RFC 9457
+                HttpResponse<String> missingTax = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/taxonomies/unknown-tax/history")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(404, missingTax.statusCode());
+
+                // Transactions
+                JsonNode tx = getJson(http, base + "/api/v1/files/sample/transactions?limit=10&offset=0", 200);
+                assertEquals(10, tx.get("transactions").size());
+
+                // RFC 9457 404 Not Found
+                HttpResponse<String> notFound = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/missing/overview")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(404, notFound.statusCode());
+                assertTrue(notFound.headers().firstValue("Content-Type").orElse("").contains("application/problem+json"));
+                JsonNode problem = JSON.readTree(notFound.body());
+                assertEquals(404, problem.get("status").asInt());
+
+                // RFC 9457 400 Bad Request (invalid date)
+                HttpResponse<String> badReq = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/performance?from=not-a-date")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(400, badReq.statusCode());
+                assertTrue(badReq.headers().firstValue("Content-Type").orElse("").contains("application/problem+json"));
+            }
+        }
+    }
+
+    @Test
+    void passwordAuthAndBearerTokensProtectApiEndpoints() throws Exception {
+        Path dataDir = setupFixtureDir();
+        FolioConfig config = new FolioConfig(
+            0, dataDir, null, "password", "super-secret", Set.of("api-token-123"), Map.of(), false, 7, false, 22);
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, false, 7);
+
+        try (PortfolioRegistry registry = new PortfolioRegistry(dataDir, adapter, Map.of());
+             QuoteUpdateService quotes = new QuoteUpdateService(registry, adapter, persistence, false, 22)) {
+            registry.start();
+            CalculationService calc = new CalculationService(registry, adapter);
+
+            try (FolioServer server = new FolioServer(config, registry, calc, quotes)) {
+                int port = server.start(0);
+                String base = "http://127.0.0.1:" + port;
+                HttpClient http = HttpClient.newBuilder()
+                    .cookieHandler(new CookieManager())
+                    .build();
+
+                // Public health & auth status
+                getJson(http, base + "/api/v1/health", 200);
+                JsonNode statusBefore = getJson(http, base + "/api/v1/auth/status", 200);
+                assertEquals("password", statusBefore.get("authMode").asText());
+                assertFalse(statusBefore.get("authenticated").asBoolean());
+
+                // Unauthenticated /files -> 401
+                HttpResponse<String> unauth = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(401, unauth.statusCode());
+
+                // Valid Bearer token -> 200
+                HttpResponse<String> withToken = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files"))
+                        .header("Authorization", "Bearer api-token-123")
+                        .GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, withToken.statusCode());
+
+                // Wrong password -> 401
+                HttpResponse<String> badLogin = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/login"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"password\":\"wrong\"}"))
+                        .build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(401, badLogin.statusCode());
+
+                // Correct password -> 200 + session cookie
+                HttpResponse<String> goodLogin = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/login"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"password\":\"super-secret\"}"))
+                        .build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, goodLogin.statusCode());
+
+                // Cookie authenticates /files -> 200
+                getJson(http, base + "/api/v1/files", 200);
+
+                // Logout clears session -> /files returns 401 again
+                HttpResponse<String> logout = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/logout"))
+                        .POST(HttpRequest.BodyPublishers.noBody())
+                        .build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, logout.statusCode());
+
+                HttpResponse<String> afterLogout = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(401, afterLogout.statusCode());
+            }
+        }
+    }
+
+    private static JsonNode getJson(HttpClient http, String url, int expectedStatus) throws Exception {
+        HttpResponse<String> res = http.send(
+            HttpRequest.newBuilder(URI.create(url)).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+        assertEquals(expectedStatus, res.statusCode(), "Unexpected status for " + url + ": " + res.body());
+        return JSON.readTree(res.body());
+    }
+}

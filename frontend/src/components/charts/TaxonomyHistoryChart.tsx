@@ -1,0 +1,109 @@
+import { useMemo } from 'react';
+import type { EChartsCoreOption } from 'echarts';
+import type { TaxonomyHistorySeries } from '@/api/types';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
+import { CHART_PALETTE, EChart, getChartThemeTokens, topPinnedTooltipPosition } from './EChart';
+
+interface TaxonomyHistoryChartProps {
+  dates: string[];
+  categories: TaxonomyHistorySeries[];
+  currency: string;
+  ariaLabel: string;
+  className?: string;
+}
+
+export function TaxonomyHistoryChart({
+  dates,
+  categories,
+  currency,
+  ariaLabel,
+  className,
+}: TaxonomyHistoryChartProps) {
+  const { theme, locale } = usePortfolio();
+
+  const option = useMemo<EChartsCoreOption>(() => {
+    const tokens = getChartThemeTokens(theme);
+
+    const series = categories.map((cat, idx) => {
+      const color = cat.color || CHART_PALETTE[idx % CHART_PALETTE.length];
+      return {
+        name: cat.name,
+        type: 'line',
+        stack: 'allocation',
+        data: cat.values,
+        showSymbol: false,
+        smooth: 0.15,
+        lineStyle: { width: 1.5, color },
+        itemStyle: { color },
+        areaStyle: { opacity: 0.65, color },
+      };
+    });
+
+    return {
+      animationDuration: 250,
+      grid: { top: 10, right: 8, bottom: 20, left: 4, containLabel: true },
+      tooltip: {
+        trigger: 'axis',
+        triggerOn: 'mousemove',
+        confine: true,
+        position: topPinnedTooltipPosition,
+        extraCssText:
+          'z-index: 10; pointer-events: none; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.22);',
+        backgroundColor: tokens.tooltipBg,
+        borderColor: tokens.tooltipBorder,
+        borderWidth: 1,
+        textStyle: { color: tokens.textColor, fontSize: 11 },
+        formatter: (params: unknown) => {
+          const items = (Array.isArray(params) ? params : []) as Array<{
+            seriesName?: string;
+            value?: number;
+            color?: string;
+            axisValue?: string;
+          }>;
+          if (items.length === 0) return '';
+          const dateLabel = formatDate(items[0].axisValue, locale);
+          const rows = items
+            .filter((it) => (it.value ?? 0) > 0)
+            .slice(0, 6)
+            .map(
+              (it) =>
+                `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                  <span><span style="display:inline-block;width:7px;height:7px;border-radius:99px;background:${it.color ?? '#6366f1'};margin-right:5px"></span>${it.seriesName ?? ''}</span>
+                  <strong>${formatCurrency(it.value, currency, locale)}</strong>
+                </div>`,
+            )
+            .join('');
+          return `<div style="font-variant-numeric:tabular-nums">
+            <div style="color:${tokens.mutedColor};margin-bottom:3px;font-weight:500">${dateLabel}</div>
+            ${rows}
+          </div>`;
+        },
+      },
+      xAxis: {
+        type: 'category',
+        data: dates,
+        boundaryGap: false,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: {
+          color: tokens.mutedColor,
+          fontSize: 10,
+          formatter: (val: string) => formatDate(val, locale, 'short'),
+        },
+      },
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: tokens.borderColor, type: 'dashed' } },
+        axisLabel: {
+          color: tokens.mutedColor,
+          fontSize: 10,
+          formatter: (val: number) => formatCompactAxis(val, currency, locale),
+        },
+      },
+      series,
+    };
+  }, [dates, categories, currency, theme, locale]);
+
+  return <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub />;
+}

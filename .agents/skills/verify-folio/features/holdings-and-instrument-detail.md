@@ -1,0 +1,35 @@
+# Holdings and Instrument Detail
+
+Holdings displays all currently open security positions with a segmented `List | Donut` toggle (persisted in `sessionStorage`), search, and Mobile + Desktop sort controls (`Market Value`, `Weight`, `Return %`, `Gain`, `Name` + Asc/Desc). Selecting any holding opens its Instrument Detail view at `/securities/:uuid` while keeping the originating navigation tab highlighted and restoring the exact scroll position on Back.
+
+## Sub-features
+
+- `holdings-view-toggle` switches cleanly between `List` (default) and `Donut` (`Positions Allocation` donut + interactive breakdown) without stacking both redundantly.
+- `holdings-sort-and-search` supports live search and Mobile + Desktop sorting by `Market Value`, `Weight`, `Return %`, `Gain`, or `Name` (Asc/Desc), persisted in `sessionStorage`.
+- `holdings-list-desktop-and-mobile` renders a sortable TanStack Table on Desktop and a dense hairline-divided list (`>= 44px` full-row click targets, zero horizontal overflow) on Mobile (`375x812`).
+- `instrument-detail` renders at canonical `/securities/:uuid` (with `/holdings/:uuid` alias), displays a persistent sticky `←` Back button + Security Name in the mobile top bar, keeps the originating bottom-nav/sidebar tab (`fromTab`) highlighted, restores exact `window.scrollY` on Back navigation, and shows period-baseline green/red price history (`origin: baseline`) with inline timeframe pills.
+
+## How to get to it (user POV)
+
+- Choose `Holdings` in the desktop sidebar or mobile bottom nav (route `/holdings`).
+- Click any holding row (Desktop) or holding card (Mobile) to navigate to `/holdings/:uuid`.
+- API: `GET /api/v1/files/{id}/holdings` and `GET /api/v1/files/{id}/instruments/{uuid}`.
+
+## Driving it with control-folio
+
+Preconditions:
+
+- Folio is launched via `control-folio launch` and `control-folio doctor` reports `ok: true`.
+- Headless Chrome is running via `control-folio browser start`.
+
+- **Open Holdings (Desktop).** Run `$CTRL browser open /holdings --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Holdings"`, `errors` is `[]`, `horizontalOverflow` is `false`.
+- **Search holdings.** Filter by name or ticker: `$CTRL browser fill --placeholder "Search" --value "MSCI"`. Table narrows to matching MSCI ETFs.
+- **Open Instrument Detail.** Navigate to the first holding's detail route (e.g. `$CTRL browser open /holdings/99b9419f-8c70-422e-8e8e-05eadb4507ec --viewport 1440x900`) and run `$CTRL browser audit`. `heading` is `"iShares Core Euro Government Bond UCITS ETF (Dist)"` with `errors: []`.
+- **Verify Mobile 375x812 cards.** Run `$CTRL browser open /holdings --viewport 375x812` and `$CTRL browser audit`. `viewport.width` is `375`, `horizontalOverflow` is `false`, `errors` is `[]`.
+- **Verify API backing.** Run `$CTRL api GET /api/v1/files/sample/holdings` (HTTP `200`, `10` open holdings) and `$CTRL api GET /api/v1/files/sample/instruments/99b9419f-8c70-422e-8e8e-05eadb4507ec` (HTTP `200`, `position` and `11` transactions).
+- **Proof.** Capture `$CTRL browser screenshot --path "$EVIDENCE_DIR/holdings-mobile.png"` and `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/holdings.aria.txt"`.
+
+## Gotchas
+
+- The Instrument Detail frontend route is `/holdings/:uuid` (while the REST endpoint is `/api/v1/files/{id}/instruments/{uuid}`). Navigating to `/instruments/:uuid` in the browser redirects to `/`.
+- In `fixtures/sample.xml`, historical security quotes end in late 2018 (`latestPriceDate: 2018-12-19`), so `GET /api/v1/files/sample/instruments/{uuid}` with the default 1-year window returns `prices: []` unless `?from=2015-01-01` is supplied.

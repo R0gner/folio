@@ -1,0 +1,147 @@
+package dev.folio;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.model.CoreModels.OverviewReport;
+import dev.folio.service.CalculationService;
+import dev.folio.service.ManagedPortfolio;
+import dev.folio.service.PersistenceService;
+import dev.folio.service.PortfolioRegistry;
+import dev.folio.service.ServiceExceptions.OptimisticLockConflictException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class PersistenceAndConcurrencyTest {
+
+    @TempDir
+    Path tempDir;
+
+    private Path copySampleTo(Path dir, String name) throws Exception {
+        Path source = Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
+        Path dest = dir.resolve(name);
+        Files.copy(source, dest);
+        return dest;
+    }
+
+    @Test
+    void atomicSaveCreatesBackupBumpsRevisionAndCleansTmp() throws Exception {
+        Path file = copySampleTo(tempDir, "sample.xml");
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, true, 7);
+
+        try (PortfolioRegistry registry = new PortfolioRegistry(tempDir, adapter, Map.of())) {
+            registry.start();
+            assertEquals(1, registry.count());
+
+            long revBefore = registry.require("sample").revision();
+            registry.writeLocked("sample", managed -> {
+                persistence.saveAtomically(managed);
+                return null;
+            });
+
+            ManagedPortfolio managed = registry.require("sample");
+            assertEquals(revBefore + 1, managed.revision());
+            assertFalse(Files.exists(tempDir.resolve(".sample.xml.folio.tmp")), "Temp file must be cleaned up");
+            assertTrue(Files.isDirectory(tempDir.resolve(".backups")), "Daily backup directory must exist");
+            try (var backups = Files.list(tempDir.resolve(".backups"))) {
+                assertTrue(backups.findAny().isPresent(), "Daily backup file must be created");
+            }
+            // Verify saved file reloads cleanly
+            assertNotNull(adapter.load(file, null));
+        }
+    }
+
+    @Test
+    void optimisticGuardRefusesToOverwriteExternallyModifiedFile() throws Exception {
+        Path file = copySampleTo(tempDir, "guard.xml");
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, false, 7);
+
+        // Use scanDirectory without watcher so we deterministically test the optimistic guard
+        PortfolioRegistry registry = new PortfolioRegistry(tempDir, adapter, Map.of());
+        registry.scanDirectory();
+
+        // Simulate external desktop edit (append comment to XML)
+        String original = Files.readString(file);
+        String externallyModified = original + "\n<!-- external desktop edit -->\n";
+        Files.writeString(file, externallyModified);
+
+        assertThrows(OptimisticLockConflictException.class, () ->
+            registry.writeLocked("guard", managed -> {
+                persistence.saveAtomically(managed);
+                return null;
+            }));
+
+        // Verify external edit was NOT clobbered
+        assertTrue(Files.readString(file).contains("external desktop edit"));
+        registry.close();
+    }
+
+    @Test
+    void fileWatcherAutoReloadsExternalChanges() throws Exception {
+        Path file = copySampleTo(tempDir, "watched.xml");
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+
+        try (PortfolioRegistry registry = new PortfolioRegistry(tempDir, adapter, Map.of())) {
+            registry.start();
+            long initialRev = registry.require("watched").revision();
+
+            // Write a valid modified copy externally
+            String content = Files.readString(file) + "\n<!-- watched update -->\n";
+            Files.writeString(file, content);
+
+            // Wait up to 4 seconds for debounced WatchService reload
+            long deadline = System.currentTimeMillis() + 4000;
+            while (System.currentTimeMillis() < deadline
+                    && registry.require("watched").revision() == initialRev) {
+                Thread.sleep(100);
+            }
+            assertTrue(registry.require("watched").revision() > initialRev,
+                "Watcher should have reloaded external change and bumped revision");
+        }
+    }
+
+    @Test
+    void concurrentReadersAndWriterRespectReadWriteLock() throws Exception {
+        copySampleTo(tempDir, "concurrent.xml");
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, false, 7);
+
+        try (PortfolioRegistry registry = new PortfolioRegistry(tempDir, adapter, Map.of())) {
+            registry.start();
+            CalculationService calc = new CalculationService(registry, adapter);
+
+            try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                List<Callable<Boolean>> tasks = new ArrayList<>();
+                for (int i = 0; i < 12; i++) {
+                    tasks.add(() -> {
+                        OverviewReport r = calc.getOverview("concurrent", "all", null, null, null);
+                        return r.kpis().totalValue() > 0;
+                    });
+                }
+                tasks.add(() -> {
+                    registry.writeLocked("concurrent", managed -> {
+                        persistence.saveAtomically(managed);
+                        return null;
+                    });
+                    return true;
+                });
+
+                List<Future<Boolean>> results = pool.invokeAll(tasks);
+                for (Future<Boolean> f : results) {
+                    assertTrue(f.get());
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,103 @@
+package dev.folio.service;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+public record FolioConfig(
+    int port,
+    Path dataDir,
+    Path staticDir,
+    String authMode,
+    String password,
+    Set<String> apiTokens,
+    Map<String, char[]> filePasswords,
+    boolean backupEnabled,
+    int backupRetentionDays,
+    boolean quoteRefreshEnabled,
+    int quoteRefreshHourUtc
+) {
+    public static final String VERSION = "0.1.0";
+    public static final String PP_CORE_VERSION = "0.91.0";
+
+    public static FolioConfig fromEnv() {
+        int port = parseInt(System.getenv("FOLIO_PORT"), 8080);
+        Path dataDir = Path.of(envOrDefault("FOLIO_DATA_DIR", "./data")).toAbsolutePath().normalize();
+        Path staticDir = resolveStaticDir(System.getenv("FOLIO_STATIC_DIR"));
+        String authMode = envOrDefault("AUTH_MODE", "none").toLowerCase();
+        String password = System.getenv("FOLIO_PASSWORD");
+        Set<String> apiTokens = parseCsvSet(System.getenv("FOLIO_API_TOKENS"));
+        Map<String, char[]> filePasswords = parseFilePasswords(System.getenv("FOLIO_FILE_PASSWORDS"));
+        boolean backupEnabled = !"false".equalsIgnoreCase(envOrDefault("FOLIO_BACKUP_ENABLED", "true"));
+        int backupRetentionDays = parseInt(System.getenv("FOLIO_BACKUP_RETENTION_DAYS"), 7);
+        boolean quoteRefreshEnabled = "true".equalsIgnoreCase(envOrDefault("FOLIO_QUOTE_REFRESH_ENABLED", "false"));
+        int quoteRefreshHourUtc = parseInt(System.getenv("FOLIO_QUOTE_REFRESH_HOUR_UTC"), 22);
+
+        return new FolioConfig(
+            port,
+            dataDir,
+            staticDir,
+            authMode,
+            password,
+            apiTokens,
+            filePasswords,
+            backupEnabled,
+            backupRetentionDays,
+            quoteRefreshEnabled,
+            quoteRefreshHourUtc
+        );
+    }
+
+    private static Path resolveStaticDir(String configured) {
+        if (configured != null && !configured.isBlank()) {
+            Path p = Path.of(configured).toAbsolutePath().normalize();
+            return Files.isDirectory(p) ? p : null;
+        }
+        for (String candidate : new String[] { "/app/static", "../frontend/dist", "./frontend/dist" }) {
+            Path p = Path.of(candidate).toAbsolutePath().normalize();
+            if (Files.isDirectory(p) && Files.exists(p.resolve("index.html"))) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    private static String envOrDefault(String key, String fallback) {
+        String val = System.getenv(key);
+        return (val == null || val.isBlank()) ? fallback : val.trim();
+    }
+
+    private static int parseInt(String val, int fallback) {
+        if (val == null || val.isBlank()) return fallback;
+        try {
+            return Integer.parseInt(val.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static Set<String> parseCsvSet(String val) {
+        if (val == null || val.isBlank()) return Collections.emptySet();
+        return Arrays.stream(val.split(","))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static Map<String, char[]> parseFilePasswords(String val) {
+        if (val == null || val.isBlank()) return Collections.emptyMap();
+        Map<String, char[]> map = new HashMap<>();
+        for (String entry : val.split(",")) {
+            int eq = entry.indexOf('=');
+            if (eq > 0 && eq < entry.length() - 1) {
+                map.put(entry.substring(0, eq).trim(), entry.substring(eq + 1).toCharArray());
+            }
+        }
+        return Collections.unmodifiableMap(map);
+    }
+}

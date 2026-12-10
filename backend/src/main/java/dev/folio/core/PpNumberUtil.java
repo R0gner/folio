@@ -1,0 +1,75 @@
+package dev.folio.core;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import name.abuchen.portfolio.money.Money;
+import name.abuchen.portfolio.money.Quote;
+import name.abuchen.portfolio.money.Values;
+
+/**
+ * Converts Portfolio Performance scaled integer values to standard decimal numbers
+ * without losing precision or re-implementing financial formulas.
+ */
+public final class PpNumberUtil {
+
+    private PpNumberUtil() {}
+
+    public static double money(Money money) {
+        if (money == null) {
+            return 0.0;
+        }
+        return amount(money.getAmount());
+    }
+
+    public static double amount(long scaledAmount) {
+        return BigDecimal.valueOf(scaledAmount)
+            .divide(BigDecimal.valueOf(Values.Amount.factor()), 2, RoundingMode.HALF_UP)
+            .doubleValue();
+    }
+
+    public static double shares(long scaledShares) {
+        return BigDecimal.valueOf(scaledShares)
+            .divide(BigDecimal.valueOf(Values.Share.factor()), 8, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .doubleValue();
+    }
+
+    public static double quote(Quote quote) {
+        if (quote == null) {
+            return 0.0;
+        }
+        return quoteValue(quote.getAmount());
+    }
+
+    public static double quoteValue(long scaledQuote) {
+        return BigDecimal.valueOf(scaledQuote)
+            .divide(BigDecimal.valueOf(Values.Quote.factor()), 6, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .doubleValue();
+    }
+
+    /**
+     * Rounds a rate/ratio (fraction, e.g. 0.0723 = 7.23%) to 8 decimal places.
+     * Returns null for NaN or Infinite values (undefined for the interval).
+     */
+    public static Double rate(Double value) {
+        if (value == null || value.isNaN() || value.isInfinite()) {
+            return null;
+        }
+        double rounded = BigDecimal.valueOf(value)
+            .setScale(8, RoundingMode.HALF_UP)
+            .doubleValue();
+        // Avoid -0.0 in JSON output
+        return rounded == 0.0 ? 0.0 : rounded;
+    }
+
+    public static double weight(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            return 0.0;
+        }
+        double rounded = BigDecimal.valueOf(value)
+            .setScale(8, RoundingMode.HALF_UP)
+            .doubleValue();
+        return rounded == 0.0 ? 0.0 : rounded;
+    }
+}

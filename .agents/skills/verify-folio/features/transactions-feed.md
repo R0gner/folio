@@ -1,0 +1,32 @@
+# Transactions Feed
+
+The Transactions view provides a searchable, type-filterable, paginated feed of all portfolio and cash account transactions (buys, sells, dividends, deposits, removals, taxes, fees, interest, transfers) across Desktop and Mobile.
+
+## Sub-features
+
+- `transactions-list` renders paginated transaction entries with type badges, dates, security/account names, shares, and formatted amounts.
+- `transactions-search-and-filter` filters transactions by text search and transaction type (`BUY`, `SELL`, `DIVIDENDS`, `DEPOSIT`, etc.) and respects the global depot/account filter.
+- `transactions-pagination` navigates across pages via `limit` and `offset`.
+
+## How to get to it (user POV)
+
+- Choose `Transactions` in the desktop sidebar or mobile bottom nav (route `/transactions`).
+- API: `GET /api/v1/files/{id}/transactions?limit=50&offset=0&type=...&search=...`.
+
+## Driving it with control-folio
+
+Preconditions:
+
+- Folio is launched via `control-folio launch` and `control-folio doctor` reports `ok: true`.
+- Headless Chrome is running via `control-folio browser start`.
+
+- **Open Transactions (Desktop).** Run `$CTRL browser open /transactions --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Transactions"`, `horizontalOverflow` is `false`, `errors` is `[]`.
+- **Verify Mobile 375x812.** Run `$CTRL browser open /transactions --viewport 375x812` and `$CTRL browser audit`. `viewport.width` is `375`, `horizontalOverflow` is `false`, `errors` is `[]`.
+- **Verify API pagination & count.** Run `$CTRL api GET "/api/v1/files/sample/transactions?limit=5&offset=0"`. Returns HTTP `200` with `totalCount: 102` and `transactions.length === 5`.
+- **Verify API type filtering.** Run `$CTRL api GET "/api/v1/files/sample/transactions?type=DIVIDENDS&limit=10"`. Returns HTTP `200` where every item has `type: "DIVIDENDS"`.
+- **Proof.** Capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/transactions.aria.txt"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/transactions.png"`.
+
+## Gotchas
+
+- The API response uses `totalCount` and `transactions` (not `total` / `items`).
+- Amounts are formatted on the client strictly via `Intl.NumberFormat` according to the active `EN`/`DE` locale; no client-side currency math is performed.

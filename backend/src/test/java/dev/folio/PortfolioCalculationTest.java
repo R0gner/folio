@@ -1,0 +1,263 @@
+package dev.folio;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.model.CoreModels.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.Set;
+import name.abuchen.portfolio.model.Client;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class PortfolioCalculationTest {
+
+    private static PortfolioClientAdapter adapter;
+    private static Client client;
+
+    @BeforeAll
+    static void loadSample() throws Exception {
+        adapter = new PortfolioClientAdapter();
+        Path sample = Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
+        assertTrue(Files.exists(sample), "Fixture sample.xml must exist at " + sample.toAbsolutePath());
+        client = adapter.load(sample, null);
+        assertNotNull(client);
+    }
+
+    @Test
+    void computesOverviewAndAllocation() {
+        OverviewReport overview = adapter.computeOverview("sample", client, "all", null, null, null);
+        assertEquals("EUR", overview.currency());
+        assertEquals("all", overview.filter());
+        assertTrue(overview.kpis().totalValue() > 0, "Total value should be positive");
+        assertTrue(overview.kpis().securitiesValue() > 0, "Securities value should be positive");
+        assertNotNull(overview.kpis().ttwror(), "TTWROR should be computed");
+        assertNotNull(overview.kpis().irr(), "IRR should be computed");
+        assertFalse(overview.allocation().slices().isEmpty(), "Allocation slices should be non-empty");
+    }
+
+    @Test
+    void computesHoldingsAndSupportsDepotAndAccountFiltering() {
+        AccountsSummary accounts = adapter.computeAccounts("sample", client, null, null);
+        assertFalse(accounts.portfolios().isEmpty());
+        assertFalse(accounts.accounts().isEmpty());
+
+        HoldingsReport allHoldings = adapter.computeHoldings("sample", client, "all", null, null, false);
+        assertFalse(allHoldings.holdings().isEmpty());
+        assertTrue(allHoldings.totalValue() > 0);
+        for (HoldingItem h : allHoldings.holdings()) {
+            assertTrue(h.shares() > 0);
+            assertTrue(h.marketValue() > 0);
+        }
+
+        // Filter by first depot (portfolio)
+        String depotUuid = accounts.portfolios().get(0).uuid();
+        HoldingsReport depotHoldings = adapter.computeHoldings("sample", client, depotUuid, null, null, false);
+        assertEquals(depotUuid, depotHoldings.filter());
+        assertFalse(depotHoldings.holdings().isEmpty());
+        assertEquals(0.0, depotHoldings.cashValue(), 0.01);
+        assertTrue(depotHoldings.totalValue() <= allHoldings.totalValue() + 0.01);
+
+        // Filter by first cash account
+        String accountUuid = accounts.accounts().get(0).uuid();
+        HoldingsReport accountHoldings = adapter.computeHoldings("sample", client, accountUuid, null, null, false);
+        assertEquals(accountUuid, accountHoldings.filter());
+        assertTrue(accountHoldings.holdings().isEmpty());
+    }
+
+    @Test
+    void computesPerformanceTimeseriesAndCurrencyConversion() {
+        LocalDate from = LocalDate.of(2019, 1, 1);
+        LocalDate to = LocalDate.of(2020, 12, 31);
+        PerformanceReport perfEur = adapter.computePerformance("sample", client, "all", from, to, "EUR");
+        assertEquals("EUR", perfEur.currency());
+        assertFalse(perfEur.series().isEmpty());
+        assertEquals(from, perfEur.series().get(0).date());
+        assertNotNull(perfEur.kpis().ttwror());
+        assertNotNull(perfEur.kpis().maxDrawdown());
+
+        PerformanceReport perfUsd = adapter.computePerformance("sample", client, "all", from, to, "USD");
+        assertEquals("USD", perfUsd.currency());
+        assertEquals(perfEur.series().size(), perfUsd.series().size());
+    }
+
+    @Test
+    void computesInstrumentDetailDividendsTaxonomiesAndTransactions() {
+        HoldingsReport holdings = adapter.computeHoldings("sample", client, "all", null, null, false);
+        String firstSecUuid = holdings.holdings().get(0).securityUuid();
+
+        InstrumentDetail detail = adapter.computeInstrumentDetail("sample", client, firstSecUuid, "all", null, null, null)
+            .orElseThrow();
+        assertEquals(firstSecUuid, detail.security().uuid());
+        assertTrue(detail.position().shares() > 0);
+        assertFalse(detail.transactions().isEmpty());
+
+        DividendsReport dividends = adapter.computeDividends("sample", client, "all", null, null, null);
+        assertTrue(dividends.totalDividends() > 0, "Sample portfolio should have dividends");
+        assertFalse(dividends.byYear().isEmpty());
+        assertFalse(dividends.byMonth().isEmpty());
+        assertFalse(dividends.bySecurity().isEmpty());
+        assertFalse(dividends.payments().isEmpty());
+
+        TaxonomiesReport taxonomies = adapter.computeTaxonomies("sample", client, "all", null, null);
+        assertFalse(taxonomies.taxonomies().isEmpty());
+        assertFalse(taxonomies.taxonomies().get(0).categories().isEmpty());
+
+        TransactionsPage allTx = adapter.computeTransactions(
+            "sample", client, "all", null, null, null, Set.of(), null, null, 25, 0);
+        assertTrue(allTx.totalCount() > 25);
+        assertEquals(25, allTx.transactions().size());
+
+        TransactionsPage buyOnly = adapter.computeTransactions(
+            "sample", client, "all", null, null, null, Set.of("BUY"), firstSecUuid, null, 100, 0);
+        assertTrue(buyOnly.transactions().stream().allMatch(t ->
+            "BUY".equals(t.type()) && firstSecUuid.equals(t.securityUuid())));
+    }
+
+    @Test
+    void selectsSmartDefaultOverviewTaxonomy() {
+        OverviewReport overview = adapter.computeOverview("sample", client, "all", null, null, null);
+        assertNotNull(overview.allocation().taxonomyId(), "Should select a taxonomy when present");
+        String taxName = overview.allocation().taxonomyName().toLowerCase();
+        assertTrue(taxName.contains("asset") || taxName.contains("wertpapierart") || taxName.contains("anlagekategorien")
+                || !overview.allocation().slices().isEmpty(),
+            "Default taxonomy should prefer Asset/Wertpapierart/Anlagekategorien or highest classified value, got: "
+                + overview.allocation().taxonomyName());
+        // Verify it actually picked a populated taxonomy (not an empty/unassigned one)
+        boolean hasClassifiedSlice = overview.allocation().slices().stream()
+            .anyMatch(s -> !"$unassigned$".equals(s.id()) && s.value() > 0);
+        assertTrue(hasClassifiedSlice, "Selected overview taxonomy must have classified holdings");
+    }
+
+    @Test
+    void computesTaxonomyHistoryAndDividendsDateRange() {
+        TaxonomiesReport taxonomies = adapter.computeTaxonomies("sample", client, "all", null, null);
+        String taxId = taxonomies.taxonomies().get(0).id();
+        LocalDate from = LocalDate.of(2019, 1, 1);
+        LocalDate to = LocalDate.of(2021, 12, 31);
+
+        TaxonomyHistoryReport history = adapter.computeTaxonomyHistory("sample", client, taxId, "all", from, to, "EUR")
+            .orElseThrow();
+        assertEquals(taxId, history.taxonomyId());
+        assertEquals("EUR", history.currency());
+        assertFalse(history.dates().isEmpty());
+        assertTrue(history.dates().size() <= 140, "History dates should be downsampled to <= 140 points");
+        assertEquals(from, history.dates().get(0));
+        assertEquals(to, history.dates().get(history.dates().size() - 1));
+        assertFalse(history.categories().isEmpty());
+        for (TaxonomyHistoryCategory cat : history.categories()) {
+            assertEquals(history.dates().size(), cat.values().size(),
+                "Category values must align 1:1 with dates");
+        }
+        assertTrue(adapter.computeTaxonomyHistory("sample", client, "does-not-exist", "all", from, to, "EUR").isEmpty());
+
+        // Dividends date range filtering
+        DividendsReport fullDivs = adapter.computeDividends("sample", client, "all", null, null, "EUR");
+        LocalDate divFrom = LocalDate.of(2020, 1, 1);
+        LocalDate divTo = LocalDate.of(2020, 12, 31);
+        DividendsReport yearDivs = adapter.computeDividends("sample", client, "all", divFrom, divTo, "EUR");
+        assertEquals(divFrom, yearDivs.from());
+        assertEquals(divTo, yearDivs.to());
+        assertTrue(yearDivs.totalDividends() <= fullDivs.totalDividends() + 0.01);
+        assertTrue(yearDivs.payments().stream()
+            .allMatch(p -> !p.date().isBefore(divFrom) && !p.date().isAfter(divTo)),
+            "All dividend payments must fall within [from, to]");
+    }
+
+    @Test
+    void taxonomyNodesIncludeAssignedPositionsWithMatchingSums() {
+        TaxonomiesReport report = adapter.computeTaxonomies("sample", client, "all", null, "EUR");
+        assertFalse(report.taxonomies().isEmpty());
+
+        int totalPositionsFound = 0;
+        for (TaxonomyTree tree : report.taxonomies()) {
+            for (TaxonomyCategoryNode node : tree.categories()) {
+                totalPositionsFound += verifyCategoryNodePositions(node);
+            }
+        }
+        assertTrue(totalPositionsFound > 0, "Expected assigned positions across taxonomy nodes");
+    }
+
+    private static int verifyCategoryNodePositions(TaxonomyCategoryNode node) {
+        double prevVal = Double.MAX_VALUE;
+        double directSum = 0.0;
+        for (TaxonomyPositionItem pos : node.positions()) {
+            assertNotNull(pos.id());
+            assertEquals(pos.id(), pos.uuid());
+            assertNotNull(pos.name());
+            assertTrue("security".equals(pos.type()) || "account".equals(pos.type()),
+                "Unexpected position type: " + pos.type());
+            assertTrue(pos.marketValue() > 0.0);
+            assertTrue(pos.marketValue() <= prevVal + 0.001, "Positions must be sorted descending by marketValue");
+            prevVal = pos.marketValue();
+            directSum += pos.marketValue();
+        }
+        double childrenSum = 0.0;
+        int count = node.positions().size();
+        for (TaxonomyCategoryNode child : node.children()) {
+            childrenSum += child.actualValue();
+            count += verifyCategoryNodePositions(child);
+        }
+        assertEquals(directSum + childrenSum, node.actualValue(), 0.05,
+            "Category actualValue must equal sum of direct positions + children for " + node.name());
+        return count;
+    }
+
+    @Test
+    void closedPositionReturnsRealizedGainAndReturnPercent() {
+        Client synthetic = new Client();
+        synthetic.setBaseCurrency("EUR");
+        var account = new name.abuchen.portfolio.model.Account("Cash");
+        account.setCurrencyCode("EUR");
+        var portfolio = new name.abuchen.portfolio.model.Portfolio("Depot");
+        portfolio.setReferenceAccount(account);
+        synthetic.addAccount(account);
+        synthetic.addPortfolio(portfolio);
+
+        var sec = new name.abuchen.portfolio.model.Security("Closed ETF", "EUR");
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2023, 1, 10),
+            name.abuchen.portfolio.money.Values.Quote.factorize(100)));
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2023, 6, 10),
+            name.abuchen.portfolio.money.Values.Quote.factorize(125)));
+        synthetic.addSecurity(sec);
+
+        account.addTransaction(new name.abuchen.portfolio.model.AccountTransaction(
+            LocalDate.of(2023, 1, 5).atStartOfDay(), "EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1000), null,
+            name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
+
+        var buy = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        buy.setDate(LocalDate.of(2023, 1, 10).atStartOfDay());
+        buy.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY);
+        buy.setSecurity(sec);
+        buy.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        buy.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1000)));
+        buy.insert();
+
+        var sell = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        sell.setDate(LocalDate.of(2023, 6, 10).atStartOfDay());
+        sell.setType(name.abuchen.portfolio.model.PortfolioTransaction.Type.SELL);
+        sell.setSecurity(sec);
+        sell.setShares(name.abuchen.portfolio.money.Values.Share.factorize(10));
+        sell.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1250)));
+        sell.insert();
+
+        HoldingsReport openOnly = adapter.computeHoldings("syn", synthetic, "all", LocalDate.of(2023, 12, 31), "EUR", false);
+        assertTrue(openOnly.holdings().isEmpty(), "Closed position should be excluded when includeZero=false");
+
+        HoldingsReport withClosed = adapter.computeHoldings("syn", synthetic, "all", LocalDate.of(2023, 12, 31), "EUR", true);
+        assertEquals(1, withClosed.holdings().size());
+        HoldingItem closed = withClosed.holdings().get(0);
+        assertTrue(closed.closed());
+        assertEquals(0.0, closed.shares(), 0.0001);
+        assertEquals(250.0, closed.realizedGain(), 0.01, "Realized gain must be +250 EUR");
+        assertEquals(250.0, closed.totalGain(), 0.01, "Total gain must be +250 EUR");
+        assertNotNull(closed.totalGainPct(), "Total gain % must be non-null");
+        assertTrue(closed.totalGainPct() > 0.20, "Return % should be ~25%, got: " + closed.totalGainPct());
+        assertNotNull(closed.ttwror(), "TTWROR should be computed for closed position");
+    }
+}

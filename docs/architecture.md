@@ -93,14 +93,23 @@ Folio is an independent repository (Apache-2.0) that never modifies Portfolio Pe
   - Overview dashboard (KPIs, performance chart with range pills, allocation donut), Holdings table, Instrument detail view, Dividends view, Taxonomies view, Transactions feed, global depot/account filter, automatic file switcher when > 1 file exists.
 - **Verification:** Live `verify-folio` skill and complete Feature Map covering every v0.1 view and API contract.
 
-### v0.2 — Write API, PDF Import, MCP Server & Broker Sync
-- **Write REST API:** Create/update/delete transactions (`BuySellEntry`, `AccountTransaction`, `AccountTransferEntry`), manage securities, duplicate detection, snapshot backup before structural mutations.
-- **PDF Import Endpoint:** `POST /api/v1/files/{id}/import/pdf` (preview → confirm) powered by PP's 100+ community `PDFImportAssistant` extractors.
-- **MCP Server (`/mcp`):** Streamable HTTP MCP tools (read + write + reconciliation) for AI agents (OpenClaw, Claude, etc.).
-- **External Broker Sync Templates/Guides:** Decoupled sync workflows for Scalable Capital (`scalable-cli`) and Trading 212 (Public API CSV exports) with holdings reconciliation.
-- **Frontend:** Drag-and-drop PDF import wizard and clean transaction editor dialogs.
+### v0.2 — Automated Agent Transaction Sync, Write API, PDF Import & MCP Server
+*Priority #1 in v0.2 is **automated, broker-agnostic transaction maintenance via AI agents** (before building manual Web UI transaction forms).*
+- **Write REST API:** Create/update/delete transactions (`BuySellEntry`, `AccountTransaction`, `AccountTransferEntry`), manage securities, duplicate detection, optimistic `mtime`/hash guard, snapshot backup before structural mutations.
+- **PDF Import API:** `POST /api/v1/files/{id}/import/pdf` (preview → confirm) powered by PP's 100+ community `PDFImportAssistant` extractors.
+- **MCP Server (`/mcp`):** Streamable HTTP MCP tools (read, write, PDF preview/commit, holdings & cash reconciliation) for AI agents (OpenClaw, Claude, etc.).
+- **MCP-Delivered Accounting & Reconciliation Skill:** An agent skill defining user-specific accounting guidelines (e.g. counter-account booking rules, tax/fee conventions, multi-broker mapping) that reconciles Folio holdings and cash balances directly against live broker data (e.g. `scalable-cli`, Trading 212 API) without embedding broker credentials in Folio.
+- **Frontend (secondary in v0.2):** Drag-and-drop PDF import wizard, clean transaction editor dialogs once the automated Write/MCP pipeline is battle-tested, plus dedicated **Trades** (open/closed matched trades via PP `TradeCollector`) and **All Securities / Wertpapiere** (lifetime aggregated performance per security across all trades including closed positions) views.
+- **Navigation Evolution (v0.2/v0.3):** Evaluate migrating from the 5-slot mobile bottom navigation bar to a **collapsible mobile drawer / sidebar** (or overflow sheet) once top-level views exceed 5 slots.
 
-### v0.3 — On-Demand Intraday Quotes & Advanced Analytics
+### v0.3 — On-Demand Intraday Quotes, Taxonomy Filtering & Advanced Analytics
 - **On-Demand Intraday Engine (SSE):** Zero idle polling — intraday/near-time quotes (`Security.latest`) are fetched only while an active frontend client is connected, kept strictly in memory (no constant disk writes), and streamed via Server-Sent Events (SSE).
-- **Live Day View:** Intraday P&L, top daily movers, subtle live price indicators during market hours.
-- **Extras:** Watchlists, savings plan overview, optional Capacitor native mobile wrapper.
+- **Taxonomy & Category Filtering:** Filter all views by any taxonomy category (e.g. `Wertpapierart` -> Equity / ETF / Crypto) using PP's `ClientClassificationFilter`, plus reading PP's native saved `CLIENT_FILTER_DEFINITIONS` and `REPORTING_PERIODS`.
+- **Customizable & Persistent Dashboards:** User-configurable KPI/chart layouts with evaluation of syncing/importing PP's native `client.getDashboards()`.
+- **AI Auto-Classification:** Lightweight decision-model workflow to suggest/apply taxonomy classifications for unassigned securities.
+- **Live Day View & Analytics:** Intraday P&L, top daily movers, benchmark/CPI chart overlays, and closed/open trades analysis (`TradeCollector`).
+
+### v0.4+ — Watchlists, Alerts & Optional Broker Execution Modules
+- **Watchlists & Price Alerts:** Read/manage PP native `client.getWatchlists()` with configurable price/drawdown alert notifications (e.g. webhook / Pushover / Telegram).
+- **Savings Plans Overview:** Visualize and track PP native `client.getPlans()` (Sparpläne).
+- **Optional Broker Trading Modules:** Strictly opt-in, decoupled execution modules (e.g. Scalable Capital order placement via user-configured external API tokens), keeping Folio core 100% broker-agnostic.

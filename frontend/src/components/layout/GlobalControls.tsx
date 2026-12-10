@@ -1,0 +1,274 @@
+import { useMemo } from 'react';
+import { Check, LogOut, Moon, RefreshCw, Sun } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/Select';
+import { useAuth } from '@/hooks/useAuth';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useAccountsQuery, useRefreshQuotesMutation } from '@/hooks/useQueries';
+import { cn } from '@/lib/cn';
+
+const COMMON_CURRENCIES = ['EUR', 'USD', 'CHF', 'GBP', 'JPY', 'CAD', 'AUD'];
+
+interface ControlLayoutProps {
+  layout: 'desktop' | 'mobile';
+}
+
+export function FilterControls({ layout }: ControlLayoutProps) {
+  const { t } = useTranslation();
+  const {
+    files,
+    selectedFileId,
+    selectedFile,
+    setSelectedFileId,
+    filter,
+    setFilter,
+    currency,
+    setCurrency,
+  } = usePortfolio();
+
+  const { data: accountsData } = useAccountsQuery();
+
+  const currencies = useMemo(() => {
+    const set = new Set<string>(COMMON_CURRENCIES);
+    if (selectedFile?.baseCurrency) set.add(selectedFile.baseCurrency);
+    if (accountsData?.accounts) {
+      for (const acc of accountsData.accounts) {
+        if (acc.currency) set.add(acc.currency);
+      }
+    }
+    return Array.from(set);
+  }, [selectedFile, accountsData]);
+
+  const isMobile = layout === 'mobile';
+
+  return (
+    <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
+      {/* File switcher: rendered ONLY when >1 portfolio file exists */}
+      {files.length > 1 && selectedFileId && (
+        <div className={cn(isMobile && 'space-y-1.5')}>
+          {isMobile && (
+            <span className="text-xs font-medium text-fg-muted">{t('controls.portfolioFile')}</span>
+          )}
+          <Select value={selectedFileId} onValueChange={setSelectedFileId}>
+            <SelectTrigger
+              aria-label={t('controls.portfolioFile')}
+              className={cn(isMobile ? 'w-full h-11' : 'max-w-[170px]')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {files.map((f) => (
+                <SelectItem key={f.id} value={f.id}>
+                  {f.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {/* Depot / Account Filter */}
+      <div className={cn(isMobile && 'space-y-1.5')}>
+        {isMobile && (
+          <span className="text-xs font-medium text-fg-muted">{t('controls.depotFilter')}</span>
+        )}
+        <Select value={filter} onValueChange={setFilter}>
+          <SelectTrigger
+            aria-label={t('controls.depotFilter')}
+            className={cn(isMobile ? 'w-full h-11' : 'max-w-[200px]')}
+          >
+            <SelectValue placeholder={t('controls.allDepots')} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
+            {accountsData && accountsData.portfolios.length > 0 && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>{t('nav.holdings')}</SelectLabel>
+                  {accountsData.portfolios
+                    .filter((p) => !p.retired)
+                    .map((p) => (
+                      <SelectItem key={p.uuid} value={p.uuid}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              </>
+            )}
+            {accountsData && accountsData.accounts.length > 0 && (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>{t('overview.cash')}</SelectLabel>
+                  {accountsData.accounts
+                    .filter((a) => !a.retired)
+                    .map((a) => (
+                      <SelectItem key={a.uuid} value={a.uuid}>
+                        {a.name} ({a.currency})
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              </>
+            )}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Reporting Currency */}
+      <div className={cn(isMobile && 'space-y-1.5')}>
+        {isMobile && (
+          <span className="text-xs font-medium text-fg-muted">{t('controls.currency')}</span>
+        )}
+        <Select value={currency} onValueChange={setCurrency}>
+          <SelectTrigger
+            aria-label={t('controls.currency')}
+            className={cn(isMobile ? 'w-full h-11' : 'w-[78px]')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {currencies.map((code) => (
+              <SelectItem key={code} value={code}>
+                {code}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
+}
+
+export function SettingsControls({ layout }: ControlLayoutProps) {
+  const { t } = useTranslation();
+  const { authMode, logout } = useAuth();
+  const { selectedFileId, theme, toggleTheme, locale, setLocale } = usePortfolio();
+  const refreshMutation = useRefreshQuotesMutation();
+
+  const isMobile = layout === 'mobile';
+
+  return (
+    <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
+      {/* Language Toggle (EN / DE) */}
+      <div className={cn(isMobile ? 'flex items-center justify-between' : 'flex items-center')}>
+        {isMobile && (
+          <span className="text-xs font-medium text-fg-muted">{t('controls.language')}</span>
+        )}
+        <div
+          role="group"
+          aria-label={t('controls.language')}
+          className="inline-flex rounded-lg border border-border bg-surface p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setLocale('en')}
+            aria-pressed={locale === 'en'}
+            className={cn(
+              'px-2.5 py-1.5 md:px-2 md:py-1 text-xs font-medium rounded-md transition-colors cursor-pointer',
+              locale === 'en' ? 'bg-accent/15 text-accent' : 'text-fg-muted hover:text-fg',
+            )}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLocale('de')}
+            aria-pressed={locale === 'de'}
+            className={cn(
+              'px-2.5 py-1.5 md:px-2 md:py-1 text-xs font-medium rounded-md transition-colors cursor-pointer',
+              locale === 'de' ? 'bg-accent/15 text-accent' : 'text-fg-muted hover:text-fg',
+            )}
+          >
+            DE
+          </button>
+        </div>
+      </div>
+
+      {/* Theme Toggle */}
+      <div className={cn(isMobile && 'flex items-center justify-between')}>
+        {isMobile && (
+          <span className="text-xs font-medium text-fg-muted">{t('controls.theme')}</span>
+        )}
+        <Button
+          variant="secondary"
+          size={isMobile ? 'default' : 'iconSm'}
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? t('controls.lightMode') : t('controls.darkMode')}
+          title={theme === 'dark' ? t('controls.lightMode') : t('controls.darkMode')}
+          className={cn(isMobile && 'h-11')}
+        >
+          {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          {isMobile && (
+            <span>{theme === 'dark' ? t('controls.lightMode') : t('controls.darkMode')}</span>
+          )}
+        </Button>
+      </div>
+
+      {/* Manual EoD Quote Refresh */}
+      <Button
+        variant="secondary"
+        size={isMobile ? 'lg' : 'sm'}
+        onClick={() => refreshMutation.mutate()}
+        disabled={refreshMutation.isPending || !selectedFileId}
+        aria-label={t('controls.refreshQuotes')}
+        title={t('controls.refreshQuotes')}
+        className={cn(isMobile && 'w-full h-11')}
+      >
+        {refreshMutation.isSuccess && !refreshMutation.isPending ? (
+          <Check className="h-3.5 w-3.5 text-positive" />
+        ) : (
+          <RefreshCw className={cn('h-3.5 w-3.5', refreshMutation.isPending && 'animate-spin')} />
+        )}
+        <span className={cn(!isMobile && 'hidden xl:inline')}>
+          {refreshMutation.isPending
+            ? t('controls.refreshingQuotes')
+            : refreshMutation.isSuccess
+              ? t('controls.quotesRefreshed')
+              : t('controls.refreshQuotes')}
+        </span>
+      </Button>
+
+      {/* Logout (only when password auth is active) */}
+      {authMode === 'password' && (
+        <Button
+          variant="ghost"
+          size={isMobile ? 'lg' : 'iconSm'}
+          onClick={() => void logout()}
+          aria-label={t('controls.logout')}
+          title={t('controls.logout')}
+          className={cn(isMobile && 'w-full h-11')}
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          {isMobile && <span>{t('controls.logout')}</span>}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function GlobalControls({ layout }: ControlLayoutProps) {
+  return (
+    <div
+      className={cn(
+        layout === 'mobile'
+          ? 'flex flex-col gap-4'
+          : 'flex items-center gap-3 flex-wrap justify-end',
+      )}
+    >
+      <FilterControls layout={layout} />
+      {layout === 'desktop' && <div className="h-4 w-px bg-border" aria-hidden="true" />}
+      <SettingsControls layout={layout} />
+    </div>
+  );
+}

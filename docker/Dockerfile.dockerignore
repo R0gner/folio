@@ -1,0 +1,22 @@
+# Build context exclusions for docker/Dockerfile (BuildKit)
+.git
+.github
+.agents
+.env
+.env.*
+!.env.example
+data/
+artifacts/
+fixtures/
+docs/
+README.md
+
+# Backend build outputs & local caches
+backend/.gradle/
+backend/build/
+backend/pp-libs/
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/

@@ -1,0 +1,47 @@
+package dev.folio;
+
+import dev.folio.api.FolioServer;
+import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.service.CalculationService;
+import dev.folio.service.FolioConfig;
+import dev.folio.service.PersistenceService;
+import dev.folio.service.PortfolioRegistry;
+import dev.folio.service.QuoteUpdateService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class FolioApplication {
+
+    private static final Logger log = LoggerFactory.getLogger(FolioApplication.class);
+
+    public static void main(String[] args) throws Exception {
+        long startMs = System.currentTimeMillis();
+        FolioConfig config = FolioConfig.fromEnv();
+
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(
+            adapter, config.backupEnabled(), config.backupRetentionDays());
+        PortfolioRegistry registry = new PortfolioRegistry(
+            config.dataDir(), adapter, config.filePasswords());
+        registry.start();
+
+        CalculationService calculations = new CalculationService(registry, adapter);
+        QuoteUpdateService quoteUpdates = new QuoteUpdateService(
+            registry, adapter, persistence, config.quoteRefreshEnabled(), config.quoteRefreshHourUtc());
+        quoteUpdates.startScheduler();
+
+        FolioServer server = new FolioServer(config, registry, calculations, quoteUpdates);
+        int boundPort = server.start(config.port());
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            log.info("Shutting down Folio...");
+            quoteUpdates.close();
+            server.close();
+            registry.close();
+        }, "folio-shutdown"));
+
+        log.info("Folio v{} started on http://0.0.0.0:{} in {} ms (dataDir={}, files={}, authMode={})",
+            FolioConfig.VERSION, boundPort, System.currentTimeMillis() - startMs,
+            config.dataDir(), registry.count(), config.authMode());
+    }
+}

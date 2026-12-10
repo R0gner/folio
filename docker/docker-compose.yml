@@ -1,0 +1,31 @@
+services:
+  folio:
+    image: folio:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: folio
+    restart: unless-stopped
+    ports:
+      - "${FOLIO_PORT:-8080}:8080"
+    environment:
+      FOLIO_DATA_DIR: /data
+      FOLIO_PORT: 8080
+      FOLIO_STATIC_DIR: /app/static
+      AUTH_MODE: ${AUTH_MODE:-none}
+      FOLIO_PASSWORD: ${FOLIO_PASSWORD:-}
+      FOLIO_API_TOKENS: ${FOLIO_API_TOKENS:-}
+      FOLIO_FILE_PASSWORDS: ${FOLIO_FILE_PASSWORDS:-}
+      FOLIO_QUOTE_REFRESH_ENABLED: ${FOLIO_QUOTE_REFRESH_ENABLED:-false}
+      FOLIO_QUOTE_REFRESH_HOUR_UTC: ${FOLIO_QUOTE_REFRESH_HOUR_UTC:-22}
+      FOLIO_BACKUP_ENABLED: ${FOLIO_BACKUP_ENABLED:-true}
+      FOLIO_BACKUP_RETENTION_DAYS: ${FOLIO_BACKUP_RETENTION_DAYS:-7}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${FOLIO_DATA_DIR:-../fixtures}:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/v1/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
