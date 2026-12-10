@@ -260,4 +260,34 @@ class PortfolioCalculationTest {
         assertTrue(closed.totalGainPct() > 0.20, "Return % should be ~25%, got: " + closed.totalGainPct());
         assertNotNull(closed.ttwror(), "TTWROR should be computed for closed position");
     }
+
+    @Test
+    void sortsTransactionsDeterministicallyBeforePagination() {
+        TransactionsPage byAmountDesc = adapter.computeTransactions(
+            "sample", client, "all", null, null, "EUR", Set.of(), null, null, "amount", "desc", 50, 0);
+        assertEquals(50, byAmountDesc.transactions().size());
+        for (int i = 1; i < byAmountDesc.transactions().size(); i++) {
+            double prev = byAmountDesc.transactions().get(i - 1).amountInReportingCurrency();
+            double curr = byAmountDesc.transactions().get(i).amountInReportingCurrency();
+            assertTrue(prev >= curr - 0.001, "Expected amount desc: " + prev + " >= " + curr);
+        }
+
+        TransactionsPage bySecurityAsc = adapter.computeTransactions(
+            "sample", client, "all", null, null, "EUR", Set.of(), null, null, "security", "asc", 100, 0);
+        assertFalse(bySecurityAsc.transactions().isEmpty());
+        boolean sawNull = false;
+        String prevName = null;
+        for (TransactionItem tx : bySecurityAsc.transactions()) {
+            if (tx.securityName() == null) {
+                sawNull = true;
+            } else {
+                assertFalse(sawNull, "Non-null security names must precede null security names in asc sort");
+                if (prevName != null) {
+                    assertTrue(prevName.compareToIgnoreCase(tx.securityName()) <= 0,
+                        "Expected security asc: " + prevName + " <= " + tx.securityName());
+                }
+                prevName = tx.securityName();
+            }
+        }
+    }
 }

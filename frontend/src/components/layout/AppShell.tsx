@@ -8,6 +8,7 @@ import {
   Coins,
   Filter,
   LayoutDashboard,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   PieChart,
@@ -54,16 +55,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { detailTitle } = usePortfolio();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
 
   const isSecurityDetail =
     location.pathname.startsWith('/securities/') || /^\/holdings\/.+/.test(location.pathname);
 
+  const isDividendDetail = /^\/dividends\/.+/.test(location.pathname);
+  const isDetailSubView = isSecurityDetail || isDividendDetail;
+
   const fromTab = (location.state as { fromTab?: string } | null)?.fromTab;
 
-  const mobileTitle = isSecurityDetail
-    ? detailTitle || t('nav.holdings')
+  const mobileTitle = isDetailSubView
+    ? detailTitle || (isDividendDetail ? t('nav.dividends') : t('nav.holdings'))
     : t(resolveMobileTitleKey(location.pathname));
 
   const handleBack = () => {
@@ -71,8 +76,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (historyState && typeof historyState.idx === 'number' && historyState.idx > 0) {
       navigate(-1);
     } else {
-      navigate('/holdings');
+      navigate(isDividendDetail ? '/dividends' : '/holdings');
     }
+  };
+
+  const handleMobileNavOpenChange = (open: boolean) => {
+    if (open) dismissAllChartTooltips();
+    setMobileNavOpen(open);
   };
 
   const handleFilterOpenChange = (open: boolean) => {
@@ -87,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-bg text-fg">
-      {/* Desktop Collapsible Sidebar (>= 768px) */}
+      {/* Desktop Collapsible Sidebar (>= 768px) — toggle always anchored at the top */}
       <aside
         aria-label="Primary navigation"
         className={cn(
@@ -95,28 +105,33 @@ export function AppShell({ children }: { children: ReactNode }) {
           collapsed ? 'w-16' : 'w-56',
         )}
       >
-        <div className="h-14 flex items-center justify-between px-3.5 border-b border-border">
-          <NavLink to="/" className="flex items-center gap-2.5 min-w-0">
-            <FolioLogo className="h-8 w-8" />
-            {!collapsed && (
-              <div className="truncate">
-                <span className="text-sm font-semibold tracking-tight text-fg">
-                  {t('app.name')}
-                </span>
-              </div>
-            )}
-          </NavLink>
-          {!collapsed && (
-            <Button
-              variant="ghost"
-              size="iconSm"
-              onClick={() => setCollapsed(true)}
-              aria-label={t('controls.collapseSidebar')}
-              title={t('controls.collapseSidebar')}
-            >
-              <PanelLeftClose className="h-4 w-4" />
-            </Button>
+        <div
+          className={cn(
+            'h-14 flex items-center border-b border-border',
+            collapsed ? 'justify-center px-2' : 'justify-between px-3.5',
           )}
+        >
+          {!collapsed && (
+            <NavLink to="/" className="flex items-center gap-2.5 min-w-0">
+              <FolioLogo className="h-8 w-8" />
+              <span className="text-sm font-semibold tracking-tight text-fg truncate">
+                {t('app.name')}
+              </span>
+            </NavLink>
+          )}
+          <Button
+            variant="ghost"
+            size="iconSm"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-label={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
+            title={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </Button>
         </div>
 
         <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
@@ -143,29 +158,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
-
-        {collapsed && (
-          <div className="p-2 border-t border-border flex justify-center">
-            <Button
-              variant="ghost"
-              size="iconSm"
-              onClick={() => setCollapsed(false)}
-              aria-label={t('controls.expandSidebar')}
-              title={t('controls.expandSidebar')}
-            >
-              <PanelLeftOpen className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
       </aside>
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
         <header className="sticky top-0 z-30 h-12 md:h-14 border-b border-border bg-surface/95 backdrop-blur-md px-2.5 md:px-6 flex items-center justify-between gap-2">
-          {/* Mobile Left: Persistent Back Button on Security Detail, Logo on main tabs */}
-          <div className="flex md:hidden items-center gap-1.5 min-w-0 flex-1">
-            {isSecurityDetail ? (
+          {/* Mobile Left: Persistent Back on detail sub-views, Hamburger Menu on top-level views */}
+          <div className="flex md:hidden items-center gap-1 min-w-0 flex-1">
+            {isDetailSubView ? (
               <Button
                 variant="ghost"
                 size="icon"
@@ -176,14 +177,67 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             ) : (
-              <NavLink to="/" aria-label={t('app.name')} className="shrink-0 pl-0.5">
-                <FolioLogo className="h-7 w-7" />
-              </NavLink>
+              <Dialog.Root open={mobileNavOpen} onOpenChange={handleMobileNavOpenChange}>
+                <Dialog.Trigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('controls.openMenu')}
+                    className="h-11 w-11 -ml-1.5 shrink-0 text-fg"
+                  >
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs" />
+                  <Dialog.Content
+                    aria-describedby={undefined}
+                    className="fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl focus:outline-none"
+                  >
+                    <div className="h-12 px-3.5 border-b border-border flex items-center justify-between gap-2">
+                      <Dialog.Title className="flex items-center gap-2.5 min-w-0">
+                        <FolioLogo className="h-7 w-7" />
+                        <span className="text-sm font-semibold tracking-tight text-fg truncate">
+                          {t('app.name')}
+                        </span>
+                      </Dialog.Title>
+                      <Dialog.Close asChild>
+                        <Button variant="ghost" size="icon" aria-label="Close" className="h-11 w-11 -mr-1.5">
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </Dialog.Close>
+                    </div>
+                    <nav aria-label="Mobile navigation" className="flex-1 p-2.5 space-y-1 overflow-y-auto">
+                      {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
+                        <NavLink
+                          key={to}
+                          to={to}
+                          end={end}
+                          onClick={() => setMobileNavOpen(false)}
+                          aria-current={isSecurityDetail && fromTab === to ? 'page' : undefined}
+                          className={({ isActive }) => {
+                            const active = isActive || (isSecurityDetail && fromTab === to);
+                            return cn(
+                              'flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium transition-colors',
+                              active
+                                ? 'bg-accent/12 text-accent'
+                                : 'text-fg-muted hover:text-fg hover:bg-surface-hover',
+                            );
+                          }}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{t(labelKey)}</span>
+                        </NavLink>
+                      ))}
+                    </nav>
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
             )}
             <h1 className="text-sm font-semibold tracking-tight text-fg truncate">
               {mobileTitle}
             </h1>
-            {IS_DEMO_MODE && !isSecurityDetail && (
+            {IS_DEMO_MODE && !isDetailSubView && (
               <Badge variant="accent" className="text-[10px] px-1.5 py-0 shrink-0">
                 Demo
               </Badge>
@@ -268,38 +322,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-20 md:px-6 md:py-6 md:pb-8 min-w-0">
+        {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop (no bottom nav padding!) */}
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-6 md:px-6 md:py-6 md:pb-8 min-w-0">
           {children}
         </main>
       </div>
-
-      {/* Mobile Bottom Navigation (< 768px) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
-      >
-        <div className="grid grid-cols-5 h-14">
-          {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              aria-current={isSecurityDetail && fromTab === to ? 'page' : undefined}
-              className={({ isActive }) => {
-                const active = isActive || (isSecurityDetail && fromTab === to);
-                return cn(
-                  'flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors px-1 min-h-[44px]',
-                  active ? 'text-accent' : 'text-fg-muted',
-                );
-              }}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate max-w-full">{t(labelKey)}</span>
-            </NavLink>
-          ))}
-        </div>
-      </nav>
     </div>
   );
 }

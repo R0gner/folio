@@ -29,6 +29,7 @@
     "back": "Back",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
+    "openMenu": "Open navigation menu",
     "logout": "Sign out"
   },
   "timeframes": {
@@ -124,6 +125,8 @@
     "netAmount": "Net",
     "netTotal": "Net Total",
     "payments": "Payments",
+    "lastPayment": "Last Payment",
+    "viewSecurity": "View Security",
     "empty": "No dividend payments found for the selected period."
   },
   "taxonomies": {
@@ -148,6 +151,8 @@
     "type": "Type",
     "security": "Security",
     "account": "Account / Depot",
+    "portfolio": "Depot",
+    "cashAccount": "Account",
     "shares": "Shares",
     "amount": "Amount",
     "fees": "Fees",
@@ -184,6 +189,7 @@
     "invalidPassword": "Invalid password. Please try again."
   },
   "common": {
+    "total": "Total",
     "loading": "Loading…",
     "error": "Something went wrong",
     "retry": "Retry",

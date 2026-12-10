@@ -77,6 +77,7 @@ function FolioRoutes() {
         <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
         <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />
         <Route path="/dividends" element={<DividendsPage />} />
+        <Route path="/dividends/:uuid" element={<DividendsPage />} />
         <Route path="/taxonomies" element={<TaxonomiesPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/dev/components" element={<DevComponentsPage />} />

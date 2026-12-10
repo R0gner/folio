@@ -173,9 +173,11 @@ export function TaxonomiesPage() {
           <Card bleed className="border-t-0 md:border-t">
             <CardHeader>
               <CardTitle>{activeTaxonomy.name}</CardTitle>
-              <span className="text-xs text-fg-muted tabular-nums">
-                {formatCurrency(activeTaxonomy.totalValue, activeCurrency, locale)}
-              </span>
+              {viewMode !== 'donut' && (
+                <span className="text-xs text-fg-muted tabular-nums">
+                  {formatCurrency(activeTaxonomy.totalValue, activeCurrency, locale)}
+                </span>
+              )}
             </CardHeader>
             <CardContent
               className={viewMode === 'history' ? 'px-1 pb-2.5 md:px-4 md:pb-4' : undefined}

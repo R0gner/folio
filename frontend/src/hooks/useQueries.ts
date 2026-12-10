@@ -172,6 +172,8 @@ export function useInfiniteTransactionsQuery(params: {
   type?: string;
   search?: string;
   securityUuid?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
   pageSize?: number;
 }) {
   const { selectedFileId, filter, currency } = usePortfolio();
@@ -187,6 +189,8 @@ export function useInfiniteTransactionsQuery(params: {
       params.type,
       params.search,
       params.securityUuid,
+      params.sortBy,
+      params.sortDir,
       pageSize,
     ],
     initialPageParam: 0,
@@ -197,6 +201,8 @@ export function useInfiniteTransactionsQuery(params: {
         type: params.type,
         search: params.search,
         securityUuid: params.securityUuid,
+        sortBy: params.sortBy,
+        sortDir: params.sortDir,
         limit: pageSize,
         offset: pageParam,
       }),
@@ -207,6 +213,7 @@ export function useInfiniteTransactionsQuery(params: {
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: LIST_STALE_TIME,
     gcTime: LIST_GC_TIME,
+    placeholderData: keepPreviousData,
   });
 }
 

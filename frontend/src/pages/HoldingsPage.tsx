@@ -9,7 +9,9 @@ import {
   type SortingState,
 } from '@tanstack/react-table';
 import {
+  ArrowDown,
   ArrowDownWideNarrow,
+  ArrowUp,
   ArrowUpDown,
   ArrowUpNarrowWide,
   ChevronRight,
@@ -364,7 +366,7 @@ export function HoldingsPage() {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 sm:ml-auto">
+            <div className="flex md:hidden items-center gap-1.5">
               <Select value={activeSortField} onValueChange={handleSortFieldChange}>
                 <SelectTrigger
                   aria-label={t('holdings.sortBy')}
@@ -416,24 +418,26 @@ export function HoldingsPage() {
           <Card bleed className="border-t-0 md:border-t">
             <CardHeader>
               <CardTitle>{t('holdings.allocationChart')}</CardTitle>
-              {holdingsQuery.data && (
-                <span className="text-xs text-fg-muted tabular-nums">
-                  {formatCurrency(holdingsQuery.data.securitiesValue, activeCurrency, locale)}
-                </span>
-              )}
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-                <div className="lg:col-span-5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <div className="lg:col-span-6">
                   <DonutChart
                     slices={positionDonutSlices}
                     currency={activeCurrency}
                     ariaLabel={t('holdings.allocationChart')}
-                    className="h-[240px] sm:h-[280px]"
+                    className="h-[260px] sm:h-[320px] lg:h-[400px]"
+                    radius={['58%', '88%']}
+                    centerValue={formatCurrency(
+                      holdingsQuery.data?.securitiesValue,
+                      activeCurrency,
+                      locale,
+                    )}
+                    centerLabel={t('common.total')}
                     onSelectSlice={handleSelectDonutSlice}
                   />
                 </div>
-                <div className="lg:col-span-7">
+                <div className="lg:col-span-6">
                   <ul className="divide-y divide-border/60">
                     {positionDonutSlices.map((slice) => {
                       const clickable = slice.id !== '__other__';
@@ -500,26 +504,35 @@ export function HoldingsPage() {
                 <thead>
                   {table.getHeaderGroups().map((hg) => (
                     <tr key={hg.id} className="border-b border-border bg-surface-subtle">
-                      {hg.headers.map((header, idx) => (
-                        <th
-                          key={header.id}
-                          scope="col"
-                          className={`px-4 py-3 text-xs font-medium text-fg-muted whitespace-nowrap ${
-                            idx === 0 ? 'text-left' : 'text-right'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={header.column.getToggleSortingHandler()}
-                            className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
-                              idx === 0 ? '' : 'flex-row-reverse'
-                            }`}
+                      {hg.headers.map((header, idx) => {
+                        const sortDir = header.column.getIsSorted();
+                        return (
+                          <th
+                            key={header.id}
+                            scope="col"
+                            className={`px-4 py-3 text-xs font-medium whitespace-nowrap ${
+                              sortDir ? 'text-fg' : 'text-fg-muted'
+                            } ${idx === 0 ? 'text-left' : 'text-right'}`}
                           >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                            <ArrowUpDown className="h-3 w-3 opacity-60" />
-                          </button>
-                        </th>
-                      ))}
+                            <button
+                              type="button"
+                              onClick={header.column.getToggleSortingHandler()}
+                              className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
+                                idx === 0 ? '' : 'flex-row-reverse'
+                              }`}
+                            >
+                              {flexRender(header.column.columnDef.header, header.getContext())}
+                              {sortDir === 'asc' ? (
+                                <ArrowUp className="h-3.5 w-3.5 text-accent" />
+                              ) : sortDir === 'desc' ? (
+                                <ArrowDown className="h-3.5 w-3.5 text-accent" />
+                              ) : (
+                                <ArrowUpDown className="h-3 w-3 opacity-50" />
+                              )}
+                            </button>
+                          </th>
+                        );
+                      })}
                     </tr>
                   ))}
                 </thead>

@@ -90,12 +90,15 @@ public class CalculationService {
 
     public TransactionsPage getTransactions(String fileId, String filter, LocalDate from, LocalDate to,
                                             String currency, Set<String> types, String securityUuid,
-                                            String search, int limit, int offset) {
+                                            String search, String sortBy, String sortDir,
+                                            int limit, int offset) {
         String extra = Objects.toString(types, "") + "|" + Objects.toString(securityUuid, "")
-            + "|" + Objects.toString(search, "") + "|" + limit + "|" + offset;
+            + "|" + Objects.toString(search, "") + "|" + Objects.toString(sortBy, "date")
+            + "|" + Objects.toString(sortDir, "desc") + "|" + limit + "|" + offset;
         return computeCached(fileId, "transactions", filter, from, to, currency, extra,
             managed -> adapter.computeTransactions(
-                fileId, managed.client(), filter, from, to, currency, types, securityUuid, search, limit, offset));
+                fileId, managed.client(), filter, from, to, currency, types, securityUuid, search,
+                sortBy, sortDir, limit, offset));
     }
 
     @SuppressWarnings("unchecked")

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { cn } from '@/lib/cn';
 import { formatCurrency, formatPercent } from '@/lib/format';
 import { CHART_PALETTE, EChart, getChartThemeTokens } from './EChart';
 
@@ -17,6 +18,9 @@ interface DonutChartProps {
   currency: string;
   ariaLabel: string;
   className?: string;
+  radius?: [string, string];
+  centerValue?: string;
+  centerLabel?: string;
   onSelectSlice?: (slice: DonutSliceInput) => void;
 }
 
@@ -25,6 +29,9 @@ export function DonutChart({
   currency,
   ariaLabel,
   className,
+  radius = ['58%', '86%'],
+  centerValue,
+  centerLabel,
   onSelectSlice,
 }: DonutChartProps) {
   const { theme, locale } = usePortfolio();
@@ -67,7 +74,7 @@ export function DonutChart({
       series: [
         {
           type: 'pie',
-          radius: ['56%', '84%'],
+          radius,
           center: ['50%', '50%'],
           avoidLabelOverlap: true,
           cursor: onSelectSlice ? 'pointer' : 'default',
@@ -80,7 +87,7 @@ export function DonutChart({
         },
       ],
     };
-  }, [slices, currency, theme, locale, onSelectSlice]);
+  }, [slices, currency, theme, locale, radius, onSelectSlice]);
 
   const handleChartClick = useCallback(
     (params: unknown) => {
@@ -94,12 +101,29 @@ export function DonutChart({
   );
 
   return (
-    <EChart
-      option={option}
-      className={className}
-      ariaLabel={ariaLabel}
-      touchScrub={!onSelectSlice}
-      onChartClick={onSelectSlice ? handleChartClick : undefined}
-    />
+    <div className={cn('relative w-full', className)}>
+      <EChart
+        option={option}
+        className="w-full h-full min-h-0"
+        ariaLabel={ariaLabel}
+        touchScrub={!onSelectSlice}
+        onChartClick={onSelectSlice ? handleChartClick : undefined}
+      />
+      {centerValue && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6"
+        >
+          {centerLabel && (
+            <span className="text-[11px] font-medium text-fg-muted truncate max-w-[130px] leading-tight">
+              {centerLabel}
+            </span>
+          )}
+          <span className="mt-0.5 text-sm sm:text-base font-bold tracking-tight tabular-nums text-fg leading-tight">
+            {centerValue}
+          </span>
+        </div>
+      )}
+    </div>
   );
 }

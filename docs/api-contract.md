@@ -558,10 +558,12 @@ Query params:
 - `type`: comma-separated transaction types (e.g. `BUY,SELL,DIVIDENDS,DEPOSIT,REMOVAL,DELIVERY_INBOUND,DELIVERY_OUTBOUND,INTEREST,FEES,TAXES,TRANSFER_IN,TRANSFER_OUT`)
 - `securityUuid`: filter by instrument UUID
 - `search`: case-insensitive substring match against security name, ISIN, account/portfolio name, or note
+- `sortBy`: sort column — `date` (default), `type`, `security`, `account`, `shares`, `amount`, `fees`, `taxes` (unknown value returns `400 bad-request`)
+- `sortDir`: sort direction — `desc` (default) or `asc` (unknown value returns `400 bad-request`)
 - `limit`: integer (default `100`, max `1000`)
 - `offset`: integer (default `0`)
 
-Returns transactions sorted newest-first (`dateTime` descending).
+Returns transactions sorted across the full filtered result set before pagination (with `dateTime` descending + `uuid` as deterministic tie-breakers).
 ```json
 {
   "fileId": "sample",

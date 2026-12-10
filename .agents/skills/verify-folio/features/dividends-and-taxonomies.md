@@ -5,7 +5,7 @@ Dividends displays total dividends, taxes paid, net earnings, a monthly/annual E
 ## Sub-features
 
 - `dividends-summary-and-chart` shows KPI cards (`Total Dividends`, `Taxes Paid`, `Net Earnings`), sticky timeframe bar (`from`/`to`), inline legend (`Dividends`/`Interest`), and switches between `Monthly` and `Annual` bar chart views.
-- `dividends-security-breakdown` lists payment counts and gross/net totals by security with full-row click targets (`>= 44px`).
+- `dividends-security-breakdown` renders a compact single-line sortable table (`Security`, `Payments`, `Last Payment`, `Gross`) with purple active sort arrows on Desktop (`hidden md:block`) and full-row click targets on Mobile; clicking the Security Name opens `/securities/:uuid`, while clicking the row drills into `/dividends/:uuid` (in-place sortable payments sub-table on Desktop, full-screen sub-view with sticky `← <Security Name>` on Mobile).
 - `taxonomies-selector-and-charts` shares the selected smart-default taxonomy with Overview, switches between all defined taxonomies (5 in `sample.xml`), toggles between `Donut`, `Over Time` (Stacked Area Chart via `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`), and `Treemap` visualizations, and supports multi-level Donut drill-down (category -> sub-categories -> individual assigned `positions` with breadcrumb & Back navigation).
 - `taxonomies-category-table` shows each category's value, actual weight, and target weight.
 

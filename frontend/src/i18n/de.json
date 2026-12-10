@@ -29,6 +29,7 @@
     "back": "Zurück",
     "collapseSidebar": "Seitenleiste einklappen",
     "expandSidebar": "Seitenleiste ausklappen",
+    "openMenu": "Navigationsmenü öffnen",
     "logout": "Abmelden"
   },
   "timeframes": {
@@ -124,6 +125,8 @@
     "netAmount": "Netto",
     "netTotal": "Netto gesamt",
     "payments": "Zahlungen",
+    "lastPayment": "Letzte Zahlung",
+    "viewSecurity": "Wertpapier ansehen",
     "empty": "Keine Dividendenzahlungen im gewählten Zeitraum gefunden."
   },
   "taxonomies": {
@@ -148,6 +151,8 @@
     "type": "Typ",
     "security": "Wertpapier",
     "account": "Konto / Depot",
+    "portfolio": "Depot",
+    "cashAccount": "Konto",
     "shares": "Stück",
     "amount": "Betrag",
     "fees": "Gebühren",
@@ -184,6 +189,7 @@
     "invalidPassword": "Ungültiges Passwort. Bitte erneut versuchen."
   },
   "common": {
+    "total": "Gesamt",
     "loading": "Wird geladen…",
     "error": "Etwas ist schiefgelaufen",
     "retry": "Erneut versuchen",

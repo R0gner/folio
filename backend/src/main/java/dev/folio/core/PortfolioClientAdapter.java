@@ -1158,6 +1158,16 @@ public class PortfolioClientAdapter {
                                                 LocalDate from, LocalDate to, String requestedCurrency,
                                                 Set<String> types, String securityUuid, String search,
                                                 int limit, int offset) {
+        return computeTransactions(
+            fileId, rawClient, filter, from, to, requestedCurrency, types, securityUuid, search,
+            "date", "desc", limit, offset);
+    }
+
+    public TransactionsPage computeTransactions(String fileId, Client rawClient, String filter,
+                                                LocalDate from, LocalDate to, String requestedCurrency,
+                                                Set<String> types, String securityUuid, String search,
+                                                String sortBy, String sortDir,
+                                                int limit, int offset) {
         String normalizedFilter = normalizeFilter(filter);
         Client client = applyFilter(rawClient, normalizedFilter);
         String currency = resolveCurrency(rawClient, requestedCurrency);
@@ -1250,7 +1260,7 @@ public class PortfolioClientAdapter {
             ));
         }
 
-        all.sort(Comparator.comparing(TransactionItem::dateTime).reversed());
+        all.sort(buildTransactionComparator(sortBy, sortDir));
 
         int totalCount = all.size();
         int safeOffset = Math.max(0, Math.min(offset, totalCount));
@@ -1259,6 +1269,39 @@ public class PortfolioClientAdapter {
         List<TransactionItem> page = all.subList(safeOffset, endIdx);
 
         return new TransactionsPage(fileId, normalizedFilter, currency, totalCount, safeLimit, safeOffset, List.copyOf(page));
+    }
+
+    private static Comparator<TransactionItem> buildTransactionComparator(String sortBy, String sortDir) {
+        String key = (sortBy == null || sortBy.isBlank()) ? "date" : sortBy.trim().toLowerCase(Locale.ROOT);
+        String dir = (sortDir == null || sortDir.isBlank()) ? "desc" : sortDir.trim().toLowerCase(Locale.ROOT);
+        boolean ascending = switch (dir) {
+            case "asc" -> true;
+            case "desc" -> false;
+            default -> throw new IllegalArgumentException(
+                "Invalid sortDir '" + sortDir + "'. Expected 'asc' or 'desc'.");
+        };
+
+        Comparator<String> ciNullsLast = Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER);
+        Comparator<TransactionItem> primary = switch (key) {
+            case "date" -> Comparator.comparing(TransactionItem::dateTime);
+            case "type" -> Comparator.comparing(TransactionItem::type, ciNullsLast);
+            case "security" -> Comparator.comparing(TransactionItem::securityName, ciNullsLast);
+            case "account" -> Comparator.comparing(
+                tx -> tx.portfolioName() != null ? tx.portfolioName() : tx.accountName(),
+                ciNullsLast);
+            case "shares" -> Comparator.comparingDouble(TransactionItem::shares);
+            case "amount" -> Comparator.comparingDouble(TransactionItem::amountInReportingCurrency);
+            case "fees" -> Comparator.comparingDouble(TransactionItem::fees);
+            case "taxes" -> Comparator.comparingDouble(TransactionItem::taxes);
+            default -> throw new IllegalArgumentException(
+                "Invalid sortBy '" + sortBy
+                    + "'. Expected one of: date, type, security, account, shares, amount, fees, taxes.");
+        };
+
+        Comparator<TransactionItem> ordered = ascending ? primary : primary.reversed();
+        return ordered
+            .thenComparing(TransactionItem::dateTime, Comparator.reverseOrder())
+            .thenComparing(TransactionItem::uuid, Comparator.nullsLast(Comparator.naturalOrder()));
     }
 
     public QuoteRefreshCoreResult refreshQuotes(Client client) {

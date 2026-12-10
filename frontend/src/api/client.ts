@@ -303,6 +303,8 @@ export const api = {
       type?: string;
       securityUuid?: string;
       search?: string;
+      sortBy?: string;
+      sortDir?: 'asc' | 'desc';
       limit?: number;
       offset?: number;
     },
@@ -311,7 +313,7 @@ export const api = {
       const full = await fetchDemoJson<TransactionsResponse>(
         `files/${encodeURIComponent(fileId)}/transactions.json`,
       );
-      let list = full.transactions;
+      let list = full.transactions.slice();
       if (params?.type) {
         const allowed = new Set(params.type.split(',').map((s) => s.trim()));
         list = list.filter((tx) => allowed.has(tx.type));
@@ -335,6 +337,42 @@ export const api = {
             (tx.note?.toLowerCase().includes(q) ?? false),
         );
       }
+      const sortBy = params?.sortBy || 'date';
+      const dir = params?.sortDir === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        let cmp = 0;
+        switch (sortBy) {
+          case 'type':
+            cmp = a.type.localeCompare(b.type);
+            break;
+          case 'security':
+            cmp = (a.securityName ?? '').localeCompare(b.securityName ?? '');
+            break;
+          case 'account':
+            cmp = ([a.portfolioName, a.accountName].filter(Boolean).join(' ')).localeCompare(
+              [b.portfolioName, b.accountName].filter(Boolean).join(' '),
+            );
+            break;
+          case 'shares':
+            cmp = (a.shares ?? 0) - (b.shares ?? 0);
+            break;
+          case 'amount':
+            cmp = a.amountInReportingCurrency - b.amountInReportingCurrency;
+            break;
+          case 'fees':
+            cmp = a.fees - b.fees;
+            break;
+          case 'taxes':
+            cmp = a.taxes - b.taxes;
+            break;
+          case 'date':
+          default:
+            cmp = a.dateTime.localeCompare(b.dateTime);
+            break;
+        }
+        if (cmp !== 0) return cmp * dir;
+        return b.dateTime.localeCompare(a.dateTime);
+      });
       const offset = params?.offset ?? 0;
       const limit = params?.limit ?? 50;
       return {
@@ -354,6 +392,8 @@ export const api = {
         type: params?.type,
         securityUuid: params?.securityUuid,
         search: params?.search,
+        sortBy: params?.sortBy,
+        sortDir: params?.sortDir,
         limit: params?.limit,
         offset: params?.offset,
       })}`,

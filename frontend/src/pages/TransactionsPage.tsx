@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Loader2, Search } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowDownWideNarrow,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpNarrowWide,
+  ChevronRight,
+  Loader2,
+  Search,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import {
@@ -35,22 +45,38 @@ const TX_TYPES = [
   'TRANSFER_OUT',
 ];
 
-const TX_STATE_KEY = 'folio.transactionsState';
+type TxSortField = 'date' | 'type' | 'security' | 'account' | 'shares' | 'amount';
+type SortDir = 'asc' | 'desc';
 
-function loadTxState(): { search: string; selectedType: string } {
+const VALID_SORT_FIELDS = new Set<string>(['date', 'type', 'security', 'account', 'shares', 'amount']);
+const TX_STATE_KEY = 'folio.transactionsState.v2';
+
+interface PersistedTxState {
+  search: string;
+  selectedType: string;
+  sortBy: TxSortField;
+  sortDir: SortDir;
+}
+
+function loadTxState(): PersistedTxState {
   try {
     const raw = sessionStorage.getItem(TX_STATE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as { search?: string; selectedType?: string };
+      const parsed = JSON.parse(raw) as Partial<PersistedTxState>;
       return {
         search: typeof parsed.search === 'string' ? parsed.search : '',
         selectedType: typeof parsed.selectedType === 'string' ? parsed.selectedType : 'ALL',
+        sortBy:
+          typeof parsed.sortBy === 'string' && VALID_SORT_FIELDS.has(parsed.sortBy)
+            ? (parsed.sortBy as TxSortField)
+            : 'date',
+        sortDir: parsed.sortDir === 'asc' ? 'asc' : 'desc',
       };
     }
   } catch {
     // ignore
   }
-  return { search: '', selectedType: 'ALL' };
+  return { search: '', selectedType: 'ALL', sortBy: 'date', sortDir: 'desc' };
 }
 
 export function TransactionsPage() {
@@ -60,19 +86,26 @@ export function TransactionsPage() {
   const initial = useMemo(() => loadTxState(), []);
   const [search, setSearch] = useState(initial.search);
   const [selectedType, setSelectedType] = useState(initial.selectedType);
+  const [sortBy, setSortBy] = useState<TxSortField>(initial.sortBy);
+  const [sortDir, setSortDir] = useState<SortDir>(initial.sortDir);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(TX_STATE_KEY, JSON.stringify({ search, selectedType }));
+      sessionStorage.setItem(
+        TX_STATE_KEY,
+        JSON.stringify({ search, selectedType, sortBy, sortDir }),
+      );
     } catch {
       // ignore
     }
-  }, [search, selectedType]);
+  }, [search, selectedType, sortBy, sortDir]);
 
   const txQuery = useInfiniteTransactionsQuery({
     type: selectedType === 'ALL' ? undefined : selectedType,
     search: search.trim() || undefined,
+    sortBy,
+    sortDir,
     pageSize: 50,
   });
 
@@ -81,6 +114,15 @@ export function TransactionsPage() {
   const openSecurity = (uuid: string) => {
     saveRouteScroll('/transactions');
     navigate(`/securities/${uuid}`, { state: { fromTab: '/transactions' } });
+  };
+
+  const handleHeaderSort = (field: TxSortField) => {
+    if (sortBy === field) {
+      setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setSortBy(field);
+      setSortDir(field === 'security' || field === 'account' || field === 'type' ? 'asc' : 'desc');
+    }
   };
 
   const transactions = useMemo(
@@ -121,6 +163,17 @@ export function TransactionsPage() {
     );
   }
 
+  const isInitialLoading = !txQuery.data && txQuery.isPending;
+
+  const renderSortIcon = (field: TxSortField) => {
+    if (sortBy !== field) return <ArrowUpDown className="h-3 w-3 opacity-50" />;
+    return sortDir === 'asc' ? (
+      <ArrowUp className="h-3.5 w-3.5 text-accent" />
+    ) : (
+      <ArrowDown className="h-3.5 w-3.5 text-accent" />
+    );
+  };
+
   return (
     <div className="space-y-0 md:space-y-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
@@ -135,40 +188,81 @@ export function TransactionsPage() {
           )}
         </div>
 
-        <div className="flex flex-row items-center gap-2">
-          <div className="relative flex-1 sm:w-64">
-            <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('transactions.searchPlaceholder')}
-              aria-label={t('transactions.searchPlaceholder')}
-              className="pl-9 h-10 md:h-9"
-            />
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div className="flex flex-row items-center gap-2">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('transactions.searchPlaceholder')}
+                aria-label={t('transactions.searchPlaceholder')}
+                className="pl-9 h-10 md:h-9"
+              />
+            </div>
+
+            <Select value={selectedType} onValueChange={setSelectedType}>
+              <SelectTrigger
+                aria-label={t('transactions.type')}
+                className="w-32 sm:w-44 h-10 md:h-9 shrink-0"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TX_TYPES.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {type === 'ALL'
+                      ? t('transactions.allTypes')
+                      : t(`transactions.types.${type}`, { defaultValue: type })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <Select value={selectedType} onValueChange={setSelectedType}>
-            <SelectTrigger
-              aria-label={t('transactions.type')}
-              className="w-32 sm:w-44 h-10 md:h-9 shrink-0"
+          {/* Compact Mobile-Only Sort Controls */}
+          <div className="flex md:hidden items-center gap-1.5">
+            <Select
+              value={sortBy}
+              onValueChange={(val) => {
+                const next = val as TxSortField;
+                setSortBy(next);
+                setSortDir(next === 'security' || next === 'account' || next === 'type' ? 'asc' : 'desc');
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TX_TYPES.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {type === 'ALL'
-                    ? t('transactions.allTypes')
-                    : t(`transactions.types.${type}`, { defaultValue: type })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger aria-label={t('holdings.sortBy')} className="flex-1 h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="date">{t('transactions.date')}</SelectItem>
+                <SelectItem value="amount">{t('transactions.amount')}</SelectItem>
+                <SelectItem value="security">{t('transactions.security')}</SelectItem>
+                <SelectItem value="type">{t('transactions.type')}</SelectItem>
+                <SelectItem value="account">{t('transactions.account')}</SelectItem>
+                <SelectItem value="shares">{t('transactions.shares')}</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+              aria-label={t('holdings.sortDirection')}
+              title={t('holdings.sortDirection')}
+              className="h-10 w-10 shrink-0"
+            >
+              {sortDir === 'desc' ? (
+                <ArrowDownWideNarrow className="h-4 w-4" />
+              ) : (
+                <ArrowUpNarrowWide className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
         </div>
       </div>
 
-      {txQuery.isLoading ? (
+      {isInitialLoading ? (
         <div className="space-y-2 p-3.5 md:p-0">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
@@ -181,30 +275,44 @@ export function TransactionsPage() {
         </Card>
       ) : (
         <>
-          {/* Desktop Table */}
+          {/* Desktop Sortable Table */}
           <Card className="hidden md:block overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
-                  <tr className="border-b border-border bg-surface-subtle text-xs text-fg-muted">
-                    <th scope="col" className="px-4 py-3 text-left font-medium">
-                      {t('transactions.date')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-left font-medium">
-                      {t('transactions.type')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-left font-medium">
-                      {t('transactions.security')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-left font-medium">
-                      {t('transactions.account')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right font-medium">
-                      {t('transactions.shares')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right font-medium">
-                      {t('transactions.amount')}
-                    </th>
+                  <tr className="border-b border-border bg-surface-subtle text-xs">
+                    {(
+                      [
+                        { field: 'date', label: t('transactions.date'), align: 'left' },
+                        { field: 'type', label: t('transactions.type'), align: 'left' },
+                        { field: 'security', label: t('transactions.security'), align: 'left' },
+                        { field: 'account', label: t('transactions.account'), align: 'left' },
+                        { field: 'shares', label: t('transactions.shares'), align: 'right' },
+                        { field: 'amount', label: t('transactions.amount'), align: 'right' },
+                      ] as const
+                    ).map(({ field, label, align }) => {
+                      const active = sortBy === field;
+                      return (
+                        <th
+                          key={field}
+                          scope="col"
+                          className={`px-4 py-3 font-medium whitespace-nowrap ${
+                            active ? 'text-fg' : 'text-fg-muted'
+                          } ${align === 'right' ? 'text-right' : 'text-left'}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleHeaderSort(field)}
+                            className={`inline-flex items-center gap-1 hover:text-fg transition-colors cursor-pointer ${
+                              align === 'right' ? 'flex-row-reverse' : ''
+                            }`}
+                          >
+                            <span>{label}</span>
+                            {renderSortIcon(field)}
+                          </button>
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

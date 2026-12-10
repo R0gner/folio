@@ -149,6 +149,8 @@ export function DrilldownDonut({
   );
 
   const ariaTitle = activeCategory ? `${taxonomy.name} / ${activeCategory.name}` : taxonomy.name;
+  const currentTotal = activeCategory ? activeCategory.actualValue : taxonomy.totalValue;
+  const currentLabel = activeCategory ? activeCategory.name : t('common.total');
 
   return (
     <div className="space-y-3">
@@ -200,6 +202,8 @@ export function DrilldownDonut({
         currency={currency}
         ariaLabel={ariaTitle}
         className={chartClassName}
+        centerValue={formatCurrency(currentTotal, currency, locale)}
+        centerLabel={currentLabel}
         onSelectSlice={handleSelectSlice}
       />
 

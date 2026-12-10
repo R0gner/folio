@@ -49,7 +49,7 @@ export function OverviewPage() {
     setSelectedTaxonomyId,
     resolveActiveTaxonomy,
   } = usePortfolio();
-  const [chartMode, setChartMode] = useState<'percent' | 'value'>('percent');
+  const [chartMode, setChartMode] = useState<'percent' | 'value'>('value');
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
 
   const overviewQuery = useOverviewQuery();
@@ -478,6 +478,8 @@ export function OverviewPage() {
                   currency={activeCurrency}
                   ariaLabel={allocationTitle}
                   className="h-[200px]"
+                  centerValue={formatCurrency(kpis?.totalValue, activeCurrency, locale)}
+                  centerLabel={t('common.total')}
                 />
                 <ul className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
                   {overviewAllocation.slices.slice(0, 6).map((slice, idx) => (

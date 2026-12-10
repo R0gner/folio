@@ -4,10 +4,10 @@ Holdings displays all currently open security positions with a segmented `List |
 
 ## Sub-features
 
-- `holdings-view-toggle` switches cleanly between `List` (default) and `Donut` (`Positions Allocation` donut + interactive breakdown) without stacking both redundantly.
-- `holdings-sort-and-search` supports live search and Mobile + Desktop sorting by `Market Value`, `Weight`, `Return %`, `Gain`, or `Name` (Asc/Desc), persisted in `sessionStorage`.
+- `holdings-view-toggle` switches cleanly between `List` (default) and `Donut` (prominent `Positions Allocation` donut with current-level total centered inside the ring, `400px` tall on Desktop, + interactive breakdown) without stacking both redundantly.
+- `holdings-sort-and-search` supports live search, sortable Desktop table headers with purple `text-accent` active sort arrows (mobile sort dropdown hidden on Desktop via `md:hidden`), and Mobile sort selector (`Market Value`, `Weight`, `Return %`, `Gain`, `Name` + Asc/Desc), persisted in `sessionStorage`.
 - `holdings-list-desktop-and-mobile` renders a sortable TanStack Table on Desktop and a dense hairline-divided list (`>= 44px` full-row click targets, zero horizontal overflow) on Mobile (`375x812`).
-- `instrument-detail` renders at canonical `/securities/:uuid` (with `/holdings/:uuid` alias), displays a persistent sticky `←` Back button + Security Name in the mobile top bar, keeps the originating bottom-nav/sidebar tab (`fromTab`) highlighted, restores exact `window.scrollY` on Back navigation, and shows period-baseline green/red price history (`origin: baseline`) with inline timeframe pills and `▲ Buy` (sky-cyan) / `▼ Sell` (amber-orange) trade markers + legend + scrub-snapped trade tooltips.
+- `instrument-detail` renders at canonical `/securities/:uuid` (with `/holdings/:uuid` alias), displays a persistent sticky `←` Back button + Security Name in the mobile top bar, restores exact `window.scrollY` on Back navigation, shows period-baseline green/red price history (`origin: baseline`) with inline timeframe pills, `▲ Buy` / `▼ Sell` trade markers + scrub-snapped trade tooltips + responsive Portrait/Landscape Fullscreen modal, and renders Instrument Transactions as a compact single-line sortable table on Desktop (`hidden md:block`) and a 2-line list on Mobile.
 
 ## How to get to it (user POV)
 

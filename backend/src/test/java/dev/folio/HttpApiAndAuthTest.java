@@ -113,6 +113,20 @@ class HttpApiAndAuthTest {
                 JsonNode tx = getJson(http, base + "/api/v1/files/sample/transactions?limit=10&offset=0", 200);
                 assertEquals(10, tx.get("transactions").size());
 
+                // Transactions sorting (valid + invalid 400 RFC 9457)
+                JsonNode txSorted = getJson(
+                    http, base + "/api/v1/files/sample/transactions?sortBy=amount&sortDir=desc&limit=10&offset=0", 200);
+                assertEquals(10, txSorted.get("transactions").size());
+                assertTrue(
+                    txSorted.get("transactions").get(0).get("amountInReportingCurrency").asDouble()
+                        >= txSorted.get("transactions").get(9).get("amountInReportingCurrency").asDouble());
+
+                HttpResponse<String> badSort = http.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/transactions?sortBy=bogus")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(400, badSort.statusCode());
+                assertTrue(badSort.headers().firstValue("Content-Type").orElse("").contains("application/problem+json"));
+
                 // RFC 9457 404 Not Found
                 HttpResponse<String> notFound = http.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/v1/files/missing/overview")).GET().build(),

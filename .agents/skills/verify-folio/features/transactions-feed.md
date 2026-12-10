@@ -4,9 +4,9 @@ The Transactions view provides a searchable, type-filterable, paginated feed of 
 
 ## Sub-features
 
-- `transactions-list` renders paginated transaction entries with type badges, dates, security/account names, shares, and formatted amounts.
-- `transactions-search-and-filter` filters transactions by text search and transaction type (`BUY`, `SELL`, `DIVIDENDS`, `DEPOSIT`, etc.) and respects the global depot/account filter.
-- `transactions-pagination` navigates across pages via `limit` and `offset`.
+- `transactions-list` renders a smooth infinite-scroll (`useInfiniteQuery` + `600px` background prefetch, zero scroll jump) feed with unified `TransactionBadge` types, dates, security/account names, shares, and formatted amounts.
+- `transactions-search-filter-and-sort` filters by text search, transaction type (`BUY`, `SELL`, `DIVIDENDS`, `DEPOSIT`, etc.), and global depot/account filter, and supports deterministic sorting via `sortBy` (`date`, `type`, `security`, `account`, `shares`, `amount`, `fees`, `taxes`) and `sortDir` (`asc` | `desc`) through sortable Desktop column headers (with purple active arrows), Mobile sort selector (`md:hidden`), and client-side sorting in Demo Mode.
+- `transactions-pagination` auto-loads pages via `limit` and `offset` while displaying the true total count (e.g. `102 transactions`).
 
 ## How to get to it (user POV)
 

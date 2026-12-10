@@ -30,6 +30,11 @@ public class PortfolioRoutes {
 
     public record FilesResponse(List<PortfolioRegistry.FileSummary> files) {}
 
+    private static final Set<String> ALLOWED_TX_SORT_BY = Set.of(
+        "date", "type", "security", "account", "shares", "amount", "fees", "taxes"
+    );
+    private static final Set<String> ALLOWED_SORT_DIR = Set.of("asc", "desc");
+
     private final FolioConfig config;
     private final PortfolioRegistry registry;
     private final CalculationService calculations;
@@ -135,10 +140,12 @@ public class PortfolioRoutes {
             Set<String> types = parseTypes(ctx.queryParam("type"));
             String securityUuid = ctx.queryParam("securityUuid");
             String search = ctx.queryParam("search");
+            String sortBy = parseEnumParam(ctx, "sortBy", "date", ALLOWED_TX_SORT_BY);
+            String sortDir = parseEnumParam(ctx, "sortDir", "desc", ALLOWED_SORT_DIR);
             int limit = parseOptionalInt(ctx, "limit", 100, 1, 1000);
             int offset = parseOptionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
             ctx.json(calculations.getTransactions(
-                id, filter, from, to, currency, types, securityUuid, search, limit, offset));
+                id, filter, from, to, currency, types, securityUuid, search, sortBy, sortDir, limit, offset));
         });
 
         app.post("/api/v1/files/{id}/quotes/refresh", ctx -> {
@@ -180,6 +187,19 @@ public class PortfolioRoutes {
             .filter(s -> !s.isEmpty())
             .map(s -> s.toUpperCase(Locale.ROOT))
             .collect(Collectors.toSet());
+    }
+
+    private static String parseEnumParam(Context ctx, String param, String fallback, Set<String> allowed) {
+        String raw = ctx.queryParam(param);
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        if (!allowed.contains(normalized)) {
+            throw new InvalidQueryException(
+                "Invalid value for '" + param + "': " + raw + " (allowed: " + String.join(", ", allowed) + ")");
+        }
+        return normalized;
     }
 
     private static int parseOptionalInt(Context ctx, String param, int fallback, int min, int max) {
