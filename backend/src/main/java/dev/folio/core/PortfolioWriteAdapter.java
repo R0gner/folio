@@ -27,11 +27,13 @@ import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
+import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.CurrencyConverter;
@@ -549,6 +551,107 @@ public class PortfolioWriteAdapter {
 
         boolean fetched = Boolean.TRUE.equals(req.fetchQuotes()) && fetchQuotesForSingle(sec);
         return new InstrumentCoreMutation(toSecurityInfo(sec), fetched);
+    }
+
+    /**
+     * Validates and optionally applies taxonomy classification assignments for a security.
+     * Replaces all existing assignments of {@code security} in each targeted taxonomy.
+     * Supports single 100% assignment (default weight = 10000) or multi-category weights summing <= 10000.
+     */
+    public List<AssignedTaxonomyResult> assignTaxonomies(Client client, String securityUuid,
+                                                         AssignTaxonomiesRequest req, boolean dryRun) {
+        if (req == null || req.assignments() == null || req.assignments().isEmpty()) {
+            throw new CoreValidationException("Request must include a non-empty 'assignments' list.");
+        }
+        Security sec = client.getSecurities().stream()
+            .filter(s -> securityUuid.equals(s.getUUID()))
+            .findFirst()
+            .orElseThrow(() -> new CoreNotFoundException("No instrument with uuid '" + securityUuid + "' found."));
+
+        record ResolvedAssignment(Taxonomy taxonomy, Classification category, String path, int weight) {}
+        List<ResolvedAssignment> resolved = new ArrayList<>();
+        Map<String, Integer> weightSumByTaxId = new HashMap<>();
+        Set<String> seenTaxCat = new HashSet<>();
+
+        for (int i = 0; i < req.assignments().size(); i++) {
+            TaxonomyAssignmentInput in = req.assignments().get(i);
+            if (in == null || in.taxonomyId() == null || in.taxonomyId().isBlank()) {
+                throw new CoreValidationException("assignments[" + i + "]: 'taxonomyId' is required.");
+            }
+            if (in.categoryId() == null || in.categoryId().isBlank()) {
+                throw new CoreValidationException("assignments[" + i + "]: 'categoryId' is required.");
+            }
+            Taxonomy tax = client.getTaxonomy(in.taxonomyId().trim());
+            if (tax == null) {
+                throw new CoreNotFoundException("No taxonomy with id '" + in.taxonomyId().trim() + "' found.");
+            }
+            String catId = in.categoryId().trim();
+            String[] pathOut = new String[1];
+            Classification cat = findClassification(tax.getRoot(), catId, "", pathOut);
+            if (cat == null) {
+                throw new CoreNotFoundException(
+                    "No category with id '" + catId + "' in taxonomy '" + tax.getName() + "'.");
+            }
+            int weight = in.weight() != null ? in.weight() : Classification.ONE_HUNDRED_PERCENT;
+            if (weight <= 0 || weight > Classification.ONE_HUNDRED_PERCENT) {
+                throw new CoreValidationException(
+                    "assignments[" + i + "]: 'weight' must be between 1 and " + Classification.ONE_HUNDRED_PERCENT + ".");
+            }
+            String pairKey = tax.getId() + "::" + cat.getId();
+            if (!seenTaxCat.add(pairKey)) {
+                throw new CoreValidationException(
+                    "Duplicate assignment for taxonomy '" + tax.getId() + "' and category '" + cat.getId() + "'.");
+            }
+            int newSum = weightSumByTaxId.merge(tax.getId(), weight, Integer::sum);
+            if (newSum > Classification.ONE_HUNDRED_PERCENT) {
+                throw new CoreValidationException(
+                    "Total weight for taxonomy '" + tax.getName() + "' exceeds " + Classification.ONE_HUNDRED_PERCENT
+                        + " (got " + newSum + ").");
+            }
+            resolved.add(new ResolvedAssignment(tax, cat, pathOut[0], weight));
+        }
+
+        if (!dryRun) {
+            // Remove existing assignments for this security in each targeted taxonomy, then add new ones
+            Set<String> clearedTaxIds = new HashSet<>();
+            for (ResolvedAssignment r : resolved) {
+                if (clearedTaxIds.add(r.taxonomy().getId())) {
+                    removeVehicleAssignments(r.taxonomy().getRoot(), sec);
+                }
+            }
+            for (ResolvedAssignment r : resolved) {
+                r.category().addAssignment(new Classification.Assignment(sec, r.weight()));
+            }
+        }
+
+        return resolved.stream()
+            .map(r -> new AssignedTaxonomyResult(
+                r.taxonomy().getId(),
+                r.taxonomy().getName(),
+                r.category().getId(),
+                r.path(),
+                r.weight()))
+            .toList();
+    }
+
+    private static Classification findClassification(Classification node, String targetId, String prefix, String[] pathOut) {
+        for (Classification child : node.getChildren()) {
+            String path = prefix.isEmpty() ? child.getName() : prefix + " / " + child.getName();
+            if (targetId.equals(child.getId())) {
+                pathOut[0] = path;
+                return child;
+            }
+            Classification nested = findClassification(child, targetId, path, pathOut);
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+
+    private static void removeVehicleAssignments(Classification node, Security sec) {
+        node.getAssignments().removeIf(a -> sec.equals(a.getInvestmentVehicle()));
+        for (Classification child : node.getChildren()) {
+            removeVehicleAssignments(child, sec);
+        }
     }
 
     private static boolean fetchQuotesForSingle(Security sec) {

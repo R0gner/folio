@@ -1,7 +1,15 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { RouteErrorBoundary } from '@/components/domain/RouteErrorBoundary';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginScreen } from '@/components/layout/LoginScreen';
@@ -31,10 +39,17 @@ const queryClient = new QueryClient({
 function FolioRoutes() {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const isStandaloneGallery = location.pathname === '/dev/components';
   const { authMode, authenticated, isChecking } = useAuth();
   const { setFiles } = usePortfolio();
   const filesQuery = useFilesQuery();
+
+  useEffect(() => {
+    if (navigationType === 'PUSH') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [location.pathname, navigationType]);
 
   useEffect(() => {
     if (filesQuery.data?.files) {
@@ -79,19 +94,21 @@ function FolioRoutes() {
 
   return (
     <AppShell>
-      <Routes>
-        <Route path="/" element={<OverviewPage />} />
-        <Route path="/holdings" element={<HoldingsPage />} />
-        <Route path="/trades" element={<TradesPage />} />
-        <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
-        <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />
-        <Route path="/dividends" element={<DividendsPage />} />
-        <Route path="/dividends/:uuid" element={<DividendsPage />} />
-        <Route path="/taxonomies" element={<TaxonomiesPage />} />
-        <Route path="/transactions" element={<TransactionsPage />} />
-        <Route path="/activity" element={<ActivityPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <RouteErrorBoundary resetKey={location.pathname}>
+        <Routes>
+          <Route path="/" element={<OverviewPage />} />
+          <Route path="/holdings" element={<HoldingsPage />} />
+          <Route path="/trades" element={<TradesPage />} />
+          <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
+          <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />
+          <Route path="/dividends" element={<DividendsPage />} />
+          <Route path="/dividends/:uuid" element={<DividendsPage />} />
+          <Route path="/taxonomies" element={<TaxonomiesPage />} />
+          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/activity" element={<ActivityPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </RouteErrorBoundary>
     </AppShell>
   );
 }

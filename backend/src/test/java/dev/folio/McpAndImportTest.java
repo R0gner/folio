@@ -115,9 +115,9 @@ class McpAndImportTest {
                 HttpResponse.BodyHandlers.ofString());
             assertEquals(202, notif.statusCode());
 
-            // 3. tools/list -> 19 tools
+            // 3. tools/list -> 21 tools
             JsonNode tools = mcpCall(http, base, 2, "tools/list", "{}");
-            assertEquals(19, tools.path("result").path("tools").size());
+            assertEquals(21, tools.path("result").path("tools").size());
 
             // 4. tools/call read tools
             JsonNode filesRes = callTool(http, base, 3, "folio_list_files", "{}");
@@ -187,14 +187,28 @@ class McpAndImportTest {
             String discoverText = discoverPrompt.path("result").path("messages").get(0).path("content").path("text").asText();
             assertTrue(discoverText.contains("folio_list_instruments"));
             assertTrue(discoverText.contains("folio_save_accounting_rules"));
+            assertTrue(discoverText.contains("GENERIC_HTML_TABLE"), "Discovery prompt must instruct documenting feedUrl patterns");
 
-            // 8. MCP folio_list_instruments & folio_save_accounting_rules
+            // 8. MCP folio_list_instruments, folio_list_taxonomies, folio_assign_taxonomies & folio_save_accounting_rules
             JsonNode mcpInsts = callTool(http, base, 14, "folio_list_instruments", "{\"fileId\":\"sample\"}");
             assertTrue(mcpInsts.get("instruments").size() > 0);
             assertTrue(mcpInsts.get("instruments").get(0).has("feed"));
             assertTrue(mcpInsts.get("instruments").get(0).has("taxonomies"));
 
-            JsonNode savedRules = callTool(http, base, 15, "folio_save_accounting_rules",
+            JsonNode mcpTaxes = callTool(http, base, 15, "folio_list_taxonomies", "{\"fileId\":\"sample\"}");
+            assertTrue(mcpTaxes.get("taxonomies").size() > 0);
+            String taxId = mcpTaxes.get("taxonomies").get(0).get("id").asText();
+            String catId = mcpTaxes.get("taxonomies").get(0).get("categories").get(0).get("id").asText();
+            String firstSecUuid = mcpInsts.get("instruments").get(0).get("uuid").asText();
+
+            JsonNode mcpAssign = callTool(http, base, 16, "folio_assign_taxonomies",
+                """
+                {"fileId":"sample","uuid":"%s","dryRun":false,"assignments":[{"taxonomyId":"%s","categoryId":"%s","weight":10000}]}
+                """.formatted(firstSecUuid, taxId, catId));
+            assertEquals(1, mcpAssign.get("assigned").size());
+            assertNotNull(mcpAssign.get("backupId").asText());
+
+            JsonNode savedRules = callTool(http, base, 17, "folio_save_accounting_rules",
                 "{\"fileId\":\"sample\",\"content\":\"# Custom MCP Rules\\n1. Always BUY/SELL\",\"scope\":\"file\"}");
             assertTrue(savedRules.get("custom").asBoolean());
             assertEquals("file", savedRules.get("source").asText());
@@ -365,6 +379,92 @@ class McpAndImportTest {
                     HttpResponse.BodyHandlers.ofString()).body());
                 assertEquals("ACCOUNTING_RULES_UPDATED", auditRes.get("entries").get(0).get("action").asText());
             }
+        }
+    }
+
+    @Test
+    void v023LocalizedStarterTemplatesAndTaxonomyAssignmentApi() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String base = app.baseUrl();
+
+            // 1. Localized starter templates (?lang=de vs ?lang=en) without writing to disk
+            JsonNode deStarter = JSON.readTree(http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/accounting-rules?lang=de")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).body());
+            assertFalse(deStarter.get("custom").asBoolean());
+            assertTrue(deStarter.get("content").asText().contains("Buchungsregeln (Startvorlage)"));
+            assertFalse(Files.exists(tempDir.resolve("sample.accounting.md")), "GET starter must not write to disk");
+
+            JsonNode enStarter = JSON.readTree(http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/accounting-rules?lang=en")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).body());
+            assertFalse(enStarter.get("custom").asBoolean());
+            assertTrue(enStarter.get("content").asText().contains("Portfolio Accounting Rules (Starter Template)"));
+
+            // 2. PUT /instruments/{uuid}/taxonomies dryRun -> commit -> weight validation -> readOnly 403
+            JsonNode taxes = JSON.readTree(http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/taxonomies")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).body());
+            String taxId = taxes.get("taxonomies").get(0).get("id").asText();
+            String catId = taxes.get("taxonomies").get(0).get("categories").get(0).get("id").asText();
+            JsonNode insts = JSON.readTree(http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/instruments")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).body());
+            String secUuid = insts.get("instruments").get(0).get("uuid").asText();
+
+            String payload = """
+                {"dryRun":true,"assignments":[{"taxonomyId":"%s","categoryId":"%s","weight":10000}]}
+                """.formatted(taxId, catId);
+            HttpResponse<String> dryRes = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/instruments/" + secUuid + "/taxonomies"))
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString(payload)).build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, dryRes.statusCode(), dryRes.body());
+            assertTrue(JSON.readTree(dryRes.body()).get("dryRun").asBoolean());
+            assertTrue(JSON.readTree(dryRes.body()).get("backupId").isNull());
+
+            // Invalid weight > 10000 -> 422
+            String badWeight = """
+                {"assignments":[{"taxonomyId":"%s","categoryId":"%s","weight":15000}]}
+                """.formatted(taxId, catId);
+            HttpResponse<String> badRes = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/instruments/" + secUuid + "/taxonomies"))
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString(badWeight)).build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(422, badRes.statusCode());
+
+            // Real commit -> 200 with backupId + TAXONOMY_ASSIGNED audit entry
+            String commitPayload = """
+                {"dryRun":false,"source":"test-classify","assignments":[{"taxonomyId":"%s","categoryId":"%s"}]}
+                """.formatted(taxId, catId);
+            HttpResponse<String> commitRes = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/instruments/" + secUuid + "/taxonomies"))
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString(commitPayload)).build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, commitRes.statusCode(), commitRes.body());
+            JsonNode commitJson = JSON.readTree(commitRes.body());
+            assertFalse(commitJson.get("dryRun").asBoolean());
+            assertNotNull(commitJson.get("backupId").asText());
+
+            JsonNode audit = JSON.readTree(http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/audit")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).body());
+            assertEquals("TAXONOMY_ASSIGNED", audit.get("entries").get(0).get("action").asText());
+        }
+
+        // Verify readOnly blocks PUT /taxonomies with 403
+        try (RunningApp roApp = startApp(true)) {
+            HttpClient http = HttpClient.newHttpClient();
+            HttpResponse<String> roRes = http.send(
+                HttpRequest.newBuilder(URI.create(roApp.baseUrl() + "/api/v1/files/sample/instruments/any/taxonomies"))
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("{\"assignments\":[]}")).build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(403, roRes.statusCode());
         }
     }
 

@@ -64,6 +64,14 @@ public class WriteRoutes {
             ctx.json(writeService.patchInstrument(id, uuid, req));
         });
 
+        app.put("/api/v1/files/{id}/instruments/{uuid}/taxonomies", ctx -> {
+            String id = ctx.pathParam("id");
+            String uuid = ctx.pathParam("uuid");
+            Boolean queryDryRun = parseOptionalBoolean(ctx, "dryRun");
+            AssignTaxonomiesRequest req = parseBody(ctx, AssignTaxonomiesRequest.class);
+            ctx.json(writeService.assignTaxonomies(id, uuid, req, queryDryRun));
+        });
+
         app.post("/api/v1/files/{id}/reconcile", ctx -> {
             String id = ctx.pathParam("id");
             ReconcileRequest req = parseBody(ctx, ReconcileRequest.class);
@@ -90,7 +98,8 @@ public class WriteRoutes {
 
         app.get("/api/v1/files/{id}/accounting-rules", ctx -> {
             String id = ctx.pathParam("id");
-            ctx.json(writeService.getAccountingRules(id));
+            String lang = ctx.queryParam("lang");
+            ctx.json(writeService.getAccountingRules(id, lang));
         });
 
         app.put("/api/v1/files/{id}/accounting-rules", ctx -> {

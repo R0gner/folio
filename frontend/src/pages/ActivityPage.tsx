@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { MarkdownView } from '@/components/ui/MarkdownView';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -64,7 +65,7 @@ export function ActivityPage() {
   const [restoreTarget, setRestoreTarget] = useState<BackupItem | null>(null);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const [copiedRules, setCopiedRules] = useState(false);
-  const [rulesMode, setRulesMode] = useState<RulesViewMode>('edit');
+  const [rulesMode, setRulesMode] = useState<RulesViewMode>('preview');
   const [rulesDraft, setRulesDraft] = useState<string | null>(null);
   const [rulesSavedNotice, setRulesSavedNotice] = useState(false);
 
@@ -533,9 +534,7 @@ export function ActivityPage() {
                 className="w-full min-h-[380px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
               />
             ) : (
-              <pre className="rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg whitespace-pre-wrap break-words overflow-x-auto leading-relaxed">
-                {activeRulesText}
-              </pre>
+              <MarkdownView content={activeRulesText} />
             )}
           </CardContent>
         </Card>

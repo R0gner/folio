@@ -132,6 +132,35 @@ public final class WriteModels {
         SecurityInfo security
     ) {}
 
+    public record TaxonomyAssignmentInput(
+        String taxonomyId,
+        String categoryId,
+        Integer weight
+    ) {}
+
+    public record AssignTaxonomiesRequest(
+        Boolean dryRun,
+        String source,
+        List<TaxonomyAssignmentInput> assignments
+    ) {}
+
+    public record AssignedTaxonomyResult(
+        String taxonomyId,
+        String taxonomyName,
+        String categoryId,
+        String categoryPath,
+        int weight
+    ) {}
+
+    public record AssignTaxonomiesResponse(
+        String fileId,
+        String securityUuid,
+        boolean dryRun,
+        long revision,
+        String backupId,
+        List<AssignedTaxonomyResult> assigned
+    ) {}
+
     public record ReconcileRequest(
         String portfolioUuid,
         String accountUuid,

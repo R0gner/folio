@@ -30,7 +30,7 @@ public class AccountingRulesService {
         String scope
     ) {}
 
-    private static final String STARTER_TEMPLATE = """
+    private static final String STARTER_TEMPLATE_EN = """
         # Portfolio Accounting Rules (Starter Template)
 
         > This is a neutral starter template — customize it directly in Folio (Activity → Accounting Rules)
@@ -71,7 +71,7 @@ public class AccountingRulesService {
         ## 6. New Securities & Quote Feeds by Asset Type
         <!-- Document preferred quote providers & exchange suffixes per asset class:
              - Stocks / ETFs (e.g. Yahoo Finance `.DE` / `.TG` / XETRA, Portfolio Report, etc.)
-             - Derivatives / Warrants / Certificates (e.g. Onvista, HTMLTable, GenericJSON, Manual)
+             - Derivatives / Warrants / Certificates (e.g. Onvista, HTMLTable / GenericJSON with concrete URL pattern, Manual)
              - Crypto (e.g. CoinGecko, Kraken, Yahoo `-EUR`)
              - Always verify live quote retrieval before committing new instruments. -->
         - Quote feed policy: _not yet specified._
@@ -100,6 +100,76 @@ public class AccountingRulesService {
         - Safety gate: Always run `dryRun=true` before committing and reconcile holdings & cash afterward; abort and restore the Pre-Write Snapshot on unexplained discrepancies.
         """;
 
+    private static final String STARTER_TEMPLATE_DE = """
+        # Buchungsregeln (Startvorlage)
+
+        > Dies ist eine neutrale Startvorlage — passe sie direkt in Folio an (Aktivitäten → Buchungsregeln)
+        > oder lass deinen KI-Agenten den MCP-Prompt `folio-discover-accounting-rules` ausführen, um Regeln
+        > auf Basis deiner tatsächlichen Buchungshistorie und Wertpapiere vorzuschlagen.
+
+        ## 1. Buchungsmodell für Käufe & Verkäufe
+        <!-- Lege fest, wie Käufe und Verkäufe in deiner Datei gebucht werden:
+             - Gekoppelter `BUY` / `SELL` (`BuySellEntry`) gegen das Verrechnungskonto des Depots
+             - ODER `DELIVERY_INBOUND` / `DELIVERY_OUTBOUND` (Ein-/Auslieferung ohne Gegenbuchung, z. B. bei Sparplänen) -->
+        - Standard-Präferenz: _noch nicht festgelegt — bestehende Buchungen im Zieldepot zuerst prüfen._
+
+        ## 2. Einzahlungen, Entnahmen & Umbuchungen
+        <!-- Dokumentiere, wie Geld auf Konten gelangt und verschoben wird:
+             - Externe Zu-/Abflüsse als `DEPOSIT` / `REMOVAL` auf dem Verrechnungskonto
+             - ODER `TRANSFER` zwischen einem gepflegten Girokonto und dem Broker-Verrechnungskonto -->
+        - Cash-Konvention: _noch nicht festgelegt._
+
+        ## 3. Fremdwährungen & Devisenkurse
+        <!-- Dokumentiere, wie Wertpapiere und Dividenden in Fremdwährung gebucht werden:
+             - Wertpapier in Heimatwährung (z. B. USD) mit Wechselkurs (`fxRate` = Kontowährung pro 1 Einheit Wertpapierwährung)
+             - ODER direkt in Basiswährung (z. B. EUR-gehandelte ETFs) -->
+        - FX-Konvention: _noch nicht festgelegt._
+
+        ## 4. Dividenden, Ausschüttungen & Zinsen
+        <!-- Dokumentiere die Ertragsbuchung:
+             - `DIVIDENDS` und `INTEREST` auf dem Verrechnungskonto belassen vs. direkte Entnahme (`REMOVAL`)
+             - Bruttobetrag + separate `taxes`-Einheit (Quellen-/Abgeltungssteuer) vs. Netto-Buchung
+             - Wiederanlage (DRIP) als `DIVIDENDS` + `BUY` -->
+        - Ertrags-Konvention: _noch nicht festgelegt._
+
+        ## 5. Steuern & Sonderfälle
+        <!-- Dokumentiere steuerliche Besonderheiten, z. B.:
+             - Vorabpauschale als `TAXES` auf dem Verrechnungskonto (ggf. mit Wertpapier-Zuordnung)
+             - Steuerrückerstattungen (`TAX_REFUND`) und Kapitalertragsteuer bei `SELL` -->
+        - Steuer-Konvention: _noch nicht festgelegt._
+
+        ## 6. Neue Wertpapiere & Kurslieferanten nach Anlageklasse
+        <!-- Dokumentiere bevorzugte Kurslieferanten, Börsenkürzel & URL-Muster je Anlageklasse:
+             - Aktien / ETFs (z. B. Yahoo Finance `.DE` / `.TG` / XETRA, Portfolio Report)
+             - Derivate / Optionsscheine / Zertifikate (z. B. Ariva HTML-Tabelle mit konkretem URL-Muster, GenericJSON, Manuell)
+             - Krypto (z. B. CoinGecko, Kraken, Yahoo `-EUR`)
+             - Vor dem Anlegen neuer Wertpapiere immer prüfen, ob aktuelle Kurse geladen werden können. -->
+        - Kurslieferanten-Regel: _noch nicht festgelegt._
+
+        ## 7. Kennungen & Namenskonvention
+        <!-- Dokumentiere, wie Wertpapiere benannt und gepflegt werden:
+             - Pflichtfelder: ISIN, WKN, Ticker-Symbol
+             - Namensstil: kurzer gebräuchlicher Name (z. B. „MSCI World ETF“) vs. vollständiger Broker-Name -->
+        - Namenskonvention: _noch nicht festgelegt._
+
+        ## 8. Klassifizierungen (Taxonomien)
+        <!-- Liste auf, welche Taxonomien aktiv gepflegt werden und welche ignoriert werden (z. B. `Wertpapierart`, `Regionen`, `Branchen`),
+             und ob neue Wertpapiere automatisch zugeordnet oder zur Prüfung markiert werden sollen. -->
+        - Aktive Taxonomien: _noch nicht festgelegt._
+
+        ## 9. Externe Referenzen & Notizen
+        <!-- Folio speichert portable Idempotenz-Tags in `transaction.note` als `[ref:<externalId>]` (z. B. `[ref:scalable:tx-123]`).
+             Dokumentiere optional gewünschte Notizformate (z. B. Sparplan-Hinweis, Ordernummer). -->
+        - Idempotenz-Tag: Immer eine deterministische `externalId` übergeben (gespeichert als `[ref:<broker>:<id>]`).
+
+        ## 10. Abgleich-Toleranzen & Abbruchkriterien
+        <!-- Lege fest, wann ein Agent stoppen und menschliche Rückfrage einholen muss:
+             - Stückzahl-Toleranz (Standard `0.0001`), Cash-Toleranz (Standard `0.01`)
+             - Vor jedem Commit zwingend `dryRun=true` und nach dem Commit `reconcile` ausführen
+             - Abbruch bei Aktiensplits, Kapitalmaßnahmen, Fusionen oder ungeklärten Bestands-/Cash-Abweichungen -->
+        - Sicherheitsregel: Immer zuerst `dryRun=true` ausführen und danach Bestände & Cash abgleichen; bei unerklärten Abweichungen abbrechen und das Pre-Write-Snapshot wiederherstellen.
+        """;
+
     private final Path dataDir;
 
     public AccountingRulesService(Path dataDir) {
@@ -107,6 +177,10 @@ public class AccountingRulesService {
     }
 
     public AccountingRulesResponse getRules(String fileId) throws IOException {
+        return getRules(fileId, "en");
+    }
+
+    public AccountingRulesResponse getRules(String fileId, String lang) throws IOException {
         Path fileSpecific = dataDir.resolve(fileId + ".accounting.md");
         if (Files.isRegularFile(fileSpecific)) {
             String text = Files.readString(fileSpecific, StandardCharsets.UTF_8);
@@ -117,7 +191,9 @@ public class AccountingRulesService {
             String text = Files.readString(globalRules, StandardCharsets.UTF_8);
             return new AccountingRulesResponse(fileId, true, "global", text, text);
         }
-        return new AccountingRulesResponse(fileId, false, "default", STARTER_TEMPLATE, STARTER_TEMPLATE);
+        boolean isGerman = lang != null && lang.trim().toLowerCase(Locale.ROOT).startsWith("de");
+        String template = isGerman ? STARTER_TEMPLATE_DE : STARTER_TEMPLATE_EN;
+        return new AccountingRulesResponse(fileId, false, "default", template, template);
     }
 
     public AccountingRulesResponse saveRules(String fileId, String content, String scope) throws IOException {

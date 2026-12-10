@@ -836,6 +836,34 @@ Response (`201 Created`): `{ "fileId", "revision", "backupId", "quotesFetched", 
 Updates non-null metadata fields (`name`, `isin`, `wkn`, `ticker`, `currency`, `feed`, `feedUrl`, `note`, `retired`, optional `fetchQuotes`).
 Response (`200 OK`): `{ "fileId", "revision", "backupId", "quotesFetched", "security": { ...SecurityInfo } }`.
 
+### `PUT /api/v1/files/{id}/instruments/{uuid}/taxonomies`
+Query params: optional `dryRun=true|false` (OR-combined with body `dryRun`).
+
+Replaces the security's classification assignments in each targeted taxonomy (supports single 100% assignment or multi-category split weights summing `<= 10000`, where `10000 = 100%`). Enforces `FOLIO_READ_ONLY` (`403`), creates 1 Pre-Write Snapshot Backup on commit, saves atomically (`mtime` + SHA-256 guard), bumps `revision`, invalidates caches, and logs `TAXONOMY_ASSIGNED`.
+Request:
+```json
+{
+  "dryRun": false,
+  "source": "mcp",
+  "assignments": [
+    { "taxonomyId": "f4c1a2b3-...", "categoryId": "cat-uuid-1", "weight": 10000 }
+  ]
+}
+```
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
+  "dryRun": false,
+  "revision": 3,
+  "backupId": "20261210T190000Z-abc12345.xml",
+  "assigned": [
+    { "taxonomyId": "f4c1a2b3-...", "taxonomyName": "Asset Classes", "categoryId": "cat-uuid-1", "categoryPath": "Equity", "weight": 10000 }
+  ]
+}
+```
+
 ### `POST /api/v1/files/{id}/reconcile`
 Compares broker-reported holdings & cash balances against Folio's exact computed holdings & account balances.
 Request:
@@ -924,7 +952,9 @@ Response (`200 OK`):
 ```
 
 ### `GET /api/v1/files/{id}/accounting-rules`
-Reads `<dataDir>/<fileId>.accounting.md` (`source: "file"`) or `<dataDir>/accounting-rules.md` (`source: "global"`), falling back to Folio's neutral 10-category Markdown starter template (`source: "default"`, `custom: false`).
+Query params: `lang` (`en` [default] | `de`).
+
+Reads `<dataDir>/<fileId>.accounting.md` (`source: "file"`) or `<dataDir>/accounting-rules.md` (`source: "global"`), falling back to Folio's neutral 10-category Markdown starter template in the requested `lang` (`source: "default"`, `custom: false`) without writing to disk. When `custom: true`, returns the user's saved file as-is.
 Response (`200 OK`):
 ```json
 {

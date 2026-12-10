@@ -312,11 +312,11 @@ export function useAuditLogQuery(limit = 50) {
 }
 
 export function useAccountingRulesQuery() {
-  const { selectedFileId } = usePortfolio();
+  const { selectedFileId, locale } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['accounting-rules', selectedFileId],
-    queryFn: () => api.getAccountingRules(selectedFileId!),
+    queryKey: ['accounting-rules', selectedFileId, locale],
+    queryFn: () => api.getAccountingRules(selectedFileId!, locale),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 5 * 60_000,
   });

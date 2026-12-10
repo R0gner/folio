@@ -39,7 +39,7 @@ Legend: `✅ Implemented` · `🟡 Partial` · `📋 Planned` · `❌ Not in Sco
 | **Taxonomies & Allocation** | Hierarchical taxonomies, colors, target vs. actual weights | Yes (`client.getTaxonomies()`, `GroupByTaxonomy`) | ✅ `GET /taxonomies`, smart default in `/overview` | ✅ Donut + Treemap + tree breakdown + Overview switcher | v0.1 |
 | **Taxonomies & Allocation** | Filter entire portfolio by Taxonomy / Category (e.g. `Wertpapierart`) | Computed (`ClientClassificationFilter`) | 📋 Planned | 📋 Planned | v0.3 |
 | **Taxonomies & Allocation** | Rebalancing calculator (target vs. actual delta) | Yes (`Classification.getWeight()`) | 🟡 Target weights exposed | 📋 Planned | v0.3 |
-| **Taxonomies & Allocation** | AI auto-classification of unassigned securities | Writes `Classification.Assignment` | 📋 Planned | 📋 Planned | v0.3 / v0.4 |
+| **Taxonomies & Allocation** | AI auto-classification of unassigned securities | Writes `Classification.Assignment` | ✅ `PUT /instruments/{uuid}/taxonomies`, MCP `folio_list_taxonomies` & `folio_assign_taxonomies` | 📋 Planned (agent-driven via MCP) | v0.2.3 |
 | **Accounts & Filtering** | Depots (portfolios) & cash accounts balances + multi-currency FX | Yes (`Account`, `Portfolio`, `ExchangeRateProviderFactory`) | ✅ `GET /accounts`, `?currency=` | ✅ Global depot/account filter + currency selector | v0.1 |
 | **Accounts & Filtering** | Saved custom `ClientFilter` groups & saved `ReportingPeriod`s | Yes (`ConfigurationSet`: `CLIENT_FILTER_DEFINITIONS`, `REPORTING_PERIODS`) | 📋 Planned (readable natively) | 📋 Planned | v0.3 |
 | **Transactions** | Paginated, searchable, type-filtered transaction feed | Yes (`client.getAllTransactions()`) | ✅ `GET /transactions` | ✅ Searchable, filterable feed | v0.1 |

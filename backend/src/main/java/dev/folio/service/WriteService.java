@@ -276,8 +276,54 @@ public class WriteService {
     }
 
     public AccountingRulesService.AccountingRulesResponse getAccountingRules(String fileId) throws IOException {
+        return getAccountingRules(fileId, "en");
+    }
+
+    public AccountingRulesService.AccountingRulesResponse getAccountingRules(String fileId, String lang) throws IOException {
         registry.require(fileId);
-        return accountingRules.getRules(fileId);
+        return accountingRules.getRules(fileId, lang);
+    }
+
+    public AssignTaxonomiesResponse assignTaxonomies(String fileId, String securityUuid,
+                                                     AssignTaxonomiesRequest req, Boolean queryDryRun) throws IOException {
+        boolean dryRun = Boolean.TRUE.equals(queryDryRun)
+            || (req != null && Boolean.TRUE.equals(req.dryRun()));
+        if (!dryRun) {
+            requireWritable();
+        }
+
+        if (dryRun) {
+            return registry.readLocked(fileId, managed -> {
+                List<AssignedTaxonomyResult> preview = runCore(() ->
+                    writeAdapter.assignTaxonomies(managed.client(), securityUuid, req, true));
+                return new AssignTaxonomiesResponse(fileId, securityUuid, true, managed.revision(), null, preview);
+            });
+        }
+
+        return registry.writeLocked(fileId, managed -> {
+            // Validate all taxonomy/category IDs and weights BEFORE creating Pre-Write Snapshot
+            runCore(() -> writeAdapter.assignTaxonomies(managed.client(), securityUuid, req, true));
+
+            java.time.Instant prevMtime = managed.loadedMtime();
+            String prevSha = managed.loadedSha256();
+            String backupId = persistence.createPreWriteSnapshot(managed);
+
+            List<AssignedTaxonomyResult> assigned;
+            try {
+                assigned = runCore(() -> writeAdapter.assignTaxonomies(managed.client(), securityUuid, req, false));
+                persistence.saveAtomically(managed, false);
+            } catch (IOException | RuntimeException e) {
+                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
+                throw e;
+            }
+
+            calculations.invalidateAll();
+            auditLog.append(fileId, "TAXONOMY_ASSIGNED",
+                "Assigned " + assigned.size() + " taxonomy classification(s) for instrument " + securityUuid,
+                backupId, List.of(), req != null ? req.source() : null);
+
+            return new AssignTaxonomiesResponse(fileId, securityUuid, false, managed.revision(), backupId, assigned);
+        });
     }
 
     public AccountingRulesService.AccountingRulesResponse saveAccountingRules(

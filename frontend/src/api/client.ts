@@ -555,14 +555,28 @@ export const api = {
           `/files/${encodeURIComponent(fileId)}/audit${buildQuery({ limit })}`,
         ),
 
-  getAccountingRules: (fileId: string) => {
+  getAccountingRules: (fileId: string, lang: 'en' | 'de' = 'en') => {
     if (IS_DEMO_MODE) {
       const md =
-        '# Folio Accounting Rules (Demo Mode)\n\n' +
-        '- Record BUY and SELL transactions via coupled Portfolio + Cash Account counter-entries.\n' +
-        '- Record external cash inflows as DEPOSIT on the settlement cash account.\n' +
-        '- Keep dividends and interest on the settlement cash account.\n' +
-        '- Always run dry-run preview before committing and reconcile holdings & cash balances afterwards.\n';
+        lang === 'de'
+          ? '# Folio Buchungsregeln (Demo-Modus)\n\n' +
+            '## 1. Kauf- & Verkaufsbuchungen\n' +
+            '- Wertpapierkäufe und -verkäufe als gekoppelte Buchung (`BUY`/`SELL`) über Depot + Verrechnungskonto erfassen.\n\n' +
+            '## 2. Ein- & Auszahlungen\n' +
+            '- Externe Einzahlungen als `DEPOSIT` auf dem Verrechnungskonto verbuchen.\n\n' +
+            '## 3. Dividenden & Zinsen\n' +
+            '- Dividenden und Zinsen verbleiben auf dem jeweiligen Verrechnungskonto.\n\n' +
+            '## 4. Abstimmung & Sicherheit\n' +
+            '- Vor jedem Schreibvorgang immer eine `dryRun`-Vorschau prüfen und anschließend Bestände & Kontostände abgleichen.\n'
+          : '# Folio Accounting Rules (Demo Mode)\n\n' +
+            '## 1. Trade Booking Model\n' +
+            '- Record BUY and SELL transactions via coupled Portfolio + Cash Account counter-entries.\n\n' +
+            '## 2. Cash Funding\n' +
+            '- Record external cash inflows as `DEPOSIT` on the settlement cash account.\n\n' +
+            '## 3. Dividends & Interest\n' +
+            '- Keep dividends and interest on the settlement cash account.\n\n' +
+            '## 4. Reconciliation & Safety\n' +
+            '- Always run `dryRun` preview before committing and reconcile holdings & cash balances afterwards.\n';
       return Promise.resolve<AccountingRulesResponse>({
         fileId,
         custom: false,
@@ -572,7 +586,7 @@ export const api = {
       });
     }
     return request<AccountingRulesResponse>(
-      `/files/${encodeURIComponent(fileId)}/accounting-rules`,
+      `/files/${encodeURIComponent(fileId)}/accounting-rules${buildQuery({ lang })}`,
     );
   },
 

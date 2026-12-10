@@ -171,6 +171,8 @@ public class McpRoutes {
                 optStr(args, "sortBy", "entryDate"), optStr(args, "sortDir", "desc"));
             case "folio_list_instruments" -> calculations.getInstruments(
                 reqStr(args, "fileId"), optBool(args, "includeRetired", true));
+            case "folio_list_taxonomies" -> calculations.getTaxonomies(
+                reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"), optStr(args, "currency"));
             case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"));
             case "folio_list_backups" -> Map.of("fileId", reqStr(args, "fileId"),
                 "backups", writeService.listBackups(reqStr(args, "fileId")));
@@ -197,6 +199,15 @@ public class McpRoutes {
                         req.currency(), req.feed(), req.feedUrl(), req.note(), req.retired(), req.fetchQuotes(), "mcp");
                 }
                 yield writeService.patchInstrument(fileId, uuid, req);
+            }
+            case "folio_assign_taxonomies" -> {
+                String fileId = reqStr(args, "fileId");
+                String uuid = reqStr(args, "uuid");
+                AssignTaxonomiesRequest req = mapper.treeToValue(args, AssignTaxonomiesRequest.class);
+                if (req.source() == null || req.source().isBlank()) {
+                    req = new AssignTaxonomiesRequest(req.dryRun(), "mcp", req.assignments());
+                }
+                yield writeService.assignTaxonomies(fileId, uuid, req, null);
             }
             case "folio_create_transactions" -> {
                 String fileId = reqStr(args, "fileId");
@@ -288,7 +299,8 @@ public class McpRoutes {
                 ## Step-by-Step Discovery Workflow
                 1. **Inspect Accounts & Depots:** Call `folio_list_accounts(fileId="%s")` to map all depots, reference accounts, checking accounts, and currencies.
                 2. **Inspect All Instruments & Quote Feeds:** Call `folio_list_instruments(fileId="%s", includeRetired=true)` to observe:
-                   - Quote providers (`feed`, `feedUrl`, `latestFeed`) per asset class (stocks/ETFs vs derivatives/warrants vs crypto),
+                   - Quote providers (`feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`) per asset class (stocks/ETFs vs derivatives/warrants vs crypto).
+                   - **IMPORTANT for `GENERIC_HTML_TABLE` / `GENERIC_JSON` feeds:** Whenever any security uses `GENERIC_HTML_TABLE` or `GENERIC_JSON`, you MUST inspect its `feedUrl` (and `latestFeedUrl`) and document the concrete **URL pattern** (e.g., `https://www.ariva.de/optionsscheine/<WKN>/historische_kurse`), never just "HTML table" or "JSON".
                    - Exchange ticker suffixes (`.DE`, `.TG`, etc.), identifier completeness (ISIN/WKN/Ticker), naming style, and which taxonomies are actively populated vs ignored.
                 3. **Inspect Open & Closed Holdings:** Call `folio_list_holdings(fileId="%s", includeClosed=true)`.
                 4. **Sample Historical Transactions:** Call `folio_list_transactions(fileId="%s", limit=200, offset=0)` (and sample older pages across years) to measure exact empirical patterns:
@@ -371,6 +383,8 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "status", strProp("all|open|closed"), "security", strProp("Security UUID")), List.of("fileId"))));
         tools.add(tool("folio_list_instruments", "List full metadata for all securities (identifiers, quote feeds, URLs, price counts, taxonomy paths).",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
+        tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp("all or UUID"), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
         tools.add(tool("folio_search_securities", "Search PP Core security providers (Yahoo Finance, Portfolio Report) by ISIN, ticker, or name.",
             objSchema(Map.of("query", strProp("Search query (ISIN, ticker, or name)")), List.of("query"))));
         tools.add(tool("folio_list_backups", "List Pre-Write Snapshot Backups for a file.",
@@ -385,6 +399,8 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "name", strProp("Security name"), "isin", strProp("ISIN"), "ticker", strProp("Ticker"), "currency", strProp("ISO currency"), "feed", strProp("Quote feed ID"), "fetchQuotes", boolProp("Fetch EoD quotes immediately")), List.of("fileId", "name"))));
         tools.add(tool("folio_update_instrument", "Update metadata or quote feed of an existing security.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Security UUID"), "name", strProp("New name"), "isin", strProp("ISIN"), "ticker", strProp("Ticker"), "feed", strProp("Quote feed"), "note", strProp("Note"), "retired", boolProp("Retired flag")), List.of("fileId", "uuid"))));
+        tools.add(tool("folio_assign_taxonomies", "Assign or replace taxonomy classifications for an instrument (supports dryRun=true, weight default 10000 = 100%).",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Security UUID"), "dryRun", boolProp("Preview only without mutating"), "assignments", Map.of("type", "array", "description", "List of { taxonomyId, categoryId, weight? }")), List.of("fileId", "uuid", "assignments"))));
         tools.add(tool("folio_create_transactions", "Validate (dryRun=true) or atomically commit a batch of transactions with portable [ref:externalId] idempotency.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "dryRun", boolProp("Preview only without mutating"), "skipDuplicates", boolProp("Skip duplicates instead of 409"), "transactions", Map.of("type", "array", "description", "List of transaction objects")), List.of("fileId", "transactions"))));
         tools.add(tool("folio_delete_transaction", "Delete a transaction and its coupled CrossEntry cleanly with Pre-Write Snapshot.",

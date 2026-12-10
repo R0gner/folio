@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -99,11 +98,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
-  // Escape key & clean body scroll lock for mobile drawer (never touches pointer-events)
+  // Escape key handler for mobile drawer (never touches body overflow or pointer-events)
   useEffect(() => {
     if (!mobileNavOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMobileNavOpen(false);
@@ -111,7 +108,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileNavOpen]);
@@ -263,7 +259,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Button>
               </Dialog.Trigger>
               <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs" />
+                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
                 <Dialog.Content
                   aria-describedby={undefined}
                   className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-border bg-surface p-5 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto focus:outline-none"
@@ -295,7 +291,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Button>
               </Dialog.Trigger>
               <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs" />
+                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
                 <Dialog.Content
                   aria-describedby={undefined}
                   className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-border bg-surface p-5 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto focus:outline-none"
@@ -330,72 +326,73 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Slide-Out Navigation Drawer (Direct Portal — zero Radix pointer-events lock!) */}
-      {mobileNavOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div className="md:hidden">
-            <div
-              className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs"
-              aria-hidden="true"
-              onClick={() => setMobileNavOpen(false)}
-            />
-            <div
-              id="folio-mobile-nav-drawer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Mobile navigation"
-              className="fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl"
-            >
-              <div className="h-12 px-3.5 border-b border-border flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FolioLogo className="h-7 w-7" />
-                  <span className="text-sm font-semibold tracking-tight text-fg truncate">
-                    {t('app.name')}
-                  </span>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Close"
-                  onClick={() => setMobileNavOpen(false)}
-                  className="h-11 w-11 -mr-1.5"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <nav aria-label="Mobile navigation" className="flex-1 p-2.5 space-y-1 overflow-y-auto">
-                {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => {
-                  const isRouteMatch = end
-                    ? location.pathname === to
-                    : location.pathname === to || location.pathname.startsWith(`${to}/`);
-                  const active = isRouteMatch || (isSecurityDetail && fromTab === to);
-                  return (
-                    <button
-                      key={to}
-                      type="button"
-                      onClick={() => {
-                        setMobileNavOpen(false);
-                        navigate(to);
-                      }}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left transition-colors cursor-pointer',
-                        active
-                          ? 'bg-accent/12 text-accent'
-                          : 'text-fg-muted hover:text-fg hover:bg-surface-hover active:bg-surface-hover',
-                      )}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{t(labelKey)}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
-          </div>,
-          document.body,
+      {/* Mobile Slide-Out Navigation Drawer (Always-mounted CSS transform — zero unmount/blur compositor races!) */}
+      <div
+        aria-hidden="true"
+        onClick={() => setMobileNavOpen(false)}
+        className={cn(
+          'md:hidden fixed inset-0 z-50 bg-black/60 transition-opacity duration-200',
+          mobileNavOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
+      />
+      <div
+        id="folio-mobile-nav-drawer"
+        role="dialog"
+        aria-modal={mobileNavOpen}
+        aria-hidden={!mobileNavOpen}
+        aria-label="Mobile navigation"
+        inert={!mobileNavOpen ? true : undefined}
+        className={cn(
+          'md:hidden fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl transition-transform duration-200 ease-out will-change-transform',
+          mobileNavOpen
+            ? 'translate-x-0 pointer-events-auto'
+            : '-translate-x-full pointer-events-none',
+        )}
+      >
+        <div className="h-12 px-3.5 border-b border-border flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FolioLogo className="h-7 w-7" />
+            <span className="text-sm font-semibold tracking-tight text-fg truncate">
+              {t('app.name')}
+            </span>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close"
+            onClick={() => setMobileNavOpen(false)}
+            className="h-11 w-11 -mr-1.5"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <nav
+          aria-label="Mobile navigation"
+          className="flex-1 p-2.5 space-y-1 overflow-y-auto overscroll-contain"
+        >
+          {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={() => setMobileNavOpen(false)}
+              aria-current={isSecurityDetail && fromTab === to ? 'page' : undefined}
+              className={({ isActive }) => {
+                const active = isActive || (isSecurityDetail && fromTab === to);
+                return cn(
+                  'w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left transition-colors',
+                  active
+                    ? 'bg-accent/12 text-accent'
+                    : 'text-fg-muted hover:text-fg hover:bg-surface-hover active:bg-surface-hover',
+                );
+              }}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t(labelKey)}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </div>
 
       {/* PDF / CSV Drag-and-Drop Import Modal */}
       <ImportModal open={importModalOpen} onOpenChange={setImportModalOpen} />
