@@ -394,8 +394,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </div>
 
-      {/* PDF / CSV Drag-and-Drop Import Modal */}
-      <ImportModal open={importModalOpen} onOpenChange={setImportModalOpen} />
+      {/* PDF / CSV Drag-and-Drop Import Modal (mounted only while open) */}
+      {importModalOpen && (
+        <ImportModal open={importModalOpen} onOpenChange={setImportModalOpen} />
+      )}
     </div>
   );
 }

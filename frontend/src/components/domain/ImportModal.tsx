@@ -40,7 +40,9 @@ export function ImportModal({ open, onOpenChange }: ImportModalProps) {
   const { locale, currency } = usePortfolio();
   const { data: accountsData } = useAccountsQuery();
   const importMutation = useImportMutation();
+  const { mutate: mutateImport, reset: resetImport } = importMutation;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const prevOpenRef = useRef(open);
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileKind, setFileKind] = useState<'pdf' | 'csv' | null>(null);
@@ -71,19 +73,20 @@ export function ImportModal({ open, onOpenChange }: ImportModalProps) {
   }, [accountUuid, activePortfolios, effectivePortfolioUuid, activeAccounts]);
 
   const resetState = useCallback(() => {
-    setSelectedFiles([]);
+    setSelectedFiles((prev) => (prev.length === 0 ? prev : []));
     setFileKind(null);
     setCsvPreset('auto');
     setLocalError(null);
     setPreview(null);
     setCommitted(null);
-    importMutation.reset();
-  }, [importMutation]);
+    resetImport();
+  }, [resetImport]);
 
   useEffect(() => {
-    if (!open) {
+    if (prevOpenRef.current && !open) {
       resetState();
     }
+    prevOpenRef.current = open;
   }, [open, resetState]);
 
   const runPreview = useCallback(
@@ -99,7 +102,7 @@ export function ImportModal({ open, onOpenChange }: ImportModalProps) {
     ) => {
       setLocalError(null);
       setCommitted(null);
-      importMutation.mutate(
+      mutateImport(
         {
           kind,
           files,
@@ -116,7 +119,7 @@ export function ImportModal({ open, onOpenChange }: ImportModalProps) {
         },
       );
     },
-    [csvPreset, effectiveAccountUuid, effectivePortfolioUuid, importMutation, skipDuplicates],
+    [csvPreset, effectiveAccountUuid, effectivePortfolioUuid, mutateImport, skipDuplicates],
   );
 
   const handleFilesSelected = useCallback(

@@ -74,6 +74,7 @@ export function ActivityPage() {
   const backupsQuery = useBackupsQuery();
   const rulesQuery = useAccountingRulesQuery();
   const restoreMutation = useRestoreBackupMutation();
+  const { isPending: isRestoring, reset: resetRestore } = restoreMutation;
   const saveRulesMutation = useSaveAccountingRulesMutation();
 
   const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
@@ -155,10 +156,10 @@ export function ActivityPage() {
           <Button
             variant="secondary"
             size="sm"
-            disabled={isReadOnly || restoreMutation.isPending}
+            disabled={isReadOnly || isRestoring}
             onClick={() => {
               setRestoreNotice(null);
-              restoreMutation.reset();
+              resetRestore();
               setRestoreTarget(b);
             }}
           >
@@ -168,7 +169,7 @@ export function ActivityPage() {
         ),
       },
     ],
-    [t, locale, isReadOnly, restoreMutation],
+    [t, locale, isReadOnly, isRestoring, resetRestore],
   );
 
   const handleConfirmRestore = () => {
