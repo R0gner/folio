@@ -1,0 +1,8 @@
+# Development override: build the image from this checkout instead of pulling it.
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.build.yml up -d --build
+services:
+  folio:
+    image: folio:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile

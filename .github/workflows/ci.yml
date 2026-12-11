@@ -105,7 +105,8 @@ jobs:
             -p 18080:8080 \
             -v "$TMP_DATA:/data" \
             folio:ci
-          trap 'docker rm -f folio-ci-smoke || true; rm -rf "$TMP_DATA"' EXIT
+          # The container writes logs/ as UID 1000, which the runner user cannot delete.
+          trap 'docker rm -f folio-ci-smoke || true; sudo rm -rf "$TMP_DATA"' EXIT
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18080/api/v1/health; then
               echo ""

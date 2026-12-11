@@ -29,20 +29,36 @@ Folio keeps **100% native compatibility** with your existing `.portfolio` and `.
 
 ## Quickstart (Docker)
 
-Run Folio against the included Kommer sample portfolio (`fixtures/sample.xml`) or your own `.portfolio` / `.xml` directory:
+Folio ships as a multi-arch image (`linux/amd64`, `linux/arm64`) on the GitHub Container Registry: `ghcr.io/r0gner/folio`.
 
 ```bash
-# 1. Copy the example configuration
-cp .env.example .env
-
-# 2. (Optional) Point FOLIO_DATA_DIR in .env to your portfolio directory
-#    Defaults to ../fixtures (relative to docker/docker-compose.yml)
-
-# 3. Build and start the container
-docker compose --env-file .env -f docker/docker-compose.yml up -d --build
+mkdir folio && cd folio
+curl -fsSLO https://raw.githubusercontent.com/R0gner/folio/main/docker/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/R0gner/folio/main/.env.example
+mkdir data   # put your .portfolio / .xml files here
+docker compose up -d
 ```
 
-Open [http://localhost:8080](http://localhost:8080) in your browser. Health check is available at `GET /api/v1/health`.
+Open [http://localhost:8080](http://localhost:8080). Health check: `GET /api/v1/health`. The container runs as UID `1000`; if your user has another UID, run `sudo chown -R 1000:1000 data`.
+
+| Tag | Follows |
+|---|---|
+| `0.2.8` | exactly this release (recommended: set `FOLIO_VERSION=0.2.8` in `.env`) |
+| `0.2` | the newest patch release of `0.2` |
+| `latest` | the newest release (default) |
+| `edge` | the current `main` branch, unreleased |
+
+**Update:** set the new `FOLIO_VERSION` in `.env` (or keep `latest`), then `docker compose pull && docker compose up -d`.
+
+### Build from source
+
+For development, build the image from a checkout instead of pulling it:
+
+```bash
+git clone https://github.com/R0gner/folio.git && cd folio
+cp .env.example .env   # FOLIO_DATA_DIR=../fixtures runs the bundled sample portfolio
+docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.build.yml up -d --build
+```
 
 ### Coming from Portfolio Performance
 
@@ -69,7 +85,8 @@ See [.env.example](.env.example) for the full list:
 
 | Variable | Default | Description |
 |---|---|---|
-| `FOLIO_DATA_DIR` | `../fixtures` | Host directory mounted to `/data` (auto-discovers `*.portfolio` and `*.xml`) |
+| `FOLIO_VERSION` | `latest` | Image tag to run (see [Quickstart](#quickstart-docker)) |
+| `FOLIO_DATA_DIR` | `./data` | Host directory mounted to `/data` (auto-discovers `*.portfolio` and `*.xml`) |
 | `FOLIO_PORT` | `8080` | Host port mapped to container port `8080` |
 | `AUTH_MODE` | `none` | `none` (behind Authelia/Tailscale) or `password` |
 | `FOLIO_PASSWORD` | *(empty)* | Web UI password when `AUTH_MODE=password` |

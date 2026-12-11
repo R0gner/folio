@@ -1,9 +1,8 @@
+# Folio from the GitHub Container Registry. Pin a release (e.g. FOLIO_VERSION=0.2.8)
+# to update deliberately; `latest` follows the newest release.
 services:
   folio:
-    image: folio:local
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
+    image: ghcr.io/r0gner/folio:${FOLIO_VERSION:-latest}
     container_name: folio
     restart: unless-stopped
     ports:
@@ -28,7 +27,7 @@ services:
       FOLIO_CORS_ORIGINS: ${FOLIO_CORS_ORIGINS:-}
       TZ: ${TZ:-UTC}
     volumes:
-      - ${FOLIO_DATA_DIR:-../fixtures}:/data
+      - ${FOLIO_DATA_DIR:-./data}:/data
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/v1/health >/dev/null 2>&1 || exit 1"]
       interval: 30s
