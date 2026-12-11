@@ -267,7 +267,7 @@
     "title": "Activity & Backups",
     "tabAudit": "Audit Log",
     "tabBackups": "Backups",
-    "tabRules": "Accounting Rules",
+    "tabRules": "Rules",
     "readOnlyBanner": "Read-only mode is active. Imports and backup restores are disabled.",
     "demoBanner": "Demo mode is read-only. Audit history, backups, and imports are available on self-hosted instances.",
     "timestamp": "Timestamp",
@@ -364,7 +364,7 @@
     "noEntries": "This watchlist is empty. Add securities.",
     "count_one": "{{count}} security",
     "count_other": "{{count}} securities",
-    "change": "Change",
+    "change": "Change (1D)",
     "name": "Name",
     "save": "Save",
     "delete": "Delete watchlist",
@@ -375,5 +375,10 @@
     "onList": "On the watchlist",
     "putOnList": "Add to watchlist",
     "createWith": "Create watchlist “{{name}}” and add"
+  },
+  "priceChange": {
+    "day": "1D",
+    "since": "vs. {{date}}",
+    "column": "Change (1D)"
   }
 }

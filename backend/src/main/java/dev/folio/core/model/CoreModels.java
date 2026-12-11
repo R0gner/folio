@@ -260,7 +260,10 @@ public final class CoreModels {
         String note,
         boolean retired,
         Double latestPrice,
-        LocalDate latestPriceDate
+        LocalDate latestPriceDate,
+        /** Change of the latest price against the one before it (ratio). */
+        Double changePct,
+        LocalDate previousPriceDate
     ) {}
 
     public record InstrumentsListReport(

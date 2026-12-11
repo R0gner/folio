@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Eye, FileCode2, Pencil, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Eye, FileCode2, History, Pencil, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { AuditEntry, BackupItem } from '@/api/types';
@@ -7,7 +7,7 @@ import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent, CardHeader } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
@@ -184,9 +184,14 @@ export function ActivityPage() {
             onValueChange={setSection}
             ariaLabel={t('activity.title')}
             tabs={[
-              { value: 'audit', label: t('activity.tabAudit') },
-              { value: 'backups', label: t('activity.tabBackups') },
-              { value: 'rules', label: t('activity.tabRules') },
+              { value: 'audit', label: t('activity.tabAudit'), icon: History, count: auditQuery.data?.entries.length },
+              {
+                value: 'backups',
+                label: t('activity.tabBackups'),
+                icon: ShieldCheck,
+                count: backupsQuery.data?.backups.length,
+              },
+              { value: 'rules', label: t('activity.tabRules'), icon: FileCode2 },
             ]}
           />
         }
@@ -206,7 +211,7 @@ export function ActivityPage() {
 
       <TabPanel index={SECTIONS.indexOf(section)}>
         {section === 'audit' && (
-          <PageSection title={t('activity.tabAudit')} aside={auditQuery.data && String(auditQuery.data.entries.length)}>
+          <PageSection>
             <QueryState query={auditQuery} loading={LIST_SKELETON} errorClassName="p-4">
               {(audit) => (
                 <PagedList
@@ -215,7 +220,6 @@ export function ActivityPage() {
                   getRowKey={auditKey}
                   rowType="display"
                   compact
-                  borderedTop
                   emptyTitle={t('activity.auditEmpty')}
                   renderMobileRow={(entry) => ({
                     main: (
@@ -245,15 +249,7 @@ export function ActivityPage() {
         )}
 
         {section === 'backups' && (
-          <PageSection
-            title={
-              <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
-                <span>{t('activity.tabBackups')}</span>
-              </CardTitle>
-            }
-            aside={backupsQuery.data && String(backupsQuery.data.backups.length)}
-          >
+          <PageSection>
             <QueryState query={backupsQuery} loading={LIST_SKELETON} errorClassName="p-4">
               {(backups) => (
                 <PagedList
@@ -264,7 +260,6 @@ export function ActivityPage() {
                   onRowClick={backupSheet.open}
                   getRowAriaLabel={(b) => `${t('activity.backup')} ${formatTimestamp(b.createdAt, locale)}`}
                   compact
-                  borderedTop
                   emptyTitle={t('activity.backupsEmpty')}
                   renderMobileRow={(b) => ({
                     main: (
@@ -287,10 +282,6 @@ export function ActivityPage() {
           <PageSection>
             <CardHeader className="md:pb-3">
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="flex items-center gap-2">
-                  <FileCode2 className="h-4 w-4 text-accent" aria-hidden="true" />
-                  <span>{t('activity.tabRules')}</span>
-                </CardTitle>
                 {rulesQuery.data && (
                   <Badge variant={isStarterTemplate ? 'default' : 'accent'}>
                     {isStarterTemplate ? t('activity.rulesSourceDefault') : t('activity.rulesSourceCustom')}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Maximize2 } from 'lucide-react';
+import { ArrowLeftRight, Coins, Maximize2, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   TRADE_SORT_FIELDS,
@@ -14,6 +14,7 @@ import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
+import { PriceChange } from '@/components/domain/PriceChange';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { WatchlistButton } from '@/components/domain/WatchlistButton';
 import { TradesTable } from '@/components/domain/TradesTable';
@@ -284,6 +285,7 @@ export function InstrumentDetailPage() {
               <div className="text-xl md:text-2xl font-bold tabular-nums text-fg">
                 {formatCurrency(sec.latestPrice, sec.currency, locale)}
               </div>
+              <PriceChange pct={sec.changePct} previousDate={sec.previousPriceDate} className="text-xs justify-end" />
               {sec.latestPriceDate && (
                 <div className="text-[11px] text-fg-muted">{formatDate(sec.latestPriceDate, locale)}</div>
               )}
@@ -423,12 +425,14 @@ export function InstrumentDetailPage() {
                 {
                   value: 'transactions',
                   label: t('transactions.title'),
+                  icon: ArrowLeftRight,
                   count: isInitialLoading ? undefined : transactions.length,
                 },
-                { value: 'trades', label: t('trades.title'), count: tradesQuery.data?.trades.length },
+                { value: 'trades', label: t('trades.title'), icon: TrendingUp, count: tradesQuery.data?.trades.length },
                 {
                   value: 'dividends',
                   label: t('dividends.dividendsLabel'),
+                  icon: Coins,
                   count: isInitialLoading ? undefined : dividends.length,
                 },
               ]}

@@ -7,6 +7,7 @@ import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.core.PpNumberUtil;
+import dev.folio.core.PriceChange;
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.model.WriteModels.AssignTaxonomiesRequest;
 import dev.folio.core.model.WriteModels.AssignedTaxonomyResult;
@@ -411,10 +412,9 @@ public final class InstrumentOps {
     }
 
     public static SecurityInfo info(Security sec) {
-        SecurityPrice latest = sec.getSecurityPrice(LocalDate.now());
+        PriceChange price = PriceChange.of(sec, LocalDate.now());
         return new SecurityInfo(sec.getUUID(), sec.getName(), trimToNull(sec.getIsin()), trimToNull(sec.getWkn()),
             trimToNull(sec.getTickerSymbol()), sec.getCurrencyCode(), sec.getFeed(), trimToNull(sec.getNote()),
-            sec.isRetired(), latest != null ? PpNumberUtil.quoteValue(latest.getValue()) : null,
-            latest != null ? latest.getDate() : null);
+            sec.isRetired(), price.latestValue(), price.latestDate(), price.pct(), price.previousDate());
     }
 }

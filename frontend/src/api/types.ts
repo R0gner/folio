@@ -280,6 +280,9 @@ export interface InstrumentSecurity {
   retired: boolean;
   latestPrice: number | null;
   latestPriceDate: string | null;
+  /** Ratio against the price before the latest one; same number as in the watchlist. */
+  changePct: number | null;
+  previousPriceDate: string | null;
 }
 
 export interface InstrumentPosition {
@@ -666,8 +669,9 @@ export interface WatchlistEntry {
   currency: string;
   latestPrice: number | null;
   latestPriceDate: string | null;
-  /** Ratio against the price before the latest one. */
+  /** Ratio against the price before the latest one (with daily quotes: the previous trading day). */
   changePct: number | null;
+  previousPriceDate: string | null;
 }
 
 export interface Watchlist {

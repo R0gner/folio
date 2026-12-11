@@ -1262,7 +1262,7 @@ Response `200`:
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 
-Read models for these: `GET /api/v1/files/{id}/watchlists` (each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest; price fields `null` without prices), `GET /api/v1/files/{id}/plans`
+Read models for these: `GET /api/v1/files/{id}/watchlists` (each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`; price fields `null` without prices). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/plans`
 (interval, amounts, `lastExecution`, `nextExecution`, `transactionCount`) and
 `GET /api/v1/files/{id}/attributes` (`types[]` with `kind`/`target`/`writable`, `values[]` per entity); MCP
 `folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`. Attribute types of kinds Folio cannot

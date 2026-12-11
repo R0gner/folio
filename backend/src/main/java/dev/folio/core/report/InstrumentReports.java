@@ -5,6 +5,7 @@ import static dev.folio.core.PpNumberUtil.round2;
 import static dev.folio.core.PpNumberUtil.round4;
 
 import dev.folio.core.PpNumberUtil;
+import dev.folio.core.PriceChange;
 import dev.folio.core.model.CoreModels.InstrumentDetail;
 import dev.folio.core.model.CoreModels.InstrumentMetadata;
 import dev.folio.core.model.CoreModels.InstrumentPosition;
@@ -56,7 +57,7 @@ public final class InstrumentReports {
         }
         Interval interval = scope.interval(from, to);
 
-        SecurityPrice latest = security.getSecurityPrice(interval.getEnd());
+        PriceChange price = PriceChange.of(security, interval.getEnd());
         SecurityInfo secInfo = new SecurityInfo(
             security.getUUID(),
             security.getName(),
@@ -67,8 +68,10 @@ public final class InstrumentReports {
             security.getFeed(),
             blankToNull(security.getNote()),
             security.isRetired(),
-            latest != null ? PpNumberUtil.quoteValue(latest.getValue()) : null,
-            latest != null ? latest.getDate() : null
+            price.latestValue(),
+            price.latestDate(),
+            price.pct(),
+            price.previousDate()
         );
 
         LazySecurityPerformanceSnapshot secPerf =

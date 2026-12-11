@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Watchlist, WatchlistEntry } from '@/api/types';
+import { PriceChange } from '@/components/domain/PriceChange';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -18,13 +19,9 @@ import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, useInstrumentsQuery, useWatchlistMutation, useWatchlistsQuery } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
-import { formatCurrency, formatDate, formatPercent } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
 
 const NEW_LIST = '__new__';
-
-function changeTone(v: number | null): string {
-  return v === null || v === 0 ? 'text-fg-muted' : v > 0 ? 'text-positive' : 'text-negative';
-}
 
 /**
  * Portfolio Performance's watchlists. Entries are object rows to the security page; removing a
@@ -163,11 +160,7 @@ function EntriesSection({ watchlist }: { watchlist: Watchlist }) {
         header: t('watchlists.change'),
         align: 'right',
         cellClassName: 'tabular-nums whitespace-nowrap',
-        cell: (e) => (
-          <span className={changeTone(e.changePct)}>
-            {formatPercent(e.changePct, locale, { signed: true, isRatio: true })}
-          </span>
-        ),
+        cell: (e) => <PriceChange pct={e.changePct} previousDate={e.previousPriceDate} compact />,
       },
     ],
     [t, locale],
@@ -197,9 +190,7 @@ function EntriesSection({ watchlist }: { watchlist: Watchlist }) {
               <div className="text-sm font-semibold tabular-nums text-fg">
                 {formatCurrency(e.latestPrice, e.currency, locale)}
               </div>
-              <div className={`text-[11px] tabular-nums ${changeTone(e.changePct)}`}>
-                {formatPercent(e.changePct, locale, { signed: true, isRatio: true })}
-              </div>
+              <PriceChange pct={e.changePct} previousDate={e.previousPriceDate} compact className="text-[11px]" />
             </>
           ),
         })}

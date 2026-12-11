@@ -267,7 +267,7 @@
     "title": "Aktivitäten & Backups",
     "tabAudit": "Aktivitäten",
     "tabBackups": "Backups",
-    "tabRules": "Buchungsregeln",
+    "tabRules": "Regeln",
     "readOnlyBanner": "Schreibschutz ist aktiv. Importe und Backup-Wiederherstellungen sind deaktiviert.",
     "demoBanner": "Der Demo-Modus ist schreibgeschützt. Aktivitäten, Backups und Importe stehen auf selbst gehosteten Instanzen zur Verfügung.",
     "timestamp": "Zeitpunkt",
@@ -364,7 +364,7 @@
     "noEntries": "Diese Watchlist ist leer. Füge Wertpapiere hinzu.",
     "count_one": "{{count}} Wertpapier",
     "count_other": "{{count}} Wertpapiere",
-    "change": "Veränderung",
+    "change": "Veränderung (1T)",
     "name": "Name",
     "save": "Speichern",
     "delete": "Watchlist löschen",
@@ -375,5 +375,10 @@
     "onList": "Auf der Watchlist",
     "putOnList": "Auf die Watchlist",
     "createWith": "Watchlist „{{name}}“ anlegen und hinzufügen"
+  },
+  "priceChange": {
+    "day": "1T",
+    "since": "ggü. {{date}}",
+    "column": "Veränderung (1T)"
   }
 }

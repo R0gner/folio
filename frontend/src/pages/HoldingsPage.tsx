@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, List, PieChart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { HoldingItem, HoldingsResponse } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
@@ -215,8 +215,8 @@ export function HoldingsPage() {
             onValueChange={setViewMode}
             ariaLabel={t('holdings.title')}
             tabs={[
-              { value: 'list', label: t('holdings.viewList') },
-              { value: 'donut', label: t('holdings.viewDonut') },
+              { value: 'list', label: t('holdings.viewList'), icon: List },
+              { value: 'donut', label: t('holdings.viewDonut'), icon: PieChart },
             ]}
           />
         }

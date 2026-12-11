@@ -1,11 +1,14 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { usePageSwipe } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
 
 export interface PageTab<T extends string> {
   value: T;
   label: string;
-  /** Small count after the label, e.g. `(12)`. */
+  /** Leading icon; with it the content below needs no heading of its own. */
+  icon?: LucideIcon;
+  /** Count badge after the label (backups, bookings, ...). */
   count?: number;
 }
 
@@ -65,6 +68,7 @@ export function PageTabs<T extends string>({
     >
       {tabs.map((tab) => {
         const active = tab.value === value;
+        const Icon = tab.icon;
         return (
           <button
             key={tab.value}
@@ -73,14 +77,20 @@ export function PageTabs<T extends string>({
             aria-selected={active}
             onClick={() => onValueChange(tab.value)}
             className={cn(
-              'flex-1 md:flex-none h-11 px-2 md:px-0.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
+              'flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-1.5 md:px-0.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
               'focus:outline-none focus-visible:text-fg focus-visible:underline',
               active ? 'text-fg' : 'text-fg-muted hover:text-fg',
             )}
           >
-            {tab.label}
+            {Icon && <Icon className={cn('h-4 w-4 shrink-0', active && 'text-accent')} aria-hidden="true" />}
+            <span>{tab.label}</span>
             {tab.count !== undefined && (
-              <span className={cn('ml-1.5 text-xs tabular-nums', active ? 'text-accent' : 'text-fg-subtle')}>
+              <span
+                className={cn(
+                  'inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
+                  active ? 'bg-accent/15 text-accent' : 'bg-surface-hover text-fg-muted',
+                )}
+              >
                 {tab.count}
               </span>
             )}

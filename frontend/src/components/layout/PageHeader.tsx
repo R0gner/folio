@@ -78,30 +78,57 @@ function SectionHeader({
   className,
 }: PageHeaderProps) {
   const hasTopRow = Boolean(subtitle || actions);
+  const topRow = (padded: boolean) => (
+    <div
+      className={cn(
+        'flex justify-between gap-2.5',
+        padded && 'px-3.5 py-3 md:p-0',
+        actionsLayout === 'inline' ? 'flex-row items-center' : 'flex-col md:flex-row md:items-center',
+        !hasTopRow && 'hidden md:flex',
+      )}
+    >
+      <div className="min-w-0">
+        <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg">{title}</h1>
+        {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums truncate">{subtitle}</p>}
+      </div>
+      {actions}
+    </div>
+  );
+
+  if (tabs) {
+    // Tabs are a sibling of the header inside <Page>, so they can stick under the top bar while the
+    // page scrolls (swiping far down still shows which tab is active).
+    return (
+      <>
+        <div
+          className={cn(
+            'border-b border-border md:border-none bg-surface md:bg-transparent md:mb-1!',
+            !hasTopRow && 'hidden md:block',
+            className,
+          )}
+        >
+          {topRow(true)}
+        </div>
+        <div className={cn('sticky top-12 md:top-14 z-20 bg-surface md:bg-bg', children && 'md:mb-3!')}>{tabs}</div>
+        {children && (
+          <div className="px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
+            {children}
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div
       className={cn(
-        'flex flex-col md:gap-3 border-b border-border md:border-none bg-surface md:bg-transparent',
-        !hasTopRow && !children && (tabs ? 'border-b-0' : 'hidden md:flex'),
+        'flex flex-col gap-2.5 px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent',
+        !hasTopRow && !children && 'hidden md:flex',
         className,
       )}
     >
-      <div
-        className={cn(
-          'px-3.5 py-3 md:p-0 flex justify-between gap-2.5',
-          actionsLayout === 'inline' ? 'flex-row items-center' : 'flex-col md:flex-row md:items-center',
-          !hasTopRow && 'hidden md:flex',
-        )}
-      >
-        <div className="min-w-0">
-          <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg">{title}</h1>
-          {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums truncate">{subtitle}</p>}
-        </div>
-        {actions}
-      </div>
-      {/* Phones: tabs sit flush under the top bar; desktop: under the title. */}
-      {tabs && <div className="order-first md:order-none">{tabs}</div>}
-      {children && <div className={cn('px-3.5 pb-3 md:p-0', !hasTopRow && 'pt-3')}>{children}</div>}
+      {topRow(false)}
+      {children}
     </div>
   );
 }

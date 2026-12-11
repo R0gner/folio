@@ -1,0 +1,32 @@
+import { useTranslation } from 'react-i18next';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { cn } from '@/lib/cn';
+import { formatDate, formatPercent } from '@/lib/format';
+
+/**
+ * Change of the latest price against the price before it (backend `changePct`), with what it refers
+ * to: `compact` shows a short "1T" tag (lists), otherwise "ggü. <date of the previous price>".
+ */
+export function PriceChange({
+  pct,
+  previousDate,
+  compact = false,
+  className,
+}: {
+  pct: number | null;
+  previousDate: string | null;
+  compact?: boolean;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  if (pct === null) return null;
+  const tone = pct > 0 ? 'text-positive' : pct < 0 ? 'text-negative' : 'text-fg-muted';
+  const since = previousDate ? t('priceChange.since', { date: formatDate(previousDate, locale) }) : undefined;
+  return (
+    <span className={cn('inline-flex items-baseline gap-1 tabular-nums', className)} title={since}>
+      <span className={tone}>{formatPercent(pct, locale, { signed: true, isRatio: true })}</span>
+      <span className="text-[10px] font-medium text-fg-subtle">{compact ? t('priceChange.day') : since}</span>
+    </span>
+  );
+}

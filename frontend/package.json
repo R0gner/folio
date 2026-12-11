@@ -10,7 +10,8 @@
     "typecheck": "node node_modules/typescript-7/bin/tsc -b",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "conventions": "node scripts/check-conventions.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "perf": "node scripts/perf-budget.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.14",

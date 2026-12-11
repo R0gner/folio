@@ -38,8 +38,9 @@ interface SheetShellProps extends DialogBaseProps {
   /** Pinned under the title, outside the scroller (a search field): never moves when results change. */
   pinned?: ReactNode;
   /**
-   * Fixed height instead of content height, for sheets whose content changes while typing (search).
-   * With `interactive-widget=resizes-content` the height follows the on-screen keyboard.
+   * Fixed top edge instead of content height, for sheets whose content changes while typing (search):
+   * the sheet always opens at its keyboard-open size, so focusing the field moves nothing.
+   * `interactive-widget=resizes-content` lifts only the bottom edge above the keyboard.
    */
   tall?: boolean;
 }
@@ -75,7 +76,8 @@ export function SheetShell({
           className={cn(
             'folio-sheet fixed z-50 flex flex-col bg-surface shadow-2xl focus:outline-none',
             'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t border-border',
-            tall && 'h-[85dvh] md:h-auto md:min-h-[60vh]',
+            // Top edge pinned below the app bar: opening the keyboard only moves the bottom edge.
+            tall && 'top-16 max-h-none md:top-auto md:max-h-[85dvh] md:min-h-[60vh]',
             panel &&
               'folio-sheet-panel md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[420px] md:rounded-none md:border-t-0 md:border-l',
           )}

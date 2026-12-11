@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, Moon, Pencil, Sun } from 'lucide-react';
+import { ArrowRight, Eye, List, Moon, Pencil, PieChart, Sun } from 'lucide-react';
 import type { PerformanceSeriesPoint } from '@/api/types';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
@@ -217,8 +217,8 @@ export function DevComponentsPage() {
                     ariaLabel="Sample view"
                     swipe={false}
                     tabs={[
-                      { value: 'value', label: 'List' },
-                      { value: 'percent', label: 'Donut', count: 10 },
+                      { value: 'value', label: 'List', icon: List, count: 12 },
+                      { value: 'percent', label: 'Donut', icon: PieChart },
                     ]}
                   />
                 }

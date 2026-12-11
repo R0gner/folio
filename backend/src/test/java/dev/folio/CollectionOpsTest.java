@@ -30,6 +30,9 @@ class CollectionOpsTest {
             JsonNode first = w.get("securities").get(0);
             assertTrue(first.get("latestPrice").asDouble() > 0, "entries carry the latest price");
             assertTrue(first.hasNonNull("currency"));
+            assertTrue(first.has("changePct") && first.has("previousPriceDate"));
+            JsonNode sec = app.get("/api/v1/files/sample/instruments/" + a).get("security");
+            assertTrue(sec.has("changePct") && sec.has("previousPriceDate"), "security page shows the same change");
 
             app.changes("""
                 {"changes":[{"op":"watchlist.create","input":{"name":"ideas"}}]}""", 409);
