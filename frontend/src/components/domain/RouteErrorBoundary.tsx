@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { ErrorBanner } from '@/components/domain/StateFeedback';
+import { ErrorBanner } from '@/components/ui/QueryState';
+import { errorMessage } from '@/lib/errors';
 
 interface RouteErrorBoundaryProps {
   resetKey: string;
@@ -24,7 +25,7 @@ export class RouteErrorBoundary extends Component<
   static getDerivedStateFromError(error: unknown): RouteErrorBoundaryState {
     return {
       hasError: true,
-      message: error instanceof Error ? error.message : 'Unexpected render error',
+      message: errorMessage(error) ?? 'Unexpected render error',
     };
   }
 

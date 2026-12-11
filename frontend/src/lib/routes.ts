@@ -1,0 +1,84 @@
+import {
+  ArrowLeftRight,
+  Briefcase,
+  Coins,
+  History,
+  Landmark,
+  LayoutDashboard,
+  PieChart,
+  TrendingUp,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * Single source of truth for Folio's routes: the nav entries and which paths are detail views of
+ * which nav entry. A new page adds one entry here instead of teaching AppShell another regex.
+ */
+export interface NavRoute {
+  to: string;
+  labelKey: string;
+  icon: LucideIcon;
+  /** Match only the exact path (otherwise sub-paths keep this entry active). */
+  end?: boolean;
+}
+
+export const NAV_ROUTES: readonly NavRoute[] = [
+  { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
+  { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
+  { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark },
+  { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
+  { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
+  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
+  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
+  { to: '/activity', labelKey: 'nav.activity', icon: History },
+];
+
+interface DetailRoute {
+  pattern: RegExp;
+  /** Nav entry the detail belongs to: back target without history, highlighted nav item. */
+  parent: string;
+  /** Detail reachable from many lists; the opener passes its nav entry as `state.fromTab`. */
+  sharedEntity?: boolean;
+}
+
+const DETAIL_ROUTES: readonly DetailRoute[] = [
+  { pattern: /^\/securities\/.+/, parent: '/holdings', sharedEntity: true },
+  { pattern: /^\/holdings\/.+/, parent: '/holdings', sharedEntity: true },
+  { pattern: /^\/dividends\/.+/, parent: '/dividends' },
+  { pattern: /^\/accounts\/.+/, parent: '/accounts' },
+];
+
+export interface ResolvedRoute {
+  isDetail: boolean;
+  /** Nav entry this path belongs to (for detail views: its parent). */
+  navRoot: string;
+  /** i18n key of the nav entry, used as bar title fallback. */
+  titleKey: string;
+  /** Shared entity detail (security): the nav highlight follows `state.fromTab`. */
+  sharedEntity: boolean;
+}
+
+function navFor(path: string): NavRoute | undefined {
+  return NAV_ROUTES.find((r) => (r.to === '/' ? path === '/' : path === r.to || path.startsWith(`${r.to}/`)));
+}
+
+export function resolveRoute(pathname: string, state?: unknown): ResolvedRoute {
+  const detail = DETAIL_ROUTES.find((d) => d.pattern.test(pathname));
+  if (detail) {
+    const fromTab = detail.sharedEntity ? (state as { fromTab?: string } | null)?.fromTab : undefined;
+    const navRoot = fromTab && navFor(fromTab) ? fromTab : detail.parent;
+    return {
+      isDetail: true,
+      navRoot,
+      titleKey: navFor(detail.parent)?.labelKey ?? 'app.name',
+      sharedEntity: Boolean(detail.sharedEntity),
+    };
+  }
+  const nav = navFor(pathname);
+  return { isDetail: false, navRoot: nav?.to ?? '/', titleKey: nav?.labelKey ?? 'app.name', sharedEntity: false };
+}
+
+/** The only place that knows the security detail URL. */
+export function securityPath(uuid: string): string {
+  return `/securities/${uuid}`;
+}

@@ -1,39 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
 import { CHART_PALETTE } from '@/components/charts/EChart';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { persistentStore } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { saveRouteScroll } from '@/hooks/useScrollRestoration';
 import { formatCurrency, formatPercent } from '@/lib/format';
 
+const isStringArray = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === 'string');
+
 function readStoredDrillPath(key: string): string[] {
-  try {
-    const raw = sessionStorage.getItem(key);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) {
-      return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return [];
+  return persistentStore.read<string[]>(key, [], { isValid: isStringArray });
 }
 
 function writeStoredDrillPath(key: string, path: string[]) {
-  try {
-    if (path.length === 0) {
-      sessionStorage.removeItem(key);
-    } else {
-      sessionStorage.setItem(key, JSON.stringify(path));
-    }
-  } catch {
-    // ignore storage errors
-  }
+  persistentStore.write(key, path.length === 0 ? undefined : path);
 }
 
 interface DrilldownEntry extends DonutSliceInput {
@@ -84,8 +69,8 @@ export function DrilldownDonut({
   maxLegendItems = 8,
 }: DrilldownDonutProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const location = useLocation();
+  const openSecurity = useOpenSecurity();
   const { locale, selectedFileId } = usePortfolio();
 
   const storageKey = `folio:donut-path:${selectedFileId ?? 'default'}:${location.pathname}:${taxonomy.id}`;
@@ -186,12 +171,10 @@ export function DrilldownDonut({
         entry.positionType === 'security' &&
         entry.positionUuid
       ) {
-        saveRouteScroll(location.pathname);
-        const fromTab = location.pathname === '/taxonomies' ? '/taxonomies' : '/';
-        navigate(`/securities/${entry.positionUuid}`, { state: { fromTab } });
+        openSecurity(entry.positionUuid);
       }
     },
-    [location.pathname, navigate, setPath, trail],
+    [openSecurity, setPath, trail],
   );
 
   const handleSelectSlice = useCallback(

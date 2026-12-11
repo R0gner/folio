@@ -1,54 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import * as Dialog from '@radix-ui/react-dialog';
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  Briefcase,
-  Coins,
-  Download,
-  Filter,
-  History,
-  Landmark,
-  LayoutDashboard,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PieChart,
-  Settings,
-  TrendingUp,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, Download, Filter, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/EChart';
 import { ImportModal } from '@/components/domain/ImportModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { BottomSheet, DialogClose, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
+import { useBack } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { cn } from '@/lib/cn';
+import { NAV_ROUTES, resolveRoute, type NavRoute } from '@/lib/routes';
 import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
 import { FilterControls, GlobalControls, SettingsControls } from './GlobalControls';
-
-interface NavItem {
-  to: string;
-  labelKey: string;
-  icon: typeof LayoutDashboard;
-  end?: boolean;
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
-  { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
-  { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark },
-  { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
-  { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
-  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
-  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
-  { to: '/activity', labelKey: 'nav.activity', icon: History },
-];
 
 // Shared timing for every part of the desktop sidebar morph (width, brand glide, label fade).
 const SIDEBAR_MOTION = 'duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
@@ -70,16 +37,47 @@ function SidebarLabel({ hidden, children }: { hidden: boolean; children: ReactNo
   );
 }
 
-function resolveMobileTitleKey(pathname: string): string {
-  if (pathname === '/') return 'nav.overview';
-  if (pathname === '/holdings') return 'nav.holdings';
-  if (pathname.startsWith('/accounts')) return 'nav.accounts';
-  if (pathname.startsWith('/trades')) return 'nav.trades';
-  if (pathname.startsWith('/dividends')) return 'nav.dividends';
-  if (pathname.startsWith('/taxonomies')) return 'nav.taxonomies';
-  if (pathname.startsWith('/transactions')) return 'nav.transactions';
-  if (pathname.startsWith('/activity')) return 'nav.activity';
-  return 'app.name';
+/** One nav entry, shared by the desktop sidebar and the mobile drawer. */
+function NavItem({
+  route,
+  active,
+  variant,
+  collapsed = false,
+  onNavigate,
+}: {
+  route: NavRoute;
+  active: boolean;
+  variant: 'sidebar' | 'drawer';
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { to, labelKey, icon: Icon, end } = route;
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      onClick={onNavigate}
+      title={variant === 'sidebar' && collapsed ? t(labelKey) : undefined}
+      aria-current={active ? 'page' : undefined}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center rounded-lg text-sm font-medium transition-colors',
+          variant === 'sidebar' ? 'gap-2.5 px-3 py-2' : 'w-full gap-3 px-3 min-h-[44px] text-left',
+          isActive || active
+            ? 'bg-accent/12 text-accent'
+            : cn('text-fg-muted hover:text-fg hover:bg-surface-hover', variant === 'drawer' && 'active:bg-surface-hover'),
+        )
+      }
+    >
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {variant === 'sidebar' ? (
+        <SidebarLabel hidden={collapsed}>{t(labelKey)}</SidebarLabel>
+      ) : (
+        <span className="truncate">{t(labelKey)}</span>
+      )}
+    </NavLink>
+  );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -106,34 +104,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   };
 
-  const isSecurityDetail =
-    location.pathname.startsWith('/securities/') || /^\/holdings\/.+/.test(location.pathname);
-
-  const isDividendDetail = /^\/dividends\/.+/.test(location.pathname);
-  const isAccountDetail = /^\/accounts\/.+/.test(location.pathname);
-  const isDetailSubView = isSecurityDetail || isDividendDetail || isAccountDetail;
-  const detailFallbackKey = isDividendDetail ? 'nav.dividends' : isAccountDetail ? 'nav.accounts' : 'nav.holdings';
-  const detailFallbackPath = isDividendDetail ? '/dividends' : isAccountDetail ? '/accounts' : '/holdings';
-
-  const fromTab = (location.state as { fromTab?: string } | null)?.fromTab;
-
-  const mobileTitle = isDetailSubView
-    ? detailTitle || t(detailFallbackKey)
-    : t(resolveMobileTitleKey(location.pathname));
+  const route = resolveRoute(location.pathname, location.state);
+  const isDetailSubView = route.isDetail;
+  // A security opened from Trades keeps "Trades" highlighted, not the NavLink match.
+  const isNavActive = (to: string) => route.sharedEntity && route.navRoot === to;
+  const mobileTitle = isDetailSubView ? detailTitle || t(route.titleKey) : t(route.titleKey);
 
   // Detail pages show their title large in the content (PageHeader); the bar only picks it up once
   // that large title has scrolled away. Pages without a PageHeader keep the bar title on mobile.
   const largeTitleShown = isDetailSubView && largeTitleInView === true;
   const compactDetailTitle = isDetailSubView && largeTitleInView === false ? detailTitle : null;
 
-  const handleBack = () => {
-    const historyState = window.history.state as { idx?: number } | null;
-    if (historyState && typeof historyState.idx === 'number' && historyState.idx > 0) {
-      navigate(-1);
-    } else {
-      navigate(detailFallbackPath);
-    }
-  };
+  const handleBack = useBack();
 
   const [importSession, setImportSession] = useState(0);
   const openImportWith = useCallback((files?: File[], error?: string) => {
@@ -242,26 +224,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto overflow-x-hidden">
-          {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              title={collapsed ? t(labelKey) : undefined}
-              aria-current={isSecurityDetail && fromTab === to ? 'page' : undefined}
-              className={({ isActive }) => {
-                const active = isActive || (isSecurityDetail && fromTab === to);
-                return cn(
-                  'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                  active
-                    ? 'bg-accent/12 text-accent'
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-hover',
-                );
-              }}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <SidebarLabel hidden={collapsed}>{t(labelKey)}</SidebarLabel>
-            </NavLink>
+          {NAV_ROUTES.map((r) => (
+            <NavItem key={r.to} route={r} variant="sidebar" collapsed={collapsed} active={isNavActive(r.to)} />
           ))}
         </nav>
 
@@ -385,76 +349,38 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Mobile Split Controls: Filter (Funnel) + Settings (Gear) */}
           <div className="flex md:hidden items-center gap-0.5 shrink-0">
-            <Dialog.Root open={filterDrawerOpen} onOpenChange={handleFilterOpenChange}>
-              <Dialog.Trigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('controls.filters')}
-                  className="h-11 w-11 text-fg-muted hover:text-fg"
-                >
+            <BottomSheet
+              open={filterDrawerOpen}
+              onOpenChange={handleFilterOpenChange}
+              title={t('controls.filters')}
+              trigger={
+                <Button variant="ghost" size="icon" aria-label={t('controls.filters')} className="h-11 w-11 text-fg-muted hover:text-fg">
                   <Filter className="h-4 w-4" />
                 </Button>
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-                <Dialog.Content
-                  aria-describedby={undefined}
-                  className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-border bg-surface p-5 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto focus:outline-none"
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <Dialog.Title className="text-sm font-semibold text-fg">
-                      {t('controls.filters')}
-                    </Dialog.Title>
-                    <Dialog.Close asChild>
-                      <Button variant="ghost" size="icon" aria-label="Close" className="h-11 w-11">
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </Dialog.Close>
-                  </div>
-                  <FilterControls layout="mobile" />
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+              }
+            >
+              <FilterControls layout="mobile" />
+            </BottomSheet>
 
-            <Dialog.Root open={settingsDrawerOpen} onOpenChange={handleSettingsOpenChange}>
-              <Dialog.Trigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('controls.settings')}
-                  className="h-11 w-11 text-fg-muted hover:text-fg"
-                >
+            <BottomSheet
+              open={settingsDrawerOpen}
+              onOpenChange={handleSettingsOpenChange}
+              title={t('controls.settings')}
+              trigger={
+                <Button variant="ghost" size="icon" aria-label={t('controls.settings')} className="h-11 w-11 text-fg-muted hover:text-fg">
                   <Settings className="h-4 w-4" />
                 </Button>
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-                <Dialog.Content
-                  aria-describedby={undefined}
-                  className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-border bg-surface p-5 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto focus:outline-none"
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <Dialog.Title className="text-sm font-semibold text-fg">
-                      {t('controls.settings')}
-                    </Dialog.Title>
-                    <Dialog.Close asChild>
-                      <Button variant="ghost" size="icon" aria-label="Close" className="h-11 w-11">
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </Dialog.Close>
-                  </div>
-                  <SettingsControls
-                    layout="mobile"
-                    onOpenImport={() => {
-                      setSettingsDrawerOpen(false);
-                      dismissAllChartTooltips();
-                      setImportModalOpen(true);
-                    }}
-                  />
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+              }
+            >
+              <SettingsControls
+                layout="mobile"
+                onOpenImport={() => {
+                  setSettingsDrawerOpen(false);
+                  dismissAllChartTooltips();
+                  setImportModalOpen(true);
+                }}
+              />
+            </BottomSheet>
           </div>
         </header>
 
@@ -497,7 +423,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Close"
+            aria-label={t('common.close')}
             onClick={() => setMobileNavOpen(false)}
             className="h-11 w-11 -mr-1.5"
           >
@@ -508,26 +434,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Mobile navigation"
           className="flex-1 p-2.5 space-y-1 overflow-y-auto overscroll-contain"
         >
-          {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setMobileNavOpen(false)}
-              aria-current={isSecurityDetail && fromTab === to ? 'page' : undefined}
-              className={({ isActive }) => {
-                const active = isActive || (isSecurityDetail && fromTab === to);
-                return cn(
-                  'w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left transition-colors',
-                  active
-                    ? 'bg-accent/12 text-accent'
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-hover active:bg-surface-hover',
-                );
-              }}
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{t(labelKey)}</span>
-            </NavLink>
+          {NAV_ROUTES.map((r) => (
+            <NavItem
+              key={r.to}
+              route={r}
+              variant="drawer"
+              active={isNavActive(r.to)}
+              onNavigate={() => setMobileNavOpen(false)}
+            />
           ))}
         </nav>
         {canInstall && (
@@ -546,33 +460,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* iOS Safari Install Instructions Dialog */}
-      <Dialog.Root open={iosInstallOpen} onOpenChange={setIosInstallOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-          <Dialog.Content className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 w-auto sm:w-full sm:max-w-sm rounded-xl border border-border bg-surface p-5 shadow-2xl space-y-3 focus:outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <Dialog.Title className="text-base font-semibold text-fg">
-                {t('controls.installIosTitle')}
-              </Dialog.Title>
-              <Dialog.Close asChild>
-                <Button variant="ghost" size="iconSm" aria-label="Close">
-                  <X className="h-4 w-4" />
-                </Button>
-              </Dialog.Close>
-            </div>
-            <Dialog.Description className="text-sm text-fg-muted leading-relaxed">
-              {t('controls.installIosDesc')}
-            </Dialog.Description>
-            <div className="flex justify-end pt-1">
-              <Dialog.Close asChild>
-                <Button variant="default" size="sm">
-                  {t('import.close')}
-                </Button>
-              </Dialog.Close>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ModalDialog
+        open={iosInstallOpen}
+        onOpenChange={setIosInstallOpen}
+        size="sm"
+        title={t('controls.installIosTitle')}
+        description={t('controls.installIosDesc')}
+        footer={
+          <DialogClose asChild>
+            <Button variant="default" size="sm">
+              {t('import.close')}
+            </Button>
+          </DialogClose>
+        }
+      >
+        {null}
+      </ModalDialog>
 
       {/* PDF / CSV Drag-and-Drop Import Modal (mounted only while open) */}
       {importModalOpen && (

@@ -148,7 +148,8 @@
     "targetWeight": "Soll",
     "unassigned": "Nicht zugeordnet",
     "back": "Zurück",
-    "empty": "In dieser Portfolio-Datei sind keine Klassifizierungen vorhanden."
+    "empty": "In dieser Portfolio-Datei sind keine Klassifizierungen vorhanden.",
+    "chartType": "Diagrammtyp"
   },
   "transactions": {
     "title": "Buchungen",
@@ -165,7 +166,6 @@
     "fees": "Gebühren",
     "taxes": "Steuern",
     "empty": "Keine Buchungen entsprechen dem Filter.",
-    "loadMore": "Mehr laden",
     "count": "{{count}} Buchungen",
     "types": {
       "BUY": "Kauf",
@@ -307,7 +307,8 @@
     "retry": "Erneut versuchen",
     "noFiles": "Keine Portfolio-Dateien gefunden",
     "noFilesDesc": "Binden Sie eine .portfolio- oder .xml-Datei im Datenverzeichnis von Folio ein, um zu starten.",
-    "loadingMore": "Weitere werden geladen…"
+    "loadingMore": "Weitere werden geladen…",
+    "close": "Schließen"
   },
   "accounts": {
     "title": "Konten & Depots",

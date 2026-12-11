@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Page } from '@/components/layout/Page';
+import { PageHeader } from '@/components/layout/PageHeader';
 import {
   ArrowRight,
   Banknote,
@@ -15,7 +17,7 @@ import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
 import { KpiCard } from '@/components/domain/KpiCard';
-import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
+import { EmptyState, ListSkeleton, QueryError } from '@/components/ui/QueryState';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -36,7 +38,8 @@ import {
   usePerformanceQuery,
   useTaxonomiesQuery,
 } from '@/hooks/useQueries';
-import { saveRouteScroll, useScrollRestoration } from '@/hooks/useScrollRestoration';
+import { useSecurityLinkProps } from '@/hooks/useAppNavigation';
+import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { formatCurrency, formatDate, formatIrr, formatPercent } from '@/lib/format';
 
 export function OverviewPage() {
@@ -50,6 +53,7 @@ export function OverviewPage() {
   const [chartMode, setChartMode] = useState<'percent' | 'value'>('value');
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
 
+  const securityLink = useSecurityLinkProps();
   const overviewQuery = useOverviewQuery();
   const performanceQuery = usePerformanceQuery();
   const holdingsQuery = useHoldingsQuery(false);
@@ -93,9 +97,10 @@ export function OverviewPage() {
 
   if (overviewQuery.isError) {
     return (
-      <div className="p-3.5 md:p-0">
-        <ErrorBanner
-          message={overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined}
+      <Page>
+        <PageHeader title={t('overview.title')} />
+        <QueryError
+          query={overviewQuery}
           onRetry={() => {
             void overviewQuery.refetch();
             void performanceQuery.refetch();
@@ -103,15 +108,13 @@ export function OverviewPage() {
             void taxonomiesQuery.refetch();
           }}
         />
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="space-y-3 md:space-y-5">
-      <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg">
-        {t('overview.title')}
-      </h1>
+    <Page className="space-y-3">
+      <PageHeader title={t('overview.title')} />
 
       {/* Cohesive Scalable-Style Hero Performance Module */}
       <section
@@ -407,62 +410,61 @@ export function OverviewPage() {
           </CardHeader>
           <CardContent className="px-0 pb-1 md:px-5 md:pb-5">
             {holdingsInitialLoading ? (
-              <div className="space-y-2 px-3.5 md:px-0">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-              </div>
+              <ListSkeleton className="px-3.5 md:px-0" />
             ) : topHoldings.length === 0 ? (
               <EmptyState title={t('holdings.empty')} />
             ) : (
               <div className="divide-y divide-border">
-                {topHoldings.map((h) => (
-                  <Link
-                    key={h.securityUuid}
-                    to={`/securities/${h.securityUuid}`}
-                    state={{ fromTab: '/' }}
-                    onClick={() => saveRouteScroll('/')}
-                    className="flex items-center justify-between gap-2.5 min-h-[52px] py-2.5 px-3.5 md:px-2 md:-mx-2 md:rounded-lg hover:bg-surface-hover active:bg-surface-hover transition-colors"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium text-fg truncate">{h.name}</div>
-                      <div className="text-xs text-fg-muted truncate">
-                        {h.ticker || h.isin || h.securityCurrency} ·{' '}
-                        {formatPercent(h.weight, locale, { isRatio: true, fractionDigits: 1 })}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="text-right">
-                        <div className="text-sm font-semibold tabular-nums text-fg">
-                          {formatCurrency(h.marketValue, activeCurrency, locale)}
-                        </div>
-                        <div className="mt-0.5">
-                          <Badge
-                            variant={
-                              h.unrealizedGain > 0
-                                ? 'positive'
-                                : h.unrealizedGain < 0
-                                  ? 'negative'
-                                  : 'default'
-                            }
-                            className="tabular-nums"
-                          >
-                            {formatPercent(h.unrealizedGainPct, locale, {
-                              signed: true,
-                              isRatio: true,
-                            })}
-                          </Badge>
+                {topHoldings.map((h) => {
+                  const link = securityLink(h.securityUuid);
+                  return (
+                    <Link
+                      key={h.securityUuid}
+                      to={link.to}
+                      state={link.state}
+                      onClick={link.onNavigate}
+                      className="flex items-center justify-between gap-2.5 min-h-[52px] py-2.5 px-3.5 md:px-2 md:-mx-2 md:rounded-lg hover:bg-surface-hover active:bg-surface-hover transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-fg truncate">{h.name}</div>
+                        <div className="text-xs text-fg-muted truncate">
+                          {h.ticker || h.isin || h.securityCurrency} ·{' '}
+                          {formatPercent(h.weight, locale, { isRatio: true, fractionDigits: 1 })}
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
-                    </div>
-                  </Link>
-                ))}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          <div className="text-sm font-semibold tabular-nums text-fg">
+                            {formatCurrency(h.marketValue, activeCurrency, locale)}
+                          </div>
+                          <div className="mt-0.5">
+                            <Badge
+                              variant={
+                                h.unrealizedGain > 0
+                                  ? 'positive'
+                                  : h.unrealizedGain < 0
+                                    ? 'negative'
+                                    : 'default'
+                              }
+                              className="tabular-nums"
+                            >
+                              {formatPercent(h.unrealizedGainPct, locale, {
+                                signed: true,
+                                isRatio: true,
+                              })}
+                            </Badge>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </CardContent>
         </Card>
       </div>
-    </div>
+    </Page>
   );
 }

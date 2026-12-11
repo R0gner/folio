@@ -1,0 +1,126 @@
+import type { ReactNode } from 'react';
+import { AlertCircle, Inbox, RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { cn } from '@/lib/cn';
+import { errorMessage } from '@/lib/errors';
+
+export function ErrorBanner({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card
+      role="alert"
+      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-negative/40 bg-negative-bg p-4"
+    >
+      <div className="flex items-start gap-2.5">
+        <AlertCircle className="h-4 w-4 text-negative shrink-0 mt-0.5" />
+        <div className="text-sm">
+          <p className="font-medium text-fg">{t('common.error')}</p>
+          {message && <p className="text-xs text-fg-muted mt-0.5">{message}</p>}
+        </div>
+      </div>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          {t('common.retry')}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+export function EmptyState({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-hover text-fg-subtle mb-3">
+        <Inbox className="h-5 w-5" />
+      </div>
+      <p className="text-sm font-medium text-fg">{title}</p>
+      {description && <p className="text-xs text-fg-muted mt-1 max-w-sm">{description}</p>}
+    </div>
+  );
+}
+
+/** Loading placeholder for lists: a stack of row-shaped skeletons. */
+export function ListSkeleton({
+  rows = 3,
+  rowClassName = 'h-12',
+  className,
+}: {
+  rows?: number;
+  rowClassName?: string;
+  className?: string;
+}) {
+  return (
+    <div className={cn('space-y-2', className)}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className={cn('w-full', rowClassName)} />
+      ))}
+    </div>
+  );
+}
+
+/** The slice of a TanStack query result `QueryState` needs (works for infinite queries too). */
+export interface QueryLike<T> {
+  data: T | undefined;
+  error: unknown;
+  isError: boolean;
+  refetch: () => unknown;
+}
+
+/** Error banner with retry for a failed query. Prefer `QueryState`; use this for pages that render progressively. */
+export function QueryError({
+  query,
+  className = 'p-3.5 md:p-0',
+  onRetry,
+}: {
+  query: Pick<QueryLike<unknown>, 'error' | 'refetch'>;
+  className?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className={className}>
+      <ErrorBanner message={errorMessage(query.error)} onRetry={onRetry ?? (() => void query.refetch())} />
+    </div>
+  );
+}
+
+/** Inline error of a failed mutation (save, restore, …); renders nothing otherwise. */
+export function MutationError({ mutation }: { mutation: { isError: boolean; error: unknown } }) {
+  return mutation.isError ? <ErrorBanner message={errorMessage(mutation.error)} /> : null;
+}
+
+export interface QueryStateProps<T> {
+  query: QueryLike<T>;
+  /** Shown until the first data arrives; shape it like the final layout. */
+  loading?: ReactNode;
+  /** Decides when `emptyTitle` replaces the content. */
+  isEmpty?: (data: T) => boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  errorClassName?: string;
+  children: (data: T) => ReactNode;
+}
+
+/**
+ * The one loading / error / empty switch for query-backed content. Never hand-roll
+ * `isPending ? <Skeleton/> : isError ? <ErrorBanner/> : …` in a page.
+ */
+export function QueryState<T>({
+  query,
+  loading = <ListSkeleton className="p-3.5 md:p-0" />,
+  isEmpty,
+  emptyTitle,
+  emptyDescription,
+  errorClassName,
+  children,
+}: QueryStateProps<T>) {
+  if (query.isError) return <QueryError query={query} className={errorClassName} />;
+  if (query.data === undefined) return <div aria-busy="true">{loading}</div>;
+  if (emptyTitle && isEmpty?.(query.data)) {
+    return <EmptyState title={emptyTitle} description={emptyDescription} />;
+  }
+  return <>{children(query.data)}</>;
+}

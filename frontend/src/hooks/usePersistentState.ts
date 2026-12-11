@@ -1,0 +1,79 @@
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+
+export interface PersistentStateOptions {
+  /** `session` (default) for filters/sort that reset with the tab; `local` for lasting preferences. */
+  storage?: 'session' | 'local';
+  /** Rejects stale or foreign stored values; the fallback is used instead. */
+  isValid?: (value: unknown) => boolean;
+}
+
+function storageFor(kind: 'session' | 'local'): Storage | null {
+  try {
+    return kind === 'local' ? window.localStorage : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function read<T>(key: string | null, fallback: T, opts: PersistentStateOptions): T {
+  if (key === null) return fallback;
+  try {
+    const raw = storageFor(opts.storage ?? 'session')?.getItem(key);
+    if (raw === null || raw === undefined) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    return opts.isValid && !opts.isValid(parsed) ? fallback : (parsed as T);
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Imperative access for state whose key changes at runtime (e.g. per taxonomy). Same storage and
+ * validation as `usePersistentState`; `undefined` removes the entry.
+ */
+export const persistentStore = {
+  read<T>(key: string, fallback: T, opts: PersistentStateOptions = {}): T {
+    return read(key, fallback, opts);
+  },
+  write(key: string, value: unknown, opts: Pick<PersistentStateOptions, 'storage'> = {}): void {
+    try {
+      const store = storageFor(opts.storage ?? 'session');
+      if (value === undefined) store?.removeItem(key);
+      else store?.setItem(key, JSON.stringify(value));
+    } catch {
+      // quota or privacy mode
+    }
+  },
+};
+
+/**
+ * `useState` that survives navigation (session) or reloads (local). The one way pages keep
+ * filter, sort and view state; never touch `sessionStorage`/`localStorage` in a page.
+ * A `null` key keeps the state in memory only (for reusable hooks with optional persistence).
+ */
+export function usePersistentState<T>(
+  key: string | null,
+  fallback: T,
+  opts: PersistentStateOptions = {},
+): [T, Dispatch<SetStateAction<T>>] {
+  const [value, setValue] = useState<T>(() => read(key, fallback, opts));
+  const storage = opts.storage ?? 'session';
+
+  useEffect(() => {
+    if (key === null) return;
+    try {
+      storageFor(storage)?.setItem(key, JSON.stringify(value));
+    } catch {
+      // quota or privacy mode: state still works for this session
+    }
+  }, [key, storage, value]);
+
+  return [value, setValue];
+}
+
+/** Validator for string unions, e.g. `isOneOf(['list', 'donut'])`. */
+export function isOneOf<T extends string>(values: readonly T[]): (value: unknown) => boolean {
+  return (value) => typeof value === 'string' && (values as readonly string[]).includes(value);
+}
+
+export const isString = (value: unknown): boolean => typeof value === 'string';

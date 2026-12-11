@@ -1,27 +1,19 @@
 import { useMemo, useState } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
-import {
-  Check,
-  CheckCircle2,
-  Copy,
-  FileCode2,
-  History,
-  Info,
-  RotateCcw,
-  Save,
-  ShieldCheck,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Check, Copy, FileCode2, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { AuditEntry, BackupItem } from '@/api/types';
-import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
+import { Page, PageSection } from '@/components/layout/Page';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { ModalDialog } from '@/components/ui/Dialog';
 import { MarkdownView } from '@/components/ui/MarkdownView';
+import { Notice } from '@/components/ui/Notice';
+import { PagedList } from '@/components/ui/PagedList';
+import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -33,30 +25,13 @@ import {
   useRestoreBackupMutation,
   useSaveAccountingRulesMutation,
 } from '@/hooks/useQueries';
+import { formatBytes, formatTimestamp } from '@/lib/format';
 
 type ActivitySection = 'audit' | 'backups' | 'rules';
 type RulesViewMode = 'edit' | 'preview';
 
-function formatTimestamp(iso: string, locale: 'en' | 'de'): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-US', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(parsed);
-}
-
-function formatBytes(bytes: number, locale: 'en' | 'de'): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '—';
-  const intl = locale === 'de' ? 'de-DE' : 'en-US';
-  if (bytes >= 1_048_576) {
-    return `${new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(bytes / 1_048_576)} MB`;
-  }
-  if (bytes >= 1024) {
-    return `${new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
-  }
-  return `${bytes} B`;
-}
+const LIST_SKELETON = <ListSkeleton rows={2} rowClassName="h-10" className="px-3.5 pb-4 md:px-5" />;
+const auditKey = (e: AuditEntry) => `${e.timestamp}-${e.action}-${e.backupId ?? ''}`;
 
 export function ActivityPage() {
   const { t } = useTranslation();
@@ -82,8 +57,7 @@ export function ActivityPage() {
   const activeRulesText = rulesDraft !== null ? rulesDraft : serverRulesContent;
   const hasUnsavedRules = rulesDraft !== null && rulesDraft !== serverRulesContent;
   const isStarterTemplate =
-    rulesQuery.data !== undefined &&
-    (rulesQuery.data.custom === false || rulesQuery.data.source === 'default');
+    rulesQuery.data !== undefined && (rulesQuery.data.custom === false || rulesQuery.data.source === 'default');
 
   const auditColumns = useMemo<DataTableColumn<AuditEntry>[]>(
     () => [
@@ -126,63 +100,52 @@ export function ActivityPage() {
     [t, locale],
   );
 
-  const backupColumns = useMemo<DataTableColumn<BackupItem>[]>(
-    () => [
-      {
-        id: 'createdAt',
-        header: t('activity.timestamp'),
-        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap text-xs',
-        cell: (b) => formatTimestamp(b.createdAt, locale),
-      },
-      {
-        id: 'backupId',
-        header: t('activity.backupFile'),
-        cellClassName: 'font-mono text-xs text-fg max-w-[280px] truncate',
-        cell: (b) => b.backupId,
-      },
-      {
-        id: 'sizeBytes',
-        header: t('activity.backupSize'),
-        align: 'right',
-        cellClassName: 'tabular-nums text-xs text-fg-muted whitespace-nowrap',
-        cell: (b) => formatBytes(b.sizeBytes, locale),
-      },
-      {
-        id: 'actions',
-        header: '',
-        align: 'right',
-        cellClassName: 'whitespace-nowrap',
-        cell: (b) => (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isReadOnly || isRestoring}
-            onClick={() => {
-              setRestoreNotice(null);
-              resetRestore();
-              setRestoreTarget(b);
-            }}
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('activity.restore')}</span>
-          </Button>
-        ),
-      },
-    ],
-    [t, locale, isReadOnly, isRestoring, resetRestore],
+  const restoreButton = (b: BackupItem) => (
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={isReadOnly || isRestoring}
+      onClick={() => {
+        setRestoreNotice(null);
+        resetRestore();
+        setRestoreTarget(b);
+      }}
+    >
+      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>{t('activity.restore')}</span>
+    </Button>
   );
+
+  const backupColumns: DataTableColumn<BackupItem>[] = [
+    {
+      id: 'createdAt',
+      header: t('activity.timestamp'),
+      cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap text-xs',
+      cell: (b) => formatTimestamp(b.createdAt, locale),
+    },
+    {
+      id: 'backupId',
+      header: t('activity.backupFile'),
+      cellClassName: 'font-mono text-xs text-fg max-w-[280px] truncate',
+      cell: (b) => b.backupId,
+    },
+    {
+      id: 'sizeBytes',
+      header: t('activity.backupSize'),
+      align: 'right',
+      cellClassName: 'tabular-nums text-xs text-fg-muted whitespace-nowrap',
+      cell: (b) => formatBytes(b.sizeBytes, locale),
+    },
+    { id: 'actions', header: '', align: 'right', cellClassName: 'whitespace-nowrap', cell: restoreButton },
+  ];
 
   const handleConfirmRestore = () => {
     if (!restoreTarget) return;
-    const targetId = restoreTarget.backupId;
-    restoreMutation.mutate(targetId, {
+    restoreMutation.mutate(restoreTarget.backupId, {
       onSuccess: (res) => {
         setRestoreTarget(null);
         setRestoreNotice(
-          t('activity.restoreSuccess', {
-            restored: res.restoredBackupId,
-            safety: res.preRestoreBackupId,
-          }),
+          t('activity.restoreSuccess', { restored: res.restoredBackupId, safety: res.preRestoreBackupId }),
         );
       },
     });
@@ -215,98 +178,49 @@ export function ActivityPage() {
   };
 
   return (
-    <div className="space-y-0 md:space-y-5">
-      {/* Page Title & Tab Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 px-3.5 py-2.5 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
-        <h1 className="hidden md:flex items-center gap-2 text-xl font-semibold tracking-tight text-fg">
-          <History className="h-5 w-5 text-accent" aria-hidden="true" />
-          <span>{t('activity.title')}</span>
-        </h1>
-        <SegmentedControl
-          value={section}
-          onValueChange={setSection}
-          ariaLabel={t('activity.title')}
-          options={[
-            { value: 'audit', label: t('activity.tabAudit') },
-            { value: 'backups', label: t('activity.tabBackups') },
-            { value: 'rules', label: t('activity.tabRules') },
-          ]}
-        />
-      </div>
+    <Page>
+      <PageHeader
+        title={t('activity.title')}
+        actions={
+          <SegmentedControl
+            value={section}
+            onValueChange={setSection}
+            ariaLabel={t('activity.title')}
+            options={[
+              { value: 'audit', label: t('activity.tabAudit') },
+              { value: 'backups', label: t('activity.tabBackups') },
+              { value: 'rules', label: t('activity.tabRules') },
+            ]}
+          />
+        }
+      />
 
-      {/* Demo / Read-Only Info Banner */}
       {isReadOnly && (
-        <div className="mx-3.5 my-2.5 md:mx-0 md:my-0 flex items-center gap-2.5 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-xs text-fg-muted">
-          <Info className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
-          <span>
-            {IS_DEMO_MODE ? t('activity.demoBanner') : t('activity.readOnlyBanner')}
-          </span>
-        </div>
+        <Notice className="mx-3.5 my-2.5 md:mx-0 md:my-0">
+          {IS_DEMO_MODE ? t('activity.demoBanner') : t('activity.readOnlyBanner')}
+        </Notice>
       )}
 
-      {/* Restore Success Banner */}
       {restoreNotice && (
-        <div className="mx-3.5 my-2.5 md:mx-0 md:my-0 flex items-center justify-between gap-2.5 rounded-lg border border-positive/30 bg-positive/10 px-3.5 py-2.5 text-xs text-positive">
-          <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{restoreNotice}</span>
-          </div>
-          <Button
-            variant="ghost"
-            size="iconSm"
-            aria-label="Close"
-            onClick={() => setRestoreNotice(null)}
-          >
-            <X className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        <Notice tone="success" onDismiss={() => setRestoreNotice(null)} className="mx-3.5 my-2.5 md:mx-0 md:my-0">
+          {restoreNotice}
+        </Notice>
       )}
 
-      {/* Audit Log Tab */}
       {section === 'audit' && (
-        <Card bleed className="border-t-0 md:border-t overflow-hidden">
-          <CardHeader className="px-3.5 py-3 md:px-5 md:py-3.5">
-            <CardTitle>{t('activity.tabAudit')}</CardTitle>
-            {auditQuery.data && (
-              <span className="text-xs text-fg-muted tabular-nums">
-                {auditQuery.data.entries.length}
-              </span>
-            )}
-          </CardHeader>
-          <CardContent className="px-0 pb-1 md:px-0 md:pb-0">
-            {auditQuery.isError ? (
-              <div className="p-4">
-                <ErrorBanner
-                  message={
-                    auditQuery.error instanceof Error ? auditQuery.error.message : undefined
-                  }
-                  onRetry={() => void auditQuery.refetch()}
-                />
-              </div>
-            ) : auditQuery.isPending ? (
-              <div className="space-y-2 px-3.5 pb-4 md:px-5">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            ) : !auditQuery.data || auditQuery.data.entries.length === 0 ? (
-              <EmptyState title={t('activity.auditEmpty')} />
-            ) : (
-              <>
-                <div className="hidden md:block">
-                  <DataTable
-                    data={auditQuery.data.entries}
-                    columns={auditColumns}
-                    getRowKey={(e) => `${e.timestamp}-${e.action}-${e.backupId ?? ''}`}
-                    compact
-                    borderedTop
-                  />
-                </div>
-                <div className="md:hidden divide-y divide-border border-t border-border">
-                  {auditQuery.data.entries.map((entry) => (
-                    <div
-                      key={`${entry.timestamp}-${entry.action}-${entry.backupId ?? ''}`}
-                      className="px-3.5 py-2.5 space-y-1 text-xs"
-                    >
+        <PageSection title={t('activity.tabAudit')} aside={auditQuery.data && String(auditQuery.data.entries.length)}>
+          <QueryState query={auditQuery} loading={LIST_SKELETON} errorClassName="p-4">
+            {(audit) => (
+              <PagedList
+                rows={audit.entries}
+                columns={auditColumns}
+                getRowKey={auditKey}
+                compact
+                borderedTop
+                emptyTitle={t('activity.auditEmpty')}
+                renderMobileRow={(entry) => ({
+                  main: (
+                    <div className="space-y-1 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <Badge variant="accent">{entry.source || 'api'}</Badge>
@@ -320,99 +234,56 @@ export function ActivityPage() {
                       </div>
                       <div className="text-fg">{entry.summary}</div>
                       {entry.backupId && (
-                        <div className="font-mono text-[11px] text-fg-subtle truncate">
-                          {entry.backupId}
-                        </div>
+                        <div className="font-mono text-[11px] text-fg-subtle truncate">{entry.backupId}</div>
                       )}
                     </div>
-                  ))}
-                </div>
-              </>
+                  ),
+                })}
+              />
             )}
-          </CardContent>
-        </Card>
+          </QueryState>
+        </PageSection>
       )}
 
-      {/* Backups Tab */}
       {section === 'backups' && (
-        <Card bleed className="border-t-0 md:border-t overflow-hidden">
-          <CardHeader className="px-3.5 py-3 md:px-5 md:py-3.5">
+        <PageSection
+          title={
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
               <span>{t('activity.tabBackups')}</span>
             </CardTitle>
-            {backupsQuery.data && (
-              <span className="text-xs text-fg-muted tabular-nums">
-                {backupsQuery.data.backups.length}
-              </span>
-            )}
-          </CardHeader>
-          <CardContent className="px-0 pb-1 md:px-0 md:pb-0">
-            {backupsQuery.isError ? (
-              <div className="p-4">
-                <ErrorBanner
-                  message={
-                    backupsQuery.error instanceof Error ? backupsQuery.error.message : undefined
-                  }
-                  onRetry={() => void backupsQuery.refetch()}
-                />
-              </div>
-            ) : backupsQuery.isPending ? (
-              <div className="space-y-2 px-3.5 pb-4 md:px-5">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            ) : !backupsQuery.data || backupsQuery.data.backups.length === 0 ? (
-              <EmptyState title={t('activity.backupsEmpty')} />
-            ) : (
-              <>
-                <div className="hidden md:block">
-                  <DataTable
-                    data={backupsQuery.data.backups}
-                    columns={backupColumns}
-                    getRowKey={(b) => b.backupId}
-                    compact
-                    borderedTop
-                  />
-                </div>
-                <div className="md:hidden divide-y divide-border border-t border-border">
-                  {backupsQuery.data.backups.map((b) => (
-                    <div
-                      key={b.backupId}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="font-mono text-fg truncate">{b.backupId}</div>
-                        <div className="text-fg-muted tabular-nums mt-0.5">
-                          {formatTimestamp(b.createdAt, locale)} · {formatBytes(b.sizeBytes, locale)}
-                        </div>
+          }
+          aside={backupsQuery.data && String(backupsQuery.data.backups.length)}
+        >
+          <QueryState query={backupsQuery} loading={LIST_SKELETON} errorClassName="p-4">
+            {(backups) => (
+              <PagedList
+                rows={backups.backups}
+                columns={backupColumns}
+                getRowKey={(b) => b.backupId}
+                compact
+                borderedTop
+                emptyTitle={t('activity.backupsEmpty')}
+                renderMobileRow={(b) => ({
+                  main: (
+                    <div className="text-xs">
+                      <div className="font-mono text-fg truncate">{b.backupId}</div>
+                      <div className="text-fg-muted tabular-nums mt-0.5">
+                        {formatTimestamp(b.createdAt, locale)} · {formatBytes(b.sizeBytes, locale)}
                       </div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={isReadOnly || restoreMutation.isPending}
-                        onClick={() => {
-                          setRestoreNotice(null);
-                          restoreMutation.reset();
-                          setRestoreTarget(b);
-                        }}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t('activity.restore')}</span>
-                      </Button>
                     </div>
-                  ))}
-                </div>
-              </>
+                  ),
+                  aside: restoreButton(b),
+                })}
+              />
             )}
-          </CardContent>
-        </Card>
+          </QueryState>
+        </PageSection>
       )}
 
-      {/* Accounting Rules Tab */}
       {section === 'rules' && (
-        <Card bleed className="border-t-0 md:border-t overflow-hidden">
-          <CardHeader className="px-3.5 py-3 md:px-5 md:py-3.5">
+        <PageSection>
+          <CardHeader className="md:pb-3">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="flex items-center gap-2">
                 <FileCode2 className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -420,14 +291,10 @@ export function ActivityPage() {
               </CardTitle>
               {rulesQuery.data && (
                 <Badge variant={isStarterTemplate ? 'default' : 'accent'}>
-                  {isStarterTemplate
-                    ? t('activity.rulesSourceDefault')
-                    : t('activity.rulesSourceCustom')}
+                  {isStarterTemplate ? t('activity.rulesSourceDefault') : t('activity.rulesSourceCustom')}
                 </Badge>
               )}
-              {hasUnsavedRules && (
-                <Badge variant="default">{t('activity.unsavedChanges')}</Badge>
-              )}
+              {hasUnsavedRules && <Badge variant="default">{t('activity.unsavedChanges')}</Badge>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -464,19 +331,10 @@ export function ActivityPage() {
                   onClick={handleSaveRules}
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {saveRulesMutation.isPending
-                      ? t('activity.savingRules')
-                      : t('activity.saveRules')}
-                  </span>
+                  <span>{saveRulesMutation.isPending ? t('activity.savingRules') : t('activity.saveRules')}</span>
                 </Button>
               )}
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!activeRulesText}
-                onClick={() => void handleCopyRules()}
-              >
+              <Button variant="secondary" size="sm" disabled={!activeRulesText} onClick={() => void handleCopyRules()}>
                 {copiedRules ? (
                   <Check className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
                 ) : (
@@ -490,112 +348,58 @@ export function ActivityPage() {
             <p className="text-xs text-fg-muted">
               {t('activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
             </p>
+            {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
+            {rulesSavedNotice && <Notice tone="success">{t('activity.rulesSaved')}</Notice>}
+            <MutationError mutation={saveRulesMutation} />
 
-            {isStarterTemplate && (
-              <div className="flex items-start gap-2.5 rounded-lg border border-accent/25 bg-accent/8 px-3.5 py-2.5 text-xs text-fg">
-                <Sparkles className="h-4 w-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
-                <span className="leading-relaxed">{t('activity.starterTemplateHint')}</span>
-              </div>
-            )}
-
-            {rulesSavedNotice && (
-              <div className="flex items-center gap-2 rounded-lg border border-positive/30 bg-positive/10 px-3.5 py-2 text-xs text-positive">
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('activity.rulesSaved')}</span>
-              </div>
-            )}
-
-            {saveRulesMutation.isError && (
-              <ErrorBanner
-                message={
-                  saveRulesMutation.error instanceof Error
-                    ? saveRulesMutation.error.message
-                    : undefined
-                }
-              />
-            )}
-
-            {rulesQuery.isError ? (
-              <ErrorBanner
-                message={rulesQuery.error instanceof Error ? rulesQuery.error.message : undefined}
-                onRetry={() => void rulesQuery.refetch()}
-              />
-            ) : rulesQuery.isPending ? (
-              <Skeleton className="h-64 w-full" />
-            ) : !isReadOnly && rulesMode === 'edit' ? (
-              <textarea
-                value={activeRulesText}
-                onChange={(e) => {
-                  setRulesDraft(e.target.value);
-                  if (rulesSavedNotice) setRulesSavedNotice(false);
-                }}
-                aria-label={t('activity.tabRules')}
-                placeholder={t('activity.rulesEditorPlaceholder')}
-                spellCheck={false}
-                className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-18.5rem)] md:min-h-[460px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
-              />
-            ) : (
-              <MarkdownView content={activeRulesText} />
-            )}
+            <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
+              {() =>
+                !isReadOnly && rulesMode === 'edit' ? (
+                  <textarea
+                    value={activeRulesText}
+                    onChange={(e) => {
+                      setRulesDraft(e.target.value);
+                      if (rulesSavedNotice) setRulesSavedNotice(false);
+                    }}
+                    aria-label={t('activity.tabRules')}
+                    placeholder={t('activity.rulesEditorPlaceholder')}
+                    spellCheck={false}
+                    className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-18.5rem)] md:min-h-[460px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
+                  />
+                ) : (
+                  <MarkdownView content={activeRulesText} />
+                )
+              }
+            </QueryState>
           </CardContent>
-        </Card>
+        </PageSection>
       )}
 
-      {/* Restore Confirmation Dialog */}
-      <Dialog.Root
+      <ModalDialog
         open={Boolean(restoreTarget)}
         onOpenChange={(open) => {
-          if (!open && !restoreMutation.isPending) {
-            setRestoreTarget(null);
-          }
+          if (!open && !restoreMutation.isPending) setRestoreTarget(null);
         }}
+        title={t('activity.restoreDialogTitle')}
+        description={t('activity.restoreDialogBody', { backupId: restoreTarget?.backupId ?? '' })}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={restoreMutation.isPending}
+              onClick={() => setRestoreTarget(null)}
+            >
+              {t('import.cancel')}
+            </Button>
+            <Button variant="default" size="sm" disabled={restoreMutation.isPending} onClick={handleConfirmRestore}>
+              {restoreMutation.isPending ? t('activity.restoring') : t('activity.restoreConfirm')}
+            </Button>
+          </>
+        }
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs" />
-          <Dialog.Content className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 w-auto sm:w-full sm:max-w-md rounded-xl border border-border bg-surface p-5 shadow-2xl space-y-4 focus:outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <Dialog.Title className="text-base font-semibold text-fg">
-                {t('activity.restoreDialogTitle')}
-              </Dialog.Title>
-              <Dialog.Close asChild>
-                <Button variant="ghost" size="iconSm" aria-label="Close">
-                  <X className="h-4 w-4" />
-                </Button>
-              </Dialog.Close>
-            </div>
-            <Dialog.Description className="text-sm text-fg-muted leading-relaxed">
-              {t('activity.restoreDialogBody', { backupId: restoreTarget?.backupId ?? '' })}
-            </Dialog.Description>
-            {restoreMutation.isError && (
-              <ErrorBanner
-                message={
-                  restoreMutation.error instanceof Error ? restoreMutation.error.message : undefined
-                }
-              />
-            )}
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={restoreMutation.isPending}
-                onClick={() => setRestoreTarget(null)}
-              >
-                {t('import.cancel')}
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                disabled={restoreMutation.isPending}
-                onClick={handleConfirmRestore}
-              >
-                {restoreMutation.isPending
-                  ? t('activity.restoring')
-                  : t('activity.restoreConfirm')}
-              </Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-    </div>
+        <MutationError mutation={restoreMutation} />
+      </ModalDialog>
+    </Page>
   );
 }

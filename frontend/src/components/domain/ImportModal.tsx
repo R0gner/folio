@@ -11,10 +11,11 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CsvImportPreset, ImportPreviewItem, ImportResponse } from '@/api/types';
-import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { PagedList } from '@/components/ui/PagedList';
+import { ErrorBanner } from '@/components/ui/QueryState';
 import {
   Select,
   SelectContent,
@@ -26,6 +27,7 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useImportMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
+import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { rememberImportTarget, resolveImportTarget } from '@/lib/importTarget';
 import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
@@ -583,14 +585,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 )}
 
                 {(localError || importMutation.isError) && (
-                  <ErrorBanner
-                    message={
-                      localError ||
-                      (importMutation.error instanceof Error
-                        ? importMutation.error.message
-                        : undefined)
-                    }
-                  />
+                  <ErrorBanner message={localError || errorMessage(importMutation.error)} />
                 )}
 
                 {/* Loading Preview */}
@@ -605,65 +600,47 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 {preview && (
                   <div className="space-y-3">
                     {/* Extracted Items */}
-                    {preview.items.length === 0 ? (
-                      <EmptyState title={t('import.noItems')} />
-                    ) : (
-                      <div className="rounded-lg border border-border overflow-hidden">
-                        {/* Desktop DataTable */}
-                        <div className="hidden md:block">
-                          <DataTable
-                            data={preview.items}
-                            columns={previewColumns}
-                            getRowKey={(it) => `${it.filename}-${it.index}`}
-                            getRowClassName={(it) => (skipDuplicates && it.duplicate ? SKIPPED_ROW : undefined)}
-                            compact
-                          />
-                        </div>
-
-                        {/* Mobile Compact List */}
-                        <div className="md:hidden divide-y divide-border">
-                          {preview.items.map((it) => (
-                            <div
-                              key={`${it.filename}-${it.index}`}
-                              className={cn(
-                                'flex items-center justify-between gap-2.5 p-3 text-xs',
-                                skipDuplicates && it.duplicate && SKIPPED_ROW,
-                              )}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <TransactionBadge type={it.type} compact />
-                                  <span className="text-fg-muted tabular-nums">
-                                    {formatDate(it.date, locale, 'short')}
-                                  </span>
-                                  <Badge
-                                    variant={it.duplicate ? 'warning' : 'positive'}
-                                    title={it.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
-                                  >
-                                    {it.duplicate
-                                      ? t('import.statusDuplicate')
-                                      : t('import.statusNew')}
-                                  </Badge>
-                                </div>
-                                <div className="skip-strike font-medium text-fg truncate mt-1">
-                                  {it.securityName || it.isin || '—'}
-                                </div>
+                    <div className="rounded-lg border border-border overflow-hidden">
+                      <PagedList
+                        rows={preview.items}
+                        columns={previewColumns}
+                        getRowKey={(it) => `${it.filename}-${it.index}`}
+                        getRowClassName={(it) => (skipDuplicates && it.duplicate ? SKIPPED_ROW : undefined)}
+                        compact
+                        emptyTitle={t('import.noItems')}
+                        renderMobileRow={(it) => ({
+                          main: (
+                            <div className="text-xs">
+                              <div className="flex items-center gap-1.5">
+                                <TransactionBadge type={it.type} compact />
+                                <span className="text-fg-muted tabular-nums">{formatDate(it.date, locale, 'short')}</span>
+                                <Badge
+                                  variant={it.duplicate ? 'warning' : 'positive'}
+                                  title={it.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
+                                >
+                                  {it.duplicate ? t('import.statusDuplicate') : t('import.statusNew')}
+                                </Badge>
                               </div>
-                              <div className="text-right shrink-0 tabular-nums">
-                                <div className="skip-strike font-semibold text-fg">
-                                  {formatCurrency(it.amount, it.currency || currency, locale)}
-                                </div>
-                                {it.shares !== null && it.shares !== 0 && (
-                                  <div className="text-[11px] text-fg-muted">
-                                    {formatShares(it.shares, locale)} {t('instrument.shares')}
-                                  </div>
-                                )}
+                              <div className="skip-strike font-medium text-fg truncate mt-1">
+                                {it.securityName || it.isin || '—'}
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                          ),
+                          aside: (
+                            <div className="text-xs tabular-nums">
+                              <div className="skip-strike font-semibold text-fg">
+                                {formatCurrency(it.amount, it.currency || currency, locale)}
+                              </div>
+                              {it.shares !== null && it.shares !== 0 && (
+                                <div className="text-[11px] text-fg-muted">
+                                  {formatShares(it.shares, locale)} {t('instrument.shares')}
+                                </div>
+                              )}
+                            </div>
+                          ),
+                        })}
+                      />
+                    </div>
                   </div>
                 )}
               </>

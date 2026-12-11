@@ -21,6 +21,8 @@ export interface DataTableProps<T> {
   sortDir?: 'asc' | 'desc';
   onSort?: (sortKey: string) => void;
   onRowClick?: (row: T) => void;
+  /** Rows without a target stay static. */
+  isRowClickable?: (row: T) => boolean;
   getRowAriaLabel?: (row: T) => string;
   rowRole?: 'link' | 'button';
   /** Extra classes per row, e.g. to mute rows that will be skipped. */
@@ -31,7 +33,7 @@ export interface DataTableProps<T> {
 }
 
 /**
- * Canonical Desktop DataTable primitive.
+ * Desktop table behind `PagedList` (pages use `PagedList`, not this directly).
  * Uses `border-separate border-spacing-0` + static `border-b border-border` on `<td>`
  * and `transition-[background-color]` on `<tr>` so reordering rows during sort toggles
  * NEVER flashes white borders (no `divide-y` + `transition-colors` border-color interpolation).
@@ -44,6 +46,7 @@ export function DataTable<T>({
   sortDir = 'desc',
   onSort,
   onRowClick,
+  isRowClickable,
   getRowAriaLabel,
   rowRole = 'link',
   getRowClassName,
@@ -106,7 +109,7 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {data.map((row) => {
-            const clickable = Boolean(onRowClick);
+            const clickable = Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
             return (
               <tr
                 key={getRowKey(row)}

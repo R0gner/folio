@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Moon, Sun } from 'lucide-react';
 import type { PerformanceSeriesPoint } from '@/api/types';
@@ -6,17 +6,26 @@ import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
+import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
+import { PagedList } from '@/components/ui/PagedList';
+import { QueryState } from '@/components/ui/QueryState';
+import { SearchInput } from '@/components/ui/SearchInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SortSelect } from '@/components/ui/SortSelect';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 
 const SAMPLE_TX_TYPES = [
   'BUY',
@@ -51,26 +60,54 @@ interface SampleRow {
   returnPct: number;
 }
 
-const SAMPLE_ROWS: SampleRow[] = [
-  { id: '1', name: 'MSCI World UCITS ETF', value: 14500.0, returnPct: 24.8 },
-  { id: '2', name: 'Euro Stoxx 600 ETF', value: 6200.5, returnPct: 11.2 },
-  { id: '3', name: 'Global Aggregate Bond', value: 3850.0, returnPct: -2.4 },
-];
+const SAMPLE_NAMES = ['MSCI World UCITS ETF', 'Euro Stoxx 600 ETF', 'Global Aggregate Bond', 'Emerging Markets IMI', 'S&P 500 Equal Weight'];
+const PAGE_SIZE = 5;
+const MAX_PAGES = 4;
+/** Fake server pages, so the gallery shows `PagedList` auto-loading like a real `useInfiniteQuery`. */
+function samplePage(page: number): SampleRow[] {
+  return SAMPLE_NAMES.map((name, i) => {
+    const n = page * PAGE_SIZE + i;
+    return { id: String(n), name: page === 0 ? name : `${name} #${page + 1}`, value: 15000 - n * 640.5, returnPct: 24.8 - n * 2.3 };
+  });
+}
+
+const SORT_FIELDS = ['name', 'value', 'returnPct'] as const;
+type SampleSortField = (typeof SORT_FIELDS)[number];
+const COMPARATORS: Record<SampleSortField, Comparator<SampleRow>> = {
+  name: byText((r) => r.name),
+  value: byNumber((r) => r.value),
+  returnPct: byNumber((r) => r.returnPct),
+};
+
+type QueryDemo = 'data' | 'loading' | 'error' | 'empty';
+const QUERY_DEMOS: Record<QueryDemo, { data: SampleRow[] | undefined; error: unknown; isError: boolean }> = {
+  data: { data: samplePage(0).slice(0, 2), error: null, isError: false },
+  loading: { data: undefined, error: null, isError: false },
+  error: { data: undefined, error: new Error('HTTP 503: portfolio is reloading'), isError: true },
+  empty: { data: [], error: null, isError: false },
+};
 
 export function DevComponentsPage() {
   const { theme, toggleTheme, locale, setLocale } = usePortfolio();
   const [segMode, setSegMode] = useState<'value' | 'percent'>('value');
   const [switchOn, setSwitchOn] = useState(true);
-  const [sortBy, setSortBy] = useState<'name' | 'value' | 'returnPct'>('value');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-
-  const sortedRows = useMemo(() => {
-    const dir = sortDir === 'asc' ? 1 : -1;
-    return SAMPLE_ROWS.slice().sort((a, b) => {
-      if (sortBy === 'name') return a.name.localeCompare(b.name) * dir;
-      return (a[sortBy] - b[sortBy]) * dir;
-    });
-  }, [sortBy, sortDir]);
+  const sort = useSortState<SampleSortField>({ fields: SORT_FIELDS, initial: 'value', ascending: ['name'] });
+  const [pages, setPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loaded = Array.from({ length: pages }, (_, p) => samplePage(p)).flat();
+  const sortedRows = useSortedRows(loaded, sort, COMPARATORS);
+  const fetchNextPage = useCallback(() => {
+    setLoadingMore(true);
+    window.setTimeout(() => {
+      setPages((p) => Math.min(p + 1, MAX_PAGES));
+      setLoadingMore(false);
+    }, 700);
+  }, []);
+  const [queryDemo, setQueryDemo] = useState<QueryDemo>('data');
+  const [search, setSearch] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [fieldValue, setFieldValue] = useState('12,5');
 
   const columns: DataTableColumn<SampleRow>[] = [
     { id: 'name', header: 'Security', sortKey: 'name', cell: (r) => <span className="font-medium text-fg">{r.name}</span> },
@@ -154,52 +191,194 @@ export function DevComponentsPage() {
 
       <main className="max-w-5xl mx-auto px-4 py-6 lg:px-6 space-y-5">
         <p className="text-xs text-fg-muted">
-          Canonical Folio UI primitives (PageHeader, DataTable, SegmentedControl, TransactionBadge, KpiCard, EChart, DonutChart)
+          Canonical Folio building blocks. Pages are assembled from these (AGENTS.md, Page Standard): Page,
+          PageHeader, PageSection, QueryState, PagedList (+ useSortState, SortSelect, SearchInput), Notice,
+          ModalDialog, BottomSheet, FormField, plus the primitives below.
         </p>
 
       <Card>
         <CardHeader>
-          <CardTitle>PageHeader (Detail Page Title Convention)</CardTitle>
+          <CardTitle>Page + PageHeader (section) + PageSection</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-lg border border-dashed border-border md:p-4">
+            <Page>
+              <PageHeader
+                title="Holdings"
+                subtitle="12 positions · €24,550.50"
+                actionsLayout="inline"
+                actions={
+                  <SegmentedControl
+                    value={segMode}
+                    onValueChange={setSegMode}
+                    ariaLabel="Sample view"
+                    options={[
+                      { value: 'value', label: 'List' },
+                      { value: 'percent', label: 'Donut' },
+                    ]}
+                  />
+                }
+              >
+                <SearchInput value={search} onValueChange={setSearch} label="Search securities…" className="sm:max-w-xs" />
+              </PageHeader>
+              <PageSection title="Section title" aside="3 items">
+                <CardContent className="text-xs text-fg-muted">
+                  Full-bleed on phones, rounded card on desktop. Overview pages: section header, title in the mobile
+                  top bar only.
+                </CardContent>
+              </PageSection>
+            </Page>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>PageHeader (detail / pane: large title that fades into the top bar)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <PageHeader
+            variant="pane"
             title="MSCI World UCITS ETF"
             adornment={<Badge className="shrink-0">Inactive</Badge>}
             actions={<div className="text-xl font-bold tabular-nums text-fg">€98.42</div>}
-          >
-            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
-              <Badge>EUNL.DE</Badge>
-              <span>IE00B4L5Y983</span>
-            </div>
-          </PageHeader>
+            subtitle={
+              <div className="flex items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
+                <Badge>EUNL.DE</Badge>
+                <span>IE00B4L5Y983</span>
+              </div>
+            }
+          />
           <p className="text-xs text-fg-muted">
-            Detail pages show their title large in the content. The app top bar shows it compactly only after
-            it has scrolled out of view. Overview pages keep their title in the top bar only.
+            <code>variant="detail"</code> on detail pages (h1, desktop back button, mobile bar frame);{' '}
+            <code>variant="pane"</code> inside a master/detail pane (h2). The app top bar shows the title compactly
+            only after it has scrolled out of view.
           </p>
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden">
-        <CardHeader>
-          <CardTitle>DataTable (Interactive Sorting, Zero Border Flicker)</CardTitle>
-        </CardHeader>
-        <DataTable
-          data={sortedRows}
+      <PageSection
+        title="PagedList (desktop table + mobile cards, sortable, auto-loading pages)"
+        aside={`${sortedRows.length} rows`}
+      >
+        <div className="px-3.5 pb-2 md:hidden">
+          <SortSelect
+            sort={sort}
+            options={[
+              { value: 'value', label: 'Value' },
+              { value: 'returnPct', label: 'Return %' },
+              { value: 'name', label: 'Security' },
+            ]}
+          />
+        </div>
+        <PagedList
+          rows={sortedRows}
           columns={columns}
           getRowKey={(r) => r.id}
-          sortBy={sortBy}
-          sortDir={sortDir}
-          onSort={(key) => {
-            const f = key as 'name' | 'value' | 'returnPct';
-            if (sortBy === f) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
-            else {
-              setSortBy(f);
-              setSortDir(f === 'name' ? 'asc' : 'desc');
-            }
-          }}
+          sort={sort}
+          onRowClick={() => undefined}
+          getRowAriaLabel={(r) => r.name}
           compact
           borderedTop
+          pagination={{ hasNextPage: pages < MAX_PAGES, isFetchingNextPage: loadingMore, fetchNextPage }}
+          renderMobileRow={(r) => ({
+            main: <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
+            aside: (
+              <>
+                <div className="text-sm font-semibold tabular-nums text-fg">€{r.value.toFixed(2)}</div>
+                <div className={`text-[11px] tabular-nums ${r.returnPct >= 0 ? 'text-positive' : 'text-negative'}`}>
+                  {r.returnPct.toFixed(1)}%
+                </div>
+              </>
+            ),
+          })}
         />
+      </PageSection>
+
+      <PageSection
+        title="QueryState (loading / error / empty / data)"
+        aside={
+          <SegmentedControl
+            value={queryDemo}
+            onValueChange={setQueryDemo}
+            ariaLabel="Query state"
+            size="sm"
+            options={[
+              { value: 'data', label: 'Data' },
+              { value: 'loading', label: 'Loading' },
+              { value: 'error', label: 'Error' },
+              { value: 'empty', label: 'Empty' },
+            ]}
+          />
+        }
+      >
+        <CardContent>
+          <QueryState
+            query={{ ...QUERY_DEMOS[queryDemo], refetch: () => setQueryDemo('data') }}
+            isEmpty={(rows) => rows.length === 0}
+            emptyTitle="No positions yet"
+            errorClassName=""
+          >
+            {(rows) => (
+              <ul className="text-sm text-fg space-y-1">
+                {rows.map((r) => (
+                  <li key={r.id}>{r.name}</li>
+                ))}
+              </ul>
+            )}
+          </QueryState>
+        </CardContent>
+      </PageSection>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Notice, FormField, ModalDialog, BottomSheet</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Notice>Read-only mode: changes are disabled.</Notice>
+          <Notice tone="success" onDismiss={() => undefined}>
+            Saved.
+          </Notice>
+          <Notice tone="hint">Tip: start from the template.</Notice>
+          <div className="max-w-xs">
+            <FormField
+              label="Shares"
+              hint="Fractional shares allowed"
+              error={/^\d+([.,]\d+)?$/.test(fieldValue) ? null : 'Enter a number'}
+            >
+              {(field) => <Input {...field} value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} />}
+            </FormField>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ModalDialog
+              open={dialogOpen}
+              onOpenChange={setDialogOpen}
+              title="Restore backup?"
+              description="The current file is backed up first."
+              trigger={<Button variant="secondary">Open dialog</Button>}
+              footer={
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => setDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" onClick={() => setDialogOpen(false)}>
+                    Restore
+                  </Button>
+                </>
+              }
+            >
+              {null}
+            </ModalDialog>
+            <BottomSheet
+              open={sheetOpen}
+              onOpenChange={setSheetOpen}
+              title="Filters"
+              trigger={<Button variant="secondary">Open bottom sheet</Button>}
+            >
+              <p className="text-sm text-fg-muted">Mobile sheet for filters, settings and short edit forms.</p>
+            </BottomSheet>
+          </div>
+        </CardContent>
       </Card>
 
       <Card>
@@ -215,7 +394,7 @@ export function DevComponentsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>SegmentedControl, TimeframeBar, Switch, Buttons, Badges &amp; Inputs</CardTitle>
+          <CardTitle>SegmentedControl, TimeframeBar, Switch, Buttons, Badges &amp; Input</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">

@@ -1,63 +1,83 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Maximize2 } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { InstrumentTransaction, TradeSortField, TradeStatusFilter } from '@/api/types';
-import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import {
-  BUY_MARKER_COLOR,
-  PriceHistoryChart,
-  SELL_MARKER_COLOR,
-} from '@/components/charts/PriceHistoryChart';
+  TRADE_SORT_FIELDS,
+  type InstrumentTransaction,
+  type TradeSortField,
+  type TradeStatusFilter,
+} from '@/api/types';
+import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
+import { BUY_MARKER_COLOR, PriceHistoryChart, SELL_MARKER_COLOR } from '@/components/charts/PriceHistoryChart';
 import { KpiCard } from '@/components/domain/KpiCard';
-import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { TradesTable } from '@/components/domain/TradesTable';
+import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { PagedList } from '@/components/ui/PagedList';
+import { EmptyState, ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
+import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatShares } from '@/lib/format';
+import { INBOUND_TYPES, OUTBOUND_TYPES } from '@/lib/transactionTypes';
 
-type InstrumentTxSortField =
-  | 'date'
-  | 'type'
-  | 'portfolio'
-  | 'account'
-  | 'shares'
-  | 'fees'
-  | 'taxes'
-  | 'amount';
+const TX_FIELDS = ['date', 'type', 'portfolio', 'account', 'shares', 'fees', 'taxes', 'amount'] as const;
+type TxSortField = (typeof TX_FIELDS)[number];
+const DIV_FIELDS = ['date', 'account', 'shares', 'taxes', 'amount'] as const;
+type DivSortField = (typeof DIV_FIELDS)[number];
+
+const TX_COMPARATORS: Record<TxSortField, Comparator<InstrumentTransaction>> = {
+  date: byText((tx) => tx.dateTime),
+  type: byText((tx) => tx.type),
+  portfolio: byText((tx) => tx.portfolioName),
+  account: byText((tx) => tx.accountName),
+  shares: byNumber((tx) => tx.shares),
+  fees: byNumber((tx) => tx.fees),
+  taxes: byNumber((tx) => tx.taxes),
+  amount: byNumber((tx) => tx.amount),
+};
+const BY_DATE_DESC: Comparator<InstrumentTransaction> = (a, b) => b.dateTime.localeCompare(a.dateTime);
 
 type ActivityTab = 'transactions' | 'trades' | 'dividends';
-type InstrumentDivSortField = 'date' | 'account' | 'shares' | 'taxes' | 'amount';
+
+function trendOf(value: number | null | undefined): 'positive' | 'negative' | 'neutral' {
+  if (value === null || value === undefined) return 'neutral';
+  return value > 0 ? 'positive' : value < 0 ? 'negative' : 'neutral';
+}
 
 export function InstrumentDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
-  const navigate = useNavigate();
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ActivityTab>('transactions');
-  const [txSortBy, setTxSortBy] = useState<InstrumentTxSortField>('date');
-  const [txSortDir, setTxSortDir] = useState<'asc' | 'desc'>('desc');
-  const [divSortBy, setDivSortBy] = useState<InstrumentDivSortField>('date');
-  const [divSortDir, setDivSortDir] = useState<'asc' | 'desc'>('desc');
+  const txSort = useSortState<TxSortField>({
+    fields: TX_FIELDS,
+    initial: 'date',
+    ascending: ['type', 'portfolio', 'account'],
+  });
+  const divSort = useSortState<DivSortField>({ fields: DIV_FIELDS, initial: 'date', ascending: ['account'] });
   const [tradeStatus, setTradeStatus] = useState<TradeStatusFilter>('all');
-  const [tradeSortBy, setTradeSortBy] = useState<TradeSortField>('entryDate');
-  const [tradeSortDir, setTradeSortDir] = useState<'asc' | 'desc'>('desc');
+  const tradeSort = useSortState<TradeSortField>({
+    fields: TRADE_SORT_FIELDS,
+    initial: 'entryDate',
+    ascending: ['security'],
+  });
   const detailQuery = useInstrumentDetailQuery(uuid);
   const tradesQuery = useTradesQuery({
     security: uuid,
     status: tradeStatus,
-    sortBy: tradeSortBy,
-    sortDir: tradeSortDir,
+    sortBy: tradeSort.sortBy,
+    sortDir: tradeSort.sortDir,
   });
 
   const data = detailQuery.data;
@@ -69,107 +89,19 @@ export function InstrumentDetailPage() {
   const { hasVisibleBuys, hasVisibleSells } = useMemo(() => {
     const prices = data?.prices ?? [];
     const txs = data?.transactions ?? [];
-    if (prices.length === 0 || txs.length === 0) {
-      return { hasVisibleBuys: false, hasVisibleSells: false };
-    }
+    if (prices.length === 0 || txs.length === 0) return { hasVisibleBuys: false, hasVisibleSells: false };
     const minDate = prices[0].date;
     const maxDate = prices[prices.length - 1].date;
-    let buys = false;
-    let sells = false;
-    for (const tx of txs) {
-      if (tx.date < minDate || tx.date > maxDate) continue;
-      if (tx.type === 'BUY' || tx.type === 'DELIVERY_INBOUND') buys = true;
-      if (tx.type === 'SELL' || tx.type === 'DELIVERY_OUTBOUND') sells = true;
-    }
-    return { hasVisibleBuys: buys, hasVisibleSells: sells };
+    const visible = txs.filter((tx) => tx.date >= minDate && tx.date <= maxDate);
+    return {
+      hasVisibleBuys: visible.some((tx) => INBOUND_TYPES.has(tx.type)),
+      hasVisibleSells: visible.some((tx) => OUTBOUND_TYPES.has(tx.type)),
+    };
   }, [data]);
 
-  const sortedTransactions = useMemo(() => {
-    const list = (data?.transactions ?? []).slice();
-    const dir = txSortDir === 'asc' ? 1 : -1;
-    list.sort((a, b) => {
-      let cmp = 0;
-      switch (txSortBy) {
-        case 'type':
-          cmp = a.type.localeCompare(b.type);
-          break;
-        case 'portfolio':
-          cmp = (a.portfolioName ?? '').localeCompare(b.portfolioName ?? '');
-          break;
-        case 'account':
-          cmp = (a.accountName ?? '').localeCompare(b.accountName ?? '');
-          break;
-        case 'shares':
-          cmp = (a.shares ?? 0) - (b.shares ?? 0);
-          break;
-        case 'fees':
-          cmp = a.fees - b.fees;
-          break;
-        case 'taxes':
-          cmp = a.taxes - b.taxes;
-          break;
-        case 'amount':
-          cmp = a.amount - b.amount;
-          break;
-        case 'date':
-        default:
-          cmp = a.dateTime.localeCompare(b.dateTime);
-          break;
-      }
-      if (cmp !== 0) return cmp * dir;
-      return b.dateTime.localeCompare(a.dateTime);
-    });
-    return list;
-  }, [data?.transactions, txSortBy, txSortDir]);
-
-  const handleTxSort = (key: string) => {
-    const field = key as InstrumentTxSortField;
-    if (txSortBy === field) {
-      setTxSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setTxSortBy(field);
-      setTxSortDir(field === 'type' || field === 'portfolio' || field === 'account' ? 'asc' : 'desc');
-    }
-  };
-
-  const sortedDividends = useMemo(() => {
-    const list = (data?.transactions ?? []).filter((tx) => tx.type === 'DIVIDENDS');
-    const dir = divSortDir === 'asc' ? 1 : -1;
-    list.sort((a, b) => {
-      let cmp = 0;
-      switch (divSortBy) {
-        case 'account':
-          cmp = (a.accountName ?? '').localeCompare(b.accountName ?? '');
-          break;
-        case 'shares':
-          cmp = (a.shares ?? 0) - (b.shares ?? 0);
-          break;
-        case 'taxes':
-          cmp = a.taxes - b.taxes;
-          break;
-        case 'amount':
-          cmp = a.amount - b.amount;
-          break;
-        case 'date':
-        default:
-          cmp = a.dateTime.localeCompare(b.dateTime);
-          break;
-      }
-      if (cmp !== 0) return cmp * dir;
-      return b.dateTime.localeCompare(a.dateTime);
-    });
-    return list;
-  }, [data?.transactions, divSortBy, divSortDir]);
-
-  const handleDivSort = (key: string) => {
-    const field = key as InstrumentDivSortField;
-    if (divSortBy === field) {
-      setDivSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setDivSortBy(field);
-      setDivSortDir(field === 'account' ? 'asc' : 'desc');
-    }
-  };
+  const transactions = useSortedRows(data?.transactions, txSort, TX_COMPARATORS, BY_DATE_DESC);
+  const dividendTxs = useMemo(() => (data?.transactions ?? []).filter((tx) => tx.type === 'DIVIDENDS'), [data]);
+  const dividends = useSortedRows(dividendTxs, divSort, TX_COMPARATORS, BY_DATE_DESC);
 
   const divColumns = useMemo<DataTableColumn<InstrumentTransaction>[]>(
     () => [
@@ -286,68 +218,67 @@ export function InstrumentDetailPage() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [uuid]);
 
-  const handleBack = () => {
-    const historyState = window.history.state as { idx?: number } | null;
-    if (historyState && typeof historyState.idx === 'number' && historyState.idx > 0) {
-      navigate(-1);
-    } else {
-      navigate('/holdings');
-    }
-  };
-
   if (detailQuery.isError) {
     return (
-      <div className="space-y-4 p-3.5 md:p-0">
-        <Button variant="ghost" size="sm" onClick={handleBack}>
-          <ArrowLeft className="h-4 w-4" />
-          {t('controls.back')}
-        </Button>
-        <ErrorBanner
-          message={detailQuery.error instanceof Error ? detailQuery.error.message : undefined}
-          onRetry={() => void detailQuery.refetch()}
-        />
-      </div>
+      <Page>
+        <PageHeader variant="detail" title="" />
+        <QueryError query={detailQuery} />
+      </Page>
     );
   }
 
-  return (
-    <div className="space-y-0 md:space-y-5">
-      <div className="px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
-        <div className="hidden md:flex items-center gap-2 mb-2">
-          <Button variant="ghost" size="sm" onClick={handleBack} className="-ml-2 h-8">
-            <ArrowLeft className="h-4 w-4" />
-            {t('controls.back')}
-          </Button>
-        </div>
+  const shownGain = pos && pos.shares === 0 && pos.realizedGain !== 0 ? pos.realizedGain : pos?.unrealizedGain;
+  const markerLegend =
+    hasVisibleBuys || hasVisibleSells ? (
+      <div className="flex items-center gap-3 text-xs text-fg-muted">
+        {hasVisibleBuys && (
+          <span className="inline-flex items-center gap-1">
+            <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">
+              ▲
+            </span>
+            {t('instrument.buyMarker')}
+          </span>
+        )}
+        {hasVisibleSells && (
+          <span className="inline-flex items-center gap-1">
+            <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">
+              ▼
+            </span>
+            {t('instrument.sellMarker')}
+          </span>
+        )}
+      </div>
+    ) : undefined;
 
-        {isInitialLoading ? (
-          <Skeleton className="h-10 w-64" />
-        ) : sec ? (
-          <PageHeader
-            title={sec.name}
-            actions={
-              <div className="text-right">
-                <div className="text-xl md:text-2xl font-bold tabular-nums text-fg">
-                  {formatCurrency(sec.latestPrice, sec.currency, locale)}
-                </div>
-                {sec.latestPriceDate && (
-                  <div className="text-[11px] text-fg-muted">
-                    {formatDate(sec.latestPriceDate, locale)}
-                  </div>
-                )}
+  return (
+    <Page>
+      <PageHeader
+        variant="detail"
+        loading={!sec}
+        title={sec?.name ?? ''}
+        actions={
+          sec && (
+            <div className="text-right">
+              <div className="text-xl md:text-2xl font-bold tabular-nums text-fg">
+                {formatCurrency(sec.latestPrice, sec.currency, locale)}
               </div>
-            }
-          >
+              {sec.latestPriceDate && (
+                <div className="text-[11px] text-fg-muted">{formatDate(sec.latestPriceDate, locale)}</div>
+              )}
+            </div>
+          )
+        }
+        subtitle={
+          sec && (
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
               {sec.ticker && <Badge>{sec.ticker}</Badge>}
               {sec.isin && <span>{sec.isin}</span>}
               {sec.wkn && <span className="hidden sm:inline">· {sec.wkn}</span>}
             </div>
-          </PageHeader>
-        ) : null}
-      </div>
+          )
+        }
+      />
 
-      {/* Position Stats */}
       <section
         aria-label={t('instrument.positionSummary')}
         className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-border border-b border-border md:bg-transparent md:border-none md:gap-4"
@@ -364,28 +295,12 @@ export function InstrumentDetailPage() {
               ? t('instrument.realizedGain')
               : t('instrument.unrealizedGain')
           }
-          value={formatCurrency(
-            pos && pos.shares === 0 && pos.realizedGain !== 0
-              ? pos.realizedGain
-              : pos?.unrealizedGain,
-            activeCurrency,
-            locale,
-            { signed: true },
-          )}
-          subValue={formatPercent(
-            pos && pos.shares === 0 ? pos.ttwror : pos?.unrealizedGainPct,
-            locale,
-            { signed: true, isRatio: true },
-          )}
-          trend={
-            pos
-              ? (pos.shares === 0 && pos.realizedGain !== 0 ? pos.realizedGain : pos.unrealizedGain) > 0
-                ? 'positive'
-                : (pos.shares === 0 && pos.realizedGain !== 0 ? pos.realizedGain : pos.unrealizedGain) < 0
-                  ? 'negative'
-                  : 'neutral'
-              : 'neutral'
-          }
+          value={formatCurrency(shownGain, activeCurrency, locale, { signed: true })}
+          subValue={formatPercent(pos && pos.shares === 0 ? pos.ttwror : pos?.unrealizedGainPct, locale, {
+            signed: true,
+            isRatio: true,
+          })}
+          trend={trendOf(shownGain)}
           loading={isInitialLoading}
         />
         <KpiCard
@@ -401,41 +316,17 @@ export function InstrumentDetailPage() {
         <KpiCard
           label={t('instrument.dividendsReceived')}
           value={formatCurrency(pos?.dividendsTotal, activeCurrency, locale)}
-          subValue={
-            pos?.irr !== null && pos?.irr !== undefined
-              ? `IRR ${formatIrr(pos.irr, locale)}`
-              : undefined
-          }
+          subValue={pos?.irr !== null && pos?.irr !== undefined ? `IRR ${formatIrr(pos.irr, locale)}` : undefined}
           loading={isInitialLoading}
         />
       </section>
 
-      {/* Price History Chart with Buy/Sell Markers, Fullscreen Modal & Inline Timeframe Pills */}
-      <Card bleed className="border-t-0 md:border-t">
+      {/* Price history with buy/sell markers, fullscreen modal and inline timeframe pills */}
+      <PageSection className="overflow-visible">
         <CardHeader>
           <CardTitle>{t('instrument.priceHistory')}</CardTitle>
           <div className="flex items-center gap-2.5">
-            {(hasVisibleBuys || hasVisibleSells) && (
-              <div className="flex items-center gap-3 text-xs text-fg-muted">
-                {hasVisibleBuys && (
-                  <span className="inline-flex items-center gap-1">
-                    <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">
-                      ▲
-                    </span>
-                    {t('instrument.buyMarker')}
-                  </span>
-                )}
-                {hasVisibleSells && (
-                  <span className="inline-flex items-center gap-1">
-                    <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">
-                      ▼
-                    </span>
-                    {t('instrument.sellMarker')}
-                  </span>
-                )}
-              </div>
-            )}
-
+            {markerLegend}
             <Button
               variant="ghost"
               size="icon"
@@ -446,29 +337,11 @@ export function InstrumentDetailPage() {
             >
               <Maximize2 className="h-4 w-4" />
             </Button>
-
             <ExpandableChartModal
               open={fullscreenOpen}
               onOpenChange={setFullscreenOpen}
               title={sec?.name ?? t('instrument.priceHistory')}
-              rightControls={
-                hasVisibleBuys || hasVisibleSells ? (
-                  <div className="flex items-center gap-2 text-xs text-fg-muted">
-                    {hasVisibleBuys && (
-                      <span className="inline-flex items-center gap-1">
-                        <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">▲</span>
-                        {t('instrument.buyMarker')}
-                      </span>
-                    )}
-                    {hasVisibleSells && (
-                      <span className="inline-flex items-center gap-1">
-                        <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">▼</span>
-                        {t('instrument.sellMarker')}
-                      </span>
-                    )}
-                  </div>
-                ) : undefined
-              }
+              rightControls={markerLegend}
             >
               {data && data.prices.length > 0 ? (
                 <PriceHistoryChart
@@ -489,30 +362,30 @@ export function InstrumentDetailPage() {
             detailQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'
           }`}
         >
-          {isInitialLoading ? (
-            <div className="px-2.5 md:px-0">
-              <Skeleton className="h-[250px] w-full" />
-            </div>
-          ) : data && data.prices.length > 0 ? (
-            <PriceHistoryChart
-              prices={data.prices}
-              transactions={data.transactions}
-              currency={data.security.currency}
-              securityName={data.security.name}
-              className="h-[240px] sm:h-[290px]"
-            />
-          ) : (
-            <EmptyState title={t('overview.noData')} />
-          )}
-
+          <QueryState
+            query={detailQuery}
+            loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
+            isEmpty={(d) => d.prices.length === 0}
+            emptyTitle={t('overview.noData')}
+          >
+            {(d) => (
+              <PriceHistoryChart
+                prices={d.prices}
+                transactions={d.transactions}
+                currency={d.security.currency}
+                securityName={d.security.name}
+                className="h-[240px] sm:h-[290px]"
+              />
+            )}
+          </QueryState>
           <div className="px-1.5 pt-2.5 mt-1 border-t border-border/60 flex justify-center md:justify-start">
             <TimeframeBar className="w-full md:w-auto" />
           </div>
         </CardContent>
-      </Card>
+      </PageSection>
 
-      {/* Unified Activity Card: Transactions (N) | Trades (M) | Dividends (K) */}
-      <Card bleed className="border-t-0 md:border-t overflow-hidden">
+      {/* Unified activity card: Transactions (N) | Trades (M) | Dividends (K) */}
+      <PageSection>
         <CardHeader className="px-3.5 py-2.5 md:px-4 md:py-2.5">
           <SegmentedControl
             value={activeTab}
@@ -524,7 +397,7 @@ export function InstrumentDetailPage() {
                 value: 'transactions',
                 label: isInitialLoading
                   ? t('transactions.title')
-                  : `${t('transactions.title')} (${sortedTransactions.length})`,
+                  : `${t('transactions.title')} (${transactions.length})`,
               },
               {
                 value: 'trades',
@@ -536,7 +409,7 @@ export function InstrumentDetailPage() {
                 value: 'dividends',
                 label: isInitialLoading
                   ? t('dividends.dividendsLabel')
-                  : `${t('dividends.dividendsLabel')} (${sortedDividends.length})`,
+                  : `${t('dividends.dividendsLabel')} (${dividends.length})`,
               },
             ]}
           />
@@ -574,153 +447,103 @@ export function InstrumentDetailPage() {
               />
             </div>
           )}
-          {activeTab === 'dividends' && pos && sortedDividends.length > 0 && (
-            <span
-              title={t('instrument.dividendsReceived')}
-              className="text-xs font-semibold tabular-nums text-positive"
-            >
+          {activeTab === 'dividends' && pos && dividends.length > 0 && (
+            <span title={t('instrument.dividendsReceived')} className="text-xs font-semibold tabular-nums text-positive">
               {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
             </span>
           )}
         </CardHeader>
-        <CardContent className="px-0 pb-1 md:px-0 md:pb-0">
-          {activeTab === 'transactions' ? (
-            isInitialLoading ? (
-              <div className="px-3.5 md:px-5 md:pb-5">
-                <Skeleton className="h-32 w-full" />
-              </div>
-            ) : sortedTransactions.length === 0 ? (
-              <EmptyState title={t('instrument.noTransactions')} />
-            ) : (
-              <>
-                {/* Canonical Desktop Single-Line Sortable DataTable (>= 768px) */}
-                <div className="hidden md:block">
-                  <DataTable
-                    data={sortedTransactions}
-                    columns={txColumns}
-                    getRowKey={(tx) => tx.uuid}
-                    sortBy={txSortBy}
-                    sortDir={txSortDir}
-                    onSort={handleTxSort}
-                    compact
-                    borderedTop
-                  />
-                </div>
 
-                {/* Mobile Compact 2-Line List (< 768px) */}
-                <div className="md:hidden divide-y divide-border border-t border-border">
-                  {sortedTransactions.map((tx) => (
-                    <div
-                      key={tx.uuid}
-                      className="flex items-center justify-between gap-3 py-2.5 px-3.5 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <TransactionBadge type={tx.type} compact />
-                          <span className="text-xs text-fg-muted tabular-nums">
-                            {formatDate(tx.date, locale)}
-                          </span>
-                        </div>
-                        <div className="text-xs text-fg-muted mt-1 truncate">
-                          {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="font-medium tabular-nums text-fg">
-                          {formatCurrency(tx.amount, tx.currency, locale)}
-                        </div>
-                        {tx.shares !== null && tx.shares !== 0 && (
-                          <div className="text-xs text-fg-muted tabular-nums">
-                            {formatShares(tx.shares, locale)} {t('instrument.shares')}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )
-          ) : activeTab === 'trades' ? (
-            !tradesQuery.data && tradesQuery.isPending ? (
-              <div className="px-3.5 md:px-5 md:pb-5">
-                <Skeleton className="h-24 w-full" />
-              </div>
-            ) : tradesQuery.data && tradesQuery.data.trades.length > 0 ? (
+        {activeTab === 'trades' ? (
+          <QueryState query={tradesQuery} loading={<ListSkeleton rows={1} rowClassName="h-24" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />}>
+            {(trades) => (
               <TradesTable
-                trades={tradesQuery.data.trades}
-                currency={tradesQuery.data.currency || activeCurrency}
+                trades={trades.trades}
+                currency={trades.currency || activeCurrency}
                 showSecurity={false}
-                sortBy={tradeSortBy}
-                sortDir={tradeSortDir}
-                onSortChange={(field, dir) => {
-                  setTradeSortBy(field);
-                  setTradeSortDir(dir);
-                }}
+                sort={tradeSort}
+                emptyTitle={t('trades.empty')}
               />
-            ) : (
-              <EmptyState title={t('trades.empty')} />
-            )
-          ) : isInitialLoading ? (
-            <div className="px-3.5 md:px-5 md:pb-5">
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ) : sortedDividends.length === 0 ? (
-            <EmptyState title={t('dividends.empty')} />
-          ) : (
-            <>
-              {/* Desktop Sortable Dividends DataTable */}
-              <div className="hidden md:block">
-                <DataTable
-                  data={sortedDividends}
-                  columns={divColumns}
-                  getRowKey={(tx) => tx.uuid}
-                  sortBy={divSortBy}
-                  sortDir={divSortDir}
-                  onSort={handleDivSort}
-                  compact
-                  borderedTop
-                />
-              </div>
-
-              {/* Mobile Compact Dividends List */}
-              <div className="md:hidden divide-y divide-border border-t border-border">
-                {sortedDividends.map((tx) => (
-                  <div
-                    key={tx.uuid}
-                    className="flex items-center justify-between gap-3 py-2.5 px-3.5 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-fg tabular-nums">
-                        {formatDate(tx.date, locale)}
-                      </div>
-                      <div className="text-xs text-fg-muted truncate mt-0.5 tabular-nums">
-                        {[
-                          tx.accountName || tx.portfolioName,
-                          tx.shares !== null && tx.shares !== 0
-                            ? `${formatShares(tx.shares, locale)} ${t('instrument.shares')}`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-semibold tabular-nums text-positive">
-                        {formatCurrency(tx.amount, tx.currency, locale)}
-                      </div>
-                      {tx.taxes > 0 && (
-                        <div className="text-[11px] text-fg-muted tabular-nums">
-                          {t('dividends.taxes')}: {formatCurrency(tx.taxes, tx.currency, locale)}
-                        </div>
-                      )}
-                    </div>
+            )}
+          </QueryState>
+        ) : isInitialLoading ? (
+          <ListSkeleton rows={1} rowClassName="h-32" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />
+        ) : activeTab === 'transactions' ? (
+          <PagedList
+            rows={transactions}
+            columns={txColumns}
+            getRowKey={(tx) => tx.uuid}
+            sort={txSort}
+            compact
+            borderedTop
+            emptyTitle={t('instrument.noTransactions')}
+            renderMobileRow={(tx) => ({
+              main: (
+                <>
+                  <div className="flex items-center gap-2">
+                    <TransactionBadge type={tx.type} compact />
+                    <span className="text-xs text-fg-muted tabular-nums">{formatDate(tx.date, locale)}</span>
                   </div>
-                ))}
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                  <div className="text-xs text-fg-muted mt-1 truncate">
+                    {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
+                  </div>
+                </>
+              ),
+              aside: (
+                <>
+                  <div className="font-medium tabular-nums text-fg">
+                    {formatCurrency(tx.amount, tx.currency, locale)}
+                  </div>
+                  {tx.shares !== null && tx.shares !== 0 && (
+                    <div className="text-xs text-fg-muted tabular-nums">
+                      {formatShares(tx.shares, locale)} {t('instrument.shares')}
+                    </div>
+                  )}
+                </>
+              ),
+            })}
+          />
+        ) : (
+          <PagedList
+            rows={dividends}
+            columns={divColumns}
+            getRowKey={(tx) => tx.uuid}
+            sort={divSort}
+            compact
+            borderedTop
+            emptyTitle={t('dividends.empty')}
+            renderMobileRow={(tx) => ({
+              main: (
+                <>
+                  <div className="text-sm font-medium text-fg tabular-nums">{formatDate(tx.date, locale)}</div>
+                  <div className="text-xs text-fg-muted truncate mt-0.5 tabular-nums">
+                    {[
+                      tx.accountName || tx.portfolioName,
+                      tx.shares !== null && tx.shares !== 0
+                        ? `${formatShares(tx.shares, locale)} ${t('instrument.shares')}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                </>
+              ),
+              aside: (
+                <>
+                  <div className="font-semibold tabular-nums text-positive">
+                    {formatCurrency(tx.amount, tx.currency, locale)}
+                  </div>
+                  {tx.taxes > 0 && (
+                    <div className="text-[11px] text-fg-muted tabular-nums">
+                      {t('dividends.taxes')}: {formatCurrency(tx.taxes, tx.currency, locale)}
+                    </div>
+                  )}
+                </>
+              ),
+            })}
+          />
+        )}
+      </PageSection>
+    </Page>
   );
 }

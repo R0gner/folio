@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
+import type { SortState } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 
 export interface SortOption<T extends string> {
@@ -16,30 +17,22 @@ export interface SortOption<T extends string> {
 }
 
 interface SortSelectProps<T extends string> {
-  sortBy: T;
-  sortDir: 'asc' | 'desc';
+  sort: SortState<T>;
   options: readonly SortOption<T>[];
-  onSortFieldChange: (field: T) => void;
-  onToggleDir: () => void;
   className?: string;
 }
 
 /**
- * Canonical compact mobile-only sort selector (`Select` + Asc/Desc button).
+ * Mobile-only sort selector (`Select` + Asc/Desc button) for a `PagedList`; desktop sorts via
+ * the table headers of the same `useSortState`.
  */
-export function SortSelect<T extends string>({
-  sortBy,
-  sortDir,
-  options,
-  onSortFieldChange,
-  onToggleDir,
-  className,
-}: SortSelectProps<T>) {
+export function SortSelect<T extends string>({ sort, options, className }: SortSelectProps<T>) {
   const { t } = useTranslation();
+  const { sortBy, sortDir, setSortField, toggleDir } = sort;
 
   return (
     <div className={cn('flex md:hidden items-center gap-1.5', className)}>
-      <Select value={sortBy} onValueChange={(v) => onSortFieldChange(v as T)}>
+      <Select value={sortBy} onValueChange={(v) => setSortField(v as T)}>
         <SelectTrigger aria-label={t('holdings.sortBy')} className="flex-1 h-10">
           <SelectValue />
         </SelectTrigger>
@@ -55,7 +48,7 @@ export function SortSelect<T extends string>({
       <Button
         variant="secondary"
         size="icon"
-        onClick={onToggleDir}
+        onClick={toggleDir}
         aria-label={t('holdings.sortDirection')}
         title={t('holdings.sortDirection')}
         className="h-10 w-10 shrink-0"

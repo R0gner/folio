@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FolioLogo } from '@/components/ui/FolioLogo';
+import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -37,31 +38,24 @@ export function LoginScreen() {
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="folio-password" className="text-xs font-medium text-fg-muted">
-              {t('auth.passwordLabel')}
-            </label>
-            <div className="relative">
-              <Lock className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                id="folio-password"
-                type="password"
-                autoComplete="current-password"
-                autoFocus
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t('auth.passwordPlaceholder')}
-                className="pl-9"
-              />
-            </div>
-          </div>
-
-          {error && (
-            <p role="alert" className="text-xs text-negative">
-              {error}
-            </p>
-          )}
+          <FormField label={t('auth.passwordLabel')} error={error}>
+            {(field) => (
+              <div className="relative">
+                <Lock className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  {...field}
+                  type="password"
+                  autoComplete="current-password"
+                  autoFocus
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t('auth.passwordPlaceholder')}
+                  className="pl-9"
+                />
+              </div>
+            )}
+          </FormField>
 
           <Button type="submit" className="w-full" disabled={submitting || !password}>
             {submitting ? t('auth.submitting') : t('auth.submit')}

@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { RouteErrorBoundary } from '@/components/domain/RouteErrorBoundary';
-import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
+import { EmptyState, QueryError } from '@/components/ui/QueryState';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginScreen } from '@/components/layout/LoginScreen';
 import { Button } from '@/components/ui/Button';
@@ -101,10 +101,7 @@ function FolioRoutes() {
   if (filesQuery.isError) {
     return (
       <AppShell>
-        <ErrorBanner
-          message={filesQuery.error instanceof Error ? filesQuery.error.message : undefined}
-          onRetry={() => void filesQuery.refetch()}
-        />
+        <QueryError query={filesQuery} />
       </AppShell>
     );
   }

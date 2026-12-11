@@ -150,6 +150,12 @@ export function formatShares(
   }).format(value);
 }
 
+/** Share delta with explicit sign (+ inbound, − outbound), e.g. depot bookings. */
+export function formatSignedShares(shares: number, locale: SupportedLocale): string {
+  const formatted = formatShares(Math.abs(shares), locale);
+  return shares > 0 ? `+${formatted}` : shares < 0 ? `−${formatted}` : formatted;
+}
+
 export function formatDurationDays(
   days: number | null | undefined,
   locale: SupportedLocale,
@@ -196,4 +202,20 @@ export function formatDate(
     month: 'short',
     year: 'numeric',
   }).format(parsed);
+}
+
+/** Date + time of an event (audit log, backups). */
+export function formatTimestamp(iso: string, locale: SupportedLocale): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat(resolveIntlLocale(locale), { dateStyle: 'short', timeStyle: 'short' }).format(parsed);
+}
+
+/** File size in B / KB / MB (binary units). */
+export function formatBytes(bytes: number, locale: SupportedLocale): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
+  const fmt = new Intl.NumberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 1 });
+  if (bytes >= 1_048_576) return `${fmt.format(bytes / 1_048_576)} MB`;
+  if (bytes >= 1024) return `${fmt.format(bytes / 1024)} KB`;
+  return `${bytes} B`;
 }

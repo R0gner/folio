@@ -1,117 +1,86 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
-import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
+import { SecurityLink } from '@/components/domain/SecurityLink';
+import { PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
-import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
-import { InfiniteScrollSentinel } from '@/components/ui/InfiniteScrollSentinel';
-import { Skeleton } from '@/components/ui/Skeleton';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { PagedList } from '@/components/ui/PagedList';
+import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { usePagedRows, type Pagination } from '@/hooks/usePagedRows';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHealthQuery, useInfiniteLedgerQuery, usePatchAccountMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatPercent, formatShares } from '@/lib/format';
+import { errorMessage } from '@/lib/errors';
+import { formatCurrency, formatDate, formatPercent, formatShares, formatSignedShares } from '@/lib/format';
 
-export interface LedgerPanelProps {
-  uuid: string;
-  /** Nav tab that stays highlighted on the security detail page. */
-  fromTab: string;
-}
+const selectEntries = (page: LedgerResponse) => page.entries;
 
 /** Read-only statement of one cash account (bookings + running balance) or depot (positions + bookings). */
-export function LedgerPanel({ uuid, fromTab }: LedgerPanelProps) {
+export function LedgerPanel({ uuid }: { uuid: string }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const query = useInfiniteLedgerQuery(uuid);
-  const first = query.data?.pages[0];
-  const entries = useMemo(() => query.data?.pages.flatMap((p) => p.entries) ?? [], [query.data]);
-
-  if (query.isError) {
-    return (
-      <div className="p-3.5 md:p-0">
-        <ErrorBanner
-          message={query.error instanceof Error ? query.error.message : undefined}
-          onRetry={() => void query.refetch()}
-        />
-      </div>
-    );
-  }
-
-  if (!first) {
-    return (
-      <div className="space-y-3 p-3.5 md:p-0" aria-busy="true">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-      </div>
-    );
-  }
-
-  const isAccount = first.kind === 'ACCOUNT';
+  const { rows: entries, firstPage, pagination } = usePagedRows(query, selectEntries);
 
   return (
-    <div className="space-y-0 md:space-y-4" aria-label={first.name}>
-      <Card bleed className="border-t-0 md:border-t px-3.5 py-4 md:p-5">
-        <PageHeader
-          title={first.name}
-          as="h2"
-          adornment={first.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-          actions={<ActiveSwitch uuid={first.uuid} retired={first.retired} />}
-        />
-        <div className="mt-3 text-xs font-medium text-fg-muted">
-          {isAccount ? t('accounts.balance') : t('accounts.marketValue')}
-        </div>
-        <div
-          className={cn(
-            'text-2xl md:text-3xl font-semibold tracking-tight tabular-nums',
-            first.balance < 0 ? 'text-negative' : 'text-fg',
-          )}
-        >
-          {formatCurrency(first.balance, first.currency, locale)}
-        </div>
-        <div className="mt-1 text-xs text-fg-muted tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
-          <span>{t('accounts.asOf', { date: formatDate(first.asOf, locale) })}</span>
-          {isAccount && first.currency !== first.reportingCurrency && (
-            <span>
-              · {formatCurrency(first.balanceInReportingCurrency, first.reportingCurrency, locale)}
-            </span>
-          )}
-          {!isAccount && first.referenceAccountName && (
-            <span>
-              · {t('accounts.referenceAccount')}: {first.referenceAccountName}
-            </span>
-          )}
-        </div>
-        {first.note && <p className="mt-2 text-xs text-fg-subtle whitespace-pre-line">{first.note}</p>}
-      </Card>
+    <QueryState
+      query={{ ...query, data: firstPage }}
+      loading={<ListSkeleton rows={4} className="space-y-3 p-3.5 md:p-0 [&>:first-child]:h-24" />}
+    >
+      {(first) => {
+        const isAccount = first.kind === 'ACCOUNT';
+        return (
+          <div className="space-y-0 md:space-y-4" aria-label={first.name}>
+            <PageSection className="px-3.5 py-4 md:p-5">
+              <PageHeader
+                variant="pane"
+                title={first.name}
+                adornment={first.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+                actions={<ActiveSwitch uuid={first.uuid} retired={first.retired} />}
+              />
+              <div className="mt-3 text-xs font-medium text-fg-muted">
+                {isAccount ? t('accounts.balance') : t('accounts.marketValue')}
+              </div>
+              <div
+                className={cn(
+                  'text-2xl md:text-3xl font-semibold tracking-tight tabular-nums',
+                  first.balance < 0 ? 'text-negative' : 'text-fg',
+                )}
+              >
+                {formatCurrency(first.balance, first.currency, locale)}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
+                <span>{t('accounts.asOf', { date: formatDate(first.asOf, locale) })}</span>
+                {isAccount && first.currency !== first.reportingCurrency && (
+                  <span>· {formatCurrency(first.balanceInReportingCurrency, first.reportingCurrency, locale)}</span>
+                )}
+                {!isAccount && first.referenceAccountName && (
+                  <span>
+                    · {t('accounts.referenceAccount')}: {first.referenceAccountName}
+                  </span>
+                )}
+              </div>
+              {first.note && <p className="mt-2 text-xs text-fg-subtle whitespace-pre-line">{first.note}</p>}
+            </PageSection>
 
-      {!isAccount && <PositionsCard ledger={first} fromTab={fromTab} />}
+            {!isAccount && <PositionsSection ledger={first} />}
 
-      <Card bleed className="overflow-hidden mt-3 md:mt-0">
-        <CardHeader className="md:pb-3">
-          <CardTitle>{t('accounts.bookings')}</CardTitle>
-          <span className="text-xs text-fg-muted tabular-nums">
-            {t('accounts.bookingsCount', { count: first.totalCount })}
-          </span>
-        </CardHeader>
-        {entries.length === 0 ? (
-          <EmptyState title={t('accounts.noBookings')} />
-        ) : (
-          <EntriesList entries={entries} isAccount={isAccount} fromTab={fromTab} />
-        )}
-        <InfiniteScrollSentinel
-          hasNextPage={query.hasNextPage}
-          isFetchingNextPage={query.isFetchingNextPage}
-          fetchNextPage={query.fetchNextPage}
-        />
-      </Card>
-    </div>
+            <PageSection
+              detached
+              title={t('accounts.bookings')}
+              aside={t('accounts.bookingsCount', { count: first.totalCount })}
+            >
+              <EntriesList entries={entries} isAccount={isAccount} pagination={pagination} />
+            </PageSection>
+          </div>
+        );
+      }}
+    </QueryState>
   );
 }
 
@@ -131,26 +100,14 @@ function ActiveSwitch({ uuid, retired }: { uuid: string; retired: boolean }) {
       />
       {mutation.isError && (
         <p role="alert" className="text-[11px] text-negative max-w-[180px] text-right break-words">
-          {mutation.error instanceof Error ? mutation.error.message : t('common.error')}
+          {errorMessage(mutation.error) ?? t('common.error')}
         </p>
       )}
     </div>
   );
 }
 
-function SecurityLink({ uuid, name, fromTab }: { uuid: string; name: string; fromTab: string }) {
-  return (
-    <Link
-      to={`/securities/${uuid}`}
-      state={{ fromTab }}
-      className="font-medium text-fg hover:text-accent hover:underline block truncate"
-    >
-      {name}
-    </Link>
-  );
-}
-
-function PositionsCard({ ledger, fromTab }: { ledger: LedgerResponse; fromTab: string }) {
+function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const currency = ledger.reportingCurrency;
@@ -163,7 +120,7 @@ function PositionsCard({ ledger, fromTab }: { ledger: LedgerResponse; fromTab: s
         cellClassName: 'max-w-[280px]',
         cell: (p) => (
           <>
-            <SecurityLink uuid={p.securityUuid} name={p.name} fromTab={fromTab} />
+            <SecurityLink uuid={p.securityUuid}>{p.name}</SecurityLink>
             {p.isin && <div className="text-[11px] text-fg-subtle">{p.isin}</div>}
           </>
         ),
@@ -202,64 +159,56 @@ function PositionsCard({ ledger, fromTab }: { ledger: LedgerResponse; fromTab: s
         cell: (p) => formatPercent(p.weight, locale, { isRatio: true, fractionDigits: 1 }),
       },
     ],
-    [t, locale, currency, fromTab],
+    [t, locale, currency],
   );
 
   return (
-    <Card bleed className="overflow-hidden mt-3 md:mt-0">
-      <CardHeader className="md:pb-3">
-        <CardTitle>{t('accounts.positions')}</CardTitle>
-        <span className="text-xs text-fg-muted tabular-nums">
-          {t('accounts.positionsCount', { count: ledger.positions.length })}
-        </span>
-      </CardHeader>
-      {ledger.positions.length === 0 ? (
-        <EmptyState title={t('accounts.noPositions')} />
-      ) : (
-        <>
-          <DataTable
-            className="hidden md:block"
-            borderedTop
-            compact
-            data={ledger.positions}
-            columns={columns}
-            getRowKey={(p) => p.securityUuid}
-          />
-          <ul className="md:hidden divide-y divide-border border-t border-border">
-            {ledger.positions.map((p) => (
-              <li key={p.securityUuid} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <SecurityLink uuid={p.securityUuid} name={p.name} fromTab={fromTab} />
-                  <div className="text-[11px] text-fg-muted tabular-nums">
-                    {formatShares(p.shares, locale)} {t('instrument.shares')} ×{' '}
-                    {formatCurrency(p.price, p.securityCurrency, locale)}
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-sm font-semibold tabular-nums text-fg">
-                    {formatCurrency(p.marketValue, currency, locale)}
-                  </div>
-                  <div className="text-[11px] tabular-nums text-fg-muted">
-                    {formatPercent(p.weight, locale, { isRatio: true, fractionDigits: 1 })}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </Card>
+    <PageSection
+      detached
+      title={t('accounts.positions')}
+      aside={t('accounts.positionsCount', { count: ledger.positions.length })}
+    >
+      <PagedList
+        rows={ledger.positions}
+        columns={columns}
+        getRowKey={(p) => p.securityUuid}
+        compact
+        borderedTop
+        emptyTitle={t('accounts.noPositions')}
+        renderMobileRow={(p) => ({
+          main: (
+            <>
+              <SecurityLink uuid={p.securityUuid}>{p.name}</SecurityLink>
+              <div className="text-[11px] text-fg-muted tabular-nums">
+                {formatShares(p.shares, locale)} {t('instrument.shares')} ×{' '}
+                {formatCurrency(p.price, p.securityCurrency, locale)}
+              </div>
+            </>
+          ),
+          aside: (
+            <>
+              <div className="text-sm font-semibold tabular-nums text-fg">
+                {formatCurrency(p.marketValue, currency, locale)}
+              </div>
+              <div className="text-[11px] tabular-nums text-fg-muted">
+                {formatPercent(p.weight, locale, { isRatio: true, fractionDigits: 1 })}
+              </div>
+            </>
+          ),
+        })}
+      />
+    </PageSection>
   );
 }
 
 function EntriesList({
   entries,
   isAccount,
-  fromTab,
+  pagination,
 }: {
   entries: LedgerEntry[];
   isAccount: boolean;
-  fromTab: string;
+  pagination: Pagination;
 }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
@@ -282,7 +231,7 @@ function EntriesList({
         id: 'details',
         header: t('accounts.details'),
         cellClassName: 'max-w-[260px]',
-        cell: (e) => <EntryDetails entry={e} fromTab={fromTab} />,
+        cell: (e) => <EntryDetails entry={e} />,
       },
     ];
     if (!isAccount) {
@@ -311,55 +260,53 @@ function EntriesList({
       });
     }
     return cols;
-  }, [t, locale, isAccount, fromTab]);
+  }, [t, locale, isAccount]);
 
   return (
-    <>
-      <DataTable
-        className="hidden md:block"
-        borderedTop
-        compact
-        data={entries}
-        columns={columns}
-        getRowKey={(e) => e.uuid}
-      />
-      <ul className="md:hidden divide-y divide-border border-t border-border">
-        {entries.map((e) => (
-          <li key={e.uuid} className="px-3.5 py-2.5 min-h-[52px] flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <TransactionBadge type={e.type} compact />
-                <span className="text-[11px] text-fg-muted tabular-nums">{formatDate(e.date, locale)}</span>
-              </div>
-              <div className="mt-1 text-sm">
-                <EntryDetails entry={e} fromTab={fromTab} />
-              </div>
+    <PagedList
+      rows={entries}
+      columns={columns}
+      getRowKey={(e) => e.uuid}
+      compact
+      borderedTop
+      pagination={pagination}
+      emptyTitle={t('accounts.noBookings')}
+      renderMobileRow={(e) => ({
+        main: (
+          <>
+            <div className="flex items-center gap-1.5">
+              <TransactionBadge type={e.type} compact />
+              <span className="text-[11px] text-fg-muted tabular-nums">{formatDate(e.date, locale)}</span>
             </div>
-            <div className="text-right shrink-0">
-              <div className="text-sm font-semibold tabular-nums text-fg">
-                {formatCurrency(e.amount, e.currency, locale, { signed: isAccount })}
-              </div>
-              <div className="text-[11px] text-fg-muted tabular-nums">
-                {isAccount
-                  ? `${t('accounts.runningBalance')} ${formatCurrency(e.balance, e.currency, locale)}`
-                  : `${formatSignedShares(e.shares, locale)} ${t('instrument.shares')}`}
-              </div>
+            <div className="mt-1 text-sm">
+              <EntryDetails entry={e} />
             </div>
-          </li>
-        ))}
-      </ul>
-    </>
+          </>
+        ),
+        aside: (
+          <>
+            <div className="text-sm font-semibold tabular-nums text-fg">
+              {formatCurrency(e.amount, e.currency, locale, { signed: isAccount })}
+            </div>
+            <div className="text-[11px] text-fg-muted tabular-nums">
+              {isAccount
+                ? `${t('accounts.runningBalance')} ${formatCurrency(e.balance, e.currency, locale)}`
+                : `${formatSignedShares(e.shares, locale)} ${t('instrument.shares')}`}
+            </div>
+          </>
+        ),
+      })}
+    />
   );
 }
 
 /** Security (or, for pure cash bookings, the offset account) plus offset account and note as subline. */
-function EntryDetails({ entry, fromTab }: { entry: LedgerEntry; fromTab: string }) {
-  const hasSecurity = Boolean(entry.securityUuid && entry.securityName);
-  const subline = [hasSecurity ? entry.counterpartyName : null, entry.note].filter(Boolean).join(' · ');
+function EntryDetails({ entry }: { entry: LedgerEntry }) {
+  const subline = [entry.securityUuid ? entry.counterpartyName : null, entry.note].filter(Boolean).join(' · ');
   return (
     <>
-      {hasSecurity ? (
-        <SecurityLink uuid={entry.securityUuid!} name={entry.securityName!} fromTab={fromTab} />
+      {entry.securityUuid && entry.securityName ? (
+        <SecurityLink uuid={entry.securityUuid}>{entry.securityName}</SecurityLink>
       ) : (
         <span className={cn('block truncate', entry.counterpartyName ? 'text-fg' : 'text-fg-muted')}>
           {entry.counterpartyName ?? '—'}
@@ -368,9 +315,4 @@ function EntryDetails({ entry, fromTab }: { entry: LedgerEntry; fromTab: string 
       {subline && <div className="text-[11px] text-fg-subtle truncate">{subline}</div>}
     </>
   );
-}
-
-function formatSignedShares(shares: number, locale: 'en' | 'de'): string {
-  const formatted = formatShares(Math.abs(shares), locale);
-  return shares > 0 ? `+${formatted}` : shares < 0 ? `−${formatted}` : formatted;
 }

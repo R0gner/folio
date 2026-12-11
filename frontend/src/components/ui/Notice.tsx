@@ -1,0 +1,39 @@
+import type { ReactNode } from 'react';
+import { CheckCircle2, Info, Sparkles, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { cn } from '@/lib/cn';
+
+const TONES = {
+  info: { icon: Info, className: 'border-border bg-surface-subtle text-fg-muted', iconClassName: 'text-accent' },
+  success: { icon: CheckCircle2, className: 'border-positive/30 bg-positive/10 text-positive', iconClassName: '' },
+  hint: { icon: Sparkles, className: 'border-accent/25 bg-accent/8 text-fg', iconClassName: 'text-accent' },
+} as const;
+
+interface NoticeProps {
+  tone?: keyof typeof TONES;
+  children: ReactNode;
+  /** Shows a close button. */
+  onDismiss?: () => void;
+  className?: string;
+}
+
+/** Inline status line (read-only mode, "saved", tips). Errors use `ErrorBanner`/`QueryState` instead. */
+export function Notice({ tone = 'info', children, onDismiss, className }: NoticeProps) {
+  const { t } = useTranslation();
+  const { icon: Icon, className: toneClass, iconClassName } = TONES[tone];
+  return (
+    <div
+      role="status"
+      className={cn('flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs', toneClass, className)}
+    >
+      <Icon className={cn('h-4 w-4 shrink-0 mt-px', iconClassName)} aria-hidden="true" />
+      <span className="flex-1 min-w-0 leading-relaxed">{children}</span>
+      {onDismiss && (
+        <Button variant="ghost" size="iconSm" aria-label={t('common.close')} onClick={onDismiss} className="-my-1">
+          <X className="h-3.5 w-3.5" />
+        </Button>
+      )}
+    </div>
+  );
+}

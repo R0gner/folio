@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Search } from 'lucide-react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TransactionItem } from '@/api/types';
-import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
-import { Card } from '@/components/ui/Card';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
-import { InfiniteScrollSentinel } from '@/components/ui/InfiniteScrollSentinel';
-import { Input } from '@/components/ui/Input';
+import type { TransactionItem, TransactionsResponse } from '@/api/types';
+import { SecurityLink } from '@/components/domain/SecurityLink';
+import { Page, PageSection } from '@/components/layout/Page';
+import { PageHeader } from '@/components/layout/PageHeader';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { PagedList } from '@/components/ui/PagedList';
+import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
+import { SearchInput } from '@/components/ui/SearchInput';
 import {
   Select,
   SelectContent,
@@ -15,125 +15,48 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { SortSelect } from '@/components/ui/SortSelect';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { usePagedRows } from '@/hooks/usePagedRows';
+import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInfiniteTransactionsQuery } from '@/hooks/useQueries';
-import { saveRouteScroll, useScrollRestoration } from '@/hooks/useScrollRestoration';
+import { useScrollRestoration } from '@/hooks/useScrollRestoration';
+import { useSortState } from '@/hooks/useSort';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { TRANSACTION_TYPE_FILTERS } from '@/lib/transactionTypes';
 
-const TX_TYPES = [
-  'ALL',
-  'BUY',
-  'SELL',
-  'DIVIDENDS',
-  'DEPOSIT',
-  'REMOVAL',
-  'INTEREST',
-  'TAXES',
-  'FEES',
-  'DELIVERY_INBOUND',
-  'DELIVERY_OUTBOUND',
-  'TRANSFER_IN',
-  'TRANSFER_OUT',
-];
+const SORT_FIELDS = ['date', 'type', 'security', 'account', 'shares', 'amount'] as const;
+type TxSortField = (typeof SORT_FIELDS)[number];
 
-type TxSortField = 'date' | 'type' | 'security' | 'account' | 'shares' | 'amount';
-type SortDir = 'asc' | 'desc';
-
-const VALID_SORT_FIELDS = new Set<string>(['date', 'type', 'security', 'account', 'shares', 'amount']);
-const TX_STATE_KEY = 'folio.transactionsState.v2';
-
-interface PersistedTxState {
-  search: string;
-  selectedType: string;
-  sortBy: TxSortField;
-  sortDir: SortDir;
-}
-
-function loadTxState(): PersistedTxState {
-  try {
-    const raw = sessionStorage.getItem(TX_STATE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedTxState>;
-      return {
-        search: typeof parsed.search === 'string' ? parsed.search : '',
-        selectedType: typeof parsed.selectedType === 'string' ? parsed.selectedType : 'ALL',
-        sortBy:
-          typeof parsed.sortBy === 'string' && VALID_SORT_FIELDS.has(parsed.sortBy)
-            ? (parsed.sortBy as TxSortField)
-            : 'date',
-        sortDir: parsed.sortDir === 'asc' ? 'asc' : 'desc',
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return { search: '', selectedType: 'ALL', sortBy: 'date', sortDir: 'desc' };
-}
+const selectTransactions = (page: TransactionsResponse) => page.transactions;
 
 export function TransactionsPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { currency, locale } = usePortfolio();
-  const initial = useMemo(() => loadTxState(), []);
-  const [search, setSearch] = useState(initial.search);
-  const [selectedType, setSelectedType] = useState(initial.selectedType);
-  const [sortBy, setSortBy] = useState<TxSortField>(initial.sortBy);
-  const [sortDir, setSortDir] = useState<SortDir>(initial.sortDir);
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(
-        TX_STATE_KEY,
-        JSON.stringify({ search, selectedType, sortBy, sortDir }),
-      );
-    } catch {
-      // ignore
-    }
-  }, [search, selectedType, sortBy, sortDir]);
+  const openSecurity = useOpenSecurity();
+  const [search, setSearch] = usePersistentState('folio.transactions.search', '', { isValid: isString });
+  const [selectedType, setSelectedType] = usePersistentState<string>('folio.transactions.type', 'ALL', {
+    isValid: isOneOf(TRANSACTION_TYPE_FILTERS),
+  });
+  const sort = useSortState<TxSortField>({
+    fields: SORT_FIELDS,
+    initial: 'date',
+    ascending: ['security', 'account', 'type'],
+    persistKey: 'folio.transactions.sort',
+  });
 
   const txQuery = useInfiniteTransactionsQuery({
     type: selectedType === 'ALL' ? undefined : selectedType,
     search: search.trim() || undefined,
-    sortBy,
-    sortDir,
+    sortBy: sort.sortBy,
+    sortDir: sort.sortDir,
     pageSize: 50,
   });
-
-  useScrollRestoration(Boolean(txQuery.data));
-
-  const openSecurity = useCallback(
-    (uuid: string) => {
-      saveRouteScroll('/transactions');
-      navigate(`/securities/${uuid}`, { state: { fromTab: '/transactions' } });
-    },
-    [navigate],
-  );
-
-  const handleSort = useCallback(
-    (key: string) => {
-      const field = key as TxSortField;
-      if (sortBy === field) {
-        setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-      } else {
-        setSortBy(field);
-        setSortDir(field === 'security' || field === 'account' || field === 'type' ? 'asc' : 'desc');
-      }
-    },
-    [sortBy],
-  );
-
-  const transactions = useMemo(
-    () => txQuery.data?.pages.flatMap((page) => page.transactions) ?? [],
-    [txQuery.data],
-  );
-
-  const firstPage = txQuery.data?.pages[0];
-  const totalCount = firstPage?.totalCount;
+  const { rows, firstPage, pagination } = usePagedRows(txQuery, selectTransactions);
   const activeCurrency = firstPage?.currency ?? currency;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = txQuery;
+  useScrollRestoration(Boolean(txQuery.data));
 
   const columns = useMemo<DataTableColumn<TransactionItem>[]>(
     () => [
@@ -159,17 +82,7 @@ export function TransactionsPage() {
         cell: (tx) => (
           <>
             {tx.securityUuid && tx.securityName ? (
-              <Link
-                to={`/securities/${tx.securityUuid}`}
-                state={{ fromTab: '/transactions' }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  saveRouteScroll('/transactions');
-                }}
-                className="font-medium text-fg hover:text-accent hover:underline block truncate"
-              >
-                {tx.securityName}
-              </Link>
+              <SecurityLink uuid={tx.securityUuid}>{tx.securityName}</SecurityLink>
             ) : (
               <span className="text-fg-muted">—</span>
             )}
@@ -205,11 +118,9 @@ export function TransactionsPage() {
             </div>
             {(tx.fees > 0 || tx.taxes > 0) && (
               <div className="text-[11px] text-fg-subtle tabular-nums">
-                {tx.fees > 0 &&
-                  `${t('transactions.fees')}: ${formatCurrency(tx.fees, tx.currency, locale)}`}
+                {tx.fees > 0 && `${t('transactions.fees')}: ${formatCurrency(tx.fees, tx.currency, locale)}`}
                 {tx.fees > 0 && tx.taxes > 0 && ' · '}
-                {tx.taxes > 0 &&
-                  `${t('transactions.taxes')}: ${formatCurrency(tx.taxes, tx.currency, locale)}`}
+                {tx.taxes > 0 && `${t('transactions.taxes')}: ${formatCurrency(tx.taxes, tx.currency, locale)}`}
               </div>
             )}
           </>
@@ -219,183 +130,95 @@ export function TransactionsPage() {
     [t, locale, activeCurrency],
   );
 
-  if (txQuery.isError) {
-    return (
-      <div className="p-3.5 md:p-0">
-        <ErrorBanner
-          message={txQuery.error instanceof Error ? txQuery.error.message : undefined}
-          onRetry={() => void txQuery.refetch()}
-        />
-      </div>
-    );
-  }
-
-  const isInitialLoading = !txQuery.data && txQuery.isPending;
+  const renderMobileRow = (tx: TransactionItem) => ({
+    main: (
+      <>
+        <div className="flex items-center gap-1.5">
+          <TransactionBadge type={tx.type} compact />
+          <span className="text-[11px] text-fg-muted tabular-nums">{formatDate(tx.date, locale)}</span>
+        </div>
+        {tx.securityName && <div className="mt-1 text-sm font-medium text-fg truncate">{tx.securityName}</div>}
+        <div className="text-[11px] text-fg-muted truncate mt-0.5">
+          {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
+        </div>
+      </>
+    ),
+    aside: (
+      <>
+        <div className="text-sm font-semibold tabular-nums text-fg">
+          {formatCurrency(tx.amountInReportingCurrency, activeCurrency, locale)}
+        </div>
+        {tx.shares !== null && tx.shares !== 0 && (
+          <div className="text-[11px] text-fg-muted tabular-nums">
+            {formatShares(tx.shares, locale)} {t('instrument.shares')}
+          </div>
+        )}
+      </>
+    ),
+  });
 
   return (
-    <div className="space-y-0 md:space-y-5">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
-        <div>
-          <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg">
-            {t('transactions.title')}
-          </h1>
-          {totalCount !== undefined && (
-            <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums">
-              {t('transactions.count', { count: totalCount })}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <div className="flex flex-row items-center gap-2">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                type="search"
+    <Page>
+      <PageHeader
+        title={t('transactions.title')}
+        subtitle={firstPage && t('transactions.count', { count: firstPage.totalCount })}
+        actions={
+          <div className="flex flex-col gap-2 md:flex-row md:items-center">
+            <div className="flex flex-row items-center gap-2">
+              <SearchInput
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('transactions.searchPlaceholder')}
-                aria-label={t('transactions.searchPlaceholder')}
-                className="pl-9 h-10 md:h-9"
+                onValueChange={setSearch}
+                label={t('transactions.searchPlaceholder')}
+                className="flex-1 sm:w-64"
               />
+              <Select value={selectedType} onValueChange={setSelectedType}>
+                <SelectTrigger aria-label={t('transactions.type')} className="w-32 sm:w-44 h-10 md:h-9 shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TRANSACTION_TYPE_FILTERS.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type === 'ALL'
+                        ? t('transactions.allTypes')
+                        : t(`transactions.types.${type}`, { defaultValue: type })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-
-            <Select value={selectedType} onValueChange={setSelectedType}>
-              <SelectTrigger
-                aria-label={t('transactions.type')}
-                className="w-32 sm:w-44 h-10 md:h-9 shrink-0"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TX_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type === 'ALL'
-                      ? t('transactions.allTypes')
-                      : t(`transactions.types.${type}`, { defaultValue: type })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SortSelect
+              sort={sort}
+              options={[
+                { value: 'date', label: t('transactions.date') },
+                { value: 'amount', label: t('transactions.amount') },
+                { value: 'security', label: t('transactions.security') },
+                { value: 'type', label: t('transactions.type') },
+                { value: 'account', label: t('transactions.account') },
+                { value: 'shares', label: t('transactions.shares') },
+              ]}
+            />
           </div>
+        }
+      />
 
-          <SortSelect
-            sortBy={sortBy}
-            sortDir={sortDir}
-            onSortFieldChange={(next) => {
-              setSortBy(next);
-              setSortDir(next === 'security' || next === 'account' || next === 'type' ? 'asc' : 'desc');
-            }}
-            onToggleDir={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
-            options={[
-              { value: 'date', label: t('transactions.date') },
-              { value: 'amount', label: t('transactions.amount') },
-              { value: 'security', label: t('transactions.security') },
-              { value: 'type', label: t('transactions.type') },
-              { value: 'account', label: t('transactions.account') },
-              { value: 'shares', label: t('transactions.shares') },
-            ]}
-          />
-        </div>
-      </div>
-
-      {isInitialLoading ? (
-        <div className="space-y-2 p-3.5 md:p-0">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
-      ) : transactions.length === 0 ? (
-        <Card bleed className="border-t-0 md:border-t">
-          <EmptyState title={t('transactions.empty')} />
-        </Card>
-      ) : (
-        <>
-          {/* Canonical Desktop DataTable */}
-          <Card className="hidden md:block overflow-hidden">
-            <DataTable
-              data={transactions}
+      <QueryState query={txQuery} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
+        {() => (
+          <PageSection>
+            <PagedList
+              rows={rows}
               columns={columns}
               getRowKey={(tx) => tx.uuid}
-              sortBy={sortBy}
-              sortDir={sortDir}
-              onSort={handleSort}
-              onRowClick={(tx) => {
-                if (tx.securityUuid) openSecurity(tx.securityUuid);
-              }}
+              renderMobileRow={renderMobileRow}
+              sort={sort}
+              onRowClick={(tx) => tx.securityUuid && openSecurity(tx.securityUuid)}
+              isRowClickable={(tx) => Boolean(tx.securityUuid)}
               getRowAriaLabel={(tx) => tx.securityName ?? tx.type}
+              pagination={pagination}
+              emptyTitle={t('transactions.empty')}
             />
-          </Card>
-
-          {/* Mobile Dense Full-Width Feed (< 768px) */}
-          <div className="md:hidden bg-surface divide-y divide-border border-b border-border">
-            {transactions.map((tx) => {
-              const clickable = Boolean(tx.securityUuid);
-              return (
-                <div
-                  key={tx.uuid}
-                  role={clickable ? 'link' : undefined}
-                  tabIndex={clickable ? 0 : undefined}
-                  aria-label={clickable ? tx.securityName ?? undefined : undefined}
-                  onClick={clickable ? () => openSecurity(tx.securityUuid!) : undefined}
-                  onKeyDown={
-                    clickable
-                      ? (e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            openSecurity(tx.securityUuid!);
-                          }
-                        }
-                      : undefined
-                  }
-                  className={`px-3.5 py-2.5 min-h-[52px] flex items-center justify-between gap-2 ${
-                    clickable ? 'active:bg-surface-hover cursor-pointer' : ''
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <TransactionBadge type={tx.type} compact />
-                      <span className="text-[11px] text-fg-muted tabular-nums">
-                        {formatDate(tx.date, locale)}
-                      </span>
-                    </div>
-                    {tx.securityName && (
-                      <div className="mt-1 text-sm font-medium text-fg truncate">
-                        {tx.securityName}
-                      </div>
-                    )}
-                    <div className="text-[11px] text-fg-muted truncate mt-0.5">
-                      {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="text-right">
-                      <div className="text-sm font-semibold tabular-nums text-fg">
-                        {formatCurrency(tx.amountInReportingCurrency, activeCurrency, locale)}
-                      </div>
-                      {tx.shares !== null && tx.shares !== 0 && (
-                        <div className="text-[11px] text-fg-muted tabular-nums">
-                          {formatShares(tx.shares, locale)} {t('instrument.shares')}
-                        </div>
-                      )}
-                    </div>
-                    {clickable && (
-                      <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <InfiniteScrollSentinel
-            hasNextPage={hasNextPage}
-            isFetchingNextPage={isFetchingNextPage}
-            fetchNextPage={fetchNextPage}
-          />
-        </>
-      )}
-    </div>
+          </PageSection>
+        )}
+      </QueryState>
+    </Page>
   );
 }

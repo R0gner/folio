@@ -1,16 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { Pagination } from '@/hooks/usePagedRows';
 
-export interface InfiniteScrollSentinelProps {
-  hasNextPage: boolean;
-  isFetchingNextPage: boolean;
-  fetchNextPage: () => unknown;
-}
+export type InfiniteScrollSentinelProps = Pagination;
 
 /**
  * Canonical auto-loading list footer: fetches the next page in the background once the user
- * scrolls within 600px of the end, so lists never need a "Load more" button.
+ * scrolls within 600px of the end, so lists never need a paging button.
  */
 export function InfiniteScrollSentinel({
   hasNextPage,

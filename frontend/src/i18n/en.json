@@ -148,7 +148,8 @@
     "targetWeight": "Target",
     "unassigned": "Unassigned",
     "back": "Back",
-    "empty": "No taxonomies configured in this portfolio file."
+    "empty": "No taxonomies configured in this portfolio file.",
+    "chartType": "Chart type"
   },
   "transactions": {
     "title": "Transactions",
@@ -165,7 +166,6 @@
     "fees": "Fees",
     "taxes": "Taxes",
     "empty": "No transactions match your filter.",
-    "loadMore": "Load more",
     "count": "{{count}} transactions",
     "types": {
       "BUY": "Buy",
@@ -307,7 +307,8 @@
     "retry": "Retry",
     "noFiles": "No portfolio files found",
     "noFilesDesc": "Mount a .portfolio or .xml file into your Folio data directory to get started.",
-    "loadingMore": "Loading more…"
+    "loadingMore": "Loading more…",
+    "close": "Close"
   },
   "accounts": {
     "title": "Accounts & Depots",

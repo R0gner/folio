@@ -506,6 +506,19 @@ export type TradeSortField =
   | 'irr'
   | 'holdingPeriodDays';
 
+export const TRADE_SORT_FIELDS: readonly TradeSortField[] = [
+  'entryDate',
+  'exitDate',
+  'holdingPeriodDays',
+  'shares',
+  'entryValue',
+  'exitValue',
+  'profitLoss',
+  'returnPct',
+  'irr',
+  'security',
+];
+
 export interface TradeItem {
   id: string;
   securityUuid: string;
