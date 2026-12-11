@@ -51,7 +51,7 @@ Useful options:
 |---|---|---|
 | `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `restoreCopyFirst` |
 | `backend/src/main/java/dev/folio/service/MutationExecutor.java` | `execute` (commit: snapshot -> apply to live Client -> `saveAtomically` -> `rollbackFromSnapshotOrPoison`), `loadWorkingCopy` (read-only preview, no disk writes) | `rollbackFallback`, `reloadHashFirst` |
-| `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup` (all other writes delegate to `MutationExecutor`) | `restoreCopyFirst` |
+| `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup` (all other writes to existing files delegate to `MutationExecutor`; `createFile` only creates a new file via temp file + non-replacing rename, so it never touches an existing one and is outside the model) | `restoreCopyFirst` |
 | `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `rollbackFallback` |
 | `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked` | `watcherLocked`, `rollbackFallback` (poisoned 503 gate) |
 | `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `poison`, `isPoisoned` | `I3` state tracking & poisoning |

@@ -25,6 +25,8 @@ public class WriteRoutes {
 
     public record BackupsListResponse(String fileId, List<BackupInfo> backups) {}
 
+    public record CreateFileRequest(String name, String baseCurrency, String format, String source) {}
+
     private final WriteService writeService;
     private final ImportService importService;
 
@@ -40,6 +42,24 @@ public class WriteRoutes {
     public void register(Javalin app) {
         app.get("/api/v1/operations", ctx ->
             ctx.json(new OperationsResponse(writeService.executor().describe())));
+
+        app.post("/api/v1/files", ctx -> {
+            CreateFileRequest req = parseBody(ctx, CreateFileRequest.class);
+            if (req == null) throw new InvalidQueryException("Request body is required.");
+            ctx.status(201).json(writeService.createFile(req.name(), req.baseCurrency(), req.format(),
+                req.source() != null ? req.source() : "api"));
+        });
+
+        app.get("/api/v1/files/{id}/download", ctx -> {
+            WriteService.Download d = writeService.download(ctx.pathParam("id"));
+            String ascii = d.fileName().replaceAll("[^A-Za-z0-9._-]", "_");
+            ctx.header("Content-Disposition", "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''"
+                + java.net.URLEncoder.encode(d.fileName(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"));
+            ctx.header("Cache-Control", "no-store");
+            ctx.contentType(d.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml")
+                ? "application/xml" : "application/octet-stream");
+            ctx.result(d.bytes());
+        });
 
         app.post("/api/v1/files/{id}/changes", ctx -> {
             String id = ctx.pathParam("id");

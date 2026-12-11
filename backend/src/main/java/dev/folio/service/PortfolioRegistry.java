@@ -255,6 +255,21 @@ public class PortfolioRegistry implements AutoCloseable {
         return lower.endsWith(".portfolio") || lower.endsWith(".xml");
     }
 
+    public Path dataDir() {
+        return dataDir;
+    }
+
+    /** Loads a file that Folio itself just created and returns its id (null when it could not be loaded). */
+    public String register(Path path) {
+        loadOrReloadFile(path);
+        return pathToId.get(path.toAbsolutePath().normalize());
+    }
+
+    public FileSummary summary(String fileId) {
+        return listFiles().stream().filter(f -> f.id().equals(fileId)).findFirst()
+            .orElseThrow(() -> new ServiceExceptions.PortfolioNotFoundException("No file '" + fileId + "'."));
+    }
+
     public int count() {
         return portfolios.size();
     }
