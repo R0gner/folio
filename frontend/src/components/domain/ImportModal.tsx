@@ -27,15 +27,20 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useImportMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
 
 interface ImportModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Files handed over by the OS (share sheet / "Open with"); previewed once accounts are loaded. */
+  initialFiles?: File[];
+  /** Shown on open, e.g. when a share from another app could not be received. */
+  initialError?: string;
 }
 
 const CSV_PRESETS: CsvImportPreset[] = ['auto', 'scalable', 'traderepublic', 'xtb', 'generic'];
 
-export function ImportModal({ open, onOpenChange }: ImportModalProps) {
+export function ImportModal({ open, onOpenChange, initialFiles, initialError }: ImportModalProps) {
   const { t } = useTranslation();
   const { locale, currency } = usePortfolio();
   const { data: accountsData } = useAccountsQuery();
@@ -51,7 +56,7 @@ export function ImportModal({ open, onOpenChange }: ImportModalProps) {
   const [accountUuid, setAccountUuid] = useState<string>('');
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
 
@@ -127,8 +132,12 @@ export function ImportModal({ open, onOpenChange }: ImportModalProps) {
       const files = Array.from(fileList);
       if (files.length === 0) return;
 
-      const pdfs = files.filter((f) => f.name.toLowerCase().endsWith('.pdf'));
-      const csvs = files.filter((f) => f.name.toLowerCase().endsWith('.csv'));
+      const pdfs = files
+        .filter((f) => detectImportKind(f) === 'pdf')
+        .map((f) => withImportExtension(f, 'pdf'));
+      const csvs = files
+        .filter((f) => detectImportKind(f) === 'csv')
+        .map((f) => withImportExtension(f, 'csv'));
 
       if ((pdfs.length > 0 && csvs.length > 0) || (pdfs.length === 0 && csvs.length === 0)) {
         setLocalError(t('import.mixedFilesError'));
@@ -148,6 +157,15 @@ export function ImportModal({ open, onOpenChange }: ImportModalProps) {
     },
     [runPreview, t],
   );
+
+  // Consume OS-provided files exactly once, after accounts load so the preview targets the
+  // same default portfolio/account as a manual pick would.
+  const initialFilesConsumedRef = useRef(false);
+  useEffect(() => {
+    if (initialFilesConsumedRef.current || !initialFiles?.length || !accountsData) return;
+    initialFilesConsumedRef.current = true;
+    handleFilesSelected(initialFiles);
+  }, [accountsData, handleFilesSelected, initialFiles]);
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();

@@ -118,6 +118,11 @@ public class FolioServer implements AutoCloseable {
             }
         });
 
+        // The PWA service worker answers POST /share-target itself. This only runs when it is not
+        // installed yet (first visit, cleared site data): land on the app with an error hint
+        // instead of a bare 404/405, since the shared files cannot be recovered here.
+        app.post("/share-target", ctx -> ctx.redirect("./?shared=error", io.javalin.http.HttpStatus.SEE_OTHER));
+
         // Fix #9: Reject cross-origin mutating requests from untrusted browser origins (CSRF defense for AUTH_MODE=none)
         Set<String> allowedOrigins = config.corsOrigins() != null ? config.corsOrigins() : Set.of();
         app.before("/api/*", ctx -> enforceSameOrAllowedOrigin(ctx, allowedOrigins));

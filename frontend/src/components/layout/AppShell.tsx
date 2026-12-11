@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -28,6 +28,7 @@ import { FolioLogo } from '@/components/ui/FolioLogo';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { cn } from '@/lib/cn';
+import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
 import { FilterControls, GlobalControls, SettingsControls } from './GlobalControls';
 
 interface NavItem {
@@ -68,6 +69,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importInitialFiles, setImportInitialFiles] = useState<File[] | undefined>(undefined);
+  const [importInitialError, setImportInitialError] = useState<string | undefined>(undefined);
   const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const { canInstall, isIosFallback, promptInstall } = usePwaInstall();
 
@@ -100,6 +103,45 @@ export function AppShell({ children }: { children: ReactNode }) {
       navigate(isDividendDetail ? '/dividends' : '/holdings');
     }
   };
+
+  const [importSession, setImportSession] = useState(0);
+  const openImportWith = useCallback((files?: File[], error?: string) => {
+    setImportInitialFiles(files);
+    setImportInitialError(error);
+    setImportSession((n) => n + 1); // remount so a new hand-off replaces an already open dialog
+    setImportModalOpen(true);
+  }, []);
+
+  const handleImportModalOpenChange = (open: boolean) => {
+    setImportModalOpen(open);
+    if (!open) {
+      setImportInitialFiles(undefined);
+      setImportInitialError(undefined);
+    }
+  };
+
+  // Android share sheet: the service worker parked the files in IndexedDB and redirected to ?shared=.
+  const sharedHandledRef = useRef(false);
+  useEffect(() => {
+    if (sharedHandledRef.current) return;
+    const status = readSharedStatus(location.search);
+    if (!status) return;
+    sharedHandledRef.current = true;
+    const params = new URLSearchParams(location.search);
+    params.delete('shared');
+    const rest = params.toString();
+    navigate({ pathname: location.pathname, search: rest ? `?${rest}` : '' }, { replace: true });
+    if (status !== 'ok') {
+      openImportWith(undefined, t('import.shareFailed'));
+      return;
+    }
+    consumeSharedFiles()
+      .then((files) => openImportWith(files, files.length > 0 ? undefined : t('import.shareFailed')))
+      .catch(() => openImportWith(undefined, t('import.shareFailed')));
+  }, [location.pathname, location.search, navigate, openImportWith, t]);
+
+  // Desktop "Open with -> Folio" (File Handling API).
+  useEffect(() => onLaunchedFiles((files) => openImportWith(files)), [openImportWith]);
 
   const handleMobileNavOpenChange = (open: boolean) => {
     if (open) dismissAllChartTooltips();
@@ -469,7 +511,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* PDF / CSV Drag-and-Drop Import Modal (mounted only while open) */}
       {importModalOpen && (
-        <ImportModal open={importModalOpen} onOpenChange={setImportModalOpen} />
+        <ImportModal
+          key={importSession}
+          open={importModalOpen}
+          onOpenChange={handleImportModalOpenChange}
+          initialFiles={importInitialFiles}
+          initialError={importInitialError}
+        />
       )}
     </div>
   );

@@ -295,6 +295,80 @@ class McpAndImportTest {
     }
 
     @Test
+    void pdfImportExtractsRealBrokerPdfOutsideOsgiIncludingInvisibleOcrLayer() throws Exception {
+        // Text of PP's own ScalableCapital Kauf05 test case, rendered into a real PDF.
+        String[] lines = {
+            "Scalable Capital Bank GmbH \u2022 Seitzstra\u00dfe 8e \u2022 80538 M\u00fcnchen \u2022 Deutschland",
+            "XXX",
+            "XXX",
+            "XXX Datum 30.12.2025",
+            "Deutschland Seite 1 / 1",
+            "Wertpapierabrechnung",
+            "f\u00fcr Kundenauftrag",
+            "Typ LIMIT Order SCALJ7ia7RAxG2B",
+            "Ausf\u00fchrung 30.12.2025 10:16:29 Gesch\u00e4ft 2137544001",
+            "Ausf\u00fchrungsplatz EIX Lagerland Deutschland",
+            "Depot XXX Verwahrart Girosammelverwahrung",
+            "Typ Wertpapier Anzahl Kurs Betrag",
+            "Kauf VanEck Morningstar Developed Markets Dividend Leaders (Dist) 163,00 Stk. 47,895 EUR 7.806,89 EUR",
+            "NL0011683594",
+            "Ordergeb\u00fchren +0,99 EUR",
+            "Belastung 7.807,88 EUR",
+            "Der Betrag wird mit dem Verrechnungskonto XXX (Valuta: 02.01.2026) verrechnet.",
+            "Bitte \u00fcberpr\u00fcfen Sie die Informationen auf Richtigkeit und melden Sie etwaige Einw\u00e4nde unverz\u00fcglich bei uns.",
+            "Verwenden Sie daf\u00fcr den Men\u00fcpunkt Support im Kundenbereich.",
+            "Scalable Capital Bank GmbH HRB 217778 Gesch\u00e4ftsf\u00fchrer: Aufsichtsrat: Seite",
+            "Seitzstra\u00dfe 8e Amtsgericht M\u00fcnchen Florian Prucker, Martin Krebs, Patrick Olson (Vorsitzender)",
+            "80538 M\u00fcnchen USt.-Id. Nr.: DE300434774 Dirk Franzmeyer 1 / 1",
+        };
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            for (boolean ocrLayer : new boolean[] {false, true}) {
+                HttpResponse<String> res = postMultipart(
+                    http, app.baseUrl() + "/api/v1/files/sample/import/pdf?dryRun=true",
+                    "files", "kauf.pdf", "application/pdf", renderPdf(lines, ocrLayer));
+                assertEquals(200, res.statusCode(), res.body());
+                JsonNode json = JSON.readTree(res.body());
+                assertEquals(1, json.get("items").size(), "ocrLayer=" + ocrLayer + ": " + res.body());
+                JsonNode item = json.get("items").get(0);
+                assertEquals("BUY", item.get("type").asText());
+                assertEquals("NL0011683594", item.get("isin").asText());
+                assertEquals(163.0, item.get("shares").asDouble(), 0.0001);
+                assertEquals(7807.88, item.get("amount").asDouble(), 0.001);
+                assertTrue(json.get("files").get(0).get("errors").isEmpty(), res.body());
+            }
+        }
+    }
+
+    /** Renders text lines into a PDF; with ocrLayer, adds an invisible, slightly offset copy like Android OCR apps do. */
+    private static byte[] renderPdf(String[] lines, boolean ocrLayer) throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            org.apache.pdfbox.pdmodel.PDPage page = new org.apache.pdfbox.pdmodel.PDPage();
+            doc.addPage(page);
+            org.apache.pdfbox.pdmodel.font.PDType1Font font = new org.apache.pdfbox.pdmodel.font.PDType1Font(
+                org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA);
+            try (org.apache.pdfbox.pdmodel.PDPageContentStream cs = new org.apache.pdfbox.pdmodel.PDPageContentStream(doc, page)) {
+                for (int pass = 0; pass < (ocrLayer ? 2 : 1); pass++) {
+                    cs.setRenderingMode(pass == 0
+                        ? org.apache.pdfbox.pdmodel.graphics.state.RenderingMode.FILL
+                        : org.apache.pdfbox.pdmodel.graphics.state.RenderingMode.NEITHER);
+                    for (int i = 0; i < lines.length; i++) {
+                        cs.beginText();
+                        cs.setFont(font, 8);
+                        cs.setHorizontalScaling(pass == 0 ? 100 : 93);
+                        cs.newLineAtOffset(40 + pass * 0.7f, 750 - i * 14 - pass * 0.5f);
+                        cs.showText(lines[i]);
+                        cs.endText();
+                    }
+                }
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
     void v022InstrumentsMetadataEditableAccountingRulesAndPwaCacheControl() throws Exception {
         // Create a minimal static dir to verify Cache-Control headers on SPA/SW/manifest/assets
         Path staticDir = tempDir.resolve("static-dist");

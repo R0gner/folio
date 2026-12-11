@@ -254,6 +254,7 @@
     "backupCreated": "Pre-write backup",
     "close": "Done",
     "cancel": "Cancel",
+    "shareFailed": "The shared file could not be received. Please pick it again here.",
     "mixedFilesError": "Please upload either PDF files or a single CSV file at a time."
   },
   "activity": {

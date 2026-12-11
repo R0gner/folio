@@ -4,6 +4,7 @@ import dev.folio.core.PortfolioWriteAdapter.CoreValidationException;
 import dev.folio.core.model.ImportModels.*;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -55,29 +56,21 @@ public class PortfolioImportAdapter {
         try {
             List<File> files = new ArrayList<>();
             Map<File, String> displayNames = new HashMap<>();
+            Map<File, List<Exception>> errorsByFile = new LinkedHashMap<>();
+            Map<Extractor, List<Extractor.Item>> extracted = new LinkedHashMap<>();
             for (int i = 0; i < uploads.size(); i++) {
                 UploadedFile u = uploads.get(i);
                 String safeName = sanitizeFilename(u.filename(), "upload-" + i + ".pdf");
-                Path p = tmpDir.resolve(i + "-" + safeName);
-                Files.write(p, u.bytes());
-                files.add(p.toFile());
-                displayNames.put(p.toFile(), safeName);
-            }
-
-            Map<File, List<Exception>> errorsByFile = new LinkedHashMap<>();
-            Map<Extractor, List<Extractor.Item>> extracted = new LinkedHashMap<>();
-            // Run per-file so a legacy PDFBox 1 fallback LinkageError on an unrecognized PDF
-            // never aborts other valid PDFs on a PDFBox-3-only flat classpath.
-            for (File f : files) {
+                Path pdf = tmpDir.resolve(i + "-" + safeName);
+                Files.write(pdf, u.bytes());
+                Path txt = tmpDir.resolve(i + "-" + safeName + ".txt");
+                files.add(txt.toFile());
+                displayNames.put(txt.toFile(), safeName);
                 try {
-                    PDFImportAssistant assistant = new PDFImportAssistant(client, List.of(f));
-                    Map<Extractor, List<Extractor.Item>> perFile = assistant.run(new NullProgressMonitor(), errorsByFile);
-                    for (Map.Entry<Extractor, List<Extractor.Item>> entry : perFile.entrySet()) {
-                        extracted.computeIfAbsent(entry.getKey(), k -> new ArrayList<>()).addAll(entry.getValue());
-                    }
-                } catch (LinkageError e) {
-                    errorsByFile.computeIfAbsent(f, k -> new ArrayList<>())
-                        .add(new IOException("PDF could not be parsed with PDFBox 3 (" + e.getClass().getSimpleName() + ")"));
+                    extractPdf(client, pdf, txt, extracted, errorsByFile);
+                } catch (IOException | RuntimeException | LinkageError e) {
+                    // Contain parser/extractor bugs per file so one odd document never fails the whole batch.
+                    errorsByFile.put(txt.toFile(), List.of(new IOException("PDF could not be read: " + describe(e), e)));
                 }
             }
 
@@ -106,9 +99,7 @@ public class PortfolioImportAdapter {
 
             for (File f : files) {
                 String name = displayNames.get(f);
-                List<String> errs = errorsByFile.getOrDefault(f, List.of()).stream()
-                    .map(e -> e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())
-                    .toList();
+                List<String> errs = summarizePdfErrors(errorsByFile.getOrDefault(f, List.of()));
                 int count = itemsByFileName.getOrDefault(name, List.of()).size();
                 String label = labelByFileName.getOrDefault(name, count > 0 ? "PDF Extractor" : "Unrecognized PDF");
                 fileSummaries.add(new ImportedFileSummary(name, label, count, errs));
@@ -118,6 +109,41 @@ public class PortfolioImportAdapter {
         } finally {
             deleteRecursively(tmpDir);
         }
+    }
+
+    /**
+     * PP's PDFInputFile.convertPDFtoText() calls PDFBox3Adapter.getPDFBoxVersion(), which dereferences
+     * FrameworkUtil.getBundle(..) and NPEs outside OSGi. So we extract the text ourselves and hand PP a
+     * ".txt" input: its native text-file path runs the same extractors on the same sanitized text.
+     * If no extractor matches, retry once without invisible (render mode 3) text: OCR/"VDI" layers that
+     * some Android apps add on top of broker PDFs otherwise interleave every glyph twice.
+     */
+    private static void extractPdf(Client client, Path pdf, Path txt,
+                                   Map<Extractor, List<Extractor.Item>> extracted,
+                                   Map<File, List<Exception>> errorsByFile) throws IOException {
+        String text = PdfTextExtractor.extract(pdf.toFile(), false);
+        Map<Extractor, List<Extractor.Item>> items = runPdfAssistant(client, txt, text, errorsByFile);
+        if (items.isEmpty()) {
+            String visibleText = PdfTextExtractor.extract(pdf.toFile(), true);
+            if (!visibleText.equals(text)) {
+                Map<File, List<Exception>> retryErrors = new HashMap<>();
+                Map<Extractor, List<Extractor.Item>> retry = runPdfAssistant(client, txt, visibleText, retryErrors);
+                if (!retry.isEmpty()) {
+                    errorsByFile.remove(txt.toFile());
+                    items = retry;
+                }
+            }
+        }
+        items.forEach((extractor, list) -> extracted.computeIfAbsent(extractor, k -> new ArrayList<>()).addAll(list));
+    }
+
+    private static Map<Extractor, List<Extractor.Item>> runPdfAssistant(Client client, Path txt, String text,
+                                                                     Map<File, List<Exception>> errors) throws IOException {
+        Files.writeString(txt, text, StandardCharsets.UTF_8);
+        Map<Extractor, List<Extractor.Item>> result =
+            new PDFImportAssistant(client, List.of(txt.toFile())).run(new NullProgressMonitor(), errors);
+        result.values().removeIf(List::isEmpty);
+        return result;
     }
 
     public ImportCoreResult importCsv(Client client, UploadedFile upload, String preset,
@@ -421,6 +447,27 @@ public class PortfolioImportAdapter {
         List<Account> active = client.getActiveAccounts();
         if (!active.isEmpty()) return active.get(0);
         return client.getAccounts().isEmpty() ? null : client.getAccounts().get(0);
+    }
+
+    /**
+     * PP reports an unrecognized PDF as one UnsupportedOperationException per extractor (100+ lines
+     * like "ABN AMRO: File ... is not a supported document"). Collapse those into one readable line.
+     */
+    private static List<String> summarizePdfErrors(List<Exception> errors) {
+        if (errors.isEmpty()) {
+            return List.of();
+        }
+        List<String> meaningful = errors.stream()
+            .filter(e -> !(e instanceof UnsupportedOperationException))
+            .map(PortfolioImportAdapter::describe)
+            .toList();
+        return meaningful.isEmpty()
+            ? List.of("No Portfolio Performance importer recognized this document.")
+            : meaningful;
+    }
+
+    private static String describe(Throwable e) {
+        return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
     }
 
     private static String sanitizeFilename(String name, String fallback) {
