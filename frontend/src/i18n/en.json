@@ -42,7 +42,10 @@
     "installIosTitle": "Install Folio on iOS",
     "installIosDesc": "Tap the Share button in Safari, then choose \"Add to Home Screen\" to install Folio as an app.",
     "categoryFilter": "Category",
-    "allCategories": "All categories"
+    "allCategories": "All categories",
+    "searchCategory": "Search category",
+    "expand": "Expand {{name}}",
+    "collapse": "Collapse {{name}}"
   },
   "timeframes": {
     "1M": "1M",

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Check, LogOut, Moon, RefreshCw, Sun, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
-import type { TaxonomyCategory } from '@/api/types';
+import { CategoryFilter } from '@/components/domain/CategoryFilter';
 import { Button } from '@/components/ui/Button';
 import {
   Select,
@@ -20,25 +20,10 @@ import {
   useAccountsQuery,
   useHealthQuery,
   useRefreshQuotesMutation,
-  useTaxonomyTreeQuery,
 } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 
 const COMMON_CURRENCIES = ['EUR', 'USD', 'CHF', 'GBP', 'JPY', 'CAD', 'AUD'];
-const ALL_CATEGORIES = '__all__';
-/** PP's pseudo category for unclassified holdings; not a filterable category. */
-const UNASSIGNED_ID = '$unassigned$';
-
-function flattenCategories(
-  categories: TaxonomyCategory[],
-  depth: number,
-): { id: string; name: string; depth: number }[] {
-  return categories.filter((c) => c.id !== UNASSIGNED_ID).flatMap((c) => [
-    { id: c.id, name: c.name, depth },
-    ...flattenCategories(c.children, depth + 1),
-  ]);
-}
-
 interface ControlLayoutProps {
   layout: 'desktop' | 'mobile';
   onOpenImport?: () => void;
@@ -53,21 +38,11 @@ export function FilterControls({ layout }: ControlLayoutProps) {
     setSelectedFileId,
     depotFilter,
     setDepotFilter,
-    categoryFilter,
-    setCategoryFilter,
     currency,
     setCurrency,
   } = usePortfolio();
 
   const { data: accountsData } = useAccountsQuery();
-  const { data: taxonomyData } = useTaxonomyTreeQuery();
-  const categoryGroups = useMemo(
-    () =>
-      (taxonomyData?.taxonomies ?? [])
-        .map((tax) => ({ id: tax.id, name: tax.name, categories: flattenCategories(tax.categories, 0) }))
-        .filter((group) => group.categories.length > 0),
-    [taxonomyData],
-  );
 
   const currencies = useMemo(() => {
     const set = new Set<string>(COMMON_CURRENCIES);
@@ -157,38 +132,7 @@ export function FilterControls({ layout }: ControlLayoutProps) {
       </div>
 
       {/* Category filter: narrows every view to the securities of one taxonomy category */}
-      {categoryGroups.length > 0 && (
-        <div className={cn(isMobile && 'space-y-1.5')}>
-          {isMobile && (
-            <span className="text-xs font-medium text-fg-muted">{t('controls.categoryFilter')}</span>
-          )}
-          <Select
-            value={categoryFilter ?? ALL_CATEGORIES}
-            onValueChange={(v) => setCategoryFilter(v === ALL_CATEGORIES ? null : v)}
-          >
-            <SelectTrigger
-              aria-label={t('controls.categoryFilter')}
-              className={cn(isMobile ? 'w-full h-11' : 'max-w-[180px]', categoryFilter && 'border-accent text-accent')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_CATEGORIES}>{t('controls.allCategories')}</SelectItem>
-              {categoryGroups.map((group) => (
-                <SelectGroup key={group.id}>
-                  <SelectSeparator />
-                  <SelectLabel>{group.name}</SelectLabel>
-                  {group.categories.map((c) => (
-                    <SelectItem key={c.id} value={`${group.id}:${c.id}`} style={{ paddingLeft: `${1.75 + c.depth * 0.75}rem` }}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      <CategoryFilter isMobile={isMobile} />
 
       {/* Reporting Currency */}
       <div className={cn(isMobile && 'space-y-1.5')}>
