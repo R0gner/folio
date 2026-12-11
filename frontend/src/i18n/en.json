@@ -4,6 +4,11 @@
     "subtitle": "Portfolio Performance"
   },
   "nav": {
+    "sections": {
+      "portfolio": "Portfolio",
+      "analysis": "Analysis",
+      "manage": "Manage"
+    },
     "overview": "Overview",
     "holdings": "Holdings",
     "accounts": "Accounts & Depots",
@@ -11,7 +16,7 @@
     "dividends": "Dividends",
     "taxonomies": "Allocation",
     "transactions": "Transactions",
-    "activity": "Activity",
+    "activity": "Activity log",
     "watchlists": "Watchlist",
     "notices": "Alerts",
     "quoteSources": "Quote sources"
@@ -285,8 +290,8 @@
     "duplicateSkippedHint": "Already booked, will be skipped"
   },
   "activity": {
-    "title": "Activity & Backups",
-    "tabAudit": "Audit Log",
+    "title": "Activity log & Backups",
+    "tabAudit": "Activity log",
     "tabBackups": "Backups",
     "tabRules": "Rules",
     "readOnlyBanner": "Read-only mode is active. Imports and backup restores are disabled.",

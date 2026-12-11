@@ -23,22 +23,26 @@ export interface NavRoute {
   icon: LucideIcon;
   /** Match only the exact path (otherwise sub-paths keep this entry active). */
   end?: boolean;
-  /** `system` entries (notices, setup) sit apart at the bottom of the navigation. */
-  group?: 'main' | 'system';
+  /** Navigation section with a small heading; `manage` sits apart at the bottom. */
+  section: NavSection;
 }
 
+/** Sidebar sections, in display order. Daily analysis on top, data maintenance at the bottom. */
+export const NAV_SECTIONS = ['portfolio', 'analysis', 'manage'] as const;
+export type NavSection = (typeof NAV_SECTIONS)[number];
+
 export const NAV_ROUTES: readonly NavRoute[] = [
-  { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
-  { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
-  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
-  { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark },
-  { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye },
-  { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
-  { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
-  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
-  { to: '/activity', labelKey: 'nav.activity', icon: History },
-  { to: '/notices', labelKey: 'nav.notices', icon: Bell, group: 'system' },
-  { to: '/quote-sources', labelKey: 'nav.quoteSources', icon: KeyRound, group: 'system' },
+  { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true, section: 'portfolio' },
+  { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true, section: 'portfolio' },
+  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight, section: 'portfolio' },
+  { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark, section: 'portfolio' },
+  { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
+  { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
+  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
+  { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye, section: 'analysis' },
+  { to: '/quote-sources', labelKey: 'nav.quoteSources', icon: KeyRound, section: 'manage' },
+  { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'manage' },
+  { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'manage' },
 ];
 
 /** Path of the notices view; its nav entry carries the open-notices badge. */

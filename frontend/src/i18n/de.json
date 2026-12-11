@@ -4,14 +4,19 @@
     "subtitle": "Portfolio Performance"
   },
   "nav": {
+    "sections": {
+      "portfolio": "Portfolio",
+      "analysis": "Auswertung",
+      "manage": "Verwaltung"
+    },
     "overview": "Übersicht",
     "holdings": "Bestände",
     "accounts": "Konten & Depots",
     "trades": "Trades",
     "dividends": "Dividenden",
     "taxonomies": "Allokation",
-    "transactions": "Buchungen",
-    "activity": "Aktivitäten",
+    "transactions": "Transaktionen",
+    "activity": "Protokoll",
     "watchlists": "Watchlist",
     "notices": "Meldungen",
     "quoteSources": "Kursquellen"
@@ -169,7 +174,7 @@
     "chartType": "Diagrammtyp"
   },
   "transactions": {
-    "title": "Buchungen",
+    "title": "Transaktionen",
     "searchPlaceholder": "Wertpapier, Konto oder Notiz suchen…",
     "allTypes": "Alle Typen",
     "date": "Datum",
@@ -285,8 +290,8 @@
     "duplicateSkippedHint": "Bereits vorhanden, wird übersprungen"
   },
   "activity": {
-    "title": "Aktivitäten & Backups",
-    "tabAudit": "Aktivitäten",
+    "title": "Protokoll & Backups",
+    "tabAudit": "Protokoll",
     "tabBackups": "Backups",
     "tabRules": "Regeln",
     "readOnlyBanner": "Schreibschutz ist aktiv. Importe und Backup-Wiederherstellungen sind deaktiviert.",

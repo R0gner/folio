@@ -14,13 +14,15 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { cn } from '@/lib/cn';
 import { useNoticesQuery } from '@/hooks/useQueries';
-import { NAV_ROUTES, NOTICES_PATH, resolveRoute, type NavRoute } from '@/lib/routes';
+import { NAV_ROUTES, NAV_SECTIONS, NOTICES_PATH, resolveRoute, type NavRoute, type NavSection } from '@/lib/routes';
 import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
 import { GlobalControls, SettingsControls } from './GlobalControls';
 import { MobileFilterSheet } from './MobileFilterSheet';
 
-const MAIN_ROUTES = NAV_ROUTES.filter((r) => r.group !== 'system');
-const SYSTEM_ROUTES = NAV_ROUTES.filter((r) => r.group === 'system');
+const SECTION_ROUTES = NAV_SECTIONS.map((section) => ({
+  section,
+  routes: NAV_ROUTES.filter((r) => r.section === section),
+}));
 
 // Shared timing for every part of the desktop sidebar morph (width, brand glide, label fade).
 const SIDEBAR_MOTION = 'duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
@@ -39,6 +41,32 @@ function SidebarLabel({ hidden, children }: { hidden: boolean; children: ReactNo
     >
       {children}
     </span>
+  );
+}
+
+/** Small section heading; in the collapsed sidebar it turns into a thin divider. */
+function NavSectionHeading({ section, collapsed = false }: { section: NavSection; collapsed?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div className="relative h-7 flex items-end px-3 pb-1.5" role="presentation">
+      <span
+        className={cn(
+          'text-[11px] font-semibold uppercase tracking-wider text-fg-subtle truncate transition-opacity',
+          SIDEBAR_MOTION,
+          collapsed ? 'opacity-0' : 'opacity-100',
+        )}
+      >
+        {t(`nav.sections.${section}`)}
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute left-3 right-3 bottom-2.5 border-t border-border transition-opacity',
+          SIDEBAR_MOTION,
+          collapsed ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+    </div>
   );
 }
 
@@ -270,23 +298,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 flex flex-col p-3 overflow-y-auto overflow-x-hidden">
-          <div className="space-y-1">
-            {MAIN_ROUTES.map((r) => (
-              <NavItem key={r.to} route={r} variant="sidebar" collapsed={collapsed} active={isNavActive(r.to)} />
-            ))}
-          </div>
-          <div className="mt-auto pt-3 space-y-1">
-            {SYSTEM_ROUTES.map((r) => (
-              <NavItem
-                key={r.to}
-                route={r}
-                variant="sidebar"
-                collapsed={collapsed}
-                active={isNavActive(r.to)}
-                badge={badgeFor(r)}
-              />
-            ))}
-          </div>
+          {SECTION_ROUTES.map(({ section, routes }) => (
+            <div key={section} className={cn('space-y-1', section === 'manage' ? 'mt-auto pt-3' : 'first:pt-0 pt-2')}>
+              <NavSectionHeading section={section} collapsed={collapsed} />
+              {routes.map((r) => (
+                <NavItem
+                  key={r.to}
+                  route={r}
+                  variant="sidebar"
+                  collapsed={collapsed}
+                  active={isNavActive(r.to)}
+                  badge={badgeFor(r)}
+                />
+              ))}
+            </div>
+          ))}
         </nav>
 
         {canInstall && (
@@ -492,29 +518,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Mobile navigation"
           className="flex-1 flex flex-col p-2.5 overflow-y-auto overscroll-contain"
         >
-          <div className="space-y-1">
-            {MAIN_ROUTES.map((r) => (
-              <NavItem
-                key={r.to}
-                route={r}
-                variant="drawer"
-                active={isNavActive(r.to)}
-                onNavigate={() => setMobileNavOpen(false)}
-              />
-            ))}
-          </div>
-          <div className="mt-auto pt-2.5 border-t border-border space-y-1">
-            {SYSTEM_ROUTES.map((r) => (
-              <NavItem
-                key={r.to}
-                route={r}
-                variant="drawer"
-                active={isNavActive(r.to)}
-                badge={badgeFor(r)}
-                onNavigate={() => setMobileNavOpen(false)}
-              />
-            ))}
-          </div>
+          {SECTION_ROUTES.map(({ section, routes }) => (
+            <div key={section} className={cn('space-y-1', section === 'manage' ? 'mt-auto pt-2.5' : 'first:pt-0 pt-2')}>
+              <NavSectionHeading section={section} />
+              {routes.map((r) => (
+                <NavItem
+                  key={r.to}
+                  route={r}
+                  variant="drawer"
+                  active={isNavActive(r.to)}
+                  badge={badgeFor(r)}
+                  onNavigate={() => setMobileNavOpen(false)}
+                />
+              ))}
+            </div>
+          ))}
         </nav>
         {canInstall && (
           <div className="p-2.5 border-t border-border">
