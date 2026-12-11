@@ -163,7 +163,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const { authenticated } = useAuth();
   const [depotFilter, setDepotFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
-  const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
+  // Reporting currency chosen in the settings, per portfolio file (falls back to the file's base currency).
+  const [currencyByFile, setCurrencyByFile] = usePersistentState<Record<string, string>>('folio.currency', {}, {
+    storage: 'local',
+  });
   const [timeframe, setTimeframe] = usePersistentState<Timeframe>('folio.timeframe', 'MAX', {
     storage: 'local',
     isValid: isTimeframe,
@@ -219,7 +222,6 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     setSelectedFileIdState(id);
     setDepotFilter('all');
     setCategoryFilter([]);
-    setCurrencyOverride(null);
     try {
       localStorage.setItem(FILE_STORAGE_KEY, id);
     } catch {
@@ -264,7 +266,20 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [selectedTaxonomyId],
   );
 
-  const currency = currencyOverride ?? selectedFile?.baseCurrency ?? 'EUR';
+  const baseCurrency = selectedFile?.baseCurrency ?? 'EUR';
+  const currency = (activeFileId && currencyByFile[activeFileId]) || baseCurrency;
+  const setCurrency = useCallback(
+    (code: string) => {
+      if (!activeFileId) return;
+      setCurrencyByFile((prev) => {
+        const next = { ...prev };
+        if (code === baseCurrency) delete next[activeFileId];
+        else next[activeFileId] = code;
+        return next;
+      });
+    },
+    [activeFileId, baseCurrency, setCurrencyByFile],
+  );
   const periodsQuery = useQuery({
     queryKey: ['reporting-periods', activeFileId],
     queryFn: () => api.getReportingPeriods(activeFileId!),
@@ -296,7 +311,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       categoryFilter,
       setCategoryFilter,
       currency,
-      setCurrency: setCurrencyOverride,
+      setCurrency,
       timeframe,
       setTimeframe,
       dateRange,
@@ -323,6 +338,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       depotFilter,
       categoryFilter,
       currency,
+      setCurrency,
       timeframe,
       setTimeframe,
       dateRange,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
+import { ArrowLeft, Download, EllipsisVertical, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/EChart';
@@ -23,6 +23,8 @@ const SECTION_ROUTES = NAV_SECTIONS.map((section) => ({
   section,
   routes: NAV_ROUTES.filter((r) => r.section === section),
 }));
+/** Pinned below the scrolling sections: notices, log, settings (and the install button). */
+const FOOTER_ROUTES = NAV_ROUTES.filter((r) => r.section === 'footer');
 
 // Shared timing for every part of the desktop sidebar morph (width, brand glide, label fade).
 const SIDEBAR_MOTION = 'duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
@@ -299,36 +301,39 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav className="flex-1 flex flex-col p-3 overflow-y-auto overflow-x-hidden">
           {SECTION_ROUTES.map(({ section, routes }) => (
-            <div key={section} className={cn('space-y-1', section === 'manage' ? 'mt-auto pt-3' : 'first:pt-0 pt-2')}>
+            <div key={section} className="space-y-1 pt-2 first:pt-0">
               <NavSectionHeading section={section} collapsed={collapsed} />
               {routes.map((r) => (
-                <NavItem
-                  key={r.to}
-                  route={r}
-                  variant="sidebar"
-                  collapsed={collapsed}
-                  active={isNavActive(r.to)}
-                  badge={badgeFor(r)}
-                />
+                <NavItem key={r.to} route={r} variant="sidebar" collapsed={collapsed} active={isNavActive(r.to)} />
               ))}
             </div>
           ))}
         </nav>
 
-        {canInstall && (
-          <div className="p-3 border-t border-border">
+        <div className="shrink-0 p-3 border-t border-border space-y-1">
+          {FOOTER_ROUTES.map((r) => (
+            <NavItem
+              key={r.to}
+              route={r}
+              variant="sidebar"
+              collapsed={collapsed}
+              active={isNavActive(r.to)}
+              badge={badgeFor(r)}
+            />
+          ))}
+          {canInstall && (
             <button
               type="button"
               onClick={handleInstallClick}
               aria-label={t('controls.installApp')}
               title={collapsed ? t('controls.installApp') : undefined}
-              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium bg-accent/12 text-accent hover:bg-accent/20 border border-accent/25 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="!mt-2 w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium bg-accent/12 text-accent hover:bg-accent/20 border border-accent/25 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <SidebarLabel hidden={collapsed}>{t('controls.installApp')}</SidebarLabel>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </aside>
 
       {/* Desktop brand: one fixed element that glides between the sidebar's top row (expanded)
@@ -442,17 +447,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </div>
 
-          {/* Mobile split controls: scope (sliders: which accounts/depots, currency) + settings (gear). The funnel belongs to list filters. */}
+          {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}
           <div className="flex md:hidden items-center gap-0.5 shrink-0">
             <MobileFilterSheet onOpen={dismissAllChartTooltips} />
 
             <BottomSheet
               open={settingsDrawerOpen}
               onOpenChange={handleSettingsOpenChange}
-              title={t('controls.settings')}
+              title={t('controls.more')}
               trigger={
-                <Button variant="ghost" size="icon" aria-label={t('controls.settings')} className="h-11 w-11 text-fg-muted hover:text-fg">
-                  <Settings className="h-4 w-4" />
+                <Button variant="ghost" size="icon" aria-label={t('controls.more')} className="h-11 w-11 text-fg-muted hover:text-fg">
+                  <EllipsisVertical className="h-4 w-4" />
                 </Button>
               }
             >
@@ -519,7 +524,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="flex-1 flex flex-col p-2.5 overflow-y-auto overscroll-contain"
         >
           {SECTION_ROUTES.map(({ section, routes }) => (
-            <div key={section} className={cn('space-y-1', section === 'manage' ? 'mt-auto pt-2.5' : 'first:pt-0 pt-2')}>
+            <div key={section} className="space-y-1 pt-2 first:pt-0">
               <NavSectionHeading section={section} />
               {routes.map((r) => (
                 <NavItem
@@ -527,26 +532,35 @@ export function AppShell({ children }: { children: ReactNode }) {
                   route={r}
                   variant="drawer"
                   active={isNavActive(r.to)}
-                  badge={badgeFor(r)}
                   onNavigate={() => setMobileNavOpen(false)}
                 />
               ))}
             </div>
           ))}
         </nav>
-        {canInstall && (
-          <div className="p-2.5 border-t border-border">
+        <div className="shrink-0 p-2.5 border-t border-border space-y-1">
+          {FOOTER_ROUTES.map((r) => (
+            <NavItem
+              key={r.to}
+              route={r}
+              variant="drawer"
+              active={isNavActive(r.to)}
+              badge={badgeFor(r)}
+              onNavigate={() => setMobileNavOpen(false)}
+            />
+          ))}
+          {canInstall && (
             <button
               type="button"
               onClick={handleInstallClick}
               aria-label={t('controls.installApp')}
-              className="w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left bg-accent/12 text-accent hover:bg-accent/20 active:bg-accent/20 border border-accent/25 transition-colors cursor-pointer"
+              className="!mt-2 w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left bg-accent/12 text-accent hover:bg-accent/20 active:bg-accent/20 border border-accent/25 transition-colors cursor-pointer"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('controls.installApp')}</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* iOS Safari Install Instructions Dialog */}

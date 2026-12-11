@@ -3,8 +3,7 @@ import { ChevronRight, CircleAlert, CircleCheck, ExternalLink, FileUp, LogIn, Tr
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { QuoteSource, QuoteSourcesStatus } from '@/api/types';
-import { Page, PageSection } from '@/components/layout/Page';
-import { PageHeader } from '@/components/layout/PageHeader';
+import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ModalDialog } from '@/components/ui/Dialog';
@@ -37,28 +36,23 @@ function StateMark({ state }: { state: SourceState }) {
 }
 
 /**
- * Credentials for Portfolio Performance's quote sources: the PP account login and API keys.
+ * Settings tab "Quote sources": credentials for Portfolio Performance's quote sources: the PP account login and API keys.
  * PP core still fetches every price; Folio only hands it the credentials. Keys can be typed in or
  * taken over from the desktop app's preferences file.
  */
-export function QuoteSourcesPage() {
-  const { t } = useTranslation();
+export function QuoteSourcesSettings() {
   const query = useQuoteSourcesQuery();
 
   return (
-    <Page>
-      <PageHeader title={t('quoteSources.title')} />
-
-      <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
-        {(data) => (
-          <>
-            <PpAccountSection data={data} />
-            <PrefsImportSection data={data} />
-            <ApiKeysSection data={data} />
-          </>
-        )}
-      </QueryState>
-    </Page>
+    <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
+      {(data) => (
+        <>
+          <PpAccountSection data={data} />
+          <PrefsImportSection data={data} />
+          <ApiKeysSection data={data} />
+        </>
+      )}
+    </QueryState>
   );
 }
 

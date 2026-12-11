@@ -85,6 +85,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Radix dropdowns lock scrolling and pad <body> by the scrollbar width. The scrollbar belongs to
+   <html> here (overflow-x: clip keeps body's overflow from reaching the viewport), so it never
+   disappears and the padding only shifted the whole layout sideways. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px;
+}
+
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

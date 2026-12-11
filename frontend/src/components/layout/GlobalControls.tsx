@@ -1,4 +1,4 @@
-import { Check, LogOut, Moon, RefreshCw, Sun, Upload } from 'lucide-react';
+import { Check, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { CategoryFilter } from '@/components/domain/CategoryFilter';
@@ -30,9 +30,8 @@ interface ControlLayoutProps {
 /** Desktop header filters; phones get the same choices as levels of `MobileFilterSheet`. */
 export function FilterControls() {
   const { t } = useTranslation();
-  const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter, currency, setCurrency } =
-    usePortfolio();
-  const { currencies, portfolios, accounts } = useScopeOptions();
+  const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter } = usePortfolio();
+  const { portfolios, accounts } = useScopeOptions();
 
   return (
     <div className="flex items-center gap-2">
@@ -88,19 +87,6 @@ export function FilterControls() {
       </Select>
 
       <CategoryFilter />
-
-      <Select value={currency} onValueChange={setCurrency}>
-        <SelectTrigger aria-label={t('controls.currency')} className="w-[78px]">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {currencies.map((code) => (
-            <SelectItem key={code} value={code}>
-              {code}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
     </div>
   );
 }
@@ -108,7 +94,7 @@ export function FilterControls() {
 export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
   const { t } = useTranslation();
   const { authMode, logout } = useAuth();
-  const { selectedFileId, theme, toggleTheme, locale, setLocale } = usePortfolio();
+  const { selectedFileId, locale, setLocale } = usePortfolio();
   const healthQuery = useHealthQuery();
   const refreshMutation = useRefreshQuotesMutation();
 
@@ -150,26 +136,6 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
             DE
           </button>
         </div>
-      </div>
-
-      {/* Theme Toggle */}
-      <div className={cn(isMobile && 'flex items-center justify-between')}>
-        {isMobile && (
-          <span className="text-xs font-medium text-fg-muted">{t('controls.theme')}</span>
-        )}
-        <Button
-          variant="secondary"
-          size={isMobile ? 'default' : 'iconSm'}
-          onClick={toggleTheme}
-          aria-label={theme === 'dark' ? t('controls.lightMode') : t('controls.darkMode')}
-          title={theme === 'dark' ? t('controls.lightMode') : t('controls.darkMode')}
-          className={cn(isMobile && 'h-11')}
-        >
-          {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          {isMobile && (
-            <span>{theme === 'dark' ? t('controls.lightMode') : t('controls.darkMode')}</span>
-          )}
-        </Button>
       </div>
 
       {/* Import PDF / CSV (hidden cleanly in Demo Mode or Read-Only mode) */}

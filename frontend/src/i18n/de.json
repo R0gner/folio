@@ -6,8 +6,7 @@
   "nav": {
     "sections": {
       "portfolio": "Portfolio",
-      "analysis": "Auswertung",
-      "manage": "Verwaltung"
+      "analysis": "Auswertung"
     },
     "overview": "Übersicht",
     "holdings": "Bestände",
@@ -19,7 +18,7 @@
     "activity": "Protokoll",
     "watchlists": "Watchlist",
     "notices": "Meldungen",
-    "quoteSources": "Kursquellen"
+    "settings": "Einstellungen"
   },
   "controls": {
     "allDepots": "Alle Konten & Depots",
@@ -54,7 +53,8 @@
     "filtersActive": "Filter (aktiv)",
     "apply": "Übernehmen",
     "reset": "Zurücksetzen",
-    "categoriesMore": "{{first}} +{{count}}"
+    "categoriesMore": "{{first}} +{{count}}",
+    "more": "Mehr"
   },
   "timeframes": {
     "1M": "1M",
@@ -630,5 +630,15 @@
     "optional": "Depot und Konto leer lassen, um sie später anzulegen.",
     "create": "Anlegen",
     "dataDir": "Dateien im Datenverzeichnis erscheinen automatisch."
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "tabGeneral": "Allgemein",
+    "tabQuoteSources": "Kursquellen",
+    "appearance": "Darstellung",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel",
+    "reporting": "Berichte",
+    "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}"
   }
 }

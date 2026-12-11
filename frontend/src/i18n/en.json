@@ -6,8 +6,7 @@
   "nav": {
     "sections": {
       "portfolio": "Portfolio",
-      "analysis": "Analysis",
-      "manage": "Manage"
+      "analysis": "Analysis"
     },
     "overview": "Overview",
     "holdings": "Holdings",
@@ -19,7 +18,7 @@
     "activity": "Activity log",
     "watchlists": "Watchlist",
     "notices": "Alerts",
-    "quoteSources": "Quote sources"
+    "settings": "Settings"
   },
   "controls": {
     "allDepots": "All Accounts & Depots",
@@ -54,7 +53,8 @@
     "filtersActive": "Filters (active)",
     "apply": "Apply",
     "reset": "Reset",
-    "categoriesMore": "{{first}} +{{count}}"
+    "categoriesMore": "{{first}} +{{count}}",
+    "more": "More"
   },
   "timeframes": {
     "1M": "1M",
@@ -630,5 +630,15 @@
     "optional": "Leave depot and account empty to add them later.",
     "create": "Create",
     "dataDir": "Files placed in the data directory appear automatically."
+  },
+  "settings": {
+    "title": "Settings",
+    "tabGeneral": "General",
+    "tabQuoteSources": "Quote sources",
+    "appearance": "Appearance",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "reporting": "Reports",
+    "currencyHint": "Default for every view. Base currency of the file: {{base}}"
   }
 }

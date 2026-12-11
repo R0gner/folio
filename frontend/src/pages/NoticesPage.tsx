@@ -16,6 +16,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, useNoticesQuery, useResolveErrorMutation, useSetQuoteFeedMutation } from '@/hooks/useQueries';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { formatTimestamp } from '@/lib/format';
+import { settingsPath } from '@/lib/routes';
 
 /** Translated title and hint of a notice (the backend sends kind + numbers, never UI text). */
 function useNoticeText() {
@@ -160,7 +161,7 @@ function WarningsList({ notices }: { notices: FolioNotice[] }) {
                   variant="secondary"
                   onClick={() => {
                     close();
-                    navigate('/quote-sources');
+                    navigate(settingsPath('quote-sources'));
                   }}
                 >
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

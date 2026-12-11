@@ -9,7 +9,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useScopeOptions, type ScopeOption } from '@/hooks/useScopeOptions';
 import { cn } from '@/lib/cn';
 
-type Level = 'main' | 'file' | 'depot' | 'category' | 'currency';
+type Level = 'main' | 'file' | 'depot' | 'category';
 
 function NavRow({ label, value, active, onClick }: { label: string; value: string; active: boolean; onClick: () => void }) {
   return (
@@ -79,10 +79,8 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
     setDepotFilter,
     categoryFilter,
     setCategoryFilter,
-    currency,
-    setCurrency,
   } = usePortfolio();
-  const { currencies, portfolios, accounts } = useScopeOptions();
+  const { portfolios, accounts } = useScopeOptions();
   const categories = useCategoryOptions();
   const [open, setOpen] = useState(false);
   const [level, setLevel] = useState<Level>('main');
@@ -91,7 +89,6 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
   const [search, setSearch] = useState('');
 
   const filtersActive = filter !== 'all';
-  const baseCurrency = selectedFile?.baseCurrency ?? 'EUR';
   const allDepots: ScopeOption = { value: 'all', label: t('controls.allDepots') };
   const depotLabel = [...portfolios, ...accounts].find((o) => o.value === depotFilter)?.label ?? allDepots.label;
   const fileOptions = files.map((f) => ({ value: f.id, label: f.name }));
@@ -107,14 +104,12 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
     setSearch('');
     if (next === 'file') setChoice(selectedFileId ?? '');
     if (next === 'depot') setChoice(depotFilter);
-    if (next === 'currency') setChoice(currency);
     if (next === 'category') setDraft(categories.applied);
     setLevel(next);
   };
   const apply = () => {
     if (level === 'file' && choice) setSelectedFileId(choice);
     if (level === 'depot') setDepotFilter(choice);
-    if (level === 'currency') setCurrency(choice);
     if (level === 'category') setCategoryFilter(draft);
     setLevel('main');
   };
@@ -149,11 +144,6 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
           <ChoiceList options={accounts} value={choice} onChange={setChoice} heading={t('overview.cash')} />
         </>
       );
-      break;
-    case 'currency':
-      title = t('controls.currency');
-      footer = footerFor(choice === baseCurrency, () => setChoice(baseCurrency));
-      body = <ChoiceList options={currencies.map((c) => ({ value: c, label: c }))} value={choice} onChange={setChoice} />;
       break;
     case 'category':
       title = t('controls.categoryFilter');
@@ -194,7 +184,6 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
               onClick={() => enter('category')}
             />
           )}
-          <NavRow label={t('controls.currency')} value={currency} active={currency !== baseCurrency} onClick={() => enter('currency')} />
         </>
       );
   }
