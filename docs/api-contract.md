@@ -13,7 +13,7 @@ Error Content-Type: `application/problem+json` (RFC 9457)
 - **Rates & ratios (`ttwror`, `irr`, `volatility`, `maxDrawdown`, `unrealizedGainPct`, `weight`, `yieldOnCost`):** Expressed as **fractions** (`0.0723` = `7.23%`), rounded to 8 decimal places. `null` when mathematically undefined for the interval.
 - **Dates & timestamps:** Dates use ISO 8601 `YYYY-MM-DD`. Timestamps use ISO 8601 UTC `YYYY-MM-DDTHH:mm:ssZ`.
 - **Common query parameters** (on `/api/v1/files/{id}/*` read endpoints):
-  - `filter`: `"all"` (default), a portfolio (depot) UUID, or a cash account UUID. When a depot UUID is given, PP's `PortfolioClientFilter` (including its reference account or strictly the depot) is applied; when an account UUID is given, `AccountClientFilter` is applied.
+  - `filter`: `"all"` (default), a portfolio (depot) UUID, or a cash account UUID. When a depot UUID is given, PP's `PortfolioClientFilter` (including its reference account or strictly the depot) is applied; when an account UUID is given, `AccountClientFilter` is applied. A taxonomy category, given as `<taxonomyId>:<categoryId>` (PP template category ids repeat across taxonomies), narrows further to the securities and cash accounts assigned to that category (PP's `ClientClassificationFilter`, partial weights respected, buys/sells count as transfers in/out of the category). Combine one depot/account and one category comma-separated (`"<depotUuid>,<taxonomyId>:<categoryId>"`); more than one of either → `400`.
   - `from`: Start date `YYYY-MM-DD` (inclusive). Optional; defaults to earliest transaction date (or 1 year ago where noted).
   - `to`: End date `YYYY-MM-DD` (inclusive). Optional; defaults to today.
   - `currency`: 3-letter ISO 4217 reporting currency (e.g. `EUR`, `USD`). Optional; defaults to the portfolio file's `baseCurrency`.
@@ -617,7 +617,7 @@ Returns historical category valuations for a single taxonomy over the requested 
 
 ### `GET /api/v1/files/{id}/transactions`
 Query params:
-- `filter`: `"all"` | portfolio UUID | account UUID
+- `filter`: `"all"` | portfolio UUID | account UUID | `<taxonomyId>:<categoryId>` | `"<uuid>,<taxonomyId>:<categoryId>"`
 - `from`, `to`: date range `YYYY-MM-DD`
 - `currency`: reporting currency
 - `type`: comma-separated transaction types (e.g. `BUY,SELL,DIVIDENDS,DEPOSIT,REMOVAL,DELIVERY_INBOUND,DELIVERY_OUTBOUND,INTEREST,FEES,TAXES,TRANSFER_IN,TRANSFER_OUT`)
@@ -1181,7 +1181,7 @@ Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/p
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative; write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative; write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
 
@@ -1268,6 +1268,9 @@ Response `200`:
 | `watchlist.create` | `name` (unique; watchlists are addressed by name and a `ref` binds to it), `securityUuids[]` |
 | `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]` |
 | `watchlist.delete` | `name` |
+| `reportingPeriod.add` | `code` (PP period code, e.g. `L1Y6` last 1 year 6 months, `D30`, `T20` trading days, `S2020-03-01` since, `F2024-01-01_2024-12-31`, `Y2023`, `X` YTD, `M`/`W`/`Q` current, `A`/`B`/`C`/`Z` previous week/month/quarter/year, `P`/`E` previous (trading) day); no-op if listed. Stored in the file's `reporting-periods` settings, shared with PP desktop. While the file holds none, PP's defaults (last 1, 2, 3 years) are listed and stored with the first change |
+| `reportingPeriod.remove` | `code` |
+| `reportingPeriods.set` | `codes[]` (whole list in display order) |
 | `plan.create` | `name` (unique; plans are addressed by name), `type` (`PURCHASE_OR_DELIVERY`, `DEPOSIT`, `REMOVAL`, `INTEREST`), `securityUuid`, `portfolioUuid`, `accountUuid`, `start`, `intervalMonths` (1..12) or `intervalWeeks` (1..52), `amount`, `fees`, `taxes`, `autoGenerate`, `note` |
 | `plan.update` | `name`, `newName` + any field of `plan.create` except `type` (`accountUuid: ""` removes the account) |
 | `plan.delete` | `name` (booked transactions stay) |
@@ -1281,7 +1284,7 @@ Response `200`:
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 
-Read models for these: `GET /api/v1/files/{id}/watchlists` (each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`; price fields `null` without prices). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/plans`
+Read models for these: `GET /api/v1/files/{id}/reporting-periods` (`stored` false while PP defaults are shown; `periods[]` of `code`, `type`, `params`, `from`, `to` as of today, `from` being PP's exclusive interval start, so passing it on reproduces PP desktop; MCP `folio_list_reporting_periods`), `GET /api/v1/files/{id}/watchlists` (each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`; price fields `null` without prices). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/plans`
 (interval, amounts, `lastExecution`, `nextExecution`, `transactionCount`) and
 `GET /api/v1/files/{id}/attributes` (`types[]` with `kind`/`target`/`writable`, `values[]` per entity); MCP
 `folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`. Attribute types of kinds Folio cannot

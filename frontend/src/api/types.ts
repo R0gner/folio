@@ -646,6 +646,32 @@ export interface TradesResponse {
 
 export type TimeframeKey = '1M' | '3M' | 'YTD' | '1Y' | '3Y' | '5Y' | 'MAX';
 
+export type ReportingPeriodType =
+  | 'LAST_YEARS_MONTHS' | 'LAST_DAYS' | 'LAST_TRADING_DAYS' | 'SINCE' | 'FROM_TO' | 'YEAR'
+  | 'YEAR_TO_DATE' | 'CURRENT_WEEK' | 'CURRENT_MONTH' | 'CURRENT_QUARTER'
+  | 'PREVIOUS_DAY' | 'PREVIOUS_TRADING_DAY' | 'PREVIOUS_WEEK' | 'PREVIOUS_MONTH' | 'PREVIOUS_QUARTER'
+  | 'PREVIOUS_YEAR' | 'PAST' | 'FUTURE' | 'UNKNOWN';
+
+/** A PP custom reporting period ("Berichtszeitraum") with its interval as of today. */
+export interface ReportingPeriod {
+  code: string;
+  type: ReportingPeriodType;
+  params: { years?: number; months?: number; days?: number; from?: string; to?: string; year?: number };
+  /** PP's interval start (the day before the first day); pass it on as `from`. */
+  from: string;
+  to: string;
+}
+
+export interface ReportingPeriodsResponse {
+  fileId: string;
+  /** False while the file holds no list and PP's defaults are shown. */
+  stored: boolean;
+  periods: ReportingPeriod[];
+}
+
+/** The global timeframe: a preset or one of the file's reporting periods (range kept for the first render). */
+export type Timeframe = TimeframeKey | { code: string; from: string; to: string };
+
 export interface PatchAccountRequest {
   retired: boolean;
   source?: string;
@@ -713,6 +739,8 @@ export interface ChangesResponse {
   revision: number;
   backupId: string | null;
   changed: boolean;
+  /** Per change, in order; `result` is the operation's own response record. */
+  results: { op: string; uuid: string | null; changed: boolean; result: unknown }[];
 }
 
 // --- Quote sources & notices ---

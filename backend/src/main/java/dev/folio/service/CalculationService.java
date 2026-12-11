@@ -88,6 +88,12 @@ public class CalculationService {
             managed -> dev.folio.core.ops.WatchlistOps.report(fileId, managed.client()));
     }
 
+    public dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport getReportingPeriods(String fileId) {
+        // keyed by day: the intervals are relative to today
+        return computeCached(fileId, "reporting-periods", null, null, java.time.LocalDate.now(), null, null,
+            managed -> dev.folio.core.ops.ReportingPeriodOps.report(fileId, managed.client()));
+    }
+
     public dev.folio.core.ops.PlanOps.PlansReport getPlans(String fileId) {
         return computeCached(fileId, "plans", null, null, null, null, null,
             managed -> dev.folio.core.ops.PlanOps.report(fileId, managed.client()));

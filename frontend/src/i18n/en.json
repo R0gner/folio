@@ -40,7 +40,9 @@
     "import": "Import",
     "installApp": "Install App",
     "installIosTitle": "Install Folio on iOS",
-    "installIosDesc": "Tap the Share button in Safari, then choose \"Add to Home Screen\" to install Folio as an app."
+    "installIosDesc": "Tap the Share button in Safari, then choose \"Add to Home Screen\" to install Folio as an app.",
+    "categoryFilter": "Category",
+    "allCategories": "All categories"
   },
   "timeframes": {
     "1M": "1M",
@@ -49,7 +51,13 @@
     "1Y": "1Y",
     "3Y": "3Y",
     "5Y": "5Y",
-    "MAX": "Max"
+    "MAX": "Max",
+    "custom": "Custom period",
+    "yearUnit": "Y",
+    "monthUnit": "M",
+    "dayUnit": "D",
+    "tradingDayUnit": "TD",
+    "since": "’{{yy}}+"
   },
   "overview": {
     "title": "Portfolio Overview",
@@ -472,5 +480,69 @@
     "prefsMerge": "Folio takes only the API keys from it, not the file. A new import overwrites the keys in the file; all others stay.",
     "planFree": "Free account",
     "planPaid": "Plan: {{plan}}"
+  },
+  "periods": {
+    "title": "Period",
+    "add": "New period",
+    "save": "Add",
+    "edit": "Edit",
+    "done": "Done",
+    "remove": "Remove {{label}}",
+    "type": {
+      "LAST_YEARS_MONTHS": "Last years / months",
+      "LAST_DAYS": "Last days",
+      "LAST_TRADING_DAYS": "Last trading days",
+      "SINCE": "Since date",
+      "FROM_TO": "From – to",
+      "YEAR": "Calendar year",
+      "YEAR_TO_DATE": "Year to date",
+      "CURRENT_WEEK": "Current week",
+      "CURRENT_MONTH": "Current month",
+      "CURRENT_QUARTER": "Current quarter",
+      "PREVIOUS_DAY": "Previous day",
+      "PREVIOUS_TRADING_DAY": "Previous trading day",
+      "PREVIOUS_WEEK": "Previous week",
+      "PREVIOUS_MONTH": "Previous month",
+      "PREVIOUS_QUARTER": "Previous quarter",
+      "PREVIOUS_YEAR": "Previous year",
+      "PAST": "Past",
+      "FUTURE": "Future",
+      "UNKNOWN": "Unknown"
+    },
+    "short": {
+      "YEAR_TO_DATE": "YTD",
+      "CURRENT_WEEK": "Wk",
+      "CURRENT_MONTH": "Mo",
+      "CURRENT_QUARTER": "Qtr",
+      "PREVIOUS_DAY": "PD",
+      "PREVIOUS_TRADING_DAY": "PTD",
+      "PREVIOUS_WEEK": "PW",
+      "PREVIOUS_MONTH": "PM",
+      "PREVIOUS_QUARTER": "PQ",
+      "PREVIOUS_YEAR": "PY",
+      "PAST": "Past",
+      "FUTURE": "Fut.",
+      "UNKNOWN": "?"
+    },
+    "last": "Last {{span}}",
+    "since": "Since {{date}}",
+    "years_one": "{{count}} year",
+    "years_other": "{{count}} years",
+    "months_one": "{{count}} month",
+    "months_other": "{{count}} months",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "tradingDays_one": "{{count}} trading day",
+    "tradingDays_other": "{{count}} trading days",
+    "fields": {
+      "type": "Type",
+      "years": "Years",
+      "months": "Months",
+      "days": "Days",
+      "from": "From",
+      "to": "To",
+      "since": "Since",
+      "year": "Year"
+    }
   }
 }

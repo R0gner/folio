@@ -34,6 +34,7 @@ import type {
   ChangesResponse,
   InstrumentsResponse,
   WatchlistsResponse,
+  ReportingPeriodsResponse,
 } from './types';
 
 export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
@@ -596,6 +597,11 @@ export const api = {
     IS_DEMO_MODE
       ? Promise.resolve<WatchlistsResponse>({ fileId, watchlists: [] })
       : request<WatchlistsResponse>(`/files/${encodeURIComponent(fileId)}/watchlists`),
+
+  getReportingPeriods: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<ReportingPeriodsResponse>({ fileId, stored: false, periods: [] })
+      : request<ReportingPeriodsResponse>(`/files/${encodeURIComponent(fileId)}/reporting-periods`),
 
   getInstruments: (fileId: string) =>
     IS_DEMO_MODE
