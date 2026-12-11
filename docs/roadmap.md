@@ -17,11 +17,12 @@ This document tracks what has shipped in **Folio** and what is planned across up
 ## `v0.2` — Safe Write API, MCP Server, PDF/CSV Import & Trades (Shipped)
 
 - **Safe Write REST API & Reconciliation:** Atomic all-or-nothing `POST /transactions` (`?dryRun=true`, `skipDuplicates`, portable `[ref:<externalId>]` idempotency in `transaction.note`), `DELETE /transactions/{uuid}`, `GET /search/securities`, `POST`/`PATCH /instruments`, `PUT /instruments/{uuid}/taxonomies`, and `POST /reconcile` (holdings + cash balance verification).
-- **Native Streamable HTTP MCP Server (`POST /mcp`):** JSON-RPC 2.0 MCP endpoint with 21 read/write/safety tools, accounting-rules resources (`folio://accounting-rules`, `folio://files/{id}/accounting-rules`), and the `folio-broker-sync` prompt enforcing `dryRun` → commit → `reconcile` → rollback-on-discrepancy for AI agents.
+- **Native Streamable HTTP MCP Server (`POST /mcp`):** JSON-RPC 2.0 MCP endpoint with 22 read/write/safety tools, accounting-rules resources (`folio://accounting-rules`, `folio://files/{id}/accounting-rules`), and the `folio-broker-sync` prompt enforcing `dryRun` → commit → `reconcile` → rollback-on-discrepancy for AI agents.
 - **PDF & CSV Import (`POST /import/pdf`, `POST /import/csv` + Web UI):** Drag-and-drop multi-PDF and CSV import powered by Portfolio Performance's 100+ native bank extractors (`PDFImportAssistant` + `CSVImporter`) with mandatory `dryRun=true` preview before committing.
 - **Activity, Pre-Write Backups & Accounting Rules (`/activity`):** Automatic fsynced Pre-Write Snapshot Backup before every structural mutation, 1-click safe restore, append-only JSONL Audit Log, and editable `/data/accounting-rules.md`.
 - **Formally Verified Persistence Protocol:** Exhaustive zero-dependency BFS model checker (`.agents/skills/verify-folio-persistence/`) verifying 5 safety invariants across 89,059 reachable states in CI.
 - **Trades & PWA Polish:** Matched FIFO Trades view (`/trades`) via PP `TradeCollector`, `Transactions | Trades | Dividends` security detail tabs with `▲ Buy` / `▼ Sell` chart markers, collapsible Desktop & Mobile navigation, and installable PWA prompt.
+- **Accounts & Depots and Import Polish (`v0.2.7`):** Read-only `/accounts` view (balances with running-balance bookings per cash account, positions per depot, `GET /accounts/{uuid}/ledger`, MCP `folio_get_ledger`) with an active/inactive switch (`PATCH /accounts/{uuid}`); PDF import working outside OSGi, Android share target, broker-based depot preselection, and a leaner import dialog (add/remove files, clear duplicate marking, one bank per import). Paged lists auto-load via `InfiniteScrollSentinel`.
 
 ---
 
