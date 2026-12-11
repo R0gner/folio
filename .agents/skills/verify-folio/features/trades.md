@@ -6,7 +6,7 @@ The Trades view displays Portfolio Performance's native FIFO-matched open and cl
 
 - `trades-summary-kpis` renders Total P&L, Open/Closed trade counts, Win Rate, and Average Holding Duration computed by the backend.
 - `trades-filter-and-sort` filters by status (`All`, `Open`, `Closed`), text search, and global depot/currency filters, and sorts deterministically via `sortBy` / `sortDir` (purple `text-accent` active sort arrows on Desktop, compact sort bar on Mobile), persisted in `sessionStorage`.
-- `trades-navigation-and-scroll` opens `/securities/:uuid` when clicking a trade's security link (Desktop) or row (Mobile) and restores `/trades` + exact scroll position on Back.
+- `trades-navigation-and-scroll` opens a trade detail sheet (every field) on a row tap (Desktop and Mobile, event row); its `Zum Wertpapier` / `To security` button opens `/securities/:uuid` and Back restores `/trades` + exact scroll position.
 - `security-detail-trades` renders matched FIFO trades for a single security directly above `Instrument Transactions` on `/securities/:uuid`.
 
 ## How to get to it (user POV)

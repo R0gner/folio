@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { ModalDialog } from '@/components/ui/Dialog';
 import { MarkdownView } from '@/components/ui/MarkdownView';
 import { Notice } from '@/components/ui/Notice';
@@ -37,6 +38,7 @@ export function ActivityPage() {
   const { t } = useTranslation();
   const { locale, selectedFileId } = usePortfolio();
   const [section, setSection] = useState<ActivitySection>('audit');
+  const [selectedBackup, setSelectedBackup] = useState<BackupItem | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<BackupItem | null>(null);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const [copiedRules, setCopiedRules] = useState(false);
@@ -100,21 +102,8 @@ export function ActivityPage() {
     [t, locale],
   );
 
-  const restoreButton = (b: BackupItem) => (
-    <Button
-      variant="secondary"
-      size="sm"
-      disabled={isReadOnly || isRestoring}
-      onClick={() => {
-        setRestoreNotice(null);
-        resetRestore();
-        setRestoreTarget(b);
-      }}
-    >
-      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>{t('activity.restore')}</span>
-    </Button>
-  );
+  // The change that triggered a pre-write snapshot names it in its audit entry.
+  const triggerOf = (b: BackupItem) => auditQuery.data?.entries.find((e) => e.backupId === b.backupId) ?? null;
 
   const backupColumns: DataTableColumn<BackupItem>[] = [
     {
@@ -126,8 +115,14 @@ export function ActivityPage() {
     {
       id: 'backupId',
       header: t('activity.backupFile'),
-      cellClassName: 'font-mono text-xs text-fg max-w-[280px] truncate',
+      cellClassName: 'font-mono text-xs text-fg break-all',
       cell: (b) => b.backupId,
+    },
+    {
+      id: 'trigger',
+      header: t('activity.trigger'),
+      cellClassName: 'text-xs text-fg-muted max-w-[320px]',
+      cell: (b) => <span className="line-clamp-1">{triggerOf(b)?.summary ?? '—'}</span>,
     },
     {
       id: 'sizeBytes',
@@ -136,7 +131,6 @@ export function ActivityPage() {
       cellClassName: 'tabular-nums text-xs text-fg-muted whitespace-nowrap',
       cell: (b) => formatBytes(b.sizeBytes, locale),
     },
-    { id: 'actions', header: '', align: 'right', cellClassName: 'whitespace-nowrap', cell: restoreButton },
   ];
 
   const handleConfirmRestore = () => {
@@ -215,6 +209,7 @@ export function ActivityPage() {
                 rows={audit.entries}
                 columns={auditColumns}
                 getRowKey={auditKey}
+                rowType="display"
                 compact
                 borderedTop
                 emptyTitle={t('activity.auditEmpty')}
@@ -261,19 +256,22 @@ export function ActivityPage() {
                 rows={backups.backups}
                 columns={backupColumns}
                 getRowKey={(b) => b.backupId}
+                rowType="event"
+                onRowClick={setSelectedBackup}
+                getRowAriaLabel={(b) => `${t('activity.backup')} ${formatTimestamp(b.createdAt, locale)}`}
                 compact
                 borderedTop
                 emptyTitle={t('activity.backupsEmpty')}
                 renderMobileRow={(b) => ({
                   main: (
                     <div className="text-xs">
-                      <div className="font-mono text-fg truncate">{b.backupId}</div>
-                      <div className="text-fg-muted tabular-nums mt-0.5">
-                        {formatTimestamp(b.createdAt, locale)} · {formatBytes(b.sizeBytes, locale)}
+                      <div className="text-sm text-fg tabular-nums">{formatTimestamp(b.createdAt, locale)}</div>
+                      <div className="text-fg-muted truncate mt-0.5">
+                        {triggerOf(b)?.summary ?? formatBytes(b.sizeBytes, locale)}
                       </div>
+                      <div className="font-mono text-[11px] text-fg-subtle break-all mt-0.5">{b.backupId}</div>
                     </div>
                   ),
-                  aside: restoreButton(b),
                 })}
               />
             )}
@@ -374,6 +372,48 @@ export function ActivityPage() {
           </CardContent>
         </PageSection>
       )}
+
+      <DetailSheet
+        open={Boolean(selectedBackup)}
+        onOpenChange={(open) => !open && setSelectedBackup(null)}
+        title={t('activity.backup')}
+        subtitle={selectedBackup && formatTimestamp(selectedBackup.createdAt, locale)}
+        actions={
+          selectedBackup &&
+          !isReadOnly && (
+            <Button
+              variant="secondary"
+              disabled={isRestoring}
+              onClick={() => {
+                setRestoreNotice(null);
+                resetRestore();
+                setRestoreTarget(selectedBackup);
+                setSelectedBackup(null);
+              }}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>{t('activity.restore')}</span>
+            </Button>
+          )
+        }
+      >
+        {selectedBackup && (
+          <DetailFields
+            fields={[
+              { label: t('activity.backupFile'), value: selectedBackup.backupId, mono: true },
+              { label: t('activity.timestamp'), value: formatTimestamp(selectedBackup.createdAt, locale) },
+              {
+                label: t('activity.trigger'),
+                value: triggerOf(selectedBackup)?.summary ?? t('activity.triggerUnknown'),
+              },
+              { label: t('activity.action'), value: triggerOf(selectedBackup)?.action, mono: true },
+              { label: t('activity.source'), value: triggerOf(selectedBackup)?.source },
+              { label: t('activity.backupSize'), value: formatBytes(selectedBackup.sizeBytes, locale) },
+              { label: 'SHA-256', value: selectedBackup.sha256, mono: true },
+            ]}
+          />
+        )}
+      </DetailSheet>
 
       <ModalDialog
         open={Boolean(restoreTarget)}

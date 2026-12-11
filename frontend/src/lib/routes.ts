@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   Briefcase,
   Coins,
+  Eye,
   History,
   Landmark,
   LayoutDashboard,
@@ -26,6 +27,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
   { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
   { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark },
+  { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
@@ -44,7 +46,6 @@ interface DetailRoute {
 const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/securities\/.+/, parent: '/holdings', sharedEntity: true },
   { pattern: /^\/holdings\/.+/, parent: '/holdings', sharedEntity: true },
-  { pattern: /^\/dividends\/.+/, parent: '/dividends' },
   { pattern: /^\/accounts\/.+/, parent: '/accounts' },
 ];
 
@@ -78,7 +79,11 @@ export function resolveRoute(pathname: string, state?: unknown): ResolvedRoute {
   return { isDetail: false, navRoot: nav?.to ?? '/', titleKey: nav?.labelKey ?? 'app.name', sharedEntity: false };
 }
 
+/** Activity tabs of the security page; `?tab=` selects one and scrolls it into view. */
+export const SECURITY_TABS = ['transactions', 'trades', 'dividends'] as const;
+export type SecurityTab = (typeof SECURITY_TABS)[number];
+
 /** The only place that knows the security detail URL. */
-export function securityPath(uuid: string): string {
-  return `/securities/${uuid}`;
+export function securityPath(uuid: string, tab?: SecurityTab): string {
+  return tab ? `/securities/${uuid}?tab=${tab}` : `/securities/${uuid}`;
 }

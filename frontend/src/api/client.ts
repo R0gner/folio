@@ -27,6 +27,10 @@ import type {
   TradesResponse,
   TradeStatusFilter,
   TransactionsResponse,
+  Change,
+  ChangesResponse,
+  InstrumentsResponse,
+  WatchlistsResponse,
 } from './types';
 
 export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
@@ -583,6 +587,23 @@ export const api = {
       `/files/${encodeURIComponent(fileId)}/accounts/${encodeURIComponent(uuid)}`,
       { method: 'PATCH', body: JSON.stringify(body) },
     ),
+
+  getWatchlists: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<WatchlistsResponse>({ fileId, watchlists: [] })
+      : request<WatchlistsResponse>(`/files/${encodeURIComponent(fileId)}/watchlists`),
+
+  getInstruments: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<InstrumentsResponse>({ fileId, instruments: [] })
+      : request<InstrumentsResponse>(`/files/${encodeURIComponent(fileId)}/instruments`),
+
+  /** Atomic changeset through the operation core (one backup + audit entry for all changes). */
+  applyChanges: (fileId: string, changes: Change[]) =>
+    request<ChangesResponse>(`/files/${encodeURIComponent(fileId)}/changes`, {
+      method: 'POST',
+      body: JSON.stringify({ source: 'web-ui', changes }),
+    }),
 
   restoreBackup: (fileId: string, backupId: string) =>
     request<RestoreBackupResponse>(

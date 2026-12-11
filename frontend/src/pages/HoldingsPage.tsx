@@ -258,6 +258,7 @@ export function HoldingsPage() {
                 getRowKey={(row) => row.securityUuid}
                 renderMobileRow={renderMobileRow}
                 sort={sort}
+                rowType="object"
                 onRowClick={(row) => openSecurity(row.securityUuid)}
                 getRowAriaLabel={(row) => row.name}
                 emptyTitle={t('holdings.empty')}

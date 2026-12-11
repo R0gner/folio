@@ -1,28 +1,22 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TradeItem, TradeSortField } from '@/api/types';
-import { SecurityLink } from '@/components/domain/SecurityLink';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { PagedList } from '@/components/ui/PagedList';
 import { SortSelect } from '@/components/ui/SortSelect';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import type { SortState } from '@/hooks/useSort';
-import {
-  formatCurrency,
-  formatDate,
-  formatDurationDays,
-  formatIrr,
-  formatPercent,
-  formatShares,
-} from '@/lib/format';
-
+import { formatCurrency, formatDate, formatDurationDays, formatIrr, formatPercent, formatShares } from '@/lib/format';
 
 interface TradesTableProps {
   trades: TradeItem[];
   currency: string;
-  /** Security column + row links (off on the security's own page). */
+  /** Security column and the sheet's "Zum Wertpapier" (off on the security's own page). */
   showSecurity?: boolean;
   /** Server-side sort (`useTradesQuery`); create with `useSortState({ fields: TRADE_SORT_FIELDS, ... })` from `@/api/types`. */
   sort: SortState<TradeSortField>;
@@ -44,7 +38,7 @@ export function TradesTable({
 }: TradesTableProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const openSecurity = useOpenSecurity();
+  const [selected, setSelected] = useState<TradeItem | null>(null);
 
   const columns = useMemo<DataTableColumn<TradeItem>[]>(
     () => [
@@ -57,7 +51,7 @@ export function TradesTable({
               cellClassName: 'max-w-[170px] xl:max-w-[230px]',
               cell: (tr: TradeItem) => (
                 <>
-                  <SecurityLink uuid={tr.securityUuid}>{tr.securityName}</SecurityLink>
+                  <div className="font-medium text-fg truncate">{tr.securityName}</div>
                   {tr.portfolioName && <div className="text-[11px] text-fg-subtle truncate">{tr.portfolioName}</div>}
                 </>
               ),
@@ -208,31 +202,106 @@ export function TradesTable({
   };
 
   return (
-    <PagedList
-      rows={trades}
-      columns={columns}
-      getRowKey={(tr) => tr.id}
-      renderMobileRow={renderMobileRow}
-      sort={sort}
-      onRowClick={showSecurity ? (tr) => openSecurity(tr.securityUuid) : undefined}
-      getRowAriaLabel={(tr) => tr.securityName}
-      emptyTitle={emptyTitle}
-      compact
-      borderedTop={borderedTop}
-      mobileToolbar={
-        <SortSelect
-          sort={sort}
-          options={[
-            { value: 'entryDate', label: t('trades.start') },
-            { value: 'exitDate', label: t('trades.end') },
-            { value: 'profitLoss', label: t('trades.pnl') },
-            { value: 'returnPct', label: t('trades.returnPct') },
-            { value: 'irr', label: t('trades.irr') },
-            { value: 'holdingPeriodDays', label: t('trades.duration') },
-            ...(showSecurity ? [{ value: 'security' as const, label: t('trades.security') }] : []),
+    <>
+      <PagedList
+        rows={trades}
+        columns={columns}
+        getRowKey={(tr) => tr.id}
+        renderMobileRow={renderMobileRow}
+        sort={sort}
+        rowType="event"
+        onRowClick={setSelected}
+        getRowAriaLabel={(tr) => `${tr.securityName} ${formatDate(tr.entryDate, locale)}`}
+        emptyTitle={emptyTitle}
+        compact
+        borderedTop={borderedTop}
+        mobileToolbar={
+          <SortSelect
+            sort={sort}
+            options={[
+              { value: 'entryDate', label: t('trades.start') },
+              { value: 'exitDate', label: t('trades.end') },
+              { value: 'profitLoss', label: t('trades.pnl') },
+              { value: 'returnPct', label: t('trades.returnPct') },
+              { value: 'irr', label: t('trades.irr') },
+              { value: 'holdingPeriodDays', label: t('trades.duration') },
+              ...(showSecurity ? [{ value: 'security' as const, label: t('trades.security') }] : []),
+            ]}
+          />
+        }
+      />
+      <TradeSheet trade={selected} currency={currency} showSecurity={showSecurity} onClose={() => setSelected(null)} />
+    </>
+  );
+}
+
+/** Every field of one trade, plus "Zum Wertpapier" when the list is not on that security's page. */
+function TradeSheet({
+  trade,
+  currency,
+  showSecurity,
+  onClose,
+}: {
+  trade: TradeItem | null;
+  currency: string;
+  showSecurity: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const openSecurity = useOpenSecurity();
+  const tr = trade;
+  const cur = tr?.currency || currency;
+  return (
+    <DetailSheet
+      open={Boolean(tr)}
+      onOpenChange={(open) => !open && onClose()}
+      title={tr?.securityName ?? ''}
+      subtitle={
+        tr && (
+          <span className="inline-flex items-center gap-2">
+            <Badge variant={tr.status === 'OPEN' ? 'accent' : 'default'}>
+              {tr.status === 'OPEN' ? t('trades.statusOpen') : t('trades.statusClosed')}
+            </Badge>
+            {tr.ticker && <span>{tr.ticker}</span>}
+          </span>
+        )
+      }
+      actions={
+        tr &&
+        showSecurity && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              onClose();
+              openSecurity(tr.securityUuid);
+            }}
+          >
+            {t('sheet.toSecurity')}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )
+      }
+    >
+      {tr && (
+        <DetailFields
+          fields={[
+            { label: t('trades.pnl'), value: formatCurrency(tr.profitLoss, cur, locale, { signed: true }) },
+            {
+              label: t('trades.returnPct'),
+              value: formatPercent(tr.returnPct, locale, { signed: true, isRatio: true }),
+            },
+            { label: t('trades.irr'), value: formatIrr(tr.irr, locale) },
+            { label: t('trades.start'), value: formatDate(tr.entryDate, locale) },
+            { label: t('trades.end'), value: tr.exitDate ? formatDate(tr.exitDate, locale) : null },
+            { label: t('trades.duration'), value: formatDurationDays(tr.holdingPeriodDays, locale) },
+            { label: t('trades.shares'), value: formatShares(tr.shares, locale) },
+            { label: t('trades.entryValue'), value: formatCurrency(tr.entryValue, cur, locale) },
+            { label: t('trades.exitValue'), value: formatCurrency(tr.exitValue, cur, locale) },
+            { label: t('transactions.portfolio'), value: tr.portfolioName },
           ]}
         />
-      }
-    />
+      )}
+    </DetailSheet>
   );
 }

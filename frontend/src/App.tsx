@@ -6,6 +6,7 @@ import {
   Routes,
   useLocation,
   useNavigationType,
+  useParams,
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +32,8 @@ import { OverviewPage } from '@/pages/OverviewPage';
 import { TaxonomiesPage } from '@/pages/TaxonomiesPage';
 import { TradesPage } from '@/pages/TradesPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
+import { WatchlistsPage } from '@/pages/WatchlistsPage';
+import { securityPath } from '@/lib/routes';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,6 +44,12 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+/** Bookmarks of the removed per-security dividends view land on the security's Dividends tab. */
+function LegacyDividendsRedirect() {
+  const { uuid = '' } = useParams<{ uuid: string }>();
+  return <Navigate to={securityPath(uuid, 'dividends')} state={{ fromTab: '/dividends' }} replace />;
+}
 
 function FolioRoutes() {
   const { t } = useTranslation();
@@ -122,11 +131,12 @@ function FolioRoutes() {
           <Route path="/holdings" element={<HoldingsPage />} />
           <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/accounts/:uuid" element={<AccountsPage />} />
+          <Route path="/watchlists" element={<WatchlistsPage />} />
           <Route path="/trades" element={<TradesPage />} />
           <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
           <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />
           <Route path="/dividends" element={<DividendsPage />} />
-          <Route path="/dividends/:uuid" element={<DividendsPage />} />
+          <Route path="/dividends/:uuid" element={<LegacyDividendsRedirect />} />
           <Route path="/taxonomies" element={<TaxonomiesPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/activity" element={<ActivityPage />} />

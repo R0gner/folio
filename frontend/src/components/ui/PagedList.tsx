@@ -16,7 +16,26 @@ export interface MobileRow {
   aside?: ReactNode;
 }
 
-export interface PagedListProps<T> {
+/**
+ * What a row stands for (AGENTS.md "List rows"): one row = one action.
+ * - `object`: opens the object's detail page (account, depot, holding, watchlist entry).
+ * - `aggregate`: drills into the aggregated items (dividends per security → its Dividends tab).
+ * - `event`: opens a `DetailSheet` with every field and the actions (trade, booking, backup).
+ * - `display`: read-only, no tap, no chevron, no hover (activity log).
+ */
+export type RowType = 'object' | 'aggregate' | 'event' | 'display';
+
+type RowBehaviour<T> =
+  | { rowType: 'display'; onRowClick?: never; isRowClickable?: never; getRowAriaLabel?: never }
+  | {
+      rowType: Exclude<RowType, 'display'>;
+      onRowClick: (row: T) => void;
+      /** Rows without a target stay static (default: every row is clickable). */
+      isRowClickable?: (row: T) => boolean;
+      getRowAriaLabel: (row: T) => string;
+    };
+
+export type PagedListProps<T> = RowBehaviour<T> & {
   rows: readonly T[];
   columns: DataTableColumn<T>[];
   getRowKey: (row: T) => string;
@@ -24,11 +43,6 @@ export interface PagedListProps<T> {
   renderMobileRow?: (row: T) => MobileRow;
   /** Sortable table headers; pair with a `SortSelect` for mobile. */
   sort?: Pick<SortState<string>, 'sortBy' | 'sortDir' | 'onSort'>;
-  onRowClick?: (row: T) => void;
-  /** Rows without a target stay static (default: every row is clickable when `onRowClick` is set). */
-  isRowClickable?: (row: T) => boolean;
-  getRowAriaLabel?: (row: T) => string;
-  rowRole?: 'link' | 'button';
   getRowClassName?: (row: T) => string | undefined;
   /** Bar above the mobile cards, e.g. a `SortSelect` when the page header has no room for it. */
   mobileToolbar?: ReactNode;
@@ -39,7 +53,7 @@ export interface PagedListProps<T> {
   /** Draws a top rule above table and cards, for lists below a section header. */
   borderedTop?: boolean;
   className?: string;
-}
+};
 
 const activate = (e: KeyboardEvent, run: () => void) => {
   if (e.key === 'Enter' || e.key === ' ') {
@@ -50,30 +64,34 @@ const activate = (e: KeyboardEvent, run: () => void) => {
 
 /**
  * Canonical list: `DataTable` on desktop, dense cards on mobile, one row-click/keyboard
- * behaviour for both, empty state and automatic paging built in. Every list in a page uses it.
+ * behaviour for both (set by `rowType`), empty state and automatic paging built in.
+ * Every list in a page uses it. Cells never contain links or buttons of their own.
  */
-export function PagedList<T>({
-  rows,
-  columns,
-  getRowKey,
-  renderMobileRow,
-  sort,
-  onRowClick,
-  isRowClickable,
-  getRowAriaLabel,
-  rowRole = 'link',
-  getRowClassName,
-  mobileToolbar,
-  pagination,
-  emptyTitle,
-  compact = false,
-  borderedTop = false,
-  className,
-}: PagedListProps<T>) {
+export function PagedList<T>(props: PagedListProps<T>) {
+  const {
+    rows,
+    columns,
+    getRowKey,
+    renderMobileRow,
+    sort,
+    getRowClassName,
+    mobileToolbar,
+    pagination,
+    emptyTitle,
+    compact = false,
+    borderedTop = false,
+    className,
+  } = props;
   if (rows.length === 0) {
     return emptyTitle ? <EmptyState title={emptyTitle} /> : null;
   }
 
+  const behaviour = props.rowType === 'display' ? null : props;
+  const onRowClick = behaviour?.onRowClick;
+  const isRowClickable = behaviour?.isRowClickable;
+  const getRowAriaLabel = behaviour?.getRowAriaLabel;
+  // Events open a sheet in place (button); objects and aggregates navigate (link).
+  const rowRole = props.rowType === 'event' ? 'button' : 'link';
   const clickable = (row: T) => Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
 
   return (

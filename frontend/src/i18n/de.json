@@ -11,7 +11,8 @@
     "dividends": "Dividenden",
     "taxonomies": "Allokation",
     "transactions": "Buchungen",
-    "activity": "Aktivitäten"
+    "activity": "Aktivitäten",
+    "watchlists": "Watchlist"
   },
   "controls": {
     "allDepots": "Alle Konten & Depots",
@@ -133,7 +134,6 @@
     "netTotal": "Netto gesamt",
     "payments": "Zahlungen",
     "lastPayment": "Letzte Zahlung",
-    "viewSecurity": "Wertpapier ansehen",
     "empty": "Keine Dividendenzahlungen im gewählten Zeitraum gefunden."
   },
   "taxonomies": {
@@ -298,7 +298,9 @@
     "rulesSaved": "Buchungsregeln gespeichert.",
     "rulesEditorPlaceholder": "Buchungsregeln im Markdown-Format schreiben…",
     "copyRules": "Kopieren",
-    "copied": "Kopiert"
+    "copied": "Kopiert",
+    "trigger": "Auslöser",
+    "triggerUnknown": "Nicht mehr im Protokoll"
   },
   "common": {
     "total": "Gesamt",
@@ -340,5 +342,37 @@
     "noneActive": "Keine aktiven Konten oder Depots. Wechsle auf „Alle“, um inaktive zu sehen.",
     "openItem": "{{name}} öffnen",
     "details": "Details"
+  },
+  "sheet": {
+    "toSecurity": "Zum Wertpapier",
+    "amountReporting": "Betrag (Berichtswährung)",
+    "price": "Kurs",
+    "counterparty": "Gegenseite",
+    "note": "Notiz"
+  },
+  "watchlists": {
+    "title": "Watchlist",
+    "select": "Watchlist wählen",
+    "newList": "Neue Watchlist",
+    "edit": "Watchlist bearbeiten",
+    "addSecurity": "Wertpapier hinzufügen",
+    "add": "Hinzufügen",
+    "addTo": "Zu „{{name}}“ hinzufügen",
+    "empty": "Noch keine Watchlist",
+    "emptyHint": "Watchlists sind Listen von Wertpapieren, die du beobachten willst, auch ohne Bestand.",
+    "noEntries": "Diese Watchlist ist leer. Füge Wertpapiere hinzu.",
+    "count_one": "{{count}} Wertpapier",
+    "count_other": "{{count}} Wertpapiere",
+    "change": "Veränderung",
+    "name": "Name",
+    "save": "Speichern",
+    "delete": "Watchlist löschen",
+    "deleteConfirm": "Wirklich löschen?",
+    "searchSecurity": "Wertpapier suchen",
+    "noCandidates": "Keine passenden Wertpapiere in dieser Datei",
+    "defaultName": "Watchlist",
+    "onList": "Auf der Watchlist",
+    "putOnList": "Auf die Watchlist",
+    "createWith": "Watchlist „{{name}}“ anlegen und hinzufügen"
   }
 }

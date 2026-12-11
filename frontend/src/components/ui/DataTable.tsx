@@ -128,8 +128,8 @@ export function DataTable<T>({
                 role={clickable ? rowRole : undefined}
                 aria-label={clickable ? getRowAriaLabel?.(row) : undefined}
                 className={cn(
-                  'group/row transition-[background-color] duration-100 hover:bg-surface-hover',
-                  clickable && 'cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
+                  'group/row transition-[background-color] duration-100',
+                  clickable && 'cursor-pointer hover:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover',
                   getRowClassName?.(row),
                 )}
               >

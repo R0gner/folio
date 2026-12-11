@@ -1,23 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TransactionItem, TransactionsResponse } from '@/api/types';
-import { SecurityLink } from '@/components/domain/SecurityLink';
+import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/Select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { SortSelect } from '@/components/ui/SortSelect';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
-import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePagedRows } from '@/hooks/usePagedRows';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -35,7 +28,7 @@ const selectTransactions = (page: TransactionsResponse) => page.transactions;
 export function TransactionsPage() {
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
-  const openSecurity = useOpenSecurity();
+  const [selected, setSelected] = useState<Booking | null>(null);
   const [search, setSearch] = usePersistentState('folio.transactions.search', '', { isValid: isString });
   const [selectedType, setSelectedType] = usePersistentState<string>('folio.transactions.type', 'ALL', {
     isValid: isOneOf(TRANSACTION_TYPE_FILTERS),
@@ -81,8 +74,8 @@ export function TransactionsPage() {
         cellClassName: 'max-w-[260px]',
         cell: (tx) => (
           <>
-            {tx.securityUuid && tx.securityName ? (
-              <SecurityLink uuid={tx.securityUuid}>{tx.securityName}</SecurityLink>
+            {tx.securityName ? (
+              <div className="font-medium text-fg truncate">{tx.securityName}</div>
             ) : (
               <span className="text-fg-muted">—</span>
             )}
@@ -210,15 +203,18 @@ export function TransactionsPage() {
               getRowKey={(tx) => tx.uuid}
               renderMobileRow={renderMobileRow}
               sort={sort}
-              onRowClick={(tx) => tx.securityUuid && openSecurity(tx.securityUuid)}
-              isRowClickable={(tx) => Boolean(tx.securityUuid)}
-              getRowAriaLabel={(tx) => tx.securityName ?? tx.type}
+              rowType="event"
+              onRowClick={(tx) =>
+                setSelected({ ...tx, reporting: { amount: tx.amountInReportingCurrency, currency: activeCurrency } })
+              }
+              getRowAriaLabel={(tx) => `${tx.securityName ?? tx.type} ${formatDate(tx.date, locale)}`}
               pagination={pagination}
               emptyTitle={t('transactions.empty')}
             />
           </PageSection>
         )}
       </QueryState>
+      <BookingSheet booking={selected} onClose={() => setSelected(null)} />
     </Page>
   );
 }

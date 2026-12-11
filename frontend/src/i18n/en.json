@@ -11,7 +11,8 @@
     "dividends": "Dividends",
     "taxonomies": "Allocation",
     "transactions": "Transactions",
-    "activity": "Activity"
+    "activity": "Activity",
+    "watchlists": "Watchlist"
   },
   "controls": {
     "allDepots": "All Accounts & Depots",
@@ -133,7 +134,6 @@
     "netTotal": "Net Total",
     "payments": "Payments",
     "lastPayment": "Last Payment",
-    "viewSecurity": "View Security",
     "empty": "No dividend payments found for the selected period."
   },
   "taxonomies": {
@@ -298,7 +298,9 @@
     "rulesSaved": "Accounting rules saved.",
     "rulesEditorPlaceholder": "Write your portfolio accounting rules in Markdown…",
     "copyRules": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "trigger": "Triggered by",
+    "triggerUnknown": "No longer in the log"
   },
   "common": {
     "total": "Total",
@@ -340,5 +342,37 @@
     "noneActive": "No active accounts or depots. Switch to “All” to see inactive ones.",
     "openItem": "Open {{name}}",
     "details": "Details"
+  },
+  "sheet": {
+    "toSecurity": "To security",
+    "amountReporting": "Amount (reporting currency)",
+    "price": "Price",
+    "counterparty": "Counterparty",
+    "note": "Note"
+  },
+  "watchlists": {
+    "title": "Watchlist",
+    "select": "Choose watchlist",
+    "newList": "New watchlist",
+    "edit": "Edit watchlist",
+    "addSecurity": "Add security",
+    "add": "Add",
+    "addTo": "Add to “{{name}}”",
+    "empty": "No watchlist yet",
+    "emptyHint": "Watchlists are lists of securities you want to follow, held or not.",
+    "noEntries": "This watchlist is empty. Add securities.",
+    "count_one": "{{count}} security",
+    "count_other": "{{count}} securities",
+    "change": "Change",
+    "name": "Name",
+    "save": "Save",
+    "delete": "Delete watchlist",
+    "deleteConfirm": "Really delete?",
+    "searchSecurity": "Search security",
+    "noCandidates": "No matching securities in this file",
+    "defaultName": "Watchlist",
+    "onList": "On the watchlist",
+    "putOnList": "Add to watchlist",
+    "createWith": "Create watchlist “{{name}}” and add"
   }
 }

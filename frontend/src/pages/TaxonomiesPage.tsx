@@ -238,7 +238,7 @@ export function TaxonomiesPage() {
               </PageSection>
 
               <PageSection title={t('taxonomies.category')}>
-                <PagedList rows={rows} columns={columns} getRowKey={(row) => row.id} compact borderedTop />
+                <PagedList rows={rows} columns={columns} getRowKey={(row) => row.id} rowType="display" compact borderedTop />
               </PageSection>
             </div>
           )

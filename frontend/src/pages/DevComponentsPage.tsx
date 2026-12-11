@@ -12,12 +12,13 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
-import { PagedList } from '@/components/ui/PagedList';
+import { PagedList, type RowType } from '@/components/ui/PagedList';
 import { QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -106,6 +107,8 @@ export function DevComponentsPage() {
   const [queryDemo, setQueryDemo] = useState<QueryDemo>('data');
   const [search, setSearch] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
+  const [rowType, setRowType] = useState<RowType>('event');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
 
@@ -259,8 +262,26 @@ export function DevComponentsPage() {
 
       <PageSection
         title="PagedList (desktop table + mobile cards, sortable, auto-loading pages)"
-        aside={`${sortedRows.length} rows`}
+        aside={
+          <SegmentedControl
+            value={rowType}
+            onValueChange={setRowType}
+            ariaLabel="Row type"
+            size="sm"
+            options={[
+              { value: 'object', label: 'object' },
+              { value: 'aggregate', label: 'aggregate' },
+              { value: 'event', label: 'event' },
+              { value: 'display', label: 'display' },
+            ]}
+          />
+        }
       >
+        <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
+          One row = one action (AGENTS.md "List rows"): <code>object</code> opens a detail page, <code>aggregate</code>{' '}
+          drills into its items, <code>event</code> opens a <code>DetailSheet</code>, <code>display</code> is read-only.
+          Cells never hold links or buttons.
+        </p>
         <div className="px-3.5 pb-2 md:hidden">
           <SortSelect
             sort={sort}
@@ -276,8 +297,13 @@ export function DevComponentsPage() {
           columns={columns}
           getRowKey={(r) => r.id}
           sort={sort}
-          onRowClick={() => undefined}
-          getRowAriaLabel={(r) => r.name}
+          {...(rowType === 'display'
+            ? { rowType }
+            : {
+                rowType,
+                onRowClick: (r: SampleRow) => (rowType === 'event' ? setSheetRow(r) : undefined),
+                getRowAriaLabel: (r: SampleRow) => r.name,
+              })}
           compact
           borderedTop
           pagination={{ hasNextPage: pages < MAX_PAGES, isFetchingNextPage: loadingMore, fetchNextPage }}
@@ -369,6 +395,32 @@ export function DevComponentsPage() {
             >
               {null}
             </ModalDialog>
+            <Button variant="secondary" onClick={() => setSheetRow(sortedRows[0] ?? null)}>
+              Open detail sheet
+            </Button>
+            <DetailSheet
+              open={Boolean(sheetRow)}
+              onOpenChange={(open) => !open && setSheetRow(null)}
+              title={sheetRow?.name ?? ''}
+              subtitle="Event row detail: bottom sheet on phones, side panel on desktop"
+              actions={
+                <Button variant="secondary" onClick={() => setSheetRow(null)}>
+                  To security
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              }
+            >
+              {sheetRow && (
+                <DetailFields
+                  fields={[
+                    { label: 'Value', value: `€${sheetRow.value.toFixed(2)}` },
+                    { label: 'Return', value: `${sheetRow.returnPct.toFixed(1)}%` },
+                    { label: 'Empty fields are hidden', value: null },
+                    { label: 'ID', value: `backup-${sheetRow.id}-20261211T101500000Z.xml`, mono: true },
+                  ]}
+                />
+              )}
+            </DetailSheet>
             <BottomSheet
               open={sheetOpen}
               onOpenChange={setSheetOpen}

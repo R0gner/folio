@@ -5,8 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { api } from '@/api/client';
-import type { CsvImportPreset, TradeSortField, TradeStatusFilter } from '@/api/types';
+import { IS_DEMO_MODE, api } from '@/api/client';
+import type { Change, CsvImportPreset, TradeSortField, TradeStatusFilter } from '@/api/types';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
 
@@ -293,6 +293,12 @@ export function useHealthQuery() {
   });
 }
 
+/** Whether this Folio accepts writes (not demo mode, not `FOLIO_READ_ONLY`); write UI hides otherwise. */
+export function useCanWrite(): boolean {
+  const { data } = useHealthQuery();
+  return !IS_DEMO_MODE && Boolean(data) && !data?.readOnly;
+}
+
 export function useBackupsQuery() {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
@@ -315,6 +321,46 @@ export function usePatchAccountMutation() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries();
+    },
+  });
+}
+
+export function useWatchlistsQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['watchlists', selectedFileId],
+    queryFn: () => api.getWatchlists(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 30_000,
+  });
+}
+
+/** Security master data of the file (watchlist picker); loads only when `enabled`. */
+export function useInstrumentsQuery(enabled = true) {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['instruments', selectedFileId],
+    queryFn: () => api.getInstruments(selectedFileId!),
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Watchlist changes (`watchlist.create|update|delete`) as one atomic changeset. */
+export function useWatchlistMutation() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Change[]) => {
+      if (!selectedFileId) throw new Error('No file selected');
+      return api.applyChanges(selectedFileId, changes);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['watchlists'] });
+      await queryClient.invalidateQueries({ queryKey: ['backups'] });
+      await queryClient.invalidateQueries({ queryKey: ['audit'] });
     },
   });
 }

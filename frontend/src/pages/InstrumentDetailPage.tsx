@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,8 +10,10 @@ import {
 } from '@/api/types';
 import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import { BUY_MARKER_COLOR, PriceHistoryChart, SELL_MARKER_COLOR } from '@/components/charts/PriceHistoryChart';
+import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { WatchlistButton } from '@/components/domain/WatchlistButton';
 import { TradesTable } from '@/components/domain/TradesTable';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -28,6 +30,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatShares } from '@/lib/format';
+import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 import { INBOUND_TYPES, OUTBOUND_TYPES } from '@/lib/transactionTypes';
 
 const TX_FIELDS = ['date', 'type', 'portfolio', 'account', 'shares', 'fees', 'taxes', 'amount'] as const;
@@ -47,7 +50,9 @@ const TX_COMPARATORS: Record<TxSortField, Comparator<InstrumentTransaction>> = {
 };
 const BY_DATE_DESC: Comparator<InstrumentTransaction> = (a, b) => b.dateTime.localeCompare(a.dateTime);
 
-type ActivityTab = 'transactions' | 'trades' | 'dividends';
+function toBooking(tx: InstrumentTransaction, securityName: string | undefined): Booking {
+  return { ...tx, securityName: securityName ?? null };
+}
 
 function trendOf(value: number | null | undefined): 'positive' | 'negative' | 'neutral' {
   if (value === null || value === undefined) return 'neutral';
@@ -59,7 +64,11 @@ export function InstrumentDetailPage() {
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<ActivityTab>('transactions');
+  const [searchParams] = useSearchParams();
+  const requestedTab = SECURITY_TABS.find((tab) => tab === searchParams.get('tab'));
+  const [activeTab, setActiveTab] = useState<SecurityTab>(requestedTab ?? 'transactions');
+  const [selected, setSelected] = useState<Booking | null>(null);
+  const activityRef = useRef<HTMLDivElement>(null);
   const txSort = useSortState<TxSortField>({
     fields: TX_FIELDS,
     initial: 'date',
@@ -213,10 +222,17 @@ export function InstrumentDetailPage() {
     [t, locale],
   );
 
-  // Scroll to top when opening a security detail page
+  // Open at the top, or at the requested activity tab (aggregate rows deep-link here, e.g. dividends).
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [uuid]);
+  useEffect(() => {
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [uuid, requestedTab]);
+  const hasData = Boolean(data);
+  useEffect(() => {
+    if (requestedTab && hasData) activityRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [uuid, requestedTab, hasData]);
 
   if (detailQuery.isError) {
     return (
@@ -227,6 +243,9 @@ export function InstrumentDetailPage() {
     );
   }
 
+  // One page for every security: position block only while held, activity only with history.
+  const hasPosition = Boolean(pos && pos.shares !== 0);
+  const hasHistory = (data?.transactions.length ?? 0) > 0 || (tradesQuery.data?.trades.length ?? 0) > 0;
   const shownGain = pos && pos.shares === 0 && pos.realizedGain !== 0 ? pos.realizedGain : pos?.unrealizedGain;
   const markerLegend =
     hasVisibleBuys || hasVisibleSells ? (
@@ -274,52 +293,55 @@ export function InstrumentDetailPage() {
               {sec.ticker && <Badge>{sec.ticker}</Badge>}
               {sec.isin && <span>{sec.isin}</span>}
               {sec.wkn && <span className="hidden sm:inline">· {sec.wkn}</span>}
+              <WatchlistButton securityUuid={sec.uuid} />
             </div>
           )
         }
       />
 
-      <section
-        aria-label={t('instrument.positionSummary')}
-        className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-border border-b border-border md:bg-transparent md:border-none md:gap-4"
-      >
-        <KpiCard
-          label={t('instrument.marketValue')}
-          value={formatCurrency(pos?.marketValue, activeCurrency, locale)}
-          subValue={pos ? `${formatShares(pos.shares, locale)} ${t('instrument.shares')}` : undefined}
-          loading={isInitialLoading}
-        />
-        <KpiCard
-          label={
-            pos && pos.shares === 0 && pos.realizedGain !== 0
-              ? t('instrument.realizedGain')
-              : t('instrument.unrealizedGain')
-          }
-          value={formatCurrency(shownGain, activeCurrency, locale, { signed: true })}
-          subValue={formatPercent(pos && pos.shares === 0 ? pos.ttwror : pos?.unrealizedGainPct, locale, {
-            signed: true,
-            isRatio: true,
-          })}
-          trend={trendOf(shownGain)}
-          loading={isInitialLoading}
-        />
-        <KpiCard
-          label={t('instrument.costBasis')}
-          value={formatCurrency(pos?.costBasis, activeCurrency, locale)}
-          subValue={
-            pos?.averagePurchasePrice !== null && pos?.averagePurchasePrice !== undefined
-              ? `Ø ${formatCurrency(pos.averagePurchasePrice, activeCurrency, locale)}`
-              : undefined
-          }
-          loading={isInitialLoading}
-        />
-        <KpiCard
-          label={t('instrument.dividendsReceived')}
-          value={formatCurrency(pos?.dividendsTotal, activeCurrency, locale)}
-          subValue={pos?.irr !== null && pos?.irr !== undefined ? `IRR ${formatIrr(pos.irr, locale)}` : undefined}
-          loading={isInitialLoading}
-        />
-      </section>
+      {(isInitialLoading || hasPosition) && (
+        <section
+          aria-label={t('instrument.positionSummary')}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-border border-b border-border md:bg-transparent md:border-none md:gap-4"
+        >
+          <KpiCard
+            label={t('instrument.marketValue')}
+            value={formatCurrency(pos?.marketValue, activeCurrency, locale)}
+            subValue={pos ? `${formatShares(pos.shares, locale)} ${t('instrument.shares')}` : undefined}
+            loading={isInitialLoading}
+          />
+          <KpiCard
+            label={
+              pos && pos.shares === 0 && pos.realizedGain !== 0
+                ? t('instrument.realizedGain')
+                : t('instrument.unrealizedGain')
+            }
+            value={formatCurrency(shownGain, activeCurrency, locale, { signed: true })}
+            subValue={formatPercent(pos && pos.shares === 0 ? pos.ttwror : pos?.unrealizedGainPct, locale, {
+              signed: true,
+              isRatio: true,
+            })}
+            trend={trendOf(shownGain)}
+            loading={isInitialLoading}
+          />
+          <KpiCard
+            label={t('instrument.costBasis')}
+            value={formatCurrency(pos?.costBasis, activeCurrency, locale)}
+            subValue={
+              pos?.averagePurchasePrice !== null && pos?.averagePurchasePrice !== undefined
+                ? `Ø ${formatCurrency(pos.averagePurchasePrice, activeCurrency, locale)}`
+                : undefined
+            }
+            loading={isInitialLoading}
+          />
+          <KpiCard
+            label={t('instrument.dividendsReceived')}
+            value={formatCurrency(pos?.dividendsTotal, activeCurrency, locale)}
+            subValue={pos?.irr !== null && pos?.irr !== undefined ? `IRR ${formatIrr(pos.irr, locale)}` : undefined}
+            loading={isInitialLoading}
+          />
+        </section>
+      )}
 
       {/* Price history with buy/sell markers, fullscreen modal and inline timeframe pills */}
       <PageSection className="overflow-visible">
@@ -385,165 +407,186 @@ export function InstrumentDetailPage() {
       </PageSection>
 
       {/* Unified activity card: Transactions (N) | Trades (M) | Dividends (K) */}
-      <PageSection>
-        <CardHeader className="px-3.5 py-2.5 md:px-4 md:py-2.5">
-          <SegmentedControl
-            value={activeTab}
-            onValueChange={setActiveTab}
-            ariaLabel={t('instrument.transactions')}
-            size="sm"
-            options={[
-              {
-                value: 'transactions',
-                label: isInitialLoading
-                  ? t('transactions.title')
-                  : `${t('transactions.title')} (${transactions.length})`,
-              },
-              {
-                value: 'trades',
-                label: tradesQuery.data
-                  ? `${t('trades.title')} (${tradesQuery.data.trades.length})`
-                  : t('trades.title'),
-              },
-              {
-                value: 'dividends',
-                label: isInitialLoading
-                  ? t('dividends.dividendsLabel')
-                  : `${t('dividends.dividendsLabel')} (${dividends.length})`,
-              },
-            ]}
-          />
-          {activeTab === 'trades' && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {tradesQuery.data && tradesQuery.data.trades.length > 0 && (
-                <span
-                  title={t('trades.totalPnl')}
-                  className={`text-xs font-semibold tabular-nums ${
-                    tradesQuery.data.summary.totalProfitLoss > 0
-                      ? 'text-positive'
-                      : tradesQuery.data.summary.totalProfitLoss < 0
-                        ? 'text-negative'
-                        : 'text-fg-muted'
-                  }`}
-                >
-                  {formatCurrency(
-                    tradesQuery.data.summary.totalProfitLoss,
-                    tradesQuery.data.currency || activeCurrency,
-                    locale,
-                    { signed: true },
-                  )}
-                </span>
-              )}
+      {(isInitialLoading || hasHistory) && (
+        <div ref={activityRef} className="scroll-mt-16">
+          <PageSection>
+            <CardHeader className="px-3.5 py-2.5 md:px-4 md:py-2.5">
               <SegmentedControl
-                value={tradeStatus}
-                onValueChange={setTradeStatus}
-                ariaLabel={t('trades.status')}
+                value={activeTab}
+                onValueChange={setActiveTab}
+                ariaLabel={t('instrument.transactions')}
                 size="sm"
                 options={[
-                  { value: 'all', label: t('trades.statusAll') },
-                  { value: 'open', label: t('trades.statusOpen') },
-                  { value: 'closed', label: t('trades.statusClosed') },
+                  {
+                    value: 'transactions',
+                    label: isInitialLoading
+                      ? t('transactions.title')
+                      : `${t('transactions.title')} (${transactions.length})`,
+                  },
+                  {
+                    value: 'trades',
+                    label: tradesQuery.data
+                      ? `${t('trades.title')} (${tradesQuery.data.trades.length})`
+                      : t('trades.title'),
+                  },
+                  {
+                    value: 'dividends',
+                    label: isInitialLoading
+                      ? t('dividends.dividendsLabel')
+                      : `${t('dividends.dividendsLabel')} (${dividends.length})`,
+                  },
                 ]}
               />
-            </div>
-          )}
-          {activeTab === 'dividends' && pos && dividends.length > 0 && (
-            <span title={t('instrument.dividendsReceived')} className="text-xs font-semibold tabular-nums text-positive">
-              {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
-            </span>
-          )}
-        </CardHeader>
+              {activeTab === 'trades' && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {tradesQuery.data && tradesQuery.data.trades.length > 0 && (
+                    <span
+                      title={t('trades.totalPnl')}
+                      className={`text-xs font-semibold tabular-nums ${
+                        tradesQuery.data.summary.totalProfitLoss > 0
+                          ? 'text-positive'
+                          : tradesQuery.data.summary.totalProfitLoss < 0
+                            ? 'text-negative'
+                            : 'text-fg-muted'
+                      }`}
+                    >
+                      {formatCurrency(
+                        tradesQuery.data.summary.totalProfitLoss,
+                        tradesQuery.data.currency || activeCurrency,
+                        locale,
+                        { signed: true },
+                      )}
+                    </span>
+                  )}
+                  <SegmentedControl
+                    value={tradeStatus}
+                    onValueChange={setTradeStatus}
+                    ariaLabel={t('trades.status')}
+                    size="sm"
+                    options={[
+                      { value: 'all', label: t('trades.statusAll') },
+                      { value: 'open', label: t('trades.statusOpen') },
+                      { value: 'closed', label: t('trades.statusClosed') },
+                    ]}
+                  />
+                </div>
+              )}
+              {activeTab === 'dividends' && pos && dividends.length > 0 && (
+                <span
+                  title={t('instrument.dividendsReceived')}
+                  className="text-xs font-semibold tabular-nums text-positive"
+                >
+                  {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
+                </span>
+              )}
+            </CardHeader>
 
-        {activeTab === 'trades' ? (
-          <QueryState query={tradesQuery} loading={<ListSkeleton rows={1} rowClassName="h-24" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />}>
-            {(trades) => (
-              <TradesTable
-                trades={trades.trades}
-                currency={trades.currency || activeCurrency}
-                showSecurity={false}
-                sort={tradeSort}
-                emptyTitle={t('trades.empty')}
+            {activeTab === 'trades' ? (
+              <QueryState
+                query={tradesQuery}
+                loading={<ListSkeleton rows={1} rowClassName="h-24" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />}
+              >
+                {(trades) => (
+                  <TradesTable
+                    trades={trades.trades}
+                    currency={trades.currency || activeCurrency}
+                    showSecurity={false}
+                    sort={tradeSort}
+                    emptyTitle={t('trades.empty')}
+                  />
+                )}
+              </QueryState>
+            ) : isInitialLoading ? (
+              <ListSkeleton rows={1} rowClassName="h-32" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />
+            ) : activeTab === 'transactions' ? (
+              <PagedList
+                rows={transactions}
+                rowType="event"
+                onRowClick={(tx) => setSelected(toBooking(tx, sec?.name))}
+                getRowAriaLabel={(tx) =>
+                  `${t(`transactions.types.${tx.type}`, { defaultValue: tx.type })} ${formatDate(tx.date, locale)}`
+                }
+                columns={txColumns}
+                getRowKey={(tx) => tx.uuid}
+                sort={txSort}
+                compact
+                borderedTop
+                emptyTitle={t('instrument.noTransactions')}
+                renderMobileRow={(tx) => ({
+                  main: (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <TransactionBadge type={tx.type} compact />
+                        <span className="text-xs text-fg-muted tabular-nums">{formatDate(tx.date, locale)}</span>
+                      </div>
+                      <div className="text-xs text-fg-muted mt-1 truncate">
+                        {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
+                      </div>
+                    </>
+                  ),
+                  aside: (
+                    <>
+                      <div className="font-medium tabular-nums text-fg">
+                        {formatCurrency(tx.amount, tx.currency, locale)}
+                      </div>
+                      {tx.shares !== null && tx.shares !== 0 && (
+                        <div className="text-xs text-fg-muted tabular-nums">
+                          {formatShares(tx.shares, locale)} {t('instrument.shares')}
+                        </div>
+                      )}
+                    </>
+                  ),
+                })}
+              />
+            ) : (
+              <PagedList
+                rows={dividends}
+                rowType="event"
+                onRowClick={(tx) => setSelected(toBooking(tx, sec?.name))}
+                getRowAriaLabel={(tx) =>
+                  `${t(`transactions.types.${tx.type}`, { defaultValue: tx.type })} ${formatDate(tx.date, locale)}`
+                }
+                columns={divColumns}
+                getRowKey={(tx) => tx.uuid}
+                sort={divSort}
+                compact
+                borderedTop
+                emptyTitle={t('dividends.empty')}
+                renderMobileRow={(tx) => ({
+                  main: (
+                    <>
+                      <div className="text-sm font-medium text-fg tabular-nums">{formatDate(tx.date, locale)}</div>
+                      <div className="text-xs text-fg-muted truncate mt-0.5 tabular-nums">
+                        {[
+                          tx.accountName || tx.portfolioName,
+                          tx.shares !== null && tx.shares !== 0
+                            ? `${formatShares(tx.shares, locale)} ${t('instrument.shares')}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    </>
+                  ),
+                  aside: (
+                    <>
+                      <div className="font-semibold tabular-nums text-positive">
+                        {formatCurrency(tx.amount, tx.currency, locale)}
+                      </div>
+                      {tx.taxes > 0 && (
+                        <div className="text-[11px] text-fg-muted tabular-nums">
+                          {t('dividends.taxes')}: {formatCurrency(tx.taxes, tx.currency, locale)}
+                        </div>
+                      )}
+                    </>
+                  ),
+                })}
               />
             )}
-          </QueryState>
-        ) : isInitialLoading ? (
-          <ListSkeleton rows={1} rowClassName="h-32" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />
-        ) : activeTab === 'transactions' ? (
-          <PagedList
-            rows={transactions}
-            columns={txColumns}
-            getRowKey={(tx) => tx.uuid}
-            sort={txSort}
-            compact
-            borderedTop
-            emptyTitle={t('instrument.noTransactions')}
-            renderMobileRow={(tx) => ({
-              main: (
-                <>
-                  <div className="flex items-center gap-2">
-                    <TransactionBadge type={tx.type} compact />
-                    <span className="text-xs text-fg-muted tabular-nums">{formatDate(tx.date, locale)}</span>
-                  </div>
-                  <div className="text-xs text-fg-muted mt-1 truncate">
-                    {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
-                  </div>
-                </>
-              ),
-              aside: (
-                <>
-                  <div className="font-medium tabular-nums text-fg">
-                    {formatCurrency(tx.amount, tx.currency, locale)}
-                  </div>
-                  {tx.shares !== null && tx.shares !== 0 && (
-                    <div className="text-xs text-fg-muted tabular-nums">
-                      {formatShares(tx.shares, locale)} {t('instrument.shares')}
-                    </div>
-                  )}
-                </>
-              ),
-            })}
-          />
-        ) : (
-          <PagedList
-            rows={dividends}
-            columns={divColumns}
-            getRowKey={(tx) => tx.uuid}
-            sort={divSort}
-            compact
-            borderedTop
-            emptyTitle={t('dividends.empty')}
-            renderMobileRow={(tx) => ({
-              main: (
-                <>
-                  <div className="text-sm font-medium text-fg tabular-nums">{formatDate(tx.date, locale)}</div>
-                  <div className="text-xs text-fg-muted truncate mt-0.5 tabular-nums">
-                    {[
-                      tx.accountName || tx.portfolioName,
-                      tx.shares !== null && tx.shares !== 0
-                        ? `${formatShares(tx.shares, locale)} ${t('instrument.shares')}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </div>
-                </>
-              ),
-              aside: (
-                <>
-                  <div className="font-semibold tabular-nums text-positive">
-                    {formatCurrency(tx.amount, tx.currency, locale)}
-                  </div>
-                  {tx.taxes > 0 && (
-                    <div className="text-[11px] text-fg-muted tabular-nums">
-                      {t('dividends.taxes')}: {formatCurrency(tx.taxes, tx.currency, locale)}
-                    </div>
-                  )}
-                </>
-              ),
-            })}
-          />
-        )}
-      </PageSection>
+          </PageSection>
+        </div>
+      )}
+      <BookingSheet booking={selected} onClose={() => setSelected(null)} showSecurityAction={false} />
     </Page>
   );
 }

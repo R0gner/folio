@@ -1,8 +1,7 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { saveRouteScroll } from '@/hooks/useScrollRestoration';
-import { resolveRoute, securityPath } from '@/lib/routes';
+import { resolveRoute, securityPath, type SecurityTab } from '@/lib/routes';
 
 /** Nav entry the current view belongs to; passed as `fromTab` when opening a shared entity. */
 export function useNavRoot(): string {
@@ -25,7 +24,10 @@ export function useBack(): () => void {
 }
 
 /** Link target + state + scroll bookkeeping for opening a security from any list. */
-export function useSecurityLinkProps(): (uuid: string) => {
+export function useSecurityLinkProps(): (
+  uuid: string,
+  tab?: SecurityTab,
+) => {
   to: string;
   state: { fromTab: string };
   onNavigate: () => void;
@@ -33,8 +35,8 @@ export function useSecurityLinkProps(): (uuid: string) => {
   const { pathname } = useLocation();
   const fromTab = useNavRoot();
   return useCallback(
-    (uuid: string) => ({
-      to: securityPath(uuid),
+    (uuid: string, tab?: SecurityTab) => ({
+      to: securityPath(uuid, tab),
       state: { fromTab },
       onNavigate: () => saveRouteScroll(pathname),
     }),
@@ -42,28 +44,16 @@ export function useSecurityLinkProps(): (uuid: string) => {
   );
 }
 
-/** Imperative variant of `SecurityLink` (row clicks, chart slices). */
-export function useOpenSecurity(): (uuid: string) => void {
+/** Opens a security page from a row, chart slice or sheet action; `tab` deep-links an activity tab. */
+export function useOpenSecurity(): (uuid: string, tab?: SecurityTab) => void {
   const navigate = useNavigate();
   const linkProps = useSecurityLinkProps();
   return useCallback(
-    (uuid: string) => {
-      const { to, state, onNavigate } = linkProps(uuid);
+    (uuid: string, tab?: SecurityTab) => {
+      const { to, state, onNavigate } = linkProps(uuid, tab);
       onNavigate();
       navigate(to, { state });
     },
     [navigate, linkProps],
   );
-}
-
-/**
- * Compact top-bar title without a large title in the content. Only for in-place sub-views that
- * are not a page of their own (the Dividends per-security view, see AGENTS.md); pages use `PageHeader`.
- */
-export function useBarTitle(title: string | null): void {
-  const { setDetailTitle } = usePortfolio();
-  useEffect(() => {
-    setDetailTitle(title);
-    return () => setDetailTitle(null);
-  }, [title, setDetailTitle]);
 }

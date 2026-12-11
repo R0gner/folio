@@ -1,0 +1,128 @@
+import { ArrowRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
+import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { formatCurrency, formatDate, formatShares } from '@/lib/format';
+
+/** One booking as every list knows it (transactions, account statement, security activity). */
+export interface Booking {
+  type: string;
+  date: string;
+  amount: number;
+  currency: string;
+  /** Converted amount when the list shows the reporting currency. */
+  reporting?: { amount: number; currency: string };
+  shares?: number | null;
+  price?: number | null;
+  fees?: number;
+  taxes?: number;
+  /** Running account balance after this booking. */
+  balance?: number | null;
+  securityUuid?: string | null;
+  securityName?: string | null;
+  securityIsin?: string | null;
+  portfolioName?: string | null;
+  accountName?: string | null;
+  /** Other side of a cross entry (depot of a buy, other account of a transfer). */
+  counterpartyName?: string | null;
+  note?: string | null;
+}
+
+/**
+ * Detail sheet of one booking (event row). "Zum Wertpapier" leads to the security unless the list
+ * already sits on that security's page (`showSecurityAction={false}`).
+ */
+export function BookingSheet({
+  booking,
+  onClose,
+  showSecurityAction = true,
+}: {
+  booking: Booking | null;
+  onClose: () => void;
+  showSecurityAction?: boolean;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const openSecurity = useOpenSecurity();
+  const b = booking;
+  const money = (v: number | undefined) => (v ? formatCurrency(v, b?.currency ?? 'EUR', locale) : null);
+
+  return (
+    <DetailSheet
+      open={Boolean(b)}
+      onOpenChange={(open) => !open && onClose()}
+      title={
+        b?.securityName ??
+        b?.counterpartyName ??
+        t(`transactions.types.${b?.type ?? ''}`, { defaultValue: b?.type ?? '' })
+      }
+      subtitle={
+        b && (
+          <span className="inline-flex items-center gap-2">
+            <TransactionBadge type={b.type} compact />
+            <span className="tabular-nums">{formatDate(b.date, locale)}</span>
+          </span>
+        )
+      }
+      actions={
+        b?.securityUuid &&
+        showSecurityAction && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              onClose();
+              openSecurity(b.securityUuid!);
+            }}
+          >
+            {t('sheet.toSecurity')}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )
+      }
+    >
+      {b && (
+        <DetailFields
+          fields={[
+            { label: t('transactions.amount'), value: formatCurrency(b.amount, b.currency, locale) },
+            {
+              label: t('sheet.amountReporting'),
+              value:
+                b.reporting && b.reporting.currency !== b.currency
+                  ? formatCurrency(b.reporting.amount, b.reporting.currency, locale)
+                  : null,
+            },
+            {
+              label: t('transactions.shares'),
+              value:
+                b.shares !== null && b.shares !== undefined && b.shares !== 0 ? formatShares(b.shares, locale) : null,
+            },
+            { label: t('sheet.price'), value: b.price ? formatCurrency(b.price, b.currency, locale) : null },
+            { label: t('transactions.fees'), value: money(b.fees) },
+            { label: t('transactions.taxes'), value: money(b.taxes) },
+            {
+              label: t('accounts.runningBalance'),
+              value:
+                b.balance !== null && b.balance !== undefined ? formatCurrency(b.balance, b.currency, locale) : null,
+            },
+            { label: t('transactions.security'), value: b.securityName },
+            { label: 'ISIN', value: b.securityIsin, mono: true },
+            { label: t('transactions.portfolio'), value: b.portfolioName },
+            { label: t('transactions.cashAccount'), value: b.accountName },
+            {
+              label: t('sheet.counterparty'),
+              // Shown only when it adds a name the depot/account fields do not already carry.
+              value:
+                b.securityUuid && b.counterpartyName !== b.accountName && b.counterpartyName !== b.portfolioName
+                  ? b.counterpartyName
+                  : null,
+            },
+            { label: t('sheet.note'), value: b.note },
+          ]}
+        />
+      )}
+    </DetailSheet>
+  );
+}

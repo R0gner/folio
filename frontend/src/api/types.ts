@@ -655,3 +655,56 @@ export interface AccountMutationResponse {
   name: string;
   retired: boolean;
 }
+
+// --- Watchlists (PP watchlists; addressed by name) ---
+
+export interface WatchlistEntry {
+  uuid: string;
+  name: string;
+  isin: string | null;
+  ticker: string | null;
+  currency: string;
+  latestPrice: number | null;
+  latestPriceDate: string | null;
+  /** Ratio against the price before the latest one. */
+  changePct: number | null;
+}
+
+export interface Watchlist {
+  name: string;
+  securities: WatchlistEntry[];
+}
+
+export interface WatchlistsResponse {
+  fileId: string;
+  watchlists: Watchlist[];
+}
+
+/** Security master data as listed by `GET /instruments` (fields the UI uses). */
+export interface InstrumentListItem {
+  uuid: string;
+  name: string;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  currency: string;
+  retired: boolean;
+}
+
+export interface InstrumentsResponse {
+  fileId: string;
+  instruments: InstrumentListItem[];
+}
+
+/** One change of a `POST /changes` changeset (see docs/api-contract.md, operation catalog). */
+export interface Change {
+  op: string;
+  input: Record<string, unknown>;
+}
+
+export interface ChangesResponse {
+  fileId: string;
+  revision: number;
+  backupId: string | null;
+  changed: boolean;
+}

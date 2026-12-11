@@ -83,16 +83,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Explicit non-media-gated :hover affordance for touch laptops (where @media (hover: hover) may not match) */
-.folio-link-hover:hover {
-  color: var(--folio-accent);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.folio-link-hover:hover .folio-link-icon {
-  color: var(--folio-accent);
-}
-
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

@@ -1,6 +1,6 @@
 # Dividends and Taxonomies
 
-Dividends displays total dividends, taxes paid, net earnings, a monthly/annual ECharts bar chart, and a per-security breakdown table. Taxonomies displays a selector over all Portfolio Performance taxonomies with a Donut/Treemap chart toggle and actual-vs-target category breakdown.
+Dividends displays total dividends, taxes paid, net earnings, a monthly/annual ECharts bar chart, and a per-security breakdown table (aggregate rows: a tap opens the security page with the `Dividends` tab selected and scrolled into view; `/dividends/:uuid` redirects there). Taxonomies displays a selector over all Portfolio Performance taxonomies with a Donut/Treemap chart toggle and actual-vs-target category breakdown.
 
 ## Sub-features
 

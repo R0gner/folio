@@ -3,12 +3,15 @@ package dev.folio.core.ops;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.PpNumberUtil;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Watchlist;
 
 /**
@@ -34,7 +37,11 @@ public final class WatchlistOps {
 
     public record DeleteInput(@Doc(value = "Name of the watchlist.", required = true) String name) {}
 
-    public record Entry(String uuid, String name, String isin) {}
+    /** One listed security with its latest price and the change against the price before it. */
+    public record Entry(
+        String uuid, String name, String isin, String ticker, String currency,
+        Double latestPrice, LocalDate latestPriceDate, Double changePct
+    ) {}
 
     public record WatchlistState(String name, List<Entry> securities) {}
 
@@ -118,6 +125,30 @@ public final class WatchlistOps {
 
     private static WatchlistState state(Watchlist w) {
         return new WatchlistState(w.getName(), w.getSecurities().stream()
-            .map(s -> new Entry(s.getUUID(), s.getName(), s.getIsin())).toList());
+            .map(WatchlistOps::entry).toList());
+    }
+
+    private static Entry entry(Security s) {
+        SecurityPrice last = s.getSecurityPrice(LocalDate.now());
+        boolean hasPrice = last != null && last.getValue() != 0;
+        SecurityPrice previous = null;
+        if (hasPrice) {
+            List<SecurityPrice> prices = s.getPrices();
+            for (int i = prices.size() - 1; i >= 0; i--) {
+                SecurityPrice p = prices.get(i);
+                if (p.getDate().isBefore(last.getDate()) && p.getValue() != 0) {
+                    previous = p;
+                    break;
+                }
+            }
+        }
+        Double changePct = previous != null ? (double) last.getValue() / previous.getValue() - 1 : null;
+        return new Entry(s.getUUID(), s.getName(), blankToNull(s.getIsin()), blankToNull(s.getTickerSymbol()),
+            s.getCurrencyCode(), hasPrice ? PpNumberUtil.quoteValue(last.getValue()) : null,
+            hasPrice ? last.getDate() : null, changePct);
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v;
     }
 }

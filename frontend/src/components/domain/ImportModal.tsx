@@ -605,6 +605,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                         rows={preview.items}
                         columns={previewColumns}
                         getRowKey={(it) => `${it.filename}-${it.index}`}
+                        rowType="display"
                         getRowClassName={(it) => (skipDuplicates && it.duplicate ? SKIPPED_ROW : undefined)}
                         compact
                         emptyTitle={t('import.noItems')}

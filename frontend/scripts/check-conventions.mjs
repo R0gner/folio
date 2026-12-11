@@ -97,14 +97,20 @@ const RULES = [
     id: 'entity-url',
     pattern: /['`"]\/securities\//,
     scope: under('pages/', 'components/', 'hooks/'),
-    message: 'Link to securities with <SecurityLink> / useOpenSecurity (fromTab + scroll handled).',
+    message: 'Open securities with useOpenSecurity (fromTab + scroll handled).',
+  },
+  {
+    id: 'row-hit-area',
+    pattern: /\bstopPropagation\b/,
+    scope: under('pages/', 'components/domain/', 'components/layout/'),
+    message: 'One row = one action: no link or button inside a row. Put actions in a DetailSheet (AGENTS.md "List rows").',
   },
   {
     id: 'bar-title',
     pattern: /\bsetDetailTitle\b/,
     scope: under('pages/', 'components/'),
     allow: under('components/layout/PageHeader.tsx'),
-    message: 'Titles come from <PageHeader>; in-place sub-views use useBarTitle (AGENTS.md exception).',
+    message: 'Titles come from <PageHeader>.',
   },
 ];
 

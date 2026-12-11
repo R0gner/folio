@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
-import { SecurityLink } from '@/components/domain/SecurityLink';
+import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -11,6 +11,7 @@ import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePagedRows, type Pagination } from '@/hooks/usePagedRows';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHealthQuery, useInfiniteLedgerQuery, usePatchAccountMutation } from '@/hooks/useQueries';
@@ -111,6 +112,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const currency = ledger.reportingCurrency;
+  const openSecurity = useOpenSecurity();
 
   const columns = useMemo<DataTableColumn<LedgerPosition>[]>(
     () => [
@@ -120,7 +122,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
         cellClassName: 'max-w-[280px]',
         cell: (p) => (
           <>
-            <SecurityLink uuid={p.securityUuid}>{p.name}</SecurityLink>
+            <div className="font-medium text-fg truncate">{p.name}</div>
             {p.isin && <div className="text-[11px] text-fg-subtle">{p.isin}</div>}
           </>
         ),
@@ -172,13 +174,16 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
         rows={ledger.positions}
         columns={columns}
         getRowKey={(p) => p.securityUuid}
+        rowType="object"
+        onRowClick={(p) => openSecurity(p.securityUuid)}
+        getRowAriaLabel={(p) => p.name}
         compact
         borderedTop
         emptyTitle={t('accounts.noPositions')}
         renderMobileRow={(p) => ({
           main: (
             <>
-              <SecurityLink uuid={p.securityUuid}>{p.name}</SecurityLink>
+              <div className="text-sm font-medium text-fg truncate">{p.name}</div>
               <div className="text-[11px] text-fg-muted tabular-nums">
                 {formatShares(p.shares, locale)} {t('instrument.shares')} ×{' '}
                 {formatCurrency(p.price, p.securityCurrency, locale)}
@@ -212,6 +217,7 @@ function EntriesList({
 }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
+  const [selected, setSelected] = useState<Booking | null>(null);
 
   const columns = useMemo<DataTableColumn<LedgerEntry>[]>(() => {
     const cols: DataTableColumn<LedgerEntry>[] = [
@@ -263,40 +269,46 @@ function EntriesList({
   }, [t, locale, isAccount]);
 
   return (
-    <PagedList
-      rows={entries}
-      columns={columns}
-      getRowKey={(e) => e.uuid}
-      compact
-      borderedTop
-      pagination={pagination}
-      emptyTitle={t('accounts.noBookings')}
-      renderMobileRow={(e) => ({
-        main: (
-          <>
-            <div className="flex items-center gap-1.5">
-              <TransactionBadge type={e.type} compact />
-              <span className="text-[11px] text-fg-muted tabular-nums">{formatDate(e.date, locale)}</span>
-            </div>
-            <div className="mt-1 text-sm">
-              <EntryDetails entry={e} />
-            </div>
-          </>
-        ),
-        aside: (
-          <>
-            <div className="text-sm font-semibold tabular-nums text-fg">
-              {formatCurrency(e.amount, e.currency, locale, { signed: isAccount })}
-            </div>
-            <div className="text-[11px] text-fg-muted tabular-nums">
-              {isAccount
-                ? `${t('accounts.runningBalance')} ${formatCurrency(e.balance, e.currency, locale)}`
-                : `${formatSignedShares(e.shares, locale)} ${t('instrument.shares')}`}
-            </div>
-          </>
-        ),
-      })}
-    />
+    <>
+      <PagedList
+        rows={entries}
+        columns={columns}
+        getRowKey={(e) => e.uuid}
+        rowType="event"
+        onRowClick={(e) => setSelected({ ...e, shares: isAccount ? null : e.shares })}
+        getRowAriaLabel={(e) => `${e.securityName ?? e.counterpartyName ?? e.type} ${formatDate(e.date, locale)}`}
+        compact
+        borderedTop
+        pagination={pagination}
+        emptyTitle={t('accounts.noBookings')}
+        renderMobileRow={(e) => ({
+          main: (
+            <>
+              <div className="flex items-center gap-1.5">
+                <TransactionBadge type={e.type} compact />
+                <span className="text-[11px] text-fg-muted tabular-nums">{formatDate(e.date, locale)}</span>
+              </div>
+              <div className="mt-1 text-sm">
+                <EntryDetails entry={e} />
+              </div>
+            </>
+          ),
+          aside: (
+            <>
+              <div className="text-sm font-semibold tabular-nums text-fg">
+                {formatCurrency(e.amount, e.currency, locale, { signed: isAccount })}
+              </div>
+              <div className="text-[11px] text-fg-muted tabular-nums">
+                {isAccount
+                  ? `${t('accounts.runningBalance')} ${formatCurrency(e.balance, e.currency, locale)}`
+                  : `${formatSignedShares(e.shares, locale)} ${t('instrument.shares')}`}
+              </div>
+            </>
+          ),
+        })}
+      />
+      <BookingSheet booking={selected} onClose={() => setSelected(null)} />
+    </>
   );
 }
 
@@ -306,7 +318,7 @@ function EntryDetails({ entry }: { entry: LedgerEntry }) {
   return (
     <>
       {entry.securityUuid && entry.securityName ? (
-        <SecurityLink uuid={entry.securityUuid}>{entry.securityName}</SecurityLink>
+        <span className="block truncate font-medium text-fg">{entry.securityName}</span>
       ) : (
         <span className={cn('block truncate', entry.counterpartyName ? 'text-fg' : 'text-fg-muted')}>
           {entry.counterpartyName ?? '—'}

@@ -27,6 +27,9 @@ class CollectionOpsTest {
             JsonNode w = find(app.get("/api/v1/files/sample/watchlists").get("watchlists"), "Ideas");
             assertEquals(2, w.get("securities").size());
             assertEquals(a, w.get("securities").get(0).get("uuid").asText());
+            JsonNode first = w.get("securities").get(0);
+            assertTrue(first.get("latestPrice").asDouble() > 0, "entries carry the latest price");
+            assertTrue(first.hasNonNull("currency"));
 
             app.changes("""
                 {"changes":[{"op":"watchlist.create","input":{"name":"ideas"}}]}""", 409);
