@@ -310,7 +310,8 @@
     "noFiles": "Keine Portfolio-Dateien gefunden",
     "noFilesDesc": "Binden Sie eine .portfolio- oder .xml-Datei im Datenverzeichnis von Folio ein, um zu starten.",
     "loadingMore": "Weitere werden geladen…",
-    "close": "Schließen"
+    "close": "Schließen",
+    "copy": "Kopieren"
   },
   "accounts": {
     "title": "Konten & Depots",

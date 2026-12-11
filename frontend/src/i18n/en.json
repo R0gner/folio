@@ -310,7 +310,8 @@
     "noFiles": "No portfolio files found",
     "noFilesDesc": "Mount a .portfolio or .xml file into your Folio data directory to get started.",
     "loadingMore": "Loading more…",
-    "close": "Close"
+    "close": "Close",
+    "copy": "Copy"
   },
   "accounts": {
     "title": "Accounts & Depots",
