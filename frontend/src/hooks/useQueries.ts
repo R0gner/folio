@@ -522,14 +522,22 @@ export function useImportMutation() {
 }
 
 /** Open notices (problems that stay until fixed); polled so the sidebar badge stays current. */
+/**
+ * Alerts for the nav badge and the Alerts page. Loaded at app start and reloaded whenever a
+ * portfolio file appears, changes or reloads (its key follows file ids + revisions), on focus and
+ * every 2 minutes, so the badge is current without opening the page.
+ */
 export function useNoticesQuery() {
   const { authenticated } = useAuth();
+  const files = useFilesQuery();
+  const filesKey = files.data?.files.map((f) => `${f.id}:${f.revision}`).join(',') ?? '';
   return useQuery({
-    queryKey: ['notices'],
+    queryKey: ['notices', filesKey],
     queryFn: () => api.getNotices(),
     enabled: authenticated,
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchInterval: 2 * 60_000,
   });
 }
 
@@ -538,7 +546,7 @@ export function useResolveErrorMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string | null) => api.resolveError(id),
-    onSuccess: (data) => queryClient.setQueryData(['notices'], data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notices'] }),
   });
 }
 
