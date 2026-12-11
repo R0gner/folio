@@ -646,11 +646,20 @@ Returns transactions sorted across the full filtered result set before paginatio
       "portfolioName": "Depot",
       "accountUuid": "3f1e2a9c-...",
       "accountName": "Verrechnungskonto",
-      "note": "Monthly savings plan"
+      "note": "Monthly savings plan",
+      "externalId": null,
+      "fxRate": null,
+      "crossTransactionUuid": "acc-side-uuid",
+      "counterpartyUuid": "3f1e2a9c-...",
+      "counterpartyName": "Verrechnungskonto"
     }
   ]
 }
 ```
+`externalId` is the `[ref:…]` part of the note. `crossTransactionUuid` / `counterpartyUuid` /
+`counterpartyName` describe the other side of a coupled entry (cash side of a buy, other account of a
+transfer, other depot of a security transfer). Both uuids can be passed to `transaction.update` and
+`transaction.delete`. Buys and sells are listed once (depot side).
 
 ---
 
@@ -783,7 +792,10 @@ Supported `type` values:
 - Coupled portfolio+cash: `BUY`, `SELL` (`BuySellEntry`)
 - Portfolio-only: `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` (`PortfolioTransaction`)
 - Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEE_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — `fees`/`taxes` units are allowed on `DIVIDENDS` and `INTEREST` only)
-- Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; does not accept `fees`, `taxes`, or `fxRate`)
+- Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; no `fees`/`taxes`). `amount`/`currency` are in the source account's currency. Between accounts of different currencies `fxRate` is required (target currency per 1 unit of source currency; target amount = `amount × fxRate`).
+- Depot transfer: `SECURITY_TRANSFER` (`PortfolioTransferEntry` with `portfolioUuid` -> `toPortfolioUuid`, `securityUuid`, `shares`, `amount` = value moved)
+
+Optional `time` (`HH:mm`) sets the booking time (default midnight).
 
 **Currency & `fxRate` convention:**
 - If `currency` is omitted, it defaults to the booking account's currency (or `client.baseCurrency` when no account applies).
@@ -1212,7 +1224,8 @@ Response `200`:
 | `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` |
 | `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |
 | `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
-| `transaction.delete` | `uuid` |
+| `transaction.update` | `uuid` (either side of a coupled entry) + any field of a create item; omitted fields keep their value. Re-booked with full validation, gets a **new** uuid (`result.previousUuid`, `result.uuid`) |
+| `transaction.delete` | `uuid` (either side; the coupled entry goes with it) |
 | `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
 | `import.csv` | `file`, `preset`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
 

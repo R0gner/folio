@@ -5,6 +5,7 @@ import static dev.folio.core.CoreStrings.containsIgnoreCase;
 import static dev.folio.core.PpNumberUtil.round2;
 import static dev.folio.core.PpNumberUtil.round4;
 
+import dev.folio.core.ExternalIds;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.TransactionItem;
 import dev.folio.core.model.CoreModels.TransactionsPage;
@@ -12,11 +13,14 @@ import dev.folio.core.report.ReportSupport.TxOwner;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.CrossEntry;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
 
@@ -34,6 +38,13 @@ public final class TransactionReports {
 
         String searchLower = search != null && !search.isBlank() ? search.trim().toLowerCase(Locale.ROOT) : null;
         List<TransactionItem> all = new ArrayList<>();
+
+        // Filtered/converted scope clients copy cross entries; resolve them on the raw model so
+        // counterparty uuids are the real, writable ones.
+        Map<String, Transaction> raw = new HashMap<>();
+        for (TransactionPair<?> pair : rawClient.getAllTransactions()) {
+            raw.put(pair.getTransaction().getUUID(), pair.getTransaction());
+        }
 
         for (TransactionPair<?> pair : scope.client().getAllTransactions()) {
             Transaction tx = pair.getTransaction();
@@ -65,6 +76,10 @@ public final class TransactionReports {
                 if (!matches) continue;
             }
 
+            Transaction rawTx = raw.getOrDefault(tx.getUUID(), tx);
+            CrossEntry cross = rawTx.getCrossEntry();
+            Party counterparty = cross != null ? Party.of(cross.getCrossOwner(rawTx)) : null;
+
             double amount = PpNumberUtil.money(tx.getMonetaryAmount());
             double amountInReporting = PpNumberUtil.money(scope.converter().convert(date, tx.getMonetaryAmount()));
             double shares = PpNumberUtil.shares(tx.getShares());
@@ -90,7 +105,12 @@ public final class TransactionReports {
                 owner.portfolioName(),
                 owner.accountUuid(),
                 owner.accountName(),
-                blankToNull(tx.getNote())
+                blankToNull(tx.getNote()),
+                ExternalIds.split(tx.getNote())[1],
+                tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(u -> u.getExchangeRate().doubleValue()).orElse(null),
+                cross != null ? cross.getCrossTransaction(rawTx).getUUID() : null,
+                counterparty != null ? counterparty.uuid() : null,
+                counterparty != null ? counterparty.name() : null
             ));
         }
 
@@ -132,5 +152,14 @@ public final class TransactionReports {
         return ordered
             .thenComparing(TransactionItem::dateTime, Comparator.reverseOrder())
             .thenComparing(TransactionItem::uuid, Comparator.nullsLast(Comparator.naturalOrder()));
+    }
+
+    /** Owner on the other side of a coupled entry (the cash account of a buy, the target of a transfer). */
+    private record Party(String uuid, String name) {
+        static Party of(Object owner) {
+            if (owner instanceof name.abuchen.portfolio.model.Account a) return new Party(a.getUUID(), a.getName());
+            if (owner instanceof name.abuchen.portfolio.model.Portfolio p) return new Party(p.getUUID(), p.getName());
+            return null;
+        }
     }
 }

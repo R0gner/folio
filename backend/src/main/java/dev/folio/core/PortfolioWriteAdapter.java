@@ -19,8 +19,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckSecurityRelatedValuesAction;
@@ -35,6 +33,7 @@ import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Transaction;
@@ -57,7 +56,6 @@ import org.slf4j.LoggerFactory;
 public class PortfolioWriteAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(PortfolioWriteAdapter.class);
-    private static final Pattern EXTERNAL_REF_PATTERN = Pattern.compile("\\[ref:([^\\]]+)\\]");
 
 
     /**
@@ -81,7 +79,7 @@ public class PortfolioWriteAdapter {
         Map<String, Account> accountsByUuid = new HashMap<>();
         for (Account a : client.getAccounts()) accountsByUuid.put(a.getUUID(), a);
 
-        Set<String> existingExternalIds = extractExistingExternalIds(client);
+        Set<String> existingExternalIds = ExternalIds.existing(client);
         Set<String> batchExternalIds = new HashSet<>();
 
         DetectDuplicatesAction duplicateDetector = new DetectDuplicatesAction(client);
@@ -136,8 +134,8 @@ public class PortfolioWriteAdapter {
                 continue;
             }
 
-            String note = formatNoteWithExternalId(item.note(), extId);
-            LocalDateTime dateTime = item.date().atStartOfDay();
+            String note = ExternalIds.appendToNote(item.note(), extId);
+            LocalDateTime dateTime = item.time() != null ? item.date().atTime(item.time()) : item.date().atStartOfDay();
             // Fix #14: Default currency to the booking account's currency before falling back to client baseCurrency
             String currency = resolveDefaultCurrency(client, typeStr, item, portfoliosByUuid, accountsByUuid);
 
@@ -288,28 +286,88 @@ public class PortfolioWriteAdapter {
             );
         }
 
-        if ("TRANSFER".equals(typeStr)) {
-            if (item.amount() <= 0) throw new CoreValidationException("TRANSFER requires amount > 0");
-            // Fix #12: Reject unsupported fees/taxes/fxRate on TRANSFER instead of silently ignoring
+        if ("SECURITY_TRANSFER".equals(typeStr)) {
+            if (item.shares() == null || item.shares() <= 0) throw new CoreValidationException("SECURITY_TRANSFER requires shares > 0");
             if ((item.fees() != null && item.fees() > 0) || (item.taxes() != null && item.taxes() > 0)
                     || (item.fxRate() != null && item.fxRate() > 0)) {
-                throw new CoreValidationException("TRANSFER does not support fees, taxes, or fxRate");
+                throw new CoreValidationException("SECURITY_TRANSFER does not support fees, taxes, or fxRate");
+            }
+            Security sec = requireEntity(securities, item.securityUuid(), "securityUuid");
+            Portfolio fromP = requireEntity(portfolios, item.portfolioUuid(), "portfolioUuid");
+            Portfolio toP = requireEntity(portfolios, item.toPortfolioUuid(), "toPortfolioUuid");
+            if (fromP == toP) {
+                throw new CoreValidationException("SECURITY_TRANSFER requires distinct portfolioUuid and toPortfolioUuid");
+            }
+            // Value of the moved shares; PP books it on both sides so performance stays continuous.
+            String txCurrency = item.currency() != null && !item.currency().isBlank() ? currency : sec.getCurrencyCode();
+            PortfolioTransferEntry entry = new PortfolioTransferEntry(fromP, toP);
+            entry.setDate(dateTime);
+            entry.setSecurity(sec);
+            entry.setShares(Values.Share.factorize(item.shares()));
+            entry.setCurrencyCode(txCurrency);
+            entry.setAmount(scaledAmount);
+            entry.setNote(note);
+            entry.setSource(source);
+
+            checkStatus(checkDate.process(entry.getSourceTransaction(), fromP));
+            ImportAction.Status dupStatus = dupDetector.process(entry.getSourceTransaction(), fromP);
+            String dupReason = dupStatus.getCode() == ImportAction.Status.Code.WARNING
+                ? "Potential duplicate detected by PP core: " + dupStatus.getMessage()
+                : null;
+            return new PreparedWrite(
+                index, entry.getSourceTransaction().getUUID(), typeStr, item.date(),
+                item.amount(), txCurrency, extId, dupReason, entry::insert
+            );
+        }
+
+        if ("TRANSFER".equals(typeStr)) {
+            if (item.amount() <= 0) throw new CoreValidationException("TRANSFER requires amount > 0");
+            // Fix #12: Reject unsupported fees/taxes on TRANSFER instead of silently ignoring
+            if ((item.fees() != null && item.fees() > 0) || (item.taxes() != null && item.taxes() > 0)) {
+                throw new CoreValidationException("TRANSFER does not support fees or taxes");
             }
             Account fromAcc = requireEntity(accounts, item.fromAccountUuid(), "fromAccountUuid");
             Account toAcc = requireEntity(accounts, item.toAccountUuid(), "toAccountUuid");
             if (fromAcc.getUUID().equals(toAcc.getUUID())) {
                 throw new CoreValidationException("TRANSFER requires distinct fromAccountUuid and toAccountUuid");
             }
+            boolean forex = !fromAcc.getCurrencyCode().equals(toAcc.getCurrencyCode());
+            if (forex && !currency.equals(fromAcc.getCurrencyCode())) {
+                throw new CoreValidationException("TRANSFER 'amount' and 'currency' are in the source account's currency ("
+                    + fromAcc.getCurrencyCode() + ")");
+            }
+            if (forex && (item.fxRate() == null || item.fxRate() <= 0)) {
+                throw new CoreValidationException("TRANSFER between " + fromAcc.getCurrencyCode() + " and "
+                    + toAcc.getCurrencyCode() + " requires fxRate (" + toAcc.getCurrencyCode() + " per "
+                    + fromAcc.getCurrencyCode() + ")");
+            }
+            if (!forex && item.fxRate() != null && item.fxRate() > 0 && item.fxRate() != 1.0) {
+                throw new CoreValidationException("TRANSFER between accounts of the same currency takes no fxRate");
+            }
 
             AccountTransferEntry entry = new AccountTransferEntry(fromAcc, toAcc);
             entry.setDate(dateTime);
-            entry.setCurrencyCode(currency);
-            entry.setAmount(scaledAmount);
             entry.setNote(note);
             entry.setSource(source);
+            if (forex) {
+                // Same shape as PP's transfer dialog: amounts in each account's currency, the forex unit on the
+                // source side with the inverse rate (source per target).
+                BigDecimal rate = BigDecimal.valueOf(item.fxRate());
+                long targetAmount = BigDecimal.valueOf(scaledAmount).multiply(rate)
+                    .setScale(0, RoundingMode.HALF_UP).longValue();
+                Money sourceMoney = Money.of(fromAcc.getCurrencyCode(), scaledAmount);
+                Money targetMoney = Money.of(toAcc.getCurrencyCode(), targetAmount);
+                entry.getSourceTransaction().setMonetaryAmount(sourceMoney);
+                entry.getTargetTransaction().setMonetaryAmount(targetMoney);
+                entry.getSourceTransaction().addUnit(new Transaction.Unit(Transaction.Unit.Type.GROSS_VALUE,
+                    sourceMoney, targetMoney, BigDecimal.ONE.divide(rate, 10, RoundingMode.HALF_UP)));
+            } else {
+                entry.setCurrencyCode(currency);
+                entry.setAmount(scaledAmount);
+                checkStatus(checkCurrencies.process(entry, fromAcc, toAcc));
+            }
 
             checkStatus(checkDate.process(entry, fromAcc, toAcc));
-            checkStatus(checkCurrencies.process(entry, fromAcc, toAcc));
 
             ImportAction.Status dupStatus = dupDetector.process(entry, fromAcc, toAcc);
             String dupReason = dupStatus.getCode() == ImportAction.Status.Code.WARNING
@@ -416,15 +474,93 @@ public class PortfolioWriteAdapter {
         }
     }
 
-    public boolean deleteTransaction(Client client, String uuid) {
-        for (TransactionPair<?> pair : client.getAllTransactions()) {
-            if (uuid.equals(pair.getTransaction().getUUID())) {
-                boolean hadCross = pair.getTransaction().getCrossEntry() != null;
-                pair.deleteTransaction(client);
-                return hadCross;
+    /**
+     * Describes an existing transaction as the create item that would book it again (either side of a
+     * coupled entry resolves to the same item). Inverse of {@link #applyTransactionBatch}.
+     */
+    public CreateTransactionItem describeTransaction(Client client, String uuid) {
+        TransactionPair<?> pair = findPair(client, uuid);
+        Transaction tx = pair.getTransaction();
+        String[] noteAndRef = ExternalIds.split(tx.getNote());
+        LocalDateTime dt = tx.getDateTime();
+        java.time.LocalTime time = dt.toLocalTime().equals(java.time.LocalTime.MIDNIGHT) ? null : dt.toLocalTime();
+        Object cross = tx.getCrossEntry();
+
+        if (cross instanceof BuySellEntry e) {
+            PortfolioTransaction pt = e.getPortfolioTransaction();
+            return item(pt.getType().name(), dt, time, pt, e.getPortfolio().getUUID(), null, e.getAccount().getUUID(),
+                null, null, noteAndRef);
+        }
+        if (cross instanceof PortfolioTransferEntry e) {
+            PortfolioTransaction src = e.getSourceTransaction();
+            return new CreateTransactionItem("SECURITY_TRANSFER", dt.toLocalDate(), time, money(src), src.getCurrencyCode(),
+                shares(src), null, null, null, src.getSecurity().getUUID(), e.getSourcePortfolio().getUUID(),
+                e.getTargetPortfolio().getUUID(), null, null, null, noteAndRef[1], noteAndRef[0]);
+        }
+        if (cross instanceof AccountTransferEntry e) {
+            AccountTransaction src = e.getSourceTransaction();
+            AccountTransaction tgt = e.getTargetTransaction();
+            Double fx = src.getCurrencyCode().equals(tgt.getCurrencyCode()) ? null
+                : BigDecimal.valueOf(tgt.getAmount()).divide(BigDecimal.valueOf(src.getAmount()), 10, RoundingMode.HALF_UP)
+                    .doubleValue();
+            return new CreateTransactionItem("TRANSFER", dt.toLocalDate(), time, money(src), src.getCurrencyCode(),
+                null, null, null, fx, null, null, null, null, e.getSourceAccount().getUUID(),
+                e.getTargetAccount().getUUID(), noteAndRef[1], noteAndRef[0]);
+        }
+        if (tx instanceof PortfolioTransaction pt) {
+            return item(pt.getType().name(), dt, time, pt, pair.getOwner() instanceof Portfolio p ? p.getUUID() : null,
+                null, null, null, null, noteAndRef);
+        }
+        AccountTransaction at = (AccountTransaction) tx;
+        return item(at.getType().name(), dt, time, at, null, null,
+            pair.getOwner() instanceof Account a ? a.getUUID() : null, null, null, noteAndRef);
+    }
+
+    private static CreateTransactionItem item(String type, LocalDateTime dt, java.time.LocalTime time, Transaction tx,
+                                              String portfolioUuid, String toPortfolioUuid, String accountUuid,
+                                              String fromAccountUuid, String toAccountUuid, String[] noteAndRef) {
+        Double fees = tx.getUnitSum(Transaction.Unit.Type.FEE).isZero() ? null
+            : PpNumberUtil.money(tx.getUnitSum(Transaction.Unit.Type.FEE));
+        Double taxes = tx.getUnitSum(Transaction.Unit.Type.TAX).isZero() ? null
+            : PpNumberUtil.money(tx.getUnitSum(Transaction.Unit.Type.TAX));
+        Double fx = tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(u -> u.getExchangeRate().doubleValue()).orElse(null);
+        return new CreateTransactionItem(type, dt.toLocalDate(), time, money(tx), tx.getCurrencyCode(),
+            tx.getShares() != 0 ? shares(tx) : null, fees, taxes, fx,
+            tx.getSecurity() != null ? tx.getSecurity().getUUID() : null, portfolioUuid, toPortfolioUuid, accountUuid,
+            fromAccountUuid, toAccountUuid, noteAndRef[1], noteAndRef[0]);
+    }
+
+    private static double money(Transaction tx) {
+        return PpNumberUtil.money(tx.getMonetaryAmount());
+    }
+
+    private static double shares(Transaction tx) {
+        return PpNumberUtil.shares(tx.getShares());
+    }
+
+    /**
+     * Finds a transaction by uuid on any account or depot. {@code Client#getAllTransactions()} lists
+     * only the depot side of a buy/sell, so the cash side is looked up on the accounts directly.
+     */
+    private static TransactionPair<?> findPair(Client client, String uuid) {
+        for (Portfolio p : client.getPortfolios()) {
+            for (PortfolioTransaction t : p.getTransactions()) {
+                if (uuid.equals(t.getUUID())) return new TransactionPair<>(p, t);
+            }
+        }
+        for (Account a : client.getAccounts()) {
+            for (AccountTransaction t : a.getTransactions()) {
+                if (uuid.equals(t.getUUID())) return new TransactionPair<>(a, t);
             }
         }
         throw new CoreNotFoundException("No transaction with uuid '" + uuid + "' found.");
+    }
+
+    public boolean deleteTransaction(Client client, String uuid) {
+        TransactionPair<?> pair = findPair(client, uuid);
+        boolean hadCross = pair.getTransaction().getCrossEntry() != null;
+        pair.deleteTransaction(client);
+        return hadCross;
     }
 
     public SecuritySearchResponse searchSecurities(String query) {
@@ -766,34 +902,6 @@ public class PortfolioWriteAdapter {
             }
         }
         return client.getBaseCurrency();
-    }
-
-    public static Set<String> extractExistingExternalIds(Client client) {
-        Set<String> ids = new HashSet<>();
-        for (TransactionPair<?> pair : client.getAllTransactions()) {
-            String note = pair.getTransaction().getNote();
-            if (note == null || note.isBlank()) continue;
-            Matcher m = EXTERNAL_REF_PATTERN.matcher(note);
-            while (m.find()) {
-                ids.add(m.group(1));
-            }
-        }
-        return ids;
-    }
-
-    public static String formatNoteWithExternalId(String note, String externalId) {
-        String cleanNote = trimToNull(note);
-        if (externalId == null || externalId.isBlank()) {
-            return cleanNote;
-        }
-        String tag = "[ref:" + externalId.trim() + "]";
-        if (cleanNote == null) {
-            return tag;
-        }
-        if (cleanNote.contains(tag)) {
-            return cleanNote;
-        }
-        return cleanNote + " " + tag;
     }
 
     private static <T> T requireEntity(Map<String, T> map, String uuid, String field) {

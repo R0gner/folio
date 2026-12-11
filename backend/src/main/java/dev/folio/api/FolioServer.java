@@ -174,7 +174,8 @@ public class FolioServer implements AutoCloseable {
         });
 
         app.error(404, ctx -> {
-            if (ctx.path().startsWith("/api/")) {
+            // Keep problem bodies already written by exception handlers (e.g. unknown uuid).
+            if (ctx.path().startsWith("/api/") && !String.valueOf(ctx.res().getContentType()).startsWith(ProblemDetail.CONTENT_TYPE)) {
                 ProblemDetail.write(ctx, 404, "not-found", "Endpoint not found",
                     "No API route matches " + ctx.path());
             }
