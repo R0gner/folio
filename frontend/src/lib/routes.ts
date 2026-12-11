@@ -30,12 +30,12 @@ export interface NavRoute {
 export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
   { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
+  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
   { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark },
   { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
-  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
   { to: '/activity', labelKey: 'nav.activity', icon: History },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, group: 'system' },
   { to: '/quote-sources', labelKey: 'nav.quoteSources', icon: KeyRound, group: 'system' },
