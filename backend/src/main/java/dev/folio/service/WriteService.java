@@ -6,7 +6,6 @@ import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
-import dev.folio.core.PortfolioWriteAdapter.InstrumentCoreMutation;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.model.WriteModels.*;
 import dev.folio.core.ops.AccountOps;
@@ -20,6 +19,7 @@ import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Resource-style write endpoints (v0.2.0 contract) plus search, reconciliation, backups, audit and
@@ -90,26 +90,20 @@ public class WriteService {
         return runCore(() -> writeAdapter.searchSecurities(query));
     }
 
-    public InstrumentMutationResponse createInstrument(String fileId, CreateInstrumentRequest req) throws IOException {
-        if (req == null) {
-            throw new ValidationException("Instrument 'name' is required.");
-        }
-        ChangesetResponse res = executor.executeOne(fileId, catalog.get("instrument.create"),
-            new InstrumentOps.CreateInput(req.name(), req.isin(), req.wkn(), req.ticker(), req.currency(),
-                req.feed(), req.feedUrl(), req.note(), req.fetchQuotes()), false, req.source());
-        InstrumentCoreMutation r = firstResult(res);
-        return new InstrumentMutationResponse(fileId, res.revision(), res.backupId(), r.quotesFetched(), r.security());
+    public InstrumentMutationResponse createInstrument(String fileId, InstrumentOps.CreateInput input,
+                                                       String source) throws IOException {
+        return instrumentResponse(fileId, executor.executeOne(fileId, catalog.get("instrument.create"),
+            Objects.requireNonNull(input), false, source));
     }
 
-    public InstrumentMutationResponse patchInstrument(String fileId, String uuid,
-                                                      PatchInstrumentRequest req) throws IOException {
-        if (req == null) {
-            throw new ValidationException("Patch payload must not be null.");
-        }
-        ChangesetResponse res = executor.executeOne(fileId, catalog.get("instrument.update"),
-            new InstrumentOps.UpdateInput(uuid, req.name(), req.isin(), req.wkn(), req.ticker(), req.currency(),
-                req.feed(), req.feedUrl(), req.note(), req.retired(), req.fetchQuotes()), false, req.source());
-        InstrumentCoreMutation r = firstResult(res);
+    public InstrumentMutationResponse patchInstrument(String fileId, InstrumentOps.UpdateInput input,
+                                                      String source) throws IOException {
+        return instrumentResponse(fileId, executor.executeOne(fileId, catalog.get("instrument.update"),
+            Objects.requireNonNull(input), false, source));
+    }
+
+    private static InstrumentMutationResponse instrumentResponse(String fileId, ChangesetResponse res) {
+        InstrumentOps.InstrumentResult r = firstResult(res);
         return new InstrumentMutationResponse(fileId, res.revision(), res.backupId(), r.quotesFetched(), r.security());
     }
 
@@ -151,6 +145,17 @@ public class WriteService {
         InstrumentOps.Classified r = firstResult(res);
         return new AssignTaxonomiesResponse(fileId, securityUuid, res.dryRun(), res.revision(), res.backupId(),
             r.assigned());
+    }
+
+    /** Tries a quote feed configuration on a copy of a security; never writes. */
+    public InstrumentOps.FeedTestResult testQuoteFeed(String fileId, InstrumentOps.FeedTestInput input) {
+        if (input == null) throw new ValidationException("Request body is required.");
+        record Base(name.abuchen.portfolio.model.Security security, String baseCurrency) {}
+        Base base = registry.readLocked(fileId, managed -> runCore(() -> new Base(
+            input.uuid() != null ? InstrumentOps.require(managed.client(), input.uuid()).deepCopy() : null,
+            managed.client().getBaseCurrency())));
+        // The download runs outside the lock on a detached copy.
+        return runCore(() -> InstrumentOps.testFeed(base.security(), base.baseCurrency(), input));
     }
 
     public ReconcileResponse reconcile(String fileId, ReconcileRequest req) {

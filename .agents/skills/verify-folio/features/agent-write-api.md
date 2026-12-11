@@ -10,6 +10,7 @@ Agents and scripts change the Portfolio Performance model through one catalog of
 - `changeset-dry-run` validates and previews on a copy (`dryRun=true`), with no snapshot, save or audit entry.
 - `changeset-noop` skips snapshot, save and audit when nothing would change (e.g. all transactions are duplicates).
 - `accounts-and-depots-write` creates, renames, retires and deletes cash accounts (`account.*`) and depots (`depot.*`); names are unique per kind, deletes only succeed without transactions.
+- `instruments-write` covers securities completely: master data incl. target currency, calendar and latest-quote feed, delete when unused, manual prices (set/delete range), single-security quote refresh, split/note events, and a feed test that never writes (`POST /instruments/test-feed`, MCP `folio_test_quote_feed`).
 - `changeset-strict-input` rejects unknown input fields and unknown operations with `422`.
 
 ## How to get to it (user POV)
@@ -29,6 +30,7 @@ Preconditions:
 - **Rollback on failure.** Repeat with `portfolioUuid: "nope"` and a new ISIN: expect `422` with `detail` starting `changes[1] (transactions.create):`, unchanged instrument count and backup count.
 - **No-op commit.** Send a `DEPOSIT` with a fixed `externalId` twice: the second response has `changed: false` and `backupId: null`.
 - **Accounts and depots.** `{"changes":[{"op":"account.create","ref":"$cash","input":{"name":"Verify Cash"}},{"op":"depot.create","input":{"name":"Verify Depot","referenceAccountUuid":"$cash"}}]}` returns `200`; `GET /accounts` lists both with the depot's `referenceAccountUuid` equal to the new account. Repeating it returns `409`.
+- **Securities.** One changeset with `instrument.create` (`ref: "$s"`), `instrument.setPrices` and `instrument.addEvent` (`STOCK_SPLIT`) returns `200`; `GET /instruments/<uuid>` shows the prices and `events`. `instrument.delete` on a held security returns `422`.
 - **MCP.** `tools/call` `folio_apply_changes` with `{"fileId":"sample","changes":[...]}` returns the same response shape; the audit entry has `source: "mcp"`.
 
 ## Gotchas

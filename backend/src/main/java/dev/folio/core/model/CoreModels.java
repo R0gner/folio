@@ -239,7 +239,14 @@ public final class CoreModels {
         SecurityInfo security,
         InstrumentPosition position,
         List<PricePoint> prices,
-        List<InstrumentTransaction> transactions
+        List<InstrumentTransaction> transactions,
+        List<SecurityEventInfo> events
+    ) {}
+
+    public record SecurityEventInfo(
+        LocalDate date,
+        String type,
+        String details
     ) {}
 
     public record SecurityInfo(
@@ -276,7 +283,9 @@ public final class CoreModels {
         String note,
         int priceCount,
         LocalDate latestPriceDate,
-        List<InstrumentTaxonomyRef> taxonomies
+        List<InstrumentTaxonomyRef> taxonomies,
+        String targetCurrency,
+        String calendar
     ) {}
 
     public record InstrumentTaxonomyRef(

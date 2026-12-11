@@ -12,6 +12,7 @@ import dev.folio.core.model.CoreModels.InstrumentTaxonomyRef;
 import dev.folio.core.model.CoreModels.InstrumentTransaction;
 import dev.folio.core.model.CoreModels.InstrumentsListReport;
 import dev.folio.core.model.CoreModels.PricePoint;
+import dev.folio.core.model.CoreModels.SecurityEventInfo;
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.report.ReportSupport.TxOwner;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityEvent;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.TaxesAndFees;
 import name.abuchen.portfolio.model.Taxonomy;
@@ -139,7 +141,11 @@ public final class InstrumentReports {
         }
         txs.sort(Comparator.comparing(InstrumentTransaction::dateTime).reversed());
 
-        return Optional.of(new InstrumentDetail(fileId, scope.currency(), secInfo, position, prices, txs));
+        List<SecurityEventInfo> events = security.getEvents().stream()
+            .sorted(Comparator.comparing(SecurityEvent::getDate).reversed())
+            .map(e -> new SecurityEventInfo(e.getDate(), e.getType().name(), blankToNull(e.getDetails())))
+            .toList();
+        return Optional.of(new InstrumentDetail(fileId, scope.currency(), secInfo, position, prices, txs, events));
     }
 
     public static InstrumentsListReport list(String fileId, Client client, boolean includeRetired) {
@@ -178,7 +184,9 @@ public final class InstrumentReports {
                 blankToNull(s.getNote()),
                 priceCount,
                 latestDate,
-                List.copyOf(taxBySecUuid.getOrDefault(s.getUUID(), List.of()))
+                List.copyOf(taxBySecUuid.getOrDefault(s.getUUID(), List.of())),
+                blankToNull(s.getTargetCurrencyCode()),
+                blankToNull(s.getCalendar())
             ));
         }
         list.sort(Comparator.comparing(InstrumentMetadata::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));

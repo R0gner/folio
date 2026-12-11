@@ -1,16 +1,36 @@
 package dev.folio.core.ops;
 
+import static dev.folio.core.CoreStrings.trimToNull;
+
+import dev.folio.core.CoreErrors.CoreDuplicateException;
+import dev.folio.core.CoreErrors.CoreNotFoundException;
+import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioWriteAdapter;
-import dev.folio.core.PortfolioWriteAdapter.InstrumentCoreMutation;
+import dev.folio.core.PpNumberUtil;
+import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.model.WriteModels.AssignTaxonomiesRequest;
 import dev.folio.core.model.WriteModels.AssignedTaxonomyResult;
-import dev.folio.core.model.WriteModels.CreateInstrumentRequest;
-import dev.folio.core.model.WriteModels.PatchInstrumentRequest;
 import dev.folio.core.model.WriteModels.TaxonomyAssignmentInput;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.InvestmentPlan;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityEvent;
+import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.online.Factory;
+import name.abuchen.portfolio.online.QuoteFeed;
+import name.abuchen.portfolio.online.QuoteFeedData;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-/** Security (instrument) operations. */
+/** Security (instrument) operations: master data, quotes, events, taxonomy assignment. */
 public final class InstrumentOps {
+
+    private static final Logger log = LoggerFactory.getLogger(InstrumentOps.class);
 
     private InstrumentOps() {}
 
@@ -20,8 +40,12 @@ public final class InstrumentOps {
         @Doc("WKN.") String wkn,
         @Doc("Ticker symbol, e.g. 'SAP.DE' for Yahoo.") String ticker,
         @Doc("ISO 4217 currency of the quotes. Defaults to the file's base currency.") String currency,
+        @Doc("ISO 4217 target currency for exchange-rate securities (PP 'Zielwährung').") String targetCurrency,
+        @Doc("Trading calendar id, e.g. 'de', 'nyse'. Empty = PP default.") String calendar,
         @Doc("PP quote feed id for historical quotes, e.g. YAHOO, GENERIC_HTML_TABLE, MANUAL (default).") String feed,
-        @Doc("Feed URL for URL-based feeds.") String feedUrl,
+        @Doc("URL for URL-based historical feeds.") String feedUrl,
+        @Doc("PP quote feed id for the latest (intraday) quote. Empty = same as 'feed'.") String latestFeed,
+        @Doc("URL for a URL-based latest-quote feed.") String latestFeedUrl,
         @Doc("Free-text note.") String note,
         @Doc("Download historical quotes right after creating it.") Boolean fetchQuotes
     ) {}
@@ -29,15 +53,55 @@ public final class InstrumentOps {
     public record UpdateInput(
         @Doc(value = "Security UUID.", required = true) String uuid,
         @Doc("New display name.") String name,
-        @Doc("ISIN; must stay unique in the file.") String isin,
+        @Doc("ISIN; must stay unique in the file. Empty string clears it.") String isin,
         @Doc("WKN; empty string clears it.") String wkn,
         @Doc("Ticker symbol; empty string clears it.") String ticker,
         @Doc("ISO 4217 currency. Only allowed while the security has no transactions.") String currency,
+        @Doc("ISO 4217 target currency (exchange-rate securities); empty string clears it.") String targetCurrency,
+        @Doc("Trading calendar id; empty string resets to the PP default.") String calendar,
         @Doc("PP quote feed id for historical quotes.") String feed,
-        @Doc("Feed URL; empty string clears it.") String feedUrl,
+        @Doc("Historical feed URL; empty string clears it.") String feedUrl,
+        @Doc("Latest-quote feed id; empty string = same as 'feed'.") String latestFeed,
+        @Doc("Latest-quote feed URL; empty string clears it.") String latestFeedUrl,
         @Doc("Note; empty string clears it.") String note,
         @Doc("Retired (inactive) flag.") Boolean retired,
         @Doc("Download historical quotes after the update.") Boolean fetchQuotes
+    ) {}
+
+    public record UuidInput(
+        @Doc(value = "Security UUID.", required = true) String uuid
+    ) {}
+
+    public record PriceInput(
+        @Doc(value = "Quote date (YYYY-MM-DD).", required = true) LocalDate date,
+        @Doc(value = "Closing price in the security's currency.", required = true) Double close
+    ) {}
+
+    public record SetPricesInput(
+        @Doc(value = "Security UUID.", required = true) String uuid,
+        @Doc(value = "Prices to insert or overwrite (one per date).", required = true) List<PriceInput> prices
+    ) {}
+
+    public record DeletePricesInput(
+        @Doc(value = "Security UUID.", required = true) String uuid,
+        @Doc("First date to delete (inclusive). Omit both dates to delete all prices.") LocalDate from,
+        @Doc("Last date to delete (inclusive).") LocalDate to
+    ) {}
+
+    public record EventInput(
+        @Doc(value = "Security UUID.", required = true) String uuid,
+        @Doc(value = "Event date (YYYY-MM-DD).", required = true) LocalDate date,
+        @Doc(value = "Event type. STOCK_SPLIT only records the split; it does not adjust shares or prices.",
+            required = true, allowed = {"STOCK_SPLIT", "NOTE"})
+        String type,
+        @Doc("Details, e.g. '2:1' for a split or the note text.") String details
+    ) {}
+
+    public record DeleteEventInput(
+        @Doc(value = "Security UUID.", required = true) String uuid,
+        @Doc(value = "Event date.", required = true) LocalDate date,
+        @Doc(value = "Event type.", required = true, allowed = {"STOCK_SPLIT", "NOTE", "DIVIDEND_PAYMENT"}) String type,
+        @Doc("Details; required when several events share date and type.") String details
     ) {}
 
     public record ClassifyInput(
@@ -47,29 +111,177 @@ public final class InstrumentOps {
         List<TaxonomyAssignmentInput> assignments
     ) {}
 
+    public record InstrumentResult(SecurityInfo security, boolean quotesFetched) {}
+
     public record Classified(String uuid, List<AssignedTaxonomyResult> assigned) {}
+
+    public record PricesChanged(String uuid, int changed, int priceCount) {}
+
+    public record EventState(String uuid, LocalDate date, String type, String details) {}
+
+    public record Deleted(String uuid, String name) {}
 
     static List<Operation<?>> all(PortfolioWriteAdapter adapter) {
         return List.of(
             Operation.of("instrument.create", "Create a security (ISIN duplicate check, optional quote download).",
                 CreateInput.class, "INSTRUMENT_CREATED",
                 (client, in, ctx) -> {
-                    InstrumentCoreMutation res = adapter.createInstrument(client, new CreateInstrumentRequest(
-                        in.name(), in.isin(), in.wkn(), in.ticker(), in.currency(), in.feed(), in.feedUrl(),
-                        in.note(), Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview(), null));
-                    return OpOutcome.changed(res.security().uuid(), res,
-                        "Created instrument '" + res.security().name() + "' (" + res.security().uuid() + ")");
+                    String name = Inputs.required(in.name(), "name");
+                    String isin = trimToNull(in.isin());
+                    if (isin != null) requireUniqueIsin(client, isin, null);
+                    Security sec = new Security(name, AccountOps.currency(client, in.currency()));
+                    sec.setIsin(isin);
+                    sec.setWkn(trimToNull(in.wkn()));
+                    sec.setTickerSymbol(trimToNull(in.ticker()));
+                    sec.setTargetCurrencyCode(optionalCurrency(in.targetCurrency()));
+                    sec.setCalendar(trimToNull(in.calendar()));
+                    sec.setFeed(trimToNull(in.feed()) != null ? requireFeed(in.feed()) : QuoteFeed.MANUAL);
+                    sec.setFeedURL(trimToNull(in.feedUrl()));
+                    sec.setLatestFeed(trimToNull(in.latestFeed()) != null ? requireFeed(in.latestFeed()) : null);
+                    sec.setLatestFeedURL(trimToNull(in.latestFeedUrl()));
+                    sec.setNote(trimToNull(in.note()));
+                    client.addSecurity(sec);
+                    boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview() && fetchHistorical(sec);
+                    return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched),
+                        "Created instrument '" + name + "' (" + sec.getUUID() + ")");
                 }),
-            Operation.of("instrument.update", "Change master data, quote feed or retired flag of a security. "
+            Operation.of("instrument.update", "Change master data, quote feeds or retired flag of a security. "
                     + "Omitted fields stay unchanged.",
                 UpdateInput.class, "INSTRUMENT_UPDATED",
                 (client, in, ctx) -> {
-                    String uuid = Inputs.required(in.uuid(), "uuid");
-                    InstrumentCoreMutation res = adapter.patchInstrument(client, uuid, new PatchInstrumentRequest(
-                        in.name(), in.isin(), in.wkn(), in.ticker(), in.currency(), in.feed(), in.feedUrl(),
-                        in.note(), in.retired(), Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview(), null));
-                    return OpOutcome.changed(uuid, res,
-                        "Updated instrument '" + res.security().name() + "' (" + uuid + ")");
+                    Security sec = require(client, in.uuid());
+                    if (in.name() != null) sec.setName(Inputs.required(in.name(), "name"));
+                    if (in.isin() != null) {
+                        String isin = trimToNull(in.isin());
+                        if (isin != null) requireUniqueIsin(client, isin, sec);
+                        sec.setIsin(isin);
+                    }
+                    if (in.wkn() != null) sec.setWkn(trimToNull(in.wkn()));
+                    if (in.ticker() != null) sec.setTickerSymbol(trimToNull(in.ticker()));
+                    if (in.currency() != null) {
+                        String currency = AccountOps.currency(client, in.currency());
+                        // Changing the currency of a security with bookings breaks PP's GROSS_VALUE/forex units
+                        if (!currency.equals(sec.getCurrencyCode()) && sec.hasTransactions(client)) {
+                            throw new CoreValidationException("Cannot change currency of instrument '" + sec.getName()
+                                + "' because it already has recorded transactions.");
+                        }
+                        sec.setCurrencyCode(currency);
+                    }
+                    if (in.targetCurrency() != null) sec.setTargetCurrencyCode(optionalCurrency(in.targetCurrency()));
+                    if (in.calendar() != null) sec.setCalendar(trimToNull(in.calendar()));
+                    if (in.feed() != null) {
+                        sec.setFeed(trimToNull(in.feed()) != null ? requireFeed(in.feed()) : QuoteFeed.MANUAL);
+                    }
+                    if (in.feedUrl() != null) sec.setFeedURL(trimToNull(in.feedUrl()));
+                    if (in.latestFeed() != null) {
+                        sec.setLatestFeed(trimToNull(in.latestFeed()) != null ? requireFeed(in.latestFeed()) : null);
+                    }
+                    if (in.latestFeedUrl() != null) sec.setLatestFeedURL(trimToNull(in.latestFeedUrl()));
+                    if (in.note() != null) sec.setNote(trimToNull(in.note()));
+                    if (in.retired() != null) sec.setRetired(in.retired());
+                    boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview() && fetchHistorical(sec);
+                    return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched),
+                        "Updated instrument '" + sec.getName() + "' (" + sec.getUUID() + ")");
+                }),
+            Operation.of("instrument.delete", "Delete a security that has no transactions and no savings plan. "
+                    + "Its prices, events, watchlist entries and taxonomy assignments go with it.",
+                UuidInput.class, "INSTRUMENT_DELETED",
+                (client, in, ctx) -> {
+                    Security sec = require(client, in.uuid());
+                    if (sec.hasTransactions(client)) {
+                        throw new CoreValidationException("Instrument '" + sec.getName()
+                            + "' has transactions; retire it instead.");
+                    }
+                    for (InvestmentPlan plan : client.getPlans()) {
+                        if (plan.getSecurity() == sec) {
+                            throw new CoreValidationException("Instrument '" + sec.getName()
+                                + "' is used by savings plan '" + plan.getName() + "'.");
+                        }
+                    }
+                    client.removeSecurity(sec);
+                    return OpOutcome.changed(sec.getUUID(), new Deleted(sec.getUUID(), sec.getName()),
+                        "Deleted instrument '" + sec.getName() + "' (" + sec.getUUID() + ")");
+                }),
+            Operation.of("instrument.setPrices", "Insert or overwrite historical closing prices (manual quotes).",
+                SetPricesInput.class, "PRICES_UPDATED",
+                (client, in, ctx) -> {
+                    Security sec = require(client, in.uuid());
+                    List<PriceInput> prices = Inputs.required(in.prices(), "prices");
+                    if (prices.isEmpty()) throw new CoreValidationException("'prices' must not be empty.");
+                    List<SecurityPrice> parsed = new ArrayList<>(prices.size());
+                    for (int i = 0; i < prices.size(); i++) {
+                        PriceInput p = prices.get(i);
+                        if (p == null || p.date() == null || p.close() == null || p.close() <= 0) {
+                            throw new CoreValidationException("prices[" + i + "]: 'date' and 'close' > 0 are required.");
+                        }
+                        parsed.add(new SecurityPrice(p.date(), Values.Quote.factorize(p.close())));
+                    }
+                    for (SecurityPrice p : parsed) sec.addPrice(p, true);
+                    return OpOutcome.changed(sec.getUUID(), new PricesChanged(sec.getUUID(), parsed.size(), sec.getPrices().size()),
+                        "Set " + parsed.size() + " price(s) of '" + sec.getName() + "'");
+                }),
+            Operation.of("instrument.deletePrices", "Delete historical prices in a date range, or all of them.",
+                DeletePricesInput.class, "PRICES_DELETED",
+                (client, in, ctx) -> {
+                    Security sec = require(client, in.uuid());
+                    List<SecurityPrice> doomed = sec.getPrices().stream()
+                        .filter(p -> (in.from() == null || !p.getDate().isBefore(in.from()))
+                            && (in.to() == null || !p.getDate().isAfter(in.to())))
+                        .toList();
+                    doomed.forEach(sec::removePrice);
+                    PricesChanged res = new PricesChanged(sec.getUUID(), doomed.size(), sec.getPrices().size());
+                    String summary = "Deleted " + doomed.size() + " price(s) of '" + sec.getName() + "'";
+                    return doomed.isEmpty() ? OpOutcome.unchanged(sec.getUUID(), res, summary)
+                        : OpOutcome.changed(sec.getUUID(), res, summary);
+                }),
+            Operation.of("instrument.refreshQuotes", "Download historical quotes of one security from its feed now.",
+                UuidInput.class, "QUOTES_REFRESHED",
+                (client, in, ctx) -> {
+                    Security sec = require(client, in.uuid());
+                    if (QuoteFeed.MANUAL.equals(sec.getFeed()) || trimToNull(sec.getFeed()) == null) {
+                        throw new CoreValidationException("Instrument '" + sec.getName() + "' uses manual quotes.");
+                    }
+                    int before = sec.getPrices().size();
+                    // The preview cannot know what the feed returns; it reports a change so the commit runs.
+                    boolean fetched = !ctx.preview() && fetchHistorical(sec);
+                    if (!ctx.preview() && !fetched) ctx.warn("No new quotes for '" + sec.getName() + "'.");
+                    return OpOutcome.changed(sec.getUUID(),
+                        new PricesChanged(sec.getUUID(), sec.getPrices().size() - before, sec.getPrices().size()),
+                        "Refreshed quotes of '" + sec.getName() + "'");
+                }),
+            Operation.of("instrument.addEvent", "Record a stock split or a note on a security's chart.",
+                EventInput.class, "EVENT_ADDED",
+                (client, in, ctx) -> {
+                    Security sec = require(client, in.uuid());
+                    SecurityEvent.Type type = eventType(in.type());
+                    if (type == SecurityEvent.Type.DIVIDEND_PAYMENT) {
+                        throw new CoreValidationException("Events of type " + type.name() + " come from quote feeds.");
+                    }
+                    SecurityEvent event = new SecurityEvent(Inputs.required(in.date(), "date"), type, trimToNull(in.details()));
+                    sec.addEvent(event);
+                    return OpOutcome.changed(sec.getUUID(), eventState(sec, event),
+                        "Added " + type.name() + " event on " + in.date() + " to '" + sec.getName() + "'");
+                }),
+            Operation.of("instrument.deleteEvent", "Delete a security event, identified by date, type and details.",
+                DeleteEventInput.class, "EVENT_DELETED",
+                (client, in, ctx) -> {
+                    Security sec = require(client, in.uuid());
+                    SecurityEvent.Type type = eventType(in.type());
+                    String details = trimToNull(in.details());
+                    List<SecurityEvent> matches = sec.getEvents().stream()
+                        .filter(e -> e.getType() == type && e.getDate().equals(in.date()))
+                        .filter(e -> details == null || details.equals(e.getDetails()))
+                        .toList();
+                    if (matches.isEmpty()) {
+                        throw new CoreNotFoundException("No " + type.name() + " event on " + in.date()
+                            + " for '" + sec.getName() + "'.");
+                    }
+                    if (matches.size() > 1) {
+                        throw new CoreValidationException(matches.size() + " events match; pass 'details' to pick one.");
+                    }
+                    sec.removeEvent(matches.get(0));
+                    return OpOutcome.changed(sec.getUUID(), eventState(sec, matches.get(0)),
+                        "Deleted " + type.name() + " event on " + in.date() + " of '" + sec.getName() + "'");
                 }),
             Operation.of("instrument.classify", "Assign a security to taxonomy categories (weight 10000 = 100%).",
                 ClassifyInput.class, "TAXONOMY_ASSIGNED",
@@ -81,5 +293,128 @@ public final class InstrumentOps {
                         "Assigned " + assigned.size() + " taxonomy classification(s) for instrument " + uuid);
                 })
         );
+    }
+
+    public record FeedTestInput(
+        @Doc("Existing security UUID to start from; the other fields override its settings for this test only.")
+        String uuid,
+        @Doc("PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC_JSON, PORTFOLIO_REPORT.") String feed,
+        @Doc("Feed URL for URL-based feeds.") String feedUrl,
+        @Doc("Ticker symbol.") String ticker,
+        @Doc("ISIN.") String isin,
+        @Doc("WKN.") String wkn,
+        @Doc("ISO 4217 currency of the quotes.") String currency
+    ) {}
+
+    public record FeedTestResult(String feed, int priceCount, LocalDate firstDate, LocalDate lastDate,
+                                 List<PriceInput> lastPrices, List<String> errors) {}
+
+    /**
+     * Downloads quotes for a throwaway copy of a security, so an agent can try a feed configuration
+     * before saving it. {@code base} may be null for a brand-new security. Never touches the file.
+     */
+    public static FeedTestResult testFeed(Security base, String baseCurrency, FeedTestInput in) {
+        Security sec = base != null ? base.deepCopy() : new Security("Feed test", baseCurrency);
+        if (trimToNull(in.currency()) != null) sec.setCurrencyCode(optionalCurrency(in.currency()));
+        if (in.feed() != null) sec.setFeed(requireFeed(in.feed()));
+        if (in.feedUrl() != null) sec.setFeedURL(trimToNull(in.feedUrl()));
+        if (in.ticker() != null) sec.setTickerSymbol(trimToNull(in.ticker()));
+        if (in.isin() != null) sec.setIsin(trimToNull(in.isin()));
+        if (in.wkn() != null) sec.setWkn(trimToNull(in.wkn()));
+        String feedId = sec.getFeed();
+        if (trimToNull(feedId) == null || QuoteFeed.MANUAL.equals(feedId)) {
+            throw new CoreValidationException("Set a quote feed other than MANUAL to test.");
+        }
+        QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
+        List<String> errors = new ArrayList<>();
+        List<SecurityPrice> prices = new ArrayList<>();
+        try {
+            QuoteFeedData data = feed.previewHistoricalQuotes(sec);
+            data.getErrors().forEach(e -> errors.add(String.valueOf(e.getMessage())));
+            data.getLatestPrices().forEach(p -> prices.add(new SecurityPrice(p.getDate(), p.getValue())));
+            prices.addAll(data.getPrices());
+        } catch (Exception e) {
+            errors.add(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+        }
+        prices.sort(java.util.Comparator.comparing(SecurityPrice::getDate));
+        List<PriceInput> last = prices.subList(Math.max(0, prices.size() - 5), prices.size()).stream()
+            .map(p -> new PriceInput(p.getDate(), PpNumberUtil.quoteValue(p.getValue()))).toList();
+        return new FeedTestResult(feedId, prices.size(),
+            prices.isEmpty() ? null : prices.get(0).getDate(),
+            prices.isEmpty() ? null : prices.get(prices.size() - 1).getDate(), last, errors);
+    }
+
+    public static Security require(Client client, String uuid) {
+        String id = Inputs.required(uuid, "uuid");
+        return client.getSecurities().stream().filter(s -> id.equals(s.getUUID())).findFirst()
+            .orElseThrow(() -> new CoreNotFoundException("No instrument with uuid '" + id + "' found."));
+    }
+
+    private static void requireUniqueIsin(Client client, String isin, Security self) {
+        for (Security other : client.getSecurities()) {
+            if (other != self && isin.equalsIgnoreCase(other.getIsin())) {
+                throw new CoreDuplicateException(self == null
+                    ? "An instrument with ISIN '" + isin + "' already exists (uuid=" + other.getUUID() + ")."
+                    : "Another instrument already uses ISIN '" + isin + "' (uuid=" + other.getUUID() + ").");
+            }
+        }
+    }
+
+    private static String requireFeed(String raw) {
+        String id = raw.trim();
+        if (!QuoteFeed.MANUAL.equals(id) && Factory.getQuoteFeedProvider(id) == null) {
+            throw new CoreValidationException("Unknown quote feed '" + id + "'.");
+        }
+        return id;
+    }
+
+    private static String optionalCurrency(String raw) {
+        if (trimToNull(raw) == null) return null;
+        String code = raw.trim().toUpperCase(Locale.ROOT);
+        if (name.abuchen.portfolio.money.CurrencyUnit.getInstance(code) == null) {
+            throw new CoreValidationException("Unknown currency '" + raw + "'.");
+        }
+        return code;
+    }
+
+    private static SecurityEvent.Type eventType(String raw) {
+        try {
+            return SecurityEvent.Type.valueOf(Inputs.required(raw, "type").toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new CoreValidationException("Unknown event type '" + raw + "'.");
+        }
+    }
+
+    private static EventState eventState(Security sec, SecurityEvent e) {
+        return new EventState(sec.getUUID(), e.getDate(), e.getType().name(), e.getDetails());
+    }
+
+    /** Downloads historical quotes from the security's feed; false when the feed returned nothing new. */
+    static boolean fetchHistorical(Security sec) {
+        String feedId = sec.getFeed();
+        if (feedId == null || feedId.isBlank() || QuoteFeed.MANUAL.equals(feedId)) return false;
+        QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
+        if (feed == null) return false;
+        try {
+            QuoteFeedData data = feed.getHistoricalQuotes(sec, true);
+            if (!data.getLatestPrices().isEmpty()) {
+                return sec.addAllPrices(data.getLatestPrices().stream()
+                    .map(p -> new SecurityPrice(p.getDate(), p.getValue())).toList());
+            }
+            if (!data.getPrices().isEmpty()) {
+                return sec.addAllPrices(data.getPrices());
+            }
+        } catch (Exception e) {
+            log.warn("Quote fetch failed for '{}': {}", sec.getName(), e.getMessage());
+        }
+        return false;
+    }
+
+    public static SecurityInfo info(Security sec) {
+        SecurityPrice latest = sec.getSecurityPrice(LocalDate.now());
+        return new SecurityInfo(sec.getUUID(), sec.getName(), trimToNull(sec.getIsin()), trimToNull(sec.getWkn()),
+            trimToNull(sec.getTickerSymbol()), sec.getCurrencyCode(), sec.getFeed(), trimToNull(sec.getNote()),
+            sec.isRetired(), latest != null ? PpNumberUtil.quoteValue(latest.getValue()) : null,
+            latest != null ? latest.getDate() : null);
     }
 }

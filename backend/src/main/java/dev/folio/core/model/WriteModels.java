@@ -103,33 +103,6 @@ public final class WriteModels {
         List<SecuritySearchCandidate> results
     ) {}
 
-    public record CreateInstrumentRequest(
-        String name,
-        String isin,
-        String wkn,
-        String ticker,
-        String currency,
-        String feed,
-        String feedUrl,
-        String note,
-        Boolean fetchQuotes,
-        String source
-    ) {}
-
-    public record PatchInstrumentRequest(
-        String name,
-        String isin,
-        String wkn,
-        String ticker,
-        String currency,
-        String feed,
-        String feedUrl,
-        String note,
-        Boolean retired,
-        Boolean fetchQuotes,
-        String source
-    ) {}
-
     /** Partial update of a cash account or depot. Only the PP "retired" (inactive) flag for now. */
     public record PatchAccountRequest(
         Boolean retired,

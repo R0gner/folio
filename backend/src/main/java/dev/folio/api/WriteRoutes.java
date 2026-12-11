@@ -8,6 +8,11 @@ import dev.folio.service.ImportService;
 import dev.folio.service.PersistenceService.BackupInfo;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.WriteService;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.folio.core.ops.InstrumentOps;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import java.util.ArrayList;
@@ -65,15 +70,17 @@ public class WriteRoutes {
 
         app.post("/api/v1/files/{id}/instruments", ctx -> {
             String id = ctx.pathParam("id");
-            CreateInstrumentRequest req = parseBody(ctx, CreateInstrumentRequest.class);
-            ctx.status(201).json(writeService.createInstrument(id, req));
+            JsonNode body = parseBody(ctx, JsonNode.class);
+            ctx.status(201).json(writeService.createInstrument(id,
+                bodyAs(body, InstrumentOps.CreateInput.class), sourceOf(body)));
         });
 
         app.patch("/api/v1/files/{id}/instruments/{uuid}", ctx -> {
             String id = ctx.pathParam("id");
             String uuid = ctx.pathParam("uuid");
-            PatchInstrumentRequest req = parseBody(ctx, PatchInstrumentRequest.class);
-            ctx.json(writeService.patchInstrument(id, uuid, req));
+            ObjectNode body = parseBody(ctx, ObjectNode.class);
+            body.put("uuid", uuid);
+            ctx.json(writeService.patchInstrument(id, bodyAs(body, InstrumentOps.UpdateInput.class), sourceOf(body)));
         });
 
         app.patch("/api/v1/files/{id}/accounts/{uuid}", ctx -> {
@@ -81,6 +88,11 @@ public class WriteRoutes {
             String uuid = ctx.pathParam("uuid");
             PatchAccountRequest req = parseBody(ctx, PatchAccountRequest.class);
             ctx.json(writeService.patchAccount(id, uuid, req));
+        });
+
+        app.post("/api/v1/files/{id}/instruments/test-feed", ctx -> {
+            String id = ctx.pathParam("id");
+            ctx.json(writeService.testQuoteFeed(id, bodyAs(parseBody(ctx, JsonNode.class), InstrumentOps.FeedTestInput.class)));
         });
 
         app.put("/api/v1/files/{id}/instruments/{uuid}/taxonomies", ctx -> {
@@ -197,6 +209,24 @@ public class WriteRoutes {
         if ("true".equalsIgnoreCase(raw)) return true;
         if ("false".equalsIgnoreCase(raw)) return false;
         throw new InvalidQueryException("Invalid boolean for '" + name + "': " + raw);
+    }
+
+    private static final ObjectMapper LENIENT = new ObjectMapper()
+        .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+
+    /** Reads a resource-style body into an operation input; 'source'/'dryRun' are envelope fields. */
+    private static <T> T bodyAs(JsonNode body, Class<T> type) {
+        try {
+            return LENIENT.treeToValue(body, type);
+        } catch (Exception e) {
+            throw new InvalidQueryException("Invalid JSON request body: " + e.getMessage());
+        }
+    }
+
+    private static String sourceOf(JsonNode body) {
+        JsonNode s = body.get("source");
+        return s != null && s.isTextual() ? s.asText() : null;
     }
 
     private static <T> T parseBody(Context ctx, Class<T> clazz) {
