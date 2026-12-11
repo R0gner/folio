@@ -23,6 +23,8 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   getRowAriaLabel?: (row: T) => string;
   rowRole?: 'link' | 'button';
+  /** Extra classes per row, e.g. to mute rows that will be skipped. */
+  getRowClassName?: (row: T) => string | undefined;
   compact?: boolean;
   borderedTop?: boolean;
   className?: string;
@@ -44,6 +46,7 @@ export function DataTable<T>({
   onRowClick,
   getRowAriaLabel,
   rowRole = 'link',
+  getRowClassName,
   compact = false,
   borderedTop = false,
   className,
@@ -124,6 +127,7 @@ export function DataTable<T>({
                 className={cn(
                   'group/row transition-[background-color] duration-100 hover:bg-surface-hover',
                   clickable && 'cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
+                  getRowClassName?.(row),
                 )}
               >
                 {columns.map((col) => (

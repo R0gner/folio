@@ -101,7 +101,7 @@ public class PortfolioImportAdapter {
                 String name = displayNames.get(f);
                 List<String> errs = summarizePdfErrors(errorsByFile.getOrDefault(f, List.of()));
                 int count = itemsByFileName.getOrDefault(name, List.of()).size();
-                String label = labelByFileName.getOrDefault(name, count > 0 ? "PDF Extractor" : "Unrecognized PDF");
+                String label = labelByFileName.get(name);
                 fileSummaries.add(new ImportedFileSummary(name, label, count, errs));
             }
 

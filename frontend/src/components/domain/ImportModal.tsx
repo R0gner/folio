@@ -40,6 +40,8 @@ interface ImportModalProps {
 }
 
 const CSV_PRESETS: CsvImportPreset[] = ['auto', 'scalable', 'traderepublic', 'xtb', 'generic'];
+// Rows the commit will skip: muted, with security and amount struck through (badge stays readable).
+const SKIPPED_ROW = 'opacity-60 [&_.skip-strike]:line-through';
 
 export function ImportModal({ open, onOpenChange, initialFiles, initialError }: ImportModalProps) {
   const { t } = useTranslation();
@@ -60,9 +62,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
-  const [autoTargetLabel, setAutoTargetLabel] = useState<string | null>(null);
-  // Auto pre-selection runs at most once per file selection and never overrides a manual pick.
-  const targetPickedRef = useRef(false);
+  // Broker-based depot pre-selection never overrides a manual pick (see lib/importTarget).
+  const manualTargetRef = useRef(false);
 
   const activePortfolios = useMemo(
     () => (accountsData?.portfolios ?? []).filter((p) => !p.retired),
@@ -88,8 +89,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     setLocalError(null);
     setPreview(null);
     setCommitted(null);
-    setAutoTargetLabel(null);
-    targetPickedRef.current = false;
+    manualTargetRef.current = false;
     resetImport();
   }, [resetImport]);
 
@@ -134,47 +134,62 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   );
 
   const handleFilesSelected = useCallback(
-    (fileList: FileList | File[]) => {
-      const files = Array.from(fileList);
-      if (files.length === 0) return;
+    (fileList: FileList | File[], mode: 'add' | 'replace' = 'add') => {
+      const incoming = Array.from(fileList);
+      if (incoming.length === 0) return;
 
-      const pdfs = files
-        .filter((f) => detectImportKind(f) === 'pdf')
-        .map((f) => withImportExtension(f, 'pdf'));
-      const csvs = files
-        .filter((f) => detectImportKind(f) === 'csv')
-        .map((f) => withImportExtension(f, 'csv'));
+      const kinds = incoming.map(detectImportKind);
+      if (kinds.some((k) => k === null)) {
+        setLocalError(t('import.unsupportedFile'));
+        return;
+      }
+      const normalized = incoming.map((f, i) => withImportExtension(f, kinds[i] as 'pdf' | 'csv'));
+      const base = mode === 'add' ? selectedFiles : [];
+      const isSame = (x: File, y: File) => x.name === y.name && x.size === y.size;
+      const combined = [...base, ...normalized.filter((f) => !base.some((b) => isSame(b, f)))];
 
-      if ((pdfs.length > 0 && csvs.length > 0) || (pdfs.length === 0 && csvs.length === 0)) {
+      const combinedKinds = new Set(combined.map((f) => detectImportKind(f)));
+      if (combinedKinds.size > 1 || (combinedKinds.has('csv') && combined.length > 1)) {
         setLocalError(t('import.mixedFilesError'));
         return;
       }
-      if (csvs.length > 1) {
-        setLocalError(t('import.mixedFilesError'));
-        return;
-      }
 
-      const kind: 'pdf' | 'csv' = pdfs.length > 0 ? 'pdf' : 'csv';
-      const chosen = kind === 'pdf' ? pdfs : [csvs[0]];
-      setSelectedFiles(chosen);
+      const kind: 'pdf' | 'csv' = combinedKinds.has('csv') ? 'csv' : 'pdf';
+      setSelectedFiles(combined);
       setFileKind(kind);
-      setPreview(null);
-      setAutoTargetLabel(null);
-      targetPickedRef.current = false;
-      runPreview(chosen, kind);
+      runPreview(combined, kind);
     },
-    [runPreview, t],
+    [runPreview, selectedFiles, t],
   );
 
-  // Pre-select the depot that belongs to the recognized broker (see lib/importTarget).
+  const handleRemoveFile = (index: number) => {
+    const remaining = selectedFiles.filter((_, i) => i !== index);
+    if (remaining.length === 0 || !fileKind) {
+      resetState();
+      return;
+    }
+    setSelectedFiles(remaining);
+    setPreview(null);
+    runPreview(remaining, fileKind);
+  };
+
+  // Banks recognized in the current preview (one per file; unrecognized files are skipped).
+  const recognizedBanks = useMemo(
+    () =>
+      new Set(
+        (preview?.files ?? [])
+          .filter((f) => f.itemCount > 0 && f.extractorLabel)
+          .map((f) => f.extractorLabel as string),
+      ),
+    [preview],
+  );
+  // One import books into one depot, so documents from different banks go in separate imports.
+  const mixedBanks = recognizedBanks.size > 1;
+
+  // Pre-select the depot that belongs to the recognized bank (see lib/importTarget).
   useEffect(() => {
-    if (!preview || preview.dryRun === false || targetPickedRef.current || !selectedFileId || !fileKind) return;
-    targetPickedRef.current = true;
-    const labels = new Set(
-      preview.files.filter((f) => f.itemCount > 0 && f.extractorLabel).map((f) => f.extractorLabel as string),
-    );
-    if (labels.size !== 1) return;
-    const [label] = labels;
+    if (!preview || manualTargetRef.current || !selectedFileId || !fileKind || recognizedBanks.size !== 1) return;
+    const [label] = recognizedBanks;
     const target = resolveImportTarget(selectedFileId, label, activePortfolios, activeAccounts);
     if (!target || target.portfolioUuid === effectivePortfolioUuid) return;
     const account =
@@ -183,10 +198,9 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
       '';
     setPortfolioUuid(target.portfolioUuid);
     setAccountUuid(account);
-    setAutoTargetLabel(label);
     // Duplicate detection is per depot, so the preview must be recomputed for the new target.
     runPreview(selectedFiles, fileKind, { portfolio: target.portfolioUuid, account });
-  }, [activeAccounts, activePortfolios, effectivePortfolioUuid, fileKind, preview, runPreview, selectedFileId, selectedFiles]);
+  }, [activeAccounts, activePortfolios, effectivePortfolioUuid, fileKind, preview, recognizedBanks, runPreview, selectedFileId, selectedFiles]);
 
   // Consume OS-provided files exactly once, after accounts load so the preview targets the
   // same default portfolio/account as a manual pick would.
@@ -194,7 +208,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   useEffect(() => {
     if (initialFilesConsumedRef.current || !initialFiles?.length || !accountsData) return;
     initialFilesConsumedRef.current = true;
-    handleFilesSelected(initialFiles);
+    handleFilesSelected(initialFiles, 'replace');
   }, [accountsData, handleFilesSelected, initialFiles]);
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -260,7 +274,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
         cellClassName: 'max-w-[200px]',
         cell: (item) => (
           <div className="min-w-0">
-            <div className="truncate font-medium text-fg">
+            <div className="skip-strike truncate font-medium text-fg">
               {item.securityName || item.isin || '—'}
             </div>
             {(item.isin || item.ticker) && (
@@ -283,7 +297,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
         id: 'amount',
         header: t('transactions.amount'),
         align: 'right',
-        cellClassName: 'tabular-nums font-medium text-fg whitespace-nowrap',
+        cellClassName: 'skip-strike tabular-nums font-medium text-fg whitespace-nowrap',
         cell: (item) => formatCurrency(item.amount, item.currency || currency, locale),
       },
       {
@@ -299,16 +313,18 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
               </span>
             )}
             <Badge
-              variant={item.duplicate ? 'default' : 'positive'}
-              title={item.duplicateReason ?? undefined}
+              variant={item.duplicate ? 'warning' : 'positive'}
+              title={item.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
             >
-              {item.duplicate ? t('import.statusDuplicate') : t('import.statusNew')}
+              {item.duplicate
+                ? t('import.statusDuplicate')
+                : t('import.statusNew')}
             </Badge>
           </div>
         ),
       },
     ],
-    [t, locale, currency],
+    [t, locale, currency, skipDuplicates],
   );
 
   const presetLabel = (preset: CsvImportPreset) => {
@@ -412,27 +428,54 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     >
                       {t('import.selectFiles')}
                     </Button>
-                    {selectedFiles.length > 0 && (
-                      <Button type="button" variant="ghost" size="sm" onClick={resetState}>
-                        {t('import.clearFiles')}
-                      </Button>
-                    )}
                   </div>
-                  {selectedFiles.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                      {selectedFiles.map((f) => (
-                        <Badge key={f.name} variant="accent" className="gap-1">
-                          {fileKind === 'csv' ? (
-                            <FileSpreadsheet className="h-3 w-3" aria-hidden="true" />
-                          ) : (
-                            <FileText className="h-3 w-3" aria-hidden="true" />
-                          )}
-                          <span className="max-w-[200px] truncate">{f.name}</span>
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
                 </div>
+
+                {/* Selected files with recognized bank, errors and remove buttons */}
+                {selectedFiles.length > 0 && (
+                  <ul className="rounded-lg border border-border divide-y divide-border" aria-label={t('import.selectedFiles')}>
+                    {selectedFiles.map((f, i) => {
+                      const result =
+                        preview && preview.files.length === selectedFiles.length ? preview.files[i] : undefined;
+                      const recognized = result && result.itemCount > 0;
+                      const FileIcon = fileKind === 'csv' ? FileSpreadsheet : FileText;
+                      return (
+                        <li key={`${f.name}-${f.size}`} className="flex items-start gap-2.5 px-3 py-2 text-xs">
+                          <FileIcon
+                            className={cn('h-4 w-4 mt-0.5 shrink-0', result && !recognized ? 'text-negative' : 'text-fg-muted')}
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-medium text-fg">{f.name}</div>
+                            {result && (
+                              <div
+                                className={cn('mt-0.5 break-words', recognized ? 'text-fg-muted' : 'text-negative')}
+                                title={result.errors.join('\n') || undefined}
+                              >
+                                {recognized
+                                  ? result.extractorLabel
+                                    ? t('import.fileRecognized', { bank: result.extractorLabel, count: result.itemCount })
+                                    : t('import.fileItems', { count: result.itemCount })
+                                  : t('import.fileUnrecognized')}
+                              </div>
+                            )}
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="iconSm"
+                            className="shrink-0 -my-1"
+                            aria-label={t('import.removeFile', { name: f.name })}
+                            onClick={() => handleRemoveFile(i)}
+                            disabled={importMutation.isPending}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
 
                 {/* Target Depot, Account, CSV Preset & Skip Duplicates */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -443,8 +486,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     <Select
                       value={effectivePortfolioUuid}
                       onValueChange={(val) => {
-                        targetPickedRef.current = true;
-                        setAutoTargetLabel(null);
+                        manualTargetRef.current = true;
                         setPortfolioUuid(val);
                         if (selectedFiles.length > 0 && fileKind) {
                           runPreview(selectedFiles, fileKind, { portfolio: val });
@@ -471,8 +513,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     <Select
                       value={effectiveAccountUuid}
                       onValueChange={(val) => {
-                        targetPickedRef.current = true;
-                        setAutoTargetLabel(null);
+                        manualTargetRef.current = true;
                         setAccountUuid(val);
                         if (selectedFiles.length > 0 && fileKind) {
                           runPreview(selectedFiles, fileKind, { account: val });
@@ -534,13 +575,13 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                   </div>
                 </div>
 
-                {autoTargetLabel && (
-                  <p className="text-xs text-fg-muted" role="status">
-                    {t('import.autoTarget', { label: autoTargetLabel })}
+                {/* Error Feedback */}
+                {mixedBanks && (
+                  <p className="text-xs text-negative break-words" role="alert">
+                    {t('import.mixedBanksError')}
                   </p>
                 )}
 
-                {/* Error Feedback */}
                 {(localError || importMutation.isError) && (
                   <ErrorBanner
                     message={
@@ -563,26 +604,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 {/* Preview Result */}
                 {preview && (
                   <div className="space-y-3">
-                    {/* Detected Extractors & File Errors */}
-                    {preview.files.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {preview.files.map((f) => (
-                          <div key={f.filename} className="inline-flex items-center gap-1.5 text-xs">
-                            {f.extractorLabel && (
-                              <Badge variant="accent">
-                                {t('import.detectedExtractor')}: {f.extractorLabel}
-                              </Badge>
-                            )}
-                            {f.errors.length > 0 && (
-                              <Badge variant="negative" title={f.errors.join('\n')}>
-                                {f.filename}: {f.errors[0]}
-                              </Badge>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
                     {/* Extracted Items */}
                     {preview.items.length === 0 ? (
                       <EmptyState title={t('import.noItems')} />
@@ -594,6 +615,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                             data={preview.items}
                             columns={previewColumns}
                             getRowKey={(it) => `${it.filename}-${it.index}`}
+                            getRowClassName={(it) => (skipDuplicates && it.duplicate ? SKIPPED_ROW : undefined)}
                             compact
                           />
                         </div>
@@ -603,7 +625,10 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                           {preview.items.map((it) => (
                             <div
                               key={`${it.filename}-${it.index}`}
-                              className="flex items-center justify-between gap-2.5 p-3 text-xs"
+                              className={cn(
+                                'flex items-center justify-between gap-2.5 p-3 text-xs',
+                                skipDuplicates && it.duplicate && SKIPPED_ROW,
+                              )}
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
@@ -611,18 +636,21 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                                   <span className="text-fg-muted tabular-nums">
                                     {formatDate(it.date, locale, 'short')}
                                   </span>
-                                  <Badge variant={it.duplicate ? 'default' : 'positive'}>
+                                  <Badge
+                                    variant={it.duplicate ? 'warning' : 'positive'}
+                                    title={it.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
+                                  >
                                     {it.duplicate
                                       ? t('import.statusDuplicate')
                                       : t('import.statusNew')}
                                   </Badge>
                                 </div>
-                                <div className="font-medium text-fg truncate mt-1">
+                                <div className="skip-strike font-medium text-fg truncate mt-1">
                                   {it.securityName || it.isin || '—'}
                                 </div>
                               </div>
                               <div className="text-right shrink-0 tabular-nums">
-                                <div className="font-semibold text-fg">
+                                <div className="skip-strike font-semibold text-fg">
                                   {formatCurrency(it.amount, it.currency || currency, locale)}
                                 </div>
                                 {it.shares !== null && it.shares !== 0 && (
@@ -656,7 +684,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 <Button
                   variant="default"
                   size="sm"
-                  disabled={importableCount === 0 || importMutation.isPending}
+                  disabled={importableCount === 0 || mixedBanks || importMutation.isPending}
                   onClick={handleCommit}
                 >
                   {/* Preview and commit share one mutation; only a real commit says "Importing…". */}
