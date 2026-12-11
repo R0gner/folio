@@ -276,6 +276,7 @@
     "selectedFiles": "Ausgewählte Dateien",
     "fileRecognized": "{{bank}} · {{count}} Buchung(en)",
     "fileItems": "{{count}} Buchung(en)",
+    "fileAnalyzing": "Wird analysiert…",
     "fileUnrecognized": "Nicht erkannt. Keine unterstützte Abrechnung.",
     "removeFile": "{{name}} entfernen",
     "unsupportedFile": "Nur PDF- und CSV-Dateien werden unterstützt.",
