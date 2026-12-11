@@ -197,7 +197,9 @@ public class QuoteSourceService implements AutoCloseable {
     public void recordRefresh(String fileId, List<QuoteFailure> failures) {
         synchronized (lock) {
             if (failures == null || failures.isEmpty()) state.lastRefreshFailures.remove(fileId);
-            else state.lastRefreshFailures.put(fileId, List.copyOf(failures));
+            else state.lastRefreshFailures.put(fileId, failures.stream()
+                .map(f -> new QuoteFailure(f.securityUuid(), f.securityName(), f.feedId(), maskKeys(f.message())))
+                .toList());
         }
         saveQuietly();
     }
@@ -322,7 +324,8 @@ public class QuoteSourceService implements AutoCloseable {
         // The fetch only reads the security's feed settings; it runs outside the file lock.
         QuoteSourceCatalog.FeedTest test = QuoteSourceCatalog.testFetch(sample);
         synchronized (lock) {
-            state.keyChecks.put(source.id(), new KeyCheck(Instant.now(), test.error() == null, test.securityName(), test.error()));
+            state.keyChecks.put(source.id(),
+                new KeyCheck(Instant.now(), test.error() == null, test.securityName(), maskKeys(test.error())));
             save();
         }
         log.info("Key check {}: {}", source.id(), test.error() == null ? "ok" : test.error());
@@ -461,6 +464,18 @@ public class QuoteSourceService implements AutoCloseable {
     }
 
     // ---- persistence ----------------------------------------------------------------------------
+
+    /** Provider errors often echo the request URL; never store or show a key from it. */
+    private String maskKeys(String text) {
+        if (text == null) return null;
+        String out = text;
+        synchronized (lock) {
+            for (String key : state.keys.values()) {
+                if (key.length() >= 4) out = out.replace(key, hint(key));
+            }
+        }
+        return out;
+    }
 
     static String hint(String value) {
         String v = value.trim();
