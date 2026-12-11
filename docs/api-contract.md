@@ -136,6 +136,8 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
   "fileId": "sample",
   "currency": "EUR",
   "asOf": "2026-12-09",
+  "cashTotal": 3420.15,
+  "securitiesTotal": 124500.50,
   "portfolios": [
     {
       "uuid": "8c5d0b4f-...",
@@ -155,6 +157,33 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
       "balance": 3420.15,
       "balanceInReportingCurrency": 3420.15
     }
+  ]
+}
+```
+
+`cashTotal` is the sum of all cash accounts converted to `currency`; `securitiesTotal` is the market value of all depots.
+
+### `GET /api/v1/files/{id}/accounts/{uuid}/ledger`
+Query params: `asOf`, `currency`, `limit` (1–1000, default 100), `offset`.
+
+Read-only statement of one cash account or depot, as Portfolio Performance's account/depot views show it. Independent of the global `filter`. Unknown UUID → `404`. Entries are newest first. MCP: `folio_get_ledger`.
+
+- `kind: "ACCOUNT"`: `balance` in the account `currency` (plus `balanceInReportingCurrency`); each entry's `amount` is signed (inflow positive, per PP's credit/debit type) and `balance` is the running account balance after that booking. `positions` is empty.
+- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the current content (shares, latest price, `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
+- `counterpartyName` / `counterpartyUuid` name the other side of a cross entry (the depot of a buy, the other account of a transfer).
+
+```json
+{
+  "fileId": "sample", "uuid": "3f1e2a9c-...", "kind": "ACCOUNT", "name": "Verrechnungskonto",
+  "currency": "EUR", "reportingCurrency": "EUR", "asOf": "2026-12-11", "retired": false, "note": null,
+  "balance": 3420.15, "balanceInReportingCurrency": 3420.15,
+  "referenceAccountUuid": null, "referenceAccountName": null, "positions": [],
+  "totalCount": 112, "limit": 50, "offset": 0,
+  "entries": [
+    { "uuid": "...", "date": "2026-12-03", "dateTime": "2026-12-03T18:00Z", "type": "BUY",
+      "amount": -1010.0, "currency": "EUR", "balance": 3420.15, "shares": 10.0, "fees": 1.0, "taxes": 0.0,
+      "securityUuid": "...", "securityName": "Example AG", "counterpartyUuid": "8c5d0b4f-...",
+      "counterpartyName": "Depot", "note": null }
   ]
 }
 ```
@@ -1093,6 +1122,6 @@ Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/p
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_refresh_quotes`, `folio_restore_backup`.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_refresh_quotes`, `folio_restore_backup`.
 - Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).

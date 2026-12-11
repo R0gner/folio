@@ -63,8 +63,71 @@ export interface AccountsResponse {
   fileId: string;
   currency: string;
   asOf: string;
+  /** Sum of all cash accounts, converted to `currency`. */
+  cashTotal: number;
+  /** Market value of all depots, in `currency`. */
+  securitiesTotal: number;
   portfolios: PortfolioAccountSummary[];
   accounts: CashAccountSummary[];
+}
+
+export type LedgerKind = 'ACCOUNT' | 'PORTFOLIO';
+
+export interface LedgerPosition {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  securityCurrency: string;
+  shares: number;
+  price: number;
+  priceDate: string | null;
+  /** In the report's `reportingCurrency`. */
+  marketValue: number;
+  weight: number;
+}
+
+export interface LedgerEntry {
+  uuid: string;
+  date: string;
+  dateTime: string;
+  type: string;
+  /** Accounts: signed (inflow positive). Depots: gross transaction value. */
+  amount: number;
+  currency: string;
+  /** Running account balance after this booking; null for depots. */
+  balance: number | null;
+  /** Depots: signed share delta (outbound negative). */
+  shares: number;
+  fees: number;
+  taxes: number;
+  securityUuid: string | null;
+  securityName: string | null;
+  counterpartyUuid: string | null;
+  counterpartyName: string | null;
+  note: string | null;
+}
+
+/** Read-only statement of one cash account or depot (entries newest first). */
+export interface LedgerResponse {
+  fileId: string;
+  uuid: string;
+  kind: LedgerKind;
+  name: string;
+  /** Account currency (accounts) or reporting currency (depots). */
+  currency: string;
+  reportingCurrency: string;
+  asOf: string;
+  retired: boolean;
+  note: string | null;
+  balance: number;
+  balanceInReportingCurrency: number;
+  referenceAccountUuid: string | null;
+  referenceAccountName: string | null;
+  positions: LedgerPosition[];
+  totalCount: number;
+  limit: number;
+  offset: number;
+  entries: LedgerEntry[];
 }
 
 export interface OverviewKpis {

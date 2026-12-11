@@ -15,8 +15,66 @@ public final class CoreModels {
         String fileId,
         String currency,
         LocalDate asOf,
+        double cashTotal,
+        double securitiesTotal,
         List<PortfolioItem> portfolios,
         List<AccountItem> accounts
+    ) {}
+
+    /**
+     * Statement of a single cash account or depot ("Konto"/"Depot"), as Portfolio Performance shows it.
+     * kind = ACCOUNT: entries carry a signed amount and the running balance in the account currency.
+     * kind = PORTFOLIO: positions hold the current depot content; entries carry signed share deltas.
+     */
+    public record LedgerReport(
+        String fileId,
+        String uuid,
+        String kind,
+        String name,
+        String currency,
+        String reportingCurrency,
+        LocalDate asOf,
+        boolean retired,
+        String note,
+        double balance,
+        double balanceInReportingCurrency,
+        String referenceAccountUuid,
+        String referenceAccountName,
+        List<LedgerPosition> positions,
+        int totalCount,
+        int limit,
+        int offset,
+        List<LedgerEntry> entries
+    ) {}
+
+    public record LedgerPosition(
+        String securityUuid,
+        String name,
+        String isin,
+        String securityCurrency,
+        double shares,
+        double price,
+        LocalDate priceDate,
+        double marketValue,
+        double weight
+    ) {}
+
+    public record LedgerEntry(
+        String uuid,
+        LocalDate date,
+        String dateTime,
+        String type,
+        double amount,
+        String currency,
+        Double balance,
+        double shares,
+        double fees,
+        double taxes,
+        String securityUuid,
+        String securityName,
+        String counterpartyUuid,
+        String counterpartyName,
+        String note
     ) {}
 
     public record PortfolioItem(

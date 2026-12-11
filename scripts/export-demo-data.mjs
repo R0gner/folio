@@ -90,6 +90,13 @@ async function main() {
     const accounts = await fetchJson(`/files/${fid}/accounts`);
     writeJson(`${fdir}/accounts.json`, accounts);
 
+    // Full statement per cash account / depot (client pages it locally in demo mode)
+    for (const owner of [...(accounts.accounts ?? []), ...(accounts.portfolios ?? [])]) {
+      const oid = encodeURIComponent(owner.uuid);
+      const ledger = await fetchJson(`/files/${fid}/accounts/${oid}/ledger?limit=1000`);
+      writeJson(`${fdir}/ledger/${oid}.json`, ledger);
+    }
+
     const holdings = await fetchJson(`/files/${fid}/holdings`);
     writeJson(`${fdir}/holdings.json`, holdings);
 

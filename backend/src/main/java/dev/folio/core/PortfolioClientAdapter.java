@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -51,6 +52,7 @@ import name.abuchen.portfolio.snapshot.GroupByTaxonomy;
 import name.abuchen.portfolio.snapshot.GroupEarningsByAccount;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.snapshot.PortfolioSnapshot;
+import name.abuchen.portfolio.snapshot.SecurityPosition;
 import name.abuchen.portfolio.snapshot.filter.PortfolioClientFilter;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
@@ -187,7 +189,139 @@ public class PortfolioClientAdapter {
             ));
         }
 
-        return new AccountsSummary(fileId, currency, date, portfolios, accounts);
+        double cashTotal = snapshot.getAccounts().stream()
+            .mapToDouble(a -> PpNumberUtil.money(a.getFunds()))
+            .sum();
+        double securitiesTotal = PpNumberUtil.money(snapshot.getJointPortfolio().getValue());
+        return new AccountsSummary(fileId, currency, date, round2(cashTotal), securitiesTotal, portfolios, accounts);
+    }
+
+    /**
+     * Read-only statement of one cash account or depot. Entries are newest first; for accounts the running
+     * balance follows PP's own credit/debit classification of each transaction type, accumulated in date order.
+     */
+    public Optional<LedgerReport> computeLedger(String fileId, Client client, String ownerUuid, LocalDate asOf,
+                                                String requestedCurrency, int limit, int offset) {
+        LocalDate date = asOf != null ? asOf : LocalDate.now();
+        String currency = resolveCurrency(client, requestedCurrency);
+        CurrencyConverter converter = createConverter(client, currency);
+        int safeLimit = Math.max(1, Math.min(limit, 1000));
+
+        for (Account account : client.getAccounts()) {
+            if (account.getUUID().equals(ownerUuid)) {
+                return Optional.of(accountLedger(fileId, account, converter, date, safeLimit, offset));
+            }
+        }
+        for (Portfolio portfolio : client.getPortfolios()) {
+            if (portfolio.getUUID().equals(ownerUuid)) {
+                return Optional.of(portfolioLedger(fileId, portfolio, converter, date, safeLimit, offset));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private LedgerReport accountLedger(String fileId, Account account, CurrencyConverter converter,
+                                       LocalDate date, int limit, int offset) {
+        AccountSnapshot snap = AccountSnapshot.create(account, converter, date);
+        List<AccountTransaction> sorted = Transaction.sortByDate(new ArrayList<>(account.getTransactions()));
+
+        List<LedgerEntry> entries = new ArrayList<>(sorted.size());
+        long running = 0L;
+        for (AccountTransaction tx : sorted) {
+            long signed = tx.getType().isCredit() ? tx.getAmount() : -tx.getAmount();
+            running += signed;
+            Object counterparty = tx.getCrossEntry() != null ? tx.getCrossEntry().getCrossOwner(tx) : null;
+            entries.add(ledgerEntry(tx, tx.getType().name(), PpNumberUtil.amount(signed),
+                PpNumberUtil.amount(running), PpNumberUtil.shares(tx.getShares()), counterparty));
+        }
+        Collections.reverse(entries);
+
+        return new LedgerReport(
+            fileId, account.getUUID(), "ACCOUNT", account.getName(), account.getCurrencyCode(),
+            converter.getTermCurrency(), date, account.isRetired(), emptyToNull(account.getNote()),
+            PpNumberUtil.money(snap.getUnconvertedFunds()), PpNumberUtil.money(snap.getFunds()),
+            null, null, List.of(),
+            entries.size(), limit, clampOffset(offset, entries.size()), page(entries, limit, offset));
+    }
+
+    private LedgerReport portfolioLedger(String fileId, Portfolio portfolio, CurrencyConverter converter,
+                                         LocalDate date, int limit, int offset) {
+        PortfolioSnapshot snap = PortfolioSnapshot.create(portfolio, converter, date);
+        double total = PpNumberUtil.money(snap.getValue());
+
+        List<LedgerPosition> positions = new ArrayList<>();
+        for (SecurityPosition pos : snap.getPositions()) {
+            if (pos.getShares() == 0L) continue;
+            Security sec = pos.getSecurity();
+            SecurityPrice price = pos.getPrice();
+            double value = PpNumberUtil.money(converter.convert(date, pos.calculateValue()));
+            positions.add(new LedgerPosition(
+                sec.getUUID(), sec.getName(), emptyToNull(sec.getIsin()), sec.getCurrencyCode(),
+                PpNumberUtil.shares(pos.getShares()),
+                price != null ? PpNumberUtil.quoteValue(price.getValue()) : 0.0,
+                price != null ? price.getDate() : null,
+                value,
+                total > 0.0 ? PpNumberUtil.weight(value / total) : 0.0));
+        }
+        positions.sort(Comparator.comparingDouble(LedgerPosition::marketValue).reversed()
+            .thenComparing(LedgerPosition::name, String.CASE_INSENSITIVE_ORDER));
+
+        List<PortfolioTransaction> sorted = Transaction.sortByDate(new ArrayList<>(portfolio.getTransactions()));
+        List<LedgerEntry> entries = new ArrayList<>(sorted.size());
+        for (PortfolioTransaction tx : sorted) {
+            double shares = PpNumberUtil.shares(tx.getShares());
+            Object counterparty = tx.getCrossEntry() != null ? tx.getCrossEntry().getCrossOwner(tx) : null;
+            entries.add(ledgerEntry(tx, tx.getType().name(), PpNumberUtil.money(tx.getMonetaryAmount()), null,
+                tx.getType().isLiquidation() ? -shares : shares, counterparty));
+        }
+        Collections.reverse(entries);
+
+        Account ref = portfolio.getReferenceAccount();
+        return new LedgerReport(
+            fileId, portfolio.getUUID(), "PORTFOLIO", portfolio.getName(), converter.getTermCurrency(),
+            converter.getTermCurrency(), date, portfolio.isRetired(), emptyToNull(portfolio.getNote()),
+            total, total,
+            ref != null ? ref.getUUID() : null, ref != null ? ref.getName() : null, positions,
+            entries.size(), limit, clampOffset(offset, entries.size()), page(entries, limit, offset));
+    }
+
+    private static LedgerEntry ledgerEntry(Transaction tx, String type, double amount, Double balance,
+                                           double shares, Object counterparty) {
+        Security sec = tx.getSecurity();
+        String cpUuid = null;
+        String cpName = null;
+        if (counterparty instanceof Account a) {
+            cpUuid = a.getUUID();
+            cpName = a.getName();
+        } else if (counterparty instanceof Portfolio p) {
+            cpUuid = p.getUUID();
+            cpName = p.getName();
+        }
+        return new LedgerEntry(
+            tx.getUUID(),
+            tx.getDateTime().toLocalDate(),
+            tx.getDateTime().atOffset(ZoneOffset.UTC).toString(),
+            type,
+            round2(amount),
+            tx.getCurrencyCode(),
+            balance != null ? round2(balance) : null,
+            shares,
+            round2(PpNumberUtil.money(tx.getUnitSum(Transaction.Unit.Type.FEE))),
+            round2(PpNumberUtil.money(tx.getUnitSum(Transaction.Unit.Type.TAX))),
+            sec != null ? sec.getUUID() : null,
+            sec != null ? sec.getName() : null,
+            cpUuid,
+            cpName,
+            emptyToNull(tx.getNote()));
+    }
+
+    private static int clampOffset(int offset, int total) {
+        return Math.max(0, Math.min(offset, total));
+    }
+
+    private static <T> List<T> page(List<T> all, int limit, int offset) {
+        int from = clampOffset(offset, all.size());
+        return List.copyOf(all.subList(from, Math.min(all.size(), from + limit)));
     }
 
     public OverviewReport computeOverview(String fileId, Client rawClient, String filter,

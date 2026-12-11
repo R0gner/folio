@@ -39,6 +39,49 @@ class PortfolioCalculationTest {
     }
 
     @Test
+    void ledgerMatchesAccountBalancesAndDepotContent() {
+        AccountsSummary accounts = adapter.computeAccounts("sample", client, null, null);
+        assertEquals(
+            accounts.accounts().stream().mapToDouble(AccountItem::balanceInReportingCurrency).sum(),
+            accounts.cashTotal(), 0.01);
+
+        for (AccountItem account : accounts.accounts()) {
+            LedgerReport ledger = adapter.computeLedger("sample", client, account.uuid(), null, null, 1000, 0)
+                .orElseThrow();
+            assertEquals("ACCOUNT", ledger.kind());
+            assertEquals(account.balance(), ledger.balance(), 0.01);
+            assertTrue(ledger.positions().isEmpty());
+            if (!ledger.entries().isEmpty()) {
+                // Newest first; the running balance after the newest booking is the current balance.
+                assertEquals(account.balance(), ledger.entries().get(0).balance(), 0.01);
+                for (int i = 1; i < ledger.entries().size(); i++) {
+                    LedgerEntry newer = ledger.entries().get(i - 1);
+                    LedgerEntry older = ledger.entries().get(i);
+                    assertFalse(newer.dateTime().compareTo(older.dateTime()) < 0);
+                    assertEquals(older.balance() + newer.amount(), newer.balance(), 0.01);
+                }
+            }
+        }
+
+        double depotSum = 0.0;
+        for (PortfolioItem depot : accounts.portfolios()) {
+            LedgerReport ledger = adapter.computeLedger("sample", client, depot.uuid(), null, null, 2, 0)
+                .orElseThrow();
+            assertEquals("PORTFOLIO", ledger.kind());
+            assertEquals(depot.marketValue(), ledger.balance(), 0.01);
+            assertEquals(depot.positionsCount(), ledger.positions().size());
+            assertEquals(ledger.balance(),
+                ledger.positions().stream().mapToDouble(LedgerPosition::marketValue).sum(), 0.05);
+            assertTrue(ledger.entries().size() <= 2);
+            assertTrue(ledger.totalCount() >= ledger.entries().size());
+            depotSum += ledger.balance();
+        }
+        assertEquals(accounts.securitiesTotal(), depotSum, 0.05);
+
+        assertTrue(adapter.computeLedger("sample", client, "no-such-uuid", null, null, 10, 0).isEmpty());
+    }
+
+    @Test
     void computesHoldingsAndSupportsDepotAndAccountFiltering() {
         AccountsSummary accounts = adapter.computeAccounts("sample", client, null, null);
         assertFalse(accounts.portfolios().isEmpty());

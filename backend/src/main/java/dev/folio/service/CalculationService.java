@@ -47,6 +47,14 @@ public class CalculationService {
             managed -> adapter.computeAccounts(fileId, managed.client(), asOf, currency));
     }
 
+    public LedgerReport getLedger(String fileId, String ownerUuid, LocalDate asOf, String currency,
+                                  int limit, int offset) {
+        return computeCached(fileId, "ledger", ownerUuid, null, asOf, currency, limit + "|" + offset,
+            managed -> adapter.computeLedger(fileId, managed.client(), ownerUuid, asOf, currency, limit, offset)
+                .orElseThrow(() -> new PortfolioNotFoundException(
+                    "No account or depot with uuid '" + ownerUuid + "' in file '" + fileId + "'.")));
+    }
+
     public OverviewReport getOverview(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "overview", filter, from, to, currency, null,
             managed -> adapter.computeOverview(fileId, managed.client(), filter, from, to, currency));

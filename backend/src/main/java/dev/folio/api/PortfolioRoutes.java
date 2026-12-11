@@ -73,6 +73,16 @@ public class PortfolioRoutes {
             ctx.json(calculations.getAccounts(id, asOf, currency));
         });
 
+        app.get("/api/v1/files/{id}/accounts/{uuid}/ledger", ctx -> {
+            String id = ctx.pathParam("id");
+            String uuid = ctx.pathParam("uuid");
+            LocalDate asOf = parseOptionalDate(ctx, "asOf", null);
+            String currency = parseOptionalCurrency(ctx);
+            int limit = parseOptionalInt(ctx, "limit", 100, 1, 1000);
+            int offset = parseOptionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
+            ctx.json(calculations.getLedger(id, uuid, asOf, currency, limit, offset));
+        });
+
         app.get("/api/v1/files/{id}/overview", ctx -> {
             String id = ctx.pathParam("id");
             String filter = ctx.queryParam("filter");

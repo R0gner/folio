@@ -9,6 +9,7 @@ import {
   Download,
   Filter,
   History,
+  Landmark,
   LayoutDashboard,
   Menu,
   PanelLeftClose,
@@ -41,6 +42,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
   { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
+  { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
@@ -51,6 +53,7 @@ const NAV_ITEMS: NavItem[] = [
 function resolveMobileTitleKey(pathname: string): string {
   if (pathname === '/') return 'nav.overview';
   if (pathname === '/holdings') return 'nav.holdings';
+  if (pathname.startsWith('/accounts')) return 'nav.accounts';
   if (pathname.startsWith('/trades')) return 'nav.trades';
   if (pathname.startsWith('/dividends')) return 'nav.dividends';
   if (pathname.startsWith('/taxonomies')) return 'nav.taxonomies';
@@ -87,12 +90,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     location.pathname.startsWith('/securities/') || /^\/holdings\/.+/.test(location.pathname);
 
   const isDividendDetail = /^\/dividends\/.+/.test(location.pathname);
-  const isDetailSubView = isSecurityDetail || isDividendDetail;
+  const isAccountDetail = /^\/accounts\/.+/.test(location.pathname);
+  const isDetailSubView = isSecurityDetail || isDividendDetail || isAccountDetail;
+  const detailFallbackKey = isDividendDetail ? 'nav.dividends' : isAccountDetail ? 'nav.accounts' : 'nav.holdings';
+  const detailFallbackPath = isDividendDetail ? '/dividends' : isAccountDetail ? '/accounts' : '/holdings';
 
   const fromTab = (location.state as { fromTab?: string } | null)?.fromTab;
 
   const mobileTitle = isDetailSubView
-    ? detailTitle || (isDividendDetail ? t('nav.dividends') : t('nav.holdings'))
+    ? detailTitle || t(detailFallbackKey)
     : t(resolveMobileTitleKey(location.pathname));
 
   const handleBack = () => {
@@ -100,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (historyState && typeof historyState.idx === 'number' && historyState.idx > 0) {
       navigate(-1);
     } else {
-      navigate(isDividendDetail ? '/dividends' : '/holdings');
+      navigate(detailFallbackPath);
     }
   };
 

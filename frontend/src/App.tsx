@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { PortfolioProvider, usePortfolio } from '@/hooks/usePortfolioContext';
 import { useFilesQuery } from '@/hooks/useQueries';
+import { AccountsPage } from '@/pages/AccountsPage';
 import { ActivityPage } from '@/pages/ActivityPage';
 import { DevComponentsPage } from '@/pages/DevComponentsPage';
 import { DividendsPage } from '@/pages/DividendsPage';
@@ -122,6 +123,8 @@ function FolioRoutes() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/holdings" element={<HoldingsPage />} />
+          <Route path="/accounts" element={<AccountsPage />} />
+          <Route path="/accounts/:uuid" element={<AccountsPage />} />
           <Route path="/trades" element={<TradesPage />} />
           <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
           <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />

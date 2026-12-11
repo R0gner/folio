@@ -1,6 +1,7 @@
 import type {
   AccountingRulesResponse,
   AccountsResponse,
+  LedgerResponse,
   AuditResponse,
   AuthActionResponse,
   AuthStatusResponse,
@@ -204,6 +205,28 @@ export const api = {
             currency: params?.currency,
           })}`,
         ),
+
+  getLedger: async (
+    fileId: string,
+    uuid: string,
+    params?: { currency?: string; limit?: number; offset?: number },
+  ): Promise<LedgerResponse> => {
+    const limit = params?.limit ?? 100;
+    const offset = params?.offset ?? 0;
+    if (IS_DEMO_MODE) {
+      const full = await fetchDemoJson<LedgerResponse>(
+        `files/${encodeURIComponent(fileId)}/ledger/${encodeURIComponent(uuid)}.json`,
+      );
+      return { ...full, limit, offset, entries: full.entries.slice(offset, offset + limit) };
+    }
+    return request<LedgerResponse>(
+      `/files/${encodeURIComponent(fileId)}/accounts/${encodeURIComponent(uuid)}/ledger${buildQuery({
+        currency: params?.currency,
+        limit,
+        offset,
+      })}`,
+    );
+  },
 
   getOverview: (fileId: string, params?: CommonQueryParams) =>
     IS_DEMO_MODE

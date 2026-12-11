@@ -35,6 +35,24 @@ export function useAccountsQuery() {
   });
 }
 
+/** Paged statement of one cash account or depot; independent of the global depot filter. */
+export function useInfiniteLedgerQuery(uuid: string | undefined, pageSize = 50) {
+  const { selectedFileId, currency } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useInfiniteQuery({
+    queryKey: ['ledger', selectedFileId, uuid, currency, pageSize],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      api.getLedger(selectedFileId!, uuid!, { currency, limit: pageSize, offset: pageParam }),
+    getNextPageParam: (lastPage) => {
+      const nextOffset = lastPage.offset + lastPage.entries.length;
+      return nextOffset < lastPage.totalCount ? nextOffset : undefined;
+    },
+    enabled: Boolean(selectedFileId && uuid) && authenticated,
+    staleTime: 60_000,
+  });
+}
+
 export function useOverviewQuery() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();

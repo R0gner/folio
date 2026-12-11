@@ -43,6 +43,7 @@ Keep implementation details out of the map. Document only user paths, stable han
 - [`dashboard-overview.md`](dashboard-overview.md) — Portfolio KPIs, performance chart, timeframe pills, allocation donut, theme & locale toggles.
 - [`depot-and-file-filtering.md`](depot-and-file-filtering.md) — Global depot/account filter (`ClientFilter`), reporting currency switcher, and multi-file switcher.
 - [`holdings-and-instrument-detail.md`](holdings-and-instrument-detail.md) — Sortable/searchable holdings table (Desktop), card list (Mobile), and single-instrument detail view.
+- [`accounts-and-depots.md`](accounts-and-depots.md) — Read-only list of cash accounts (balance) and depots (value), with per-item statement: running-balance bookings or current positions.
 - [`trades.md`](trades.md) — Native FIFO-matched open & closed trades (`TradeCollector`), KPIs, status filters, sorting, and per-security Trades table.
 - [`dividends-and-taxonomies.md`](dividends-and-taxonomies.md) — Monthly/annual dividend breakdown and taxonomy Donut/Treemap allocation views.
 - [`transactions-feed.md`](transactions-feed.md) — Searchable, type-filterable, paginated transaction history across accounts and depots.

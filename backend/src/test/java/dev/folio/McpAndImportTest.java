@@ -115,9 +115,9 @@ class McpAndImportTest {
                 HttpResponse.BodyHandlers.ofString());
             assertEquals(202, notif.statusCode());
 
-            // 3. tools/list -> 21 tools
+            // 3. tools/list -> 22 tools
             JsonNode tools = mcpCall(http, base, 2, "tools/list", "{}");
-            assertEquals(21, tools.path("result").path("tools").size());
+            assertEquals(22, tools.path("result").path("tools").size());
 
             // 4. tools/call read tools
             JsonNode filesRes = callTool(http, base, 3, "folio_list_files", "{}");
@@ -126,6 +126,11 @@ class McpAndImportTest {
             JsonNode accountsRes = callTool(http, base, 4, "folio_list_accounts", "{\"fileId\":\"sample\"}");
             String accountUuid = accountsRes.get("accounts").get(0).get("uuid").asText();
             double initialCash = accountsRes.get("accounts").get(0).get("balance").asDouble();
+
+            JsonNode ledgerRes = callTool(http, base, 40, "folio_get_ledger",
+                "{\"fileId\":\"sample\",\"uuid\":\"" + accountUuid + "\",\"limit\":5}");
+            assertEquals("ACCOUNT", ledgerRes.get("kind").asText());
+            assertEquals(initialCash, ledgerRes.get("balance").asDouble(), 0.01);
 
             // 5. tools/call write dryRun -> commit -> reconcile -> restore
             String txArgs = """

@@ -154,6 +154,9 @@ public class McpRoutes {
             case "folio_list_files" -> Map.of("files", registry.listFiles());
             case "folio_list_accounts" -> calculations.getAccounts(
                 reqStr(args, "fileId"), optDate(args, "asOf"), optStr(args, "currency"));
+            case "folio_get_ledger" -> calculations.getLedger(
+                reqStr(args, "fileId"), reqStr(args, "uuid"), optDate(args, "asOf"), optStr(args, "currency"),
+                optInt(args, "limit", 100), optInt(args, "offset", 0));
             case "folio_list_holdings" -> calculations.getHoldings(
                 reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"),
                 optStr(args, "currency"), optBool(args, "includeClosed", false));
@@ -373,6 +376,8 @@ public class McpRoutes {
         tools.add(tool("folio_list_files", "List all discovered Portfolio Performance files.", objSchema(Map.of(), List.of())));
         tools.add(tool("folio_list_accounts", "List depots (portfolios) and cash accounts in a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO currency")), List.of("fileId"))));
+        tools.add(tool("folio_get_ledger", "Statement of one cash account (balance + transactions with running balance) or depot (current positions + transactions), newest first. Use it to reconcile Folio against a real broker account.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Account or depot UUID from folio_list_accounts"), "asOf", strProp("ISO date YYYY-MM-DD"), "limit", intProp("Page size (default 100)"), "offset", intProp("Offset")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_holdings", "List open (and optionally closed) holdings and cash accounts.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp("all or depot/account UUID"), "includeClosed", boolProp("Include closed positions")), List.of("fileId"))));
         tools.add(tool("folio_get_overview", "Get portfolio KPIs (total value, gain, TTWROR, IRR) and allocation summary.",
