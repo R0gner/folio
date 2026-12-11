@@ -30,6 +30,8 @@ import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.QuoteFeedData;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Thin, isolated adapter over unmodified Portfolio Performance Core (name.abuchen.portfolio).
@@ -38,6 +40,9 @@ import org.eclipse.core.runtime.NullProgressMonitor;
  * TTWROR, IRR and taxonomy aggregations to Portfolio Performance.
  */
 public class PortfolioClientAdapter {
+
+    private static final Logger log = LoggerFactory.getLogger(PortfolioClientAdapter.class);
+
 
     public Client load(Path path, char[] password) throws IOException {
         return ClientFactory.load(path.toFile(), password, new NullProgressMonitor());
@@ -113,6 +118,7 @@ public class PortfolioClientAdapter {
                 if (!data.getErrors().isEmpty()) {
                     failed++;
                     String message = data.getErrors().get(0).getMessage();
+                    log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, message);
                     errors.add(security.getName() + ": " + message);
                     failures.add(new QuoteFailure(
                         security.getUUID(), security.getName(), feedId, message));
@@ -128,6 +134,11 @@ public class PortfolioClientAdapter {
                 }
             } catch (Exception e) {
                 failed++;
+                if (e instanceof RuntimeException) {
+                    log.warn("Quote fetch crashed for '{}' (feed {})", security.getName(), feedId, e);
+                } else {
+                    log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, e.getMessage());
+                }
                 errors.add(security.getName() + ": " + e.getMessage());
                 failures.add(new QuoteFailure(
                     security.getUUID(), security.getName(), feedId, e.getMessage()));
