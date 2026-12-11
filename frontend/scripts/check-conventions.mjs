@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * Folio's own conventions (AGENTS.md, "Page Standard"), checked by plain text rules in a few
+ * milliseconds. Each rule names the shared building block to use instead.
+ *
+ * Escape hatch for a justified exception, on the offending line or the line above:
+ *   // folio-allow <rule-id>: <reason>
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../src', import.meta.url));
+
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    return e.isDirectory() ? walk(p) : /\.(tsx?|json)$/.test(e.name) ? [p] : [];
+  });
+}
+
+const files = walk(ROOT).map((abs) => {
+  const path = relative(ROOT, abs).split(sep).join('/');
+  return { path, text: readFileSync(abs, 'utf8') };
+});
+const code = files.filter((f) => !f.path.endsWith('.json'));
+
+const under = (...prefixes) => (path) => prefixes.some((p) => path === p || path.startsWith(p));
+const GALLERY = 'pages/DevComponentsPage.tsx';
+
+/**
+ * `pattern` is searched line by line in every file that `scope` selects and `allow` does not.
+ * Keep rules few and high-signal: every one runs on every agent check.
+ */
+const RULES = [
+  {
+    id: 'raw-h1',
+    pattern: /<h1[\s>]/,
+    scope: under('pages/', 'components/'),
+    allow: under('components/layout/', 'components/ui/MarkdownView.tsx', GALLERY),
+    message: 'Page titles come from <PageHeader> (one h1 per page).',
+  },
+  {
+    id: 'raw-table',
+    pattern: /<table[\s>]/,
+    scope: under(''),
+    allow: under('components/ui/DataTable.tsx', 'components/ui/MarkdownView.tsx'),
+    message: 'Lists and tables use <PagedList> (DataTable on desktop, cards on mobile).',
+  },
+  {
+    id: 'direct-datatable',
+    pattern: /import\s*\{[^}]*\bDataTable\b(?!Column)[^}]*\}\s*from\s*'@\/components\/ui\/DataTable'/,
+    scope: under(''),
+    allow: under('components/ui/PagedList.tsx'),
+    message: 'Use <PagedList>; DataTable is its desktop half. Import only `type DataTableColumn`.',
+  },
+  {
+    id: 'mobile-list',
+    pattern: /className="[^"]*\bmd:hidden\b[^"]*\bdivide-y\b|className="[^"]*\bdivide-y\b[^"]*\bmd:hidden\b/,
+    scope: under(''),
+    allow: under('components/ui/PagedList.tsx'),
+    message: 'Hand-rolled mobile list: pass renderMobileRow to <PagedList>.',
+  },
+  {
+    id: 'load-more',
+    pattern: /\b(load|show) more\b|mehr (laden|anzeigen)|weitere laden/i,
+    scope: under(''),
+    message: 'Paged lists load automatically (PagedList pagination → InfiniteScrollSentinel). No "load more".',
+  },
+  {
+    id: 'manual-paging',
+    pattern: /\bfetchNextPage\b/,
+    scope: under('pages/', 'components/'),
+    allow: under('components/ui/PagedList.tsx', 'components/ui/InfiniteScrollSentinel.tsx', GALLERY),
+    message: 'Pass usePagedRows(query).pagination to <PagedList>; never trigger pages by hand.',
+  },
+  {
+    id: 'error-boilerplate',
+    pattern: /instanceof Error/,
+    scope: under(''),
+    allow: under('lib/errors.ts', 'api/'),
+    message: 'Use <QueryState>/<QueryError>/<MutationError> or errorMessage() from lib/errors.',
+  },
+  {
+    id: 'page-error-banner',
+    pattern: /\bErrorBanner\b/,
+    scope: under('pages/'),
+    message: 'Pages show query errors via <QueryState> or <QueryError>.',
+  },
+  {
+    id: 'web-storage',
+    pattern: /\b(sessionStorage|localStorage)\b/,
+    scope: under('pages/', 'components/'),
+    message: 'Persist page state with usePersistentState (hooks/usePersistentState).',
+  },
+  {
+    id: 'entity-url',
+    pattern: /['`"]\/securities\//,
+    scope: under('pages/', 'components/', 'hooks/'),
+    message: 'Link to securities with <SecurityLink> / useOpenSecurity (fromTab + scroll handled).',
+  },
+  {
+    id: 'bar-title',
+    pattern: /\bsetDetailTitle\b/,
+    scope: under('pages/', 'components/'),
+    allow: under('components/layout/PageHeader.tsx'),
+    message: 'Titles come from <PageHeader>; in-place sub-views use useBarTitle (AGENTS.md exception).',
+  },
+];
+
+const violations = [];
+const report = (path, line, id, message) => violations.push(`${path}:${line}  ${id}  ${message}`);
+const allowed = (lines, i, id) => [lines[i], lines[i - 1] ?? ''].some((l) => l.includes(`folio-allow ${id}`));
+
+for (const rule of RULES) {
+  for (const f of files) {
+    if (!rule.scope(f.path) || rule.allow?.(f.path)) continue;
+    const lines = f.text.split('\n');
+    lines.forEach((l, i) => {
+      if (rule.pattern.test(l) && !allowed(lines, i, rule.id)) report(f.path, i + 1, rule.id, rule.message);
+    });
+  }
+}
+
+// Every route page is <Page> + <PageHeader>.
+for (const f of code) {
+  if (!f.path.startsWith('pages/') || f.path === GALLERY) continue;
+  for (const tag of ['<Page>', '<PageHeader']) {
+    if (!f.text.includes(tag) && !f.text.includes(tag.replace('>', ' '))) {
+      report(f.path, 1, 'page-skeleton', `Missing ${tag}: every page is <Page> → <PageHeader> → <PageSection>s.`);
+    }
+  }
+}
+
+// Every shared building block has a gallery entry (/dev/components).
+const NOT_IN_GALLERY = new Set([
+  'layout/AppShell.tsx',
+  'layout/GlobalControls.tsx',
+  'layout/LoginScreen.tsx',
+  'ui/DataTable.tsx', // shown through PagedList
+  'ui/InfiniteScrollSentinel.tsx', // shown through PagedList
+  'ui/MarkdownView.tsx',
+  'ui/Select.tsx', // shown through SortSelect
+  'ui/Skeleton.tsx', // shown through QueryState / KpiCard
+]);
+const gallery = files.find((f) => f.path === GALLERY)?.text ?? '';
+for (const f of code) {
+  const m = f.path.match(/^components\/((?:ui|layout)\/(\w+)\.tsx)$/);
+  if (!m || NOT_IN_GALLERY.has(m[1])) continue;
+  if (!gallery.includes(`@/components/${m[1].replace('.tsx', '')}'`)) {
+    report(f.path, 1, 'gallery', `Add ${m[2]} to the component gallery (${GALLERY}).`);
+  }
+}
+
+if (violations.length > 0) {
+  console.error(violations.join('\n'));
+  console.error(`\n${violations.length} convention violation(s). See AGENTS.md "Page Standard".`);
+  process.exit(1);
+}
+console.log(`conventions ok (${RULES.length + 2} rules, ${files.length} files)`);
