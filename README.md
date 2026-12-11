@@ -2,7 +2,7 @@
 
 **Hosted Portfolio Performance** — a fast, lightweight, self-hosted web app (PWA), REST API, and MCP server built directly on top of the unmodified [Portfolio Performance](https://github.com/portfolio-performance/portfolio) Java core.
 
-[**Live Interactive Demo**](https://r0gner.github.io/folio/) · [**Component Gallery**](https://r0gner.github.io/folio/dev/components) · [**Architecture & Roadmap**](docs/architecture.md) · [**PP Feature Coverage**](docs/feature-coverage.md)
+[**Live Interactive Demo**](https://r0gner.github.io/folio/) · [**Component Gallery**](https://r0gner.github.io/folio/dev/components) · [**Architecture**](docs/architecture.md) · [**Roadmap**](docs/roadmap.md) · [**PP Feature Coverage**](docs/feature-coverage.md)
 
 ![Folio — Hosted Portfolio Performance](docs/images/hero-collage.png)
 
@@ -14,7 +14,7 @@ Folio keeps **100% native compatibility** with your existing `.portfolio` and `.
 
 ## What's in v0.2 (Safe Write API, MCP Server & PDF/CSV Import)
 
-- **Native Streamable HTTP MCP Server (`POST /mcp`):** JSON-RPC 2.0 MCP endpoint with **17 read/write/safety tools**, accounting-rules resources (`folio://accounting-rules`, `folio://files/{id}/accounting-rules`), and a built-in `folio-broker-sync` prompt embedding your accounting rules and mandatory `dryRun` → commit → `reconcile` → rollback-on-discrepancy workflow for AI agents (OpenClaw, Claude, etc.).
+- **Native Streamable HTTP MCP Server (`POST /mcp`):** JSON-RPC 2.0 MCP endpoint with **21 read/write/safety tools**, accounting-rules resources (`folio://accounting-rules`, `folio://files/{id}/accounting-rules`), and a built-in `folio-broker-sync` prompt embedding your accounting rules and mandatory `dryRun` → commit → `reconcile` → rollback-on-discrepancy workflow for AI agents (OpenClaw, Claude, etc.).
 - **Safe Write REST API & Broker Reconciliation:** Atomic all-or-nothing `POST /transactions` (`?dryRun=true`, `skipDuplicates`, portable `[ref:<externalId>]` idempotency inside `transaction.note`), `DELETE /transactions/{uuid}`, `GET /search/securities`, `POST/PATCH /instruments`, and `POST /reconcile` (holdings + cash balance verification).
 - **PDF & CSV Import (`POST /import/pdf`, `POST /import/csv` + Web UI):** Drag-and-drop multi-PDF and CSV import powered by Portfolio Performance's 100+ native bank extractors (`PDFImportAssistant` + `CSVImporter`), with mandatory `dryRun=true` preview before committing.
 - **Activity, Pre-Write Snapshot Backups & Accounting Rules (`/activity`):** Automatic fsynced Pre-Write Snapshot Backup before every structural mutation, 1-click safe restore (with pre-restore safety snapshot), append-only JSONL Audit Log, and customizable `/data/accounting-rules.md`.
@@ -66,8 +66,9 @@ See [.env.example](.env.example) for the full list:
 
 ## Documentation & Roadmap
 
-- [docs/architecture.md](docs/architecture.md) — System architecture, tech stack, and `v0.1` → `v0.4` roadmap
-- [docs/v0.2-plan.md](docs/v0.2-plan.md) — Folio v0.2 Safe Write, MCP & Import design plan
+- [docs/roadmap.md](docs/roadmap.md) — Release roadmap (`v0.1` shipped through `v0.6+`)
+- [docs/architecture.md](docs/architecture.md) — System architecture and tech stack
+- [docs/v0.3-plan.md](docs/v0.3-plan.md) — Folio `v0.3` Analysis vs. Data Management UI design plan
 - [docs/api-contract.md](docs/api-contract.md) — Full REST API & Streamable HTTP MCP (`/mcp`) contract
 - [docs/feature-coverage.md](docs/feature-coverage.md) — Portfolio Performance 0.91.0 vs. Folio coverage matrix
 

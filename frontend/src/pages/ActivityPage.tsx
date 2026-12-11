@@ -532,7 +532,7 @@ export function ActivityPage() {
                 aria-label={t('activity.tabRules')}
                 placeholder={t('activity.rulesEditorPlaceholder')}
                 spellCheck={false}
-                className="w-full min-h-[380px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
+                className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-18.5rem)] md:min-h-[460px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
               />
             ) : (
               <MarkdownView content={activeRulesText} />

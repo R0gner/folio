@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   Briefcase,
   Coins,
+  Download,
   Filter,
   History,
   LayoutDashboard,
@@ -25,6 +26,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { cn } from '@/lib/cn';
 import { FilterControls, GlobalControls, SettingsControls } from './GlobalControls';
 
@@ -66,6 +68,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [iosInstallOpen, setIosInstallOpen] = useState(false);
+  const { canInstall, isIosFallback, promptInstall } = usePwaInstall();
+
+  const handleInstallClick = () => {
+    setMobileNavOpen(false);
+    if (isIosFallback) {
+      setIosInstallOpen(true);
+    } else {
+      void promptInstall();
+    }
+  };
 
   const isSecurityDetail =
     location.pathname.startsWith('/securities/') || /^\/holdings\/.+/.test(location.pathname);
@@ -188,6 +201,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
+
+        {canInstall && (
+          <div className="p-2 border-t border-border">
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              aria-label={t('controls.installApp')}
+              title={collapsed ? t('controls.installApp') : undefined}
+              className={cn(
+                'w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium bg-accent/12 text-accent hover:bg-accent/20 border border-accent/25 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                collapsed && 'justify-center px-0',
+              )}
+            >
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="truncate">{t('controls.installApp')}</span>}
+            </button>
+          </div>
+        )}
       </aside>
 
       {/* Main Column */}
@@ -392,7 +423,49 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
+        {canInstall && (
+          <div className="p-2.5 border-t border-border">
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              aria-label={t('controls.installApp')}
+              className="w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left bg-accent/12 text-accent hover:bg-accent/20 active:bg-accent/20 border border-accent/25 transition-colors cursor-pointer"
+            >
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('controls.installApp')}</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* iOS Safari Install Instructions Dialog */}
+      <Dialog.Root open={iosInstallOpen} onOpenChange={setIosInstallOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+          <Dialog.Content className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 w-auto sm:w-full sm:max-w-sm rounded-xl border border-border bg-surface p-5 shadow-2xl space-y-3 focus:outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <Dialog.Title className="text-base font-semibold text-fg">
+                {t('controls.installIosTitle')}
+              </Dialog.Title>
+              <Dialog.Close asChild>
+                <Button variant="ghost" size="iconSm" aria-label="Close">
+                  <X className="h-4 w-4" />
+                </Button>
+              </Dialog.Close>
+            </div>
+            <Dialog.Description className="text-sm text-fg-muted leading-relaxed">
+              {t('controls.installIosDesc')}
+            </Dialog.Description>
+            <div className="flex justify-end pt-1">
+              <Dialog.Close asChild>
+                <Button variant="default" size="sm">
+                  {t('import.close')}
+                </Button>
+              </Dialog.Close>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* PDF / CSV Drag-and-Drop Import Modal (mounted only while open) */}
       {importModalOpen && (

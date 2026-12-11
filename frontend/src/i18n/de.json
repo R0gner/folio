@@ -33,7 +33,10 @@
     "expandSidebar": "Seitenleiste ausklappen",
     "openMenu": "Navigationsmenü öffnen",
     "logout": "Abmelden",
-    "import": "Importieren"
+    "import": "Importieren",
+    "installApp": "App installieren",
+    "installIosTitle": "Folio unter iOS installieren",
+    "installIosDesc": "Tippen Sie in Safari auf das Teilen-Symbol und wählen Sie „Zum Home-Bildschirm“, um Folio als App zu installieren."
   },
   "timeframes": {
     "1M": "1M",

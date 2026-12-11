@@ -33,7 +33,10 @@
     "expandSidebar": "Expand sidebar",
     "openMenu": "Open navigation menu",
     "logout": "Sign out",
-    "import": "Import"
+    "import": "Import",
+    "installApp": "Install App",
+    "installIosTitle": "Install Folio on iOS",
+    "installIosDesc": "Tap the Share button in Safari, then choose \"Add to Home Screen\" to install Folio as an app."
   },
   "timeframes": {
     "1M": "1M",

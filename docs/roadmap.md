@@ -1,0 +1,71 @@
+# Folio — Roadmap
+
+This document tracks what has shipped in **Folio** and what is planned across upcoming releases. For system architecture and tech stack details, see [docs/architecture.md](architecture.md).
+
+---
+
+## `v0.1` — Read-Only MVP & Homelab Foundation (Shipped)
+
+- **Build & Packaging:** Gradle task to fetch/extract pinned Portfolio Performance core JARs (SHA-256 verified), multi-stage multi-arch Dockerfile (`linux/amd64` + `linux/arm64`), `docker-compose.yml`, and ~120–150 MiB idle RAM footprint.
+- **File Registry & Safety:** Multi-file auto-discovery in `/data`, optional password support (`ClientFactory.load`), debounced `WatchService` auto-reload, per-file `ReentrantReadWriteLock`, Caffeine cache, and optimistic `mtime`/hash guard before any save.
+- **EoD Quote Updater:** Configurable nightly scheduler updating historical EoD prices (`Security.prices`) and FX rates, saved atomically with daily backup retention.
+- **Read-Only REST API (`/api/v1/files/{id}/...`):** Files, Accounts & Portfolios (Depots), Holdings, Performance (KPIs + daily timeseries), Instrument detail, Dividends/Earnings, Taxonomies, and Transactions — filterable by depot/account (`ClientFilter`), date range, and reporting currency.
+- **Web App (PWA, Dark & Light Mode, EN + DE):** Overview dashboard, Holdings (`List | Donut`), Instrument detail, Dividends, Taxonomies (Drill-Down Donut, Over Time, Treemap), infinite-scroll Transactions, global depot/account filter, and automatic file switcher.
+
+---
+
+## `v0.2` — Safe Write API, MCP Server, PDF/CSV Import & Trades (Shipped)
+
+- **Safe Write REST API & Reconciliation:** Atomic all-or-nothing `POST /transactions` (`?dryRun=true`, `skipDuplicates`, portable `[ref:<externalId>]` idempotency in `transaction.note`), `DELETE /transactions/{uuid}`, `GET /search/securities`, `POST`/`PATCH /instruments`, `PUT /instruments/{uuid}/taxonomies`, and `POST /reconcile` (holdings + cash balance verification).
+- **Native Streamable HTTP MCP Server (`POST /mcp`):** JSON-RPC 2.0 MCP endpoint with 21 read/write/safety tools, accounting-rules resources (`folio://accounting-rules`, `folio://files/{id}/accounting-rules`), and the `folio-broker-sync` prompt enforcing `dryRun` → commit → `reconcile` → rollback-on-discrepancy for AI agents.
+- **PDF & CSV Import (`POST /import/pdf`, `POST /import/csv` + Web UI):** Drag-and-drop multi-PDF and CSV import powered by Portfolio Performance's 100+ native bank extractors (`PDFImportAssistant` + `CSVImporter`) with mandatory `dryRun=true` preview before committing.
+- **Activity, Pre-Write Backups & Accounting Rules (`/activity`):** Automatic fsynced Pre-Write Snapshot Backup before every structural mutation, 1-click safe restore, append-only JSONL Audit Log, and editable `/data/accounting-rules.md`.
+- **Formally Verified Persistence Protocol:** Exhaustive zero-dependency BFS model checker (`.agents/skills/verify-folio-persistence/`) verifying 5 safety invariants across 89,059 reachable states in CI.
+- **Trades & PWA Polish:** Matched FIFO Trades view (`/trades`) via PP `TradeCollector`, `Transactions | Trades | Dividends` security detail tabs with `▲ Buy` / `▼ Sell` chart markers, collapsible Desktop & Mobile navigation, and installable PWA prompt.
+
+---
+
+## `v0.3` — Analysis vs. Data Management UI (`v0.3.0` – `v0.3.3`)
+
+*Goal: Make Folio a clean, standalone Portfolio Performance replacement for daily curation without cluttering the read-only analysis views.*
+
+See the full design and phased delivery specification in **[docs/v0.3-plan.md](v0.3-plan.md)**:
+
+- **`v0.3.0` — Navigation & Information Architecture Cleanup:** Split sidebar into `PORTFOLIO` (read-only analysis) and `MANAGE` (`Import`, `Data`, `System`), promote PDF/CSV import to full-page `/manage/import`, move `/activity` → `/manage/system` with Quote Engine status, and add non-blocking EoD staleness refresh.
+- **`v0.3.1` — Securities, Quote Feeds & Taxonomy Assignment (`/manage/data/securities`):** Filterable securities table, Security Drawer/Editor with live `POST /instruments/{uuid}/test-quote` feed check, retire flag, and taxonomy assignment.
+- **`v0.3.2` — Depots, Cash Accounts & Zero-Desktop Onboarding (`/manage/data/accounts`):** `POST`/`PATCH /portfolios` and `/accounts`, `.portfolio` export (`GET /files/{id}/download`), and creating empty `.portfolio` files (`POST /files`).
+- **`v0.3.3` — Manual Transaction Booking & Editing (`/manage/data/transactions`):** Atomic `PATCH /transactions/{uuid}` preserving PP cross-entry invariants, plus guided booking/edit UI for all transaction types.
+
+---
+
+## `v0.4` — On-Demand Intraday Quotes (SSE), Taxonomy Filtering & Saved Filters
+
+- **On-Demand Intraday Quotes Engine (SSE):** Zero idle polling — intraday/near-time quotes (`Security.latest`) are fetched only while an active browser session is connected, kept strictly in memory (never written into `.portfolio` XML), and streamed via Server-Sent Events (`/api/v1/files/{id}/quotes/stream`).
+- **Taxonomy & Category Filtering:** Filter all analysis views by any taxonomy category (e.g. `Wertpapierart` → Equity / ETF / Crypto) using PP's native `ClientClassificationFilter`.
+- **Saved Filters & Reporting Periods:** Read and expose PP's native saved `CLIENT_FILTER_DEFINITIONS` and custom `REPORTING_PERIODS`.
+- **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.
+
+---
+
+## `v0.5` — Customizable Dashboards (Pre-1.0 Flagship)
+
+User-configurable KPI and chart grid layouts (Overview widgets, custom date ranges, per-widget filters, multi-column responsive layouts).
+
+### Architectural Decision to Finalize Before Implementation
+
+Before implementing `v0.5`, Folio will explicitly decide between three dashboard persistence models:
+
+| Option | Description | Trade-offs |
+|---|---|---|
+| **1. PP Native (`client.getDashboards()`)** | Read and write Portfolio Performance's built-in dashboard definitions directly inside the `.portfolio` file. | Full round-trip compatibility with PP Desktop, but tightly constrained to PP's desktop widget types and fixed column model, and mixes UI layout edits into financial file commits/backups. |
+| **2. Folio-Native Storage (Outside `.portfolio`)** | Store dashboard layouts in a separate Folio config store under `/data` (e.g. `/data/dashboards.json`). | Full freedom for responsive desktop/mobile web grids and Folio-specific widgets; zero risk of polluting or mutating `.portfolio` XML; does not sync back to PP Desktop. |
+| **3. Hybrid (Recommended Candidate)** | Store Folio dashboards outside `.portfolio` for clean responsive layouts, with optional one-way import from PP's `client.getDashboards()` to bootstrap existing PP Desktop dashboards. | Gives PP Desktop users instant migration while keeping `.portfolio` strictly financial data and letting Folio evolve modern web widgets freely. |
+
+---
+
+## `v0.6+` — Watchlists, Alerts, Savings Plans & Optional Broker Modules
+
+- **Watchlists & Price Alerts:** Read and manage PP native `client.getWatchlists()` with configurable price/drawdown alert notifications (Webhook / Pushover / Telegram).
+- **Savings Plans Overview:** Visualize and track PP native `client.getPlans()` (Sparpläne).
+- **AI Auto-Classification:** Lightweight workflow to suggest and apply taxonomy classifications for unassigned securities.
+- **Optional Decoupled Broker Modules:** Strictly opt-in, decoupled broker sync/execution adapters (configured externally via user tokens), keeping Folio core 100% broker-agnostic.
