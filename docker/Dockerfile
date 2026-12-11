@@ -3,7 +3,9 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build Frontend (React + Vite -> static dist/)
 # -----------------------------------------------------------------------------
-FROM node:22-alpine AS frontend-builder
+# Build stages run on the build host's platform: their output (static files,
+# JARs) is architecture-independent, so multi-arch builds need no emulation.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
 
 WORKDIR /frontend
 
@@ -16,7 +18,7 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 # Stage 2: Build Backend (Gradle + pinned Portfolio Performance Core JARs)
 # -----------------------------------------------------------------------------
-FROM eclipse-temurin:21-jdk-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk-alpine AS backend-builder
 
 WORKDIR /backend
 
@@ -39,7 +41,8 @@ FROM eclipse-temurin:21-jre-alpine AS runtime
 
 LABEL org.opencontainers.image.title="Folio" \
       org.opencontainers.image.description="Hosted Portfolio Performance — self-hosted web app and REST API" \
-      org.opencontainers.image.licenses="Apache-2.0 AND EPL-1.0"
+      org.opencontainers.image.licenses="Apache-2.0 AND EPL-1.0" \
+      org.opencontainers.image.source="https://github.com/R0gner/folio"
 
 RUN addgroup -g 1000 -S folio \
     && adduser -u 1000 -S -G folio -h /app folio \

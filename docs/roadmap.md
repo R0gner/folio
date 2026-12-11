@@ -6,7 +6,7 @@ This document tracks what has shipped in **Folio** and what is planned across up
 
 ## `v0.1` — Read-Only MVP & Homelab Foundation (Shipped)
 
-- **Build & Packaging:** Gradle task to fetch/extract pinned Portfolio Performance core JARs (SHA-256 verified), multi-stage multi-arch Dockerfile (`linux/amd64` + `linux/arm64`), `docker-compose.yml`, and ~120–150 MiB idle RAM footprint.
+- **Build & Packaging:** Gradle task to fetch/extract pinned Portfolio Performance core JARs (SHA-256 verified), multi-stage multi-arch Dockerfile (`linux/amd64` + `linux/arm64`) published to `ghcr.io/r0gner/folio`, `docker-compose.yml`, and ~120–150 MiB idle RAM footprint.
 - **File Registry & Safety:** Multi-file auto-discovery in `/data`, optional password support (`ClientFactory.load`), debounced `WatchService` auto-reload, per-file `ReentrantReadWriteLock`, Caffeine cache, and optimistic `mtime`/hash guard before any save.
 - **EoD Quote Updater:** Configurable nightly scheduler updating historical EoD prices (`Security.prices`) and FX rates, saved atomically with daily backup retention.
 - **Read-Only REST API (`/api/v1/files/{id}/...`):** Files, Accounts & Portfolios (Depots), Holdings, Performance (KPIs + daily timeseries), Instrument detail, Dividends/Earnings, Taxonomies, and Transactions — filterable by depot/account (`ClientFilter`), date range, and reporting currency.
