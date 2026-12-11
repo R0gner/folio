@@ -12,6 +12,7 @@ Agents and scripts change the Portfolio Performance model through one catalog of
 - `accounts-and-depots-write` creates, renames, retires and deletes cash accounts (`account.*`) and depots (`depot.*`); names are unique per kind, deletes only succeed without transactions.
 - `instruments-write` covers securities completely: master data incl. target currency, calendar and latest-quote feed, delete when unused, manual prices (set/delete range), single-security quote refresh, split/note events, and a feed test that never writes (`POST /instruments/test-feed`, MCP `folio_test_quote_feed`).
 - `transactions-write` covers bookings completely: create (incl. booking time, depot transfer `SECURITY_TRANSFER`, cross-currency `TRANSFER` with `fxRate`), `transaction.update` (either side of a coupled entry; re-booked with a new uuid, omitted fields kept) and delete; the read model shows `externalId`, `fxRate` and the counterparty.
+- `taxonomies-write` creates taxonomies (empty or from a PP template), builds and reshapes the category tree (create, rename, recolour, target weight, move, reorder, delete) and assigns securities and cash accounts with weights (`taxonomy.*`, `category.*`).
 - `changeset-strict-input` rejects unknown input fields and unknown operations with `422`.
 
 ## How to get to it (user POV)
