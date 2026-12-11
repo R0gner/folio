@@ -133,7 +133,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { detailTitle, largeTitleInView } = usePortfolio();
+  const { detailTitle, largeTitleInView, filter } = usePortfolio();
+  const filtersActive = filter !== 'all';
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -428,8 +429,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               onOpenChange={handleFilterOpenChange}
               title={t('controls.filters')}
               trigger={
-                <Button variant="ghost" size="icon" aria-label={t('controls.filters')} className="h-11 w-11 text-fg-muted hover:text-fg">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={filtersActive ? t('controls.filtersActive') : t('controls.filters')}
+                  className={cn('relative h-11 w-11 hover:text-fg', filtersActive ? 'text-accent' : 'text-fg-muted')}
+                >
                   <SlidersHorizontal className="h-4 w-4" />
+                  {filtersActive && (
+                    <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                  )}
                 </Button>
               }
             >

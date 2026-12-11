@@ -1,11 +1,16 @@
 package dev.folio.core;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.TransactionPair;
@@ -41,31 +46,85 @@ public final class ClientViews {
 
     /**
      * Returns {@code client} itself for "all"/blank, otherwise PP's filtered view. The filter is a
-     * comma-separated list of at most one depot/account UUID and at most one taxonomy category as
-     * {@code <taxonomyId>:<categoryId>} (category ids from PP templates repeat across taxonomies);
-     * the category narrows to the securities (and cash accounts) assigned to it, with partial weights,
-     * after the depot/account filter, the order PP's own classification filter expects.
+     * comma-separated list of at most one depot/account UUID and any number of taxonomy categories as
+     * {@code <taxonomyId>:<categoryId>} (category ids from PP templates repeat across taxonomies).
+     * Categories of one taxonomy combine with OR, different taxonomies with AND (weights multiply);
+     * the result narrows the depot/account view via PP's classification filter, the order it expects.
      */
     public static Client applyFilter(Client client, String filter) {
         if (filter == null || filter.isBlank() || "all".equalsIgnoreCase(filter.trim())) {
             return client;
         }
         Client view = client;
-        Classification category = null;
+        Map<Taxonomy, List<Classification>> categories = new LinkedHashMap<>();
         boolean scoped = false;
         for (String raw : filter.split(",")) {
             String id = raw.trim();
             if (id.isEmpty() || "all".equalsIgnoreCase(id)) continue;
             if (id.contains(":")) {
-                if (category != null) throw new IllegalArgumentException("At most one category per filter: " + filter);
-                category = findCategory(client, id);
+                int sep = id.indexOf(':');
+                Taxonomy taxonomy = client.getTaxonomy(id.substring(0, sep));
+                Classification c = taxonomy == null ? null : taxonomy.getClassificationById(id.substring(sep + 1));
+                if (c == null || c.getParent() == null) throw new IllegalArgumentException("Unknown category: " + id);
+                categories.computeIfAbsent(taxonomy, t -> new ArrayList<>()).add(c);
                 continue;
             }
             if (scoped) throw new IllegalArgumentException("At most one depot or account per filter: " + filter);
             view = scope(client, id);
             scoped = true;
         }
-        return category == null ? view : new ClientClassificationFilter(category).filter(view);
+        return categories.isEmpty() ? view : new ClientClassificationFilter(combine(categories)).filter(view);
+    }
+
+    /**
+     * One synthetic classification (never attached to the model) holding each vehicle's combined weight:
+     * the sum of its weights within a taxonomy's selected categories (capped at 100 %), multiplied across
+     * taxonomies; a vehicle missing from any taxonomy's selection drops out.
+     */
+    private static Classification combine(Map<Taxonomy, List<Classification>> categories) {
+        Map<InvestmentVehicle, Double> combined = null;
+        for (List<Classification> selected : categories.values()) {
+            Map<InvestmentVehicle, Integer> weights = new HashMap<>();
+            for (Classification c : selected) {
+                // a category whose ancestor is selected too is already covered by it
+                if (selected.stream().noneMatch(other -> other != c && isAncestor(other, c))) collect(c, weights);
+            }
+            if (combined == null) {
+                combined = new HashMap<>();
+                for (var e : weights.entrySet()) combined.put(e.getKey(), share(e.getValue()));
+            } else {
+                Map<InvestmentVehicle, Double> next = new HashMap<>();
+                for (var e : combined.entrySet()) {
+                    Integer w = weights.get(e.getKey());
+                    if (w != null) next.put(e.getKey(), e.getValue() * share(w));
+                }
+                combined = next;
+            }
+        }
+        Classification out = new Classification("folio-filter", "filter");
+        combined.forEach((vehicle, share) -> {
+            int weight = (int) Math.round(share * Classification.ONE_HUNDRED_PERCENT);
+            if (weight > 0) out.addAssignment(new Classification.Assignment(vehicle, weight));
+        });
+        return out;
+    }
+
+    private static void collect(Classification c, Map<InvestmentVehicle, Integer> weights) {
+        for (Classification.Assignment a : c.getAssignments()) {
+            weights.merge(a.getInvestmentVehicle(), a.getWeight(), Integer::sum);
+        }
+        for (Classification child : c.getChildren()) collect(child, weights);
+    }
+
+    private static boolean isAncestor(Classification candidate, Classification c) {
+        for (Classification p = c.getParent(); p != null; p = p.getParent()) {
+            if (p == candidate) return true;
+        }
+        return false;
+    }
+
+    private static double share(int weight) {
+        return Math.min(weight, Classification.ONE_HUNDRED_PERCENT) / (double) Classification.ONE_HUNDRED_PERCENT;
     }
 
     private static Client scope(Client client, String uuid) {
@@ -80,14 +139,6 @@ public final class ClientViews {
             }
         }
         throw new IllegalArgumentException("Unknown filter UUID: " + uuid);
-    }
-
-    private static Classification findCategory(Client client, String term) {
-        int sep = term.indexOf(':');
-        Taxonomy taxonomy = client.getTaxonomy(term.substring(0, sep));
-        Classification c = taxonomy == null ? null : taxonomy.getClassificationById(term.substring(sep + 1));
-        if (c == null || c.getParent() == null) throw new IllegalArgumentException("Unknown category: " + term);
-        return c;
     }
 
     public static LocalDate earliestTransactionDate(Client client) {
