@@ -432,7 +432,9 @@
     "expired_other": "{{name}}-Login abgelaufen: {{count}} Wertpapiere ohne Kurse",
     "expiredHint": "Unter Kursquellen neu anmelden",
     "refreshFailed_one": "{{count}} Wertpapier: {{name}} lieferte keine Kurse",
-    "refreshFailed_other": "{{count}} Wertpapiere: {{name}} lieferte keine Kurse"
+    "refreshFailed_other": "{{count}} Wertpapiere: {{name}} lieferte keine Kurse",
+    "keyRejected_one": "{{name}} lehnt den API-Key ab: {{count}} Wertpapier ohne Kurse",
+    "keyRejected_other": "{{name}} lehnt den API-Key ab: {{count}} Wertpapiere ohne Kurse"
   },
   "quoteSources": {
     "title": "Kursquellen",
@@ -482,7 +484,9 @@
     "whereIsFile": "Wo finde ich die Datei?",
     "prefsMerge": "Folio übernimmt nur die API-Keys daraus, nicht die Datei. Ein neuer Import überschreibt die Keys, die in der Datei stehen; alle anderen bleiben.",
     "planFree": "Kostenloses Konto",
-    "planPaid": "Abo: {{plan}}"
+    "planPaid": "Abo: {{plan}}",
+    "keyWorks": "Key funktioniert",
+    "keyRejected": "Key abgelehnt"
   },
   "periods": {
     "title": "Zeitraum",
@@ -547,5 +551,34 @@
       "since": "Seit",
       "year": "Jahr"
     }
+  },
+  "errors": {
+    "read-only": "Folio läuft im Nur-Lesen-Modus, Änderungen sind gesperrt.",
+    "file-not-found": "Die Portfolio-Datei „{{file}}“ gibt es nicht (mehr).",
+    "file-changed": "Die Datei „{{file}}“ wurde außerhalb von Folio geändert. Folio lädt sie neu, bitte versuche es dann noch einmal.",
+    "file-missing": "Die Datei „{{file}}“ ist nicht mehr da (gelöscht oder umbenannt). Folio schreibt nichts.",
+    "file-unavailable": "Die Datei „{{file}}“ ist nach einem Fehler vorübergehend nicht verfügbar.",
+    "file-exists": "Eine Datei „{{name}}“ gibt es schon.",
+    "file-name-invalid": "Der Dateiname darf 1 bis 80 Buchstaben, Ziffern, Leerzeichen, _ - . enthalten und muss mit Buchstabe oder Ziffer beginnen.",
+    "account-not-found": "Dieses Konto bzw. Depot gibt es nicht (mehr).",
+    "backup-not-found": "Dieses Backup gibt es nicht (mehr).",
+    "watchlist-exists": "Eine Watchlist „{{name}}“ gibt es schon.",
+    "watchlist-not-found": "Die Watchlist „{{name}}“ gibt es nicht (mehr).",
+    "period-invalid": "„{{code}}“ ist kein gültiger Berichtszeitraum.",
+    "period-not-listed": "Der Berichtszeitraum ist nicht in der Liste.",
+    "rules-empty": "Die Buchungsregeln dürfen nicht leer sein.",
+    "instrument-currency-locked": "Die Währung von „{{name}}“ lässt sich nicht ändern, es gibt schon Buchungen.",
+    "instrument-has-transactions": "„{{name}}“ hat Buchungen. Statt zu löschen bitte inaktiv setzen.",
+    "instrument-in-plan": "„{{name}}“ wird im Sparplan „{{plan}}“ verwendet.",
+    "quote-source-unknown": "Diese Kursquelle kennt Folio nicht.",
+    "quote-key-empty": "Bitte einen Key eingeben.",
+    "prefs-no-keys": "In der Datei steht kein API-Key. Erwartet wird {{file}} aus Portfolio Performance, mit eingetragenen Keys.",
+    "prefs-invalid": "Das ist keine Einstellungsdatei von Portfolio Performance.",
+    "prefs-too-large": "Die Datei ist zu groß für eine Einstellungsdatei.",
+    "pp-login-no-code": "In der eingefügten Adresse steht kein Login-Code (…/success?code=…&state=…).",
+    "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden. ({{reason}})",
+    "pp-login-unavailable": "Der PP-Login ist in dieser Version nicht verfügbar.",
+    "credentials-not-saved": "Die Zugangsdaten konnten nicht gespeichert werden.",
+    "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der Key prüfen lässt."
   }
 }

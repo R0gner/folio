@@ -1,5 +1,6 @@
 package dev.folio.service;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
 import dev.folio.service.ServiceExceptions.ReadOnlyException;
@@ -111,7 +112,7 @@ public class QuoteUpdateService implements AutoCloseable {
 
     public QuoteRefreshResult refreshFile(String fileId) throws IOException {
         if (readOnly) {
-            throw new ReadOnlyException("Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
+            throw new ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(), "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
         }
         long start = System.currentTimeMillis();
         if (exchangeRates != null) {

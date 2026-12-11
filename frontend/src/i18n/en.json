@@ -432,7 +432,9 @@
     "expired_other": "{{name}} login expired: {{count}} securities without prices",
     "expiredHint": "Sign in again under Quote sources",
     "refreshFailed_one": "{{count}} security: {{name}} returned no prices",
-    "refreshFailed_other": "{{count}} securities: {{name}} returned no prices"
+    "refreshFailed_other": "{{count}} securities: {{name}} returned no prices",
+    "keyRejected_one": "{{name}} rejects the API key: {{count}} security without prices",
+    "keyRejected_other": "{{name}} rejects the API key: {{count}} securities without prices"
   },
   "quoteSources": {
     "title": "Quote sources",
@@ -482,7 +484,9 @@
     "whereIsFile": "Where do I find the file?",
     "prefsMerge": "Folio takes only the API keys from it, not the file. A new import overwrites the keys in the file; all others stay.",
     "planFree": "Free account",
-    "planPaid": "Plan: {{plan}}"
+    "planPaid": "Plan: {{plan}}",
+    "keyWorks": "Key works",
+    "keyRejected": "Key rejected"
   },
   "periods": {
     "title": "Period",
@@ -547,5 +551,34 @@
       "since": "Since",
       "year": "Year"
     }
+  },
+  "errors": {
+    "read-only": "Folio runs in read-only mode; changes are blocked.",
+    "file-not-found": "The portfolio file “{{file}}” does not exist (anymore).",
+    "file-changed": "“{{file}}” was changed outside Folio. Folio reloads it; please try again then.",
+    "file-missing": "“{{file}}” is gone (deleted or renamed). Folio does not write.",
+    "file-unavailable": "“{{file}}” is temporarily unavailable after an error.",
+    "file-exists": "A file “{{name}}” already exists.",
+    "file-name-invalid": "The file name may have 1 to 80 letters, digits, spaces, _ - . and must start with a letter or digit.",
+    "account-not-found": "This account or depot does not exist (anymore).",
+    "backup-not-found": "This backup does not exist (anymore).",
+    "watchlist-exists": "A watchlist “{{name}}” already exists.",
+    "watchlist-not-found": "The watchlist “{{name}}” does not exist (anymore).",
+    "period-invalid": "“{{code}}” is not a valid reporting period.",
+    "period-not-listed": "The reporting period is not in the list.",
+    "rules-empty": "The accounting rules must not be empty.",
+    "instrument-currency-locked": "The currency of “{{name}}” cannot change; it already has transactions.",
+    "instrument-has-transactions": "“{{name}}” has transactions. Set it inactive instead of deleting it.",
+    "instrument-in-plan": "“{{name}}” is used by the savings plan “{{plan}}”.",
+    "quote-source-unknown": "Folio does not know this quote source.",
+    "quote-key-empty": "Please enter a key.",
+    "prefs-no-keys": "The file holds no API key. Expected Portfolio Performance's {{file}} with keys entered.",
+    "prefs-invalid": "This is not a Portfolio Performance preferences file.",
+    "prefs-too-large": "The file is too large for a preferences file.",
+    "pp-login-no-code": "The pasted address contains no login code (…/success?code=…&state=…).",
+    "pp-login-failed": "Signing in to Portfolio Performance did not work. Please sign in again. ({{reason}})",
+    "pp-login-unavailable": "The PP login is not available in this version.",
+    "credentials-not-saved": "The credentials could not be saved.",
+    "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with."
   }
 }

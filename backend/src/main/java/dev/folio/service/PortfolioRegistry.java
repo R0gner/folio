@@ -1,5 +1,6 @@
 package dev.folio.service;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import java.io.IOException;
@@ -303,7 +304,8 @@ public class PortfolioRegistry implements AutoCloseable {
     public ManagedPortfolio require(String fileId) {
         ManagedPortfolio managed = portfolios.get(fileId);
         if (managed == null) {
-            throw new PortfolioNotFoundException("No portfolio file with id '" + fileId + "' is registered.");
+            throw new PortfolioNotFoundException(ErrorCode.FILE_NOT_FOUND, java.util.Map.of("file", fileId),
+                "No portfolio file with id '" + fileId + "' is registered.");
         }
         return managed;
     }
@@ -313,7 +315,7 @@ public class PortfolioRegistry implements AutoCloseable {
         managed.lock().readLock().lock();
         try {
             if (managed.isPoisoned()) {
-                throw new ServiceExceptions.ServiceUnavailableException(
+                throw new ServiceExceptions.ServiceUnavailableException(ErrorCode.FILE_UNAVAILABLE, java.util.Map.of("file", fileId),
                     "Portfolio '" + fileId + "' is temporarily unavailable after a failed recovery: "
                         + managed.poisonedReason());
             }
@@ -328,7 +330,7 @@ public class PortfolioRegistry implements AutoCloseable {
         managed.lock().writeLock().lock();
         try {
             if (managed.isPoisoned()) {
-                throw new ServiceExceptions.ServiceUnavailableException(
+                throw new ServiceExceptions.ServiceUnavailableException(ErrorCode.FILE_UNAVAILABLE, java.util.Map.of("file", fileId),
                     "Portfolio '" + fileId + "' is temporarily unavailable after a failed recovery: "
                         + managed.poisonedReason());
             }

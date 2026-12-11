@@ -1,0 +1,47 @@
+package dev.folio.core;
+
+/**
+ * Stable codes of errors a user can see. The API sends {@code code} + {@code params} in the problem
+ * body and the web UI translates {@code errors.<id>} (frontend/src/i18n), so messages appear in the
+ * user's language; the English exception message stays for agents (MCP) and logs.
+ * Every code needs a key in each locale (QuoteSourcesTest / ErrorCodesTest guard it).
+ */
+public enum ErrorCode {
+    READ_ONLY("read-only"),
+    FILE_NOT_FOUND("file-not-found"),
+    FILE_CHANGED("file-changed"),
+    FILE_MISSING("file-missing"),
+    FILE_UNAVAILABLE("file-unavailable"),
+    FILE_EXISTS("file-exists"),
+    FILE_NAME_INVALID("file-name-invalid"),
+    ACCOUNT_NOT_FOUND("account-not-found"),
+    BACKUP_NOT_FOUND("backup-not-found"),
+    WATCHLIST_EXISTS("watchlist-exists"),
+    WATCHLIST_NOT_FOUND("watchlist-not-found"),
+    PERIOD_INVALID("period-invalid"),
+    PERIOD_NOT_LISTED("period-not-listed"),
+    RULES_EMPTY("rules-empty"),
+    INSTRUMENT_CURRENCY_LOCKED("instrument-currency-locked"),
+    INSTRUMENT_HAS_TRANSACTIONS("instrument-has-transactions"),
+    INSTRUMENT_IN_PLAN("instrument-in-plan"),
+    QUOTE_SOURCE_UNKNOWN("quote-source-unknown"),
+    QUOTE_KEY_EMPTY("quote-key-empty"),
+    PREFS_NO_KEYS("prefs-no-keys"),
+    PREFS_INVALID("prefs-invalid"),
+    PREFS_TOO_LARGE("prefs-too-large"),
+    PP_LOGIN_NO_CODE("pp-login-no-code"),
+    PP_LOGIN_FAILED("pp-login-failed"),
+    PP_LOGIN_UNAVAILABLE("pp-login-unavailable"),
+    CREDENTIALS_NOT_SAVED("credentials-not-saved"),
+    QUOTE_CHECK_NO_SECURITY("quote-check-no-security");
+
+    private final String id;
+
+    ErrorCode(String id) {
+        this.id = id;
+    }
+
+    public String id() {
+        return id;
+    }
+}

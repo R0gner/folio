@@ -60,8 +60,10 @@ class QuoteSourcesTest {
     @Test
     void prefsUploadAndMountedPrefsFileHandKeysToPpCore() throws Exception {
         try (TestApp app = TestApp.start(dataDir)) {
-            // an unrelated file is rejected with a hint where the right one lives
-            assertEquals(422, upload(app, "CALENDAR=de\n").statusCode());
+            // an unrelated file is rejected with a code the UI translates
+            HttpResponse<String> rejected = upload(app, "CALENDAR=de\n");
+            assertEquals(422, rejected.statusCode());
+            assertEquals("prefs-no-keys", TestApp.JSON.readTree(rejected.body()).get("code").asText());
 
             HttpResponse<String> res = upload(app, PREFS);
             assertEquals(200, res.statusCode(), res.body());
@@ -102,7 +104,8 @@ class QuoteSourcesTest {
         String url = account.startLogin();
         assertTrue(url.startsWith("https://accounts.portfolio-performance.info/"), url);
         assertTrue(url.contains("code_challenge="), url);
-        assertThrows(IllegalArgumentException.class, () -> account.completeLogin("http://localhost:49968/success?error=denied"));
+        assertThrows(dev.folio.core.CoreErrors.CoreValidationException.class,
+            () -> account.completeLogin("http://localhost:49968/success?error=denied"));
 
         account.logout();
         assertFalse(account.isLoggedIn());
@@ -125,6 +128,18 @@ class QuoteSourcesTest {
         assertEquals(java.util.List.of(), missing,
             "PP core has quote feeds with an API key that QuoteSourceCatalog does not know; add them there "
                 + "(preference key from PP's UIConstants.Preferences / Preference2EnvAddon)");
+    }
+
+    /** Every error code the UI may receive has a translation in each locale. */
+    @Test
+    void everyErrorCodeIsTranslated() throws Exception {
+        Path i18n = Path.of(System.getProperty("folio.frontend.dir", "../frontend"), "src", "i18n");
+        for (String locale : java.util.List.of("de", "en")) {
+            JsonNode errors = TestApp.JSON.readTree(i18n.resolve(locale + ".json").toFile()).path("errors");
+            for (dev.folio.core.ErrorCode code : dev.folio.core.ErrorCode.values()) {
+                assertTrue(errors.hasNonNull(code.id()), locale + ".json lacks errors." + code.id());
+            }
+        }
     }
 
     private static HttpResponse<String> upload(TestApp app, String content) throws Exception {

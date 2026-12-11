@@ -1,5 +1,6 @@
 package dev.folio.service;
 
+import dev.folio.core.ErrorCode;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import dev.folio.core.PortfolioClientAdapter;
@@ -51,7 +52,7 @@ public class CalculationService {
                                   int limit, int offset) {
         return computeCached(fileId, "ledger", ownerUuid, null, asOf, currency, limit + "|" + offset,
             managed -> adapter.computeLedger(fileId, managed.client(), ownerUuid, asOf, currency, limit, offset)
-                .orElseThrow(() -> new PortfolioNotFoundException(
+                .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.ACCOUNT_NOT_FOUND, java.util.Map.of("uuid", ownerUuid),
                     "No account or depot with uuid '" + ownerUuid + "' in file '" + fileId + "'.")));
     }
 

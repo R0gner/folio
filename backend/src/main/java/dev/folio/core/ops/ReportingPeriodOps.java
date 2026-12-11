@@ -1,5 +1,6 @@
 package dev.folio.core.ops;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.time.LocalDate;
@@ -72,7 +73,8 @@ public final class ReportingPeriodOps {
                     ReportingPeriod p = parse(in.code());
                     List<String> codes = codes(client);
                     if (!codes.remove(p.getCode())) {
-                        throw new CoreNotFoundException("No reporting period " + p.getCode() + " listed.");
+                        throw new CoreNotFoundException(ErrorCode.PERIOD_NOT_LISTED, java.util.Map.of("code", p.getCode()),
+                            "No reporting period " + p.getCode() + " listed.");
                     }
                     store(client, codes);
                     return OpOutcome.changed(p.getCode(), describe(p), "Removed reporting period " + p.getCode());
@@ -123,7 +125,8 @@ public final class ReportingPeriodOps {
     private static ReportingPeriod parse(String code) {
         String c = Inputs.required(code, "code");
         if (c.charAt(0) == 'G' || c.charAt(0) == 'H') {
-            throw new CoreValidationException("Past/future periods are only meant for dashboard widgets: " + c);
+            throw new CoreValidationException(ErrorCode.PERIOD_INVALID, java.util.Map.of("code", String.valueOf(c)),
+                "Past/future periods are only meant for dashboard widgets: " + c);
         }
         Optional<ReportingPeriod> p;
         try {
@@ -131,7 +134,8 @@ public final class ReportingPeriodOps {
         } catch (RuntimeException e) {
             p = Optional.empty();
         }
-        return p.orElseThrow(() -> new CoreValidationException("Not a PP reporting period code: " + c));
+        return p.orElseThrow(() -> new CoreValidationException(ErrorCode.PERIOD_INVALID,
+            java.util.Map.of("code", String.valueOf(c)), "Not a PP reporting period code: " + c));
     }
 
     private static Period describe(ReportingPeriod p) {

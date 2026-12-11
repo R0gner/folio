@@ -1,54 +1,91 @@
 package dev.folio.service;
 
+import dev.folio.core.CodedException;
+import dev.folio.core.ErrorCode;
+import java.util.Map;
+
+/** Service exceptions; each may carry an {@link ErrorCode} so the UI can show a translated message. */
 public final class ServiceExceptions {
 
     private ServiceExceptions() {}
 
-    public static class PortfolioNotFoundException extends RuntimeException {
+    public static class PortfolioNotFoundException extends CodedException {
         public PortfolioNotFoundException(String message) {
             super(message);
         }
+
+        public PortfolioNotFoundException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
     }
 
-    public static class OptimisticLockConflictException extends RuntimeException {
+    public static class OptimisticLockConflictException extends CodedException {
         public OptimisticLockConflictException(String message) {
             super(message);
         }
+
+        public OptimisticLockConflictException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
     }
 
-    public static class DuplicateConflictException extends RuntimeException {
+    public static class DuplicateConflictException extends CodedException {
         public DuplicateConflictException(String message) {
             super(message);
         }
+
+        public DuplicateConflictException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
     }
 
-    public static class InvalidQueryException extends RuntimeException {
+    public static class InvalidQueryException extends CodedException {
         public InvalidQueryException(String message) {
             super(message);
         }
+
+        public InvalidQueryException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
     }
 
-    public static class ValidationException extends RuntimeException {
+    public static class ValidationException extends CodedException {
         public ValidationException(String message) {
             super(message);
         }
+
+        public ValidationException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
     }
 
-    public static class ReadOnlyException extends RuntimeException {
+    public static class ReadOnlyException extends CodedException {
         public ReadOnlyException(String message) {
             super(message);
         }
-    }
 
-    public static class ServiceUnavailableException extends RuntimeException {
-        public ServiceUnavailableException(String message) {
-            super(message);
+        public ReadOnlyException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
         }
     }
 
-    public static class ForbiddenOriginException extends RuntimeException {
+    public static class ServiceUnavailableException extends CodedException {
+        public ServiceUnavailableException(String message) {
+            super(message);
+        }
+
+        public ServiceUnavailableException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
+    }
+
+    public static class ForbiddenOriginException extends CodedException {
         public ForbiddenOriginException(String message) {
             super(message);
+        }
+
+        public ForbiddenOriginException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
         }
     }
 }

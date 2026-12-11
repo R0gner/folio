@@ -1,5 +1,6 @@
 package dev.folio.core.ops;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
@@ -101,13 +102,15 @@ public final class WatchlistOps {
         for (Watchlist w : client.getWatchlists()) {
             if (w.getName() != null && w.getName().trim().equalsIgnoreCase(n)) return w;
         }
-        throw new CoreNotFoundException("No watchlist named '" + n + "' found.");
+        throw new CoreNotFoundException(ErrorCode.WATCHLIST_NOT_FOUND, java.util.Map.of("name", n),
+            "No watchlist named '" + n + "' found.");
     }
 
     private static void requireUnique(Client client, String name, Watchlist self) {
         for (Watchlist w : client.getWatchlists()) {
             if (w != self && w.getName() != null && w.getName().trim().equalsIgnoreCase(name.trim())) {
-                throw new CoreDuplicateException("A watchlist named '" + w.getName() + "' already exists.");
+                throw new CoreDuplicateException(ErrorCode.WATCHLIST_EXISTS, java.util.Map.of("name", w.getName()),
+                    "A watchlist named '" + w.getName() + "' already exists.");
             }
         }
     }

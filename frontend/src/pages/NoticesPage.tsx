@@ -23,6 +23,8 @@ function useNoticeText() {
           : { title: t('notices.missingKey', { count: n.count, name }), hint: t('notices.missingKeyHint') };
       case 'quote-source-expired':
         return { title: t('notices.expired', { count: n.count, name }), hint: t('notices.expiredHint') };
+      case 'quote-key-rejected':
+        return { title: t('notices.keyRejected', { count: n.count, name }), hint: n.detail ?? '' };
       case 'quote-refresh-failed':
         return { title: t('notices.refreshFailed', { count: n.count, name }), hint: n.detail ?? '' };
       default:

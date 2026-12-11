@@ -2,8 +2,12 @@ export interface ProblemDetail {
   type?: string;
   title?: string;
   status: number;
+  /** English text for agents and logs; the UI prefers the translated `code`. */
   detail?: string;
   instance?: string;
+  /** Stable error code (backend ErrorCode); translated via `errors.<code>`. */
+  code?: string;
+  params?: Record<string, string | number>;
 }
 
 export interface AuthStatusResponse {
@@ -745,7 +749,7 @@ export interface ChangesResponse {
 
 // --- Quote sources & notices ---
 
-export type NoticeKind = 'quote-source-missing' | 'quote-source-expired' | 'quote-refresh-failed';
+export type NoticeKind = 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed';
 
 /** A problem that stays until it is fixed; derived from the current state, never dismissed. */
 export interface FolioNotice {
@@ -784,6 +788,8 @@ export interface QuoteSource {
   /** Securities (all files) whose quotes come from this source. */
   securities: number;
   helpUrl: string | null;
+  /** Last test fetch with the stored key (runs after every key change and on "Check"). */
+  lastCheck: { at: string; ok: boolean; security: string | null; error: string | null } | null;
 }
 
 export interface QuoteSourcesStatus {

@@ -60,6 +60,17 @@ public class NoticeService {
                         + ". Add it under Quote sources or import the Portfolio Performance preferences."));
         }
 
+        // A stored key the provider rejected in its last check.
+        quoteSources.failedKeyChecks().forEach((id, check) -> {
+            int count = usage.getOrDefault(id, 0);
+            if (count == 0) return;
+            Source s = QuoteSourceCatalog.byId(id).orElse(null);
+            if (s == null || !quoteSources.isReady(s)) return;
+            notices.add(new Notice("quote-key-rejected:" + id, "quote-key-rejected", "error", count, id, s.name(),
+                check.error(), "quote-sources",
+                s.name() + " rejected the API key (" + check.error() + "): " + securities(count) + " get no prices."));
+        });
+
         // Last refresh failures per feed, except feeds already reported as missing credentials.
         Set<String> reported = notices.stream().map(Notice::sourceId).collect(Collectors.toSet());
         Map<String, List<QuoteFailure>> byFeed = new LinkedHashMap<>();

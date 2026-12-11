@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.folio.api.mcp.McpRoutes;
+import dev.folio.core.CodedException;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
@@ -155,36 +156,40 @@ public class FolioServer implements AutoCloseable {
 
         // RFC 9457 error handling
         app.exception(ForbiddenOriginException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 403, "forbidden-origin", "Forbidden origin", e.getMessage()));
+            ProblemDetail.write(ctx, 403, "forbidden-origin", "Forbidden origin", e));
 
         app.exception(ReadOnlyException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 403, "read-only", "Read-only mode enabled", e.getMessage()));
+            ProblemDetail.write(ctx, 403, "read-only", "Read-only mode enabled", e));
 
         app.exception(ServiceUnavailableException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 503, "service-unavailable", "Portfolio temporarily unavailable", e.getMessage()));
+            ProblemDetail.write(ctx, 503, "service-unavailable", "Portfolio temporarily unavailable", e));
 
         app.exception(PortfolioNotFoundException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 404, "not-found", "Resource not found", e.getMessage()));
+            ProblemDetail.write(ctx, 404, "not-found", "Resource not found", e));
 
         app.exception(InvalidQueryException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 400, "bad-request", "Invalid request", e.getMessage()));
+            ProblemDetail.write(ctx, 400, "bad-request", "Invalid request", e));
 
         app.exception(ValidationException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 422, "unprocessable-entity", "Validation failed", e.getMessage()));
+            ProblemDetail.write(ctx, 422, "unprocessable-entity", "Validation failed", e));
 
         app.exception(IllegalArgumentException.class, (e, ctx) ->
             ProblemDetail.write(ctx, 400, "bad-request", "Invalid request", e.getMessage()));
 
         app.exception(DuplicateConflictException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 409, "conflict", "Duplicate resource", e.getMessage()));
+            ProblemDetail.write(ctx, 409, "conflict", "Duplicate resource", e));
 
         app.exception(OptimisticLockConflictException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 409, "conflict", "File modified externally", e.getMessage()));
+            ProblemDetail.write(ctx, 409, "conflict", "File modified externally", e));
 
         app.exception(Exception.class, (e, ctx) -> {
             log.error("Unhandled error on {} {}", ctx.method(), ctx.path(), e);
-            ProblemDetail.write(ctx, 500, "internal-error", "Internal server error",
-                e.getMessage() != null ? e.getMessage() : "Unexpected error");
+            if (CodedException.codeOf(e) != null) {
+                ProblemDetail.write(ctx, 500, "internal-error", "Internal server error", e);
+            } else {
+                ProblemDetail.write(ctx, 500, "internal-error", "Internal server error",
+                    e.getMessage() != null ? e.getMessage() : "Unexpected error");
+            }
         });
 
         app.error(404, ctx -> {

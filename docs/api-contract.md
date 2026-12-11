@@ -73,9 +73,13 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
   "title": "Portfolio file not found",
   "status": 404,
   "detail": "No portfolio file with id 'unknown' is registered.",
-  "instance": "/api/v1/files/unknown/overview"
+  "instance": "/api/v1/files/unknown/overview",
+  "code": "file-not-found",
+  "params": { "file": "unknown" }
 }
 ```
+
+`code` + `params` are present for errors a user can see (`core/ErrorCode`); clients translate them (the web UI uses `errors.<code>`). `detail` is always English.
 
 Standard problem types:
 - `bad-request` (400)
@@ -759,6 +763,7 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 |---|---|---|
 | `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
 | `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."}}` (empty value removes) | status |
+| `POST /api/v1/quote-sources/{id}/check` | | status; tries the stored key with one historical fetch for a security on that source (nothing saved) and stores `lastCheck {at, ok, security, error}`. Also runs after every key change/import. A rejected key raises a `quote-key-rejected` notice |
 | `DELETE /api/v1/quote-sources/{id}/keys` | | status |
 | `POST /api/v1/quote-sources/import-prefs` | multipart `file` or raw body: desktop `name.abuchen.portfolio.ui.prefs` | `{imported:[sourceId], keys:n}`; `422` when it holds no known key |
 | `POST /api/v1/quote-sources/pp/login` | | `{authorizeUrl}`: open in the browser |

@@ -1,5 +1,7 @@
 package dev.folio.service;
 
+import dev.folio.core.CodedException;
+import dev.folio.core.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -186,7 +188,7 @@ public class MutationExecutor {
 
     public void requireWritable() {
         if (config.readOnly()) {
-            throw new ReadOnlyException("Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
+            throw new ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(), "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
         }
     }
 
@@ -261,11 +263,11 @@ public class MutationExecutor {
         try {
             return op.apply(client, input, ctx);
         } catch (CoreValidationException | IllegalArgumentException e) {
-            throw new ValidationException(prefix + e.getMessage());
+            throw new ValidationException(CodedException.codeOf(e), CodedException.paramsOf(e), prefix + e.getMessage());
         } catch (CoreDuplicateException e) {
-            throw new DuplicateConflictException(prefix + e.getMessage());
+            throw new DuplicateConflictException(e.code(), e.params(), prefix + e.getMessage());
         } catch (CoreNotFoundException e) {
-            throw new PortfolioNotFoundException(prefix + e.getMessage());
+            throw new PortfolioNotFoundException(e.code(), e.params(), prefix + e.getMessage());
         }
     }
 
@@ -278,11 +280,13 @@ public class MutationExecutor {
         try {
             bytes = Files.readAllBytes(managed.path());
         } catch (NoSuchFileException e) {
-            throw new OptimisticLockConflictException("Portfolio file '" + managed.fileId()
+            throw new OptimisticLockConflictException(ErrorCode.FILE_MISSING, java.util.Map.of("file", managed.fileId()),
+                "Portfolio file '" + managed.fileId()
                 + "' no longer exists on disk (externally deleted or renamed). Refusing to write.");
         }
         if (!PersistenceService.sha256(bytes).equals(managed.loadedSha256())) {
-            throw new OptimisticLockConflictException("External modification detected for '" + managed.fileId()
+            throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
+                "External modification detected for '" + managed.fileId()
                 + "' (disk content differs from loaded state); retry after it has been reloaded.");
         }
         Path dir = Files.createTempDirectory("folio-changeset-");

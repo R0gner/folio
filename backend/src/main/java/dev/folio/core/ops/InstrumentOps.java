@@ -1,5 +1,6 @@
 package dev.folio.core.ops;
 
+import dev.folio.core.ErrorCode;
 import static dev.folio.core.CoreStrings.trimToNull;
 
 import dev.folio.core.CoreErrors.CoreDuplicateException;
@@ -163,7 +164,8 @@ public final class InstrumentOps {
                         String currency = AccountOps.currency(client, in.currency());
                         // Changing the currency of a security with bookings breaks PP's GROSS_VALUE/forex units
                         if (!currency.equals(sec.getCurrencyCode()) && sec.hasTransactions(client)) {
-                            throw new CoreValidationException("Cannot change currency of instrument '" + sec.getName()
+                            throw new CoreValidationException(ErrorCode.INSTRUMENT_CURRENCY_LOCKED,
+                                java.util.Map.of("name", sec.getName()), "Cannot change currency of instrument '" + sec.getName()
                                 + "' because it already has recorded transactions.");
                         }
                         sec.setCurrencyCode(currency);
@@ -190,12 +192,14 @@ public final class InstrumentOps {
                 (client, in, ctx) -> {
                     Security sec = require(client, in.uuid());
                     if (sec.hasTransactions(client)) {
-                        throw new CoreValidationException("Instrument '" + sec.getName()
+                        throw new CoreValidationException(ErrorCode.INSTRUMENT_HAS_TRANSACTIONS,
+                            java.util.Map.of("name", sec.getName()), "Instrument '" + sec.getName()
                             + "' has transactions; retire it instead.");
                     }
                     for (InvestmentPlan plan : client.getPlans()) {
                         if (plan.getSecurity() == sec) {
-                            throw new CoreValidationException("Instrument '" + sec.getName()
+                            throw new CoreValidationException(ErrorCode.INSTRUMENT_IN_PLAN,
+                                java.util.Map.of("name", sec.getName(), "plan", plan.getName()), "Instrument '" + sec.getName()
                                 + "' is used by savings plan '" + plan.getName() + "'.");
                         }
                     }

@@ -18,18 +18,20 @@ import { useQuoteSourceMutation, useQuoteSourcesQuery } from '@/hooks/useQueries
 import { cn } from '@/lib/cn';
 import { formatTimestamp } from '@/lib/format';
 
-type SourceState = 'missing' | 'ready' | 'unused';
+type SourceState = 'missing' | 'rejected' | 'ready' | 'unused';
 
 function stateOf(s: QuoteSource): SourceState {
   if (s.securities > 0 && !s.ready) return 'missing';
+  if (s.keys.some((k) => k.set) && s.lastCheck && !s.lastCheck.ok) return 'rejected';
   if (s.keys.some((k) => k.set) || (s.kind === 'account' && s.ready)) return 'ready';
   return 'unused';
 }
 
-const STATE_ORDER: Record<SourceState, number> = { missing: 0, ready: 1, unused: 2 };
+const STATE_ORDER: Record<SourceState, number> = { missing: 0, rejected: 0, ready: 1, unused: 2 };
 
 function StateMark({ state }: { state: SourceState }) {
   if (state === 'missing') return <TriangleAlert className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />;
+  if (state === 'rejected') return <CircleAlert className="h-4 w-4 shrink-0 text-negative" aria-hidden="true" />;
   if (state === 'ready') return <CircleCheck className="h-4 w-4 shrink-0 text-positive" aria-hidden="true" />;
   return <span className="h-4 w-4 shrink-0" aria-hidden="true" />;
 }
@@ -240,6 +242,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
   const statusText = useCallback(
     (s: QuoteSource) => {
       const set = s.keys.find((k) => k.set);
+      if (set && s.lastCheck && !s.lastCheck.ok) return `${set.hint ?? ''} · ${t('quoteSources.keyRejected')}`;
       if (set) return set.hint ?? t('quoteSources.keySet');
       return s.securities > 0 && s.required ? t('quoteSources.keyMissing') : t('quoteSources.noKey');
     },
@@ -314,6 +317,11 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
   const [values, setValues] = useState<Record<string, string>>({});
   const save = useQuoteSourceMutation((keys: Record<string, string>) => api.setQuoteSourceKeys(source.id, keys));
   const clear = useQuoteSourceMutation(() => api.clearQuoteSourceKeys(source.id));
+  const check = useQuoteSourceMutation(() => api.checkQuoteSourceKey(source.id));
+  const { locale } = usePortfolio();
+  // The dialog keeps the row it was opened with; a check returns the fresh status.
+  const current = check.data?.sources.find((s) => s.id === source.id) ?? source;
+  const lastCheck = current.lastCheck;
   const anySet = source.keys.some((k) => k.set);
   const changed = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()));
   const busy = save.isPending || clear.isPending;
@@ -376,6 +384,23 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
             )}
           </FormField>
         ))}
+        {anySet && source.securities > 0 && (
+          <div className="flex items-center gap-3">
+            <Button type="button" variant="secondary" size="sm" busy={check.isPending} onClick={() => check.mutate(undefined)}>
+              {t('quoteSources.check')}
+            </Button>
+            {lastCheck && (
+              <div role="status" className="min-w-0 text-[11px] text-fg-subtle">
+                <span className={cn('font-medium', lastCheck.ok ? 'text-positive' : 'text-negative')}>
+                  {lastCheck.ok ? t('quoteSources.keyWorks') : t('quoteSources.keyRejected')}
+                </span>{' '}
+                · {t('quoteSources.checkedAt', { time: formatTimestamp(lastCheck.at, locale, true) })}
+                {lastCheck.security && <> · {lastCheck.security}</>}
+                {!lastCheck.ok && lastCheck.error && <div className="text-negative break-words">{lastCheck.error}</div>}
+              </div>
+            )}
+          </div>
+        )}
         {source.helpUrl && (
           <a
             href={source.helpUrl}
@@ -390,6 +415,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
       </form>
       <MutationError mutation={save} />
       <MutationError mutation={clear} />
+      <MutationError mutation={check} />
     </ModalDialog>
   );
 }
@@ -446,14 +472,12 @@ function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
           <div className="mt-2.5 space-y-2.5">
             <p>{t('quoteSources.prefsHint')}</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-              <dt className="font-medium text-fg">Windows</dt>
-              <dd className="font-mono break-all">%LOCALAPPDATA%\PortfolioPerformance\workspace\{PREFS_SUBPATH_WIN}</dd>
-              <dt className="font-medium text-fg">macOS</dt>
-              <dd className="font-mono break-all">
-                ~/Library/Application Support/name.abuchen.portfolio.product/workspace/{PREFS_SUBPATH}
-              </dd>
-              <dt className="font-medium text-fg">Linux</dt>
-              <dd className="font-mono break-all">~/.PortfolioPerformance/workspace/{PREFS_SUBPATH}</dd>
+              {prefsPaths().map(({ os, path, current }) => (
+                <div key={os} className={cn('contents', !current && detectedOs && 'opacity-60')}>
+                  <dt className={cn('font-medium', current ? 'text-accent' : 'text-fg')}>{os}</dt>
+                  <dd className="font-mono break-all">{path}</dd>
+                </div>
+              ))}
             </dl>
             <p>{t('quoteSources.prefsMerge')}</p>
             <p>
@@ -466,6 +490,34 @@ function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
       </div>
     </PageSection>
   );
+}
+
+type DesktopOs = 'Windows' | 'macOS' | 'Linux';
+
+/** The OS this browser runs on, to list its path first (null on phones and when unknown). */
+function detectOs(): DesktopOs | null {
+  if (typeof navigator === 'undefined') return null;
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string; mobile?: boolean } };
+  if (nav.userAgentData?.mobile) return null;
+  const p = `${nav.userAgentData?.platform ?? ''} ${navigator.userAgent}`.toLowerCase();
+  if (/android|iphone|ipad/.test(p)) return null;
+  if (p.includes('win')) return 'Windows';
+  if (p.includes('mac')) return 'macOS';
+  if (p.includes('linux')) return 'Linux';
+  return null;
+}
+
+const detectedOs = detectOs();
+
+function prefsPaths(): { os: DesktopOs; path: string; current: boolean }[] {
+  const all: { os: DesktopOs; path: string }[] = [
+    { os: 'Windows', path: `%LOCALAPPDATA%\\PortfolioPerformance\\workspace\\${PREFS_SUBPATH_WIN}` },
+    { os: 'macOS', path: `~/Library/Application Support/name.abuchen.portfolio.product/workspace/${PREFS_SUBPATH}` },
+    { os: 'Linux', path: `~/.PortfolioPerformance/workspace/${PREFS_SUBPATH}` },
+  ];
+  return all
+    .map((p) => ({ ...p, current: p.os === detectedOs }))
+    .sort((a, b) => Number(b.current) - Number(a.current));
 }
 
 const PREFS_SUBPATH = '.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs';

@@ -1,5 +1,6 @@
 package dev.folio.api;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.ServiceExceptions.ValidationException;
@@ -37,6 +38,8 @@ public class QuoteSourceRoutes {
             ctx.json(quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys()));
         });
 
+        app.post("/api/v1/quote-sources/{id}/check", ctx -> ctx.json(quoteSources.checkKey(ctx.pathParam("id"))));
+
         app.delete("/api/v1/quote-sources/{id}/keys", ctx -> ctx.json(quoteSources.clearKeys(ctx.pathParam("id"))));
 
         app.post("/api/v1/quote-sources/import-prefs", ctx -> {
@@ -48,7 +51,7 @@ public class QuoteSourceRoutes {
                 }
             } else {
                 content = ctx.bodyAsBytes();
-                if (content.length > MAX_PREFS_BYTES) throw new ValidationException("File too large.");
+                if (content.length > MAX_PREFS_BYTES) throw tooLarge();
             }
             ctx.json(quoteSources.importPrefs(content));
         });
@@ -67,7 +70,11 @@ public class QuoteSourceRoutes {
 
     private static byte[] readLimited(InputStream in) throws IOException {
         byte[] data = in.readNBytes(MAX_PREFS_BYTES + 1);
-        if (data.length > MAX_PREFS_BYTES) throw new ValidationException("File too large.");
+        if (data.length > MAX_PREFS_BYTES) throw tooLarge();
         return data;
+    }
+
+    private static ValidationException tooLarge() {
+        return new ValidationException(ErrorCode.PREFS_TOO_LARGE, Map.of(), "File too large.");
     }
 }

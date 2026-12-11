@@ -1,5 +1,6 @@
 package dev.folio.service;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.ServiceExceptions.OptimisticLockConflictException;
@@ -175,7 +176,8 @@ public class PersistenceService {
             if (Files.isSymbolicLink(backupFile)) {
                 throw new InvalidQueryException("Invalid backupId: symbolic links are not allowed.");
             }
-            throw new PortfolioNotFoundException("Backup '" + backupId + "' not found for file '" + fileId + "'.");
+            throw new PortfolioNotFoundException(ErrorCode.BACKUP_NOT_FOUND, java.util.Map.of("backup", backupId),
+                "Backup '" + backupId + "' not found for file '" + fileId + "'.");
         }
         Path realDir = backupDir.toRealPath();
         Path realFile = backupFile.toRealPath();
@@ -261,7 +263,7 @@ public class PersistenceService {
     public void verifyOptimisticGuard(ManagedPortfolio managed) throws IOException {
         Path target = managed.path();
         if (!Files.exists(target)) {
-            throw new OptimisticLockConflictException(
+            throw new OptimisticLockConflictException(ErrorCode.FILE_MISSING, java.util.Map.of("file", managed.fileId()),
                 "Target portfolio file '" + managed.fileId()
                     + "' no longer exists on disk (externally deleted or renamed). Refusing to write."
             );
@@ -271,7 +273,7 @@ public class PersistenceService {
         boolean mtimeDiffers = !diskMtime.equals(managed.loadedMtime());
         boolean hashDiffers = !diskSha.equals(managed.loadedSha256());
         if (mtimeDiffers || hashDiffers) {
-            throw new OptimisticLockConflictException(
+            throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
                 "External modification detected for '" + managed.fileId()
                     + "' (disk mtime/hash differs from loaded state). Refusing to overwrite."
             );

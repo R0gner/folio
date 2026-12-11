@@ -1,5 +1,6 @@
 package dev.folio.service;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -198,7 +199,7 @@ public class AccountingRulesService {
 
     public AccountingRulesResponse saveRules(String fileId, String content, String scope) throws IOException {
         if (content == null || content.isBlank()) {
-            throw new ValidationException("Accounting rules 'content' must not be empty.");
+            throw new ValidationException(ErrorCode.RULES_EMPTY, java.util.Map.of(), "Accounting rules 'content' must not be empty.");
         }
         String normScope = (scope == null || scope.isBlank()) ? "file" : scope.trim().toLowerCase(Locale.ROOT);
         Path target;

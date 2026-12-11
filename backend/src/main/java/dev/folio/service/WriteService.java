@@ -1,5 +1,6 @@
 package dev.folio.service;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
@@ -72,7 +73,7 @@ public class WriteService {
         requireWritable();
         String stem = fileName == null ? "" : fileName.trim();
         if (!FILE_NAME.matcher(stem).matches() || stem.endsWith(".")) {
-            throw new ValidationException("name must be 1-80 letters, digits, spaces, '_', '-' or '.', "
+            throw new ValidationException(ErrorCode.FILE_NAME_INVALID, java.util.Map.of(), "name must be 1-80 letters, digits, spaces, '_', '-' or '.', "
                 + "starting with a letter or digit.");
         }
         String fmt = format == null || format.isBlank() ? "portfolio" : format.trim().toLowerCase(java.util.Locale.ROOT);
@@ -98,7 +99,8 @@ public class WriteService {
                 })
                 .findFirst();
             if (clash.isPresent()) {
-                throw new DuplicateConflictException("A file named '" + clash.get().getFileName() + "' already exists.");
+                throw new DuplicateConflictException(ErrorCode.FILE_EXISTS,
+                    java.util.Map.of("name", clash.get().getFileName().toString()), "A file named '" + clash.get().getFileName() + "' already exists.");
             }
         }
         name.abuchen.portfolio.model.Client client = new name.abuchen.portfolio.model.Client();
@@ -109,7 +111,8 @@ public class WriteService {
             // A plain rename fails instead of replacing when the target appeared meanwhile.
             java.nio.file.Files.move(tmp, target);
         } catch (java.nio.file.FileAlreadyExistsException e) {
-            throw new DuplicateConflictException("A file named '" + target.getFileName() + "' already exists.");
+            throw new DuplicateConflictException(ErrorCode.FILE_EXISTS,
+                java.util.Map.of("name", target.getFileName().toString()), "A file named '" + target.getFileName() + "' already exists.");
         } finally {
             java.nio.file.Files.deleteIfExists(tmp);
         }
@@ -193,7 +196,8 @@ public class WriteService {
         boolean isAccount = !isDepot && registry.readLocked(fileId, managed ->
             managed.client().getAccounts().stream().anyMatch(a -> uuid.equals(a.getUUID())));
         if (!isDepot && !isAccount) {
-            throw new PortfolioNotFoundException("No account or depot with uuid '" + uuid + "' in file '" + fileId + "'.");
+            throw new PortfolioNotFoundException(ErrorCode.ACCOUNT_NOT_FOUND, java.util.Map.of("uuid", uuid),
+                "No account or depot with uuid '" + uuid + "' in file '" + fileId + "'.");
         }
         if (isAccount && req.referenceAccountUuid() != null) {
             throw new ValidationException("'referenceAccountUuid' only applies to depots.");
@@ -294,11 +298,11 @@ public class WriteService {
         try {
             return supplier.get();
         } catch (CoreValidationException e) {
-            throw new ValidationException(e.getMessage());
+            throw new ValidationException(e.code(), e.params(), e.getMessage());
         } catch (CoreDuplicateException e) {
-            throw new DuplicateConflictException(e.getMessage());
+            throw new DuplicateConflictException(e.code(), e.params(), e.getMessage());
         } catch (CoreNotFoundException e) {
-            throw new PortfolioNotFoundException(e.getMessage());
+            throw new PortfolioNotFoundException(e.code(), e.params(), e.getMessage());
         } catch (IllegalArgumentException e) {
             throw new ValidationException(e.getMessage());
         }

@@ -35,6 +35,7 @@ Dependencies flow strictly **downward**. Never invert a layer:
 - **Never write directly to the user's file in place.** Always write to a sibling `.tmp` file, `fsync`, verify `mtime`/hash matches what was loaded (preventing silent clobber of external desktop edits), and perform an atomic `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`.
 - **Never embed broker credentials or broker-specific sync logic inside Folio.** Folio is broker-agnostic; broker syncs live externally and talk to Folio's REST/MCP API.
 - **Use Java 21 `record`s for all API DTOs.** Keep payloads explicit, typed, and stable.
+- **Errors a user can see carry an `ErrorCode`** (`core/ErrorCode`): throw the service/core exception with `(ErrorCode.X, Map.of(params), "English message")`. The problem body then has `code` + `params`, and the web UI shows `errors.<code>` from `frontend/src/i18n` via `errorMessage()`; the English message stays for MCP agents and logs. A new code needs a key in every locale (`QuoteSourcesTest.everyErrorCodeIsTranslated` fails otherwise). Pure API/agent input errors may stay uncoded.
 
 ### Frontend (`frontend/`)
 Dependencies flow strictly **downward**:

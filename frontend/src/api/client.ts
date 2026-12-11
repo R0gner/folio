@@ -753,6 +753,9 @@ export const api = {
       body: JSON.stringify({ keys }),
     }),
 
+  checkQuoteSourceKey: (sourceId: string) =>
+    request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/check`, { method: 'POST' }),
+
   clearQuoteSourceKeys: (sourceId: string) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, { method: 'DELETE' }),
 

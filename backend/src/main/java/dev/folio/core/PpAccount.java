@@ -87,7 +87,8 @@ public final class PpAccount {
     public Identity completeLogin(String redirectedTo) throws AuthenticationException {
         String query = extractQuery(redirectedTo);
         if (query == null || !query.contains("code=") || !query.contains("state=")) {
-            throw new IllegalArgumentException("The pasted address contains no login code (…/success?code=…&state=…).");
+            throw new dev.folio.core.CoreErrors.CoreValidationException(ErrorCode.PP_LOGIN_NO_CODE, java.util.Map.of(),
+                "The pasted address contains no login code (…/success?code=…&state=…).");
         }
         String endpoint;
         try {

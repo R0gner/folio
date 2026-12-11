@@ -166,6 +166,37 @@ public final class QuoteSourceCatalog {
         return SOURCES.stream().filter(s -> s.feedIds().contains(feedId)).findFirst();
     }
 
+    /** Result of a test fetch: {@code error} is null when the feed returned prices. */
+    public record FeedTest(String securityName, String error) {}
+
+    /**
+     * Picks an active security of {@code client} that uses {@code source} (historical feed), so a key
+     * can be tried on real data the user cares about.
+     */
+    public static Optional<Security> sampleSecurity(Client client, Source source) {
+        return client.getSecurities().stream()
+            .filter(s -> !s.isRetired() && serves(source, s.getFeed()))
+            .findFirst();
+    }
+
+    /** One historical fetch through PP's feed; nothing is stored. */
+    public static FeedTest testFetch(Security security) {
+        QuoteFeed feed = Factory.getQuoteFeedProvider(security.getFeed());
+        if (feed == null) return new FeedTest(security.getName(), "Unknown feed " + security.getFeed());
+        try {
+            var data = feed.getHistoricalQuotes(security, false);
+            if (!data.getErrors().isEmpty()) {
+                Exception e = data.getErrors().get(0);
+                return new FeedTest(security.getName(), e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+            return data.getPrices().isEmpty() && data.getLatestPrices().isEmpty()
+                ? new FeedTest(security.getName(), "No prices returned")
+                : new FeedTest(security.getName(), null);
+        } catch (Exception e) {
+            return new FeedTest(security.getName(), e.getMessage() != null ? e.getMessage() : e.toString());
+        }
+    }
+
     private static boolean serves(Source source, String feedId) {
         return feedId != null && source.feedIds().contains(feedId);
     }

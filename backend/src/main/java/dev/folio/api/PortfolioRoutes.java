@@ -1,5 +1,6 @@
 package dev.folio.api;
 
+import dev.folio.core.ErrorCode;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.PortfolioRegistry;
@@ -190,7 +191,7 @@ public class PortfolioRoutes {
 
         app.post("/api/v1/files/{id}/quotes/refresh", ctx -> {
             if (config.readOnly()) {
-                throw new dev.folio.service.ServiceExceptions.ReadOnlyException(
+                throw new dev.folio.service.ServiceExceptions.ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(),
                     "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
             }
             String id = ctx.pathParam("id");
