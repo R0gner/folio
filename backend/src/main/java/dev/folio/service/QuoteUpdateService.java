@@ -106,6 +106,7 @@ public class QuoteUpdateService implements AutoCloseable {
                     file.id(), result.updatedSecurities(), result.failedSecurities(), result.saved());
             } catch (Exception e) {
                 log.warn("Nightly quote refresh failed for '{}': {}", file.id(), e.getMessage());
+                if (e instanceof RuntimeException) dev.folio.core.ErrorReporter.report("Nightly quote refresh", e);
             }
         }
     }

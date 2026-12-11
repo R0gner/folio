@@ -37,12 +37,22 @@ public class NoticeService {
 
     private static final int MAX_ITEMS = 50;
 
-    public record NoticeList(List<Notice> notices, int warnings, int errors) {}
+    /**
+     * @param notices  warnings: derived from state, gone once fixed
+     * @param errorLog errors: unexpected backend failures, open until marked done
+     */
+    public record NoticeList(List<Notice> notices, List<ErrorLogService.ErrorEntry> errorLog, int warnings, int errors) {}
 
     private final QuoteSourceService quoteSources;
+    private final ErrorLogService errorLogService;
 
     public NoticeService(QuoteSourceService quoteSources) {
+        this(quoteSources, null);
+    }
+
+    public NoticeService(QuoteSourceService quoteSources, ErrorLogService errorLog) {
         this.quoteSources = quoteSources;
+        this.errorLogService = errorLog;
     }
 
     public NoticeList list() {
@@ -57,7 +67,7 @@ public class NoticeService {
             notices.add(new Notice(
                 (expired ? "quote-source-expired:" : "quote-source-missing:") + s.id(),
                 expired ? "quote-source-expired" : "quote-source-missing",
-                expired ? "error" : "warning",
+                "warning",
                 count, s.id(), s.name(), s.kind().name().toLowerCase(), "quote-sources",
                 expired
                     ? s.name() + " login expired: " + securities(count) + " get no prices. Sign in again under Quote sources."
@@ -71,7 +81,7 @@ public class NoticeService {
             if (count == 0) return;
             Source s = QuoteSourceCatalog.byId(id).orElse(null);
             if (s == null || !quoteSources.isReady(s)) return;
-            notices.add(new Notice("quote-key-rejected:" + id, "quote-key-rejected", "error", count, id, s.name(),
+            notices.add(new Notice("quote-key-rejected:" + id, "quote-key-rejected", "warning", count, id, s.name(),
                 check.error(), "quote-sources",
                 s.name() + " rejected the API key (" + check.error() + "): " + securities(count) + " get no prices.",
                 List.of()));
@@ -104,9 +114,15 @@ public class NoticeService {
                 "Last quote refresh: " + securities(count) + " from " + name + " failed (" + sample + ").", items));
         });
 
-        notices.sort(Comparator.comparing((Notice n) -> !"error".equals(n.severity())).thenComparing(n -> -n.count()));
-        int errors = (int) notices.stream().filter(n -> "error".equals(n.severity())).count();
-        return new NoticeList(notices, notices.size() - errors, errors);
+        notices.sort(Comparator.comparing((Notice n) -> -n.count()));
+        List<ErrorLogService.ErrorEntry> errors = errorLogService == null ? List.of() : errorLogService.open();
+        return new NoticeList(notices, errors, notices.size(), errors.size());
+    }
+
+    /** Marks one error ({@code id}) or all ({@code null}) as done. */
+    public NoticeList resolveError(String id) {
+        if (errorLogService != null) errorLogService.resolve(id);
+        return list();
     }
 
     private static String securities(int count) {

@@ -87,6 +87,11 @@ public record FolioConfig(
         return v == null || v.isBlank() ? null : Path.of(v.trim()).toAbsolutePath().normalize();
     }
 
+    /** Copy the log into {@code <dataDir>/logs/folio.log} (rotated, 5 x 5 MB); off with FOLIO_LOG_FILE=false. */
+    public static boolean logFileEnabled() {
+        return !"false".equalsIgnoreCase(envOrDefault("FOLIO_LOG_FILE", "true"));
+    }
+
     public static FolioConfig fromEnv() {
         int port = parseInt(System.getenv("FOLIO_PORT"), 8080);
         Path dataDir = Path.of(envOrDefault("FOLIO_DATA_DIR", "./data")).toAbsolutePath().normalize();

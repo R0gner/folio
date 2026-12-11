@@ -440,6 +440,7 @@ public class QuoteSourceService implements AutoCloseable {
             if (pp != null && pp.isLoggedIn()) checkPpLogin();
         } catch (RuntimeException e) {
             log.warn("PP login check failed: {}", e.getMessage());
+            dev.folio.core.ErrorReporter.report("Daily PP login check", e);
         }
     }
 

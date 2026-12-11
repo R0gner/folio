@@ -497,6 +497,15 @@ export function useNoticesQuery() {
   });
 }
 
+/** Marks an error (or all with `null`) as done; refreshes the alerts and the nav badge. */
+export function useResolveErrorMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string | null) => api.resolveError(id),
+    onSuccess: (data) => queryClient.setQueryData(['notices'], data),
+  });
+}
+
 export function useQuoteSourcesQuery() {
   const { authenticated } = useAuth();
   return useQuery({

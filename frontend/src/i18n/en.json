@@ -13,7 +13,7 @@
     "transactions": "Transactions",
     "activity": "Activity",
     "watchlists": "Watchlist",
-    "notices": "Notices",
+    "notices": "Alerts",
     "quoteSources": "Quote sources"
   },
   "controls": {
@@ -424,8 +424,7 @@
     "positions_other": "{{count}} positions"
   },
   "notices": {
-    "title": "Notices",
-    "allGood": "All good",
+    "title": "Alerts",
     "missingLogin_one": "{{count}} security: {{name}} without login",
     "missingLogin_other": "{{count}} securities: {{name}} without login",
     "missingLoginHint": "Sign in with your PP account under Quote sources",
@@ -444,7 +443,19 @@
     "discontinuedHint": "Portfolio Report no longer exists. Switch these securities to the PP quote service or another feed in Portfolio Performance.",
     "toQuoteSources": "Go to quote sources",
     "affected": "Affected securities",
-    "more": "and {{count}} more"
+    "more": "and {{count}} more",
+    "warnings": "Warnings",
+    "errors": "Errors",
+    "noWarnings": "No warnings",
+    "noErrors": "No errors",
+    "resolve": "Done",
+    "resolveAll": "All done",
+    "times_one": "{{count}}×",
+    "times_other": "{{count}}×",
+    "errorMessage": "Message",
+    "count": "Count",
+    "firstAt": "First",
+    "lastAt": "Last"
   },
   "quoteSources": {
     "title": "Quote sources",

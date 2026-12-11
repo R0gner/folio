@@ -94,6 +94,7 @@ public class ExchangeRateService implements AutoCloseable {
             update();
         } catch (Exception e) {
             log.warn("ECB exchange rate update failed: {}", e.getMessage());
+            if (e instanceof RuntimeException) dev.folio.core.ErrorReporter.report("ECB exchange rate update", e);
         }
     }
 

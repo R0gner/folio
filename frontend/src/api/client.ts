@@ -735,8 +735,14 @@ export const api = {
 
   getNotices: () =>
     IS_DEMO_MODE
-      ? Promise.resolve<NoticeList>({ notices: [], warnings: 0, errors: 0 })
+      ? Promise.resolve<NoticeList>({ notices: [], errorLog: [], warnings: 0, errors: 0 })
       : request<NoticeList>('/notices'),
+
+  /** Marks one error done, or all with `null`. */
+  resolveError: (id: string | null) =>
+    request<NoticeList>(id ? `/notices/errors/${encodeURIComponent(id)}/resolve` : '/notices/errors/resolve', {
+      method: 'POST',
+    }),
 
   getQuoteSources: () =>
     IS_DEMO_MODE

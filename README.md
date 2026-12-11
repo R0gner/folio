@@ -61,7 +61,7 @@ Folio runs on the unchanged Portfolio Performance core, so your desktop data wor
 
 Securities on the **Portfolio Performance quote service** (feed `PP`) need a PP account. Sign in under **Quote sources**: Folio opens PP's login page; after the login your browser lands on an error page at `localhost`, copy that address back into Folio. Folio uses its own login session (the desktop app keeps its own; PP rotates the token, so copying it would log one of them out) and checks it daily. Every Folio user signs in with their **own** PP account: the PP quote service is for private use and its access must not be shared with others ([PP terms](https://www.portfolio-performance.app/terms)).
 
-Anything that still needs your attention (a source without key or login, an expired login, a source that failed in the last refresh) shows up under **Notices** with an orange count in the navigation until it is fixed. Credentials live in `<dataDir>/quote-sources/` (file mode `600`), never in the portfolio file.
+Anything that still needs your attention (a source without key or login, an expired login, a source that failed in the last refresh) shows up under **Alerts** as a warning with an orange count in the navigation until it is fixed. Unexpected backend errors show up there too (red, with stack trace) until you mark them done. Credentials live in `<dataDir>/quote-sources/` (file mode `600`), never in the portfolio file.
 
 ### Key Environment Variables
 
@@ -77,6 +77,7 @@ See [.env.example](.env.example) for the full list:
 | `FOLIO_FILE_PASSWORDS` | *(empty)* | Comma-separated `filename.portfolio=secret` pairs for encrypted files |
 | `FOLIO_QUOTE_REFRESH_ENABLED` | `false` | Enable automatic nightly EoD quote updates (writes the portfolio file) |
 | `FOLIO_FX_REFRESH_ENABLED` | `true` | ECB exchange rates: loaded from `<dataDir>/exchange-rates/` at start, fetched from the ECB in the background and daily at `FOLIO_QUOTE_REFRESH_HOUR_UTC`, and with every quote refresh. Never touches portfolio files |
+| `FOLIO_LOG_FILE` | `true` | Also write the log to `<dataDir>/logs/folio.log` (rotated, 5 × 5 MB), so it survives container updates |
 | `FOLIO_PP_PREFS_FILE` | `<dataDir>/name.abuchen.portfolio.ui.prefs` | Desktop PP preferences to import quote source API keys from at start (only when its content changed) |
 | `FOLIO_QUOTE_REFRESH_HOUR_UTC` | `22` | UTC hour (`0`–`23`) for scheduled EoD quote updates |
 | `FOLIO_BACKUP_ENABLED` | `true` | Keep daily backup snapshots before saving files |

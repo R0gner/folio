@@ -412,6 +412,7 @@ public final class InstrumentOps {
         } catch (RuntimeException e) {
             // A crash inside PP core (not a provider answer): keep the stack trace.
             log.warn("Quote fetch crashed for '{}' (feed {})", sec.getName(), sec.getFeed(), e);
+            dev.folio.core.ErrorReporter.report("Quote fetch (feed " + sec.getFeed() + ")", e);
         } catch (Exception e) {
             log.warn("Quote fetch failed for '{}': {}", sec.getName(), e.getMessage());
         }

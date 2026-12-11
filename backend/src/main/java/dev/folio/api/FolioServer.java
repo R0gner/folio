@@ -184,6 +184,7 @@ public class FolioServer implements AutoCloseable {
 
         app.exception(Exception.class, (e, ctx) -> {
             log.error("Unhandled error on {} {}", ctx.method(), ctx.path(), e);
+            dev.folio.core.ErrorReporter.report(ctx.method() + " " + ctx.matchedPath(), e);
             if (CodedException.codeOf(e) != null) {
                 ProblemDetail.write(ctx, 500, "internal-error", "Internal server error", e);
             } else {

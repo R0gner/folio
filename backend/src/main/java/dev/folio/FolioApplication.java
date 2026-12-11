@@ -8,7 +8,10 @@ import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
+import dev.folio.core.ErrorReporter;
+import dev.folio.service.ErrorLogService;
 import dev.folio.service.NoticeService;
+import dev.folio.service.RotatingLogFile;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
@@ -25,6 +28,15 @@ public final class FolioApplication {
     public static void main(String[] args) throws Exception {
         long startMs = System.currentTimeMillis();
         FolioConfig config = FolioConfig.fromEnv();
+        if (FolioConfig.logFileEnabled()) {
+            RotatingLogFile.install(config.dataDir());
+        }
+        ErrorLogService errorLog = new ErrorLogService(config.dataDir());
+        ErrorReporter.setSink(errorLog::record);
+        Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {
+            log.error("Uncaught exception in thread {}", thread.getName(), e);
+            errorLog.record("Thread " + thread.getName(), e);
+        });
 
         PortfolioClientAdapter adapter = new PortfolioClientAdapter();
         PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter();
@@ -45,7 +57,7 @@ public final class FolioApplication {
         QuoteSourceService quoteSources = new QuoteSourceService(config.dataDir(), FolioConfig.ppPrefsFile(), registry);
         quoteSources.start(true);
         quoteUpdates.setQuoteSources(quoteSources);
-        NoticeService notices = new NoticeService(quoteSources);
+        NoticeService notices = new NoticeService(quoteSources, errorLog);
 
         AuditLogService auditLog = new AuditLogService(config.dataDir());
         AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());

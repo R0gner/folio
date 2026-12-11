@@ -1,12 +1,12 @@
 import {
   ArrowLeftRight,
+  Bell,
   Briefcase,
   Coins,
   Eye,
   History,
   KeyRound,
   Landmark,
-  TriangleAlert,
   LayoutDashboard,
   PieChart,
   TrendingUp,
@@ -37,7 +37,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
   { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
   { to: '/activity', labelKey: 'nav.activity', icon: History },
-  { to: '/notices', labelKey: 'nav.notices', icon: TriangleAlert, group: 'system' },
+  { to: '/notices', labelKey: 'nav.notices', icon: Bell, group: 'system' },
   { to: '/quote-sources', labelKey: 'nav.quoteSources', icon: KeyRound, group: 'system' },
 ];
 

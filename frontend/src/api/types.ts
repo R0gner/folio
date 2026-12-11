@@ -772,8 +772,24 @@ export interface FolioNotice {
   items: { name: string; detail: string | null }[];
 }
 
+/** An unexpected backend error, grouped by kind and place; open until marked done. */
+export interface ErrorLogEntry {
+  id: string;
+  where: string;
+  type: string;
+  message: string | null;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  resolved: boolean;
+  stackTrace: string;
+}
+
 export interface NoticeList {
+  /** Warnings: derived from state, gone once fixed. */
   notices: FolioNotice[];
+  /** Errors: unexpected failures, open until marked done. */
+  errorLog: ErrorLogEntry[];
   warnings: number;
   errors: number;
 }

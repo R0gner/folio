@@ -30,6 +30,8 @@ public class QuoteSourceRoutes {
 
     public void register(Javalin app) {
         app.get("/api/v1/notices", ctx -> ctx.json(notices.list()));
+        app.post("/api/v1/notices/errors/{id}/resolve", ctx -> ctx.json(notices.resolveError(ctx.pathParam("id"))));
+        app.post("/api/v1/notices/errors/resolve", ctx -> ctx.json(notices.resolveError(null)));
 
         app.get("/api/v1/quote-sources", ctx -> ctx.json(quoteSources.status()));
 

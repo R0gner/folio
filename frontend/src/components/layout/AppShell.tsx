@@ -52,9 +52,9 @@ const BADGE_TONE = { warning: 'bg-warning text-bg', error: 'bg-negative text-whi
 /** Open notices for the nav badge: count plus the worst severity. */
 function useNoticeBadge(): NavBadge | null {
   const { data } = useNoticesQuery();
-  const count = data?.notices.length ?? 0;
+  const count = (data?.notices.length ?? 0) + (data?.errorLog.length ?? 0);
   if (!count) return null;
-  return { count, tone: data && data.errors > 0 ? 'error' : 'warning' };
+  return { count, tone: data && data.errorLog.length > 0 ? 'error' : 'warning' };
 }
 
 /** One nav entry, shared by the desktop sidebar and the mobile drawer. */

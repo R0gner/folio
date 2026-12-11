@@ -13,7 +13,7 @@
     "transactions": "Buchungen",
     "activity": "Aktivitäten",
     "watchlists": "Watchlist",
-    "notices": "Hinweise",
+    "notices": "Meldungen",
     "quoteSources": "Kursquellen"
   },
   "controls": {
@@ -424,8 +424,7 @@
     "positions_other": "{{count}} Positionen"
   },
   "notices": {
-    "title": "Hinweise",
-    "allGood": "Alles in Ordnung",
+    "title": "Meldungen",
     "missingLogin_one": "{{count}} Wertpapier: {{name}} ohne Login",
     "missingLogin_other": "{{count}} Wertpapiere: {{name}} ohne Login",
     "missingLoginHint": "Unter Kursquellen mit dem PP-Konto anmelden",
@@ -444,7 +443,19 @@
     "discontinuedHint": "Portfolio Report gibt es nicht mehr. Stell diese Wertpapiere in Portfolio Performance auf den PP-Kursdienst oder eine andere Kursquelle um.",
     "toQuoteSources": "Zu den Kursquellen",
     "affected": "Betroffene Wertpapiere",
-    "more": "und {{count}} weitere"
+    "more": "und {{count}} weitere",
+    "warnings": "Warnungen",
+    "errors": "Fehler",
+    "noWarnings": "Keine Warnungen",
+    "noErrors": "Keine Fehler",
+    "resolve": "Erledigt",
+    "resolveAll": "Alle erledigt",
+    "times_one": "{{count}}×",
+    "times_other": "{{count}}×",
+    "errorMessage": "Meldung",
+    "count": "Anzahl",
+    "firstAt": "Zuerst",
+    "lastAt": "Zuletzt"
   },
   "quoteSources": {
     "title": "Kursquellen",

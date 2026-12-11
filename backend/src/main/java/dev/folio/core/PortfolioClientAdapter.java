@@ -136,6 +136,7 @@ public class PortfolioClientAdapter {
                 failed++;
                 if (e instanceof RuntimeException) {
                     log.warn("Quote fetch crashed for '{}' (feed {})", security.getName(), feedId, e);
+                    ErrorReporter.report("Quote fetch (feed " + feedId + ")", e);
                 } else {
                     log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, e.getMessage());
                 }

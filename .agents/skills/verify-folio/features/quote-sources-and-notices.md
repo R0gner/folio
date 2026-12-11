@@ -8,7 +8,7 @@ PP core fetches every price; Folio only supplies the credentials some of PP's qu
 - `prefs-import`: upload of the desktop `name.abuchen.portfolio.ui.prefs` (header button) or the same file in the data dir / `FOLIO_PP_PREFS_FILE`, imported at start when its hash changed. Only known keys are taken; a file without one is rejected (`422`).
 - `pp-login`: `POST /quote-sources/pp/login` returns PP's authorize URL (PKCE, PP's own OAuth client); the browser lands on `http://localhost:4996x/success?code&state` (error page), the user pastes that address, Folio replays only `code`/`state` against PP's callback server inside the container. Token: `<dataDir>/quote-sources/pp-token` (PP format). Daily check refreshes the token; a rejected token turns the notice red (`quote-source-expired`).
 - `refresh-gate`: quote refresh skips securities whose source lacks credentials (`missingCredentials` in the result) and records per-feed failures for `quote-refresh-failed` notices.
-- `notices` (`/notices`, nav group at the bottom): rows lead to `/quote-sources`; sidebar shows an orange count (red with errors), collapsed sidebar and the mobile menu button show a dot. Empty state: green check "All good".
+- `alerts` (`/notices`, nav "Alerts"/"Meldungen", bottom group): tabs Warnings (state-derived, rows open a sheet with affected securities in `ErrorDetail`) and Errors (`errorLog`: unexpected failures with stack trace, "Done"/"All done"). Sidebar count is orange, red while errors are open; collapsed sidebar and mobile menu button show a dot.
 
 ## How to get to it (user POV)
 

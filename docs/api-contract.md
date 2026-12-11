@@ -771,8 +771,12 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 | `POST /api/v1/quote-sources/pp/check` | | status (refreshes the access token now; also runs daily) |
 | `POST /api/v1/quote-sources/pp/logout` | | status |
 
-### `GET /api/v1/notices`
-Problems that stay until fixed, computed from the current state (never stored or dismissed): `{notices[{id,kind,severity:"warning"|"error",count,sourceId,sourceName,detail,action,message}], warnings, errors}`. Kinds: `quote-source-missing` (`detail` = `account`|`api_key`), `quote-source-expired` (PP login was rejected), `quote-refresh-failed` (last refresh per feed; `detail` = first provider error). MCP: `folio_list_notices`.
+### `GET /api/v1/notices` (UI: "Meldungen" / Alerts)
+Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail}]}`. Kinds: `quote-source-missing` (`detail` = `account`|`api_key`), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
+
+- `POST /api/v1/notices/errors/{id}/resolve` marks one error done; `POST /api/v1/notices/errors/resolve` all. Both return the list.
+
+The log (stdout/stderr) is also written to `<dataDir>/logs/folio.log`, rotated at 5 MB, 5 files kept (`FOLIO_LOG_FILE=false` turns it off).
 
 ---
 
