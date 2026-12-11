@@ -42,6 +42,12 @@ public class QuoteUpdateService implements AutoCloseable {
     private final int scheduleHourUtc;
     private final boolean readOnly;
     private ScheduledExecutorService scheduler;
+    private ExchangeRateService exchangeRates;
+
+    /** Quote refreshes also refresh ECB rates, so new prices are never converted with stale rates. */
+    public void setExchangeRates(ExchangeRateService exchangeRates) {
+        this.exchangeRates = exchangeRates;
+    }
 
     public QuoteUpdateService(PortfolioRegistry registry, PortfolioClientAdapter adapter,
                               PersistenceService persistence, boolean schedulerEnabled, int scheduleHourUtc) {
@@ -100,6 +106,13 @@ public class QuoteUpdateService implements AutoCloseable {
             throw new ReadOnlyException("Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
         }
         long start = System.currentTimeMillis();
+        if (exchangeRates != null) {
+            try {
+                exchangeRates.update();
+            } catch (Exception e) {
+                log.warn("ECB exchange rate update during quote refresh failed: {}", e.getMessage());
+            }
+        }
         return registry.writeLocked(fileId, managed -> {
             // Fix #8: Verify optimistic guard before mutating, and rollback/poison if save fails
             persistence.verifyOptimisticGuard(managed);

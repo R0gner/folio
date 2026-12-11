@@ -30,5 +30,7 @@ Preconditions:
 
 ## Gotchas
 
+- ECB exchange rates live outside the portfolio file (like PP's workspace): `<dataDir>/exchange-rates/ecb_exchange_rates.pb`. Without it PP core falls back to one fixed 2015 rate per currency, so a foreign-currency holding's EUR value is wrong. Check the startup log line `ECB exchange rates updated` and that the file exists.
+
 - `POST /api/v1/files/{id}/quotes/refresh` makes live outbound HTTP calls to configured Portfolio Performance quote feeds (e.g. Yahoo Finance) unless offline or mocked; in air-gapped environments individual security feeds may report `failed > 0` while still returning a valid HTTP `200` refresh report.
 - Never run `touch` or `quotes/refresh` against the repository's `fixtures/` directory directly — always run against the disposable copy created by `control-folio launch` in `/tmp/folio-verify-*`.

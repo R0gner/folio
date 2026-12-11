@@ -56,7 +56,8 @@ See [.env.example](.env.example) for the full list:
 | `FOLIO_PASSWORD` | *(empty)* | Web UI password when `AUTH_MODE=password` |
 | `FOLIO_API_TOKENS` | *(empty)* | Comma-separated Bearer tokens for API scripts |
 | `FOLIO_FILE_PASSWORDS` | *(empty)* | Comma-separated `filename.portfolio=secret` pairs for encrypted files |
-| `FOLIO_QUOTE_REFRESH_ENABLED` | `false` | Enable automatic nightly EoD quote & FX updates |
+| `FOLIO_QUOTE_REFRESH_ENABLED` | `false` | Enable automatic nightly EoD quote updates (writes the portfolio file) |
+| `FOLIO_FX_REFRESH_ENABLED` | `true` | ECB exchange rates: loaded from `<dataDir>/exchange-rates/` at start, fetched from the ECB in the background and daily at `FOLIO_QUOTE_REFRESH_HOUR_UTC`, and with every quote refresh. Never touches portfolio files |
 | `FOLIO_QUOTE_REFRESH_HOUR_UTC` | `22` | UTC hour (`0`–`23`) for scheduled EoD quote updates |
 | `FOLIO_BACKUP_ENABLED` | `true` | Keep daily backup snapshots before saving files |
 | `FOLIO_BACKUP_RETENTION_DAYS` | `7` | Days to retain daily backups |

@@ -69,6 +69,14 @@ public record FolioConfig(
             SnapshotRetention.withKeepLast(writeBackupKeep), Set.of());
     }
 
+    /**
+     * Daily ECB exchange rate refresh (read-only data in {@code <dataDir>/exchange-rates/}, never
+     * touches portfolio files). On unless {@code FOLIO_FX_REFRESH_ENABLED=false}.
+     */
+    public static boolean fxRefreshEnabled() {
+        return !"false".equalsIgnoreCase(envOrDefault("FOLIO_FX_REFRESH_ENABLED", "true"));
+    }
+
     public static FolioConfig fromEnv() {
         int port = parseInt(System.getenv("FOLIO_PORT"), 8080);
         Path dataDir = Path.of(envOrDefault("FOLIO_DATA_DIR", "./data")).toAbsolutePath().normalize();

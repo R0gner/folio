@@ -10,6 +10,7 @@ import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
 import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
+import dev.folio.service.ExchangeRateService;
 import dev.folio.service.QuoteUpdateService;
 import dev.folio.service.WriteService;
 import org.slf4j.Logger;
@@ -35,6 +36,10 @@ public final class FolioApplication {
         QuoteUpdateService quoteUpdates = new QuoteUpdateService(
             registry, adapter, persistence, config.quoteRefreshEnabled(), config.quoteRefreshHourUtc(), config.readOnly());
         quoteUpdates.startScheduler();
+        ExchangeRateService exchangeRates = new ExchangeRateService(
+            config.dataDir(), calculations, FolioConfig.fxRefreshEnabled(), config.quoteRefreshHourUtc());
+        exchangeRates.start();
+        quoteUpdates.setExchangeRates(exchangeRates);
 
         AuditLogService auditLog = new AuditLogService(config.dataDir());
         AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());
@@ -49,6 +54,7 @@ public final class FolioApplication {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutting down Folio...");
             quoteUpdates.close();
+            exchangeRates.close();
             server.close();
             registry.close();
         }, "folio-shutdown"));
