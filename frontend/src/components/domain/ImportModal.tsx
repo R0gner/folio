@@ -659,7 +659,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                   disabled={importableCount === 0 || importMutation.isPending}
                   onClick={handleCommit}
                 >
-                  {importMutation.isPending
+                  {/* Preview and commit share one mutation; only a real commit says "Importing…". */}
+                  {importMutation.isPending && importMutation.variables?.dryRun === false
                     ? t('import.importing')
                     : t('import.importButton', { count: importableCount })}
                 </Button>
