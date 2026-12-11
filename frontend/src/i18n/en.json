@@ -45,7 +45,11 @@
     "allCategories": "All categories",
     "searchCategory": "Search category",
     "expand": "Expand {{name}}",
-    "collapse": "Collapse {{name}}"
+    "collapse": "Collapse {{name}}",
+    "filtersActive": "Filters (active)",
+    "apply": "Apply",
+    "reset": "Reset",
+    "categoriesMore": "{{first}} +{{count}}"
   },
   "timeframes": {
     "1M": "1M",

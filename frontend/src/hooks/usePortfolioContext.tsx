@@ -124,9 +124,9 @@ interface PortfolioContextValue {
   filter: string;
   depotFilter: string;
   setDepotFilter: (filter: string) => void;
-  /** Category the global filter narrows to, as `<taxonomyId>:<categoryId>`, or null. */
-  categoryFilter: string | null;
-  setCategoryFilter: (categoryId: string | null) => void;
+  /** Categories the global filter narrows to, as `<taxonomyId>:<categoryId>` (OR within, AND across taxonomies). */
+  categoryFilter: string[];
+  setCategoryFilter: (categories: string[]) => void;
   currency: string;
   setCurrency: (currency: string) => void;
   timeframe: Timeframe;
@@ -162,7 +162,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   });
   const { authenticated } = useAuth();
   const [depotFilter, setDepotFilter] = useState<string>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
   const [timeframe, setTimeframe] = usePersistentState<Timeframe>('folio.timeframe', 'MAX', {
     storage: 'local',
@@ -218,7 +218,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const setSelectedFileId = useCallback((id: string) => {
     setSelectedFileIdState(id);
     setDepotFilter('all');
-    setCategoryFilter(null);
+    setCategoryFilter([]);
     setCurrencyOverride(null);
     try {
       localStorage.setItem(FILE_STORAGE_KEY, id);
@@ -279,7 +279,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     return { from: current.from, to: current.to };
   }, [timeframe, reportingPeriods]);
   const filter = useMemo(
-    () => [depotFilter === 'all' ? null : depotFilter, categoryFilter].filter(Boolean).join(',') || 'all',
+    () => [...(depotFilter === 'all' ? [] : [depotFilter]), ...categoryFilter].join(',') || 'all',
     [depotFilter, categoryFilter],
   );
 

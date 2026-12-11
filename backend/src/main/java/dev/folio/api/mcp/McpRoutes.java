@@ -34,8 +34,9 @@ import java.util.Set;
  */
 public class McpRoutes {
 
-    private static final String FILTER_DOC = "all (default), or a depot/account UUID, a taxonomy category as "
-        + "'<taxonomyId>:<categoryId>', or one of each comma-separated (depot/account AND category)";
+    private static final String FILTER_DOC = "all (default), or a depot/account UUID, taxonomy categories as "
+        + "'<taxonomyId>:<categoryId>', comma-separated (categories of one taxonomy OR, different taxonomies AND, "
+        + "all AND the depot/account)";
 
 
     private static final String PROTOCOL_VERSION = "2025-03-26";

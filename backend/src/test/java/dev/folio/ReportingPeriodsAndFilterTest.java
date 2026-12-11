@@ -92,11 +92,52 @@ class ReportingPeriodsAndFilterTest {
             app.get("/api/v1/files/sample/performance?filter=" + spec);
             app.get("/api/v1/files/sample/overview?filter=" + depot + "," + spec);
 
-            app.json("GET", "/api/v1/files/sample/holdings?filter=" + spec + "," + longTerm, null, 400);
+            app.json("GET", "/api/v1/files/sample/holdings?filter=" + depot + "," + depot + "," + spec, null, 400);
             app.json("GET", "/api/v1/files/sample/holdings?filter=" + tax, null, 400);
             app.json("GET", "/api/v1/files/sample/holdings?filter=" + tax + ":nope", null, 400);
             // PP template category ids (EQUITY, R10, ...) repeat across taxonomies, hence the taxonomy part
             assertTrue(app.get("/api/v1/files/sample/holdings?filter=assetclasses:EQUITY").get("holdings").size() > 0);
         }
+    }
+
+    @Test
+    void categoriesCombineWithOrWithinAndAndAcrossTaxonomies() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode all = app.get("/api/v1/files/sample/holdings").get("holdings");
+            String a = all.get(0).get("securityUuid").asText();
+            String b = all.get(1).get("securityUuid").asText();
+            double sharesA = all.get(0).get("shares").asDouble();
+
+            JsonNode res = app.changes("""
+                {"changes":[
+                  {"op":"taxonomy.create","ref":"$style","input":{"name":"Style"}},
+                  {"op":"category.create","ref":"$spec","input":{"taxonomyId":"$style","name":"Speculative"}},
+                  {"op":"category.create","ref":"$long","input":{"taxonomyId":"$style","name":"Long term"}},
+                  {"op":"taxonomy.create","ref":"$reg","input":{"name":"Region"}},
+                  {"op":"category.create","ref":"$eu","input":{"taxonomyId":"$reg","name":"Europe"}},
+                  {"op":"taxonomy.assign","input":{"taxonomyId":"$style","assignments":[
+                    {"uuid":"%s","categories":[{"categoryId":"$spec"}]},
+                    {"uuid":"%s","categories":[{"categoryId":"$long"}]}]}},
+                  {"op":"taxonomy.assign","input":{"taxonomyId":"$reg","assignments":[
+                    {"uuid":"%s","categories":[{"categoryId":"$eu","weight":5000}]},
+                    {"uuid":"%s","categories":[{"categoryId":"$eu"}]}]}}
+                ]}""".formatted(a, b, a, b), 200);
+            String style = res.get("results").get(0).get("uuid").asText();
+            String spec = style + ":" + res.get("results").get(1).get("uuid").asText();
+            String longTerm = style + ":" + res.get("results").get(2).get("uuid").asText();
+            String reg = res.get("results").get(3).get("uuid").asText();
+            String eu = reg + ":" + res.get("results").get(4).get("uuid").asText();
+
+            assertEquals(2, holdings(app, spec + "," + longTerm).size(), "OR within one taxonomy");
+            JsonNode specEu = holdings(app, spec + "," + eu);
+            assertEquals(1, specEu.size(), "AND across taxonomies");
+            assertEquals(a, specEu.get(0).get("securityUuid").asText());
+            assertEquals(sharesA / 2, specEu.get(0).get("shares").asDouble(), 1e-6, "weights multiply");
+            assertEquals(1, holdings(app, longTerm + "," + eu).size());
+        }
+    }
+
+    private static JsonNode holdings(TestApp app, String filter) throws Exception {
+        return app.get("/api/v1/files/sample/holdings?filter=" + filter).get("holdings");
     }
 }

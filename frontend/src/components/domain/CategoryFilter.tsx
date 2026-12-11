@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail } from '@/api/types';
+import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -41,24 +42,36 @@ function flatten(nodes: Node[]): Node[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children)]);
 }
 
-/** Keys of the nodes above `selected`, so the current choice is visible when the sheet opens. */
-function ancestorsOf(tree: Node[], selected: string | null): Set<string> {
+/** Keys of the nodes above every selected one, so the current choice is visible when the sheet opens. */
+function ancestorsOf(tree: Node[], selected: readonly string[]): Set<string> {
   const out = new Set<string>();
-  const walk = (nodes: Node[], trail: string[]): boolean =>
-    nodes.some((n) => {
-      if (n.key === selected) {
-        trail.forEach((k) => out.add(k));
-        return true;
-      }
-      return walk(n.children, [...trail, n.key]);
+  const walk = (nodes: Node[], trail: string[]) =>
+    nodes.forEach((n) => {
+      if (selected.includes(n.key)) trail.forEach((k) => out.add(k));
+      walk(n.children, [...trail, n.key]);
     });
-  if (selected) walk(tree, []);
+  walk(tree, []);
   return out;
 }
 
+function Checkbox({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'h-5 w-5 shrink-0 rounded-md border inline-flex items-center justify-center',
+        checked ? 'border-accent bg-accent text-bg' : 'border-border-strong',
+      )}
+    >
+      {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+    </span>
+  );
+}
+
 /**
- * Global category filter: the file's taxonomies as a collapsible tree (all collapsed except the
- * path to the current choice) with search, in a bottom sheet / side panel.
+ * Global category filter: the file's taxonomies as a collapsible tree (all collapsed except the paths
+ * to the current choice) with search and multi-select, applied with "Übernehmen". Categories of one
+ * taxonomy combine with OR, different taxonomies with AND (backend `filter`).
  */
 export function CategoryFilter({ isMobile }: { isMobile: boolean }) {
   const { t } = useTranslation();
@@ -69,10 +82,18 @@ export function CategoryFilter({ isMobile }: { isMobile: boolean }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const [draft, setDraft] = useState<string[]>([]);
 
   if (tree.length === 0) return null;
 
-  const selected = all.find((n) => n.key === categoryFilter) ?? null;
+  const names = new Map(all.map((n) => [n.key, n.name]));
+  const applied = categoryFilter.filter((key) => names.has(key));
+  const triggerLabel =
+    applied.length === 0
+      ? t('controls.allCategories')
+      : applied.length === 1
+        ? names.get(applied[0])
+        : t('controls.categoriesMore', { first: names.get(applied[0]), count: applied.length - 1 });
   const query = search.trim().toLowerCase();
   const matches = query ? all.filter((n) => n.name.toLowerCase().includes(query)) : [];
 
@@ -80,11 +101,14 @@ export function CategoryFilter({ isMobile }: { isMobile: boolean }) {
     setOpen(next);
     if (next) {
       setSearch('');
-      setExpanded(ancestorsOf(tree, categoryFilter));
+      setDraft(applied);
+      setExpanded(ancestorsOf(tree, applied));
     }
   };
-  const choose = (key: string | null) => {
-    setCategoryFilter(key);
+  const pick = (key: string) =>
+    setDraft((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  const apply = () => {
+    setCategoryFilter(draft);
     setOpen(false);
   };
   const toggle = (key: string) =>
@@ -95,22 +119,25 @@ export function CategoryFilter({ isMobile }: { isMobile: boolean }) {
       return next;
     });
 
-  const rowClass = (active: boolean) =>
-    cn(
-      'flex-1 min-w-0 flex items-center justify-between gap-2 min-h-[48px] pr-5 text-left text-base cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
-      active ? 'font-semibold text-accent' : 'text-fg',
-    );
+  const rowClass =
+    'flex-1 min-w-0 flex items-center justify-between gap-2 min-h-[48px] pr-5 text-left text-base text-fg cursor-pointer focus:outline-none focus-visible:bg-surface-hover';
 
   const renderNodes = (nodes: Node[], depth: number) =>
     nodes.map((n) => {
       const isTaxonomy = n.path.length === 0;
       const isOpen = expanded.has(n.key);
-      const active = n.key === categoryFilter;
+      const active = draft.includes(n.key);
+      const count = isTaxonomy ? draft.filter((k) => k.startsWith(`${n.key}:`)).length : 0;
       const hasChildren = n.children.length > 0;
       return (
-        <li key={n.key} role="treeitem" aria-expanded={hasChildren ? isOpen : undefined} aria-selected={active}>
+        <li
+          key={n.key}
+          role="treeitem"
+          aria-expanded={hasChildren ? isOpen : undefined}
+          aria-selected={isTaxonomy ? undefined : active}
+        >
           <div
-            className={cn('flex items-center hover:bg-surface-hover', active && 'bg-accent/10')}
+            className="flex items-center hover:bg-surface-hover"
             style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}
           >
             {hasChildren ? (
@@ -127,11 +154,17 @@ export function CategoryFilter({ isMobile }: { isMobile: boolean }) {
             )}
             <button
               type="button"
-              onClick={() => (isTaxonomy ? toggle(n.key) : choose(n.key))}
-              className={cn(rowClass(active), isTaxonomy && 'font-semibold')}
+              onClick={() => (isTaxonomy ? toggle(n.key) : pick(n.key))}
+              className={cn(rowClass, isTaxonomy && 'font-semibold')}
             >
               <span className="truncate">{n.name}</span>
-              {active && <Check className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />}
+              {isTaxonomy
+                ? count > 0 && (
+                    <span className="shrink-0 rounded-full bg-accent/15 px-2 text-xs font-semibold text-accent tabular-nums">
+                      {count}
+                    </span>
+                  )
+                : <Checkbox checked={active} />}
             </button>
           </div>
           {hasChildren && isOpen && <ul role="group">{renderNodes(n.children, depth + 1)}</ul>}
@@ -148,6 +181,14 @@ export function CategoryFilter({ isMobile }: { isMobile: boolean }) {
         title={t('controls.categoryFilter')}
         panel
         tall
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDraft([])} disabled={draft.length === 0}>
+              {t('controls.reset')}
+            </Button>
+            <Button onClick={apply}>{t('controls.apply')}</Button>
+          </>
+        }
         pinned={<SearchInput value={search} onValueChange={setSearch} label={t('controls.searchCategory')} />}
         trigger={
           <button
@@ -156,49 +197,39 @@ export function CategoryFilter({ isMobile }: { isMobile: boolean }) {
             className={cn(
               'inline-flex h-8 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus:ring-2 focus:ring-accent/50 cursor-pointer max-w-full',
               isMobile ? 'w-full h-11 text-sm' : 'max-w-[180px]',
-              selected && 'border-accent text-accent',
+              applied.length > 0 && 'border-accent text-accent',
             )}
           >
-            <span className="truncate">{selected?.name ?? t('controls.allCategories')}</span>
+            <span className="truncate">{triggerLabel}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
           </button>
         }
       >
         <div className="-mx-5">
           {query ? (
-            <ul role="listbox" aria-label={t('controls.categoryFilter')}>
+            <ul role="listbox" aria-multiselectable="true" aria-label={t('controls.categoryFilter')}>
               {matches.map((n) => (
                 <li key={n.key}>
                   <button
                     type="button"
                     role="option"
-                    aria-selected={n.key === categoryFilter}
-                    onClick={() => choose(n.key)}
-                    className={cn(rowClass(n.key === categoryFilter), 'w-full pl-5 hover:bg-surface-hover')}
+                    aria-selected={draft.includes(n.key)}
+                    onClick={() => pick(n.key)}
+                    className={cn(rowClass, 'w-full pl-5 hover:bg-surface-hover')}
                   >
                     <span className="min-w-0">
                       <span className="block truncate">{n.name}</span>
                       <span className="block truncate text-xs font-normal text-fg-muted">{n.path.join(' › ')}</span>
                     </span>
-                    {n.key === categoryFilter && <Check className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />}
+                    <Checkbox checked={draft.includes(n.key)} />
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => choose(null)}
-                className={cn(rowClass(!categoryFilter), 'w-full pl-5 hover:bg-surface-hover', !categoryFilter && 'bg-accent/10')}
-              >
-                {t('controls.allCategories')}
-                {!categoryFilter && <Check className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />}
-              </button>
-              <ul role="tree" aria-label={t('controls.categoryFilter')}>
-                {renderNodes(tree, 0)}
-              </ul>
-            </>
+            <ul role="tree" aria-multiselectable="true" aria-label={t('controls.categoryFilter')}>
+              {renderNodes(tree, 0)}
+            </ul>
           )}
         </div>
       </BottomSheet>
