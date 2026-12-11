@@ -25,7 +25,7 @@ Dependencies flow strictly **downward**. Never invert a layer:
 
 1. `api/` — Javalin HTTP routes, request validation, query parsing, JSON DTO serialization, auth middleware, MCP transport. **Zero business logic or direct `Client` mutation.**
 2. `service/` — Application services (`PortfolioRegistry`, `CalculationService`, `QuoteUpdateService`, `PersistenceService`), per-file `ReadWriteLock`, Caffeine caching keyed by `(fileId, revision, params)`, file-watcher auto-reload, optimistic `mtime`/hash guards.
-3. `core/` — Thin, isolated adapter over `name.abuchen.portfolio` (`ClientFactory`, `ClientSnapshot`, `PerformanceIndex`, `ClientFilter`, `QuoteFeed`, `PDFImportAssistant`). **No Javalin/HTTP types allowed here.**
+3. `core/` — Thin, isolated adapter over `name.abuchen.portfolio` (`ClientFactory`, `ClientSnapshot`, `PerformanceIndex`, `ClientFilter`, `QuoteFeed`, `PDFImportAssistant`). **No Javalin/HTTP types allowed here.** Read reports live in `core/report/`, one class per topic (`HoldingsReports`, `TransactionReports`, ...), built on `ReportScope` (filter + currency + converter) and `ReportSupport`; `PortfolioClientAdapter` stays the single entry point and only delegates. Every paged list uses `Page.of(list, limit, offset)`; shared helpers are `ClientViews`, `CoreStrings` and `PpNumberUtil`.
 
 **Non-negotiable backend invariants:**
 - **Never re-implement Portfolio Performance math.** All valuations, TTWROR, IRR, FX conversions, FIFO/moving-average cost basis, and taxonomy aggregations must come from `name.abuchen.portfolio`.

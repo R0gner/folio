@@ -1,0 +1,136 @@
+package dev.folio.core.report;
+
+import static dev.folio.core.CoreStrings.blankToNull;
+import static dev.folio.core.CoreStrings.containsIgnoreCase;
+import static dev.folio.core.PpNumberUtil.round2;
+import static dev.folio.core.PpNumberUtil.round4;
+
+import dev.folio.core.PpNumberUtil;
+import dev.folio.core.model.CoreModels.TransactionItem;
+import dev.folio.core.model.CoreModels.TransactionsPage;
+import dev.folio.core.report.ReportSupport.TxOwner;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.Transaction;
+import name.abuchen.portfolio.model.TransactionPair;
+
+/** The filtered, sorted and paged list of all account and depot transactions. */
+public final class TransactionReports {
+
+    private TransactionReports() {}
+
+    public static TransactionsPage transactions(String fileId, Client rawClient, String filter,
+                                                LocalDate from, LocalDate to, String requestedCurrency,
+                                                Set<String> types, String securityUuid, String search,
+                                                String sortBy, String sortDir,
+                                                int limit, int offset) {
+        ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
+
+        String searchLower = search != null && !search.isBlank() ? search.trim().toLowerCase(Locale.ROOT) : null;
+        List<TransactionItem> all = new ArrayList<>();
+
+        for (TransactionPair<?> pair : scope.client().getAllTransactions()) {
+            Transaction tx = pair.getTransaction();
+            LocalDate date = tx.getDateTime().toLocalDate();
+            if (from != null && date.isBefore(from)) continue;
+            if (to != null && date.isAfter(to)) continue;
+
+            TxOwner owner = TxOwner.of(pair);
+            if (owner == null) {
+                continue;
+            }
+            if (types != null && !types.isEmpty() && !types.contains(owner.type())) {
+                continue;
+            }
+
+            Security sec = tx.getSecurity();
+            if (securityUuid != null && !securityUuid.isBlank()) {
+                if (sec == null || !securityUuid.equals(sec.getUUID())) {
+                    continue;
+                }
+            }
+
+            if (searchLower != null) {
+                boolean matches = containsIgnoreCase(sec != null ? sec.getName() : null, searchLower)
+                    || containsIgnoreCase(sec != null ? sec.getIsin() : null, searchLower)
+                    || containsIgnoreCase(owner.portfolioName(), searchLower)
+                    || containsIgnoreCase(owner.accountName(), searchLower)
+                    || containsIgnoreCase(tx.getNote(), searchLower);
+                if (!matches) continue;
+            }
+
+            double amount = PpNumberUtil.money(tx.getMonetaryAmount());
+            double amountInReporting = PpNumberUtil.money(scope.converter().convert(date, tx.getMonetaryAmount()));
+            double shares = PpNumberUtil.shares(tx.getShares());
+            Double price = shares > 0.0 ? round4(amount / shares) : null;
+
+            all.add(new TransactionItem(
+                tx.getUUID(),
+                date,
+                ReportSupport.dateTime(tx),
+                owner.source(),
+                owner.type(),
+                round2(amount),
+                tx.getCurrencyCode(),
+                round2(amountInReporting),
+                shares,
+                price,
+                ReportSupport.fees(tx),
+                ReportSupport.taxes(tx),
+                sec != null ? sec.getUUID() : null,
+                sec != null ? sec.getName() : null,
+                sec != null ? blankToNull(sec.getIsin()) : null,
+                owner.portfolioUuid(),
+                owner.portfolioName(),
+                owner.accountUuid(),
+                owner.accountName(),
+                blankToNull(tx.getNote())
+            ));
+        }
+
+        all.sort(comparator(sortBy, sortDir));
+        Page<TransactionItem> page = Page.of(all, limit, offset);
+
+        return new TransactionsPage(fileId, scope.filter(), scope.currency(),
+            page.total(), page.limit(), page.offset(), page.items());
+    }
+
+    private static Comparator<TransactionItem> comparator(String sortBy, String sortDir) {
+        String key = (sortBy == null || sortBy.isBlank()) ? "date" : sortBy.trim().toLowerCase(Locale.ROOT);
+        String dir = (sortDir == null || sortDir.isBlank()) ? "desc" : sortDir.trim().toLowerCase(Locale.ROOT);
+        boolean ascending = switch (dir) {
+            case "asc" -> true;
+            case "desc" -> false;
+            default -> throw new IllegalArgumentException(
+                "Invalid sortDir '" + sortDir + "'. Expected 'asc' or 'desc'.");
+        };
+
+        Comparator<String> ciNullsLast = Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER);
+        Comparator<TransactionItem> primary = switch (key) {
+            case "date" -> Comparator.comparing(TransactionItem::dateTime);
+            case "type" -> Comparator.comparing(TransactionItem::type, ciNullsLast);
+            case "security" -> Comparator.comparing(TransactionItem::securityName, ciNullsLast);
+            case "account" -> Comparator.comparing(
+                tx -> tx.portfolioName() != null ? tx.portfolioName() : tx.accountName(),
+                ciNullsLast);
+            case "shares" -> Comparator.comparingDouble(TransactionItem::shares);
+            case "amount" -> Comparator.comparingDouble(TransactionItem::amountInReportingCurrency);
+            case "fees" -> Comparator.comparingDouble(TransactionItem::fees);
+            case "taxes" -> Comparator.comparingDouble(TransactionItem::taxes);
+            default -> throw new IllegalArgumentException(
+                "Invalid sortBy '" + sortBy
+                    + "'. Expected one of: date, type, security, account, shares, amount, fees, taxes.");
+        };
+
+        Comparator<TransactionItem> ordered = ascending ? primary : primary.reversed();
+        return ordered
+            .thenComparing(TransactionItem::dateTime, Comparator.reverseOrder())
+            .thenComparing(TransactionItem::uuid, Comparator.nullsLast(Comparator.naturalOrder()));
+    }
+}

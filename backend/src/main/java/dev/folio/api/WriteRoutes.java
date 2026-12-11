@@ -99,7 +99,7 @@ public class WriteRoutes {
 
         app.get("/api/v1/files/{id}/audit", ctx -> {
             String id = ctx.pathParam("id");
-            int limit = parseOptionalInt(ctx, "limit", 50, 1, 500);
+            int limit = QueryParams.optionalInt(ctx, "limit", 50, 1, 500);
             ctx.json(writeService.listAudit(id, limit));
         });
 
@@ -207,19 +207,5 @@ public class WriteRoutes {
         if ("true".equalsIgnoreCase(raw.trim())) return Boolean.TRUE;
         if ("false".equalsIgnoreCase(raw.trim())) return Boolean.FALSE;
         throw new InvalidQueryException("Invalid boolean for '" + param + "': " + raw);
-    }
-
-    private static int parseOptionalInt(Context ctx, String param, int fallback, int min, int max) {
-        String raw = ctx.queryParam(param);
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            int val = Integer.parseInt(raw.trim());
-            if (val < min || val > max) {
-                throw new InvalidQueryException("Query parameter '" + param + "' must be between " + min + " and " + max);
-            }
-            return val;
-        } catch (NumberFormatException e) {
-            throw new InvalidQueryException("Invalid integer for '" + param + "': " + raw);
-        }
     }
 }

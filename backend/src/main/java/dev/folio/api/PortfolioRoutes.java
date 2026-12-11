@@ -78,8 +78,8 @@ public class PortfolioRoutes {
             String uuid = ctx.pathParam("uuid");
             LocalDate asOf = parseOptionalDate(ctx, "asOf", null);
             String currency = parseOptionalCurrency(ctx);
-            int limit = parseOptionalInt(ctx, "limit", 100, 1, 1000);
-            int offset = parseOptionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
+            int limit = QueryParams.optionalInt(ctx, "limit", 100, 1, 1000);
+            int offset = QueryParams.optionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
             ctx.json(calculations.getLedger(id, uuid, asOf, currency, limit, offset));
         });
 
@@ -165,8 +165,8 @@ public class PortfolioRoutes {
             String search = ctx.queryParam("search");
             String sortBy = parseEnumParam(ctx, "sortBy", "date", ALLOWED_TX_SORT_BY);
             String sortDir = parseEnumParam(ctx, "sortDir", "desc", ALLOWED_SORT_DIR);
-            int limit = parseOptionalInt(ctx, "limit", 100, 1, 1000);
-            int offset = parseOptionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
+            int limit = QueryParams.optionalInt(ctx, "limit", 100, 1, 1000);
+            int offset = QueryParams.optionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
             ctx.json(calculations.getTransactions(
                 id, filter, from, to, currency, types, securityUuid, search, sortBy, sortDir, limit, offset));
         });
@@ -253,21 +253,5 @@ public class PortfolioRoutes {
         }
         throw new InvalidQueryException(
             "Invalid value for '" + param + "': " + raw + " (allowed: " + String.join(", ", allowed) + ")");
-    }
-
-    private static int parseOptionalInt(Context ctx, String param, int fallback, int min, int max) {
-        String raw = ctx.queryParam(param);
-        if (raw == null || raw.isBlank()) {
-            return fallback;
-        }
-        try {
-            int val = Integer.parseInt(raw.trim());
-            if (val < min || val > max) {
-                throw new InvalidQueryException("Query parameter '" + param + "' must be between " + min + " and " + max);
-            }
-            return val;
-        } catch (NumberFormatException e) {
-            throw new InvalidQueryException("Invalid integer for '" + param + "': " + raw);
-        }
     }
 }

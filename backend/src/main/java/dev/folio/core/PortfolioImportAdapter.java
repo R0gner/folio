@@ -1,5 +1,8 @@
 package dev.folio.core;
 
+import static dev.folio.core.CoreStrings.trimToNull;
+import static dev.folio.core.PpNumberUtil.round2;
+
 import dev.folio.core.PortfolioWriteAdapter.CoreValidationException;
 import dev.folio.core.model.ImportModels.*;
 import java.io.File;
@@ -386,8 +389,8 @@ public class PortfolioImportAdapter {
             type,
             date,
             sec != null ? sec.getName() : null,
-            sec != null ? emptyToNull(sec.getIsin()) : null,
-            sec != null ? emptyToNull(sec.getTickerSymbol()) : null,
+            sec != null ? trimToNull(sec.getIsin()) : null,
+            sec != null ? trimToNull(sec.getTickerSymbol()) : null,
             shares,
             round2(amount),
             round2(fees),
@@ -482,13 +485,5 @@ public class PortfolioImportAdapter {
                 try { Files.deleteIfExists(p); } catch (IOException ignored) {}
             });
         } catch (IOException ignored) {}
-    }
-
-    private static String emptyToNull(String s) {
-        return (s == null || s.isBlank()) ? null : s.trim();
-    }
-
-    private static double round2(double v) {
-        return Math.round(v * 100.0) / 100.0;
     }
 }

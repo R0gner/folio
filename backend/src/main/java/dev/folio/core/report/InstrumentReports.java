@@ -1,0 +1,201 @@
+package dev.folio.core.report;
+
+import static dev.folio.core.CoreStrings.blankToNull;
+import static dev.folio.core.PpNumberUtil.round2;
+import static dev.folio.core.PpNumberUtil.round4;
+
+import dev.folio.core.PpNumberUtil;
+import dev.folio.core.model.CoreModels.InstrumentDetail;
+import dev.folio.core.model.CoreModels.InstrumentMetadata;
+import dev.folio.core.model.CoreModels.InstrumentPosition;
+import dev.folio.core.model.CoreModels.InstrumentTaxonomyRef;
+import dev.folio.core.model.CoreModels.InstrumentTransaction;
+import dev.folio.core.model.CoreModels.InstrumentsListReport;
+import dev.folio.core.model.CoreModels.PricePoint;
+import dev.folio.core.model.CoreModels.SecurityInfo;
+import dev.folio.core.report.ReportSupport.TxOwner;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import name.abuchen.portfolio.model.Classification;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.CostMethod;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.TaxesAndFees;
+import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.model.Transaction;
+import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.Quote;
+import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
+import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
+import name.abuchen.portfolio.util.Interval;
+
+/** Security master data list and the per-security detail (position, prices, transactions). */
+public final class InstrumentReports {
+
+    private InstrumentReports() {}
+
+    public static Optional<InstrumentDetail> detail(String fileId, Client rawClient, String securityUuid,
+                                                    String filter, LocalDate from, LocalDate to,
+                                                    String requestedCurrency) {
+        ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
+        Client client = scope.client();
+        Security security = rawClient.getSecurities().stream()
+            .filter(s -> securityUuid.equals(s.getUUID()))
+            .findFirst()
+            .orElse(null);
+        if (security == null) {
+            return Optional.empty();
+        }
+        Interval interval = scope.interval(from, to);
+
+        SecurityPrice latest = security.getSecurityPrice(interval.getEnd());
+        SecurityInfo secInfo = new SecurityInfo(
+            security.getUUID(),
+            security.getName(),
+            blankToNull(security.getIsin()),
+            blankToNull(security.getWkn()),
+            blankToNull(security.getTickerSymbol()),
+            security.getCurrencyCode(),
+            security.getFeed(),
+            blankToNull(security.getNote()),
+            security.isRetired(),
+            latest != null ? PpNumberUtil.quoteValue(latest.getValue()) : null,
+            latest != null ? latest.getDate() : null
+        );
+
+        LazySecurityPerformanceSnapshot secPerf =
+            LazySecurityPerformanceSnapshot.create(client, scope.converter(), interval);
+        Optional<LazySecurityPerformanceRecord> recOpt = secPerf.getRecord(security);
+
+        InstrumentPosition position;
+        if (recOpt.isPresent()) {
+            LazySecurityPerformanceRecord rec = recOpt.get();
+            long scaledShares = rec.getSharesHeld();
+            double costBasis = PpNumberUtil.money(rec.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED));
+            Quote avgQuote = scaledShares > 0L
+                ? rec.getCostPerSharesHeld(CostMethod.FIFO, TaxesAndFees.INCLUDED)
+                : null;
+            position = new InstrumentPosition(
+                PpNumberUtil.shares(scaledShares),
+                round2(PpNumberUtil.money(rec.getMarketValue())),
+                round2(costBasis),
+                PpNumberUtil.quote(avgQuote),
+                round2(PpNumberUtil.money(rec.getCapitalGainsOnHoldings(CostMethod.FIFO))),
+                costBasis != 0.0 ? PpNumberUtil.rate(rec.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO)) : null,
+                round2(PpNumberUtil.money(rec.getRealizedCapitalGains(CostMethod.FIFO).getCapitalGains())),
+                round2(PpNumberUtil.money(rec.getSumOfDividends())),
+                PpNumberUtil.rate(rec.getIrr()),
+                PpNumberUtil.rate(rec.getTrueTimeWeightedRateOfReturn())
+            );
+        } else {
+            position = new InstrumentPosition(0.0, 0.0, 0.0, 0.0, 0.0, null, 0.0, 0.0, null, null);
+        }
+
+        List<PricePoint> prices = security.getPrices().stream()
+            .filter(p -> !p.getDate().isBefore(interval.getStart()) && !p.getDate().isAfter(interval.getEnd()))
+            .map(p -> new PricePoint(p.getDate(), PpNumberUtil.quoteValue(p.getValue())))
+            .toList();
+
+        List<InstrumentTransaction> txs = new ArrayList<>();
+        for (TransactionPair<?> pair : client.getAllTransactions()) {
+            Transaction tx = pair.getTransaction();
+            if (tx.getSecurity() == null || !securityUuid.equals(tx.getSecurity().getUUID())) {
+                continue;
+            }
+            LocalDate txDate = tx.getDateTime().toLocalDate();
+            if (txDate.isBefore(interval.getStart()) || txDate.isAfter(interval.getEnd())) {
+                continue;
+            }
+            TxOwner owner = TxOwner.of(pair);
+            if (owner == null) {
+                continue;
+            }
+
+            double shares = PpNumberUtil.shares(tx.getShares());
+            double grossAmt = PpNumberUtil.money(tx.getMonetaryAmount());
+            Double unitPrice = shares > 0.0 ? round4(grossAmt / shares) : null;
+
+            txs.add(new InstrumentTransaction(
+                tx.getUUID(),
+                txDate,
+                ReportSupport.dateTime(tx),
+                owner.type(),
+                round2(grossAmt),
+                tx.getCurrencyCode(),
+                shares,
+                unitPrice,
+                ReportSupport.fees(tx),
+                ReportSupport.taxes(tx),
+                owner.portfolioName(),
+                owner.accountName(),
+                blankToNull(tx.getNote())
+            ));
+        }
+        txs.sort(Comparator.comparing(InstrumentTransaction::dateTime).reversed());
+
+        return Optional.of(new InstrumentDetail(fileId, scope.currency(), secInfo, position, prices, txs));
+    }
+
+    public static InstrumentsListReport list(String fileId, Client client, boolean includeRetired) {
+        // Pre-index taxonomy category paths per security UUID
+        Map<String, List<InstrumentTaxonomyRef>> taxBySecUuid = new HashMap<>();
+        for (Taxonomy tax : client.getTaxonomies()) {
+            String taxName = tax.getName();
+            for (Classification top : tax.getRoot().getChildren()) {
+                collectSecurityTaxonomies(taxName, top, "", taxBySecUuid);
+            }
+        }
+
+        List<InstrumentMetadata> list = new ArrayList<>();
+        for (Security s : client.getSecurities()) {
+            if (!includeRetired && s.isRetired()) {
+                continue;
+            }
+            List<SecurityPrice> prices = s.getPrices();
+            int priceCount = prices != null ? prices.size() : 0;
+            LocalDate latestDate = priceCount > 0 ? prices.get(priceCount - 1).getDate() : null;
+            if (latestDate == null && s.getLatest() != null) {
+                latestDate = s.getLatest().getDate();
+            }
+            list.add(new InstrumentMetadata(
+                s.getUUID(),
+                s.getName(),
+                blankToNull(s.getIsin()),
+                blankToNull(s.getWkn()),
+                blankToNull(s.getTickerSymbol()),
+                s.getCurrencyCode(),
+                blankToNull(s.getFeed()),
+                blankToNull(s.getFeedURL()),
+                blankToNull(s.getLatestFeed()),
+                blankToNull(s.getLatestFeedURL()),
+                s.isRetired(),
+                blankToNull(s.getNote()),
+                priceCount,
+                latestDate,
+                List.copyOf(taxBySecUuid.getOrDefault(s.getUUID(), List.of()))
+            ));
+        }
+        list.sort(Comparator.comparing(InstrumentMetadata::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        return new InstrumentsListReport(fileId, List.copyOf(list));
+    }
+
+    private static void collectSecurityTaxonomies(String taxName, Classification node, String prefix,
+                                                  Map<String, List<InstrumentTaxonomyRef>> out) {
+        String path = prefix.isEmpty() ? node.getName() : prefix + " / " + node.getName();
+        for (Classification.Assignment a : node.getAssignments()) {
+            if (a.getInvestmentVehicle() instanceof Security sec) {
+                out.computeIfAbsent(sec.getUUID(), k -> new ArrayList<>())
+                    .add(new InstrumentTaxonomyRef(taxName, path));
+            }
+        }
+        for (Classification child : node.getChildren()) {
+            collectSecurityTaxonomies(taxName, child, path, out);
+        }
+    }
+}
