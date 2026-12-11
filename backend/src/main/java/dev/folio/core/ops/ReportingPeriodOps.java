@@ -1,0 +1,161 @@
+package dev.folio.core.ops;
+
+import dev.folio.core.CoreErrors.CoreNotFoundException;
+import dev.folio.core.CoreErrors.CoreValidationException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.ConfigurationSet;
+import name.abuchen.portfolio.model.ConfigurationSet.Configuration;
+import name.abuchen.portfolio.model.ConfigurationSet.WellKnownConfigurationSets;
+import name.abuchen.portfolio.snapshot.ReportingPeriod;
+import name.abuchen.portfolio.util.Interval;
+
+/**
+ * The custom reporting periods ("Berichtszeiträume") PP desktop keeps in the file's settings, one PP
+ * period code per entry, so desktop and Folio offer the same list. PP shows the last 1, 2 and 3 years
+ * while the file holds none and stores them together with the first change; the operations do the same.
+ */
+public final class ReportingPeriodOps {
+
+    private ReportingPeriodOps() {}
+
+    private static final String CODE_DOC = "PP period code: L{years}Y{months} last years/months, D{n} last days, "
+        + "T{n} last trading days, S{yyyy-mm-dd} since, F{yyyy-mm-dd}_{yyyy-mm-dd} from-to, Y{yyyy} calendar year, "
+        + "X year to date, W/M/Q current week/month/quarter, P/E previous day/trading day, "
+        + "A/B/C/Z previous week/month/quarter/year.";
+
+    public record AddInput(@Doc(value = CODE_DOC, required = true) String code) {}
+
+    public record RemoveInput(@Doc(value = "Code of the period to remove.", required = true) String code) {}
+
+    public record SetInput(
+        @Doc(value = "The whole list in display order (replaces it). " + CODE_DOC, required = true) List<String> codes
+    ) {}
+
+    /**
+     * One period with its interval as of today. {@code from} is PP's interval start (exclusive: the
+     * day before the first day), so passing it as {@code from} to a report reproduces PP desktop.
+     */
+    public record Period(String code, String type, Map<String, Object> params, LocalDate from, LocalDate to) {}
+
+    public record ReportingPeriodsReport(String fileId, boolean stored, List<Period> periods) {}
+
+    private static final Map<Character, String> TYPES = Map.ofEntries(
+        Map.entry('L', "LAST_YEARS_MONTHS"), Map.entry('D', "LAST_DAYS"), Map.entry('T', "LAST_TRADING_DAYS"),
+        Map.entry('S', "SINCE"), Map.entry('F', "FROM_TO"), Map.entry('Y', "YEAR"),
+        Map.entry('X', "YEAR_TO_DATE"), Map.entry('W', "CURRENT_WEEK"), Map.entry('M', "CURRENT_MONTH"),
+        Map.entry('Q', "CURRENT_QUARTER"), Map.entry('P', "PREVIOUS_DAY"), Map.entry('E', "PREVIOUS_TRADING_DAY"),
+        Map.entry('A', "PREVIOUS_WEEK"), Map.entry('B', "PREVIOUS_MONTH"), Map.entry('C', "PREVIOUS_QUARTER"),
+        Map.entry('Z', "PREVIOUS_YEAR"), Map.entry('G', "PAST"), Map.entry('H', "FUTURE"));
+
+    static List<Operation<?>> all() {
+        return List.of(
+            Operation.of("reportingPeriod.add", "Add a custom reporting period (no-op if listed).", AddInput.class,
+                "REPORTING_PERIOD_ADDED",
+                (client, in, ctx) -> {
+                    ReportingPeriod p = parse(in.code());
+                    List<String> codes = codes(client);
+                    if (codes.contains(p.getCode())) {
+                        return OpOutcome.unchanged(p.getCode(), describe(p), "Period " + p.getCode() + " already listed");
+                    }
+                    codes.add(p.getCode());
+                    store(client, codes);
+                    return OpOutcome.changed(p.getCode(), describe(p), "Added reporting period " + p.getCode());
+                }),
+            Operation.of("reportingPeriod.remove", "Remove a custom reporting period.", RemoveInput.class,
+                "REPORTING_PERIOD_REMOVED",
+                (client, in, ctx) -> {
+                    ReportingPeriod p = parse(in.code());
+                    List<String> codes = codes(client);
+                    if (!codes.remove(p.getCode())) {
+                        throw new CoreNotFoundException("No reporting period " + p.getCode() + " listed.");
+                    }
+                    store(client, codes);
+                    return OpOutcome.changed(p.getCode(), describe(p), "Removed reporting period " + p.getCode());
+                }),
+            Operation.of("reportingPeriods.set", "Replace the list of custom reporting periods.", SetInput.class,
+                "REPORTING_PERIODS_SET",
+                (client, in, ctx) -> {
+                    List<String> next = new ArrayList<>();
+                    for (String code : Inputs.required(in.codes(), "codes")) {
+                        String c = parse(code).getCode();
+                        if (!next.contains(c)) next.add(c);
+                    }
+                    store(client, next);
+                    return OpOutcome.changed("reporting-periods", next, "Set " + next.size() + " reporting periods");
+                })
+        );
+    }
+
+    public static ReportingPeriodsReport report(String fileId, Client client) {
+        boolean stored = set(client).getConfigurations().findAny().isPresent();
+        List<Period> periods = codes(client).stream()
+            .map(ReportingPeriod::tryFrom).flatMap(Optional::stream)
+            .map(ReportingPeriodOps::describe).toList();
+        return new ReportingPeriodsReport(fileId, stored, periods);
+    }
+
+    private static ConfigurationSet set(Client client) {
+        return client.getSettings().getConfigurationSet(WellKnownConfigurationSets.REPORTING_PERIODS);
+    }
+
+    /** The stored codes, or PP desktop's defaults while the file holds none. */
+    private static List<String> codes(Client client) {
+        List<String> stored = new ArrayList<>(set(client).getConfigurations().map(Configuration::getData)
+            .filter(c -> c != null && !c.isBlank()).toList());
+        if (!stored.isEmpty()) return stored;
+        List<String> defaults = new ArrayList<>();
+        for (int years = 1; years <= 3; years++) defaults.add(new ReportingPeriod.LastX(years, 0).getCode());
+        return defaults;
+    }
+
+    private static void store(Client client, List<String> codes) {
+        ConfigurationSet set = set(client);
+        set.clear();
+        // same shape PP desktop writes (ReportingPeriods#storeReportingPeriods)
+        codes.forEach(code -> set.add(new Configuration("", "", code)));
+    }
+
+    private static ReportingPeriod parse(String code) {
+        String c = Inputs.required(code, "code");
+        if (c.charAt(0) == 'G' || c.charAt(0) == 'H') {
+            throw new CoreValidationException("Past/future periods are only meant for dashboard widgets: " + c);
+        }
+        Optional<ReportingPeriod> p;
+        try {
+            p = ReportingPeriod.tryFrom(c);
+        } catch (RuntimeException e) {
+            p = Optional.empty();
+        }
+        return p.orElseThrow(() -> new CoreValidationException("Not a PP reporting period code: " + c));
+    }
+
+    private static Period describe(ReportingPeriod p) {
+        String code = p.getCode();
+        Interval interval = p.toInterval(LocalDate.now());
+        return new Period(code, TYPES.getOrDefault(code.charAt(0), "UNKNOWN"), params(code),
+            interval.getStart(), interval.getEnd());
+    }
+
+    private static Map<String, Object> params(String code) {
+        String rest = code.substring(1);
+        return switch (code.charAt(0)) {
+            case 'L' -> {
+                String[] ym = rest.split("Y", 2);
+                yield Map.of("years", Integer.parseInt(ym[0]), "months", Integer.parseInt(ym[1]));
+            }
+            case 'D', 'T' -> Map.of("days", Integer.parseInt(rest));
+            case 'S' -> Map.of("from", rest);
+            case 'F' -> {
+                String[] ft = rest.split("_", 2);
+                yield Map.of("from", ft[0], "to", ft[1]);
+            }
+            case 'Y' -> Map.of("year", Integer.parseInt(rest));
+            default -> Map.of();
+        };
+    }
+}

@@ -161,6 +161,18 @@ export function useTaxonomiesQuery() {
   });
 }
 
+/** Taxonomy trees of the whole file (the global category filter lists them independent of the filter). */
+export function useTaxonomyTreeQuery() {
+  const { selectedFileId, currency } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['taxonomies', selectedFileId, 'all', currency],
+    queryFn: () => api.getTaxonomies(selectedFileId!, { filter: 'all', currency }),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+  });
+}
+
 export function useTaxonomyHistoryQuery(taxonomyId: string | null | undefined) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
@@ -348,8 +360,11 @@ export function useInstrumentsQuery(enabled = true) {
   });
 }
 
-/** Watchlist changes (`watchlist.create|update|delete`) as one atomic changeset. */
-export function useWatchlistMutation() {
+/**
+ * One atomic changeset through the operation core; refreshes the given read models plus the
+ * backup list and audit log every write touches.
+ */
+function useChangesMutation(queryKey: string) {
   const { selectedFileId } = usePortfolio();
   const queryClient = useQueryClient();
   return useMutation({
@@ -358,11 +373,21 @@ export function useWatchlistMutation() {
       return api.applyChanges(selectedFileId, changes);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['watchlists'] });
+      await queryClient.invalidateQueries({ queryKey: [queryKey] });
       await queryClient.invalidateQueries({ queryKey: ['backups'] });
       await queryClient.invalidateQueries({ queryKey: ['audit'] });
     },
   });
+}
+
+/** Watchlist changes (`watchlist.create|update|delete`). */
+export function useWatchlistMutation() {
+  return useChangesMutation('watchlists');
+}
+
+/** Custom reporting period changes (`reportingPeriod.add|remove`), stored in the file like PP desktop. */
+export function useReportingPeriodMutation() {
+  return useChangesMutation('reporting-periods');
 }
 
 export function useRestoreBackupMutation() {

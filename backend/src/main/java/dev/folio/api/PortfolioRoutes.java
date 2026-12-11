@@ -137,6 +137,8 @@ public class PortfolioRoutes {
         });
 
         app.get("/api/v1/files/{id}/watchlists", ctx -> ctx.json(calculations.getWatchlists(ctx.pathParam("id"))));
+        app.get("/api/v1/files/{id}/reporting-periods",
+            ctx -> ctx.json(calculations.getReportingPeriods(ctx.pathParam("id"))));
         app.get("/api/v1/files/{id}/plans", ctx -> ctx.json(calculations.getPlans(ctx.pathParam("id"))));
         app.get("/api/v1/files/{id}/attributes", ctx -> ctx.json(calculations.getAttributes(ctx.pathParam("id"))));
 

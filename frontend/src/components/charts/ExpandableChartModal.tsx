@@ -3,9 +3,8 @@ import { createPortal } from 'react-dom';
 import { Minimize2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dismissAllChartTooltips } from '@/components/charts/EChart';
-import { TIMEFRAMES } from '@/components/domain/TimeframeBar';
+import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Button } from '@/components/ui/Button';
-import { usePortfolio } from '@/hooks/usePortfolioContext';
 
 interface ExpandableChartModalProps {
   open: boolean;
@@ -30,7 +29,6 @@ export function ExpandableChartModal({
   children,
 }: ExpandableChartModalProps) {
   const { t } = useTranslation();
-  const { timeframe, setTimeframe } = usePortfolio();
 
   useEffect(() => {
     if (!open) return;
@@ -78,40 +76,14 @@ export function ExpandableChartModal({
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-7 gap-1 px-2 py-1.5" role="group" aria-label="Timeframe">
-            {TIMEFRAMES.map((tf) => (
-              <Button
-                key={tf}
-                variant={timeframe === tf ? 'pillActive' : 'pill'}
-                size="sm"
-                onClick={() => setTimeframe(tf)}
-                aria-pressed={timeframe === tf}
-                className="h-8 px-1 justify-center"
-              >
-                {t(`timeframes.${tf}`)}
-              </Button>
-            ))}
-          </div>
+          <TimeframeBar className="px-2 py-1.5" />
         </div>
 
         {/* Mobile Landscape & Desktop: Ultra-Compact Single Row */}
         <div className="hidden sm:flex landscape:flex h-11 md:h-12 px-2 md:px-4 border-b border-border items-center justify-between gap-2 shrink-0 bg-surface">
           <div className="flex items-center gap-3 min-w-0">
             <span className="hidden md:inline text-sm font-semibold text-fg truncate">{title}</span>
-            <div role="group" aria-label="Timeframe" className="flex items-center gap-0.5 min-w-0">
-              {TIMEFRAMES.map((tf) => (
-                <Button
-                  key={tf}
-                  variant={timeframe === tf ? 'pillActive' : 'pill'}
-                  size="sm"
-                  onClick={() => setTimeframe(tf)}
-                  aria-pressed={timeframe === tf}
-                  className="h-7 px-2 shrink-0"
-                >
-                  {t(`timeframes.${tf}`)}
-                </Button>
-              ))}
-            </div>
+            <TimeframeBar layout="row" />
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

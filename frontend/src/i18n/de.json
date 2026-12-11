@@ -40,7 +40,9 @@
     "import": "Importieren",
     "installApp": "App installieren",
     "installIosTitle": "Folio unter iOS installieren",
-    "installIosDesc": "Tippen Sie in Safari auf das Teilen-Symbol und wählen Sie „Zum Home-Bildschirm“, um Folio als App zu installieren."
+    "installIosDesc": "Tippen Sie in Safari auf das Teilen-Symbol und wählen Sie „Zum Home-Bildschirm“, um Folio als App zu installieren.",
+    "categoryFilter": "Kategorie",
+    "allCategories": "Alle Kategorien"
   },
   "timeframes": {
     "1M": "1M",
@@ -49,7 +51,13 @@
     "1Y": "1J",
     "3Y": "3J",
     "5Y": "5J",
-    "MAX": "Max"
+    "MAX": "Max",
+    "custom": "Eigener Zeitraum",
+    "yearUnit": "J",
+    "monthUnit": "M",
+    "dayUnit": "T",
+    "tradingDayUnit": "HT",
+    "since": "ab ’{{yy}}"
   },
   "overview": {
     "title": "Portfolio-Übersicht",
@@ -472,5 +480,69 @@
     "prefsMerge": "Folio übernimmt nur die API-Keys daraus, nicht die Datei. Ein neuer Import überschreibt die Keys, die in der Datei stehen; alle anderen bleiben.",
     "planFree": "Kostenloses Konto",
     "planPaid": "Abo: {{plan}}"
+  },
+  "periods": {
+    "title": "Zeitraum",
+    "add": "Neuer Zeitraum",
+    "save": "Hinzufügen",
+    "edit": "Bearbeiten",
+    "done": "Fertig",
+    "remove": "{{label}} entfernen",
+    "type": {
+      "LAST_YEARS_MONTHS": "Letzte Jahre / Monate",
+      "LAST_DAYS": "Letzte Tage",
+      "LAST_TRADING_DAYS": "Letzte Handelstage",
+      "SINCE": "Seit Datum",
+      "FROM_TO": "Von – bis",
+      "YEAR": "Kalenderjahr",
+      "YEAR_TO_DATE": "Seit Jahresbeginn",
+      "CURRENT_WEEK": "Laufende Woche",
+      "CURRENT_MONTH": "Laufender Monat",
+      "CURRENT_QUARTER": "Laufendes Quartal",
+      "PREVIOUS_DAY": "Vortag",
+      "PREVIOUS_TRADING_DAY": "Letzter Handelstag",
+      "PREVIOUS_WEEK": "Vorwoche",
+      "PREVIOUS_MONTH": "Vormonat",
+      "PREVIOUS_QUARTER": "Vorquartal",
+      "PREVIOUS_YEAR": "Vorjahr",
+      "PAST": "Vergangenheit",
+      "FUTURE": "Zukunft",
+      "UNKNOWN": "Unbekannt"
+    },
+    "short": {
+      "YEAR_TO_DATE": "YTD",
+      "CURRENT_WEEK": "Wo.",
+      "CURRENT_MONTH": "Mon.",
+      "CURRENT_QUARTER": "Qu.",
+      "PREVIOUS_DAY": "VT",
+      "PREVIOUS_TRADING_DAY": "HT",
+      "PREVIOUS_WEEK": "VW",
+      "PREVIOUS_MONTH": "VM",
+      "PREVIOUS_QUARTER": "VQ",
+      "PREVIOUS_YEAR": "VJ",
+      "PAST": "Verg.",
+      "FUTURE": "Zuk.",
+      "UNKNOWN": "?"
+    },
+    "last": "{{span}}",
+    "since": "Seit {{date}}",
+    "years_one": "{{count}} Jahr",
+    "years_other": "{{count}} Jahre",
+    "months_one": "{{count}} Monat",
+    "months_other": "{{count}} Monate",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "tradingDays_one": "{{count}} Handelstag",
+    "tradingDays_other": "{{count}} Handelstage",
+    "fields": {
+      "type": "Art",
+      "years": "Jahre",
+      "months": "Monate",
+      "days": "Tage",
+      "from": "Von",
+      "to": "Bis",
+      "since": "Seit",
+      "year": "Jahr"
+    }
   }
 }

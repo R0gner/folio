@@ -34,6 +34,10 @@ import java.util.Set;
  */
 public class McpRoutes {
 
+    private static final String FILTER_DOC = "all (default), or a depot/account UUID, a taxonomy category as "
+        + "'<taxonomyId>:<categoryId>', or one of each comma-separated (depot/account AND category)";
+
+
     private static final String PROTOCOL_VERSION = "2025-03-26";
 
     private final ObjectMapper mapper;
@@ -203,6 +207,7 @@ public class McpRoutes {
             case "folio_create_file" -> writeService.createFile(reqStr(args, "name"), optStr(args, "baseCurrency"),
                 optStr(args, "format"), optStr(args, "source", "mcp"));
             case "folio_list_watchlists" -> calculations.getWatchlists(reqStr(args, "fileId"));
+            case "folio_list_reporting_periods" -> calculations.getReportingPeriods(reqStr(args, "fileId"));
             case "folio_list_plans" -> calculations.getPlans(reqStr(args, "fileId"));
             case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
             case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"));
@@ -404,9 +409,9 @@ public class McpRoutes {
         tools.add(tool("folio_get_ledger", "Statement of one cash account (balance + transactions with running balance) or depot (current positions + transactions), newest first. Use it to reconcile Folio against a real broker account.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Account or depot UUID from folio_list_accounts"), "asOf", strProp("ISO date YYYY-MM-DD"), "limit", intProp("Page size (default 100)"), "offset", intProp("Offset")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_holdings", "List open (and optionally closed) holdings and cash accounts.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp("all or depot/account UUID"), "includeClosed", boolProp("Include closed positions")), List.of("fileId"))));
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "includeClosed", boolProp("Include closed positions")), List.of("fileId"))));
         tools.add(tool("folio_get_overview", "Get portfolio KPIs (total value, gain, TTWROR, IRR) and allocation summary.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp("all or UUID"), "from", strProp("Start date"), "to", strProp("End date"), "currency", strProp("ISO currency")), List.of("fileId"))));
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "from", strProp("Start date"), "to", strProp("End date"), "currency", strProp("ISO currency")), List.of("fileId"))));
         tools.add(tool("folio_list_transactions", "List paginated, filterable, sortable transactions.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "search", strProp("Substring filter"), "type", strProp("Comma-separated types"), "limit", intProp("Page size"), "offset", intProp("Offset")), List.of("fileId"))));
         tools.add(tool("folio_list_trades", "List matched FIFO trades with P&L, return %, IRR, and holding period.",
@@ -414,7 +419,7 @@ public class McpRoutes {
         tools.add(tool("folio_list_instruments", "List full metadata for all securities (identifiers, quote feeds, URLs, price counts, taxonomy paths).",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp("all or UUID"), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
         tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series. Same as GET /performance.",
             objSchema(periodProps(), List.of("fileId"))));
         tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions and events. Same as GET /instruments/{uuid}.",
@@ -429,6 +434,8 @@ public class McpRoutes {
                 "format", strProp("portfolio (PP binary, default) or xml"),
                 "source", strProp("Audit source label (default mcp)")), List.of("name"))));
         tools.add(tool("folio_list_watchlists", "List watchlists (addressed by name) with their securities.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        tools.add(tool("folio_list_reporting_periods", "List the file's custom reporting periods (shared with PP desktop) with their from/to as of today; pass from/to to period-based tools.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_list_plans", "List savings plans (addressed by name) with interval, amount, last and next execution.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
@@ -541,7 +548,7 @@ public class McpRoutes {
     private static Map<String, Object> periodProps() {
         Map<String, Object> props = new java.util.LinkedHashMap<>();
         props.put("fileId", strProp("Portfolio file ID"));
-        props.put("filter", strProp("all (default), or a depot/account UUID"));
+        props.put("filter", strProp(FILTER_DOC));
         props.put("from", strProp("ISO start date"));
         props.put("to", strProp("ISO end date"));
         props.put("currency", strProp("ISO reporting currency"));

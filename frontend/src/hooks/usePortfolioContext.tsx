@@ -7,8 +7,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { PortfolioFileSummary, TaxonomyDetail, TimeframeKey } from '@/api/types';
+import { api } from '@/api/client';
+import type {
+  PortfolioFileSummary,
+  ReportingPeriod,
+  TaxonomyDetail,
+  Timeframe,
+  TimeframeKey,
+} from '@/api/types';
+import { useAuth } from '@/hooks/useAuth';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { setAppLanguage } from '@/i18n';
 import type { SupportedLocale } from '@/lib/format';
 
@@ -65,6 +75,15 @@ function formatIsoDate(d: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+const PRESET_KEYS: readonly string[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
+
+function isTimeframe(value: unknown): boolean {
+  if (typeof value === 'string') return PRESET_KEYS.includes(value);
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.code === 'string' && typeof v.from === 'string' && typeof v.to === 'string';
+}
+
 export function timeframeToDateRange(timeframe: TimeframeKey): { from?: string; to: string } {
   const today = new Date();
   const to = formatIsoDate(today);
@@ -101,13 +120,20 @@ interface PortfolioContextValue {
   selectedFileId: string | null;
   selectedFile: PortfolioFileSummary | null;
   setSelectedFileId: (id: string) => void;
+  /** Request value of the global filter: depot/account and category, comma-separated, or `all`. */
   filter: string;
-  setFilter: (filter: string) => void;
+  depotFilter: string;
+  setDepotFilter: (filter: string) => void;
+  /** Category the global filter narrows to, as `<taxonomyId>:<categoryId>`, or null. */
+  categoryFilter: string | null;
+  setCategoryFilter: (categoryId: string | null) => void;
   currency: string;
   setCurrency: (currency: string) => void;
-  timeframe: TimeframeKey;
-  setTimeframe: (tf: TimeframeKey) => void;
+  timeframe: Timeframe;
+  setTimeframe: (tf: Timeframe) => void;
   dateRange: { from?: string; to: string };
+  /** The file's custom reporting periods (shared with PP desktop). */
+  reportingPeriods: ReportingPeriod[];
   selectedTaxonomyId: string | null;
   setSelectedTaxonomyId: (taxonomyId: string) => void;
   resolveActiveTaxonomy: (taxonomies: TaxonomyDetail[]) => TaxonomyDetail | null;
@@ -134,9 +160,14 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       return null;
     }
   });
-  const [filter, setFilter] = useState<string>('all');
+  const { authenticated } = useAuth();
+  const [depotFilter, setDepotFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
-  const [timeframe, setTimeframe] = useState<TimeframeKey>('MAX');
+  const [timeframe, setTimeframe] = usePersistentState<Timeframe>('folio.timeframe', 'MAX', {
+    storage: 'local',
+    isValid: isTimeframe,
+  });
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [taxonomyByFile, setTaxonomyByFile] = useState<Record<string, string>>({});
   const [detailTitle, setDetailTitle] = useState<string | null>(null);
@@ -186,7 +217,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const setSelectedFileId = useCallback((id: string) => {
     setSelectedFileIdState(id);
-    setFilter('all');
+    setDepotFilter('all');
+    setCategoryFilter(null);
     setCurrencyOverride(null);
     try {
       localStorage.setItem(FILE_STORAGE_KEY, id);
@@ -233,7 +265,23 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
 
   const currency = currencyOverride ?? selectedFile?.baseCurrency ?? 'EUR';
-  const dateRange = useMemo(() => timeframeToDateRange(timeframe), [timeframe]);
+  const periodsQuery = useQuery({
+    queryKey: ['reporting-periods', activeFileId],
+    queryFn: () => api.getReportingPeriods(activeFileId!),
+    enabled: Boolean(activeFileId) && authenticated,
+    staleTime: 5 * 60_000,
+  });
+  const reportingPeriods = useMemo(() => periodsQuery.data?.periods ?? [], [periodsQuery.data]);
+  const dateRange = useMemo(() => {
+    if (typeof timeframe === 'string') return timeframeToDateRange(timeframe);
+    // the file's list re-resolves relative periods each day; the stored range covers the first render
+    const current = reportingPeriods.find((p) => p.code === timeframe.code) ?? timeframe;
+    return { from: current.from, to: current.to };
+  }, [timeframe, reportingPeriods]);
+  const filter = useMemo(
+    () => [depotFilter === 'all' ? null : depotFilter, categoryFilter].filter(Boolean).join(',') || 'all',
+    [depotFilter, categoryFilter],
+  );
 
   const value = useMemo<PortfolioContextValue>(
     () => ({
@@ -243,12 +291,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       selectedFile,
       setSelectedFileId,
       filter,
-      setFilter,
+      depotFilter,
+      setDepotFilter,
+      categoryFilter,
+      setCategoryFilter,
       currency,
       setCurrency: setCurrencyOverride,
       timeframe,
       setTimeframe,
       dateRange,
+      reportingPeriods,
       selectedTaxonomyId,
       setSelectedTaxonomyId,
       resolveActiveTaxonomy,
@@ -268,9 +320,13 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       selectedFile,
       setSelectedFileId,
       filter,
+      depotFilter,
+      categoryFilter,
       currency,
       timeframe,
+      setTimeframe,
       dateRange,
+      reportingPeriods,
       selectedTaxonomyId,
       setSelectedTaxonomyId,
       resolveActiveTaxonomy,
