@@ -1233,8 +1233,27 @@ Response `200`:
 | `category.update` | `taxonomyId`, `id` + any of `name`, `color`, `note`, `weight`, `parentId` (move; taxonomy id = top level), `position` |
 | `category.delete` | `taxonomyId`, `id` (sub-categories go with it; their securities/accounts become unassigned) |
 | `taxonomy.assign` | `taxonomyId`, `assignments[]` (`uuid` of a security or cash account, `categories[]` of `categoryId` + `weight` 1..10000, default 10000). Replaces that security's/account's categories in this taxonomy; empty list unassigns |
+| `watchlist.create` | `name` (unique; watchlists are addressed by name and a `ref` binds to it), `securityUuids[]` |
+| `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]` |
+| `watchlist.delete` | `name` |
+| `plan.create` | `name` (unique; plans are addressed by name), `type` (`PURCHASE_OR_DELIVERY`, `DEPOSIT`, `REMOVAL`, `INTEREST`), `securityUuid`, `portfolioUuid`, `accountUuid`, `start`, `intervalMonths` (1..12) or `intervalWeeks` (1..52), `amount`, `fees`, `taxes`, `autoGenerate`, `note` |
+| `plan.update` | `name`, `newName` + any field of `plan.create` except `type` (`accountUuid: ""` removes the account) |
+| `plan.delete` | `name` (booked transactions stay) |
+| `plan.execute` | `name`: books every execution due up to today (no-op when nothing is due) |
+| `attributeType.create` | `name` (unique per target), `columnLabel`, `target` (`SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `kind` (`TEXT`, `NUMBER`, `AMOUNT`, `PERCENT` as fraction, `SHARES`, `DATE`, `BOOLEAN`) |
+| `attributeType.update` | `id`, `name`, `columnLabel` |
+| `attributeType.delete` | `id` (its values are removed everywhere) |
+| `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
 | `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
 | `import.csv` | `file`, `preset`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
+
+Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
+
+Read models for these: `GET /api/v1/files/{id}/watchlists`, `GET /api/v1/files/{id}/plans`
+(interval, amounts, `lastExecution`, `nextExecution`, `transactionCount`) and
+`GET /api/v1/files/{id}/attributes` (`types[]` with `kind`/`target`/`writable`, `values[]` per entity); MCP
+`folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`. Attribute types of kinds Folio cannot
+write (e.g. PP's limit price, logo, bookmark) are listed with `writable: false`.
 
 MCP: `folio_describe_operations` (optional `op`) returns the same catalog; `folio_apply_changes`
 takes `fileId`, `dryRun`, `source` and `changes` exactly like the REST body (default source `mcp`).

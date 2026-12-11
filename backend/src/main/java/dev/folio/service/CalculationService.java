@@ -83,6 +83,21 @@ public class CalculationService {
             managed -> adapter.computeInstruments(fileId, managed.client(), includeRetired));
     }
 
+    public dev.folio.core.ops.WatchlistOps.WatchlistsReport getWatchlists(String fileId) {
+        return computeCached(fileId, "watchlists", null, null, null, null, null,
+            managed -> dev.folio.core.ops.WatchlistOps.report(fileId, managed.client()));
+    }
+
+    public dev.folio.core.ops.PlanOps.PlansReport getPlans(String fileId) {
+        return computeCached(fileId, "plans", null, null, null, null, null,
+            managed -> dev.folio.core.ops.PlanOps.report(fileId, managed.client()));
+    }
+
+    public dev.folio.core.ops.AttributeOps.AttributesReport getAttributes(String fileId) {
+        return computeCached(fileId, "attributes", null, null, null, null, null,
+            managed -> dev.folio.core.ops.AttributeOps.report(fileId, managed.client()));
+    }
+
     public DividendsReport getDividends(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "dividends", filter, from, to, currency, null,
             managed -> adapter.computeDividends(fileId, managed.client(), filter, from, to, currency));

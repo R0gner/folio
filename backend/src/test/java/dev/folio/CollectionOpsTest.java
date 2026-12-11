@@ -1,0 +1,150 @@
+package dev.folio;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Package 6: watchlists, savings plans and custom attributes via the operation core. */
+class CollectionOpsTest {
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void watchlistsByName() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode holdings = app.get("/api/v1/files/sample/holdings").get("holdings");
+            String a = holdings.get(0).get("securityUuid").asText();
+            String b = holdings.get(1).get("securityUuid").asText();
+
+            app.changes("""
+                {"changes":[{"op":"watchlist.create","ref":"$w","input":{"name":"Ideas","securityUuids":["%s"]}},
+                            {"op":"watchlist.update","input":{"name":"$w","add":["%s","%s"]}}]}""".formatted(a, b, a), 200);
+            JsonNode w = find(app.get("/api/v1/files/sample/watchlists").get("watchlists"), "Ideas");
+            assertEquals(2, w.get("securities").size());
+            assertEquals(a, w.get("securities").get(0).get("uuid").asText());
+
+            app.changes("""
+                {"changes":[{"op":"watchlist.create","input":{"name":"ideas"}}]}""", 409);
+            app.changes("""
+                {"changes":[{"op":"watchlist.update","input":{"name":"Ideas","newName":"Later","remove":["%s"]}}]}"""
+                .formatted(a), 200);
+            JsonNode mcp = app.tool("folio_list_watchlists", "{\"fileId\":\"sample\"}");
+            assertEquals(1, find(mcp.get("watchlists"), "Later").get("securities").size());
+            app.changes("""
+                {"changes":[{"op":"watchlist.delete","input":{"name":"later"}}]}""", 200);
+            assertNull(find(app.get("/api/v1/files/sample/watchlists").get("watchlists"), "Later"));
+        }
+    }
+
+    @Test
+    void savingsPlansCreateExecuteAndProtectReferencedAccounts() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
+            JsonNode depot = app.get("/api/v1/files/sample/accounts").get("portfolios").get(0);
+            LocalDate start = LocalDate.now().minusMonths(2).withDayOfMonth(1);
+
+            JsonNode res = app.changes("""
+                {"changes":[
+                  {"op":"account.create","ref":"$cash","input":{"name":"Plan Cash"}},
+                  {"op":"plan.create","ref":"$save","input":{"name":"Monthly saving","type":"DEPOSIT","accountUuid":"$cash",
+                    "start":"%s","amount":50}},
+                  {"op":"plan.create","input":{"name":"ETF plan","securityUuid":"%s","portfolioUuid":"%s",
+                    "accountUuid":"%s","start":"2026-01-15","intervalWeeks":2,"amount":100,"fees":1}}
+                ]}""".formatted(start, sec, depot.get("uuid").asText(), depot.get("referenceAccountUuid").asText()), 200);
+            String cash = res.get("results").get(0).get("uuid").asText();
+            assertEquals("Monthly saving", res.get("results").get(1).get("uuid").asText(), "ref binds to the plan name");
+            JsonNode etf = res.get("results").get(2).get("result");
+            assertEquals("PURCHASE_OR_DELIVERY", etf.get("type").asText());
+            assertEquals(2, etf.get("intervalWeeks").asInt());
+            assertTrue(etf.get("intervalMonths").isNull());
+
+            JsonNode exec = app.changes("""
+                {"changes":[{"op":"plan.execute","input":{"name":"Monthly saving"}}]}""", 200);
+            int booked = exec.get("results").get(0).get("result").get("createdUuids").size();
+            assertTrue(booked >= 2, exec.toString());
+            for (JsonNode acc : app.get("/api/v1/files/sample/accounts").get("accounts")) {
+                if (cash.equals(acc.get("uuid").asText())) assertEquals(50.0 * booked, acc.get("balance").asDouble(), 1e-9);
+            }
+            // Already executed: nothing due, no write
+            int backups = app.backupCount();
+            assertFalse(app.changes("""
+                {"changes":[{"op":"plan.execute","input":{"name":"Monthly saving"}}]}""", 200).get("changed").asBoolean());
+            assertEquals(backups, app.backupCount());
+
+            // Validation and reference protection
+            app.changes("""
+                {"changes":[{"op":"plan.create","input":{"name":"Bad","type":"DEPOSIT","start":"2026-01-01","amount":5}}]}""", 422);
+            app.changes("""
+                {"changes":[{"op":"plan.update","input":{"name":"ETF plan","intervalMonths":3,"intervalWeeks":1}}]}""", 422);
+            app.changes("""
+                {"changes":[{"op":"plan.update","input":{"name":"ETF plan","intervalMonths":3,"amount":120}}]}""", 200);
+            JsonNode plans = app.tool("folio_list_plans", "{\"fileId\":\"sample\"}").get("plans");
+            assertEquals(3, find(plans, "ETF plan").get("intervalMonths").asInt());
+            assertEquals(120.0, find(plans, "ETF plan").get("amount").asDouble(), 1e-9);
+            assertEquals(booked, find(plans, "Monthly saving").get("transactionCount").asInt());
+
+            app.changes("""
+                {"changes":[{"op":"plan.delete","input":{"name":"Monthly saving"}}]}""", 200);
+            assertNull(find(app.get("/api/v1/files/sample/plans").get("plans"), "Monthly saving"));
+        }
+    }
+
+    @Test
+    void customAttributesTypesAndValues() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
+            String depot = app.get("/api/v1/files/sample/accounts").get("portfolios").get(0).get("uuid").asText();
+
+            JsonNode res = app.changes("""
+                {"changes":[
+                  {"op":"attributeType.create","ref":"$ter","input":{"name":"Folio TER","target":"SECURITY","kind":"PERCENT"}},
+                  {"op":"attributeType.create","ref":"$since","input":{"name":"Held since","target":"SECURITY","kind":"DATE"}},
+                  {"op":"attributeType.create","ref":"$broker","input":{"name":"Broker","columnLabel":"Brk","target":"DEPOT","kind":"TEXT"}},
+                  {"op":"attributes.set","input":{"uuid":"%s","values":{"$ter":0.0022,"$since":"2020-03-16"}}},
+                  {"op":"attributes.set","input":{"uuid":"%s","values":{"$broker":"Example Bank"}}}
+                ]}""".formatted(sec, depot), 200);
+            String ter = res.get("results").get(0).get("uuid").asText();
+            String broker = res.get("results").get(2).get("uuid").asText();
+
+            JsonNode attrs = app.get("/api/v1/files/sample/attributes");
+            JsonNode secValues = byUuid(attrs.get("values"), sec).get("values");
+            assertEquals(0.0022, secValues.get(ter).asDouble(), 1e-12);
+            assertEquals("2020-03-16", secValues.get(res.get("results").get(1).get("uuid").asText()).asText());
+            assertEquals("Example Bank", byUuid(attrs.get("values"), depot).get("values").get(broker).asText());
+
+            // Wrong target, wrong kind, duplicate name
+            app.changes("""
+                {"changes":[{"op":"attributes.set","input":{"uuid":"%s","values":{"%s":"x"}}}]}""".formatted(sec, broker), 422);
+            app.changes("""
+                {"changes":[{"op":"attributes.set","input":{"uuid":"%s","values":{"%s":"cheap"}}}]}""".formatted(sec, ter), 422);
+            app.changes("""
+                {"changes":[{"op":"attributeType.create","input":{"name":"folio ter","target":"SECURITY","kind":"TEXT"}}]}""", 409);
+
+            // null removes a value; deleting the type removes its values
+            app.changes("""
+                {"changes":[{"op":"attributes.set","input":{"uuid":"%s","values":{"%s":null}}}]}""".formatted(sec, ter), 200);
+            assertFalse(byUuid(app.get("/api/v1/files/sample/attributes").get("values"), sec).get("values").has(ter));
+            JsonNode del = app.changes("""
+                {"changes":[{"op":"attributeType.delete","input":{"id":"%s"}}]}""".formatted(broker), 200);
+            assertEquals(1, del.get("results").get(0).get("result").get("valuesRemoved").asInt());
+            JsonNode mcp = app.tool("folio_list_attributes", "{\"fileId\":\"sample\"}");
+            for (JsonNode t : mcp.get("types")) assertNotEquals(broker, t.get("id").asText());
+        }
+    }
+
+    private static JsonNode find(JsonNode list, String name) {
+        for (JsonNode n : list) if (name.equals(n.get("name").asText())) return n;
+        return null;
+    }
+
+    private static JsonNode byUuid(JsonNode list, String uuid) {
+        for (JsonNode n : list) if (uuid.equals(n.path("uuid").asText())) return n;
+        fail("no entry for " + uuid + " in " + list);
+        return null;
+    }
+}

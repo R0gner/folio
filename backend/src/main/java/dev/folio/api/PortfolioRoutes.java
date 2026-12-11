@@ -136,6 +136,10 @@ public class PortfolioRoutes {
             ctx.json(calculations.getDividends(id, filter, from, to, currency));
         });
 
+        app.get("/api/v1/files/{id}/watchlists", ctx -> ctx.json(calculations.getWatchlists(ctx.pathParam("id"))));
+        app.get("/api/v1/files/{id}/plans", ctx -> ctx.json(calculations.getPlans(ctx.pathParam("id"))));
+        app.get("/api/v1/files/{id}/attributes", ctx -> ctx.json(calculations.getAttributes(ctx.pathParam("id"))));
+
         app.get("/api/v1/files/{id}/taxonomies", ctx -> {
             String id = ctx.pathParam("id");
             String filter = ctx.queryParam("filter");

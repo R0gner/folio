@@ -109,6 +109,7 @@ public final class AccountOps {
                                 + "' is the reference account of depot '" + p.getName() + "'.");
                         }
                     }
+                    requireNoPlan(client, account, "Cash account '" + account.getName() + "'");
                     client.removeAccount(account);
                     return OpOutcome.changed(account.getUUID(), new Deleted(account.getUUID(), "ACCOUNT", account.getName()),
                         "Deleted cash account '" + account.getName() + "' (" + account.getUUID() + ")");
@@ -153,6 +154,7 @@ public final class AccountOps {
                         throw new CoreValidationException("Depot '" + depot.getName() + "' has "
                             + depot.getTransactions().size() + " transaction(s); retire it instead.");
                     }
+                    requireNoPlan(client, depot, "Depot '" + depot.getName() + "'");
                     client.removePortfolio(depot);
                     return OpOutcome.changed(depot.getUUID(), new Deleted(depot.getUUID(), "PORTFOLIO", depot.getName()),
                         "Deleted depot '" + depot.getName() + "' (" + depot.getUUID() + ")");
@@ -173,6 +175,14 @@ public final class AccountOps {
         Account ref = p.getReferenceAccount();
         return new AccountState(p.getUUID(), "PORTFOLIO", p.getName(), ref != null ? ref.getCurrencyCode() : null,
             p.getNote(), ref != null ? ref.getUUID() : null, p.isRetired());
+    }
+
+    private static void requireNoPlan(Client client, Object owner, String label) {
+        for (name.abuchen.portfolio.model.InvestmentPlan p : client.getPlans()) {
+            if (p.getAccount() == owner || p.getPortfolio() == owner) {
+                throw new CoreValidationException(label + " is used by savings plan '" + p.getName() + "'.");
+            }
+        }
     }
 
     static String currency(Client client, String raw) {

@@ -183,6 +183,9 @@ public class McpRoutes {
                 reqStr(args, "fileId"), optBool(args, "includeRetired", true));
             case "folio_list_taxonomies" -> calculations.getTaxonomies(
                 reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"), optStr(args, "currency"));
+            case "folio_list_watchlists" -> calculations.getWatchlists(reqStr(args, "fileId"));
+            case "folio_list_plans" -> calculations.getPlans(reqStr(args, "fileId"));
+            case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
             case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"));
             case "folio_list_backups" -> Map.of("fileId", reqStr(args, "fileId"),
                 "backups", writeService.listBackups(reqStr(args, "fileId")));
@@ -389,6 +392,12 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp("all or UUID"), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
+        tools.add(tool("folio_list_watchlists", "List watchlists (addressed by name) with their securities.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        tools.add(tool("folio_list_plans", "List savings plans (addressed by name) with interval, amount, last and next execution.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        tools.add(tool("folio_list_attributes", "List custom attribute types (id, target, kind) and the values set on securities, cash accounts, depots and savings plans.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_search_securities", "Search PP Core security providers (Yahoo Finance, Portfolio Report) by ISIN, ticker, or name.",
             objSchema(Map.of("query", strProp("Search query (ISIN, ticker, or name)")), List.of("query"))));
         tools.add(tool("folio_list_backups", "List Pre-Write Snapshot Backups for a file.",

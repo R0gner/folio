@@ -235,12 +235,14 @@ public class MutationExecutor {
     /** Replaces every string value that equals a bound ref (e.g. "$cash") with its UUID. */
     private static JsonNode substituteRefs(JsonNode node, Map<String, String> refs) {
         if (node instanceof ObjectNode obj) {
+            // Keys are substituted too, for map inputs keyed by id (e.g. attributes.set values).
+            ObjectNode out = obj.objectNode();
             Iterator<Map.Entry<String, JsonNode>> fields = obj.fields();
             while (fields.hasNext()) {
                 Map.Entry<String, JsonNode> f = fields.next();
-                f.setValue(substituteRefs(f.getValue(), refs));
+                out.set(refs.getOrDefault(f.getKey(), f.getKey()), substituteRefs(f.getValue(), refs));
             }
-            return obj;
+            return out;
         }
         if (node instanceof ArrayNode arr) {
             for (int i = 0; i < arr.size(); i++) {
