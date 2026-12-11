@@ -48,11 +48,28 @@ Dependencies flow strictly **downward**:
 - **Theme & Accessibility:** Every component must work cleanly in both Dark Mode (Linear-style charcoal) and Light Mode (Notion-style warm light), use `tabular-nums` for financial figures, and expose stable accessible roles/names (`aria-label`, semantic HTML) so verification harnesses never rely on brittle CSS selectors.
 - **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`.
 - **Mobile-first responsiveness:** Every view must be usable on a 375px mobile viewport as well as desktop.
-- **Paged lists load automatically:** Every paginated list uses `useInfiniteQuery` + `InfiniteScrollSentinel`, which fetches the next page in the background before the user reaches the end. Never add a "Load more" button or numbered paging.
-- **Page titles (one convention for every page):** Detail pages (security, account, depot and every future detail view) render their title large in the content via `components/layout/PageHeader`; the app top bar then shows only back + actions and fades the title in compactly once the large title has scrolled out of view (iOS large title / Material large top app bar). Never hand-roll a detail title. (Only exception: the in-place per-security sub-view of Dividends, which sets a plain bar title via `setDetailTitle`.) Overview pages (Overview, Holdings, ...) keep their title in the mobile top bar only. Desktop: the collapsed sidebar parks the Folio brand at the start of the top bar, so the compact title sits after it.
-- **Canonical UI Primitives:** Always reuse shared primitives from `frontend/src/components/ui/` (`DataTable`, `SegmentedControl`, `SortSelect`, `Switch`, `InfiniteScrollSentinel`, `TransactionBadge`, `Card`, `Button`, `Badge`, `Input`, `Select`) and `components/charts/` (`EChart`, `DonutChart`) instead of writing raw tables or ad-hoc toggles; keep `/dev/components` (`DevComponentsPage.tsx`) in sync.
+- **Paged lists load automatically:** Every paginated list uses `useInfiniteQuery` → `usePagedRows` → `<PagedList pagination>`, whose `InfiniteScrollSentinel` fetches the next page in the background before the user reaches the end. Never add a "Load more" button or numbered paging.
+- **Pages follow the Page Standard (section 3).** `npm run check` enforces it.
+- **Page titles (one convention for every page):** Detail pages (security, account, depot and every future detail view) render their title large in the content via `PageHeader variant="detail"` (or `"pane"` inside a master/detail pane); the app top bar then shows only back + actions and fades the title in compactly once the large title has scrolled out of view (iOS large title / Material large top app bar). Never hand-roll a detail title. (Only exception: the in-place per-security sub-view of Dividends, which sets a plain bar title via `useBarTitle`.) Overview pages (Overview, Holdings, ...) use `PageHeader` (default `variant="section"`): title on desktop, in the mobile top bar only. Desktop: the collapsed sidebar parks the Folio brand at the start of the top bar, so the compact title sits after it.
+- **Canonical UI Primitives:** Always reuse the shared building blocks: `components/layout/` (`Page`, `PageSection`, `PageHeader`), `components/ui/` (`PagedList`, `QueryState`, `QueryError`, `MutationError`, `ListSkeleton`, `EmptyState`, `SearchInput`, `SortSelect`, `SegmentedControl`, `Switch`, `Notice`, `ModalDialog`, `BottomSheet`, `FormField`, `TransactionBadge`, `Card`, `Button`, `Badge`, `Input`, `Select`), `components/domain/SecurityLink`, and `components/charts/` (`EChart`, `DonutChart`) instead of writing raw tables, ad-hoc toggles or one-off dialogs. Every block has an entry in `/dev/components` (`DevComponentsPage.tsx`); a new block gets one in the same change.
 
-## 3. Anti-Slop Discipline
+## 3. Page Standard (frontend)
+
+Every route is built from the same parts, so a new page is mostly configuration. `npm run check` (in `frontend/`) enforces the rules marked ✓; fix the code, don't weaken a rule. A justified one-off exception carries `// folio-allow <rule-id>: <reason>` on or above the line.
+
+1. **Route** — add the nav entry or detail pattern to `lib/routes.ts` (`NAV_ROUTES`, `DETAIL_ROUTES`). AppShell, back navigation (`useBack`) and nav highlighting read it; never add route regexes elsewhere.
+2. **Skeleton** ✓ — `<Page>` → exactly one `<PageHeader>` → content blocks as `<PageSection>` (full-bleed on mobile, card on desktop). No page-level padding/border/bleed classes, no raw `<h1>`.
+3. **Title** — `PageHeader` `section` for overview pages, `detail` for detail pages, `pane` inside master/detail (see section 2). Never set the shell title yourself ✓.
+4. **Data states** ✓ — loading, error and empty go through `QueryState` (or `QueryError` for pages that render progressively, `MutationError` for writes). Shape the loading skeleton like the final layout. No `error instanceof Error` boilerplate; use `errorMessage()` from `lib/errors`.
+5. **Lists** ✓ — every list or table is a `<PagedList>`: columns for desktop, `renderMobileRow` for the phone card, `sort` from `useSortState`, `pagination` from `usePagedRows` for server-paged data, `useSortedRows` + module-level comparators for client-side lists. Never use `DataTable` directly, never hand-roll an `md:hidden` card list, never add "load more".
+6. **Entity links** ✓ — open a security with `<SecurityLink>` / `useOpenSecurity` (keeps `fromTab` and the list's scroll position). Never build `/securities/...` URLs.
+7. **Page state** ✓ — filters, sort and view modes persist with `usePersistentState` (session for filters/sort, `storage: 'local'` for preferences). Never touch `sessionStorage`/`localStorage` in pages or components.
+8. **Forms** — fields use `FormField` (label, hint, inline error, aria wiring); edits open in `ModalDialog` (desktop) or `BottomSheet` (phone); a mutation invalidates its queries and shows its error inline (`MutationError`), never as a toast.
+9. **Gallery** ✓ — every `components/ui` and `components/layout` block appears in `/dev/components`.
+
+**The check gate:** run `npm run check` after every change (type check with the TypeScript 7 native compiler, cached ESLint and the convention rules in parallel, under 1 s warm). `npm run build` is for deploys only. Add a convention rule only when a pattern has actually been copied wrongly at least twice, and keep each rule a single cheap text match.
+
+## 4. Anti-Slop Discipline
 
 - **Subtract before adding:** Delete dead code, unused props, and obsolete helpers immediately.
 - **No copy-paste drift:** Extract shared helpers once a pattern repeats across 2+ files.
@@ -60,7 +77,7 @@ Dependencies flow strictly **downward**:
 - **Keep comments minimal and high-signal:** Explain *why* (workarounds, concurrency ordering, PP core quirks), never *what* the code already says.
 - **Record non-trivial decisions:** Add a short ADR in `docs/adr/` whenever changing an architectural invariant, API contract, or persistence rule.
 
-## 4. Verification & Feature Map Contract
+## 5. Verification & Feature Map Contract
 
 Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a live, agent-executable verification suite under `.agents/skills/verify-folio/`:
 
