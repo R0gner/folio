@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { LedgerResponse } from '@/api/types';
 import { AccountsList } from '@/components/domain/AccountsList';
 import { LedgerPanel } from '@/components/domain/LedgerPanel';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
@@ -34,7 +33,7 @@ export function AccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { uuid } = useParams<{ uuid: string }>();
-  const { locale, setDetailTitle } = usePortfolio();
+  const { locale } = usePortfolio();
   const accountsQuery = useAccountsQuery();
   const [status, setStatus] = useState<StatusFilter>(loadStatus);
   const data = accountsQuery.data;
@@ -57,12 +56,6 @@ export function AccountsPage() {
       data.portfolios[0];
     if (first) navigate(`/accounts/${first.uuid}`, { replace: true });
   }, [uuid, data, navigate]);
-
-  useEffect(() => () => setDetailTitle(null), [setDetailTitle]);
-  const handleLoaded = useCallback(
-    (ledger: LedgerResponse) => setDetailTitle(ledger.name),
-    [setDetailTitle],
-  );
 
   const selectItem = useCallback(
     (next: string) => {
@@ -138,7 +131,7 @@ export function AccountsPage() {
 
         <div className={cn('min-w-0', !uuid && 'hidden lg:block')}>
           {uuid ? (
-            <LedgerPanel key={uuid} uuid={uuid} fromTab="/accounts" onLoaded={handleLoaded} />
+            <LedgerPanel key={uuid} uuid={uuid} fromTab="/accounts" />
           ) : (
             <Card>
               <EmptyState title={t('accounts.selectHint')} />

@@ -13,6 +13,7 @@ import { KpiCard } from '@/components/domain/KpiCard';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { TradesTable } from '@/components/domain/TradesTable';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -41,7 +42,7 @@ export function InstrumentDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { currency, locale, setDetailTitle } = usePortfolio();
+  const { currency, locale } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ActivityTab>('transactions');
   const [txSortBy, setTxSortBy] = useState<InstrumentTxSortField>('date');
@@ -285,14 +286,6 @@ export function InstrumentDetailPage() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [uuid]);
 
-  // Populate sticky mobile top bar with Security Name
-  useEffect(() => {
-    if (sec?.name) {
-      setDetailTitle(sec.name);
-    }
-    return () => setDetailTitle(null);
-  }, [sec?.name, setDetailTitle]);
-
   const handleBack = () => {
     const historyState = window.history.state as { idx?: number } | null;
     if (historyState && typeof historyState.idx === 'number' && historyState.idx > 0) {
@@ -319,7 +312,6 @@ export function InstrumentDetailPage() {
 
   return (
     <div className="space-y-0 md:space-y-5">
-      {/* Header: Desktop shows Back button + Name; Mobile starts directly with Ticker/ISIN + Price (name is in sticky top bar!) */}
       <div className="px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
         <div className="hidden md:flex items-center gap-2 mb-2">
           <Button variant="ghost" size="sm" onClick={handleBack} className="-ml-2 h-8">
@@ -331,28 +323,27 @@ export function InstrumentDetailPage() {
         {isInitialLoading ? (
           <Skeleton className="h-10 w-64" />
         ) : sec ? (
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="hidden md:block text-xl font-semibold tracking-tight text-fg truncate">
-                {sec.name}
-              </h2>
-              <div className="flex flex-wrap items-center gap-1.5 md:mt-1 text-xs text-fg-muted">
-                {sec.ticker && <Badge>{sec.ticker}</Badge>}
-                {sec.isin && <span>{sec.isin}</span>}
-                {sec.wkn && <span className="hidden sm:inline">· {sec.wkn}</span>}
-              </div>
-            </div>
-            <div className="text-right shrink-0">
-              <div className="text-xl md:text-2xl font-bold tabular-nums text-fg">
-                {formatCurrency(sec.latestPrice, sec.currency, locale)}
-              </div>
-              {sec.latestPriceDate && (
-                <div className="text-[11px] text-fg-muted">
-                  {formatDate(sec.latestPriceDate, locale)}
+          <PageHeader
+            title={sec.name}
+            actions={
+              <div className="text-right">
+                <div className="text-xl md:text-2xl font-bold tabular-nums text-fg">
+                  {formatCurrency(sec.latestPrice, sec.currency, locale)}
                 </div>
-              )}
+                {sec.latestPriceDate && (
+                  <div className="text-[11px] text-fg-muted">
+                    {formatDate(sec.latestPriceDate, locale)}
+                  </div>
+                )}
+              </div>
+            }
+          >
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
+              {sec.ticker && <Badge>{sec.ticker}</Badge>}
+              {sec.isin && <span>{sec.isin}</span>}
+              {sec.wkn && <span className="hidden sm:inline">· {sec.wkn}</span>}
             </div>
-          </div>
+          </PageHeader>
         ) : null}
       </div>
 

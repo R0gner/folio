@@ -1,9 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
@@ -20,21 +21,15 @@ export interface LedgerPanelProps {
   uuid: string;
   /** Nav tab that stays highlighted on the security detail page. */
   fromTab: string;
-  /** Called once the statement is loaded, e.g. to set the mobile header title. */
-  onLoaded?: (ledger: LedgerResponse) => void;
 }
 
 /** Read-only statement of one cash account (bookings + running balance) or depot (positions + bookings). */
-export function LedgerPanel({ uuid, fromTab, onLoaded }: LedgerPanelProps) {
+export function LedgerPanel({ uuid, fromTab }: LedgerPanelProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const query = useInfiniteLedgerQuery(uuid);
   const first = query.data?.pages[0];
   const entries = useMemo(() => query.data?.pages.flatMap((p) => p.entries) ?? [], [query.data]);
-
-  useEffect(() => {
-    if (first) onLoaded?.(first);
-  }, [first, onLoaded]);
 
   if (query.isError) {
     return (
@@ -63,13 +58,12 @@ export function LedgerPanel({ uuid, fromTab, onLoaded }: LedgerPanelProps) {
   return (
     <div className="space-y-0 md:space-y-4" aria-label={first.name}>
       <Card bleed className="border-t-0 md:border-t px-3.5 py-4 md:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0 pt-1">
-            <h2 className="text-base md:text-lg font-semibold tracking-tight text-fg truncate">{first.name}</h2>
-            {first.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-          </div>
-          <ActiveSwitch uuid={first.uuid} retired={first.retired} />
-        </div>
+        <PageHeader
+          title={first.name}
+          as="h2"
+          adornment={first.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+          actions={<ActiveSwitch uuid={first.uuid} retired={first.retired} />}
+        />
         <div className="mt-3 text-xs font-medium text-fg-muted">
           {isAccount ? t('accounts.balance') : t('accounts.marketValue')}
         </div>

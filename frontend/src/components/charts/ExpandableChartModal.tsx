@@ -58,7 +58,7 @@ export function ExpandableChartModal({
     <div
       role="region"
       aria-label={title}
-      className="fixed inset-0 h-[100dvh] w-screen z-50 flex flex-col bg-bg pb-[env(safe-area-inset-bottom)] overflow-hidden md:top-14 md:left-[var(--folio-sidebar-width,14rem)] md:right-0 md:bottom-0 md:h-auto md:w-auto md:z-20 md:p-5 md:transition-[left] md:duration-200"
+      className="fixed inset-0 h-[100dvh] w-screen z-50 flex flex-col bg-bg pb-[env(safe-area-inset-bottom)] overflow-hidden md:top-14 md:left-[var(--folio-sidebar-width,14rem)] md:right-0 md:bottom-0 md:h-auto md:w-auto md:z-20 md:p-5 md:transition-[left] md:duration-300 md:ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
     >
       <div className="flex-1 min-h-0 flex flex-col bg-bg md:bg-surface md:rounded-xl md:border md:border-border overflow-hidden">
         {/* Mobile Portrait (<640px & portrait): 2 Clean Rows, zero horizontal scroll */}

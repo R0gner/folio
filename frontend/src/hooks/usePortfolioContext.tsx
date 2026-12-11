@@ -113,6 +113,9 @@ interface PortfolioContextValue {
   resolveActiveTaxonomy: (taxonomies: TaxonomyDetail[]) => TaxonomyDetail | null;
   detailTitle: string | null;
   setDetailTitle: (title: string | null) => void;
+  /** Whether the page's large title (PageHeader) is on screen; null when the page has none. */
+  largeTitleInView: boolean | null;
+  setLargeTitleInView: (inView: boolean | null) => void;
   theme: ThemeMode;
   toggleTheme: () => void;
   locale: SupportedLocale;
@@ -137,6 +140,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [taxonomyByFile, setTaxonomyByFile] = useState<Record<string, string>>({});
   const [detailTitle, setDetailTitle] = useState<string | null>(null);
+  const [largeTitleInView, setLargeTitleInView] = useState<boolean | null>(null);
 
   const locale: SupportedLocale = i18n.language.startsWith('de') ? 'de' : 'en';
 
@@ -250,6 +254,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       resolveActiveTaxonomy,
       detailTitle,
       setDetailTitle,
+      largeTitleInView,
+      setLargeTitleInView,
       theme,
       toggleTheme,
       locale,
@@ -269,6 +275,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setSelectedTaxonomyId,
       resolveActiveTaxonomy,
       detailTitle,
+      largeTitleInView,
       theme,
       toggleTheme,
       locale,

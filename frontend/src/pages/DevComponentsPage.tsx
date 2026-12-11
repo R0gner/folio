@@ -6,6 +6,7 @@ import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -153,8 +154,30 @@ export function DevComponentsPage() {
 
       <main className="max-w-5xl mx-auto px-4 py-6 lg:px-6 space-y-5">
         <p className="text-xs text-fg-muted">
-          Canonical Folio UI primitives (DataTable, SegmentedControl, TransactionBadge, KpiCard, EChart, DonutChart)
+          Canonical Folio UI primitives (PageHeader, DataTable, SegmentedControl, TransactionBadge, KpiCard, EChart, DonutChart)
         </p>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>PageHeader (Detail Page Title Convention)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <PageHeader
+            title="MSCI World UCITS ETF"
+            adornment={<Badge className="shrink-0">Inactive</Badge>}
+            actions={<div className="text-xl font-bold tabular-nums text-fg">€98.42</div>}
+          >
+            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
+              <Badge>EUNL.DE</Badge>
+              <span>IE00B4L5Y983</span>
+            </div>
+          </PageHeader>
+          <p className="text-xs text-fg-muted">
+            Detail pages show their title large in the content. The app top bar shows it compactly only after
+            it has scrolled out of view. Overview pages keep their title in the top bar only.
+          </p>
+        </CardContent>
+      </Card>
 
       <Card className="overflow-hidden">
         <CardHeader>

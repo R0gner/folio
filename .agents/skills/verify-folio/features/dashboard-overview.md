@@ -8,7 +8,7 @@ The Portfolio Overview displays top-level KPIs (Total Value, Total Gain, TTWROR,
 - `overview-hero-performance` combines Total Value, 4 period KPIs, the period-baseline green/red Performance chart (defaulting to `Value` mode and `Max` timeframe, `origin: baseline` area fill), and inline `1M`–`Max` timeframe pills directly below the chart in one cohesive Hero Performance module (with 2-row Portrait / 1-row Landscape Fullscreen modal).
 - `overview-performance-chart` switches between `Return (%)` and `Value` modes, supports 200ms long-press touch-scrubbing on Mobile, compact currency Y-axis ticks, and a fullscreen modal (`Maximize2`).
 - `overview-allocation-donut` defaults to the best-populated taxonomy (`Wertpapierart` / `Asset` / `Anlagekategorien` or highest classified) with the current-level total centered inside the Donut ring, multi-level drill-down, and an inline taxonomy switcher persisted per file in `localStorage`.
-- `overview-navigation-and-pwa` uses a collapsible top-anchored sidebar on Desktop (`>=768px`, toggle always at the top) and a slide-out hamburger sidebar drawer on Mobile (`<768px`, no bottom nav), toggles Dark/Light mode and EN/DE localization, and serves auto-updating PWA assets (`/manifest.webmanifest`, `/sw.js`, PNG icons).
+- `overview-navigation-and-pwa` uses a collapsible sidebar on Desktop (`>=768px`, toggle fixed top-left; collapse animates width and fades labels while icons stay put; the Folio brand glides into the top bar while collapsed) and a slide-out hamburger sidebar drawer on Mobile (`<768px`, no bottom nav), toggles Dark/Light mode and EN/DE localization, and serves auto-updating PWA assets (`/manifest.webmanifest`, `/sw.js`, PNG icons).
 
 ## How to get to it (user POV)
 

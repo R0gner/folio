@@ -50,6 +50,26 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/activity', labelKey: 'nav.activity', icon: History },
 ];
 
+// Shared timing for every part of the desktop sidebar morph (width, brand glide, label fade).
+const SIDEBAR_MOTION = 'duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
+
+const TITLE_FADE =
+  'transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none';
+
+function SidebarLabel({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        'truncate transition-opacity',
+        SIDEBAR_MOTION,
+        hidden ? 'opacity-0 duration-150' : 'opacity-100',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 function resolveMobileTitleKey(pathname: string): string {
   if (pathname === '/') return 'nav.overview';
   if (pathname === '/holdings') return 'nav.holdings';
@@ -66,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { detailTitle } = usePortfolio();
+  const { detailTitle, largeTitleInView } = usePortfolio();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -100,6 +120,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobileTitle = isDetailSubView
     ? detailTitle || t(detailFallbackKey)
     : t(resolveMobileTitleKey(location.pathname));
+
+  // Detail pages show their title large in the content (PageHeader); the bar only picks it up once
+  // that large title has scrolled away. Pages without a PageHeader keep the bar title on mobile.
+  const largeTitleShown = isDetailSubView && largeTitleInView === true;
+  const compactDetailTitle = isDetailSubView && largeTitleInView === false ? detailTitle : null;
 
   const handleBack = () => {
     const historyState = window.history.state as { idx?: number } | null;
@@ -188,34 +213,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       style={{ '--folio-sidebar-width': collapsed ? '4rem' : '14rem' } as CSSProperties}
       className="min-h-screen flex bg-bg text-fg"
     >
-      {/* Desktop Collapsible Sidebar (>= 768px) — toggle always anchored at the top */}
+      {/* Desktop Collapsible Sidebar (>= 768px). Nothing is swapped on toggle: the width animates,
+          icons keep a fixed 64px column and labels fade, so collapse/expand is one continuous morph. */}
       <aside
         aria-label="Primary navigation"
         className={cn(
-          'hidden md:flex flex-col shrink-0 border-r border-border bg-surface sticky top-0 h-screen transition-[width] duration-200',
+          'hidden md:flex flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-screen transition-[width]',
+          SIDEBAR_MOTION,
           collapsed ? 'w-16' : 'w-56',
         )}
       >
-        <div
-          className={cn(
-            'h-14 flex items-center border-b border-border',
-            collapsed ? 'justify-center px-2' : 'justify-between px-3.5',
-          )}
-        >
-          {!collapsed && (
-            <NavLink to="/" className="flex items-center gap-2.5 min-w-0">
-              <FolioLogo className="h-8 w-8" />
-              <span className="text-sm font-semibold tracking-tight text-fg truncate">
-                {t('app.name')}
-              </span>
-            </NavLink>
-          )}
+        <div className="relative h-14 shrink-0 border-b border-border">
           <Button
             variant="ghost"
             size="iconSm"
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
+            aria-expanded={!collapsed}
             title={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
+            className="absolute left-4 top-3"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" />
@@ -225,7 +241,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
 
-        <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto overflow-x-hidden">
           {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -236,8 +252,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className={({ isActive }) => {
                 const active = isActive || (isSecurityDetail && fromTab === to);
                 return cn(
-                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
-                  collapsed && 'justify-center px-0',
+                  'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                   active
                     ? 'bg-accent/12 text-accent'
                     : 'text-fg-muted hover:text-fg hover:bg-surface-hover',
@@ -245,29 +260,40 @@ export function AppShell({ children }: { children: ReactNode }) {
               }}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              {!collapsed && <span className="truncate">{t(labelKey)}</span>}
+              <SidebarLabel hidden={collapsed}>{t(labelKey)}</SidebarLabel>
             </NavLink>
           ))}
         </nav>
 
         {canInstall && (
-          <div className="p-2 border-t border-border">
+          <div className="p-3 border-t border-border">
             <button
               type="button"
               onClick={handleInstallClick}
               aria-label={t('controls.installApp')}
               title={collapsed ? t('controls.installApp') : undefined}
-              className={cn(
-                'w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium bg-accent/12 text-accent hover:bg-accent/20 border border-accent/25 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
-                collapsed && 'justify-center px-0',
-              )}
+              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium bg-accent/12 text-accent hover:bg-accent/20 border border-accent/25 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {!collapsed && <span className="truncate">{t('controls.installApp')}</span>}
+              <SidebarLabel hidden={collapsed}>{t('controls.installApp')}</SidebarLabel>
             </button>
           </div>
         )}
       </aside>
+
+      {/* Desktop brand: one fixed element that glides between the sidebar's top row (expanded)
+          and the start of the header bar (collapsed), so the logo never disappears. */}
+      <NavLink
+        to="/"
+        style={{ transform: `translateX(${collapsed ? '5.5rem' : '3.5rem'})` }}
+        className={cn(
+          'hidden md:flex fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',
+          SIDEBAR_MOTION,
+        )}
+      >
+        <FolioLogo className="h-8 w-8" />
+        <span className="text-sm font-semibold tracking-tight text-fg">{t('app.name')}</span>
+      </NavLink>
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -298,7 +324,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Menu className="h-5 w-5" />
               </Button>
             )}
-            <h1 className="text-sm font-semibold tracking-tight text-fg truncate">
+            <h1
+              aria-hidden={largeTitleShown || undefined}
+              className={cn(
+                'text-sm font-semibold tracking-tight text-fg truncate',
+                TITLE_FADE,
+                largeTitleShown && 'opacity-0 translate-y-1',
+              )}
+            >
               {mobileTitle}
             </h1>
             {IS_DEMO_MODE && !isDetailSubView && (
@@ -308,8 +341,34 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
 
+          {/* Desktop: keeps header controls clear of the gliding brand while the sidebar is collapsed */}
+          <div
+            aria-hidden="true"
+            className={cn(
+              'hidden md:flex items-center justify-end shrink-0 overflow-hidden transition-[width,opacity]',
+              SIDEBAR_MOTION,
+              collapsed ? 'w-[6.25rem] opacity-100' : 'w-0 opacity-0',
+            )}
+          >
+            <div className="h-5 w-px bg-border mr-2" />
+          </div>
+
+          {/* Desktop compact title of a detail page, once its large title has scrolled away */}
+          <div className="hidden md:flex flex-1 min-w-0">
+            <span
+              aria-hidden={!compactDetailTitle || undefined}
+              className={cn(
+                'text-sm font-semibold tracking-tight text-fg truncate',
+                TITLE_FADE,
+                !compactDetailTitle && 'opacity-0 translate-y-1',
+              )}
+            >
+              {compactDetailTitle ?? detailTitle}
+            </span>
+          </div>
+
           {/* Desktop Global Controls */}
-          <div className="hidden md:flex flex-1 items-center justify-end gap-3 min-w-0">
+          <div className="hidden md:flex items-center justify-end gap-3 min-w-0 shrink-0">
             {IS_DEMO_MODE && (
               <Badge variant="accent" className="shrink-0">
                 {t('controls.demoBadge')}
