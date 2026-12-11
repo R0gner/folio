@@ -1,0 +1,121 @@
+import { useCallback, useMemo } from 'react';
+import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import type { FolioNotice } from '@/api/types';
+import { Page, PageSection } from '@/components/layout/Page';
+import { PageHeader } from '@/components/layout/PageHeader';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { PagedList } from '@/components/ui/PagedList';
+import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
+import { useNoticesQuery } from '@/hooks/useQueries';
+import { cn } from '@/lib/cn';
+
+/** Translated title and hint of a notice (the backend sends kind + numbers, never UI text). */
+function useNoticeText() {
+  const { t } = useTranslation();
+  return useCallback((n: FolioNotice) => {
+    const name = n.sourceName ?? n.sourceId ?? '';
+    switch (n.kind) {
+      case 'quote-source-missing':
+        return n.detail === 'account'
+          ? { title: t('notices.missingLogin', { count: n.count, name }), hint: t('notices.missingLoginHint') }
+          : { title: t('notices.missingKey', { count: n.count, name }), hint: t('notices.missingKeyHint') };
+      case 'quote-source-expired':
+        return { title: t('notices.expired', { count: n.count, name }), hint: t('notices.expiredHint') };
+      case 'quote-refresh-failed':
+        return { title: t('notices.refreshFailed', { count: n.count, name }), hint: n.detail ?? '' };
+      default:
+        return { title: n.message, hint: '' };
+    }
+  }, [t]);
+}
+
+function SeverityIcon({ notice, className }: { notice: FolioNotice; className?: string }) {
+  const Icon = notice.severity === 'error' ? CircleAlert : TriangleAlert;
+  return (
+    <Icon
+      aria-hidden="true"
+      className={cn('h-5 w-5 shrink-0', notice.severity === 'error' ? 'text-negative' : 'text-warning', className)}
+    />
+  );
+}
+
+/**
+ * Open problems that stay until they are fixed (quote sources without key/login, failed refreshes).
+ * Nothing to dismiss: a row leads to where the problem is solved, and the notice goes away on its own.
+ */
+export function NoticesPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const query = useNoticesQuery();
+  const text = useNoticeText();
+
+  const columns = useMemo<DataTableColumn<FolioNotice>[]>(
+    () => [
+      {
+        id: 'notice',
+        header: t('notices.title'),
+        cell: (n) => {
+          const { title, hint } = text(n);
+          return (
+            <div className="flex items-start gap-3">
+              <SeverityIcon notice={n} className="mt-0.5" />
+              <div className="min-w-0">
+                <div className="font-medium text-fg">{title}</div>
+                {hint && <div className="text-xs text-fg-muted truncate">{hint}</div>}
+              </div>
+            </div>
+          );
+        },
+      },
+    ],
+    [t, text],
+  );
+
+  return (
+    <Page>
+      <PageHeader title={t('notices.title')} />
+      <QueryState query={query} loading={<ListSkeleton rows={2} className="p-3.5 md:p-0" />}>
+        {(data) =>
+          data.notices.length === 0 ? (
+            <PageSection>
+              <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-positive/12 text-positive mb-3">
+                  <CircleCheck className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <p className="text-sm font-medium text-fg">{t('notices.allGood')}</p>
+              </div>
+            </PageSection>
+          ) : (
+            <PageSection>
+              <PagedList
+                rows={data.notices}
+                columns={columns}
+                getRowKey={(n) => n.id}
+                rowType="object"
+                onRowClick={(n) => n.action === 'quote-sources' && navigate('/quote-sources')}
+                getRowAriaLabel={(n) => text(n).title}
+                emptyTitle={t('notices.allGood')}
+                renderMobileRow={(n) => {
+                  const { title, hint } = text(n);
+                  return {
+                    main: (
+                      <div className="flex items-start gap-3">
+                        <SeverityIcon notice={n} className="mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-fg">{title}</div>
+                          {hint && <div className="text-[11px] text-fg-muted line-clamp-2">{hint}</div>}
+                        </div>
+                      </div>
+                    ),
+                  };
+                }}
+              />
+            </PageSection>
+          )
+        }
+      </QueryState>
+    </Page>
+  );
+}

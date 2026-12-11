@@ -459,3 +459,37 @@ export function useImportMutation() {
     },
   });
 }
+
+/** Open notices (problems that stay until fixed); polled so the sidebar badge stays current. */
+export function useNoticesQuery() {
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['notices'],
+    queryFn: () => api.getNotices(),
+    enabled: authenticated,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+export function useQuoteSourcesQuery() {
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['quote-sources'],
+    queryFn: () => api.getQuoteSources(),
+    enabled: authenticated && !IS_DEMO_MODE,
+    staleTime: 30_000,
+  });
+}
+
+/** Any change to quote source credentials; refreshes the status and the notices it drives. */
+export function useQuoteSourceMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['quote-sources'] });
+      await queryClient.invalidateQueries({ queryKey: ['notices'] });
+    },
+  });
+}

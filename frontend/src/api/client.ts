@@ -18,7 +18,10 @@ import type {
   OverviewResponse,
   PerformanceResponse,
   ProblemDetail,
+  NoticeList,
+  PrefsImportResult,
   QuoteRefreshResponse,
+  QuoteSourcesStatus,
   RestoreBackupResponse,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
@@ -572,6 +575,7 @@ export const api = {
           saved: false,
           durationMs: 0,
           errors: [],
+          missingCredentials: 0,
         })
       : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh`, {
           method: 'POST',
@@ -720,4 +724,40 @@ export const api = {
       { method: 'POST', body: fd },
     );
   },
+
+  // --- Quote sources & notices (instance-wide, not per file) ---
+
+  getNotices: () =>
+    IS_DEMO_MODE
+      ? Promise.resolve<NoticeList>({ notices: [], warnings: 0, errors: 0 })
+      : request<NoticeList>('/notices'),
+
+  getQuoteSources: () => request<QuoteSourcesStatus>('/quote-sources'),
+
+  setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>) =>
+    request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
+      method: 'PUT',
+      body: JSON.stringify({ keys }),
+    }),
+
+  clearQuoteSourceKeys: (sourceId: string) =>
+    request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, { method: 'DELETE' }),
+
+  importPpPrefs: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<PrefsImportResult>('/quote-sources/import-prefs', { method: 'POST', body: fd });
+  },
+
+  startPpLogin: () => request<{ authorizeUrl: string }>('/quote-sources/pp/login', { method: 'POST' }),
+
+  completePpLogin: (redirectUrl: string) =>
+    request<QuoteSourcesStatus>('/quote-sources/pp/login/complete', {
+      method: 'POST',
+      body: JSON.stringify({ redirectUrl }),
+    }),
+
+  logoutPp: () => request<QuoteSourcesStatus>('/quote-sources/pp/logout', { method: 'POST' }),
+
+  checkPpLogin: () => request<QuoteSourcesStatus>('/quote-sources/pp/check', { method: 'POST' }),
 };

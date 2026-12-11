@@ -32,7 +32,9 @@ public class QuoteUpdateService implements AutoCloseable {
         int skippedSecurities,
         boolean saved,
         long durationMs,
-        List<String> errors
+        List<String> errors,
+        /** Skipped because their quote source has no API key / login in Folio (see notices). */
+        int missingCredentials
     ) {}
 
     private final PortfolioRegistry registry;
@@ -43,6 +45,12 @@ public class QuoteUpdateService implements AutoCloseable {
     private final boolean readOnly;
     private ScheduledExecutorService scheduler;
     private ExchangeRateService exchangeRates;
+    private QuoteSourceService quoteSources;
+
+    /** Credentials gate: feeds without key/login are skipped, failures feed the notices. */
+    public void setQuoteSources(QuoteSourceService quoteSources) {
+        this.quoteSources = quoteSources;
+    }
 
     /** Quote refreshes also refresh ECB rates, so new prices are never converted with stale rates. */
     public void setExchangeRates(ExchangeRateService exchangeRates) {
@@ -116,7 +124,12 @@ public class QuoteUpdateService implements AutoCloseable {
         return registry.writeLocked(fileId, managed -> {
             // Fix #8: Verify optimistic guard before mutating, and rollback/poison if save fails
             persistence.verifyOptimisticGuard(managed);
-            QuoteRefreshCoreResult coreResult = adapter.refreshQuotes(managed.client());
+            QuoteRefreshCoreResult coreResult = quoteSources == null
+                ? adapter.refreshQuotes(managed.client())
+                : adapter.refreshQuotes(managed.client(), quoteSources::feedReady);
+            if (quoteSources != null) {
+                quoteSources.recordRefresh(fileId, coreResult.failures());
+            }
             boolean saved = false;
             if (coreResult.updatedSecurities() > 0) {
                 try {
@@ -136,7 +149,8 @@ public class QuoteUpdateService implements AutoCloseable {
                 coreResult.skippedSecurities(),
                 saved,
                 duration,
-                coreResult.errors()
+                coreResult.errors(),
+                coreResult.missingCredentials()
             );
         });
     }

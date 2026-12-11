@@ -44,6 +44,25 @@ docker compose --env-file .env -f docker/docker-compose.yml up -d --build
 
 Open [http://localhost:8080](http://localhost:8080) in your browser. Health check is available at `GET /api/v1/health`.
 
+### Coming from Portfolio Performance
+
+Folio runs on the unchanged Portfolio Performance core, so your desktop data works as is. Take two files from the desktop app:
+
+1. **Your portfolio file** (`*.portfolio` or `*.xml`): put it into `FOLIO_DATA_DIR`.
+2. **Recommended: your PP preferences** (`name.abuchen.portfolio.ui.prefs`). They hold the API keys of your quote sources (EODHD, Alpha Vantage, Finnhub, Twelve Data, CoinGecko, ...). Without them, securities on those sources get no prices.
+
+   | OS | File |
+   |---|---|
+   | Windows | `%LOCALAPPDATA%\PortfolioPerformance\workspace\.metadata\.plugins\org.eclipse.core.runtime\.settings\name.abuchen.portfolio.ui.prefs` |
+   | macOS | `~/Library/Application Support/name.abuchen.portfolio.product/workspace/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs` |
+   | Linux | `~/.PortfolioPerformance/workspace/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs` |
+
+   Either copy it next to your portfolio into `FOLIO_DATA_DIR` (or point `FOLIO_PP_PREFS_FILE` at it); Folio imports the keys on every start when the file changed. Or upload it later in the app under **Quote sources → Import PP preferences**.
+
+Securities on the **Portfolio Performance quote service** (feed `PP`) need a PP account. Sign in under **Quote sources**: Folio opens PP's login page; after the login your browser lands on an error page at `localhost`, copy that address back into Folio. Folio uses its own login session (the desktop app keeps its own; PP rotates the token, so copying it would log one of them out) and checks it daily.
+
+Anything that still needs your attention (a source without key or login, an expired login, a source that failed in the last refresh) shows up under **Notices** with an orange count in the navigation until it is fixed. Credentials live in `<dataDir>/quote-sources/` (file mode `600`), never in the portfolio file.
+
 ### Key Environment Variables
 
 See [.env.example](.env.example) for the full list:
@@ -58,6 +77,7 @@ See [.env.example](.env.example) for the full list:
 | `FOLIO_FILE_PASSWORDS` | *(empty)* | Comma-separated `filename.portfolio=secret` pairs for encrypted files |
 | `FOLIO_QUOTE_REFRESH_ENABLED` | `false` | Enable automatic nightly EoD quote updates (writes the portfolio file) |
 | `FOLIO_FX_REFRESH_ENABLED` | `true` | ECB exchange rates: loaded from `<dataDir>/exchange-rates/` at start, fetched from the ECB in the background and daily at `FOLIO_QUOTE_REFRESH_HOUR_UTC`, and with every quote refresh. Never touches portfolio files |
+| `FOLIO_PP_PREFS_FILE` | `<dataDir>/name.abuchen.portfolio.ui.prefs` | Desktop PP preferences to import quote source API keys from at start (only when its content changed) |
 | `FOLIO_QUOTE_REFRESH_HOUR_UTC` | `22` | UTC hour (`0`–`23`) for scheduled EoD quote updates |
 | `FOLIO_BACKUP_ENABLED` | `true` | Keep daily backup snapshots before saving files |
 | `FOLIO_BACKUP_RETENTION_DAYS` | `7` | Days to retain daily backups |

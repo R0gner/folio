@@ -8,6 +8,8 @@ import dev.folio.service.AccountingRulesService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
+import dev.folio.service.NoticeService;
+import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
 import dev.folio.service.ServiceExceptions.DuplicateConflictException;
@@ -54,6 +56,14 @@ public class FolioServer implements AutoCloseable {
                        CalculationService calculations, QuoteUpdateService quoteUpdates,
                        WriteService writeService, ImportService importService,
                        AccountingRulesService accountingRules) {
+        this(config, registry, calculations, quoteUpdates, writeService, importService, accountingRules, null, null);
+    }
+
+    public FolioServer(FolioConfig config, PortfolioRegistry registry,
+                       CalculationService calculations, QuoteUpdateService quoteUpdates,
+                       WriteService writeService, ImportService importService,
+                       AccountingRulesService accountingRules, QuoteSourceService quoteSources,
+                       NoticeService notices) {
         ObjectMapper mapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -131,10 +141,14 @@ public class FolioServer implements AutoCloseable {
         // Auth middleware & routes
         new AuthMiddleware(config).register(app);
         new PortfolioRoutes(config, registry, calculations, quoteUpdates).register(app);
+        if (quoteSources != null && notices != null) {
+            new QuoteSourceRoutes(quoteSources, notices).register(app);
+        }
         if (writeService != null) {
             new WriteRoutes(writeService, importService).register(app);
             if (accountingRules != null) {
                 new McpRoutes(mapper, config, registry, calculations, writeService, quoteUpdates, accountingRules)
+                    .withNotices(notices)
                     .register(app);
             }
         }

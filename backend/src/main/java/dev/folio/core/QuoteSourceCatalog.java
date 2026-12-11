@@ -1,0 +1,180 @@
+package dev.folio.core;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.online.Factory;
+import name.abuchen.portfolio.online.QuoteFeed;
+import name.abuchen.portfolio.online.impl.AlphavantageQuoteFeed;
+import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
+import name.abuchen.portfolio.online.impl.DivvyDiaryDividendFeed;
+import name.abuchen.portfolio.online.impl.DivvyDiarySearchProvider;
+import name.abuchen.portfolio.online.impl.EODHistoricalDataQuoteFeed;
+import name.abuchen.portfolio.online.impl.EODHistoricalDataSearchProvider;
+import name.abuchen.portfolio.online.impl.FinnhubQuoteFeed;
+import name.abuchen.portfolio.online.impl.FinnhubSearchProvider;
+import name.abuchen.portfolio.online.impl.LeewayQuoteFeed;
+import name.abuchen.portfolio.online.impl.LeewaySearchProvider;
+import name.abuchen.portfolio.online.impl.PortfolioPerformanceFeed;
+import name.abuchen.portfolio.online.impl.QuandlQuoteFeed;
+import name.abuchen.portfolio.online.impl.SiftingQuoteFeed;
+import name.abuchen.portfolio.online.impl.TwelveDataQuoteFeed;
+import name.abuchen.portfolio.online.impl.TwelveDataSearchProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The quote sources of PP core that need credentials, and how to hand them to PP.
+ *
+ * <p>PP core fetches the prices; the desktop app only injects API keys into its feed singletons
+ * (Preference2EnvAddon) and keeps the PP account login in OAuthClient. This catalog mirrors that
+ * wiring 1:1, keyed by the desktop preference names so a desktop {@code .prefs} file maps directly.
+ * A new PP provider with a key is one entry here.
+ */
+public final class QuoteSourceCatalog {
+
+    private static final Logger log = LoggerFactory.getLogger(QuoteSourceCatalog.class);
+
+    public enum Kind { ACCOUNT, API_KEY }
+
+    /**
+     * @param id        stable id (the PP feed id where there is one)
+     * @param kind      PP account login or API key(s)
+     * @param keys      desktop preference keys holding the credentials (empty for ACCOUNT)
+     * @param feedIds   quote feeds (security.feed / latestFeed) served by this source
+     * @param required  false when the feed also works without a key (e.g. CoinGecko's free tier)
+     */
+    public record Source(String id, String name, Kind kind, List<String> keys, Set<String> feedIds,
+                         boolean required, String helpUrl) {}
+
+    public static final String PP = PortfolioPerformanceFeed.ID;
+
+    private static final List<Source> SOURCES = List.of(
+        new Source(PP, "Portfolio Performance", Kind.ACCOUNT, List.of(), Set.of(PortfolioPerformanceFeed.ID), true,
+            "https://www.portfolio-performance.info/"),
+        new Source(EODHistoricalDataQuoteFeed.ID, "EODHD", Kind.API_KEY, List.of("EOD_HISTORICAL_DATA_API_KEY"),
+            Set.of(EODHistoricalDataQuoteFeed.ID), true, "https://eodhd.com/"),
+        new Source(AlphavantageQuoteFeed.ID, "Alpha Vantage", Kind.API_KEY, List.of("ALPHAVANTAGE_API_KEY"),
+            Set.of(AlphavantageQuoteFeed.ID), true, "https://www.alphavantage.co/support/#api-key"),
+        new Source(FinnhubQuoteFeed.ID, "Finnhub", Kind.API_KEY, List.of("FINNHUB_API_KEY"),
+            Set.of(FinnhubQuoteFeed.ID), true, "https://finnhub.io/register"),
+        new Source(TwelveDataQuoteFeed.ID, "Twelve Data", Kind.API_KEY, List.of("TWELVEDATA_API_KEY"),
+            Set.of(TwelveDataQuoteFeed.ID), true, "https://twelvedata.com/"),
+        new Source(LeewayQuoteFeed.ID, "Leeway", Kind.API_KEY, List.of("LEEWAY_API_KEY"),
+            Set.of(LeewayQuoteFeed.ID), true, "https://leeway.tech/"),
+        new Source(SiftingQuoteFeed.ID, "Sifting", Kind.API_KEY, List.of("SIFTING_API_KEY"),
+            Set.of(SiftingQuoteFeed.ID), true, "https://sifting.io/"),
+        new Source(QuandlQuoteFeed.ID, "Nasdaq Data Link (Quandl)", Kind.API_KEY, List.of("QUANDL_API_KEY"),
+            Set.of(QuandlQuoteFeed.ID), true, "https://data.nasdaq.com/"),
+        new Source(CoinGeckoQuoteFeed.ID, "CoinGecko", Kind.API_KEY,
+            List.of("COINGECKO_API_KEY", "COINGECKO_DEMO_API_KEY"), Set.of(CoinGeckoQuoteFeed.ID), false,
+            "https://www.coingecko.com/en/api"),
+        new Source("DIVVYDIARY", "DivvyDiary", Kind.API_KEY, List.of("DIVVYDIARY_API_KEY"), Set.of(), false,
+            "https://divvydiary.com/")
+    );
+
+    private static final Map<String, Consumer<String>> APPLY = new LinkedHashMap<>();
+
+    static {
+        APPLY.put("EOD_HISTORICAL_DATA_API_KEY", k -> {
+            feed(EODHistoricalDataQuoteFeed.class).ifPresent(f -> f.setApiKey(k));
+            Factory.getSearchProvider(EODHistoricalDataSearchProvider.class).setApiKey(k);
+        });
+        APPLY.put("ALPHAVANTAGE_API_KEY", k -> feed(AlphavantageQuoteFeed.class).ifPresent(f -> f.setApiKey(k)));
+        APPLY.put("FINNHUB_API_KEY", k -> {
+            feed(FinnhubQuoteFeed.class).ifPresent(f -> f.setApiKey(k));
+            Factory.getSearchProvider(FinnhubSearchProvider.class).setApiKey(k);
+        });
+        APPLY.put("TWELVEDATA_API_KEY", k -> {
+            feed(TwelveDataQuoteFeed.class).ifPresent(f -> f.setApiKey(k));
+            Factory.getSearchProvider(TwelveDataSearchProvider.class).setApiKey(k);
+        });
+        APPLY.put("LEEWAY_API_KEY", k -> {
+            feed(LeewayQuoteFeed.class).ifPresent(f -> f.setApiKey(k));
+            Factory.getSearchProvider(LeewaySearchProvider.class).setApiKey(k);
+        });
+        APPLY.put("SIFTING_API_KEY", k -> feed(SiftingQuoteFeed.class).ifPresent(f -> f.setApiKey(k)));
+        APPLY.put("QUANDL_API_KEY", k -> feed(QuandlQuoteFeed.class).ifPresent(f -> f.setApiKey(k)));
+        APPLY.put("COINGECKO_API_KEY", k -> feed(CoinGeckoQuoteFeed.class).ifPresent(f -> f.setApiKey(k)));
+        APPLY.put("COINGECKO_DEMO_API_KEY", k -> feed(CoinGeckoQuoteFeed.class).ifPresent(f -> f.setDemoApiKey(k)));
+        APPLY.put("DIVVYDIARY_API_KEY", k -> {
+            Factory.getDividendFeed(DivvyDiaryDividendFeed.class).setApiKey(k);
+            Factory.getSearchProvider(DivvyDiarySearchProvider.class).setApiKey(k);
+        });
+    }
+
+    private QuoteSourceCatalog() {}
+
+    public static List<Source> sources() {
+        return SOURCES;
+    }
+
+    public static Optional<Source> byId(String id) {
+        return SOURCES.stream().filter(s -> s.id().equals(id)).findFirst();
+    }
+
+    /** Every desktop preference key Folio understands (the import ignores everything else). */
+    public static Set<String> knownKeys() {
+        Set<String> keys = new HashSet<>();
+        SOURCES.forEach(s -> keys.addAll(s.keys()));
+        return keys;
+    }
+
+    /** Hands one credential to PP's feed singletons; null or blank clears it. */
+    public static void apply(String key, String value) {
+        Consumer<String> setter = APPLY.get(key);
+        if (setter == null) return;
+        try {
+            setter.accept(value == null || value.isBlank() ? null : value.trim());
+        } catch (RuntimeException e) {
+            log.warn("Could not hand {} to PP core: {}", key, e.getMessage());
+        }
+    }
+
+    /**
+     * Securities (active, not retired) per source that need its credentials, by historical or latest
+     * feed. The PP feed decides itself which of its instruments need a login (sample symbols don't).
+     */
+    public static Map<String, Set<String>> usage(Client client) {
+        Map<String, Set<String>> result = new LinkedHashMap<>();
+        List<Security> active = client.getSecurities().stream().filter(s -> !s.isRetired()).toList();
+        for (Source source : SOURCES) {
+            Set<String> uuids = new HashSet<>();
+            if (PP.equals(source.id())) {
+                feed(PortfolioPerformanceFeed.class).ifPresent(f ->
+                    f.requireAuthentication(active).forEach(s -> uuids.add(s.getUUID())));
+                active.stream().filter(s -> PP.equals(s.getLatestFeed())).forEach(s -> uuids.add(s.getUUID()));
+            } else {
+                active.stream()
+                    .filter(s -> serves(source, s.getFeed()) || serves(source, s.getLatestFeed()))
+                    .forEach(s -> uuids.add(s.getUUID()));
+            }
+            if (!uuids.isEmpty()) result.put(source.id(), uuids);
+        }
+        return result;
+    }
+
+    /** The source whose credentials a feed id needs, if any. */
+    public static Optional<Source> forFeed(String feedId) {
+        if (feedId == null) return Optional.empty();
+        return SOURCES.stream().filter(s -> s.feedIds().contains(feedId)).findFirst();
+    }
+
+    private static boolean serves(Source source, String feedId) {
+        return feedId != null && source.feedIds().contains(feedId);
+    }
+
+    private static <F extends QuoteFeed> Optional<F> feed(Class<F> type) {
+        try {
+            return Optional.ofNullable(Factory.getQuoteFeed(type));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+}

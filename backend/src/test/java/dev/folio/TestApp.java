@@ -13,6 +13,8 @@ import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
+import dev.folio.service.NoticeService;
+import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
@@ -68,8 +70,11 @@ final class TestApp implements AutoCloseable {
         AccountingRulesService rules = new AccountingRulesService(dataDir);
         WriteService writeService = new WriteService(config, registry, readAdapter, new PortfolioWriteAdapter(),
             persistence, calc, new AuditLogService(dataDir), rules);
+        QuoteSourceService quoteSources = new QuoteSourceService(dataDir, null, registry);
+        quoteSources.start(false);
+        quotes.setQuoteSources(quoteSources);
         FolioServer server = new FolioServer(config, registry, calc, quotes, writeService,
-            new ImportService(writeService.executor()), rules);
+            new ImportService(writeService.executor()), rules, quoteSources, new NoticeService(quoteSources));
         int port = server.start(0);
         return new TestApp(dataDir, registry, server, quotes, port);
     }

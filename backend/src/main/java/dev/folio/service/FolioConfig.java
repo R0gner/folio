@@ -26,7 +26,7 @@ public record FolioConfig(
     SnapshotRetention snapshotRetention,
     Set<String> corsOrigins
 ) {
-    public static final String VERSION = "0.2.8-dev";
+    public static final String VERSION = "0.2.9-dev";
     public static final String PP_CORE_VERSION = "0.91.0";
 
     /** Backward-compatible constructor defaulting readOnly=false, default snapshot retention, corsOrigins=empty. */
@@ -75,6 +75,16 @@ public record FolioConfig(
      */
     public static boolean fxRefreshEnabled() {
         return !"false".equalsIgnoreCase(envOrDefault("FOLIO_FX_REFRESH_ENABLED", "true"));
+    }
+
+    /**
+     * Desktop preferences file with quote source API keys ({@code FOLIO_PP_PREFS_FILE}); default
+     * {@code <dataDir>/name.abuchen.portfolio.ui.prefs} (null here means that default). Imported at
+     * start whenever its content changed.
+     */
+    public static Path ppPrefsFile() {
+        String v = System.getenv("FOLIO_PP_PREFS_FILE");
+        return v == null || v.isBlank() ? null : Path.of(v.trim()).toAbsolutePath().normalize();
     }
 
     public static FolioConfig fromEnv() {

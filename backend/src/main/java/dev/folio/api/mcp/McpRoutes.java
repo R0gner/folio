@@ -43,6 +43,7 @@ public class McpRoutes {
     private final WriteService writeService;
     private final QuoteUpdateService quoteUpdates;
     private final AccountingRulesService accountingRules;
+    private dev.folio.service.NoticeService notices;
 
     public McpRoutes(
             ObjectMapper mapper,
@@ -60,6 +61,12 @@ public class McpRoutes {
         this.writeService = writeService;
         this.quoteUpdates = quoteUpdates;
         this.accountingRules = accountingRules;
+    }
+
+    /** Enables {@code folio_list_notices} (quote sources without credentials, failed refreshes). */
+    public McpRoutes withNotices(dev.folio.service.NoticeService notices) {
+        this.notices = notices;
+        return this;
     }
 
     public void register(Javalin app) {
@@ -242,6 +249,10 @@ public class McpRoutes {
                 yield writeService.executor().applyChangeset(reqStr(args, "fileId"), req, null, "mcp");
             }
             case "folio_refresh_quotes" -> quoteUpdates.refreshFile(reqStr(args, "fileId"));
+            case "folio_list_notices" -> {
+                if (notices == null) throw new IllegalArgumentException("Notices are not available.");
+                yield notices.list();
+            }
             case "folio_restore_backup" -> writeService.restoreBackup(
                 reqStr(args, "fileId"), reqStr(args, "backupId"), optStr(args, "source", "mcp"));
             default -> throw new IllegalArgumentException("Unknown tool: " + name);
@@ -456,6 +467,10 @@ public class McpRoutes {
         tools.add(tool("folio_apply_changes", applyChangesDescription(), applyChangesSchema()));
         tools.add(tool("folio_refresh_quotes", "Refresh End-of-Day quotes via configured PP QuoteFeeds.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        if (notices != null) {
+            tools.add(tool("folio_list_notices", "List open problems that stay until fixed: securities whose quote source has no API key or Portfolio Performance login in Folio, an expired PP login, and quote feeds that failed in the last refresh. Credentials are entered by the user in Folio (Quote sources), never via MCP.",
+                objSchema(Map.of(), List.of())));
+        }
         tools.add(tool("folio_restore_backup", "Restore a Pre-Write Snapshot Backup atomically (creates a pre-restore safety snapshot first).",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "backupId", strProp("Backup filename ID")), List.of("fileId", "backupId"))));
         return tools;

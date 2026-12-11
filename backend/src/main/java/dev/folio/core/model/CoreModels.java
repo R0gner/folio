@@ -495,8 +495,14 @@ public final class CoreModels {
         int updatedSecurities,
         int failedSecurities,
         int skippedSecurities,
-        List<String> errors
+        List<String> errors,
+        /** Failed securities with the feed that failed, for per-source notices. */
+        List<QuoteFailure> failures,
+        /** Securities skipped because their quote source has no credentials in Folio yet. */
+        int missingCredentials
     ) {}
+
+    public record QuoteFailure(String securityUuid, String securityName, String feedId, String message) {}
 
     public record TradesReport(
         String fileId,

@@ -746,9 +746,28 @@ Response (`200 OK`):
   "skippedSecurities": 2,
   "saved": true,
   "durationMs": 1420,
-  "errors": []
+  "errors": [],
+  "missingCredentials": 0
 }
 ```
+Securities whose quote source has no API key / PP login in Folio are skipped (counted in `skippedSecurities` and `missingCredentials`) instead of calling the provider; they appear in the notices.
+
+### Quote sources (credentials, instance-wide)
+PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir>/quote-sources/state.json` (API keys) and `<dataDir>/quote-sources/pp-token` (PP refresh token, PP's own format), both mode `600`. Keys are never returned, only a masked `hint` (`••••1234`).
+
+| Method & path | Body | Result |
+|---|---|---|
+| `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
+| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."}}` (empty value removes) | status |
+| `DELETE /api/v1/quote-sources/{id}/keys` | | status |
+| `POST /api/v1/quote-sources/import-prefs` | multipart `file` or raw body: desktop `name.abuchen.portfolio.ui.prefs` | `{imported:[sourceId], keys:n}`; `422` when it holds no known key |
+| `POST /api/v1/quote-sources/pp/login` | | `{authorizeUrl}`: open in the browser |
+| `POST /api/v1/quote-sources/pp/login/complete` | `{"redirectUrl":"http://localhost:49968/success?code=...&state=..."}` | status; only `code`/`state` are forwarded to PP's callback server inside Folio |
+| `POST /api/v1/quote-sources/pp/check` | | status (refreshes the access token now; also runs daily) |
+| `POST /api/v1/quote-sources/pp/logout` | | status |
+
+### `GET /api/v1/notices`
+Problems that stay until fixed, computed from the current state (never stored or dismissed): `{notices[{id,kind,severity:"warning"|"error",count,sourceId,sourceName,detail,action,message}], warnings, errors}`. Kinds: `quote-source-missing` (`detail` = `account`|`api_key`), `quote-source-expired` (PP login was rejected), `quote-refresh-failed` (last refresh per feed; `detail` = first provider error). MCP: `folio_list_notices`.
 
 ---
 

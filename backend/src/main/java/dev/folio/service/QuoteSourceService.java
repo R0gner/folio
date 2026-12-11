@@ -1,0 +1,413 @@
+package dev.folio.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import dev.folio.core.PpAccount;
+import dev.folio.core.QuoteSourceCatalog;
+import dev.folio.core.QuoteSourceCatalog.Kind;
+import dev.folio.core.QuoteSourceCatalog.Source;
+import dev.folio.core.model.CoreModels.QuoteFailure;
+import dev.folio.service.ServiceExceptions.ValidationException;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import name.abuchen.portfolio.oauth.AuthenticationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Credentials for PP's quote sources (API keys and the PP account), kept in
+ * {@code <dataDir>/quote-sources/}, separate from portfolio files. PP core still does all fetching;
+ * this service only hands it the credentials, imports them from a desktop {@code .prefs} file
+ * (mounted next to the portfolio or uploaded), checks the PP login daily and remembers the last
+ * quote refresh failures for the notices.
+ */
+public class QuoteSourceService implements AutoCloseable {
+
+    private static final Logger log = LoggerFactory.getLogger(QuoteSourceService.class);
+
+    /** File name of the desktop preferences that hold the API keys. */
+    public static final String PREFS_FILE_NAME = "name.abuchen.portfolio.ui.prefs";
+
+    public record KeyState(String key, boolean set, String hint) {}
+
+    public record SourceStatus(String id, String name, String kind, boolean required, boolean ready,
+                               List<KeyState> keys, int securities, String helpUrl) {}
+
+    public record AccountStatus(boolean loggedIn, boolean expired, String email, String plan,
+                                Instant lastCheckAt, String lastCheckResult) {}
+
+    public record PrefsFileStatus(String path, boolean present, Instant importedAt) {}
+
+    public record QuoteSourcesStatus(List<SourceStatus> sources, AccountStatus ppAccount, PrefsFileStatus prefsFile) {}
+
+    public record ImportResult(List<String> imported, int keys) {}
+
+    public record LoginStart(String authorizeUrl) {}
+
+    /** Persistent state (no secrets besides the keys map). */
+    static final class State {
+        public Map<String, String> keys = new TreeMap<>();
+        public String prefsFileSha256;
+        public Instant prefsImportedAt;
+        public boolean ppLoginKnown;
+        public Instant ppLastCheckAt;
+        public String ppLastCheckResult;
+        public Map<String, List<QuoteFailure>> lastRefreshFailures = new HashMap<>();
+    }
+
+    private final Path dir;
+    private final Path stateFile;
+    private final Path prefsFile;
+    private final PortfolioRegistry registry;
+    private final ObjectMapper mapper = new ObjectMapper()
+        .registerModule(new JavaTimeModule())
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final Object lock = new Object();
+    private State state = new State();
+    private PpAccount pp;
+    private ScheduledExecutorService scheduler;
+    private volatile PpAccount.Identity identity;
+
+    public QuoteSourceService(Path dataDir, Path prefsFile, PortfolioRegistry registry) {
+        this.dir = dataDir.resolve("quote-sources");
+        this.stateFile = dir.resolve("state.json");
+        this.prefsFile = prefsFile != null ? prefsFile : dataDir.resolve(PREFS_FILE_NAME);
+        this.registry = registry;
+    }
+
+    /** Loads stored credentials, imports a changed prefs file, hands everything to PP core. */
+    public void start(boolean scheduleChecks) {
+        try {
+            Files.createDirectories(dir);
+            if (Files.isRegularFile(stateFile)) {
+                state = mapper.readValue(stateFile.toFile(), State.class);
+                if (state.keys == null) state.keys = new TreeMap<>();
+                if (state.lastRefreshFailures == null) state.lastRefreshFailures = new HashMap<>();
+            }
+        } catch (IOException e) {
+            log.warn("Could not read quote source state {}: {}", stateFile, e.getMessage());
+        }
+        state.keys.forEach(QuoteSourceCatalog::apply);
+        importPrefsFileIfChanged();
+        try {
+            pp = new PpAccount(dir.resolve("pp-token"));
+            if (pp.isLoggedIn() && !state.ppLoginKnown) {
+                state.ppLoginKnown = true;
+                saveQuietly();
+            }
+        } catch (IOException e) {
+            log.warn("{}", e.getMessage());
+        }
+        if (scheduleChecks && pp != null) {
+            scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "folio-pp-login-check");
+                t.setDaemon(true);
+                return t;
+            });
+            scheduler.scheduleAtFixedRate(this::checkPpLoginSafe, 1, TimeUnit.DAYS.toMinutes(1), TimeUnit.MINUTES);
+        }
+    }
+
+    // ---- status -------------------------------------------------------------------------------
+
+    public QuoteSourcesStatus status() {
+        Map<String, Integer> usage = usageCounts();
+        List<SourceStatus> sources = new ArrayList<>();
+        synchronized (lock) {
+            for (Source s : QuoteSourceCatalog.sources()) {
+                List<KeyState> keys = s.keys().stream().map(k -> {
+                    String v = state.keys.get(k);
+                    return new KeyState(k, v != null, v == null ? null : hint(v));
+                }).toList();
+                sources.add(new SourceStatus(s.id(), s.name(), s.kind().name().toLowerCase(), s.required(),
+                    isReady(s), keys, usage.getOrDefault(s.id(), 0), s.helpUrl()));
+            }
+        }
+        return new QuoteSourcesStatus(sources, accountStatus(),
+            new PrefsFileStatus(prefsFile.toString(), Files.isRegularFile(prefsFile), state.prefsImportedAt));
+    }
+
+    /** Whether quotes of this feed can be fetched now (false only for a required source without credentials). */
+    public boolean feedReady(String feedId) {
+        return QuoteSourceCatalog.forFeed(feedId).map(this::isReady).orElse(true);
+    }
+
+    public boolean isReady(Source s) {
+        if (s.kind() == Kind.ACCOUNT) return pp != null && pp.isLoggedIn();
+        if (!s.required()) return true;
+        synchronized (lock) {
+            return s.keys().stream().anyMatch(state.keys::containsKey);
+        }
+    }
+
+    public boolean ppLoginExpired() {
+        return pp != null && !pp.isLoggedIn() && state.ppLoginKnown;
+    }
+
+    /** Securities per source that need credentials, summed over all portfolio files. */
+    public Map<String, Integer> usageCounts() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (PortfolioRegistry.FileSummary file : registry.listFiles()) {
+            try {
+                Map<String, Set<String>> usage = registry.readLocked(file.id(),
+                    m -> m.client() == null ? Map.<String, Set<String>>of() : QuoteSourceCatalog.usage(m.client()));
+                usage.forEach((id, uuids) -> counts.merge(id, uuids.size(), Integer::sum));
+            } catch (RuntimeException e) {
+                log.debug("Skipping quote source usage of '{}': {}", file.id(), e.getMessage());
+            }
+        }
+        return counts;
+    }
+
+    public Map<String, List<QuoteFailure>> lastRefreshFailures() {
+        synchronized (lock) {
+            return Map.copyOf(state.lastRefreshFailures);
+        }
+    }
+
+    /** Called after every quote refresh of a file; replaces that file's failures. */
+    public void recordRefresh(String fileId, List<QuoteFailure> failures) {
+        synchronized (lock) {
+            if (failures == null || failures.isEmpty()) state.lastRefreshFailures.remove(fileId);
+            else state.lastRefreshFailures.put(fileId, List.copyOf(failures));
+        }
+        saveQuietly();
+    }
+
+    // ---- API keys -------------------------------------------------------------------------------
+
+    public QuoteSourcesStatus setKeys(String sourceId, Map<String, String> values) {
+        Source source = QuoteSourceCatalog.byId(sourceId)
+            .filter(s -> s.kind() == Kind.API_KEY)
+            .orElseThrow(() -> new ValidationException("Unknown quote source with API key: " + sourceId));
+        if (values == null || values.isEmpty()) throw new ValidationException("No key given.");
+        synchronized (lock) {
+            for (Map.Entry<String, String> e : values.entrySet()) {
+                if (!source.keys().contains(e.getKey())) {
+                    throw new ValidationException(source.name() + " has no key " + e.getKey());
+                }
+                String v = e.getValue() == null ? "" : e.getValue().trim();
+                if (v.isEmpty()) state.keys.remove(e.getKey());
+                else state.keys.put(e.getKey(), v);
+                QuoteSourceCatalog.apply(e.getKey(), v);
+            }
+            save();
+        }
+        return status();
+    }
+
+    public QuoteSourcesStatus clearKeys(String sourceId) {
+        Source source = QuoteSourceCatalog.byId(sourceId)
+            .orElseThrow(() -> new ValidationException("Unknown quote source: " + sourceId));
+        synchronized (lock) {
+            for (String k : source.keys()) {
+                state.keys.remove(k);
+                QuoteSourceCatalog.apply(k, null);
+            }
+            save();
+        }
+        return status();
+    }
+
+    /** Imports the known API keys from a desktop {@code name.abuchen.portfolio.ui.prefs}. */
+    public ImportResult importPrefs(byte[] content) {
+        Map<String, String> found = parsePrefs(content);
+        if (found.isEmpty()) {
+            throw new ValidationException("No API keys found. Expected Portfolio Performance's "
+                + PREFS_FILE_NAME + " (in the workspace under .metadata/.plugins/org.eclipse.core.runtime/.settings/).");
+        }
+        List<String> sources = new ArrayList<>();
+        synchronized (lock) {
+            found.forEach((k, v) -> {
+                state.keys.put(k, v);
+                QuoteSourceCatalog.apply(k, v);
+            });
+            state.prefsImportedAt = Instant.now();
+            save();
+        }
+        for (Source s : QuoteSourceCatalog.sources()) {
+            if (s.keys().stream().anyMatch(found::containsKey)) sources.add(s.id());
+        }
+        log.info("Imported {} API key(s) from PP preferences ({})", found.size(), sources);
+        return new ImportResult(sources, found.size());
+    }
+
+    static Map<String, String> parsePrefs(byte[] content) {
+        Properties props = new Properties();
+        try {
+            props.load(new ByteArrayInputStream(content == null ? new byte[0] : content));
+        } catch (IOException | IllegalArgumentException e) {
+            throw new ValidationException("Not a preferences file: " + e.getMessage());
+        }
+        Set<String> known = QuoteSourceCatalog.knownKeys();
+        Map<String, String> found = new TreeMap<>();
+        for (String name : props.stringPropertyNames()) {
+            String v = props.getProperty(name);
+            if (known.contains(name) && v != null && !v.isBlank()) found.put(name, v.trim());
+        }
+        return found;
+    }
+
+    private void importPrefsFileIfChanged() {
+        if (!Files.isRegularFile(prefsFile)) return;
+        try {
+            byte[] content = Files.readAllBytes(prefsFile);
+            String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+            if (sha.equals(state.prefsFileSha256)) return;
+            Map<String, String> found = parsePrefs(content);
+            synchronized (lock) {
+                found.forEach((k, v) -> {
+                    state.keys.put(k, v);
+                    QuoteSourceCatalog.apply(k, v);
+                });
+                state.prefsFileSha256 = sha;
+                if (!found.isEmpty()) state.prefsImportedAt = Instant.now();
+                save();
+            }
+            log.info("Imported {} API key(s) from {}", found.size(), prefsFile);
+        } catch (Exception e) {
+            log.warn("Could not import PP preferences from {}: {}", prefsFile, e.getMessage());
+        }
+    }
+
+    // ---- PP account -----------------------------------------------------------------------------
+
+    public LoginStart startPpLogin() {
+        try {
+            return new LoginStart(requirePp().startLogin());
+        } catch (AuthenticationException e) {
+            throw new ValidationException(e.getMessage());
+        }
+    }
+
+    public QuoteSourcesStatus completePpLogin(String redirectedTo) {
+        try {
+            identity = requirePp().completeLogin(redirectedTo);
+        } catch (AuthenticationException e) {
+            throw new ValidationException(e.getMessage());
+        }
+        synchronized (lock) {
+            state.ppLoginKnown = true;
+            state.ppLastCheckAt = Instant.now();
+            state.ppLastCheckResult = PpAccount.CheckResult.OK.name();
+            save();
+        }
+        return status();
+    }
+
+    public QuoteSourcesStatus logoutPp() {
+        requirePp().logout();
+        identity = null;
+        synchronized (lock) {
+            state.ppLoginKnown = false;
+            state.ppLastCheckResult = null;
+            save();
+        }
+        return status();
+    }
+
+    public QuoteSourcesStatus checkPpLogin() {
+        PpAccount.CheckResult result = requirePp().check();
+        synchronized (lock) {
+            state.ppLastCheckAt = Instant.now();
+            state.ppLastCheckResult = result.name();
+            save();
+        }
+        if (result == PpAccount.CheckResult.EXPIRED) log.warn("PP account login expired; sign in again in Folio.");
+        return status();
+    }
+
+    private void checkPpLoginSafe() {
+        try {
+            if (pp != null && pp.isLoggedIn()) checkPpLogin();
+        } catch (RuntimeException e) {
+            log.warn("PP login check failed: {}", e.getMessage());
+        }
+    }
+
+    private AccountStatus accountStatus() {
+        if (pp == null) return new AccountStatus(false, false, null, null, null, "UNAVAILABLE");
+        boolean loggedIn = pp.isLoggedIn();
+        PpAccount.Identity id = identity;
+        if (loggedIn && id == null) {
+            id = pp.identity().orElse(null);
+            identity = id;
+        }
+        return new AccountStatus(loggedIn, ppLoginExpired(), loggedIn && id != null ? id.email() : null,
+            loggedIn && id != null ? id.plan() : null, state.ppLastCheckAt, state.ppLastCheckResult);
+    }
+
+    private PpAccount requirePp() {
+        if (pp == null) throw new ValidationException("The PP login is unavailable in this build of PP core.");
+        return pp;
+    }
+
+    // ---- persistence ----------------------------------------------------------------------------
+
+    static String hint(String value) {
+        String v = value.trim();
+        return v.length() <= 4 ? "••••" : "••••" + v.substring(v.length() - 4);
+    }
+
+    private void saveQuietly() {
+        synchronized (lock) {
+            try {
+                save();
+            } catch (RuntimeException e) {
+                log.warn("Could not save quote source state: {}", e.getMessage());
+            }
+        }
+    }
+
+    private void save() {
+        try {
+            Files.createDirectories(dir);
+            Path tmp = dir.resolve("state.json.tmp");
+            Files.write(tmp, mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(state));
+            try {
+                Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"));
+            } catch (UnsupportedOperationException ignored) {
+                // non-POSIX file system
+            }
+            try {
+                Files.move(tmp, stateFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, stateFile, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not save quote source credentials: " + e.getMessage(), e);
+        }
+    }
+
+    Optional<String> storedKey(String key) {
+        synchronized (lock) {
+            return Optional.ofNullable(state.keys.get(key));
+        }
+    }
+
+    @Override
+    public void close() {
+        if (scheduler != null) scheduler.shutdownNow();
+    }
+}

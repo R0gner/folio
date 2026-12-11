@@ -4,7 +4,9 @@ import {
   Coins,
   Eye,
   History,
+  KeyRound,
   Landmark,
+  TriangleAlert,
   LayoutDashboard,
   PieChart,
   TrendingUp,
@@ -21,6 +23,8 @@ export interface NavRoute {
   icon: LucideIcon;
   /** Match only the exact path (otherwise sub-paths keep this entry active). */
   end?: boolean;
+  /** `system` entries (notices, setup) sit apart at the bottom of the navigation. */
+  group?: 'main' | 'system';
 }
 
 export const NAV_ROUTES: readonly NavRoute[] = [
@@ -33,7 +37,12 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
   { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
   { to: '/activity', labelKey: 'nav.activity', icon: History },
+  { to: '/notices', labelKey: 'nav.notices', icon: TriangleAlert, group: 'system' },
+  { to: '/quote-sources', labelKey: 'nav.quoteSources', icon: KeyRound, group: 'system' },
 ];
+
+/** Path of the notices view; its nav entry carries the open-notices badge. */
+export const NOTICES_PATH = '/notices';
 
 interface DetailRoute {
   pattern: RegExp;

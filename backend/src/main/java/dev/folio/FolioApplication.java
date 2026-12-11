@@ -8,6 +8,8 @@ import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
+import dev.folio.service.NoticeService;
+import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.ExchangeRateService;
@@ -40,6 +42,10 @@ public final class FolioApplication {
             config.dataDir(), calculations, FolioConfig.fxRefreshEnabled(), config.quoteRefreshHourUtc());
         exchangeRates.start();
         quoteUpdates.setExchangeRates(exchangeRates);
+        QuoteSourceService quoteSources = new QuoteSourceService(config.dataDir(), FolioConfig.ppPrefsFile(), registry);
+        quoteSources.start(true);
+        quoteUpdates.setQuoteSources(quoteSources);
+        NoticeService notices = new NoticeService(quoteSources);
 
         AuditLogService auditLog = new AuditLogService(config.dataDir());
         AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());
@@ -48,13 +54,15 @@ public final class FolioApplication {
         ImportService importService = new ImportService(writeService.executor());
 
         FolioServer server = new FolioServer(
-            config, registry, calculations, quoteUpdates, writeService, importService, accountingRules);
+            config, registry, calculations, quoteUpdates, writeService, importService, accountingRules,
+            quoteSources, notices);
         int boundPort = server.start(config.port());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutting down Folio...");
             quoteUpdates.close();
             exchangeRates.close();
+            quoteSources.close();
             server.close();
             registry.close();
         }, "folio-shutdown"));

@@ -13,9 +13,13 @@ import { useBack } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { cn } from '@/lib/cn';
-import { NAV_ROUTES, resolveRoute, type NavRoute } from '@/lib/routes';
+import { useNoticesQuery } from '@/hooks/useQueries';
+import { NAV_ROUTES, NOTICES_PATH, resolveRoute, type NavRoute } from '@/lib/routes';
 import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
 import { FilterControls, GlobalControls, SettingsControls } from './GlobalControls';
+
+const MAIN_ROUTES = NAV_ROUTES.filter((r) => r.group !== 'system');
+const SYSTEM_ROUTES = NAV_ROUTES.filter((r) => r.group === 'system');
 
 // Shared timing for every part of the desktop sidebar morph (width, brand glide, label fade).
 const SIDEBAR_MOTION = 'duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
@@ -37,28 +41,47 @@ function SidebarLabel({ hidden, children }: { hidden: boolean; children: ReactNo
   );
 }
 
+interface NavBadge {
+  count: number;
+  tone: 'warning' | 'error';
+}
+
+const BADGE_TONE = { warning: 'bg-warning text-bg', error: 'bg-negative text-white' } as const;
+
+/** Open notices for the nav badge: count plus the worst severity. */
+function useNoticeBadge(): NavBadge | null {
+  const { data } = useNoticesQuery();
+  const count = data?.notices.length ?? 0;
+  if (!count) return null;
+  return { count, tone: data && data.errors > 0 ? 'error' : 'warning' };
+}
+
 /** One nav entry, shared by the desktop sidebar and the mobile drawer. */
 function NavItem({
   route,
   active,
   variant,
   collapsed = false,
+  badge,
   onNavigate,
 }: {
   route: NavRoute;
   active: boolean;
   variant: 'sidebar' | 'drawer';
   collapsed?: boolean;
+  badge?: NavBadge | null;
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
   const { to, labelKey, icon: Icon, end } = route;
+  const label = badge ? `${t(labelKey)} (${badge.count})` : t(labelKey);
   return (
     <NavLink
       to={to}
       end={end}
       onClick={onNavigate}
-      title={variant === 'sidebar' && collapsed ? t(labelKey) : undefined}
+      title={variant === 'sidebar' && collapsed ? label : undefined}
+      aria-label={badge ? label : undefined}
       aria-current={active ? 'page' : undefined}
       className={({ isActive }) =>
         cn(
@@ -70,11 +93,37 @@ function NavItem({
         )
       }
     >
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="relative shrink-0">
+        <Icon className="h-4 w-4" aria-hidden="true" />
+        {badge && variant === 'sidebar' && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute -top-1 -right-1 h-2 w-2 rounded-full ring-2 ring-surface transition-opacity',
+              SIDEBAR_MOTION,
+              BADGE_TONE[badge.tone],
+              collapsed ? 'opacity-100' : 'opacity-0',
+            )}
+          />
+        )}
+      </span>
       {variant === 'sidebar' ? (
         <SidebarLabel hidden={collapsed}>{t(labelKey)}</SidebarLabel>
       ) : (
         <span className="truncate">{t(labelKey)}</span>
+      )}
+      {badge && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'ml-auto min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums leading-5 text-center transition-opacity',
+            SIDEBAR_MOTION,
+            BADGE_TONE[badge.tone],
+            variant === 'sidebar' && collapsed && 'opacity-0',
+          )}
+        >
+          {badge.count}
+        </span>
       )}
     </NavLink>
   );
@@ -94,6 +143,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [importInitialError, setImportInitialError] = useState<string | undefined>(undefined);
   const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const { canInstall, isIosFallback, promptInstall } = usePwaInstall();
+  const noticeBadge = useNoticeBadge();
+  const badgeFor = (r: NavRoute) => (r.to === NOTICES_PATH ? noticeBadge : null);
 
   const handleInstallClick = () => {
     setMobileNavOpen(false);
@@ -223,10 +274,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto overflow-x-hidden">
-          {NAV_ROUTES.map((r) => (
-            <NavItem key={r.to} route={r} variant="sidebar" collapsed={collapsed} active={isNavActive(r.to)} />
-          ))}
+        <nav className="flex-1 flex flex-col p-3 overflow-y-auto overflow-x-hidden">
+          <div className="space-y-1">
+            {MAIN_ROUTES.map((r) => (
+              <NavItem key={r.to} route={r} variant="sidebar" collapsed={collapsed} active={isNavActive(r.to)} />
+            ))}
+          </div>
+          <div className="mt-auto pt-3 space-y-1">
+            {SYSTEM_ROUTES.map((r) => (
+              <NavItem
+                key={r.to}
+                route={r}
+                variant="sidebar"
+                collapsed={collapsed}
+                active={isNavActive(r.to)}
+                badge={badgeFor(r)}
+              />
+            ))}
+          </div>
         </nav>
 
         {canInstall && (
@@ -283,9 +348,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-label={t('controls.openMenu')}
                 aria-expanded={mobileNavOpen}
                 aria-controls="folio-mobile-nav-drawer"
-                className="h-11 w-11 -ml-1.5 shrink-0 text-fg"
+                className="relative h-11 w-11 -ml-1.5 shrink-0 text-fg"
               >
                 <Menu className="h-5 w-5" />
+                {noticeBadge && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface',
+                      BADGE_TONE[noticeBadge.tone],
+                    )}
+                  />
+                )}
               </Button>
             )}
             <h1
@@ -432,17 +506,31 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav
           aria-label="Mobile navigation"
-          className="flex-1 p-2.5 space-y-1 overflow-y-auto overscroll-contain"
+          className="flex-1 flex flex-col p-2.5 overflow-y-auto overscroll-contain"
         >
-          {NAV_ROUTES.map((r) => (
-            <NavItem
-              key={r.to}
-              route={r}
-              variant="drawer"
-              active={isNavActive(r.to)}
-              onNavigate={() => setMobileNavOpen(false)}
-            />
-          ))}
+          <div className="space-y-1">
+            {MAIN_ROUTES.map((r) => (
+              <NavItem
+                key={r.to}
+                route={r}
+                variant="drawer"
+                active={isNavActive(r.to)}
+                onNavigate={() => setMobileNavOpen(false)}
+              />
+            ))}
+          </div>
+          <div className="mt-auto pt-2.5 border-t border-border space-y-1">
+            {SYSTEM_ROUTES.map((r) => (
+              <NavItem
+                key={r.to}
+                route={r}
+                variant="drawer"
+                active={isNavActive(r.to)}
+                badge={badgeFor(r)}
+                onNavigate={() => setMobileNavOpen(false)}
+              />
+            ))}
+          </div>
         </nav>
         {canInstall && (
           <div className="p-2.5 border-t border-border">

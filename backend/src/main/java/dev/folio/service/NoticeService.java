@@ -1,0 +1,83 @@
+package dev.folio.service;
+
+import dev.folio.core.QuoteSourceCatalog;
+import dev.folio.core.QuoteSourceCatalog.Kind;
+import dev.folio.core.QuoteSourceCatalog.Source;
+import dev.folio.core.model.CoreModels.QuoteFailure;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Folio's persistent notices: problems that stay visible until they are fixed.
+ *
+ * <p>Notices are never stored or dismissed. They are derived from the current state on every
+ * request, so a notice disappears as soon as its cause is gone (key added, login renewed, next
+ * quote refresh succeeds). A new kind of problem is one more producer in {@link #list()}.
+ */
+public class NoticeService {
+
+    /**
+     * @param kind     stable type the UI translates ({@code quote-source-missing}, ...)
+     * @param count    affected items (e.g. securities)
+     * @param sourceId quote source the notice is about, if any
+     * @param action   where it is fixed ({@code quote-sources})
+     * @param message  English one-liner for agents (MCP) and logs
+     */
+    public record Notice(String id, String kind, String severity, int count, String sourceId, String sourceName,
+                         String detail, String action, String message) {}
+
+    public record NoticeList(List<Notice> notices, int warnings, int errors) {}
+
+    private final QuoteSourceService quoteSources;
+
+    public NoticeService(QuoteSourceService quoteSources) {
+        this.quoteSources = quoteSources;
+    }
+
+    public NoticeList list() {
+        List<Notice> notices = new ArrayList<>();
+        Map<String, Integer> usage = quoteSources.usageCounts();
+
+        for (Source s : QuoteSourceCatalog.sources()) {
+            int count = usage.getOrDefault(s.id(), 0);
+            if (count == 0 || quoteSources.isReady(s)) continue;
+            boolean expired = s.kind() == Kind.ACCOUNT && quoteSources.ppLoginExpired();
+            String what = s.kind() == Kind.ACCOUNT ? "login" : "API key";
+            notices.add(new Notice(
+                (expired ? "quote-source-expired:" : "quote-source-missing:") + s.id(),
+                expired ? "quote-source-expired" : "quote-source-missing",
+                expired ? "error" : "warning",
+                count, s.id(), s.name(), s.kind().name().toLowerCase(), "quote-sources",
+                expired
+                    ? s.name() + " login expired: " + count + " securities get no prices. Sign in again under Quote sources."
+                    : count + " securities use " + s.name() + " without a " + what
+                        + ". Add it under Quote sources or import the Portfolio Performance preferences."));
+        }
+
+        // Last refresh failures per feed, except feeds already reported as missing credentials.
+        Set<String> reported = notices.stream().map(Notice::sourceId).collect(Collectors.toSet());
+        Map<String, List<QuoteFailure>> byFeed = new LinkedHashMap<>();
+        quoteSources.lastRefreshFailures().values().forEach(list -> list.forEach(f ->
+            byFeed.computeIfAbsent(f.feedId(), k -> new ArrayList<>()).add(f)));
+        byFeed.forEach((feedId, failures) -> {
+            Optional<Source> source = QuoteSourceCatalog.forFeed(feedId);
+            if (source.isPresent() && reported.contains(source.get().id())) return;
+            int count = (int) failures.stream().map(QuoteFailure::securityUuid).distinct().count();
+            String name = source.map(Source::name).orElse(feedId);
+            String sample = failures.get(0).message();
+            notices.add(new Notice("quote-refresh-failed:" + feedId, "quote-refresh-failed", "warning", count,
+                feedId, name, sample, source.isPresent() ? "quote-sources" : null,
+                "Last quote refresh: " + count + " securities from " + name + " failed (" + sample + ")."));
+        });
+
+        notices.sort(Comparator.comparing((Notice n) -> !"error".equals(n.severity())).thenComparing(n -> -n.count()));
+        int errors = (int) notices.stream().filter(n -> "error".equals(n.severity())).count();
+        return new NoticeList(notices, notices.size() - errors, errors);
+    }
+}

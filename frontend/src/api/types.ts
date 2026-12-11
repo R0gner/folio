@@ -493,6 +493,8 @@ export interface QuoteRefreshResponse {
   saved: boolean;
   durationMs: number;
   errors: string[];
+  /** Skipped: their quote source has no API key / login in Folio yet (see notices). */
+  missingCredentials?: number;
 }
 
 export type TradeStatus = 'OPEN' | 'CLOSED';
@@ -711,4 +713,65 @@ export interface ChangesResponse {
   revision: number;
   backupId: string | null;
   changed: boolean;
+}
+
+// --- Quote sources & notices ---
+
+export type NoticeKind = 'quote-source-missing' | 'quote-source-expired' | 'quote-refresh-failed';
+
+/** A problem that stays until it is fixed; derived from the current state, never dismissed. */
+export interface FolioNotice {
+  id: string;
+  kind: NoticeKind;
+  severity: 'warning' | 'error';
+  count: number;
+  sourceId: string | null;
+  sourceName: string | null;
+  /** `account` | `api_key` for missing credentials, the provider's error text for failed refreshes. */
+  detail: string | null;
+  action: 'quote-sources' | null;
+  message: string;
+}
+
+export interface NoticeList {
+  notices: FolioNotice[];
+  warnings: number;
+  errors: number;
+}
+
+export interface QuoteSourceKey {
+  key: string;
+  set: boolean;
+  /** Masked tail of the stored key (`••••1234`); the key itself never leaves the server. */
+  hint: string | null;
+}
+
+export interface QuoteSource {
+  id: string;
+  name: string;
+  kind: 'account' | 'api_key';
+  required: boolean;
+  ready: boolean;
+  keys: QuoteSourceKey[];
+  /** Securities (all files) whose quotes come from this source. */
+  securities: number;
+  helpUrl: string | null;
+}
+
+export interface QuoteSourcesStatus {
+  sources: QuoteSource[];
+  ppAccount: {
+    loggedIn: boolean;
+    expired: boolean;
+    email: string | null;
+    plan: string | null;
+    lastCheckAt: string | null;
+    lastCheckResult: string | null;
+  };
+  prefsFile: { path: string; present: boolean; importedAt: string | null };
+}
+
+export interface PrefsImportResult {
+  imported: string[];
+  keys: number;
 }

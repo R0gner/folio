@@ -1,0 +1,136 @@
+package dev.folio;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.folio.core.PpAccount;
+import java.lang.reflect.Field;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
+import name.abuchen.portfolio.online.Factory;
+import name.abuchen.portfolio.online.impl.EODHistoricalDataQuoteFeed;
+import name.abuchen.portfolio.online.impl.PortfolioPerformanceFeed;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Quote source credentials: desktop prefs import, PP token storage, notices that clear when fixed. */
+class QuoteSourcesTest {
+
+    @TempDir
+    Path dataDir;
+
+    private static final String PREFS = """
+        #Thu Dec 11 10:00:00 CET 2026
+        EOD_HISTORICAL_DATA_API_KEY=demo-eod-1234
+        CALENDAR=de
+        eclipse.preferences.version=1
+        """;
+
+    @Test
+    void ppFeedWithoutLoginRaisesANoticeUntilALoginExists() throws Exception {
+        // PP's sample symbols work without login; one real symbol on the PP feed needs it.
+        Path fixture = Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
+        Files.writeString(dataDir.resolve("sample.xml"), Files.readString(fixture)
+            .replace("<tickerSymbol>IQQY.DE</tickerSymbol>", "<tickerSymbol>IQQY.XX</tickerSymbol>"));
+        try (TestApp app = TestApp.start(dataDir)) {
+            JsonNode notices = app.get("/api/v1/notices");
+            JsonNode pp = find(notices, "quote-source-missing:PP");
+            assertNotNull(pp, notices.toString());
+            assertEquals("warning", pp.get("severity").asText());
+            assertEquals(1, pp.get("count").asInt());
+            assertEquals("quote-sources", pp.get("action").asText());
+
+            JsonNode status = app.get("/api/v1/quote-sources");
+            JsonNode ppSource = source(status, "PP");
+            assertFalse(ppSource.get("ready").asBoolean());
+            assertEquals(pp.get("count").asInt(), ppSource.get("securities").asInt());
+            assertFalse(status.get("ppAccount").get("loggedIn").asBoolean());
+
+            // MCP sees the same notices
+            JsonNode mcp = app.tool("folio_list_notices", "{}");
+            assertNotNull(find(mcp, "quote-source-missing:PP"), mcp.toString());
+        }
+    }
+
+    @Test
+    void prefsUploadAndMountedPrefsFileHandKeysToPpCore() throws Exception {
+        try (TestApp app = TestApp.start(dataDir)) {
+            // an unrelated file is rejected with a hint where the right one lives
+            assertEquals(422, upload(app, "CALENDAR=de\n").statusCode());
+
+            HttpResponse<String> res = upload(app, PREFS);
+            assertEquals(200, res.statusCode(), res.body());
+            JsonNode result = TestApp.JSON.readTree(res.body());
+            assertEquals(1, result.get("keys").asInt());
+            assertEquals("EODHISTORICALDATA", result.get("imported").get(0).asText());
+            assertEquals("demo-eod-1234", eodKey());
+
+            JsonNode eod = source(app.get("/api/v1/quote-sources"), "EODHISTORICALDATA");
+            assertTrue(eod.get("ready").asBoolean());
+            assertEquals("••••1234", eod.get("keys").get(0).get("hint").asText());
+            assertFalse(app.send("GET", "/api/v1/quote-sources", null).body().contains("demo-eod-1234"),
+                "keys never leave the server");
+
+            app.json("DELETE", "/api/v1/quote-sources/EODHISTORICALDATA/keys", null, 200);
+            assertNull(eodKey());
+            app.json("PUT", "/api/v1/quote-sources/EODHISTORICALDATA/keys",
+                "{\"keys\":{\"EOD_HISTORICAL_DATA_API_KEY\":\"typed-5678\"}}", 200);
+            assertEquals("typed-5678", eodKey());
+        }
+        // stored keys survive a restart; a prefs file next to the portfolio is imported at start
+        Files.writeString(dataDir.resolve("name.abuchen.portfolio.ui.prefs"),
+            PREFS.replace("demo-eod-1234", "mounted-9999"));
+        try (TestApp app = TestApp.start(dataDir)) {
+            assertEquals("mounted-9999", eodKey());
+            assertTrue(app.get("/api/v1/quote-sources").get("prefsFile").get("present").asBoolean());
+        }
+    }
+
+    @Test
+    void ppTokenLivesInTheDataDirInPpsOwnFormat() throws Exception {
+        Path tokenFile = dataDir.resolve("quote-sources").resolve("pp-token");
+        Files.createDirectories(tokenFile.getParent());
+        Files.writeString(tokenFile, Base64.getEncoder().encodeToString("refresh-abc".getBytes(StandardCharsets.UTF_8)));
+        PpAccount account = new PpAccount(tokenFile);
+        assertTrue(account.isLoggedIn());
+
+        String url = account.startLogin();
+        assertTrue(url.startsWith("https://accounts.portfolio-performance.info/"), url);
+        assertTrue(url.contains("code_challenge="), url);
+        assertThrows(IllegalArgumentException.class, () -> account.completeLogin("http://localhost:49968/success?error=denied"));
+
+        account.logout();
+        assertFalse(account.isLoggedIn());
+        assertFalse(Files.exists(tokenFile));
+        assertNotNull(Factory.getQuoteFeed(PortfolioPerformanceFeed.class));
+    }
+
+    private static HttpResponse<String> upload(TestApp app, String content) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(app.base + "/api/v1/quote-sources/import-prefs"))
+            .header("Content-Type", "application/octet-stream")
+            .POST(HttpRequest.BodyPublishers.ofString(content)).build();
+        return app.http.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String eodKey() throws Exception {
+        EODHistoricalDataQuoteFeed feed = Factory.getQuoteFeed(EODHistoricalDataQuoteFeed.class);
+        Field f = EODHistoricalDataQuoteFeed.class.getDeclaredField("apiKey");
+        f.setAccessible(true);
+        return (String) f.get(feed);
+    }
+
+    private static JsonNode find(JsonNode list, String id) {
+        for (JsonNode n : list.get("notices")) if (id.equals(n.get("id").asText())) return n;
+        return null;
+    }
+
+    private static JsonNode source(JsonNode status, String id) {
+        for (JsonNode n : status.get("sources")) if (id.equals(n.get("id").asText())) return n;
+        throw new AssertionError("no source " + id + " in " + status);
+    }
+}
