@@ -42,7 +42,10 @@
     "installIosTitle": "Folio unter iOS installieren",
     "installIosDesc": "Tippen Sie in Safari auf das Teilen-Symbol und wählen Sie „Zum Home-Bildschirm“, um Folio als App zu installieren.",
     "categoryFilter": "Kategorie",
-    "allCategories": "Alle Kategorien"
+    "allCategories": "Alle Kategorien",
+    "searchCategory": "Kategorie suchen",
+    "expand": "{{name}} aufklappen",
+    "collapse": "{{name}} zuklappen"
   },
   "timeframes": {
     "1M": "1M",

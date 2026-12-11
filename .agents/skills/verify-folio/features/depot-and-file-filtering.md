@@ -12,7 +12,7 @@ Global controls let a user scope all KPIs, charts, holdings, dividends, and tran
 
 ## How to get to it (user POV)
 
-- Desktop: use the `Depot / Account filter`, `Category` (only when the file has taxonomies), `Reporting currency`, and (when >1 file exists) file switcher controls in the top header.
+- Desktop: use the `Depot / Account filter`, `Category` (only when the file has taxonomies; opens a sheet with a collapsible taxonomy tree and search, the path to the current choice expanded), `Reporting currency`, and (when >1 file exists) file switcher controls in the top header.
 - Mobile (`375x812`): tap `Filters` in the top bar to open the filter drawer.
 - API: pass `?filter=<uuid>`, `?currency=USD`, or target `/api/v1/files/{id}/*`.
 
