@@ -6,7 +6,6 @@ import static dev.folio.core.PpNumberUtil.round2;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
-import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.model.WriteModels.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,7 +21,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckSecurityRelatedValuesAction;
@@ -38,7 +36,6 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
-import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
@@ -46,8 +43,6 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.online.Factory;
-import name.abuchen.portfolio.online.QuoteFeed;
-import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.SecuritySearchProvider;
 import name.abuchen.portfolio.snapshot.AccountSnapshot;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
@@ -470,78 +465,6 @@ public class PortfolioWriteAdapter {
         return new SecuritySearchResponse(trimmed, results);
     }
 
-    public record InstrumentCoreMutation(SecurityInfo security, boolean quotesFetched) {}
-
-    public InstrumentCoreMutation createInstrument(Client client, CreateInstrumentRequest req) {
-        if (req == null || req.name() == null || req.name().isBlank()) {
-            throw new CoreValidationException("Instrument 'name' is required.");
-        }
-        String isin = trimToNull(req.isin());
-        if (isin != null) {
-            for (Security existing : client.getSecurities()) {
-                if (isin.equalsIgnoreCase(existing.getIsin())) {
-                    throw new CoreDuplicateException(
-                        "An instrument with ISIN '" + isin + "' already exists (uuid=" + existing.getUUID() + ").");
-                }
-            }
-        }
-
-        String currency = (req.currency() == null || req.currency().isBlank())
-            ? client.getBaseCurrency()
-            : req.currency().trim().toUpperCase(Locale.ROOT);
-        Security sec = new Security(req.name().trim(), currency);
-        sec.setIsin(isin);
-        sec.setWkn(trimToNull(req.wkn()));
-        sec.setTickerSymbol(trimToNull(req.ticker()));
-        sec.setFeed(req.feed() != null && !req.feed().isBlank() ? req.feed().trim() : QuoteFeed.MANUAL);
-        sec.setFeedURL(trimToNull(req.feedUrl()));
-        sec.setNote(trimToNull(req.note()));
-        client.addSecurity(sec);
-
-        boolean fetched = Boolean.TRUE.equals(req.fetchQuotes()) && fetchQuotesForSingle(sec);
-        return new InstrumentCoreMutation(toSecurityInfo(sec), fetched);
-    }
-
-    public InstrumentCoreMutation patchInstrument(Client client, String uuid, PatchInstrumentRequest req) {
-        if (req == null) {
-            throw new CoreValidationException("Patch payload must not be null.");
-        }
-        Security sec = client.getSecurities().stream()
-            .filter(s -> uuid.equals(s.getUUID()))
-            .findFirst()
-            .orElseThrow(() -> new CoreNotFoundException("No instrument with uuid '" + uuid + "' found."));
-
-        if (req.isin() != null && !req.isin().isBlank()) {
-            String newIsin = req.isin().trim();
-            for (Security other : client.getSecurities()) {
-                if (!other.getUUID().equals(uuid) && newIsin.equalsIgnoreCase(other.getIsin())) {
-                    throw new CoreDuplicateException("Another instrument already uses ISIN '" + newIsin + "'.");
-                }
-            }
-            sec.setIsin(newIsin);
-        }
-        if (req.name() != null && !req.name().isBlank()) sec.setName(req.name().trim());
-        if (req.wkn() != null) sec.setWkn(trimToNull(req.wkn()));
-        if (req.ticker() != null) sec.setTickerSymbol(trimToNull(req.ticker()));
-        if (req.currency() != null && !req.currency().isBlank()) {
-            String newCurrency = req.currency().trim().toUpperCase(Locale.ROOT);
-            // Fix #13: Reject changing currency of a security that already has transactions (preserves PP currency/GROSS_VALUE invariants)
-            if (!newCurrency.equalsIgnoreCase(sec.getCurrencyCode()) && sec.hasTransactions(client)) {
-                throw new CoreValidationException(
-                    "Cannot change currency of instrument '" + sec.getName()
-                        + "' because it already has recorded transactions.");
-            }
-            sec.setCurrencyCode(newCurrency);
-        }
-        if (req.feed() != null && !req.feed().isBlank()) sec.setFeed(req.feed().trim());
-        if (req.feedUrl() != null) sec.setFeedURL(trimToNull(req.feedUrl()));
-        if (req.note() != null) sec.setNote(trimToNull(req.note()));
-        if (req.retired() != null) sec.setRetired(req.retired());
-
-        boolean fetched = Boolean.TRUE.equals(req.fetchQuotes()) && fetchQuotesForSingle(sec);
-        return new InstrumentCoreMutation(toSecurityInfo(sec), fetched);
-    }
-
     /**
      * Validates and optionally applies taxonomy classification assignments for a security.
      * Replaces all existing assignments of {@code security} in each targeted taxonomy.
@@ -641,27 +564,6 @@ public class PortfolioWriteAdapter {
         for (Classification child : node.getChildren()) {
             removeVehicleAssignments(child, sec);
         }
-    }
-
-    private static boolean fetchQuotesForSingle(Security sec) {
-        String feedId = sec.getFeed();
-        if (feedId == null || feedId.isBlank() || QuoteFeed.MANUAL.equals(feedId)) {
-            return false;
-        }
-        QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
-        if (feed == null) return false;
-        try {
-            QuoteFeedData data = feed.getHistoricalQuotes(sec, true);
-            if (!data.getLatestPrices().isEmpty()) {
-                return sec.addAllPrices(
-                    data.getLatestPrices().stream()
-                        .map(p -> new SecurityPrice(p.getDate(), p.getValue()))
-                        .collect(Collectors.toList()));
-            }
-        } catch (Exception e) {
-            log.warn("Quote fetch failed for '{}': {}", sec.getName(), e.getMessage());
-        }
-        return false;
     }
 
     public ReconcileResponse reconcile(String fileId, Client rawClient, ReconcileRequest req) {
@@ -864,23 +766,6 @@ public class PortfolioWriteAdapter {
             }
         }
         return client.getBaseCurrency();
-    }
-
-    private static SecurityInfo toSecurityInfo(Security sec) {
-        SecurityPrice latest = sec.getSecurityPrice(LocalDate.now());
-        return new SecurityInfo(
-            sec.getUUID(),
-            sec.getName(),
-            trimToNull(sec.getIsin()),
-            trimToNull(sec.getWkn()),
-            trimToNull(sec.getTickerSymbol()),
-            sec.getCurrencyCode(),
-            sec.getFeed(),
-            trimToNull(sec.getNote()),
-            sec.isRetired(),
-            latest != null ? PpNumberUtil.quoteValue(latest.getValue()) : null,
-            latest != null ? latest.getDate() : null
-        );
     }
 
     public static Set<String> extractExistingExternalIds(Client client) {

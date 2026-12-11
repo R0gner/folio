@@ -875,6 +875,12 @@ Response (`201 Created`): `{ "fileId", "revision", "backupId", "quotesFetched", 
 Updates non-null metadata fields (`name`, `isin`, `wkn`, `ticker`, `currency`, `feed`, `feedUrl`, `note`, `retired`, optional `fetchQuotes`).
 Response (`200 OK`): `{ "fileId", "revision", "backupId", "quotesFetched", "security": { ...SecurityInfo } }`.
 
+### `POST /api/v1/files/{id}/instruments/test-feed`
+Tries a quote feed configuration without saving anything (MCP: `folio_test_quote_feed`). Body: optional
+`uuid` of an existing security plus overrides `feed`, `feedUrl`, `ticker`, `isin`, `wkn`, `currency`.
+Response: `{ "feed", "priceCount", "firstDate", "lastDate", "lastPrices": [{ "date", "close" }], "errors": [] }`.
+`422` for `MANUAL` or an unknown feed.
+
 ### `PUT /api/v1/files/{id}/instruments/{uuid}/taxonomies`
 Query params: optional `dryRun=true|false` (OR-combined with body `dryRun`).
 
@@ -1132,7 +1138,7 @@ Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/p
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_describe_operations`, `folio_apply_changes`, `folio_refresh_quotes`, `folio_restore_backup`. `tools/list` is authoritative; write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_refresh_quotes`, `folio_restore_backup`. `tools/list` is authoritative; write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
 
@@ -1196,8 +1202,14 @@ Response `200`:
 | `depot.create` | `name` (unique), `referenceAccountUuid`, `note` |
 | `depot.update` | `uuid`, `name`, `referenceAccountUuid`, `note`, `retired` |
 | `depot.delete` | `uuid` (only without transactions) |
-| `instrument.create` | `name`, `isin`, `wkn`, `ticker`, `currency`, `feed`, `feedUrl`, `note`, `fetchQuotes` |
-| `instrument.update` | `uuid` + any field of `instrument.create`, `retired` |
+| `instrument.create` | `name`, `isin`, `wkn`, `ticker`, `currency`, `targetCurrency`, `calendar`, `feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `note`, `fetchQuotes` |
+| `instrument.update` | `uuid` + any field of `instrument.create`, `retired` (empty string clears optional text fields) |
+| `instrument.delete` | `uuid` (only without transactions and savings plans) |
+| `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |
+| `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |
+| `instrument.refreshQuotes` | `uuid` (download historical quotes from the security's feed now) |
+| `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` |
+| `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` |
 | `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |
 | `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
 | `transaction.delete` | `uuid` |

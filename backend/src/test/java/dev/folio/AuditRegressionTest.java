@@ -117,8 +117,9 @@ class AuditRegressionTest {
             new AuditLogService(tempDir), new AccountingRulesService(tempDir));
 
         assertThrows(IOException.class, () -> ws.createInstrument("rollback",
-            new dev.folio.core.model.WriteModels.CreateInstrumentRequest(
-                "Ghost ETF", "IE00GHOST0001", null, "GHST", "EUR", "MANUAL", null, null, false, "test")));
+            new dev.folio.core.ops.InstrumentOps.CreateInput(
+                "Ghost ETF", "IE00GHOST0001", null, "GHST", "EUR", null, null, "MANUAL", null, null, null, null, false),
+            "test"));
 
         // Verify live Client was rolled back from snapshot — zero ghost instrument in memory!
         assertEquals(originalSecCount, registry.require("rollback").client().getSecurities().size(),
@@ -142,8 +143,9 @@ class AuditRegressionTest {
             new AuditLogService(tempDir), new AccountingRulesService(tempDir));
 
         assertThrows(IOException.class, () -> poisoningWs.createInstrument("rollback",
-            new dev.folio.core.model.WriteModels.CreateInstrumentRequest(
-                "Poison ETF", "IE00POIS0001", null, "POIS", "EUR", "MANUAL", null, null, false, "test")));
+            new dev.folio.core.ops.InstrumentOps.CreateInput(
+                "Poison ETF", "IE00POIS0001", null, "POIS", "EUR", null, null, "MANUAL", null, null, null, null, false),
+            "test"));
 
         assertTrue(registry.require("rollback").isPoisoned(), "Unrecoverable rollback failure must poison portfolio");
         assertThrows(ServiceUnavailableException.class, () -> registry.readLocked("rollback", ManagedPortfolio::fileId));

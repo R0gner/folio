@@ -9,6 +9,7 @@ import dev.folio.core.model.ChangeModels.ChangesetRequest;
 import dev.folio.core.model.ChangeModels.OperationInfo;
 import dev.folio.core.model.ChangeModels.OperationsResponse;
 import dev.folio.core.model.WriteModels.*;
+import dev.folio.core.ops.InstrumentOps;
 import dev.folio.core.ops.JsonSchemas;
 import dev.folio.core.ops.Operation;
 import dev.folio.service.AccountingRulesService;
@@ -190,25 +191,10 @@ public class McpRoutes {
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
             case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
                 reqStr(args, "fileId"), reqStr(args, "content"), optStr(args, "scope", "file"), "mcp");
-            case "folio_create_instrument" -> {
-                String fileId = reqStr(args, "fileId");
-                CreateInstrumentRequest req = mapper.treeToValue(args, CreateInstrumentRequest.class);
-                if (req.source() == null || req.source().isBlank()) {
-                    req = new CreateInstrumentRequest(req.name(), req.isin(), req.wkn(), req.ticker(),
-                        req.currency(), req.feed(), req.feedUrl(), req.note(), req.fetchQuotes(), "mcp");
-                }
-                yield writeService.createInstrument(fileId, req);
-            }
-            case "folio_update_instrument" -> {
-                String fileId = reqStr(args, "fileId");
-                String uuid = reqStr(args, "uuid");
-                PatchInstrumentRequest req = mapper.treeToValue(args, PatchInstrumentRequest.class);
-                if (req.source() == null || req.source().isBlank()) {
-                    req = new PatchInstrumentRequest(req.name(), req.isin(), req.wkn(), req.ticker(),
-                        req.currency(), req.feed(), req.feedUrl(), req.note(), req.retired(), req.fetchQuotes(), "mcp");
-                }
-                yield writeService.patchInstrument(fileId, uuid, req);
-            }
+            case "folio_create_instrument" -> writeService.createInstrument(reqStr(args, "fileId"),
+                mapper.treeToValue(args, InstrumentOps.CreateInput.class), optStr(args, "source", "mcp"));
+            case "folio_update_instrument" -> writeService.patchInstrument(reqStr(args, "fileId"),
+                mapper.treeToValue(args, InstrumentOps.UpdateInput.class), optStr(args, "source", "mcp"));
             case "folio_assign_taxonomies" -> {
                 String fileId = reqStr(args, "fileId");
                 String uuid = reqStr(args, "uuid");
@@ -233,6 +219,8 @@ public class McpRoutes {
                 ReconcileRequest req = mapper.treeToValue(args, ReconcileRequest.class);
                 yield writeService.reconcile(fileId, req);
             }
+            case "folio_test_quote_feed" -> writeService.testQuoteFeed(reqStr(args, "fileId"),
+                mapper.treeToValue(args, InstrumentOps.FeedTestInput.class));
             case "folio_describe_operations" -> describeOperations(optStr(args, "op"));
             case "folio_apply_changes" -> {
                 ChangesetRequest req = mapper.treeToValue(args, ChangesetRequest.class);
@@ -423,6 +411,10 @@ public class McpRoutes {
             opToolSchema("transaction.delete", false)));
         tools.add(tool("folio_reconcile_portfolio", "Compare broker-reported holdings and cash balances against Folio.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "portfolioUuid", strProp("Optional depot UUID"), "holdings", Map.of("type", "array"), "cashBalances", Map.of("type", "array")), List.of("fileId"))));
+        tools.add(tool("folio_test_quote_feed", "Try a quote feed configuration (feed, feedUrl, ticker, ...) for a new or "
+                + "existing security without saving anything. Returns how many prices it found, the date range, the last "
+                + "5 prices and errors. Use it before instrument.update / instrument.create changes a feed.",
+            readToolSchema(InstrumentOps.FeedTestInput.class)));
         tools.add(tool("folio_describe_operations",
             "List every write operation folio_apply_changes accepts, with its description and JSON input schema. "
                 + "Pass 'op' to get a single operation.",
@@ -492,6 +484,19 @@ public class McpRoutes {
         @SuppressWarnings("unchecked")
         List<String> opRequired = (List<String>) opSchema.getOrDefault("required", List.of());
         required.addAll(opRequired);
+        return objSchema(props, required);
+    }
+
+    /** Schema of a read tool whose arguments are {@code fileId} plus a record. */
+    private static Map<String, Object> readToolSchema(Class<?> record) {
+        Map<String, Object> schema = JsonSchemas.of(record);
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("fileId", strProp("Portfolio file ID"));
+        props.putAll(castMap(schema.get("properties")));
+        List<String> required = new ArrayList<>(List.of("fileId"));
+        @SuppressWarnings("unchecked")
+        List<String> recRequired = (List<String>) schema.getOrDefault("required", List.of());
+        required.addAll(recRequired);
         return objSchema(props, required);
     }
 
