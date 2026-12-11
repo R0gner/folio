@@ -426,8 +426,8 @@
   "quoteSources": {
     "title": "Kursquellen",
     "importPrefs": "PP-Einstellungen importieren",
-    "imported_one": "{{count}} API-Key übernommen",
-    "imported_other": "{{count}} API-Keys übernommen",
+    "imported_one": "{{count}} API-Key übernommen: {{names}}",
+    "imported_other": "{{count}} API-Keys übernommen: {{names}}",
     "ppAccount": "Portfolio Performance Konto",
     "ppName": "Portfolio Performance",
     "loggedIn": "Angemeldet",
@@ -460,13 +460,15 @@
       "COINGECKO_DEMO_API_KEY": "Demo-API-Key"
     },
     "prefsTitle": "Aus Portfolio Performance übernehmen",
-    "prefsHint": "Deine API-Keys stehen in der Datei name.abuchen.portfolio.ui.prefs der Desktop-App. Lade sie oben hoch:",
-    "prefsMounted": "Datei im Datenordner gefunden ({{path}}), Folio liest sie bei jedem Start.",
-    "prefsMountHint": "Alternativ die Datei nach {{path}} legen, Folio liest sie beim Start.",
-    "prefsImportedAt": "Zuletzt importiert {{date}}.",
+    "prefsHint": "Die Desktop-App speichert deine API-Keys in der Datei name.abuchen.portfolio.ui.prefs:",
+    "prefsMounted": "Im Datenordner liegt die Datei ({{path}}). Folio liest sie beim Start, wenn sie sich geändert hat.",
+    "prefsMountHint": "Alternativ die Datei nach {{path}} legen. Folio liest sie beim Start, wenn sie sich geändert hat.",
+    "prefsImportedAt": "Zuletzt importiert {{date}}",
     "checkOk": "Login funktioniert",
     "checkExpired": "Login abgelaufen",
     "checkUnreachable": "PP-Server nicht erreichbar",
-    "checkedAt": "geprüft {{time}}"
+    "checkedAt": "geprüft {{time}}",
+    "whereIsFile": "Wo finde ich die Datei?",
+    "prefsMerge": "Folio übernimmt nur die API-Keys daraus, nicht die Datei. Ein neuer Import überschreibt die Keys, die in der Datei stehen; alle anderen bleiben."
   }
 }

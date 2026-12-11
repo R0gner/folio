@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { CircleAlert, CircleCheck, ExternalLink, FileUp, LogIn, TriangleAlert } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, ExternalLink, FileUp, LogIn, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { QuoteSource, QuoteSourcesStatus } from '@/api/types';
@@ -16,7 +16,7 @@ import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QuerySt
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useQuoteSourceMutation, useQuoteSourcesQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { formatDate, formatTimestamp } from '@/lib/format';
+import { formatTimestamp } from '@/lib/format';
 
 type SourceState = 'missing' | 'ready' | 'unused';
 
@@ -42,58 +42,17 @@ function StateMark({ state }: { state: SourceState }) {
 export function QuoteSourcesPage() {
   const { t } = useTranslation();
   const query = useQuoteSourcesQuery();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const importMutation = useQuoteSourceMutation((file: File) => api.importPpPrefs(file));
 
   return (
     <Page>
-      <PageHeader
-        title={t('quoteSources.title')}
-        actions={
-          <>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".prefs,text/plain"
-              className="hidden"
-              aria-hidden="true"
-              tabIndex={-1}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) importMutation.mutate(file);
-                e.target.value = '';
-              }}
-            />
-            <Button
-              variant="secondary"
-              className="h-10 md:h-9"
-              busy={importMutation.isPending}
-              onClick={() => fileInput.current?.click()}
-            >
-              <FileUp className="h-4 w-4" aria-hidden="true" />
-              {t('quoteSources.importPrefs')}
-            </Button>
-          </>
-        }
-      />
-
-      {(importMutation.data || importMutation.isError) && (
-        <div className="px-3.5 pt-3 md:p-0">
-          {importMutation.data && (
-            <Notice tone="success" onDismiss={() => importMutation.reset()}>
-              {t('quoteSources.imported', { count: importMutation.data.keys })}
-            </Notice>
-          )}
-          <MutationError mutation={importMutation} />
-        </div>
-      )}
+      <PageHeader title={t('quoteSources.title')} />
 
       <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
         {(data) => (
           <>
             <PpAccountSection data={data} />
+            <PrefsImportSection data={data} />
             <ApiKeysSection data={data} />
-            <PrefsHintSection data={data} />
           </>
         )}
       </QueryState>
@@ -428,30 +387,74 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
 }
 
 /** Where the desktop app keeps the keys; mounting the file next to the portfolio imports it at start. */
-function PrefsHintSection({ data }: { data: QuoteSourcesStatus }) {
+function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const importMutation = useQuoteSourceMutation((file: File) => api.importPpPrefs(file));
+  const names = (ids: string[]) =>
+    ids.map((id) => data.sources.find((s) => s.id === id)?.name ?? id).join(', ');
+
   return (
     <PageSection title={t('quoteSources.prefsTitle')} detached>
-      <div className="px-3.5 pb-4 md:px-5 md:pb-5 space-y-3 text-xs text-fg-muted">
-        <p>{t('quoteSources.prefsHint')}</p>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-          <dt className="font-medium text-fg">Windows</dt>
-          <dd className="font-mono break-all">%LOCALAPPDATA%\PortfolioPerformance\workspace\{PREFS_SUBPATH_WIN}</dd>
-          <dt className="font-medium text-fg">macOS</dt>
-          <dd className="font-mono break-all">
-            ~/Library/Application Support/name.abuchen.portfolio.product/workspace/{PREFS_SUBPATH}
-          </dd>
-          <dt className="font-medium text-fg">Linux</dt>
-          <dd className="font-mono break-all">~/.PortfolioPerformance/workspace/{PREFS_SUBPATH}</dd>
-        </dl>
-        <p>
-          {data.prefsFile.present
-            ? t('quoteSources.prefsMounted', { path: data.prefsFile.path })
-            : t('quoteSources.prefsMountHint', { path: data.prefsFile.path })}
-          {data.prefsFile.importedAt &&
-            ` ${t('quoteSources.prefsImportedAt', { date: formatDate(data.prefsFile.importedAt.slice(0, 10), locale) })}`}
-        </p>
+      <div className="px-3.5 pb-4 md:px-5 md:pb-5 space-y-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".prefs,text/plain"
+            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) importMutation.mutate(file);
+              e.target.value = '';
+            }}
+          />
+          <Button variant="secondary" size="sm" busy={importMutation.isPending} onClick={() => fileInput.current?.click()}>
+            <FileUp className="h-4 w-4" aria-hidden="true" />
+            {t('quoteSources.importPrefs')}
+          </Button>
+          {data.prefsFile.importedAt && (
+            <span className="text-[11px] text-fg-subtle">
+              {t('quoteSources.prefsImportedAt', { date: formatTimestamp(data.prefsFile.importedAt, locale) })}
+            </span>
+          )}
+        </div>
+
+        {importMutation.data && (
+          <Notice tone="success" onDismiss={() => importMutation.reset()}>
+            {t('quoteSources.imported', { count: importMutation.data.keys, names: names(importMutation.data.imported) })}
+          </Notice>
+        )}
+        <MutationError mutation={importMutation} />
+
+        <details className="group text-xs text-fg-muted">
+          <summary className="inline-flex cursor-pointer select-none items-center gap-1 text-accent hover:underline list-none [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
+            {t('quoteSources.whereIsFile')}
+          </summary>
+          <div className="mt-2.5 space-y-2.5">
+            <p>{t('quoteSources.prefsHint')}</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+              <dt className="font-medium text-fg">Windows</dt>
+              <dd className="font-mono break-all">%LOCALAPPDATA%\PortfolioPerformance\workspace\{PREFS_SUBPATH_WIN}</dd>
+              <dt className="font-medium text-fg">macOS</dt>
+              <dd className="font-mono break-all">
+                ~/Library/Application Support/name.abuchen.portfolio.product/workspace/{PREFS_SUBPATH}
+              </dd>
+              <dt className="font-medium text-fg">Linux</dt>
+              <dd className="font-mono break-all">~/.PortfolioPerformance/workspace/{PREFS_SUBPATH}</dd>
+            </dl>
+            <p>{t('quoteSources.prefsMerge')}</p>
+            <p>
+              {data.prefsFile.present
+                ? t('quoteSources.prefsMounted', { path: data.prefsFile.path })
+                : t('quoteSources.prefsMountHint', { path: data.prefsFile.path })}
+            </p>
+          </div>
+        </details>
       </div>
     </PageSection>
   );

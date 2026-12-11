@@ -426,8 +426,8 @@
   "quoteSources": {
     "title": "Quote sources",
     "importPrefs": "Import PP preferences",
-    "imported_one": "{{count}} API key imported",
-    "imported_other": "{{count}} API keys imported",
+    "imported_one": "{{count}} API key imported: {{names}}",
+    "imported_other": "{{count}} API keys imported: {{names}}",
     "ppAccount": "Portfolio Performance account",
     "ppName": "Portfolio Performance",
     "loggedIn": "Signed in",
@@ -460,13 +460,15 @@
       "COINGECKO_DEMO_API_KEY": "Demo API key"
     },
     "prefsTitle": "Take over from Portfolio Performance",
-    "prefsHint": "Your API keys are in the desktop app's file name.abuchen.portfolio.ui.prefs. Upload it above:",
-    "prefsMounted": "File found in the data folder ({{path}}); Folio reads it on every start.",
-    "prefsMountHint": "Or place the file at {{path}}; Folio reads it on start.",
-    "prefsImportedAt": "Last imported {{date}}.",
+    "prefsHint": "The desktop app stores your API keys in the file name.abuchen.portfolio.ui.prefs:",
+    "prefsMounted": "The file is in the data folder ({{path}}). Folio reads it on start when it changed.",
+    "prefsMountHint": "Or place the file at {{path}}. Folio reads it on start when it changed.",
+    "prefsImportedAt": "Last imported {{date}}",
     "checkOk": "Login works",
     "checkExpired": "Login expired",
     "checkUnreachable": "PP server unreachable",
-    "checkedAt": "checked {{time}}"
+    "checkedAt": "checked {{time}}",
+    "whereIsFile": "Where do I find the file?",
+    "prefsMerge": "Folio takes only the API keys from it, not the file. A new import overwrites the keys in the file; all others stay."
   }
 }
