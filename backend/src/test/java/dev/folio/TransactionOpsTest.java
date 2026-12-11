@@ -1,0 +1,121 @@
+package dev.folio;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Package 4: transactions complete (update, depot transfer, FX transfer, full read model). */
+class TransactionOpsTest {
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void updateRebooksBothSidesOfABuyAndKeepsUntouchedFields() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode accounts = app.get("/api/v1/files/sample/accounts");
+            String depot = accounts.get("portfolios").get(0).get("uuid").asText();
+            String cash = accounts.get("portfolios").get(0).get("referenceAccountUuid").asText();
+            String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
+
+            JsonNode created = app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"BUY","date":"2026-04-01","time":"09:31","amount":1002,"shares":4,"fees":2,
+                   "securityUuid":"%s","portfolioUuid":"%s","accountUuid":"%s","externalId":"upd-1","note":"first"}]}}]}"""
+                .formatted(sec, depot, cash), 200);
+            String uuid = created.get("results").get(0).get("uuid").asText();
+
+            JsonNode tx = findTx(app, uuid);
+            assertEquals("upd-1", tx.get("externalId").asText());
+            assertEquals(cash, tx.get("counterpartyUuid").asText());
+            assertNotNull(tx.get("crossTransactionUuid").textValue());
+            assertTrue(tx.get("dateTime").asText().contains("09:31"), tx.toString());
+
+            JsonNode upd = app.changes("""
+                {"changes":[{"op":"transaction.update","input":{"uuid":"%s","amount":1503,"shares":6,"note":"fixed"}}]}"""
+                .formatted(tx.get("crossTransactionUuid").asText()), 200);
+            String newUuid = upd.get("results").get(0).get("uuid").asText();
+            assertEquals(tx.get("crossTransactionUuid").asText(),
+                upd.get("results").get(0).get("result").get("previousUuid").asText(), "cash side is addressable too");
+            assertNull(findTx(app, uuid));
+
+            JsonNode now = findTx(app, newUuid);
+            assertEquals("BUY", now.get("type").asText());
+            assertEquals(1503.0, now.get("amount").asDouble(), 1e-9);
+            assertEquals(6.0, now.get("shares").asDouble(), 1e-9);
+            assertEquals(2.0, now.get("fees").asDouble(), 1e-9, "untouched fields survive");
+            assertEquals("upd-1", now.get("externalId").asText());
+            assertTrue(now.get("note").asText().startsWith("fixed"));
+            assertTrue(now.get("dateTime").asText().contains("09:31"));
+        }
+    }
+
+    @Test
+    void securityTransferBetweenDepotsAndForexCashTransfer() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode holding = app.get("/api/v1/files/sample/holdings").get("holdings").get(0);
+            String sec = holding.get("securityUuid").asText();
+            JsonNode accounts = app.get("/api/v1/files/sample/accounts");
+            String depot = null;
+            for (JsonNode p : accounts.get("portfolios")) {
+                JsonNode ledger = app.get("/api/v1/files/sample/accounts/" + p.get("uuid").asText() + "/ledger");
+                if (ledger.toString().contains(sec)) depot = p.get("uuid").asText();
+            }
+            assertNotNull(depot);
+            String eur = accounts.get("portfolios").get(0).get("referenceAccountUuid").asText();
+
+            JsonNode res = app.changes("""
+                {"changes":[
+                  {"op":"account.create","ref":"$usd","input":{"name":"USD Cash","currency":"USD"}},
+                  {"op":"depot.create","ref":"$new","input":{"name":"New Broker","referenceAccountUuid":"$usd"}},
+                  {"op":"transactions.create","input":{"transactions":[
+                    {"type":"SECURITY_TRANSFER","date":"2026-05-02","shares":1,"amount":100,"securityUuid":"%s",
+                     "portfolioUuid":"%s","toPortfolioUuid":"$new","externalId":"xfer-1"},
+                    {"type":"TRANSFER","date":"2026-05-02","amount":1000,"fromAccountUuid":"%s","toAccountUuid":"$usd",
+                     "fxRate":1.1,"externalId":"fx-1"}]}}
+                ]}""".formatted(sec, depot, eur), 200);
+            String usd = res.get("results").get(0).get("uuid").asText();
+            String newDepot = res.get("results").get(1).get("uuid").asText();
+
+            JsonNode accountsAfter = app.get("/api/v1/files/sample/accounts");
+            for (JsonNode a : accountsAfter.get("accounts")) {
+                if (usd.equals(a.get("uuid").asText())) assertEquals(1100.0, a.get("balance").asDouble(), 1e-9);
+            }
+            JsonNode ledger = app.get("/api/v1/files/sample/accounts/" + newDepot + "/ledger");
+            assertTrue(ledger.toString().contains(sec), "moved shares appear in the target depot");
+
+            // FX transfer is visible with rate and counterparty; updating it re-books both sides
+            JsonNode fx = null;
+            for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {
+                if ("fx-1".equals(t.path("externalId").asText()) && "TRANSFER_OUT".equals(t.get("type").asText())) fx = t;
+            }
+            assertNotNull(fx);
+            assertEquals(usd, fx.get("counterpartyUuid").asText());
+            app.changes("""
+                {"changes":[{"op":"transaction.update","input":{"uuid":"%s","fxRate":1.2}}]}""".formatted(fx.get("uuid").asText()), 200);
+            for (JsonNode a : app.get("/api/v1/files/sample/accounts").get("accounts")) {
+                if (usd.equals(a.get("uuid").asText())) assertEquals(1200.0, a.get("balance").asDouble(), 1e-9);
+            }
+
+            // Validation: FX transfer without rate, same-depot security transfer
+            app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"TRANSFER","date":"2026-05-03","amount":5,"fromAccountUuid":"%s","toAccountUuid":"%s"}]}}]}"""
+                .formatted(eur, usd), 422);
+            app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"SECURITY_TRANSFER","date":"2026-05-03","shares":1,"amount":1,"securityUuid":"%s",
+                   "portfolioUuid":"%s","toPortfolioUuid":"%s"}]}}]}""".formatted(sec, depot, depot), 422);
+        }
+    }
+
+    private static JsonNode findTx(TestApp app, String uuid) throws Exception {
+        for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {
+            if (uuid.equals(t.get("uuid").asText())) return t;
+        }
+        return null;
+    }
+}

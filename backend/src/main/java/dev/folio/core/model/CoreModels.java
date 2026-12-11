@@ -480,7 +480,12 @@ public final class CoreModels {
         String portfolioName,
         String accountUuid,
         String accountName,
-        String note
+        String note,
+        String externalId,
+        Double fxRate,
+        String crossTransactionUuid,
+        String counterpartyUuid,
+        String counterpartyName
     ) {}
 
     public record QuoteRefreshCoreResult(

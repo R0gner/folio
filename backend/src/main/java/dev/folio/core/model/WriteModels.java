@@ -3,6 +3,7 @@ package dev.folio.core.model;
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.ops.Doc;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -21,20 +22,24 @@ public final class WriteModels {
     ) {}
 
     public record CreateTransactionItem(
-        @Doc(value = "Transaction type.", required = true, allowed = {"BUY", "SELL", "DELIVERY_INBOUND",
-            "DELIVERY_OUTBOUND", "DEPOSIT", "REMOVAL", "DIVIDENDS", "INTEREST", "INTEREST_CHARGE", "FEES",
-            "FEE_REFUND", "TAXES", "TAX_REFUND", "TRANSFER"})
+        @Doc(value = "Transaction type. TRANSFER moves cash between accounts (different currencies need fxRate), "
+            + "SECURITY_TRANSFER moves shares between depots.", required = true, allowed = {"BUY", "SELL",
+            "DELIVERY_INBOUND", "DELIVERY_OUTBOUND", "DEPOSIT", "REMOVAL", "DIVIDENDS", "INTEREST", "INTEREST_CHARGE",
+            "FEES", "FEE_REFUND", "TAXES", "TAX_REFUND", "TRANSFER", "SECURITY_TRANSFER"})
         String type,
         @Doc(value = "Booking date (YYYY-MM-DD).", required = true) LocalDate date,
+        @Doc("Booking time (HH:mm or HH:mm:ss). Default 00:00.") LocalTime time,
         @Doc(value = "Total amount in 'currency': for BUY the cash leaving the account incl. fees and taxes, "
             + "for SELL the net proceeds, for DIVIDENDS the net amount credited.", required = true) Double amount,
         @Doc("ISO 4217 currency. Defaults to the booking account's currency.") String currency,
         @Doc("Number of shares (BUY, SELL, deliveries; optional on DIVIDENDS).") Double shares,
         @Doc("Fees in 'currency' (security transactions, DIVIDENDS, INTEREST).") Double fees,
         @Doc("Taxes in 'currency' (security transactions, DIVIDENDS, INTEREST).") Double taxes,
-        @Doc("Exchange rate 'currency' per security currency, when they differ.") Double fxRate,
+        @Doc("Exchange rate. Security transactions: 'currency' per security currency, when they differ. "
+            + "TRANSFER: target account currency per source currency (target amount = amount * fxRate).") Double fxRate,
         @Doc("Security UUID (BUY, SELL, deliveries, DIVIDENDS).") String securityUuid,
-        @Doc("Depot UUID (BUY, SELL, deliveries).") String portfolioUuid,
+        @Doc("Depot UUID (BUY, SELL, deliveries; source depot of SECURITY_TRANSFER).") String portfolioUuid,
+        @Doc("Target depot UUID (SECURITY_TRANSFER).") String toPortfolioUuid,
         @Doc("Cash account UUID. BUY/SELL default to the depot's reference account.") String accountUuid,
         @Doc("Source cash account UUID (TRANSFER).") String fromAccountUuid,
         @Doc("Target cash account UUID (TRANSFER).") String toAccountUuid,

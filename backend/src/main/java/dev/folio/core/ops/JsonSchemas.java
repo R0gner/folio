@@ -66,6 +66,7 @@ public final class JsonSchemas {
         if (c == Double.class || c == double.class) return Map.of("type", "number");
         if (c == LocalDate.class) return Map.of("type", "string", "format", "date");
         if (c == LocalDateTime.class) return Map.of("type", "string", "format", "date-time");
+        if (c == java.time.LocalTime.class) return Map.of("type", "string", "format", "time");
         if (c == byte[].class) return Map.of("type", "string", "contentEncoding", "base64");
         if (c.isEnum()) {
             return Map.of("type", "string", "enum", Arrays.stream(c.getEnumConstants()).map(Object::toString).toList());
