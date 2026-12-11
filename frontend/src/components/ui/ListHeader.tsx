@@ -1,0 +1,230 @@
+import { useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Check, Search, SlidersHorizontal, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { BottomSheet } from '@/components/ui/Dialog';
+import { Input } from '@/components/ui/Input';
+import type { SortState } from '@/hooks/useSort';
+import { cn } from '@/lib/cn';
+
+export interface SortOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+export interface ListHeaderProps<F extends string> {
+  /** Left side: the row count ("12 Positionen", "3 von 12"), optionally with a key figure. */
+  summary: ReactNode;
+  /** Search icon → field that replaces the header while searching. */
+  search?: { value: string; onChange: (value: string) => void; placeholder: string };
+  /** Phones: current sort as text ("Marktwert ↓") → sheet; desktop sorts via the column heads. */
+  sort?: { state: SortState<F>; options: readonly SortOption<F>[] };
+  /** Filter icon (dot when active) → sheet with `FilterGroup`s, "Zurücksetzen" and "Fertig". */
+  filter?: { activeCount: number; onReset: () => void; children: ReactNode };
+  className?: string;
+}
+
+const ICON_BUTTON =
+  'relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent';
+
+/**
+ * The one header above a list (AGENTS.md "List header"): count on the left, then small actions —
+ * search, sort, filter — each optional. On phones sort and filter open bottom sheets instead of
+ * dropdowns; search takes over the whole row while it is open.
+ */
+export function ListHeader<F extends string>({ summary, search, sort, filter, className }: ListHeaderProps<F>) {
+  const { t } = useTranslation();
+  const [searching, setSearching] = useState(Boolean(search?.value));
+  const [sortOpen, setSortOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const activeSort = sort?.options.find((o) => o.value === sort.state.sortBy);
+
+  const closeSearch = () => {
+    search?.onChange('');
+    setSearching(false);
+  };
+
+  return (
+    <div
+      className={cn('flex items-center gap-1 min-h-[52px] px-3.5 md:px-4 border-b border-border bg-surface', className)}
+    >
+      {search && searching ? (
+        <>
+          <div className="relative flex-1 min-w-0">
+            <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              type="search"
+              autoFocus
+              value={search.value}
+              onChange={(e) => search.onChange(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
+              placeholder={search.placeholder}
+              aria-label={search.placeholder}
+              className="pl-9 h-10 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden"
+            />
+          </div>
+          <span className="px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap">{summary}</span>
+          <button type="button" className={ICON_BUTTON} aria-label={t('list.closeSearch')} onClick={closeSearch}>
+            <X className="h-5 w-5" />
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex-1 min-w-0 text-sm text-fg-muted tabular-nums truncate">{summary}</div>
+          {sort && activeSort && (
+            <button
+              type="button"
+              onClick={() => setSortOpen(true)}
+              aria-label={`${t('list.sort')}: ${activeSort.label}`}
+              className="md:hidden inline-flex items-center gap-1 h-10 px-2 rounded-lg text-sm font-medium text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            >
+              <span className="truncate max-w-[140px]">{activeSort.label}</span>
+              {sort.state.sortDir === 'desc' ? (
+                <ArrowDown className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
+              ) : (
+                <ArrowUp className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          {search && (
+            <button
+              type="button"
+              className={ICON_BUTTON}
+              aria-label={t('list.search')}
+              title={t('list.search')}
+              onClick={() => setSearching(true)}
+            >
+              <Search className="h-5 w-5" />
+            </button>
+          )}
+          {filter && (
+            <button
+              type="button"
+              className={cn(ICON_BUTTON, filter.activeCount > 0 && 'text-accent')}
+              aria-label={
+                filter.activeCount > 0 ? t('list.filterActive', { count: filter.activeCount }) : t('list.filterList')
+              }
+              title={t('list.filterList')}
+              onClick={() => setFilterOpen(true)}
+            >
+              <SlidersHorizontal className="h-5 w-5" />
+              {filter.activeCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </>
+      )}
+
+      {sort && (
+        <BottomSheet open={sortOpen} onOpenChange={setSortOpen} title={t('list.sort')}>
+          <ul className="-mx-5" role="listbox" aria-label={t('list.sort')}>
+            {sort.options.map((opt) => {
+              const active = opt.value === sort.state.sortBy;
+              return (
+                <li key={opt.value}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => {
+                      // Tapping the active field flips the direction; another field starts in its default.
+                      if (active) sort.state.toggleDir();
+                      else {
+                        sort.state.setSortField(opt.value);
+                        setSortOpen(false);
+                      }
+                    }}
+                    className={cn(
+                      'w-full flex items-center justify-between min-h-[52px] px-5 text-left text-base cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
+                      active ? 'bg-accent/10 font-semibold text-fg' : 'text-fg hover:bg-surface-hover',
+                    )}
+                  >
+                    {opt.label}
+                    {active &&
+                      (sort.state.sortDir === 'desc' ? (
+                        <ArrowDown className="h-5 w-5 text-accent" aria-label={t('list.descending')} />
+                      ) : (
+                        <ArrowUp className="h-5 w-5 text-accent" aria-label={t('list.ascending')} />
+                      ))}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </BottomSheet>
+      )}
+
+      {filter && (
+        <BottomSheet
+          open={filterOpen}
+          onOpenChange={setFilterOpen}
+          title={t('list.filter')}
+          panel
+          footer={
+            <>
+              <Button variant="ghost" onClick={filter.onReset}>
+                {t('list.reset')}
+              </Button>
+              <Button onClick={() => setFilterOpen(false)}>
+                {t('list.done')}
+              </Button>
+            </>
+          }
+        >
+          <div className="divide-y divide-border">{filter.children}</div>
+        </BottomSheet>
+      )}
+    </div>
+  );
+}
+
+export interface FilterChip<T extends string> {
+  value: T;
+  label: string;
+  count?: number;
+}
+
+/** One group in the filter sheet: a label and chips. `multiple` toggles chips, otherwise one is active. */
+export function FilterGroup<T extends string>({
+  label,
+  chips,
+  value,
+  onChange,
+}: {
+  label: string;
+  chips: readonly FilterChip<T>[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset className="py-4 first:pt-1">
+      <legend className="mb-3 text-sm font-medium text-fg-muted">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {chips.map((chip) => {
+          const active = chip.value === value;
+          return (
+            <button
+              key={chip.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(chip.value)}
+              className={cn(
+                'inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg border text-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                active
+                  ? 'border-accent bg-accent/15 text-accent font-medium'
+                  : 'border-border text-fg hover:bg-surface-hover',
+              )}
+            >
+              {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+              {chip.label}
+              {chip.count !== undefined && (
+                <span className={cn('tabular-nums', active ? 'text-accent/80' : 'text-fg-subtle')}>{chip.count}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}

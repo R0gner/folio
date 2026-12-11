@@ -8,7 +8,6 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { PagedList } from '@/components/ui/PagedList';
-import { SortSelect } from '@/components/ui/SortSelect';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import type { SortState } from '@/hooks/useSort';
@@ -216,21 +215,7 @@ export function TradesTable({
         emptyTitle={emptyTitle}
         compact
         borderedTop={borderedTop}
-        mobileToolbar={
-          <SortSelect
-            sort={sort}
-            options={[
-              { value: 'entryDate', label: t('trades.start') },
-              { value: 'exitDate', label: t('trades.end') },
-              { value: 'profitLoss', label: t('trades.pnl') },
-              { value: 'returnPct', label: t('trades.returnPct') },
-              { value: 'irr', label: t('trades.irr') },
-              { value: 'holdingPeriodDays', label: t('trades.duration') },
-              ...(showSecurity ? [{ value: 'security' as const, label: t('trades.security') }] : []),
-            ]}
-          />
-        }
-      />
+        />
       <RowSheet sheet={sheet}>
         {(trade, open, close) => (
           <TradeSheet trade={trade} open={open} currency={currency} showSecurity={showSecurity} onClose={close} />

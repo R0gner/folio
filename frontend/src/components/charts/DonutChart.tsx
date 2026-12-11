@@ -21,6 +21,8 @@ interface DonutChartProps {
   radius?: [string, string];
   centerValue?: string;
   centerLabel?: string;
+  /** Small line under the center value, e.g. the number of positions on this level. */
+  centerNote?: string;
   onSelectSlice?: (slice: DonutSliceInput) => void;
 }
 
@@ -32,6 +34,7 @@ export function DonutChart({
   radius = ['58%', '86%'],
   centerValue,
   centerLabel,
+  centerNote,
   onSelectSlice,
 }: DonutChartProps) {
   const { theme, locale } = usePortfolio();
@@ -122,6 +125,9 @@ export function DonutChart({
           <span className="mt-0.5 text-sm sm:text-base font-bold tracking-tight tabular-nums text-fg leading-tight">
             {centerValue}
           </span>
+          {centerNote && (
+            <span className="mt-0.5 text-[11px] text-fg-muted tabular-nums leading-tight">{centerNote}</span>
+          )}
         </div>
       )}
     </div>

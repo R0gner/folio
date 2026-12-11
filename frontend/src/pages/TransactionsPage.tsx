@@ -9,9 +9,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
-import { SearchInput } from '@/components/ui/SearchInput';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
-import { SortSelect } from '@/components/ui/SortSelect';
+import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePagedRows } from '@/hooks/usePagedRows';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
@@ -154,51 +152,44 @@ export function TransactionsPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={t('transactions.title')}
-        subtitle={firstPage && t('transactions.count', { count: firstPage.totalCount })}
-        actions={
-          <div className="flex flex-col gap-2 md:flex-row md:items-center">
-            <div className="flex flex-row items-center gap-2">
-              <SearchInput
-                value={search}
-                onValueChange={setSearch}
-                label={t('transactions.searchPlaceholder')}
-                className="flex-1 sm:w-64"
-              />
-              <Select value={selectedType} onValueChange={setSelectedType}>
-                <SelectTrigger aria-label={t('transactions.type')} className="w-32 sm:w-44 h-10 md:h-9 shrink-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TRANSACTION_TYPE_FILTERS.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {type === 'ALL'
-                        ? t('transactions.allTypes')
-                        : t(`transactions.types.${type}`, { defaultValue: type })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <SortSelect
-              sort={sort}
-              options={[
-                { value: 'date', label: t('transactions.date') },
-                { value: 'amount', label: t('transactions.amount') },
-                { value: 'security', label: t('transactions.security') },
-                { value: 'type', label: t('transactions.type') },
-                { value: 'account', label: t('transactions.account') },
-                { value: 'shares', label: t('transactions.shares') },
-              ]}
-            />
-          </div>
-        }
-      />
+      <PageHeader title={t('transactions.title')} />
 
-      <QueryState query={txQuery} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
-        {() => (
-          <PageSection>
+      <PageSection>
+        <ListHeader
+          summary={firstPage && t('transactions.count', { count: firstPage.totalCount })}
+          search={{ value: search, onChange: setSearch, placeholder: t('transactions.searchPlaceholder') }}
+          sort={{
+            state: sort,
+            options: [
+              { value: 'date', label: t('transactions.date') },
+              { value: 'amount', label: t('transactions.amount') },
+              { value: 'security', label: t('transactions.security') },
+              { value: 'type', label: t('transactions.type') },
+              { value: 'account', label: t('transactions.account') },
+              { value: 'shares', label: t('transactions.shares') },
+            ],
+          }}
+          filter={{
+            activeCount: selectedType === 'ALL' ? 0 : 1,
+            onReset: () => setSelectedType('ALL'),
+            children: (
+              <FilterGroup
+                label={t('transactions.type')}
+                value={selectedType}
+                onChange={setSelectedType}
+                chips={TRANSACTION_TYPE_FILTERS.map((type) => ({
+                  value: type,
+                  label:
+                    type === 'ALL'
+                      ? t('transactions.allTypes')
+                      : t(`transactions.types.${type}`, { defaultValue: type }),
+                }))}
+              />
+            ),
+          }}
+        />
+        <QueryState query={txQuery} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
+          {() => (
             <PagedList
               rows={rows}
               columns={columns}
@@ -213,9 +204,9 @@ export function TransactionsPage() {
               pagination={pagination}
               emptyTitle={t('transactions.empty')}
             />
-          </PageSection>
-        )}
-      </QueryState>
+          )}
+        </QueryState>
+      </PageSection>
       <RowSheet sheet={sheet}>
         {(booking, open, close) => <BookingSheet booking={booking} open={open} onClose={close} />}
       </RowSheet>

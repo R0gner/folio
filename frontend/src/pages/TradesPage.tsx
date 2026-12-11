@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { TRADE_SORT_FIELDS, type TradeSortField, type TradeStatusFilter } from '@/api/types';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TradesTable } from '@/components/domain/TradesTable';
+import { tradeSortOptions, tradeStatusChips } from '@/components/domain/tradeSort';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
-import { SearchInput } from '@/components/ui/SearchInput';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTradesQuery } from '@/hooks/useQueries';
@@ -57,31 +57,7 @@ export function TradesPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={t('trades.title')}
-        subtitle={data && t('trades.count', { count: filteredTrades.length })}
-        actions={
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <SegmentedControl
-              value={status}
-              onValueChange={setStatus}
-              ariaLabel={t('trades.status')}
-              className="self-start sm:self-auto"
-              options={[
-                { value: 'all', label: t('trades.statusAll') },
-                { value: 'open', label: t('trades.statusOpen') },
-                { value: 'closed', label: t('trades.statusClosed') },
-              ]}
-            />
-            <SearchInput
-              value={search}
-              onValueChange={setSearch}
-              label={t('trades.searchPlaceholder')}
-              className="flex-1 sm:w-64"
-            />
-          </div>
-        }
-      />
+      <PageHeader title={t('trades.title')} />
 
       <section
         aria-label={t('trades.title')}
@@ -112,7 +88,13 @@ export function TradesPage() {
           subValue={
             summary ? t('trades.winLoss', { wins: summary.winningTrades, losses: summary.losingTrades }) : undefined
           }
-          trend={summary?.winRate === null || summary?.winRate === undefined ? 'neutral' : summary.winRate >= 0.5 ? 'positive' : 'negative'}
+          trend={
+            summary?.winRate === null || summary?.winRate === undefined
+              ? 'neutral'
+              : summary.winRate >= 0.5
+                ? 'positive'
+                : 'negative'
+          }
           icon={<Target className="h-4 w-4" />}
           loading={isInitialLoading}
         />
@@ -124,9 +106,26 @@ export function TradesPage() {
         />
       </section>
 
-      <QueryState query={tradesQuery} loading={<ListSkeleton className="p-3.5 md:p-0" />}>
-        {() => (
-          <PageSection>
+      <PageSection>
+        <ListHeader
+          summary={
+            data &&
+            (filteredTrades.length === data.trades.length
+              ? t('trades.count', { count: data.trades.length })
+              : t('list.ofTotal', { shown: filteredTrades.length, total: data.trades.length }))
+          }
+          search={{ value: search, onChange: setSearch, placeholder: t('trades.searchPlaceholder') }}
+          sort={{ state: sort, options: tradeSortOptions(t) }}
+          filter={{
+            activeCount: status === 'all' ? 0 : 1,
+            onReset: () => setStatus('all'),
+            children: (
+              <FilterGroup label={t('trades.status')} value={status} onChange={setStatus} chips={tradeStatusChips(t)} />
+            ),
+          }}
+        />
+        <QueryState query={tradesQuery} loading={<ListSkeleton className="p-3.5 md:p-0" />}>
+          {() => (
             <TradesTable
               trades={filteredTrades}
               currency={activeCurrency}
@@ -134,9 +133,9 @@ export function TradesPage() {
               borderedTop={false}
               emptyTitle={t('trades.empty')}
             />
-          </PageSection>
-        )}
-      </QueryState>
+          )}
+        </QueryState>
+      </PageSection>
     </Page>
   );
 }

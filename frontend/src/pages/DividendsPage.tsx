@@ -9,6 +9,7 @@ import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { ListHeader } from '@/components/ui/ListHeader';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -210,7 +211,24 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
   });
 
   return (
-    <PageSection title={t('dividends.breakdownTitle')}>
+    <PageSection>
+      <ListHeader
+        summary={
+          <>
+            <span className="font-medium text-fg">{t('dividends.breakdownTitle')}</span>
+            {data && ` · ${data.bySecurity.length}`}
+          </>
+        }
+        sort={{
+          state: sort,
+          options: [
+            { value: 'totalAmount', label: t('dividends.grossAmount') },
+            { value: 'paymentsCount', label: t('dividends.payments') },
+            { value: 'lastPaymentDate', label: t('dividends.lastPayment') },
+            { value: 'name', label: t('dividends.security') },
+          ],
+        }}
+      />
       {data ? (
         <PagedList
           rows={rows}
@@ -223,7 +241,6 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
           getRowAriaLabel={(sec) => sec.name}
           emptyTitle={t('dividends.empty')}
           compact
-          borderedTop
         />
       ) : (
         <ListSkeleton className="px-3.5 pb-3.5 md:px-5 md:pb-5" />

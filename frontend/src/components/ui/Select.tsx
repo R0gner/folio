@@ -1,6 +1,7 @@
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { suppressNextClick } from '@/lib/suppressClick';
 
 export const Select = SelectPrimitive.Root;
 export const SelectGroup = SelectPrimitive.Group;
@@ -31,6 +32,7 @@ export function SelectContent({
   className,
   children,
   position = 'popper',
+  onPointerDownOutside,
   ...props
 }: SelectPrimitive.SelectContentProps) {
   return (
@@ -42,6 +44,10 @@ export function SelectContent({
           'z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-xl border border-border-strong bg-surface p-1 text-fg shadow-lg',
           className,
         )}
+        onPointerDownOutside={(e) => {
+          suppressNextClick(e.detail.originalEvent.pointerType);
+          onPointerDownOutside?.(e);
+        }}
         {...props}
       >
         <SelectPrimitive.Viewport className="p-0.5">{children}</SelectPrimitive.Viewport>

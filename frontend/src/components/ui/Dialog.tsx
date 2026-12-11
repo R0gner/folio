@@ -100,7 +100,7 @@ export function SheetShell({
             {children}
           </div>
           {footer && (
-            <div className="flex flex-col gap-2 border-t border-border px-5 pt-3 pb-8 md:pb-5 md:flex-row md:justify-end">
+            <div className="flex gap-2 border-t border-border px-5 pt-3 pb-8 md:pb-5 md:justify-end [&>*]:flex-1 md:[&>*]:flex-none">
               {footer}
             </div>
           )}
@@ -111,7 +111,7 @@ export function SheetShell({
 }
 
 /** Mobile bottom sheet (filters, settings, pickers, and on phones the home of v0.3's edit forms). */
-export function BottomSheet(props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall'>) {
+export function BottomSheet(props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall' | 'footer' | 'panel'>) {
   return <SheetShell {...props} />;
 }
 

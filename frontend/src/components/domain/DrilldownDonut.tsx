@@ -188,6 +188,14 @@ export function DrilldownDonut({
   const ariaTitle = activeCategory ? `${taxonomy.name} / ${activeCategory.name}` : taxonomy.name;
   const currentTotal = activeCategory ? activeCategory.actualValue : taxonomy.totalValue;
   const currentLabel = activeCategory ? activeCategory.name : t('common.total');
+  const categoryCount = entries.filter((e) => e.entryKind === 'category').length;
+  const positionCount = entries.length - categoryCount;
+  const entryCountLabel = [
+    categoryCount > 0 ? t('donut.categories', { count: categoryCount }) : null,
+    positionCount > 0 ? t('donut.positions', { count: positionCount }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <>
@@ -241,6 +249,7 @@ export function DrilldownDonut({
           className={chartClassName}
           centerValue={formatCurrency(currentTotal, currency, locale)}
           centerLabel={currentLabel}
+          centerNote={entryCountLabel}
           onSelectSlice={handleSelectSlice}
         />
 

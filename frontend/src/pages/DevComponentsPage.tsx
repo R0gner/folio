@@ -24,7 +24,7 @@ import { QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Snackbar } from '@/components/ui/Snackbar';
-import { SortSelect } from '@/components/ui/SortSelect';
+import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -50,10 +50,38 @@ const SAMPLE_TX_TYPES = [
 
 const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
   { date: '2026-01-01', totalValue: 10000, investedCapital: 10000, accumulatedReturn: 0, delta: 0, netTransfer: 0 },
-  { date: '2026-03-01', totalValue: 10850, investedCapital: 10200, accumulatedReturn: 0.064, delta: 650, netTransfer: 200 },
-  { date: '2026-06-01', totalValue: 11400, investedCapital: 10400, accumulatedReturn: 0.098, delta: 1000, netTransfer: 200 },
-  { date: '2026-09-01', totalValue: 12150, investedCapital: 10600, accumulatedReturn: 0.148, delta: 1550, netTransfer: 200 },
-  { date: '2026-12-01', totalValue: 12900, investedCapital: 10800, accumulatedReturn: 0.194, delta: 2100, netTransfer: 200 },
+  {
+    date: '2026-03-01',
+    totalValue: 10850,
+    investedCapital: 10200,
+    accumulatedReturn: 0.064,
+    delta: 650,
+    netTransfer: 200,
+  },
+  {
+    date: '2026-06-01',
+    totalValue: 11400,
+    investedCapital: 10400,
+    accumulatedReturn: 0.098,
+    delta: 1000,
+    netTransfer: 200,
+  },
+  {
+    date: '2026-09-01',
+    totalValue: 12150,
+    investedCapital: 10600,
+    accumulatedReturn: 0.148,
+    delta: 1550,
+    netTransfer: 200,
+  },
+  {
+    date: '2026-12-01',
+    totalValue: 12900,
+    investedCapital: 10800,
+    accumulatedReturn: 0.194,
+    delta: 2100,
+    netTransfer: 200,
+  },
 ];
 
 interface SampleRow {
@@ -63,14 +91,25 @@ interface SampleRow {
   returnPct: number;
 }
 
-const SAMPLE_NAMES = ['MSCI World UCITS ETF', 'Euro Stoxx 600 ETF', 'Global Aggregate Bond', 'Emerging Markets IMI', 'S&P 500 Equal Weight'];
+const SAMPLE_NAMES = [
+  'MSCI World UCITS ETF',
+  'Euro Stoxx 600 ETF',
+  'Global Aggregate Bond',
+  'Emerging Markets IMI',
+  'S&P 500 Equal Weight',
+];
 const PAGE_SIZE = 5;
 const MAX_PAGES = 4;
 /** Fake server pages, so the gallery shows `PagedList` auto-loading like a real `useInfiniteQuery`. */
 function samplePage(page: number): SampleRow[] {
   return SAMPLE_NAMES.map((name, i) => {
     const n = page * PAGE_SIZE + i;
-    return { id: String(n), name: page === 0 ? name : `${name} #${page + 1}`, value: 15000 - n * 640.5, returnPct: 24.8 - n * 2.3 };
+    return {
+      id: String(n),
+      name: page === 0 ? name : `${name} #${page + 1}`,
+      value: 15000 - n * 640.5,
+      returnPct: 24.8 - n * 2.3,
+    };
   });
 }
 
@@ -112,11 +151,17 @@ export function DevComponentsPage() {
   const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
   const [rowType, setRowType] = useState<RowType>('event');
   const [removed, setRemoved] = useState<SampleRow | null>(null);
+  const [filterKind, setFilterKind] = useState<'all' | 'etf' | 'bond'>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
 
   const columns: DataTableColumn<SampleRow>[] = [
-    { id: 'name', header: 'Security', sortKey: 'name', cell: (r) => <span className="font-medium text-fg">{r.name}</span> },
+    {
+      id: 'name',
+      header: 'Security',
+      sortKey: 'name',
+      cell: (r) => <span className="font-medium text-fg">{r.name}</span>,
+    },
     {
       id: 'value',
       header: 'Value',
@@ -144,17 +189,11 @@ export function DevComponentsPage() {
       <header className="sticky top-0 z-30 h-14 border-b border-border bg-surface/95 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <FolioLogo className="h-7 w-7" />
-          <h1 className="text-sm sm:text-base font-semibold tracking-tight text-fg truncate">
-            Component Gallery
-          </h1>
+          <h1 className="text-sm sm:text-base font-semibold tracking-tight text-fg truncate">Component Gallery</h1>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div
-            role="group"
-            aria-label="Language"
-            className="inline-flex rounded-lg border border-border bg-bg p-0.5"
-          >
+          <div role="group" aria-label="Language" className="inline-flex rounded-lg border border-border bg-bg p-0.5">
             <button
               type="button"
               onClick={() => setLocale('en')}
@@ -197,359 +236,381 @@ export function DevComponentsPage() {
 
       <main className="max-w-5xl mx-auto px-4 py-6 lg:px-6 space-y-5">
         <p className="text-xs text-fg-muted">
-          Canonical Folio building blocks. Pages are assembled from these (AGENTS.md, Page Standard): Page,
-          PageHeader, PageSection, QueryState, PagedList (+ useSortState, SortSelect, SearchInput), Notice,
-          ModalDialog, BottomSheet, FormField, plus the primitives below.
+          Canonical Folio building blocks. Pages are assembled from these (AGENTS.md, Page Standard): Page, PageHeader,
+          PageSection, QueryState, PagedList (+ ListHeader: count, search, sort and filter sheets; useSortState),
+          Notice, ModalDialog, BottomSheet, FormField, plus the primitives below.
         </p>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Page + PageHeader (section) + PageSection</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-lg border border-dashed border-border md:p-4">
-            <Page>
-              <PageHeader
-                title="Holdings"
-                subtitle="12 positions · €24,550.50"
-                tabs={
-                  <PageTabs
-                    value={segMode}
-                    onValueChange={setSegMode}
-                    ariaLabel="Sample view"
-                    swipe={false}
-                    tabs={[
-                      { value: 'value', label: 'List', icon: List, count: 12 },
-                      { value: 'percent', label: 'Donut', icon: PieChart },
-                    ]}
+        <Card>
+          <CardHeader>
+            <CardTitle>Page + PageHeader (section) + PageSection</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-lg border border-dashed border-border md:p-4">
+              <Page>
+                <PageHeader
+                  title="Holdings"
+                  subtitle="12 positions · €24,550.50"
+                  tabs={
+                    <PageTabs
+                      value={segMode}
+                      onValueChange={setSegMode}
+                      ariaLabel="Sample view"
+                      swipe={false}
+                      tabs={[
+                        { value: 'value', label: 'List', icon: List, count: 12 },
+                        { value: 'percent', label: 'Donut', icon: PieChart },
+                      ]}
+                    />
+                  }
+                >
+                  <SearchInput
+                    value={search}
+                    onValueChange={setSearch}
+                    label="Search securities…"
+                    className="sm:max-w-xs"
                   />
-                }
-              >
-                <SearchInput value={search} onValueChange={setSearch} label="Search securities…" className="sm:max-w-xs" />
-              </PageHeader>
-              <PageSection title="Section title" aside="3 items">
-                <CardContent className="text-xs text-fg-muted">
-                  Full-bleed on phones, rounded card on desktop. Overview pages: section header, title in the mobile
-                  top bar only.
-                </CardContent>
-              </PageSection>
-            </Page>
-          </div>
-        </CardContent>
-      </Card>
+                </PageHeader>
+                <PageSection title="Section title" aside="3 items">
+                  <CardContent className="text-xs text-fg-muted">
+                    Full-bleed on phones, rounded card on desktop. Overview pages: section header, title in the mobile
+                    top bar only.
+                  </CardContent>
+                </PageSection>
+              </Page>
+            </div>
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>PageHeader (detail / pane: large title that fades into the top bar)</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <PageHeader
-            variant="pane"
-            title="MSCI World UCITS ETF"
-            adornment={<Badge className="shrink-0">Inactive</Badge>}
-            actions={<div className="text-xl font-bold tabular-nums text-fg">€98.42</div>}
-            subtitle={
-              <div className="flex items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
-                <Badge>EUNL.DE</Badge>
-                <span>IE00B4L5Y983</span>
-              </div>
-            }
-          />
-          <p className="text-xs text-fg-muted">
-            <code>variant="detail"</code> on detail pages (h1, desktop back button, mobile bar frame);{' '}
-            <code>variant="pane"</code> inside a master/detail pane (h2). The app top bar shows the title compactly
-            only after it has scrolled out of view.
-          </p>
-        </CardContent>
-      </Card>
-
-      <PageSection
-        title="PagedList (desktop table + mobile cards, sortable, auto-loading pages)"
-        aside={
-          <SegmentedControl
-            value={rowType}
-            onValueChange={setRowType}
-            ariaLabel="Row type"
-            size="sm"
-            options={[
-              { value: 'object', label: 'object' },
-              { value: 'aggregate', label: 'aggregate' },
-              { value: 'event', label: 'event' },
-              { value: 'display', label: 'display' },
-            ]}
-          />
-        }
-      >
-        <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
-          One row = one action (AGENTS.md "List rows"): <code>object</code> opens a detail page, <code>aggregate</code>{' '}
-          drills into its items, <code>event</code> opens a <code>DetailSheet</code>, <code>display</code> is read-only.
-          <code>object</code> here also shows <code>removable</code>: swipe a card left (phone) or the bin on hover
-          (desktop), then <code>Snackbar</code> with undo.
-          Cells never hold links or buttons.
-        </p>
-        <div className="px-3.5 pb-2 md:hidden">
-          <SortSelect
-            sort={sort}
-            options={[
-              { value: 'value', label: 'Value' },
-              { value: 'returnPct', label: 'Return %' },
-              { value: 'name', label: 'Security' },
-            ]}
-          />
-        </div>
-        <Snackbar
-          message={removed && `${removed.name} removed`}
-          actionLabel="Undo"
-          onAction={() => setRemoved(null)}
-          onTimeout={() => setRemoved(null)}
-        />
-        <PagedList
-          rows={removed ? sortedRows.filter((r) => r.id !== removed.id) : sortedRows}
-          columns={columns}
-          getRowKey={(r) => r.id}
-          sort={sort}
-          removable={rowType === 'object' ? { onRemove: setRemoved, label: (r) => `Remove ${r.name}` } : undefined}
-          {...(rowType === 'display'
-            ? { rowType }
-            : {
-                rowType,
-                onRowClick: (r: SampleRow) => (rowType === 'event' ? setSheetRow(r) : undefined),
-                getRowAriaLabel: (r: SampleRow) => r.name,
-              })}
-          compact
-          borderedTop
-          pagination={{ hasNextPage: pages < MAX_PAGES, isFetchingNextPage: loadingMore, fetchNextPage }}
-          renderMobileRow={(r) => ({
-            main: <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
-            aside: (
-              <>
-                <div className="text-sm font-semibold tabular-nums text-fg">€{r.value.toFixed(2)}</div>
-                <div className={`text-[11px] tabular-nums ${r.returnPct >= 0 ? 'text-positive' : 'text-negative'}`}>
-                  {r.returnPct.toFixed(1)}%
+        <Card>
+          <CardHeader>
+            <CardTitle>PageHeader (detail / pane: large title that fades into the top bar)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <PageHeader
+              variant="pane"
+              title="MSCI World UCITS ETF"
+              adornment={<Badge className="shrink-0">Inactive</Badge>}
+              actions={<div className="text-xl font-bold tabular-nums text-fg">€98.42</div>}
+              subtitle={
+                <div className="flex items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
+                  <Badge>EUNL.DE</Badge>
+                  <span>IE00B4L5Y983</span>
                 </div>
-              </>
-            ),
-          })}
-        />
-      </PageSection>
-
-      <PageSection
-        title="QueryState (loading / error / empty / data)"
-        aside={
-          <SegmentedControl
-            value={queryDemo}
-            onValueChange={setQueryDemo}
-            ariaLabel="Query state"
-            size="sm"
-            options={[
-              { value: 'data', label: 'Data' },
-              { value: 'loading', label: 'Loading' },
-              { value: 'error', label: 'Error' },
-              { value: 'empty', label: 'Empty' },
-            ]}
-          />
-        }
-      >
-        <CardContent>
-          <QueryState
-            query={{ ...QUERY_DEMOS[queryDemo], refetch: () => setQueryDemo('data') }}
-            isEmpty={(rows) => rows.length === 0}
-            emptyTitle="No positions yet"
-            errorClassName=""
-          >
-            {(rows) => (
-              <ul className="text-sm text-fg space-y-1">
-                {rows.map((r) => (
-                  <li key={r.id}>{r.name}</li>
-                ))}
-              </ul>
-            )}
-          </QueryState>
-        </CardContent>
-      </PageSection>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Notice, FormField, ModalDialog, BottomSheet</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Notice>Read-only mode: changes are disabled.</Notice>
-          <Notice tone="success" onDismiss={() => undefined}>
-            Saved.
-          </Notice>
-          <Notice tone="hint">Tip: start from the template.</Notice>
-          <div className="max-w-xs">
-            <FormField
-              label="Shares"
-              hint="Fractional shares allowed"
-              error={/^\d+([.,]\d+)?$/.test(fieldValue) ? null : 'Enter a number'}
-            >
-              {(field) => <Input {...field} value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} />}
-            </FormField>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ModalDialog
-              open={dialogOpen}
-              onOpenChange={setDialogOpen}
-              title="Restore backup?"
-              description="The current file is backed up first."
-              trigger={<Button variant="secondary">Open dialog</Button>}
-              footer={
-                <>
-                  <Button variant="ghost" size="sm" onClick={() => setDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button size="sm" onClick={() => setDialogOpen(false)}>
-                    Restore
-                  </Button>
-                </>
               }
-            >
-              {null}
-            </ModalDialog>
-            <Button variant="secondary" onClick={() => setSheetRow(sortedRows[0] ?? null)}>
-              Open detail sheet
-            </Button>
-            <DetailSheet
-              open={Boolean(sheetRow)}
-              onOpenChange={(open) => !open && setSheetRow(null)}
-              title={sheetRow?.name ?? ''}
-              subtitle="Event row detail: bottom sheet on phones, side panel on desktop"
-              actions={
-                <Button variant="secondary" onClick={() => setSheetRow(null)}>
-                  To security
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              }
-            >
-              {sheetRow && (
-                <DetailFields
-                  fields={[
-                    { label: 'Value', value: `€${sheetRow.value.toFixed(2)}` },
-                    { label: 'Return', value: `${sheetRow.returnPct.toFixed(1)}%` },
-                    { label: 'Empty fields are hidden', value: null },
-                    { label: 'ID', value: `backup-${sheetRow.id}-20261211T101500000Z.xml`, mono: true },
-                  ]}
-                />
-              )}
-            </DetailSheet>
-            <BottomSheet
-              open={sheetOpen}
-              onOpenChange={setSheetOpen}
-              title="Filters"
-              trigger={<Button variant="secondary">Open bottom sheet</Button>}
-            >
-              <p className="text-sm text-fg-muted">Mobile sheet for filters, settings and short edit forms.</p>
-            </BottomSheet>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>TransactionBadge (Unified Semantic Palette)</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {SAMPLE_TX_TYPES.map((type) => (
-            <TransactionBadge key={type} type={type} />
-          ))}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>SegmentedControl, TimeframeBar, Switch, Buttons, Badges &amp; Input</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-xs text-fg-muted">
-            <code>PageTabs</code> (above, in the PageHeader) switch the views of a page: underline that glides, swipe on
-            phones. <code>SegmentedControl</code> switches a mode inside a view: compact pill with a sliding thumb.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <SegmentedControl
-              value={segMode}
-              onValueChange={setSegMode}
-              ariaLabel="Sample mode"
-              options={[
-                { value: 'value', label: 'Value' },
-                { value: 'percent', label: 'Return (%)' },
-              ]}
             />
+            <p className="text-xs text-fg-muted">
+              <code>variant="detail"</code> on detail pages (h1, desktop back button, mobile bar frame);{' '}
+              <code>variant="pane"</code> inside a master/detail pane (h2). The app top bar shows the title compactly
+              only after it has scrolled out of view.
+            </p>
+          </CardContent>
+        </Card>
+
+        <PageSection
+          title="PagedList (desktop table + mobile cards, sortable, auto-loading pages)"
+          aside={
             <SegmentedControl
-              value={segMode}
-              onValueChange={setSegMode}
-              ariaLabel="Sample mode with icons"
+              value={rowType}
+              onValueChange={setRowType}
+              ariaLabel="Row type"
               size="sm"
               options={[
-                { value: 'value', label: 'Preview', icon: Eye },
-                { value: 'percent', label: 'Edit', icon: Pencil },
+                { value: 'object', label: 'object' },
+                { value: 'aggregate', label: 'aggregate' },
+                { value: 'event', label: 'event' },
+                { value: 'display', label: 'display' },
               ]}
             />
-            <TimeframeBar />
-            <Switch label="Active" checked={switchOn} onCheckedChange={setSwitchOn} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="default">Primary</Button>
-            <Button variant="secondary">Secondary</Button>
-            <Button variant="outline">Outline</Button>
-            <Button variant="ghost">Ghost</Button>
-            <Button variant="pill">Pill</Button>
-            <Button variant="pillActive">Active Pill</Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="default">Default</Badge>
-            <Badge variant="positive">+12.40%</Badge>
-            <Badge variant="negative">-3.20%</Badge>
-            <Badge variant="warning">Taxes</Badge>
-            <Badge variant="accent">Accent</Badge>
-          </div>
-          <div className="max-w-xs">
-            <Input placeholder="Search sample input…" aria-label="Sample input" />
-          </div>
-        </CardContent>
-      </Card>
+          }
+        >
+          <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
+            One row = one action (AGENTS.md "List rows"): <code>object</code> opens a detail page,{' '}
+            <code>aggregate</code> drills into its items, <code>event</code> opens a <code>DetailSheet</code>,{' '}
+            <code>display</code> is read-only.
+            <code>object</code> here also shows <code>removable</code>: swipe a card left (phone) or the bin on hover
+            (desktop), then <code>Snackbar</code> with undo. Cells never hold links or buttons.
+          </p>
+          <ListHeader
+            summary={
+              <>
+                <span className="font-semibold text-fg">€24,550.50</span> · {sortedRows.length} positions
+              </>
+            }
+            search={{ value: search, onChange: setSearch, placeholder: 'Search securities…' }}
+            sort={{
+              state: sort,
+              options: [
+                { value: 'value', label: 'Value' },
+                { value: 'returnPct', label: 'Return %' },
+                { value: 'name', label: 'Security' },
+              ],
+            }}
+            filter={{
+              activeCount: filterKind === 'all' ? 0 : 1,
+              onReset: () => setFilterKind('all'),
+              children: (
+                <FilterGroup
+                  label="Kind"
+                  value={filterKind}
+                  onChange={setFilterKind}
+                  chips={[
+                    { value: 'all', label: 'All', count: 20 },
+                    { value: 'etf', label: 'ETFs', count: 12 },
+                    { value: 'bond', label: 'Bonds', count: 8 },
+                  ]}
+                />
+              ),
+            }}
+          />
+          <Snackbar
+            message={removed && `${removed.name} removed`}
+            actionLabel="Undo"
+            onAction={() => setRemoved(null)}
+            onTimeout={() => setRemoved(null)}
+          />
+          <PagedList
+            rows={removed ? sortedRows.filter((r) => r.id !== removed.id) : sortedRows}
+            columns={columns}
+            getRowKey={(r) => r.id}
+            sort={sort}
+            removable={rowType === 'object' ? { onRemove: setRemoved, label: (r) => `Remove ${r.name}` } : undefined}
+            {...(rowType === 'display'
+              ? { rowType }
+              : {
+                  rowType,
+                  onRowClick: (r: SampleRow) => (rowType === 'event' ? setSheetRow(r) : undefined),
+                  getRowAriaLabel: (r: SampleRow) => r.name,
+                })}
+            compact
+            borderedTop
+            pagination={{ hasNextPage: pages < MAX_PAGES, isFetchingNextPage: loadingMore, fetchNextPage }}
+            renderMobileRow={(r) => ({
+              main: <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
+              aside: (
+                <>
+                  <div className="text-sm font-semibold tabular-nums text-fg">€{r.value.toFixed(2)}</div>
+                  <div className={`text-[11px] tabular-nums ${r.returnPct >= 0 ? 'text-positive' : 'text-negative'}`}>
+                    {r.returnPct.toFixed(1)}%
+                  </div>
+                </>
+              ),
+            })}
+          />
+        </PageSection>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Inv. 10.800,00 €" trend="positive" />
-        <KpiCard label="TTWROR" value="+19,40%" subValue="+19,40% p.a." trend="positive" />
-        <KpiCard label="IRR" value="-2,15%" subValue="DD -8,40%" trend="negative" />
-        <KpiCard label="Cash" value="1.450,00 €" subValue="Div. 320,50 €" trend="neutral" />
-      </div>
+        <PageSection
+          title="QueryState (loading / error / empty / data)"
+          aside={
+            <SegmentedControl
+              value={queryDemo}
+              onValueChange={setQueryDemo}
+              ariaLabel="Query state"
+              size="sm"
+              options={[
+                { value: 'data', label: 'Data' },
+                { value: 'loading', label: 'Loading' },
+                { value: 'error', label: 'Error' },
+                { value: 'empty', label: 'Empty' },
+              ]}
+            />
+          }
+        >
+          <CardContent>
+            <QueryState
+              query={{ ...QUERY_DEMOS[queryDemo], refetch: () => setQueryDemo('data') }}
+              isEmpty={(rows) => rows.length === 0}
+              emptyTitle="No positions yet"
+              errorClassName=""
+            >
+              {(rows) => (
+                <ul className="text-sm text-fg space-y-1">
+                  {rows.map((r) => (
+                    <li key={r.id}>{r.name}</li>
+                  ))}
+                </ul>
+              )}
+            </QueryState>
+          </CardContent>
+        </PageSection>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader>
-            <CardTitle>PerformanceChart (Baseline Gradient &amp; Top-Pinned Tooltip)</CardTitle>
+            <CardTitle>Notice, FormField, ModalDialog, BottomSheet</CardTitle>
           </CardHeader>
-          <CardContent>
-            <PerformanceChart
-              series={SAMPLE_SERIES}
-              mode={segMode}
-              currency="EUR"
-              className="h-[240px]"
-            />
+          <CardContent className="space-y-3">
+            <Notice>Read-only mode: changes are disabled.</Notice>
+            <Notice tone="success" onDismiss={() => undefined}>
+              Saved.
+            </Notice>
+            <Notice tone="hint">Tip: start from the template.</Notice>
+            <div className="max-w-xs">
+              <FormField
+                label="Shares"
+                hint="Fractional shares allowed"
+                error={/^\d+([.,]\d+)?$/.test(fieldValue) ? null : 'Enter a number'}
+              >
+                {(field) => <Input {...field} value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} />}
+              </FormField>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <ModalDialog
+                open={dialogOpen}
+                onOpenChange={setDialogOpen}
+                title="Restore backup?"
+                description="The current file is backed up first."
+                trigger={<Button variant="secondary">Open dialog</Button>}
+                footer={
+                  <>
+                    <Button variant="ghost" size="sm" onClick={() => setDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button size="sm" onClick={() => setDialogOpen(false)}>
+                      Restore
+                    </Button>
+                  </>
+                }
+              >
+                {null}
+              </ModalDialog>
+              <Button variant="secondary" onClick={() => setSheetRow(sortedRows[0] ?? null)}>
+                Open detail sheet
+              </Button>
+              <DetailSheet
+                open={Boolean(sheetRow)}
+                onOpenChange={(open) => !open && setSheetRow(null)}
+                title={sheetRow?.name ?? ''}
+                subtitle="Event row detail: bottom sheet on phones, side panel on desktop"
+                actions={
+                  <Button variant="secondary" onClick={() => setSheetRow(null)}>
+                    To security
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                }
+              >
+                {sheetRow && (
+                  <DetailFields
+                    fields={[
+                      { label: 'Value', value: `€${sheetRow.value.toFixed(2)}` },
+                      { label: 'Return', value: `${sheetRow.returnPct.toFixed(1)}%` },
+                      { label: 'Empty fields are hidden', value: null },
+                      { label: 'ID', value: `backup-${sheetRow.id}-20261211T101500000Z.xml`, mono: true },
+                    ]}
+                  />
+                )}
+              </DetailSheet>
+              <BottomSheet
+                open={sheetOpen}
+                onOpenChange={setSheetOpen}
+                title="Filters"
+                trigger={<Button variant="secondary">Open bottom sheet</Button>}
+              >
+                <p className="text-sm text-fg-muted">Mobile sheet for filters, settings and short edit forms.</p>
+              </BottomSheet>
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>DonutChart (Centered Total)</CardTitle>
+            <CardTitle>TransactionBadge (Unified Semantic Palette)</CardTitle>
           </CardHeader>
-          <CardContent>
-            <DonutChart
-              slices={[
-                { id: '1', name: 'Equity', value: 20700, weight: 0.843, color: '#6366f1' },
-                { id: '2', name: 'Bonds', value: 3850, weight: 0.157, color: '#10b981' },
-              ]}
-              currency="EUR"
-              ariaLabel="Sample Allocation"
-              centerValue="€24,550.50"
-              centerLabel="Total"
-              className="h-[240px]"
-            />
+          <CardContent className="flex flex-wrap gap-2">
+            {SAMPLE_TX_TYPES.map((type) => (
+              <TransactionBadge key={type} type={type} />
+            ))}
           </CardContent>
         </Card>
-      </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>SegmentedControl, TimeframeBar, Switch, Buttons, Badges &amp; Input</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-xs text-fg-muted">
+              <code>PageTabs</code> (above, in the PageHeader) switch the views of a page: underline that glides, swipe
+              on phones. <code>SegmentedControl</code> switches a mode inside a view: compact pill with a sliding thumb.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <SegmentedControl
+                value={segMode}
+                onValueChange={setSegMode}
+                ariaLabel="Sample mode"
+                options={[
+                  { value: 'value', label: 'Value' },
+                  { value: 'percent', label: 'Return (%)' },
+                ]}
+              />
+              <SegmentedControl
+                value={segMode}
+                onValueChange={setSegMode}
+                ariaLabel="Sample mode with icons"
+                size="sm"
+                options={[
+                  { value: 'value', label: 'Preview', icon: Eye },
+                  { value: 'percent', label: 'Edit', icon: Pencil },
+                ]}
+              />
+              <TimeframeBar />
+              <Switch label="Active" checked={switchOn} onCheckedChange={setSwitchOn} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="default">Primary</Button>
+              <Button variant="secondary">Secondary</Button>
+              <Button variant="outline">Outline</Button>
+              <Button variant="ghost">Ghost</Button>
+              <Button variant="pill">Pill</Button>
+              <Button variant="pillActive">Active Pill</Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="default">Default</Badge>
+              <Badge variant="positive">+12.40%</Badge>
+              <Badge variant="negative">-3.20%</Badge>
+              <Badge variant="warning">Taxes</Badge>
+              <Badge variant="accent">Accent</Badge>
+            </div>
+            <div className="max-w-xs">
+              <Input placeholder="Search sample input…" aria-label="Sample input" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Inv. 10.800,00 €" trend="positive" />
+          <KpiCard label="TTWROR" value="+19,40%" subValue="+19,40% p.a." trend="positive" />
+          <KpiCard label="IRR" value="-2,15%" subValue="DD -8,40%" trend="negative" />
+          <KpiCard label="Cash" value="1.450,00 €" subValue="Div. 320,50 €" trend="neutral" />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>PerformanceChart (Baseline Gradient &amp; Top-Pinned Tooltip)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PerformanceChart series={SAMPLE_SERIES} mode={segMode} currency="EUR" className="h-[240px]" />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>DonutChart (Centered Total)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DonutChart
+                slices={[
+                  { id: '1', name: 'Equity', value: 20700, weight: 0.843, color: '#6366f1' },
+                  { id: '2', name: 'Bonds', value: 3850, weight: 0.157, color: '#10b981' },
+                ]}
+                currency="EUR"
+                ariaLabel="Sample Allocation"
+                centerValue="€24,550.50"
+                centerLabel="Total"
+                className="h-[240px]"
+              />
+            </CardContent>
+          </Card>
+        </div>
       </main>
     </div>
   );

@@ -39,11 +39,9 @@ export type PagedListProps<T> = RowBehaviour<T> & {
   getRowKey: (row: T) => string;
   /** Mobile card (< md). Omit to show the table on every width (narrow tables only). */
   renderMobileRow?: (row: T) => MobileRow;
-  /** Sortable table headers; pair with a `SortSelect` for mobile. */
+  /** Sortable table headers; phones sort via the `ListHeader` above the list. */
   sort?: Pick<SortState<string>, 'sortBy' | 'sortDir' | 'onSort'>;
   getRowClassName?: (row: T) => string | undefined;
-  /** Bar above the mobile cards, e.g. a `SortSelect` when the page header has no room for it. */
-  mobileToolbar?: ReactNode;
   /** `fetchNextPage` & co. of a `useInfiniteQuery`; pages load automatically, never via a button. */
   pagination?: InfiniteScrollSentinelProps;
   emptyTitle?: string;
@@ -80,7 +78,6 @@ export function PagedList<T>(props: PagedListProps<T>) {
     renderMobileRow,
     sort,
     getRowClassName,
-    mobileToolbar,
     pagination,
     emptyTitle,
     compact = false,
@@ -120,12 +117,9 @@ export function PagedList<T>(props: PagedListProps<T>) {
         />
       )}
 
-      {!desktop && renderMobileRow && mobileToolbar && (
-        <div className="md:hidden px-3.5 py-2 border-y border-border bg-surface-subtle">{mobileToolbar}</div>
-      )}
       {!desktop && renderMobileRow && (
         <ul
-          className={cn('md:hidden divide-y divide-border', borderedTop && !mobileToolbar && 'border-t border-border')}
+          className={cn('md:hidden divide-y divide-border', borderedTop && 'border-t border-border')}
         >
           {rows.map((row) => {
             const { main, aside } = renderMobileRow(row);

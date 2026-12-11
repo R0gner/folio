@@ -8,6 +8,7 @@ The Transactions view provides a searchable, type-filterable, paginated feed of 
 - `transactions-search-filter-and-sort` filters by text search, transaction type (`BUY`, `SELL`, `DIVIDENDS`, `DEPOSIT`, etc.), and global depot/account filter, and supports deterministic sorting via `sortBy` (`date`, `type`, `security`, `account`, `shares`, `amount`, `fees`, `taxes`) and `sortDir` (`asc` | `desc`) through sortable Desktop column headers (with purple active arrows), Mobile sort selector (`md:hidden`), and client-side sorting in Demo Mode.
 - `transactions-detail-sheet` opens a booking detail sheet (all fields, `To security` when the booking has one) on a row tap; rows hold no links.
 - `transactions-pagination` auto-loads pages via `limit` and `offset` while displaying the true total count (e.g. `102 transactions`).
+- `list-header` (shared): a `ListHeader` row above the list shows the count ("3 von 12" while searching/filtering); the search icon turns it into a field with ✕, the sort label (e.g. "Marktwert ↓") opens a sort sheet on phones (tap the active field again to flip), and the sliders icon opens a filter sheet (chips, "Zurücksetzen"/"Fertig"; side panel on desktop) where the list has filters.
 
 ## How to get to it (user POV)
 

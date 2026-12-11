@@ -83,15 +83,14 @@
     "gain": "Gain / Loss",
     "weight": "Weight",
     "empty": "No holdings match your filter.",
-    "count": "{{count}} positions",
     "allocationChart": "Positions Allocation",
     "other": "Other",
     "closedBadge": "Closed",
     "viewList": "List",
     "viewDonut": "Donut",
-    "sortBy": "Sort by",
-    "sortDirection": "Sort direction",
-    "returnPct": "Return %"
+    "returnPct": "Return %",
+    "count_one": "{{count}} position",
+    "count_other": "{{count}} positions"
   },
   "instrument": {
     "backToHoldings": "Back to Holdings",
@@ -166,7 +165,6 @@
     "fees": "Fees",
     "taxes": "Taxes",
     "empty": "No transactions match your filter.",
-    "count": "{{count}} transactions",
     "types": {
       "BUY": "Buy",
       "SELL": "Sell",
@@ -183,7 +181,9 @@
       "DELIVERY_OUTBOUND": "Outbound Delivery",
       "TRANSFER_IN": "Transfer In",
       "TRANSFER_OUT": "Transfer Out"
-    }
+    },
+    "count_one": "{{count}} transaction",
+    "count_other": "{{count}} transactions"
   },
   "trades": {
     "title": "Trades",
@@ -209,8 +209,9 @@
     "irr": "IRR",
     "daysShort": "d",
     "yearsShort": "y",
-    "count": "{{count}} trades",
-    "empty": "No trades match your filter."
+    "empty": "No trades match your filter.",
+    "count_one": "{{count}} trade",
+    "count_other": "{{count}} trades"
   },
   "auth": {
     "title": "Sign in to Folio",
@@ -383,5 +384,24 @@
     "day": "1D",
     "since": "vs. {{date}}",
     "column": "Change (1D)"
+  },
+  "list": {
+    "search": "Search",
+    "closeSearch": "Close search",
+    "sort": "Sort",
+    "filter": "Filter",
+    "filterActive": "Filter list ({{count}} active)",
+    "reset": "Reset",
+    "done": "Done",
+    "ascending": "ascending",
+    "descending": "descending",
+    "ofTotal": "{{shown}} of {{total}}",
+    "filterList": "Filter list"
+  },
+  "donut": {
+    "categories_one": "{{count}} category",
+    "categories_other": "{{count}} categories",
+    "positions_one": "{{count}} position",
+    "positions_other": "{{count}} positions"
   }
 }

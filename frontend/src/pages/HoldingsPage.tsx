@@ -11,9 +11,8 @@ import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
-import { SearchInput } from '@/components/ui/SearchInput';
 import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
-import { SortSelect } from '@/components/ui/SortSelect';
+import { ListHeader } from '@/components/ui/ListHeader';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -205,10 +204,6 @@ export function HoldingsPage() {
     <Page>
       <PageHeader
         title={t('holdings.title')}
-        subtitle={
-          data &&
-          `${t('holdings.count', { count: rows.length })} · ${formatCurrency(data.securitiesValue, activeCurrency, locale)}`
-        }
         tabs={
           <PageTabs
             value={viewMode}
@@ -220,28 +215,7 @@ export function HoldingsPage() {
             ]}
           />
         }
-      >
-        {viewMode === 'list' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <SearchInput
-              value={search}
-              onValueChange={setSearch}
-              label={t('holdings.searchPlaceholder')}
-              className="flex-1 sm:max-w-xs"
-            />
-            <SortSelect
-              sort={sort}
-              options={[
-                { value: 'marketValue', label: t('holdings.marketValue') },
-                { value: 'weight', label: t('holdings.weight') },
-                { value: 'unrealizedGainPct', label: t('holdings.returnPct') },
-                { value: 'unrealizedGain', label: t('holdings.gain') },
-                { value: 'name', label: t('holdings.security') },
-              ]}
-            />
-          </div>
-        )}
-      </PageHeader>
+      />
 
       <QueryState query={holdingsQuery} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
         {(holdings) => (
@@ -250,6 +224,30 @@ export function HoldingsPage() {
               <HoldingsDonut data={holdings} currency={activeCurrency} onOpen={openSecurity} />
             ) : (
               <PageSection>
+                <ListHeader
+                  summary={
+                    <>
+                      <span className="font-semibold text-fg">
+                        {formatCurrency(holdings.securitiesValue, activeCurrency, locale)}
+                      </span>
+                      {' · '}
+                      {rows.length === holdings.holdings.length
+                        ? t('holdings.count', { count: rows.length })
+                        : t('list.ofTotal', { shown: rows.length, total: holdings.holdings.length })}
+                    </>
+                  }
+                  search={{ value: search, onChange: setSearch, placeholder: t('holdings.searchPlaceholder') }}
+                  sort={{
+                    state: sort,
+                    options: [
+                      { value: 'marketValue', label: t('holdings.marketValue') },
+                      { value: 'weight', label: t('holdings.weight') },
+                      { value: 'unrealizedGainPct', label: t('holdings.returnPct') },
+                      { value: 'unrealizedGain', label: t('holdings.gain') },
+                      { value: 'name', label: t('holdings.security') },
+                    ],
+                  }}
+                />
                 <PagedList
                   rows={rows}
                   columns={columns}
@@ -336,6 +334,7 @@ function HoldingsDonut({
               radius={['58%', '88%']}
               centerValue={formatCurrency(data.securitiesValue, currency, locale)}
               centerLabel={t('common.total')}
+              centerNote={t('holdings.count', { count: data.holdings.filter((h) => h.marketValue > 0).length })}
               onSelectSlice={select}
             />
           </div>

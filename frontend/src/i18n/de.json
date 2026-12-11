@@ -83,15 +83,14 @@
     "gain": "Gewinn / Verlust",
     "weight": "Anteil",
     "empty": "Keine Bestände entsprechen dem Filter.",
-    "count": "{{count}} Positionen",
     "allocationChart": "Positions-Allokation",
     "other": "Sonstige",
     "closedBadge": "Geschlossen",
     "viewList": "Liste",
     "viewDonut": "Donut",
-    "sortBy": "Sortieren nach",
-    "sortDirection": "Sortierrichtung",
-    "returnPct": "Rendite %"
+    "returnPct": "Rendite %",
+    "count_one": "{{count}} Position",
+    "count_other": "{{count}} Positionen"
   },
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
@@ -166,7 +165,6 @@
     "fees": "Gebühren",
     "taxes": "Steuern",
     "empty": "Keine Buchungen entsprechen dem Filter.",
-    "count": "{{count}} Buchungen",
     "types": {
       "BUY": "Kauf",
       "SELL": "Verkauf",
@@ -183,7 +181,9 @@
       "DELIVERY_OUTBOUND": "Auslieferung",
       "TRANSFER_IN": "Umbuchung (Eingang)",
       "TRANSFER_OUT": "Umbuchung (Ausgang)"
-    }
+    },
+    "count_one": "{{count}} Buchung",
+    "count_other": "{{count}} Buchungen"
   },
   "trades": {
     "title": "Trades",
@@ -209,8 +209,9 @@
     "irr": "IZF",
     "daysShort": "T.",
     "yearsShort": "J.",
-    "count": "{{count}} Trades",
-    "empty": "Keine Trades entsprechen dem Filter."
+    "empty": "Keine Trades entsprechen dem Filter.",
+    "count_one": "{{count}} Trade",
+    "count_other": "{{count}} Trades"
   },
   "auth": {
     "title": "Bei Folio anmelden",
@@ -383,5 +384,24 @@
     "day": "1T",
     "since": "ggü. {{date}}",
     "column": "Veränderung (1T)"
+  },
+  "list": {
+    "search": "Suchen",
+    "closeSearch": "Suche schließen",
+    "sort": "Sortieren",
+    "filter": "Filter",
+    "filterActive": "Liste filtern ({{count}} aktiv)",
+    "reset": "Zurücksetzen",
+    "done": "Fertig",
+    "ascending": "aufsteigend",
+    "descending": "absteigend",
+    "ofTotal": "{{shown}} von {{total}}",
+    "filterList": "Liste filtern"
+  },
+  "donut": {
+    "categories_one": "{{count}} Kategorie",
+    "categories_other": "{{count}} Kategorien",
+    "positions_one": "{{count}} Position",
+    "positions_other": "{{count}} Positionen"
   }
 }

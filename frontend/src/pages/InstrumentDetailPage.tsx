@@ -18,21 +18,23 @@ import { PriceChange } from '@/components/domain/PriceChange';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { WatchlistButton } from '@/components/domain/WatchlistButton';
 import { TradesTable } from '@/components/domain/TradesTable';
+import { tradeSortOptions, tradeStatusChips } from '@/components/domain/tradeSort';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { PageTabs } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatShares } from '@/lib/format';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 import { INBOUND_TYPES, OUTBOUND_TYPES } from '@/lib/transactionTypes';
@@ -437,51 +439,90 @@ export function InstrumentDetailPage() {
                 },
               ]}
             />
-            {(activeTab === 'trades' || (activeTab === 'dividends' && pos && dividends.length > 0)) && (
-              <CardHeader className="px-3.5 py-2.5 md:px-4 md:py-2.5">
-                {activeTab === 'trades' && (
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {tradesQuery.data && tradesQuery.data.trades.length > 0 && (
-                      <span
-                        title={t('trades.totalPnl')}
-                        className={`text-xs font-semibold tabular-nums ${
-                          tradesQuery.data.summary.totalProfitLoss > 0
-                            ? 'text-positive'
-                            : tradesQuery.data.summary.totalProfitLoss < 0
-                              ? 'text-negative'
-                              : 'text-fg-muted'
-                        }`}
-                      >
-                        {formatCurrency(
-                          tradesQuery.data.summary.totalProfitLoss,
-                          tradesQuery.data.currency || activeCurrency,
-                          locale,
-                          { signed: true },
-                        )}
-                      </span>
-                    )}
-                    <SegmentedControl
+            {activeTab === 'trades' ? (
+              <ListHeader
+                summary={
+                  tradesQuery.data && (
+                    <>
+                      {t('trades.count', { count: tradesQuery.data.trades.length })}
+                      {tradesQuery.data.trades.length > 0 && (
+                        <>
+                          {' · '}
+                          <span
+                            title={t('trades.totalPnl')}
+                            className={cn(
+                              'font-semibold',
+                              tradesQuery.data.summary.totalProfitLoss > 0
+                                ? 'text-positive'
+                                : tradesQuery.data.summary.totalProfitLoss < 0
+                                  ? 'text-negative'
+                                  : 'text-fg-muted',
+                            )}
+                          >
+                            {formatCurrency(
+                              tradesQuery.data.summary.totalProfitLoss,
+                              tradesQuery.data.currency || activeCurrency,
+                              locale,
+                              { signed: true },
+                            )}
+                          </span>
+                        </>
+                      )}
+                    </>
+                  )
+                }
+                sort={{ state: tradeSort, options: tradeSortOptions(t, false) }}
+                filter={{
+                  activeCount: tradeStatus === 'all' ? 0 : 1,
+                  onReset: () => setTradeStatus('all'),
+                  children: (
+                    <FilterGroup
+                      label={t('trades.status')}
                       value={tradeStatus}
-                      onValueChange={setTradeStatus}
-                      ariaLabel={t('trades.status')}
-                      size="sm"
-                      options={[
-                        { value: 'all', label: t('trades.statusAll') },
-                        { value: 'open', label: t('trades.statusOpen') },
-                        { value: 'closed', label: t('trades.statusClosed') },
-                      ]}
+                      onChange={setTradeStatus}
+                      chips={tradeStatusChips(t)}
                     />
-                  </div>
-                )}
-                {activeTab === 'dividends' && pos && dividends.length > 0 && (
-                  <span
-                    title={t('instrument.dividendsReceived')}
-                    className="text-xs font-semibold tabular-nums text-positive"
-                  >
-                    {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
-                  </span>
-                )}
-              </CardHeader>
+                  ),
+                }}
+              />
+            ) : activeTab === 'dividends' ? (
+              <ListHeader
+                summary={
+                  pos &&
+                  dividends.length > 0 && (
+                    <span className="font-semibold text-positive" title={t('instrument.dividendsReceived')}>
+                      {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
+                    </span>
+                  )
+                }
+                sort={{
+                  state: divSort,
+                  options: [
+                    { value: 'date', label: t('transactions.date') },
+                    { value: 'amount', label: t('transactions.amount') },
+                    { value: 'taxes', label: t('transactions.taxes') },
+                    { value: 'shares', label: t('transactions.shares') },
+                    { value: 'account', label: t('transactions.cashAccount') },
+                  ],
+                }}
+              />
+            ) : (
+              <ListHeader
+                summary={t('transactions.count', { count: transactions.length })}
+                sort={{
+                  state: txSort,
+                  options: [
+                    { value: 'date', label: t('transactions.date') },
+                    { value: 'amount', label: t('transactions.amount') },
+                    { value: 'type', label: t('transactions.type') },
+                    { value: 'shares', label: t('transactions.shares') },
+                    { value: 'fees', label: t('transactions.fees') },
+                    { value: 'taxes', label: t('transactions.taxes') },
+                    { value: 'portfolio', label: t('transactions.portfolio') },
+                    { value: 'account', label: t('transactions.cashAccount') },
+                  ],
+                }}
+              />
             )}
 
             {activeTab === 'trades' ? (
@@ -495,6 +536,7 @@ export function InstrumentDetailPage() {
                     currency={trades.currency || activeCurrency}
                     showSecurity={false}
                     sort={tradeSort}
+                    borderedTop={false}
                     emptyTitle={t('trades.empty')}
                   />
                 )}
@@ -513,7 +555,6 @@ export function InstrumentDetailPage() {
                 getRowKey={(tx) => tx.uuid}
                 sort={txSort}
                 compact
-                borderedTop
                 emptyTitle={t('instrument.noTransactions')}
                 renderMobileRow={(tx) => ({
                   main: (
@@ -553,7 +594,6 @@ export function InstrumentDetailPage() {
                 getRowKey={(tx) => tx.uuid}
                 sort={divSort}
                 compact
-                borderedTop
                 emptyTitle={t('dividends.empty')}
                 renderMobileRow={(tx) => ({
                   main: (
