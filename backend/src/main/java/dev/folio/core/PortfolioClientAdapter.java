@@ -56,6 +56,11 @@ public class PortfolioClientAdapter {
         }
     }
 
+    /** Writes a brand-new file: PP compressed binary format (what PP itself loads back), or XML when {@code xml}. */
+    public void saveNew(Client client, Path targetFile, boolean xml) throws IOException {
+        ClientFactory.saveAs(client, targetFile.toFile(), null, xml ? EnumSet.of(SaveFlag.XML) : EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED));
+    }
+
     public QuoteRefreshCoreResult refreshQuotes(Client client) {
         int updated = 0;
         int failed = 0;

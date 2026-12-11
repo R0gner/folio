@@ -36,6 +36,12 @@ public class WriteService {
     private final AccountingRulesService accountingRules;
     private final MutationExecutor executor;
     private final OperationCatalog catalog;
+    private final PortfolioClientAdapter readAdapter;
+
+    private static final java.util.regex.Pattern FILE_NAME =
+        java.util.regex.Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} _.-]{0,79}$");
+
+    public record Download(String fileName, byte[] bytes) {}
 
     public WriteService(
             FolioConfig config,
@@ -52,8 +58,77 @@ public class WriteService {
         this.calculations = calculations;
         this.auditLog = auditLog;
         this.accountingRules = accountingRules;
+        this.readAdapter = readAdapter;
         this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter());
         this.executor = new MutationExecutor(config, registry, readAdapter, persistence, calculations, auditLog, catalog);
+    }
+
+    /**
+     * Creates a new, empty portfolio file in the data folder (never overwrites) and registers it.
+     * Building it up happens through ordinary changesets afterwards.
+     */
+    public PortfolioRegistry.FileSummary createFile(String fileName, String baseCurrency, String format, String source)
+            throws IOException {
+        requireWritable();
+        String stem = fileName == null ? "" : fileName.trim();
+        if (!FILE_NAME.matcher(stem).matches() || stem.endsWith(".")) {
+            throw new ValidationException("name must be 1-80 letters, digits, spaces, '_', '-' or '.', "
+                + "starting with a letter or digit.");
+        }
+        String fmt = format == null || format.isBlank() ? "portfolio" : format.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!fmt.equals("portfolio") && !fmt.equals("xml")) {
+            throw new ValidationException("format must be 'portfolio' or 'xml'.");
+        }
+        String currency = baseCurrency == null || baseCurrency.isBlank() ? "EUR"
+            : baseCurrency.trim().toUpperCase(java.util.Locale.ROOT);
+        if (name.abuchen.portfolio.money.CurrencyUnit.getInstance(currency) == null) {
+            throw new ValidationException("Unknown currency '" + baseCurrency + "'.");
+        }
+        java.nio.file.Path dir = registry.dataDir();
+        java.nio.file.Path target = dir.resolve(stem + "." + fmt).normalize();
+        if (!dir.equals(target.getParent())) throw new ValidationException("Invalid file name.");
+        // Case-insensitive, so names stay distinct on every file system and as file ids.
+        String wanted = stem.toLowerCase(java.util.Locale.ROOT);
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(dir)) {
+            java.util.Optional<java.nio.file.Path> clash = files
+                .filter(p -> {
+                    String n = p.getFileName().toString();
+                    int dot = n.lastIndexOf('.');
+                    return dot > 0 && n.substring(0, dot).toLowerCase(java.util.Locale.ROOT).equals(wanted);
+                })
+                .findFirst();
+            if (clash.isPresent()) {
+                throw new DuplicateConflictException("A file named '" + clash.get().getFileName() + "' already exists.");
+            }
+        }
+        name.abuchen.portfolio.model.Client client = new name.abuchen.portfolio.model.Client();
+        client.setBaseCurrency(currency);
+        java.nio.file.Path tmp = dir.resolve(".folio-new-" + java.util.UUID.randomUUID() + ".tmp");
+        try {
+            readAdapter.saveNew(client, tmp, fmt.equals("xml"));
+            // A plain rename fails instead of replacing when the target appeared meanwhile.
+            java.nio.file.Files.move(tmp, target);
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            throw new DuplicateConflictException("A file named '" + target.getFileName() + "' already exists.");
+        } finally {
+            java.nio.file.Files.deleteIfExists(tmp);
+        }
+        String id = registry.register(target);
+        if (id == null) throw new IOException("Created " + target.getFileName() + " but could not load it.");
+        auditLog.append(id, "FILE_CREATED", "Created empty file " + target.getFileName() + " (base currency "
+            + currency + ")", null, List.of(), source == null || source.isBlank() ? "api" : source.trim());
+        return registry.summary(id);
+    }
+
+    /** The file exactly as it is on disk; read under the file's read lock so no save is half-way. */
+    public Download download(String fileId) {
+        return registry.readLocked(fileId, m -> {
+            try {
+                return new Download(m.path().getFileName().toString(), java.nio.file.Files.readAllBytes(m.path()));
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
     }
 
     public MutationExecutor executor() {

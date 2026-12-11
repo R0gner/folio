@@ -183,6 +183,18 @@ public class McpRoutes {
                 reqStr(args, "fileId"), optBool(args, "includeRetired", true));
             case "folio_list_taxonomies" -> calculations.getTaxonomies(
                 reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"), optStr(args, "currency"));
+            case "folio_get_performance" -> calculations.getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
+                optDate(args, "from"), optDate(args, "to"), optStr(args, "currency"));
+            case "folio_get_instrument" -> calculations.getInstrumentDetail(reqStr(args, "fileId"),
+                reqStr(args, "uuid"), optStr(args, "filter"), optDate(args, "from"), optDate(args, "to"),
+                optStr(args, "currency"));
+            case "folio_list_dividends" -> calculations.getDividends(reqStr(args, "fileId"), optStr(args, "filter"),
+                optDate(args, "from"), optDate(args, "to"), optStr(args, "currency"));
+            case "folio_get_taxonomy_history" -> calculations.getTaxonomyHistory(reqStr(args, "fileId"),
+                reqStr(args, "taxonomyId"), optStr(args, "filter"), optDate(args, "from"), optDate(args, "to"),
+                optStr(args, "currency"));
+            case "folio_create_file" -> writeService.createFile(reqStr(args, "name"), optStr(args, "baseCurrency"),
+                optStr(args, "format"), optStr(args, "source", "mcp"));
             case "folio_list_watchlists" -> calculations.getWatchlists(reqStr(args, "fileId"));
             case "folio_list_plans" -> calculations.getPlans(reqStr(args, "fileId"));
             case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
@@ -392,6 +404,19 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp("all or UUID"), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
+        tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series. Same as GET /performance.",
+            objSchema(periodProps(), List.of("fileId"))));
+        tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions and events. Same as GET /instruments/{uuid}.",
+            objSchema(withProp(periodProps(), "uuid", strProp("Security UUID")), List.of("fileId", "uuid"))));
+        tools.add(tool("folio_list_dividends", "Dividends and interest per period, per security and per month/year. Same as GET /dividends.",
+            objSchema(periodProps(), List.of("fileId"))));
+        tools.add(tool("folio_get_taxonomy_history", "Value of each category of one taxonomy over time. Same as GET /taxonomies/{taxonomyId}/history.",
+            objSchema(withProp(periodProps(), "taxonomyId", strProp("Taxonomy id")), List.of("fileId", "taxonomyId"))));
+        tools.add(tool("folio_create_file", "Create a new, empty portfolio file in the data folder and return its file id. Then build it with folio_apply_changes (accounts, depots, securities, transactions).",
+            objSchema(Map.of("name", strProp("File name without extension, e.g. 'Family'"),
+                "baseCurrency", strProp("ISO 4217 base currency (default EUR)"),
+                "format", strProp("portfolio (PP binary, default) or xml"),
+                "source", strProp("Audit source label (default mcp)")), List.of("name"))));
         tools.add(tool("folio_list_watchlists", "List watchlists (addressed by name) with their securities.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_list_plans", "List savings plans (addressed by name) with interval, amount, last and next execution.",
@@ -454,6 +479,7 @@ public class McpRoutes {
             + "ONE pre-write backup and ONE audit entry. Run with dryRun=true first: it validates and previews on a "
             + "copy. A change may set ref='$name'; later changes can use '$name' wherever a UUID is expected "
             + "(e.g. create a cash account, then a depot whose referenceAccountUuid is '$name'). "
+            + "Broker PDFs and CSV exports import via import.pdf / import.csv with the file bytes base64-encoded. "
             + "Get input schemas from folio_describe_operations. Operations: " + String.join(", ", operationNames()) + ".";
     }
 
@@ -497,6 +523,22 @@ public class McpRoutes {
     }
 
     /** Schema of a read tool whose arguments are {@code fileId} plus a record. */
+    private static Map<String, Object> periodProps() {
+        Map<String, Object> props = new java.util.LinkedHashMap<>();
+        props.put("fileId", strProp("Portfolio file ID"));
+        props.put("filter", strProp("all (default), or a depot/account UUID"));
+        props.put("from", strProp("ISO start date"));
+        props.put("to", strProp("ISO end date"));
+        props.put("currency", strProp("ISO reporting currency"));
+        return props;
+    }
+
+    private static Map<String, Object> withProp(Map<String, Object> props, String name, Object schema) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>(props);
+        out.put(name, schema);
+        return out;
+    }
+
     private static Map<String, Object> readToolSchema(Class<?> record) {
         Map<String, Object> schema = JsonSchemas.of(record);
         Map<String, Object> props = new LinkedHashMap<>();

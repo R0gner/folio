@@ -123,6 +123,18 @@ Lists all discovered `.portfolio` and `.xml` files in `FOLIO_DATA_DIR`.
 }
 ```
 
+### `POST /api/v1/files`
+Creates a new, empty file in `FOLIO_DATA_DIR` and loads it. Body: `name` (file name without extension,
+1-80 letters/digits/space/`_`/`-`/`.`), optional `baseCurrency` (default `EUR`), `format` (`portfolio` =
+PP compressed binary, default; or `xml`), `source`. Never overwrites: a file with the same name
+(case-insensitive) answers `409`. Returns `201` with the file summary as in `GET /files` (its `id` is
+the new file id). Audited as `FILE_CREATED`. MCP: `folio_create_file`. Build the file up with
+`POST /files/{id}/changes`; `file.update` can still change the base currency while it has no transactions.
+
+### `GET /api/v1/files/{id}/download`
+The file exactly as stored on disk (`Content-Disposition: attachment`), read under the file's read lock
+so a concurrent save is never half-way. Encrypted files stay encrypted.
+
 ---
 
 ## 5. Accounts & Portfolios (Depots)
@@ -1150,7 +1162,7 @@ Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/p
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_refresh_quotes`, `folio_restore_backup`. `tools/list` is authoritative; write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative; write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
 
@@ -1208,6 +1220,7 @@ Response `200`:
 
 | Operation | Input (see `GET /api/v1/operations` for the schema) |
 |---|---|
+| `file.update` | `baseCurrency` (only while the file has no transactions) |
 | `account.create` | `name` (unique), `currency` (default base currency), `note` |
 | `account.update` | `uuid`, `name`, `currency` (only without transactions), `note`, `retired` |
 | `account.delete` | `uuid` (only without transactions and when no depot references it) |

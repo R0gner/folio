@@ -14,6 +14,7 @@ Agents and scripts change the Portfolio Performance model through one catalog of
 - `transactions-write` covers bookings completely: create (incl. booking time, depot transfer `SECURITY_TRANSFER`, cross-currency `TRANSFER` with `fxRate`), `transaction.update` (either side of a coupled entry; re-booked with a new uuid, omitted fields kept) and delete; the read model shows `externalId`, `fxRate` and the counterparty.
 - `taxonomies-write` creates taxonomies (empty or from a PP template), builds and reshapes the category tree (create, rename, recolour, target weight, move, reorder, delete) and assigns securities and cash accounts with weights (`taxonomy.*`, `category.*`).
 - `collections-write` manages watchlists and savings plans by name (create, rename, change, delete, `plan.execute` books due executions) and custom attributes (types for securities/accounts/depots/plans, values via `attributes.set`); reads at `GET /watchlists`, `/plans`, `/attributes`. Accounts/depots used by a plan cannot be deleted.
+- `files-write` creates a new empty file (`POST /api/v1/files`, MCP `folio_create_file`, never overwrites), sets its base currency while empty (`file.update`) and downloads any file as stored (`GET /files/{id}/download`). The remaining reports (performance, instrument detail, dividends, taxonomy history) are MCP tools too.
 - `changeset-strict-input` rejects unknown input fields and unknown operations with `422`.
 
 ## How to get to it (user POV)

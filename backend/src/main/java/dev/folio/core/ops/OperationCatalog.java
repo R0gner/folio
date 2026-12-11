@@ -19,6 +19,7 @@ public final class OperationCatalog {
 
     public OperationCatalog(PortfolioWriteAdapter writeAdapter, PortfolioImportAdapter importAdapter) {
         List<Operation<?>> ops = new ArrayList<>();
+        ops.addAll(FileOps.all());
         ops.addAll(AccountOps.all());
         ops.addAll(InstrumentOps.all(writeAdapter));
         ops.addAll(TransactionOps.all(writeAdapter));
