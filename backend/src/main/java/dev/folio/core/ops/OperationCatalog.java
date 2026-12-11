@@ -23,6 +23,9 @@ public final class OperationCatalog {
         ops.addAll(InstrumentOps.all(writeAdapter));
         ops.addAll(TransactionOps.all(writeAdapter));
         ops.addAll(TaxonomyOps.all());
+        ops.addAll(WatchlistOps.all());
+        ops.addAll(PlanOps.all());
+        ops.addAll(AttributeOps.all());
         ops.addAll(ImportOps.all(importAdapter));
         for (Operation<?> op : ops) {
             if (byName.put(op.name(), op) != null) {

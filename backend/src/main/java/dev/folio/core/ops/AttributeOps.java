@@ -1,0 +1,338 @@
+package dev.folio.core.ops;
+
+import static dev.folio.core.CoreStrings.trimToNull;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.folio.core.CoreErrors.CoreDuplicateException;
+import dev.folio.core.CoreErrors.CoreNotFoundException;
+import dev.folio.core.CoreErrors.CoreValidationException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.Attributable;
+import name.abuchen.portfolio.model.AttributeType;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.InvestmentPlan;
+import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.money.Values;
+
+/** Custom attributes: attribute types (columns) and their values on securities, accounts, depots and plans. */
+public final class AttributeOps {
+
+    private AttributeOps() {}
+
+    /** The value kinds Folio can write, with PP's Java type and converter for each. */
+    enum Kind {
+        TEXT(String.class, AttributeType.StringConverter.class),
+        NUMBER(Long.class, AttributeType.AmountPlainConverter.class),
+        AMOUNT(Long.class, AttributeType.AmountConverter.class),
+        PERCENT(Double.class, AttributeType.PercentConverter.class),
+        SHARES(Long.class, AttributeType.ShareConverter.class),
+        DATE(LocalDate.class, AttributeType.DateConverter.class),
+        BOOLEAN(Boolean.class, AttributeType.BooleanConverter.class);
+
+        final Class<?> type;
+        final Class<? extends AttributeType.Converter> converter;
+
+        Kind(Class<?> type, Class<? extends AttributeType.Converter> converter) {
+            this.type = type;
+            this.converter = converter;
+        }
+
+        static Kind of(AttributeType t) {
+            Class<?> c = converterClass(t);
+            for (Kind k : values()) if (k.converter == c && k.type == t.getType()) return k;
+            return null;
+        }
+    }
+
+    enum Target {
+        SECURITY(Security.class), ACCOUNT(Account.class), DEPOT(Portfolio.class), PLAN(InvestmentPlan.class);
+
+        final Class<? extends Attributable> type;
+
+        Target(Class<? extends Attributable> type) {
+            this.type = type;
+        }
+
+        static Target of(AttributeType t) {
+            for (Target x : values()) if (x.type == t.getTarget()) return x;
+            return null;
+        }
+    }
+
+    public record TypeCreateInput(
+        @Doc(value = "Name, unique per target (case-insensitive).", required = true) String name,
+        @Doc("Short column label. Defaults to the name.") String columnLabel,
+        @Doc(value = "What the attribute belongs to.", required = true,
+            allowed = {"SECURITY", "ACCOUNT", "DEPOT", "PLAN"})
+        String target,
+        @Doc(value = "Value kind: TEXT (string), NUMBER (decimal, 2 places), AMOUNT (money, 2 places), PERCENT "
+            + "(fraction: 0.05 = 5%), SHARES (decimal, 8 places), DATE (YYYY-MM-DD), BOOLEAN.", required = true,
+            allowed = {"TEXT", "NUMBER", "AMOUNT", "PERCENT", "SHARES", "DATE", "BOOLEAN"})
+        String kind
+    ) {}
+
+    public record TypeUpdateInput(
+        @Doc(value = "Attribute type id.", required = true) String id,
+        @Doc("New name.") String name,
+        @Doc("New column label.") String columnLabel
+    ) {}
+
+    public record TypeDeleteInput(
+        @Doc(value = "Attribute type id. Its values are removed everywhere.", required = true) String id
+    ) {}
+
+    public record SetInput(
+        @Doc("UUID of the security, cash account or depot (or a $ref).") String uuid,
+        @Doc("Name of a savings plan, instead of uuid.") String plan,
+        @Doc(value = "Attribute type id -> value in the type's kind; null removes the value.", required = true)
+        Map<String, JsonNode> values
+    ) {}
+
+    public record TypeState(String id, String name, String columnLabel, String target, String kind,
+                            boolean writable) {}
+
+    public record EntityValues(String target, String uuid, String name, Map<String, Object> values) {}
+
+    public record AttributesReport(String fileId, List<TypeState> types, List<EntityValues> values) {}
+
+    public record TypeDeleted(String id, String name, int valuesRemoved) {}
+
+    static List<Operation<?>> all() {
+        return List.of(
+            Operation.of("attributeType.create", "Create a custom attribute (column) for securities, cash accounts, "
+                    + "depots or savings plans.",
+                TypeCreateInput.class, "ATTRIBUTE_TYPE_CREATED",
+                (client, in, ctx) -> {
+                    String name = Inputs.required(in.name(), "name");
+                    Target target = parse(Target.class, Inputs.required(in.target(), "target"), "target");
+                    Kind kind = parse(Kind.class, Inputs.required(in.kind(), "kind"), "kind");
+                    requireUnique(client, name, target, null);
+                    AttributeType t = new AttributeType(UUID.randomUUID().toString());
+                    t.setName(name);
+                    t.setColumnLabel(trimToNull(in.columnLabel()) != null ? in.columnLabel().trim() : name);
+                    t.setTarget(target.type);
+                    t.setType(kind.type);
+                    t.setConverter(kind.converter);
+                    client.getSettings().addAttributeType(t);
+                    TypeState s = state(t);
+                    return OpOutcome.changed(t.getId(), s, "Created attribute '" + name + "' for " + target);
+                }),
+            Operation.of("attributeType.update", "Rename an attribute or change its column label. "
+                    + "Kind and target cannot change.",
+                TypeUpdateInput.class, "ATTRIBUTE_TYPE_UPDATED",
+                (client, in, ctx) -> {
+                    AttributeType t = requireType(client, in.id());
+                    if (in.name() != null) {
+                        String name = Inputs.required(in.name(), "name");
+                        requireUnique(client, name, Target.of(t), t);
+                        t.setName(name);
+                    }
+                    if (in.columnLabel() != null) t.setColumnLabel(Inputs.required(in.columnLabel(), "columnLabel"));
+                    TypeState s = state(t);
+                    return OpOutcome.changed(t.getId(), s, "Updated attribute '" + t.getName() + "'");
+                }),
+            Operation.of("attributeType.delete", "Delete an attribute and all its values.", TypeDeleteInput.class,
+                "ATTRIBUTE_TYPE_DELETED",
+                (client, in, ctx) -> {
+                    AttributeType t = requireType(client, in.id());
+                    int removed = 0;
+                    for (Attributable a : attributables(client)) {
+                        if (a.getAttributes().exists(t)) {
+                            a.getAttributes().remove(t);
+                            removed++;
+                        }
+                    }
+                    client.getSettings().removeAttributeType(t);
+                    return OpOutcome.changed(t.getId(), new TypeDeleted(t.getId(), t.getName(), removed),
+                        "Deleted attribute '" + t.getName() + "' (" + removed + " value(s))");
+                }),
+            Operation.of("attributes.set", "Set or remove custom attribute values of one security, cash account, "
+                    + "depot or savings plan. Other attributes stay unchanged.",
+                SetInput.class, "ATTRIBUTES_SET",
+                (client, in, ctx) -> {
+                    if ((trimToNull(in.uuid()) == null) == (trimToNull(in.plan()) == null)) {
+                        throw new CoreValidationException("Give exactly one of uuid or plan.");
+                    }
+                    Attributable owner = trimToNull(in.plan()) != null ? PlanOps.require(client, in.plan())
+                        : owner(client, in.uuid().trim());
+                    if (in.values() == null || in.values().isEmpty()) {
+                        throw new CoreValidationException("values must not be empty.");
+                    }
+                    Map<AttributeType, Object> planned = new LinkedHashMap<>();
+                    for (Map.Entry<String, JsonNode> e : in.values().entrySet()) {
+                        AttributeType t = requireType(client, e.getKey());
+                        if (!t.supports(owner.getClass())) {
+                            throw new CoreValidationException("Attribute '" + t.getName() + "' belongs to "
+                                + Target.of(t) + ", not to " + targetOf(owner) + ".");
+                        }
+                        planned.put(t, value(t, e.getValue()));
+                    }
+                    for (Map.Entry<AttributeType, Object> e : planned.entrySet()) {
+                        if (e.getValue() == null) owner.getAttributes().remove(e.getKey());
+                        else owner.getAttributes().put(e.getKey(), e.getValue());
+                    }
+                    EntityValues s = values(client, owner);
+                    String id = owner instanceof InvestmentPlan p ? p.getName() : uuidOf(owner);
+                    return OpOutcome.changed(id, s, "Set " + planned.size() + " attribute(s) on " + targetOf(owner)
+                        + " '" + s.name() + "'");
+                })
+        );
+    }
+
+    public static AttributesReport report(String fileId, Client client) {
+        List<TypeState> types = client.getSettings().getAttributeTypes().map(AttributeOps::state).toList();
+        List<EntityValues> values = new ArrayList<>();
+        for (Attributable a : attributables(client)) {
+            if (!a.getAttributes().isEmpty()) {
+                EntityValues v = values(client, a);
+                if (!v.values().isEmpty()) values.add(v);
+            }
+        }
+        return new AttributesReport(fileId, types, values);
+    }
+
+    private static List<Attributable> attributables(Client client) {
+        List<Attributable> all = new ArrayList<>();
+        all.addAll(client.getSecurities());
+        all.addAll(client.getAccounts());
+        all.addAll(client.getPortfolios());
+        all.addAll(client.getPlans());
+        return all;
+    }
+
+    private static Attributable owner(Client client, String uuid) {
+        for (Security s : client.getSecurities()) if (uuid.equals(s.getUUID())) return s;
+        for (Account a : client.getAccounts()) if (uuid.equals(a.getUUID())) return a;
+        for (Portfolio p : client.getPortfolios()) if (uuid.equals(p.getUUID())) return p;
+        throw new CoreNotFoundException("No security, cash account or depot with uuid '" + uuid + "' found.");
+    }
+
+    private static AttributeType requireType(Client client, String id) {
+        String tid = Inputs.required(id, "attribute type id");
+        return client.getSettings().getAttributeTypes().filter(t -> tid.equals(t.getId())).findFirst()
+            .orElseThrow(() -> new CoreNotFoundException("No attribute type with id '" + tid + "' found."));
+    }
+
+    private static void requireUnique(Client client, String name, Target target, AttributeType self) {
+        client.getSettings().getAttributeTypes()
+            .filter(t -> t != self && Target.of(t) == target && t.getName() != null
+                && t.getName().trim().equalsIgnoreCase(name.trim()))
+            .findFirst()
+            .ifPresent(t -> {
+                throw new CoreDuplicateException("An attribute named '" + t.getName() + "' already exists for "
+                    + target + " (" + t.getId() + ").");
+            });
+    }
+
+    private static Object value(AttributeType t, JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        Kind kind = Kind.of(t);
+        if (kind == null) {
+            throw new CoreValidationException("Attribute '" + t.getName() + "' has a kind Folio cannot write yet.");
+        }
+        String at = "value of '" + t.getName() + "' (" + kind + ")";
+        switch (kind) {
+            case TEXT -> {
+                if (!node.isTextual()) throw new CoreValidationException(at + " must be a string.");
+                return trimToNull(node.asText());
+            }
+            case BOOLEAN -> {
+                if (!node.isBoolean()) throw new CoreValidationException(at + " must be true or false.");
+                return node.booleanValue();
+            }
+            case DATE -> {
+                try {
+                    return LocalDate.parse(node.asText());
+                } catch (DateTimeParseException e) {
+                    throw new CoreValidationException(at + " must be YYYY-MM-DD.");
+                }
+            }
+            default -> {
+                if (!node.isNumber()) throw new CoreValidationException(at + " must be a number.");
+                double d = node.doubleValue();
+                return switch (kind) {
+                    case NUMBER -> Values.AmountPlain.factorize(d);
+                    case AMOUNT -> Values.Amount.factorize(d);
+                    case SHARES -> Values.Share.factorize(d);
+                    default -> d;
+                };
+            }
+        }
+    }
+
+    private static Object read(AttributeType t, Object v) {
+        Kind kind = Kind.of(t);
+        if (v == null || kind == null) return v == null ? null : String.valueOf(v);
+        return switch (kind) {
+            case NUMBER -> ((Long) v) / Values.AmountPlain.divider();
+            case AMOUNT -> ((Long) v) / Values.Amount.divider();
+            case SHARES -> ((Long) v) / Values.Share.divider();
+            case DATE -> v.toString();
+            default -> v;
+        };
+    }
+
+    private static EntityValues values(Client client, Attributable a) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        client.getSettings().getAttributeTypes().forEach(t -> {
+            if (a.getAttributes().exists(t)) {
+                Object v = a.getAttributes().get(t);
+                if (v != null) out.put(t.getId(), read(t, v));
+            }
+        });
+        String name = a instanceof InvestmentPlan p ? p.getName()
+            : a instanceof Security s ? s.getName()
+            : a instanceof Account acc ? acc.getName()
+            : ((Portfolio) a).getName();
+        return new EntityValues(targetOf(a).name(), a instanceof InvestmentPlan ? null : uuidOf(a), name, out);
+    }
+
+    private static Target targetOf(Attributable a) {
+        if (a instanceof Security) return Target.SECURITY;
+        if (a instanceof Account) return Target.ACCOUNT;
+        if (a instanceof Portfolio) return Target.DEPOT;
+        return Target.PLAN;
+    }
+
+    private static String uuidOf(Attributable a) {
+        if (a instanceof Security s) return s.getUUID();
+        if (a instanceof Account acc) return acc.getUUID();
+        if (a instanceof Portfolio p) return p.getUUID();
+        return null;
+    }
+
+    private static TypeState state(AttributeType t) {
+        Kind kind = Kind.of(t);
+        Target target = Target.of(t);
+        Class<?> conv = converterClass(t);
+        return new TypeState(t.getId(), t.getName(), t.getColumnLabel(), target != null ? target.name() : null,
+            kind != null ? kind.name() : (conv != null ? conv.getSimpleName() : null),
+            kind != null && target != null);
+    }
+
+    private static Class<?> converterClass(AttributeType t) {
+        try {
+            AttributeType.Converter c = t.getConverter();
+            return c != null ? c.getClass() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static <E extends Enum<E>> E parse(Class<E> type, String raw, String field) {
+        try {
+            return Enum.valueOf(type, raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new CoreValidationException("Unknown " + field + " '" + raw + "'.");
+        }
+    }
+}
