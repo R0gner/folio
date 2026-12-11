@@ -23,6 +23,7 @@ import { PagedList, type RowType } from '@/components/ui/PagedList';
 import { QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Snackbar } from '@/components/ui/Snackbar';
 import { SortSelect } from '@/components/ui/SortSelect';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
@@ -110,6 +111,7 @@ export function DevComponentsPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
   const [rowType, setRowType] = useState<RowType>('event');
+  const [removed, setRemoved] = useState<SampleRow | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
 
@@ -281,6 +283,8 @@ export function DevComponentsPage() {
         <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
           One row = one action (AGENTS.md "List rows"): <code>object</code> opens a detail page, <code>aggregate</code>{' '}
           drills into its items, <code>event</code> opens a <code>DetailSheet</code>, <code>display</code> is read-only.
+          <code>object</code> here also shows <code>removable</code>: swipe a card left (phone) or the bin on hover
+          (desktop), then <code>Snackbar</code> with undo.
           Cells never hold links or buttons.
         </p>
         <div className="px-3.5 pb-2 md:hidden">
@@ -293,11 +297,18 @@ export function DevComponentsPage() {
             ]}
           />
         </div>
+        <Snackbar
+          message={removed && `${removed.name} removed`}
+          actionLabel="Undo"
+          onAction={() => setRemoved(null)}
+          onTimeout={() => setRemoved(null)}
+        />
         <PagedList
-          rows={sortedRows}
+          rows={removed ? sortedRows.filter((r) => r.id !== removed.id) : sortedRows}
           columns={columns}
           getRowKey={(r) => r.id}
           sort={sort}
+          removable={rowType === 'object' ? { onRemove: setRemoved, label: (r) => `Remove ${r.name}` } : undefined}
           {...(rowType === 'display'
             ? { rowType }
             : {

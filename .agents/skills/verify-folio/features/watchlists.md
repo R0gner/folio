@@ -6,8 +6,10 @@
 
 - `watchlist-list` shows the selected watchlist (choice persisted locally) as object rows: name, ticker/ISIN, latest price with date, change against the previous price; a row opens `/securities/:uuid`.
 - `watchlist-manage` creates (`Neue Watchlist`, also from the selector), renames and deletes (two-step confirm) watchlists; hidden in read-only/demo mode.
+- `watchlist-remove` removes an entry right on the list: swipe the card left on phones (red bin behind it) or the bin on row hover on desktop; the row disappears, a snackbar offers `Rückgängig` for 5 s, and only then `watchlist.update remove` is written (leaving the page commits it).
+- `watchlist-change` labels the change as `1T` (vs. the previous price, usually the previous trading day); the security page shows the same value under the price as `ggü. <date>`.
 - `watchlist-add` opens a bottom sheet to search the file's active securities and add them with one tap each (sheet stays open).
-- `watchlist-star` on the security page: star (filled when listed) opens a sheet with one switch per watchlist; with no watchlist it offers to create "Watchlist" with this security. Removing entries happens here, rows stay single-action.
+- `watchlist-star` on the security page: star (filled when listed) opens a sheet with one switch per watchlist; with no watchlist it offers to create "Watchlist" with this security. Also a way to remove entries.
 
 ## How to get to it (user POV)
 

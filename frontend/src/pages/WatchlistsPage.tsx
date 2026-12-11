@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Watchlist, WatchlistEntry } from '@/api/types';
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { Snackbar } from '@/components/ui/Snackbar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
@@ -92,7 +93,7 @@ export function WatchlistsPage() {
       <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
         {() =>
           current ? (
-            <EntriesSection watchlist={current} />
+            <EntriesSection watchlist={current} canWrite={canWrite} />
           ) : (
             <PageSection>
               <EmptyState title={t('watchlists.empty')} description={t('watchlists.emptyHint')} />
@@ -123,10 +124,48 @@ export function WatchlistsPage() {
   );
 }
 
-function EntriesSection({ watchlist }: { watchlist: Watchlist }) {
+/**
+ * Entries of one watchlist. Removing (swipe left on phones, bin on hover on desktop) hides the row at
+ * once and offers undo for 5 s; only then the change is written (one backup, no undo write needed).
+ */
+function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrite: boolean }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const openSecurity = useOpenSecurity();
+  const mutation = useWatchlistMutation();
+  const { mutate } = mutation;
+  const [pending, setPending] = useState<WatchlistEntry | null>(null);
+  const pendingRef = useRef<{ entry: WatchlistEntry; list: string } | null>(null);
+  // Removed entries stay hidden while their write runs and the list refetches (no flash back).
+  const [writing, setWriting] = useState<ReadonlySet<string>>(new Set());
+
+  const commit = useCallback(() => {
+    const p = pendingRef.current;
+    pendingRef.current = null;
+    setPending(null);
+    if (!p) return;
+    const uuid = p.entry.uuid;
+    setWriting((w) => new Set(w).add(uuid));
+    mutate([{ op: 'watchlist.update', input: { name: p.list, remove: [uuid] } }], {
+      onSettled: () =>
+        setWriting((w) => {
+          const next = new Set(w);
+          next.delete(uuid);
+          return next;
+        }),
+    });
+  }, [mutate]);
+  const remove = (entry: WatchlistEntry) => {
+    if (pendingRef.current) commit();
+    pendingRef.current = { entry, list: watchlist.name };
+    setPending(entry);
+  };
+  // Leaving the page (or switching lists) does not drop a pending removal.
+  useEffect(() => commit, [commit, watchlist.name]);
+  const rows = useMemo(
+    () => watchlist.securities.filter((s) => s.uuid !== pending?.uuid && !writing.has(s.uuid)),
+    [watchlist, pending, writing],
+  );
 
   const columns = useMemo<DataTableColumn<WatchlistEntry>[]>(
     () => [
@@ -167,9 +206,13 @@ function EntriesSection({ watchlist }: { watchlist: Watchlist }) {
   );
 
   return (
-    <PageSection title={watchlist.name} aside={t('watchlists.count', { count: watchlist.securities.length })}>
+    <PageSection title={watchlist.name} aside={t('watchlists.count', { count: rows.length })}>
+      <MutationError mutation={mutation} />
       <PagedList
-        rows={watchlist.securities}
+        rows={rows}
+        removable={
+          canWrite ? { onRemove: remove, label: (e) => t('watchlists.removeEntry', { name: e.name }) } : undefined
+        }
         columns={columns}
         getRowKey={(e) => e.uuid}
         rowType="object"
@@ -194,6 +237,15 @@ function EntriesSection({ watchlist }: { watchlist: Watchlist }) {
             </>
           ),
         })}
+      />
+      <Snackbar
+        message={pending && t('watchlists.removed', { name: pending.name })}
+        actionLabel={t('watchlists.undo')}
+        onAction={() => {
+          pendingRef.current = null;
+          setPending(null);
+        }}
+        onTimeout={commit}
       />
     </PageSection>
   );

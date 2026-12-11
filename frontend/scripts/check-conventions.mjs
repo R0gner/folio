@@ -138,6 +138,15 @@ for (const f of code) {
   }
 }
 
+// Swipe tabs and swipe-to-remove rows fight over the same gesture: never on one page.
+for (const f of code) {
+  if (!f.path.startsWith('pages/') || f.path === GALLERY) continue;
+  const swipeTabs = /<PageTabs(?![^>]*swipe=\{false\})/.test(f.text);
+  if (swipeTabs && /\bremovable=/.test(f.text)) {
+    report(f.path, 1, 'swipe-conflict', 'A page with swipe PageTabs cannot have removable (swipe) rows (AGENTS.md "List rows").');
+  }
+}
+
 // Every shared building block has a gallery entry (/dev/components).
 const NOT_IN_GALLERY = new Set([
   'layout/AppShell.tsx',
@@ -163,4 +172,4 @@ if (violations.length > 0) {
   console.error(`\n${violations.length} convention violation(s). See AGENTS.md "Page Standard".`);
   process.exit(1);
 }
-console.log(`conventions ok (${RULES.length + 2} rules, ${files.length} files)`);
+console.log(`conventions ok (${RULES.length + 3} rules, ${files.length} files)`);

@@ -374,7 +374,10 @@
     "defaultName": "Watchlist",
     "onList": "Auf der Watchlist",
     "putOnList": "Auf die Watchlist",
-    "createWith": "Watchlist „{{name}}“ anlegen und hinzufügen"
+    "createWith": "Watchlist „{{name}}“ anlegen und hinzufügen",
+    "removeEntry": "Von der Watchlist entfernen: {{name}}",
+    "removed": "{{name}} entfernt",
+    "undo": "Rückgängig"
   },
   "priceChange": {
     "day": "1T",

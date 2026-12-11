@@ -1,5 +1,5 @@
-import type { KeyboardEvent, ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { ChevronRight, Trash2 } from 'lucide-react';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
@@ -51,6 +51,11 @@ export type PagedListProps<T> = RowBehaviour<T> & {
   /** Draws a top rule above table and cards, for lists below a section header. */
   borderedTop?: boolean;
   className?: string;
+  /**
+   * Quick removal (watchlist entries): swipe a card left on phones, a hover button on desktop.
+   * The caller removes optimistically and offers undo (`Snackbar`). Never on pages with swipe tabs.
+   */
+  removable?: { onRemove: (row: T) => void; label: (row: T) => string };
 };
 
 const activate = (e: KeyboardEvent, run: () => void) => {
@@ -81,6 +86,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
     compact = false,
     borderedTop = false,
     className,
+    removable,
   } = props;
   if (rows.length === 0) {
     return emptyTitle ? <EmptyState title={emptyTitle} /> : null;
@@ -99,7 +105,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
       {(desktop || !renderMobileRow) && (
         <DataTable
           data={rows as T[]}
-          columns={columns}
+          columns={removable ? [...columns, removeColumn(removable)] : columns}
           getRowKey={getRowKey}
           sortBy={sort?.sortBy}
           sortDir={sort?.sortDir}
@@ -124,25 +130,36 @@ export function PagedList<T>(props: PagedListProps<T>) {
           {rows.map((row) => {
             const { main, aside } = renderMobileRow(row);
             const isClickable = clickable(row);
-            return (
-              <li
+            const rowProps: ComponentProps<'li'> = {
+              role: isClickable ? rowRole : undefined,
+              tabIndex: isClickable ? 0 : undefined,
+              'aria-label': isClickable ? getRowAriaLabel?.(row) : undefined,
+              onClick: isClickable ? () => onRowClick?.(row) : undefined,
+              onKeyDown: isClickable ? (e) => activate(e, () => onRowClick?.(row)) : undefined,
+              className: cn(
+                'flex items-center justify-between gap-2 min-h-[52px] px-3.5 py-2.5',
+                isClickable && 'cursor-pointer active:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover',
+                getRowClassName?.(row),
+              ),
+              children: (
+                <>
+                  <div className="min-w-0 flex-1">{main}</div>
+                  {aside !== undefined && <div className="text-right shrink-0">{aside}</div>}
+                  {isClickable && (
+                    <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 -ml-0.5" aria-hidden="true" />
+                  )}
+                </>
+              ),
+            };
+            return removable ? (
+              <SwipeRow
                 key={getRowKey(row)}
-                role={isClickable ? rowRole : undefined}
-                tabIndex={isClickable ? 0 : undefined}
-                aria-label={isClickable ? getRowAriaLabel?.(row) : undefined}
-                onClick={isClickable ? () => onRowClick?.(row) : undefined}
-                onKeyDown={isClickable ? (e) => activate(e, () => onRowClick?.(row)) : undefined}
-                className={cn(
-                  'flex items-center justify-between gap-2 min-h-[52px] px-3.5 py-2.5',
-                  isClickable &&
-                    'cursor-pointer active:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover',
-                  getRowClassName?.(row),
-                )}
-              >
-                <div className="min-w-0 flex-1">{main}</div>
-                {aside !== undefined && <div className="text-right shrink-0">{aside}</div>}
-                {isClickable && <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 -ml-0.5" aria-hidden="true" />}
-              </li>
+                {...rowProps}
+                onRemove={() => removable.onRemove(row)}
+                removeLabel={removable.label(row)}
+              />
+            ) : (
+              <li key={getRowKey(row)} {...rowProps} />
             );
           })}
         </ul>
@@ -150,5 +167,105 @@ export function PagedList<T>(props: PagedListProps<T>) {
 
       {pagination && <InfiniteScrollSentinel {...pagination} />}
     </div>
+  );
+}
+
+function removeColumn<T>(removable: NonNullable<PagedListProps<T>['removable']>): DataTableColumn<T> {
+  return {
+    id: '__remove',
+    header: '',
+    align: 'right',
+    cellClassName: 'w-10 !py-0',
+    cell: (row) => (
+      <button
+        type="button"
+        aria-label={removable.label(row)}
+        title={removable.label(row)}
+        onClick={(e) => {
+          e.stopPropagation();
+          removable.onRemove(row);
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fg-subtle opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:text-negative hover:bg-negative-bg transition-[opacity,color] cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+      >
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+      </button>
+    ),
+  };
+}
+
+type SwipeRowProps = ComponentProps<'li'> & { onRemove: () => void; removeLabel: string };
+
+/**
+ * Phone card that can be pulled left to remove it: a red bin shows behind it; past 40 % of the
+ * width it slides out and collapses, otherwise it springs back. Vertical scrolling stays native
+ * (`touch-action: pan-y`), and the page-tab swipe ignores it (`data-swipe-ignore`).
+ */
+function SwipeRow({ onRemove, removeLabel, children, className, onClickCapture, ...li }: SwipeRowProps) {
+  const rowRef = useRef<HTMLLIElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const drag = useRef({ x0: 0, y0: 0, dx: 0, mode: null as 'h' | 'v' | null });
+
+  const setX = (x: number, animate: boolean) => {
+    const el = contentRef.current;
+    if (!el) return;
+    el.style.transition = animate ? 'transform 180ms cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
+    el.style.transform = x ? `translateX(${x}px)` : '';
+  };
+
+  return (
+    <li
+      {...li}
+      ref={rowRef}
+      data-swipe-ignore=""
+      aria-description={removeLabel}
+      className="relative overflow-hidden touch-pan-y"
+      onTouchStart={(e) => {
+        drag.current = { x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, mode: null };
+      }}
+      onTouchMove={(e) => {
+        const d = drag.current;
+        const dx = e.touches[0].clientX - d.x0;
+        const dy = e.touches[0].clientY - d.y0;
+        if (!d.mode && Math.max(Math.abs(dx), Math.abs(dy)) > 8) d.mode = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+        if (d.mode !== 'h') return;
+        d.dx = Math.min(0, dx);
+        setX(d.dx, false);
+      }}
+      onTouchEnd={() => {
+        const d = drag.current;
+        if (d.mode !== 'h') return;
+        const row = rowRef.current;
+        const width = row?.offsetWidth ?? 1;
+        if (-d.dx > width * 0.4 && row) {
+          setX(-width, true);
+          row.style.height = `${row.offsetHeight}px`;
+          requestAnimationFrame(() => {
+            row.style.transition = 'height 180ms ease-in 120ms';
+            row.style.height = '0px';
+          });
+          setTimeout(onRemove, 320);
+        } else {
+          setX(0, true);
+        }
+      }}
+      onClickCapture={(e) => {
+        // A drag is not a tap: never open the row after swiping it.
+        if (drag.current.mode === 'h') {
+          e.stopPropagation();
+          e.preventDefault();
+          drag.current.mode = null;
+          return;
+        }
+        onClickCapture?.(e);
+      }}
+    >
+      <div className="absolute inset-0 flex items-center justify-end pr-6 bg-negative text-white" aria-hidden="true">
+        <Trash2 className="h-5 w-5" />
+      </div>
+      <div ref={contentRef} className={cn('relative bg-surface', className)}>
+        {children}
+      </div>
+    </li>
   );
 }
