@@ -50,6 +50,13 @@ Open [http://localhost:8080](http://localhost:8080). With an empty data folder F
 
 **Update:** set the new `FOLIO_VERSION` in `.env` (or keep `latest`), then `docker compose pull && docker compose up -d`.
 
+### Install as app
+
+Browsers only install Folio as an app (PWA) over HTTPS; on `http://<LAN-IP>` you only get a bookmark on the home screen. Two ways:
+
+- **Simple: [Tailscale Serve](https://tailscale.com/kb/1312/serve).** On the server, run `tailscale serve --bg 8080` and open `https://<server>.<tailnet>.ts.net` on any device in your tailnet. The certificate is automatic (enable HTTPS certificates once in the Tailscale admin console).
+- **Own domain:** a reverse proxy with Let's Encrypt in front of Folio (Caddy, Traefik, Nginx Proxy Manager). To keep it LAN-only, point the domain at the server in your local DNS (split DNS) and get the certificate via DNS challenge.
+
 ### Build from source
 
 For development, build the image from a checkout instead of pulling it:
