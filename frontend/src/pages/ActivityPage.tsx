@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, FileCode2, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Eye, FileCode2, Pencil, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { AuditEntry, BackupItem } from '@/api/types';
@@ -9,10 +9,12 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
-import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
+import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
+import { useRowSheet } from '@/hooks/useRowSheet';
 import { ModalDialog } from '@/components/ui/Dialog';
 import { MarkdownView } from '@/components/ui/MarkdownView';
 import { Notice } from '@/components/ui/Notice';
+import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -28,7 +30,8 @@ import {
 } from '@/hooks/useQueries';
 import { formatBytes, formatTimestamp } from '@/lib/format';
 
-type ActivitySection = 'audit' | 'backups' | 'rules';
+const SECTIONS = ['audit', 'backups', 'rules'] as const;
+type ActivitySection = (typeof SECTIONS)[number];
 type RulesViewMode = 'edit' | 'preview';
 
 const LIST_SKELETON = <ListSkeleton rows={2} rowClassName="h-10" className="px-3.5 pb-4 md:px-5" />;
@@ -38,7 +41,7 @@ export function ActivityPage() {
   const { t } = useTranslation();
   const { locale, selectedFileId } = usePortfolio();
   const [section, setSection] = useState<ActivitySection>('audit');
-  const [selectedBackup, setSelectedBackup] = useState<BackupItem | null>(null);
+  const backupSheet = useRowSheet<BackupItem>();
   const [restoreTarget, setRestoreTarget] = useState<BackupItem | null>(null);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const [copiedRules, setCopiedRules] = useState(false);
@@ -175,12 +178,12 @@ export function ActivityPage() {
     <Page>
       <PageHeader
         title={t('activity.title')}
-        actions={
-          <SegmentedControl
+        tabs={
+          <PageTabs
             value={section}
             onValueChange={setSection}
             ariaLabel={t('activity.title')}
-            options={[
+            tabs={[
               { value: 'audit', label: t('activity.tabAudit') },
               { value: 'backups', label: t('activity.tabBackups') },
               { value: 'rules', label: t('activity.tabRules') },
@@ -201,219 +204,235 @@ export function ActivityPage() {
         </Notice>
       )}
 
-      {section === 'audit' && (
-        <PageSection title={t('activity.tabAudit')} aside={auditQuery.data && String(auditQuery.data.entries.length)}>
-          <QueryState query={auditQuery} loading={LIST_SKELETON} errorClassName="p-4">
-            {(audit) => (
-              <PagedList
-                rows={audit.entries}
-                columns={auditColumns}
-                getRowKey={auditKey}
-                rowType="display"
-                compact
-                borderedTop
-                emptyTitle={t('activity.auditEmpty')}
-                renderMobileRow={(entry) => ({
-                  main: (
-                    <div className="space-y-1 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Badge variant="accent">{entry.source || 'api'}</Badge>
-                          <Badge variant="default" className="font-mono text-[10px]">
-                            {entry.action}
-                          </Badge>
+      <TabPanel index={SECTIONS.indexOf(section)}>
+        {section === 'audit' && (
+          <PageSection title={t('activity.tabAudit')} aside={auditQuery.data && String(auditQuery.data.entries.length)}>
+            <QueryState query={auditQuery} loading={LIST_SKELETON} errorClassName="p-4">
+              {(audit) => (
+                <PagedList
+                  rows={audit.entries}
+                  columns={auditColumns}
+                  getRowKey={auditKey}
+                  rowType="display"
+                  compact
+                  borderedTop
+                  emptyTitle={t('activity.auditEmpty')}
+                  renderMobileRow={(entry) => ({
+                    main: (
+                      <div className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Badge variant="accent">{entry.source || 'api'}</Badge>
+                            <Badge variant="default" className="font-mono text-[10px]">
+                              {entry.action}
+                            </Badge>
+                          </div>
+                          <span className="text-fg-muted tabular-nums shrink-0">
+                            {formatTimestamp(entry.timestamp, locale)}
+                          </span>
                         </div>
-                        <span className="text-fg-muted tabular-nums shrink-0">
-                          {formatTimestamp(entry.timestamp, locale)}
-                        </span>
+                        <div className="text-fg">{entry.summary}</div>
+                        {entry.backupId && (
+                          <div className="font-mono text-[11px] text-fg-subtle truncate">{entry.backupId}</div>
+                        )}
                       </div>
-                      <div className="text-fg">{entry.summary}</div>
-                      {entry.backupId && (
-                        <div className="font-mono text-[11px] text-fg-subtle truncate">{entry.backupId}</div>
-                      )}
-                    </div>
-                  ),
-                })}
-              />
-            )}
-          </QueryState>
-        </PageSection>
-      )}
-
-      {section === 'backups' && (
-        <PageSection
-          title={
-            <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
-              <span>{t('activity.tabBackups')}</span>
-            </CardTitle>
-          }
-          aside={backupsQuery.data && String(backupsQuery.data.backups.length)}
-        >
-          <QueryState query={backupsQuery} loading={LIST_SKELETON} errorClassName="p-4">
-            {(backups) => (
-              <PagedList
-                rows={backups.backups}
-                columns={backupColumns}
-                getRowKey={(b) => b.backupId}
-                rowType="event"
-                onRowClick={setSelectedBackup}
-                getRowAriaLabel={(b) => `${t('activity.backup')} ${formatTimestamp(b.createdAt, locale)}`}
-                compact
-                borderedTop
-                emptyTitle={t('activity.backupsEmpty')}
-                renderMobileRow={(b) => ({
-                  main: (
-                    <div className="text-xs">
-                      <div className="text-sm text-fg tabular-nums">{formatTimestamp(b.createdAt, locale)}</div>
-                      <div className="text-fg-muted truncate mt-0.5">
-                        {triggerOf(b)?.summary ?? formatBytes(b.sizeBytes, locale)}
-                      </div>
-                      <div className="font-mono text-[11px] text-fg-subtle break-all mt-0.5">{b.backupId}</div>
-                    </div>
-                  ),
-                })}
-              />
-            )}
-          </QueryState>
-        </PageSection>
-      )}
-
-      {section === 'rules' && (
-        <PageSection>
-          <CardHeader className="md:pb-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="flex items-center gap-2">
-                <FileCode2 className="h-4 w-4 text-accent" aria-hidden="true" />
-                <span>{t('activity.tabRules')}</span>
-              </CardTitle>
-              {rulesQuery.data && (
-                <Badge variant={isStarterTemplate ? 'default' : 'accent'}>
-                  {isStarterTemplate ? t('activity.rulesSourceDefault') : t('activity.rulesSourceCustom')}
-                </Badge>
-              )}
-              {hasUnsavedRules && <Badge variant="default">{t('activity.unsavedChanges')}</Badge>}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {!isReadOnly && (
-                <SegmentedControl
-                  value={rulesMode}
-                  onValueChange={setRulesMode}
-                  ariaLabel={t('activity.tabRules')}
-                  size="sm"
-                  options={[
-                    { value: 'edit', label: t('activity.editMode') },
-                    { value: 'preview', label: t('activity.previewMode') },
-                  ]}
+                    ),
+                  })}
                 />
               )}
-              {!isReadOnly && hasUnsavedRules && (
+            </QueryState>
+          </PageSection>
+        )}
+
+        {section === 'backups' && (
+          <PageSection
+            title={
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span>{t('activity.tabBackups')}</span>
+              </CardTitle>
+            }
+            aside={backupsQuery.data && String(backupsQuery.data.backups.length)}
+          >
+            <QueryState query={backupsQuery} loading={LIST_SKELETON} errorClassName="p-4">
+              {(backups) => (
+                <PagedList
+                  rows={backups.backups}
+                  columns={backupColumns}
+                  getRowKey={(b) => b.backupId}
+                  rowType="event"
+                  onRowClick={backupSheet.open}
+                  getRowAriaLabel={(b) => `${t('activity.backup')} ${formatTimestamp(b.createdAt, locale)}`}
+                  compact
+                  borderedTop
+                  emptyTitle={t('activity.backupsEmpty')}
+                  renderMobileRow={(b) => ({
+                    main: (
+                      <div className="text-xs">
+                        <div className="text-sm text-fg tabular-nums">{formatTimestamp(b.createdAt, locale)}</div>
+                        <div className="text-fg-muted truncate mt-0.5">
+                          {triggerOf(b)?.summary ?? formatBytes(b.sizeBytes, locale)}
+                        </div>
+                        <div className="font-mono text-[11px] text-fg-subtle break-all mt-0.5">{b.backupId}</div>
+                      </div>
+                    ),
+                  })}
+                />
+              )}
+            </QueryState>
+          </PageSection>
+        )}
+
+        {section === 'rules' && (
+          <PageSection>
+            <CardHeader className="md:pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <FileCode2 className="h-4 w-4 text-accent" aria-hidden="true" />
+                  <span>{t('activity.tabRules')}</span>
+                </CardTitle>
+                {rulesQuery.data && (
+                  <Badge variant={isStarterTemplate ? 'default' : 'accent'}>
+                    {isStarterTemplate ? t('activity.rulesSourceDefault') : t('activity.rulesSourceCustom')}
+                  </Badge>
+                )}
+                {hasUnsavedRules && <Badge variant="default">{t('activity.unsavedChanges')}</Badge>}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!isReadOnly && (
+                  <SegmentedControl
+                    value={rulesMode}
+                    onValueChange={setRulesMode}
+                    ariaLabel={t('activity.tabRules')}
+                    size="sm"
+                    options={[
+                      { value: 'preview', label: t('activity.previewMode'), icon: Eye },
+                      { value: 'edit', label: t('activity.editMode'), icon: Pencil },
+                    ]}
+                  />
+                )}
+                {!isReadOnly && hasUnsavedRules && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={saveRulesMutation.isPending}
+                    onClick={() => {
+                      setRulesDraft(null);
+                      saveRulesMutation.reset();
+                    }}
+                  >
+                    {t('activity.discardChanges')}
+                  </Button>
+                )}
+                {!isReadOnly && (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={!hasUnsavedRules || saveRulesMutation.isPending}
+                    onClick={handleSaveRules}
+                  >
+                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{saveRulesMutation.isPending ? t('activity.savingRules') : t('activity.saveRules')}</span>
+                  </Button>
+                )}
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
-                  disabled={saveRulesMutation.isPending}
+                  disabled={!activeRulesText}
+                  onClick={() => void handleCopyRules()}
+                >
+                  {copiedRules ? (
+                    <Check className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copiedRules ? t('activity.copied') : t('activity.copyRules')}</span>
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-xs text-fg-muted">
+                {t('activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
+              </p>
+              {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
+              {rulesSavedNotice && <Notice tone="success">{t('activity.rulesSaved')}</Notice>}
+              <MutationError mutation={saveRulesMutation} />
+
+              <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
+                {() =>
+                  !isReadOnly && rulesMode === 'edit' ? (
+                    <textarea
+                      value={activeRulesText}
+                      onChange={(e) => {
+                        setRulesDraft(e.target.value);
+                        if (rulesSavedNotice) setRulesSavedNotice(false);
+                      }}
+                      aria-label={t('activity.tabRules')}
+                      placeholder={t('activity.rulesEditorPlaceholder')}
+                      spellCheck={false}
+                      className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-18.5rem)] md:min-h-[460px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
+                    />
+                  ) : (
+                    <MarkdownView content={activeRulesText} />
+                  )
+                }
+              </QueryState>
+            </CardContent>
+          </PageSection>
+        )}
+      </TabPanel>
+
+      <RowSheet sheet={backupSheet}>
+        {(selectedBackup, open, close) => (
+          <DetailSheet
+            open={open && Boolean(selectedBackup)}
+            onOpenChange={(next) => !next && close()}
+            title={t('activity.backup')}
+            subtitle={selectedBackup && formatTimestamp(selectedBackup.createdAt, locale)}
+            actions={
+              selectedBackup &&
+              !isReadOnly && (
+                <Button
+                  variant="secondary"
+                  disabled={isRestoring}
                   onClick={() => {
-                    setRulesDraft(null);
-                    saveRulesMutation.reset();
+                    setRestoreNotice(null);
+                    resetRestore();
+                    setRestoreTarget(selectedBackup);
+                    close();
                   }}
                 >
-                  {t('activity.discardChanges')}
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('activity.restore')}</span>
                 </Button>
-              )}
-              {!isReadOnly && (
-                <Button
-                  variant="default"
-                  size="sm"
-                  disabled={!hasUnsavedRules || saveRulesMutation.isPending}
-                  onClick={handleSaveRules}
-                >
-                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{saveRulesMutation.isPending ? t('activity.savingRules') : t('activity.saveRules')}</span>
-                </Button>
-              )}
-              <Button variant="secondary" size="sm" disabled={!activeRulesText} onClick={() => void handleCopyRules()}>
-                {copiedRules ? (
-                  <Check className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>{copiedRules ? t('activity.copied') : t('activity.copyRules')}</span>
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-xs text-fg-muted">
-              {t('activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
-            </p>
-            {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
-            {rulesSavedNotice && <Notice tone="success">{t('activity.rulesSaved')}</Notice>}
-            <MutationError mutation={saveRulesMutation} />
-
-            <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
-              {() =>
-                !isReadOnly && rulesMode === 'edit' ? (
-                  <textarea
-                    value={activeRulesText}
-                    onChange={(e) => {
-                      setRulesDraft(e.target.value);
-                      if (rulesSavedNotice) setRulesSavedNotice(false);
-                    }}
-                    aria-label={t('activity.tabRules')}
-                    placeholder={t('activity.rulesEditorPlaceholder')}
-                    spellCheck={false}
-                    className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-18.5rem)] md:min-h-[460px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
-                  />
-                ) : (
-                  <MarkdownView content={activeRulesText} />
-                )
-              }
-            </QueryState>
-          </CardContent>
-        </PageSection>
-      )}
-
-      <DetailSheet
-        open={Boolean(selectedBackup)}
-        onOpenChange={(open) => !open && setSelectedBackup(null)}
-        title={t('activity.backup')}
-        subtitle={selectedBackup && formatTimestamp(selectedBackup.createdAt, locale)}
-        actions={
-          selectedBackup &&
-          !isReadOnly && (
-            <Button
-              variant="secondary"
-              disabled={isRestoring}
-              onClick={() => {
-                setRestoreNotice(null);
-                resetRestore();
-                setRestoreTarget(selectedBackup);
-                setSelectedBackup(null);
-              }}
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>{t('activity.restore')}</span>
-            </Button>
-          )
-        }
-      >
-        {selectedBackup && (
-          <DetailFields
-            fields={[
-              { label: t('activity.backupFile'), value: selectedBackup.backupId, mono: true },
-              { label: t('activity.timestamp'), value: formatTimestamp(selectedBackup.createdAt, locale) },
-              {
-                label: t('activity.trigger'),
-                value: triggerOf(selectedBackup)?.summary ?? t('activity.triggerUnknown'),
-              },
-              { label: t('activity.action'), value: triggerOf(selectedBackup)?.action, mono: true },
-              { label: t('activity.source'), value: triggerOf(selectedBackup)?.source },
-              { label: t('activity.backupSize'), value: formatBytes(selectedBackup.sizeBytes, locale) },
-              { label: 'SHA-256', value: selectedBackup.sha256, mono: true },
-            ]}
-          />
+              )
+            }
+          >
+            {selectedBackup && (
+              <DetailFields
+                fields={[
+                  {
+                    label: t('activity.backupFile'),
+                    value: selectedBackup.backupId,
+                    mono: true,
+                    copy: selectedBackup.backupId,
+                  },
+                  { label: t('activity.timestamp'), value: formatTimestamp(selectedBackup.createdAt, locale) },
+                  {
+                    label: t('activity.trigger'),
+                    value: triggerOf(selectedBackup)?.summary ?? t('activity.triggerUnknown'),
+                  },
+                  { label: t('activity.action'), value: triggerOf(selectedBackup)?.action, mono: true },
+                  { label: t('activity.source'), value: triggerOf(selectedBackup)?.source },
+                  { label: t('activity.backupSize'), value: formatBytes(selectedBackup.sizeBytes, locale) },
+                  { label: 'SHA-256', value: selectedBackup.sha256, mono: true, copy: selectedBackup.sha256 },
+                ]}
+              />
+            )}
+          </DetailSheet>
         )}
-      </DetailSheet>
+      </RowSheet>
 
       <ModalDialog
         open={Boolean(restoreTarget)}

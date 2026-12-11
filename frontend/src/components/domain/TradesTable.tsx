@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TradeItem, TradeSortField } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
-import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
+import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
+import { useRowSheet } from '@/hooks/useRowSheet';
 import { PagedList } from '@/components/ui/PagedList';
 import { SortSelect } from '@/components/ui/SortSelect';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
@@ -38,7 +39,7 @@ export function TradesTable({
 }: TradesTableProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const [selected, setSelected] = useState<TradeItem | null>(null);
+  const sheet = useRowSheet<TradeItem>();
 
   const columns = useMemo<DataTableColumn<TradeItem>[]>(
     () => [
@@ -210,7 +211,7 @@ export function TradesTable({
         renderMobileRow={renderMobileRow}
         sort={sort}
         rowType="event"
-        onRowClick={setSelected}
+        onRowClick={sheet.open}
         getRowAriaLabel={(tr) => `${tr.securityName} ${formatDate(tr.entryDate, locale)}`}
         emptyTitle={emptyTitle}
         compact
@@ -230,7 +231,11 @@ export function TradesTable({
           />
         }
       />
-      <TradeSheet trade={selected} currency={currency} showSecurity={showSecurity} onClose={() => setSelected(null)} />
+      <RowSheet sheet={sheet}>
+        {(trade, open, close) => (
+          <TradeSheet trade={trade} open={open} currency={currency} showSecurity={showSecurity} onClose={close} />
+        )}
+      </RowSheet>
     </>
   );
 }
@@ -238,11 +243,13 @@ export function TradesTable({
 /** Every field of one trade, plus "Zum Wertpapier" when the list is not on that security's page. */
 function TradeSheet({
   trade,
+  open,
   currency,
   showSecurity,
   onClose,
 }: {
   trade: TradeItem | null;
+  open: boolean;
   currency: string;
   showSecurity: boolean;
   onClose: () => void;
@@ -254,7 +261,7 @@ function TradeSheet({
   const cur = tr?.currency || currency;
   return (
     <DetailSheet
-      open={Boolean(tr)}
+      open={open && Boolean(tr)}
       onOpenChange={(open) => !open && onClose()}
       title={tr?.securityName ?? ''}
       subtitle={

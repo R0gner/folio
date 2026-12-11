@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
+import { RowSheet } from '@/components/ui/DetailSheet';
+import { useRowSheet } from '@/hooks/useRowSheet';
 import { PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -217,7 +219,7 @@ function EntriesList({
 }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const [selected, setSelected] = useState<Booking | null>(null);
+  const sheet = useRowSheet<Booking>();
 
   const columns = useMemo<DataTableColumn<LedgerEntry>[]>(() => {
     const cols: DataTableColumn<LedgerEntry>[] = [
@@ -275,7 +277,7 @@ function EntriesList({
         columns={columns}
         getRowKey={(e) => e.uuid}
         rowType="event"
-        onRowClick={(e) => setSelected({ ...e, shares: isAccount ? null : e.shares })}
+        onRowClick={(e) => sheet.open({ ...e, shares: isAccount ? null : e.shares })}
         getRowAriaLabel={(e) => `${e.securityName ?? e.counterpartyName ?? e.type} ${formatDate(e.date, locale)}`}
         compact
         borderedTop
@@ -307,7 +309,9 @@ function EntriesList({
           ),
         })}
       />
-      <BookingSheet booking={selected} onClose={() => setSelected(null)} />
+      <RowSheet sheet={sheet}>
+        {(booking, open, close) => <BookingSheet booking={booking} open={open} onClose={close} />}
+      </RowSheet>
     </>
   );
 }

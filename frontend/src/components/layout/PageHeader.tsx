@@ -27,6 +27,8 @@ interface PageHeaderProps {
   actionsLayout?: 'stack' | 'inline';
   /** Section only: full-width rows below title and actions (search, filters). */
   children?: ReactNode;
+  /** Section only: `<PageTabs>` between the views of the page; sits flush at the header's bottom edge. */
+  tabs?: ReactNode;
   /** Detail only: data not there yet; keeps frame and back button, shows a title placeholder. */
   loading?: boolean;
   className?: string;
@@ -66,14 +68,29 @@ function DetailFrame({ className, children }: { className?: string; children: Re
   );
 }
 
-function SectionHeader({ title, subtitle, actions, actionsLayout = 'stack', children, className }: PageHeaderProps) {
-  const hasMobileContent = Boolean(subtitle || actions || children);
+function SectionHeader({
+  title,
+  subtitle,
+  actions,
+  actionsLayout = 'stack',
+  children,
+  tabs,
+  className,
+}: PageHeaderProps) {
+  const hasTopRow = Boolean(subtitle || actions);
   return (
-    <div className={cn(BAR, 'flex flex-col gap-2.5', !hasMobileContent && 'hidden md:flex', className)}>
+    <div
+      className={cn(
+        'flex flex-col md:gap-3 border-b border-border md:border-none bg-surface md:bg-transparent',
+        !hasTopRow && !children && (tabs ? 'border-b-0' : 'hidden md:flex'),
+        className,
+      )}
+    >
       <div
         className={cn(
-          'flex justify-between gap-2.5',
+          'px-3.5 py-3 md:p-0 flex justify-between gap-2.5',
           actionsLayout === 'inline' ? 'flex-row items-center' : 'flex-col md:flex-row md:items-center',
+          !hasTopRow && 'hidden md:flex',
         )}
       >
         <div className="min-w-0">
@@ -82,7 +99,9 @@ function SectionHeader({ title, subtitle, actions, actionsLayout = 'stack', chil
         </div>
         {actions}
       </div>
-      {children}
+      {/* Phones: tabs sit flush under the top bar; desktop: under the title. */}
+      {tabs && <div className="order-first md:order-none">{tabs}</div>}
+      {children && <div className={cn('px-3.5 pb-3 md:p-0', !hasTopRow && 'pt-3')}>{children}</div>}
     </div>
   );
 }
@@ -110,10 +129,9 @@ function LargeTitleHeader({
     const el = titleRef.current;
     if (!el) return;
     setLargeTitleInView(true);
-    const observer = new IntersectionObserver(
-      ([entry]) => setLargeTitleInView(entry.isIntersecting),
-      { rootMargin: TOP_BAR_OFFSET },
-    );
+    const observer = new IntersectionObserver(([entry]) => setLargeTitleInView(entry.isIntersecting), {
+      rootMargin: TOP_BAR_OFFSET,
+    });
     observer.observe(el);
     return () => {
       observer.disconnect();

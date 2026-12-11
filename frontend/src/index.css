@@ -72,6 +72,8 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: clip;
+  /* Horizontal swipes switch page tabs; never let them trigger the browser's history swipe. */
+  overscroll-behavior-x: none;
   background-color: var(--folio-bg);
   color: var(--folio-fg);
   font-family: var(--font-sans);
@@ -96,4 +98,99 @@ body {
 ::-webkit-scrollbar-thumb {
   background: var(--folio-border-strong);
   border-radius: 9999px;
+}
+
+/*
+ * Touch devices: UI text is not selectable, so a tap never selects a word and never opens Chrome's
+ * "Touch to Search" panel (Android PWA). Fields, the rules editor/preview and `.select-text` stay
+ * selectable; IDs in detail sheets have a copy button instead.
+ */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  [contenteditable],
+  .select-text {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+}
+
+/* Sheets (BottomSheet, DetailSheet): slide in from below (phone) or the right (desktop panel). */
+@keyframes folio-sheet-in-y {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes folio-sheet-out-y {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes folio-sheet-in-x {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes folio-sheet-out-x {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes folio-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes folio-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.folio-sheet[data-state='open'] {
+  animation: folio-sheet-in-y 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.folio-sheet[data-state='closed'] {
+  animation: folio-sheet-out-y 160ms ease-in forwards;
+}
+@media (min-width: 768px) {
+  .folio-sheet-panel[data-state='open'] {
+    animation-name: folio-sheet-in-x;
+  }
+  .folio-sheet-panel[data-state='closed'] {
+    animation-name: folio-sheet-out-x;
+  }
+}
+.folio-overlay[data-state='open'] {
+  animation: folio-fade-in 200ms ease-out;
+}
+.folio-overlay[data-state='closed'] {
+  animation: folio-fade-out 160ms ease-in forwards;
+}
+
+/* Page tabs: the new tab's content slides in from the side it came from. */
+@keyframes folio-tab-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--folio-tab-dir, 1) * 24px));
+  }
+}
+.folio-tab-panel {
+  animation: folio-tab-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-sheet,
+  .folio-overlay,
+  .folio-tab-panel {
+    animation-duration: 1ms !important;
+  }
+  .folio-tabs-indicator {
+    transition: none !important;
+  }
 }

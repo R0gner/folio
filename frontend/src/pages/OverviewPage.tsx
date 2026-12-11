@@ -255,7 +255,6 @@ export function OverviewPage() {
                 onValueChange={setChartMode}
                 ariaLabel={t('overview.performanceChart')}
                 size="sm"
-                variant="accent"
                 options={[
                   { value: 'value', label: t('overview.performanceModeValue') },
                   { value: 'percent', label: t('overview.performanceModePercent') },

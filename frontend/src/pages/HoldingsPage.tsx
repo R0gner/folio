@@ -12,7 +12,7 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { SortSelect } from '@/components/ui/SortSelect';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
@@ -83,9 +83,7 @@ export function HoldingsPage() {
     const items = data?.holdings ?? [];
     const q = search.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((h) =>
-      [h.name, h.ticker, h.isin, h.wkn].some((field) => field?.toLowerCase().includes(q)),
-    );
+    return items.filter((h) => [h.name, h.ticker, h.isin, h.wkn].some((field) => field?.toLowerCase().includes(q)));
   }, [data, search]);
   const rows = useSortedRows(filtered, sort, COMPARATORS, BY_VALUE_DESC);
 
@@ -180,8 +178,8 @@ export function HoldingsPage() {
         <>
           <div className="text-sm font-medium text-fg truncate">{item.name}</div>
           <div className="text-[11px] text-fg-muted truncate mt-0.5 tabular-nums">
-            {formatShares(item.shares, locale)} × {formatCurrency(item.currentPrice, item.securityCurrency, locale)}{' '}
-            · {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
+            {formatShares(item.shares, locale)} × {formatCurrency(item.currentPrice, item.securityCurrency, locale)} ·{' '}
+            {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
           </div>
         </>
       ),
@@ -211,13 +209,12 @@ export function HoldingsPage() {
           data &&
           `${t('holdings.count', { count: rows.length })} · ${formatCurrency(data.securitiesValue, activeCurrency, locale)}`
         }
-        actionsLayout="inline"
-        actions={
-          <SegmentedControl
+        tabs={
+          <PageTabs
             value={viewMode}
             onValueChange={setViewMode}
             ariaLabel={t('holdings.title')}
-            options={[
+            tabs={[
               { value: 'list', label: t('holdings.viewList') },
               { value: 'donut', label: t('holdings.viewDonut') },
             ]}
@@ -247,25 +244,27 @@ export function HoldingsPage() {
       </PageHeader>
 
       <QueryState query={holdingsQuery} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
-        {(holdings) =>
-          viewMode === 'donut' ? (
-            <HoldingsDonut data={holdings} currency={activeCurrency} onOpen={openSecurity} />
-          ) : (
-            <PageSection>
-              <PagedList
-                rows={rows}
-                columns={columns}
-                getRowKey={(row) => row.securityUuid}
-                renderMobileRow={renderMobileRow}
-                sort={sort}
-                rowType="object"
-                onRowClick={(row) => openSecurity(row.securityUuid)}
-                getRowAriaLabel={(row) => row.name}
-                emptyTitle={t('holdings.empty')}
-              />
-            </PageSection>
-          )
-        }
+        {(holdings) => (
+          <TabPanel index={viewMode === 'donut' ? 1 : 0}>
+            {viewMode === 'donut' ? (
+              <HoldingsDonut data={holdings} currency={activeCurrency} onOpen={openSecurity} />
+            ) : (
+              <PageSection>
+                <PagedList
+                  rows={rows}
+                  columns={columns}
+                  getRowKey={(row) => row.securityUuid}
+                  renderMobileRow={renderMobileRow}
+                  sort={sort}
+                  rowType="object"
+                  onRowClick={(row) => openSecurity(row.securityUuid)}
+                  getRowAriaLabel={(row) => row.name}
+                  emptyTitle={t('holdings.empty')}
+                />
+              </PageSection>
+            )}
+          </TabPanel>
+        )}
       </QueryState>
     </Page>
   );

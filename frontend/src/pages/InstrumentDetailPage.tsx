@@ -11,6 +11,8 @@ import {
 import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import { BUY_MARKER_COLOR, PriceHistoryChart, SELL_MARKER_COLOR } from '@/components/charts/PriceHistoryChart';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
+import { RowSheet } from '@/components/ui/DetailSheet';
+import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { WatchlistButton } from '@/components/domain/WatchlistButton';
@@ -21,6 +23,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { PageTabs } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -67,7 +70,7 @@ export function InstrumentDetailPage() {
   const [searchParams] = useSearchParams();
   const requestedTab = SECURITY_TABS.find((tab) => tab === searchParams.get('tab'));
   const [activeTab, setActiveTab] = useState<SecurityTab>(requestedTab ?? 'transactions');
-  const [selected, setSelected] = useState<Booking | null>(null);
+  const sheet = useRowSheet<Booking>();
   const activityRef = useRef<HTMLDivElement>(null);
   const txSort = useSortState<TxSortField>({
     fields: TX_FIELDS,
@@ -410,76 +413,72 @@ export function InstrumentDetailPage() {
       {(isInitialLoading || hasHistory) && (
         <div ref={activityRef} className="scroll-mt-16">
           <PageSection>
-            <CardHeader className="px-3.5 py-2.5 md:px-4 md:py-2.5">
-              <SegmentedControl
-                value={activeTab}
-                onValueChange={setActiveTab}
-                ariaLabel={t('instrument.transactions')}
-                size="sm"
-                options={[
-                  {
-                    value: 'transactions',
-                    label: isInitialLoading
-                      ? t('transactions.title')
-                      : `${t('transactions.title')} (${transactions.length})`,
-                  },
-                  {
-                    value: 'trades',
-                    label: tradesQuery.data
-                      ? `${t('trades.title')} (${tradesQuery.data.trades.length})`
-                      : t('trades.title'),
-                  },
-                  {
-                    value: 'dividends',
-                    label: isInitialLoading
-                      ? t('dividends.dividendsLabel')
-                      : `${t('dividends.dividendsLabel')} (${dividends.length})`,
-                  },
-                ]}
-              />
-              {activeTab === 'trades' && (
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {tradesQuery.data && tradesQuery.data.trades.length > 0 && (
-                    <span
-                      title={t('trades.totalPnl')}
-                      className={`text-xs font-semibold tabular-nums ${
-                        tradesQuery.data.summary.totalProfitLoss > 0
-                          ? 'text-positive'
-                          : tradesQuery.data.summary.totalProfitLoss < 0
-                            ? 'text-negative'
-                            : 'text-fg-muted'
-                      }`}
-                    >
-                      {formatCurrency(
-                        tradesQuery.data.summary.totalProfitLoss,
-                        tradesQuery.data.currency || activeCurrency,
-                        locale,
-                        { signed: true },
-                      )}
-                    </span>
-                  )}
-                  <SegmentedControl
-                    value={tradeStatus}
-                    onValueChange={setTradeStatus}
-                    ariaLabel={t('trades.status')}
-                    size="sm"
-                    options={[
-                      { value: 'all', label: t('trades.statusAll') },
-                      { value: 'open', label: t('trades.statusOpen') },
-                      { value: 'closed', label: t('trades.statusClosed') },
-                    ]}
-                  />
-                </div>
-              )}
-              {activeTab === 'dividends' && pos && dividends.length > 0 && (
-                <span
-                  title={t('instrument.dividendsReceived')}
-                  className="text-xs font-semibold tabular-nums text-positive"
-                >
-                  {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
-                </span>
-              )}
-            </CardHeader>
+            <PageTabs
+              value={activeTab}
+              onValueChange={setActiveTab}
+              ariaLabel={t('instrument.transactions')}
+              swipe={false}
+              className="md:px-4"
+              tabs={[
+                {
+                  value: 'transactions',
+                  label: t('transactions.title'),
+                  count: isInitialLoading ? undefined : transactions.length,
+                },
+                { value: 'trades', label: t('trades.title'), count: tradesQuery.data?.trades.length },
+                {
+                  value: 'dividends',
+                  label: t('dividends.dividendsLabel'),
+                  count: isInitialLoading ? undefined : dividends.length,
+                },
+              ]}
+            />
+            {(activeTab === 'trades' || (activeTab === 'dividends' && pos && dividends.length > 0)) && (
+              <CardHeader className="px-3.5 py-2.5 md:px-4 md:py-2.5">
+                {activeTab === 'trades' && (
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {tradesQuery.data && tradesQuery.data.trades.length > 0 && (
+                      <span
+                        title={t('trades.totalPnl')}
+                        className={`text-xs font-semibold tabular-nums ${
+                          tradesQuery.data.summary.totalProfitLoss > 0
+                            ? 'text-positive'
+                            : tradesQuery.data.summary.totalProfitLoss < 0
+                              ? 'text-negative'
+                              : 'text-fg-muted'
+                        }`}
+                      >
+                        {formatCurrency(
+                          tradesQuery.data.summary.totalProfitLoss,
+                          tradesQuery.data.currency || activeCurrency,
+                          locale,
+                          { signed: true },
+                        )}
+                      </span>
+                    )}
+                    <SegmentedControl
+                      value={tradeStatus}
+                      onValueChange={setTradeStatus}
+                      ariaLabel={t('trades.status')}
+                      size="sm"
+                      options={[
+                        { value: 'all', label: t('trades.statusAll') },
+                        { value: 'open', label: t('trades.statusOpen') },
+                        { value: 'closed', label: t('trades.statusClosed') },
+                      ]}
+                    />
+                  </div>
+                )}
+                {activeTab === 'dividends' && pos && dividends.length > 0 && (
+                  <span
+                    title={t('instrument.dividendsReceived')}
+                    className="text-xs font-semibold tabular-nums text-positive"
+                  >
+                    {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
+                  </span>
+                )}
+              </CardHeader>
+            )}
 
             {activeTab === 'trades' ? (
               <QueryState
@@ -502,7 +501,7 @@ export function InstrumentDetailPage() {
               <PagedList
                 rows={transactions}
                 rowType="event"
-                onRowClick={(tx) => setSelected(toBooking(tx, sec?.name))}
+                onRowClick={(tx) => sheet.open(toBooking(tx, sec?.name))}
                 getRowAriaLabel={(tx) =>
                   `${t(`transactions.types.${tx.type}`, { defaultValue: tx.type })} ${formatDate(tx.date, locale)}`
                 }
@@ -542,7 +541,7 @@ export function InstrumentDetailPage() {
               <PagedList
                 rows={dividends}
                 rowType="event"
-                onRowClick={(tx) => setSelected(toBooking(tx, sec?.name))}
+                onRowClick={(tx) => sheet.open(toBooking(tx, sec?.name))}
                 getRowAriaLabel={(tx) =>
                   `${t(`transactions.types.${tx.type}`, { defaultValue: tx.type })} ${formatDate(tx.date, locale)}`
                 }
@@ -586,7 +585,11 @@ export function InstrumentDetailPage() {
           </PageSection>
         </div>
       )}
-      <BookingSheet booking={selected} onClose={() => setSelected(null)} showSecurityAction={false} />
+      <RowSheet sheet={sheet}>
+        {(booking, open, close) => (
+          <BookingSheet booking={booking} open={open} onClose={close} showSecurityAction={false} />
+        )}
+      </RowSheet>
     </Page>
   );
 }

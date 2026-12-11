@@ -1,0 +1,116 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { usePageSwipe } from '@/hooks/useSwipe';
+import { cn } from '@/lib/cn';
+
+export interface PageTab<T extends string> {
+  value: T;
+  label: string;
+  /** Small count after the label, e.g. `(12)`. */
+  count?: number;
+}
+
+interface PageTabsProps<T extends string> {
+  value: T;
+  onValueChange: (value: T) => void;
+  tabs: readonly PageTab<T>[];
+  ariaLabel: string;
+  /** Phones: swipe left/right anywhere on the page to switch tabs. Off for tabs inside a section. */
+  swipe?: boolean;
+  className?: string;
+}
+
+/**
+ * Tabs between the views of one page (Aktivitäten | Backups | Buchungsregeln, Liste | Donut):
+ * underlined labels, the line glides to the active tab, tabs share the full width on phones and
+ * a horizontal swipe switches them. Not for modes or filters inside a view: those use
+ * `SegmentedControl`. Wrap each tab's content in `<TabPanel>`.
+ */
+export function PageTabs<T extends string>({
+  value,
+  onValueChange,
+  tabs,
+  ariaLabel,
+  swipe = true,
+  className,
+}: PageTabsProps<T>) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [indicator, setIndicator] = useState<CSSProperties>({ opacity: 0 });
+  const index = tabs.findIndex((tab) => tab.value === value);
+
+  usePageSwipe(swipe, (dir) => {
+    const next = tabs[index + dir];
+    if (next) onValueChange(next.value);
+  });
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const place = () => {
+      const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (active)
+        setIndicator({ transform: `translateX(${active.offsetLeft}px)`, width: active.offsetWidth, opacity: 1 });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [value, tabs]);
+
+  return (
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      className={cn('relative flex md:gap-6 border-b border-border', className)}
+    >
+      {tabs.map((tab) => {
+        const active = tab.value === value;
+        return (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onValueChange(tab.value)}
+            className={cn(
+              'flex-1 md:flex-none h-11 px-2 md:px-0.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
+              'focus:outline-none focus-visible:text-fg focus-visible:underline',
+              active ? 'text-fg' : 'text-fg-muted hover:text-fg',
+            )}
+          >
+            {tab.label}
+            {tab.count !== undefined && (
+              <span className={cn('ml-1.5 text-xs tabular-nums', active ? 'text-accent' : 'text-fg-subtle')}>
+                {tab.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+      <span
+        aria-hidden="true"
+        className="folio-tabs-indicator absolute bottom-[-1px] left-0 h-0.5 rounded-full bg-accent transition-[transform,width] duration-200 ease-out"
+        style={indicator}
+      />
+    </div>
+  );
+}
+
+/** Content of the active page tab; slides in from the side of the tab it came from. */
+export function TabPanel({ index, children, className }: { index: number; children: ReactNode; className?: string }) {
+  const previous = useRef(index);
+  const direction = index >= previous.current ? 1 : -1;
+  useLayoutEffect(() => {
+    previous.current = index;
+  }, [index]);
+  return (
+    <div
+      key={index}
+      role="tabpanel"
+      className={cn('folio-tab-panel space-y-0 md:space-y-5', className)}
+      style={{ '--folio-tab-dir': direction } as CSSProperties}
+    >
+      {children}
+    </div>
+  );
+}

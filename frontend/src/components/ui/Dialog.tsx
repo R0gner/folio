@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
+import { useSwipeToClose } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
 
 interface DialogBaseProps {
@@ -27,26 +28,89 @@ function CloseButton({ className, size = 'icon' }: { className?: string; size?: 
   );
 }
 
-/** Mobile bottom sheet (filters, settings, and on phones the home of v0.3's edit forms). */
-export function BottomSheet({ open, onOpenChange, title, trigger, children }: DialogBaseProps) {
+interface SheetShellProps extends DialogBaseProps {
+  /** Small line under the title. */
+  subtitle?: ReactNode;
+  /** Pinned under the scrolling content (actions); full width on phones. */
+  footer?: ReactNode;
+  /** Desktop: a full-height side panel on the right instead of a bottom sheet. */
+  panel?: boolean;
+  /** Pinned under the title, outside the scroller (a search field): never moves when results change. */
+  pinned?: ReactNode;
+  /**
+   * Fixed height instead of content height, for sheets whose content changes while typing (search).
+   * With `interactive-widget=resizes-content` the height follows the on-screen keyboard.
+   */
+  tall?: boolean;
+}
+
+/**
+ * Shared frame of `BottomSheet` and `DetailSheet`: slides in (~200 ms, from below; side panels from
+ * the right), and on phones a drag on the handle or the content at its top closes it.
+ */
+export function SheetShell({
+  open,
+  onOpenChange,
+  title,
+  subtitle,
+  trigger,
+  footer,
+  panel = false,
+  pinned,
+  tall = false,
+  children,
+}: SheetShellProps) {
+  // Callback ref: Radix mounts the portal content a render after `open` flips.
+  const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useSwipeToClose(sheetEl, scrollRef, () => onOpenChange(false));
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className={OVERLAY} />
+        <RadixDialog.Overlay className={cn(OVERLAY, 'folio-overlay')} />
         <RadixDialog.Content
+          ref={setSheetEl}
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl border-t border-border bg-surface p-5 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto focus:outline-none"
+          className={cn(
+            'folio-sheet fixed z-50 flex flex-col bg-surface shadow-2xl focus:outline-none',
+            'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t border-border',
+            tall && 'h-[85dvh] md:h-auto md:min-h-[60vh]',
+            panel &&
+              'folio-sheet-panel md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[420px] md:rounded-none md:border-t-0 md:border-l',
+          )}
         >
-          <div className="flex items-center justify-between mb-4">
-            <RadixDialog.Title className="text-sm font-semibold text-fg">{title}</RadixDialog.Title>
-            <CloseButton className="h-11 w-11" />
+          <div className={cn('flex justify-center pt-2 pb-1', panel && 'md:hidden')} aria-hidden="true">
+            <span className="h-1 w-10 rounded-full bg-border-strong" />
           </div>
-          {children}
+          <div className="flex items-start justify-between gap-3 px-5 pt-2 pb-3 md:pt-4">
+            <div className="min-w-0">
+              <RadixDialog.Title className="text-base font-semibold text-fg break-words">{title}</RadixDialog.Title>
+              {subtitle && <div className="mt-1 text-xs text-fg-muted">{subtitle}</div>}
+            </div>
+            <CloseButton className="h-11 w-11 -mr-2 -mt-2 shrink-0" />
+          </div>
+          {pinned && <div className="px-5 pb-3">{pinned}</div>}
+          <div
+            ref={scrollRef}
+            className={cn('flex-1 overflow-y-auto overscroll-contain px-5', footer ? 'pb-4' : 'pb-8')}
+          >
+            {children}
+          </div>
+          {footer && (
+            <div className="flex flex-col gap-2 border-t border-border px-5 pt-3 pb-8 md:pb-5 md:flex-row md:justify-end">
+              {footer}
+            </div>
+          )}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );
+}
+
+/** Mobile bottom sheet (filters, settings, pickers, and on phones the home of v0.3's edit forms). */
+export function BottomSheet(props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall'>) {
+  return <SheetShell {...props} />;
 }
 
 interface ModalDialogProps extends DialogBaseProps {

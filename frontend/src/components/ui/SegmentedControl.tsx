@@ -1,8 +1,12 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  /** Optional leading icon (e.g. Vorschau 👁 / Bearbeiten ✎). */
+  icon?: LucideIcon;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -11,13 +15,13 @@ interface SegmentedControlProps<T extends string> {
   options: readonly SegmentedOption<T>[];
   ariaLabel: string;
   size?: 'sm' | 'md';
-  variant?: 'surface' | 'accent';
   className?: string;
 }
 
 /**
- * Canonical SegmentedControl primitive used for mode toggles
- * (`Value | Return (%)`, `List | Donut`, `All | Open | Closed`, `Monthly | Annual`, `Donut | Over Time | Treemap`).
+ * Mode switch inside a view (`Monatlich | Jährlich`, `Vorschau | Bearbeiten`, `Alle | Offen |
+ * Geschlossen`): a compact pill with a thumb that slides to the active option. Switching between
+ * the views of a page is `PageTabs`, never this.
  */
 export function SegmentedControl<T extends string>({
   value,
@@ -25,17 +29,39 @@ export function SegmentedControl<T extends string>({
   options,
   ariaLabel,
   size = 'md',
-  variant = 'surface',
   className,
 }: SegmentedControlProps<T>) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<CSSProperties>({ opacity: 0 });
+
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const place = () => {
+      const active = group.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (active) setThumb({ transform: `translateX(${active.offsetLeft}px)`, width: active.offsetWidth, opacity: 1 });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [value, options]);
+
   return (
     <div
+      ref={groupRef}
       role="group"
       aria-label={ariaLabel}
-      className={cn('inline-flex rounded-lg border border-border bg-bg p-0.5 shrink-0', className)}
+      className={cn('relative inline-flex rounded-full bg-surface-hover p-0.5 shrink-0', className)}
     >
+      <span
+        aria-hidden="true"
+        className="folio-tabs-indicator absolute inset-y-0.5 left-0 rounded-full bg-accent/20 ring-1 ring-accent/40 transition-[transform,width] duration-200 ease-out"
+        style={thumb}
+      />
       {options.map((opt) => {
         const active = value === opt.value;
+        const Icon = opt.icon;
         return (
           <button
             key={opt.value}
@@ -43,15 +69,12 @@ export function SegmentedControl<T extends string>({
             onClick={() => onValueChange(opt.value)}
             aria-pressed={active}
             className={cn(
-              'font-medium rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
-              size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
-              active
-                ? variant === 'accent'
-                  ? 'bg-accent/15 text-accent'
-                  : 'bg-surface text-fg shadow-xs'
-                : 'text-fg-muted hover:text-fg',
+              'relative inline-flex items-center gap-1 rounded-full font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+              size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-xs',
+              active ? 'text-accent' : 'text-fg-muted hover:text-fg',
             )}
           >
+            {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
             {opt.label}
           </button>
         );

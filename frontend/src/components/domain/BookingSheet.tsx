@@ -32,15 +32,17 @@ export interface Booking {
 }
 
 /**
- * Detail sheet of one booking (event row). "Zum Wertpapier" leads to the security unless the list
+ * Detail sheet of one booking (event row), rendered inside `<RowSheet>`. "Zum Wertpapier" leads to the security unless the list
  * already sits on that security's page (`showSecurityAction={false}`).
  */
 export function BookingSheet({
   booking,
+  open,
   onClose,
   showSecurityAction = true,
 }: {
   booking: Booking | null;
+  open: boolean;
   onClose: () => void;
   showSecurityAction?: boolean;
 }) {
@@ -52,7 +54,7 @@ export function BookingSheet({
 
   return (
     <DetailSheet
-      open={Boolean(b)}
+      open={open && Boolean(b)}
       onOpenChange={(open) => !open && onClose()}
       title={
         b?.securityName ??
@@ -108,7 +110,7 @@ export function BookingSheet({
                 b.balance !== null && b.balance !== undefined ? formatCurrency(b.balance, b.currency, locale) : null,
             },
             { label: t('transactions.security'), value: b.securityName },
-            { label: 'ISIN', value: b.securityIsin, mono: true },
+            { label: 'ISIN', value: b.securityIsin, mono: true, copy: b.securityIsin ?? undefined },
             { label: t('transactions.portfolio'), value: b.portfolioName },
             { label: t('transactions.cashAccount'), value: b.accountName },
             {

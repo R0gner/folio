@@ -313,9 +313,14 @@ function AddSecuritySheet({
   }, [instruments.data, listed, search]);
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={t('watchlists.addTo', { name: watchlist.name })}>
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('watchlists.addTo', { name: watchlist.name })}
+      tall
+      pinned={<SearchInput value={search} onValueChange={setSearch} label={t('watchlists.searchSecurity')} />}
+    >
       <div className="space-y-3">
-        <SearchInput value={search} onValueChange={setSearch} label={t('watchlists.searchSecurity')} />
         <MutationError mutation={mutation} />
         <QueryState query={instruments} loading={<ListSkeleton rows={3} rowClassName="h-10" />}>
           {() =>

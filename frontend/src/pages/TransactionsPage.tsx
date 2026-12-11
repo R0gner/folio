@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TransactionItem, TransactionsResponse } from '@/api/types';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
+import { RowSheet } from '@/components/ui/DetailSheet';
+import { useRowSheet } from '@/hooks/useRowSheet';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { DataTableColumn } from '@/components/ui/DataTable';
@@ -28,7 +30,7 @@ const selectTransactions = (page: TransactionsResponse) => page.transactions;
 export function TransactionsPage() {
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
-  const [selected, setSelected] = useState<Booking | null>(null);
+  const sheet = useRowSheet<Booking>();
   const [search, setSearch] = usePersistentState('folio.transactions.search', '', { isValid: isString });
   const [selectedType, setSelectedType] = usePersistentState<string>('folio.transactions.type', 'ALL', {
     isValid: isOneOf(TRANSACTION_TYPE_FILTERS),
@@ -205,7 +207,7 @@ export function TransactionsPage() {
               sort={sort}
               rowType="event"
               onRowClick={(tx) =>
-                setSelected({ ...tx, reporting: { amount: tx.amountInReportingCurrency, currency: activeCurrency } })
+                sheet.open({ ...tx, reporting: { amount: tx.amountInReportingCurrency, currency: activeCurrency } })
               }
               getRowAriaLabel={(tx) => `${tx.securityName ?? tx.type} ${formatDate(tx.date, locale)}`}
               pagination={pagination}
@@ -214,7 +216,9 @@ export function TransactionsPage() {
           </PageSection>
         )}
       </QueryState>
-      <BookingSheet booking={selected} onClose={() => setSelected(null)} />
+      <RowSheet sheet={sheet}>
+        {(booking, open, close) => <BookingSheet booking={booking} open={open} onClose={close} />}
+      </RowSheet>
     </Page>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Eye, Moon, Pencil, Sun } from 'lucide-react';
 import type { PerformanceSeriesPoint } from '@/api/types';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
@@ -18,6 +18,7 @@ import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
+import { PageTabs } from '@/components/ui/PageTabs';
 import { PagedList, type RowType } from '@/components/ui/PagedList';
 import { QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -209,15 +210,15 @@ export function DevComponentsPage() {
               <PageHeader
                 title="Holdings"
                 subtitle="12 positions · €24,550.50"
-                actionsLayout="inline"
-                actions={
-                  <SegmentedControl
+                tabs={
+                  <PageTabs
                     value={segMode}
                     onValueChange={setSegMode}
                     ariaLabel="Sample view"
-                    options={[
+                    swipe={false}
+                    tabs={[
                       { value: 'value', label: 'List' },
-                      { value: 'percent', label: 'Donut' },
+                      { value: 'percent', label: 'Donut', count: 10 },
                     ]}
                   />
                 }
@@ -449,6 +450,10 @@ export function DevComponentsPage() {
           <CardTitle>SegmentedControl, TimeframeBar, Switch, Buttons, Badges &amp; Input</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <p className="text-xs text-fg-muted">
+            <code>PageTabs</code> (above, in the PageHeader) switch the views of a page: underline that glides, swipe on
+            phones. <code>SegmentedControl</code> switches a mode inside a view: compact pill with a sliding thumb.
+          </p>
           <div className="flex flex-wrap items-center gap-3">
             <SegmentedControl
               value={segMode}
@@ -457,6 +462,16 @@ export function DevComponentsPage() {
               options={[
                 { value: 'value', label: 'Value' },
                 { value: 'percent', label: 'Return (%)' },
+              ]}
+            />
+            <SegmentedControl
+              value={segMode}
+              onValueChange={setSegMode}
+              ariaLabel="Sample mode with icons"
+              size="sm"
+              options={[
+                { value: 'value', label: 'Preview', icon: Eye },
+                { value: 'percent', label: 'Edit', icon: Pencil },
               ]}
             />
             <TimeframeBar />

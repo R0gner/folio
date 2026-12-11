@@ -15,7 +15,7 @@ export function MarkdownView({ content, className }: MarkdownViewProps) {
   return (
     <div
       className={cn(
-        'rounded-lg border border-border bg-bg p-4 md:p-5 text-fg break-words',
+        'select-text rounded-lg border border-border bg-bg p-4 md:p-5 text-fg break-words',
         className,
       )}
     >

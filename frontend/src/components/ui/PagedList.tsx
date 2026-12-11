@@ -1,12 +1,10 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
-import {
-  InfiniteScrollSentinel,
-  type InfiniteScrollSentinelProps,
-} from '@/components/ui/InfiniteScrollSentinel';
+import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
 import type { SortState } from '@/hooks/useSort';
+import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/cn';
 
 export interface MobileRow {
@@ -68,6 +66,8 @@ const activate = (e: KeyboardEvent, run: () => void) => {
  * Every list in a page uses it. Cells never contain links or buttons of their own.
  */
 export function PagedList<T>(props: PagedListProps<T>) {
+  // Render only the layout in use: half the DOM, so sheets and scroll locks stay fast on long lists.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   const {
     rows,
     columns,
@@ -96,32 +96,30 @@ export function PagedList<T>(props: PagedListProps<T>) {
 
   return (
     <div className={className}>
-      <DataTable
-        className={renderMobileRow ? 'hidden md:block' : undefined}
-        data={rows as T[]}
-        columns={columns}
-        getRowKey={getRowKey}
-        sortBy={sort?.sortBy}
-        sortDir={sort?.sortDir}
-        onSort={sort?.onSort}
-        onRowClick={onRowClick}
-        isRowClickable={isRowClickable}
-        getRowAriaLabel={getRowAriaLabel}
-        rowRole={rowRole}
-        getRowClassName={getRowClassName}
-        compact={compact}
-        borderedTop={borderedTop}
-      />
+      {(desktop || !renderMobileRow) && (
+        <DataTable
+          data={rows as T[]}
+          columns={columns}
+          getRowKey={getRowKey}
+          sortBy={sort?.sortBy}
+          sortDir={sort?.sortDir}
+          onSort={sort?.onSort}
+          onRowClick={onRowClick}
+          isRowClickable={isRowClickable}
+          getRowAriaLabel={getRowAriaLabel}
+          rowRole={rowRole}
+          getRowClassName={getRowClassName}
+          compact={compact}
+          borderedTop={borderedTop}
+        />
+      )}
 
-      {renderMobileRow && mobileToolbar && (
+      {!desktop && renderMobileRow && mobileToolbar && (
         <div className="md:hidden px-3.5 py-2 border-y border-border bg-surface-subtle">{mobileToolbar}</div>
       )}
-      {renderMobileRow && (
+      {!desktop && renderMobileRow && (
         <ul
-          className={cn(
-            'md:hidden divide-y divide-border',
-            borderedTop && !mobileToolbar && 'border-t border-border',
-          )}
+          className={cn('md:hidden divide-y divide-border', borderedTop && !mobileToolbar && 'border-t border-border')}
         >
           {rows.map((row) => {
             const { main, aside } = renderMobileRow(row);
@@ -143,9 +141,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
               >
                 <div className="min-w-0 flex-1">{main}</div>
                 {aside !== undefined && <div className="text-right shrink-0">{aside}</div>}
-                {isClickable && (
-                  <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 -ml-0.5" aria-hidden="true" />
-                )}
+                {isClickable && <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 -ml-0.5" aria-hidden="true" />}
               </li>
             );
           })}
