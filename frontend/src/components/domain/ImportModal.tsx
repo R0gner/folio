@@ -162,31 +162,31 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   );
 
   const handleRemoveFile = (index: number) => {
-    const removed = selectedFiles[index];
     const remaining = selectedFiles.filter((_, i) => i !== index);
     if (remaining.length === 0 || !fileKind) {
       resetState();
       return;
     }
     setSelectedFiles(remaining);
-    // Drop the file's rows right away so the other files keep their results (no flicker).
-    setPreview((prev) =>
-      prev && {
+    // A running analysis still includes the removed file, so it restarts (the latest request wins).
+    if (importMutation.isPending) {
+      runPreview(remaining, fileKind);
+      return;
+    }
+    // Every document is extracted on its own (no merging across files) and duplicates are checked
+    // against the portfolio only, so the other files' results stay valid: no new request.
+    setPreview((prev) => {
+      if (!prev || prev.files.length !== selectedFiles.length) return prev;
+      // The server reports sanitized file names, so results are matched by position.
+      const removed = prev.files[index].filename;
+      return {
         ...prev,
-        files: prev.files.filter((r) => r.filename !== removed.name),
-        items: prev.items.filter((it) => it.filename !== removed.name),
-      },
-    );
-    // An unrecognized file contributed nothing; otherwise PP may merge documents across files
-    // (e.g. a tax notice into its trade), so the rest is recomputed in the background.
-    const removedResult = preview?.files.find((r) => r.filename === removed.name);
-    if (!removedResult || removedResult.itemCount > 0) runPreview(remaining, fileKind);
+        files: prev.files.filter((_, i) => i !== index),
+        items: prev.items.filter((it) => it.filename !== removed),
+      };
+    });
   };
 
-  const resultsByName = useMemo(
-    () => new Map((preview?.files ?? []).map((r) => [r.filename, r])),
-    [preview],
-  );
   const committing = importMutation.isPending && importMutation.variables?.dryRun === false;
   const analyzing = importMutation.isPending && !committing;
   // A preview is recomputed while the previous one stays visible (dimmed), never blanked.
@@ -412,7 +412,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 {selectedFiles.length > 0 && (
                   <ul className="rounded-lg border border-border divide-y divide-border" aria-label={t('import.selectedFiles')}>
                     {selectedFiles.map((f, i) => {
-                      const result = resultsByName.get(f.name);
+                      const result =
+                        preview && preview.files.length === selectedFiles.length ? preview.files[i] : undefined;
                       const recognized = result && result.itemCount > 0;
                       const FileIcon = fileKind === 'csv' ? FileSpreadsheet : FileText;
                       return (
