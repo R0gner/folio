@@ -1,43 +1,203 @@
 package dev.folio.core.ops;
 
+import static dev.folio.core.CoreStrings.trimToNull;
+
+import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
+import dev.folio.core.CoreErrors.CoreValidationException;
 import java.util.List;
+import java.util.Locale;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.money.CurrencyUnit;
 
 /** Cash account and depot (PP portfolio) operations. */
 public final class AccountOps {
 
     private AccountOps() {}
 
-    public record UpdateInput(
-        @Doc(value = "Account or depot UUID.", required = true) String uuid,
+    public record AccountCreateInput(
+        @Doc(value = "Name, unique among cash accounts (case-insensitive), e.g. 'Trading 212 Cash'.", required = true)
+        String name,
+        @Doc("ISO 4217 currency. Defaults to the file's base currency.") String currency,
+        @Doc("Free-text note.") String note
+    ) {}
+
+    public record AccountUpdateInput(
+        @Doc(value = "Cash account UUID.", required = true) String uuid,
+        @Doc("New name, unique among cash accounts.") String name,
+        @Doc("ISO 4217 currency. Only allowed while the account has no transactions.") String currency,
+        @Doc("Note; empty string clears it.") String note,
         @Doc("Retired (inactive) flag. Retired accounts are hidden from pickers but keep their history.") Boolean retired
     ) {}
 
-    public record AccountState(String uuid, String kind, String name, boolean retired) {}
+    public record DepotCreateInput(
+        @Doc(value = "Name, unique among depots (case-insensitive), e.g. 'Trading 212'.", required = true) String name,
+        @Doc("Reference cash account UUID (or a $ref from the same changeset). Buys and sells book cash there. "
+            + "Defaults to none; PP then asks for an account on every buy.") String referenceAccountUuid,
+        @Doc("Free-text note.") String note
+    ) {}
+
+    public record DepotUpdateInput(
+        @Doc(value = "Depot UUID.", required = true) String uuid,
+        @Doc("New name, unique among depots.") String name,
+        @Doc("New reference cash account UUID.") String referenceAccountUuid,
+        @Doc("Note; empty string clears it.") String note,
+        @Doc("Retired (inactive) flag.") Boolean retired
+    ) {}
+
+    public record DeleteInput(
+        @Doc(value = "UUID. Only accounts/depots without any transactions can be deleted; retire the others.",
+            required = true)
+        String uuid
+    ) {}
+
+    public record AccountState(String uuid, String kind, String name, String currency, String note,
+                               String referenceAccountUuid, boolean retired) {}
+
+    public record Deleted(String uuid, String kind, String name) {}
 
     static List<Operation<?>> all() {
         return List.of(
-            Operation.of("account.update", "Change a cash account.", UpdateInput.class, "ACCOUNT_UPDATED",
+            Operation.of("account.create", "Create a cash account (Verrechnungskonto).",
+                AccountCreateInput.class, "ACCOUNT_CREATED",
+                (client, in, ctx) -> {
+                    String name = Inputs.required(in.name(), "name");
+                    requireUniqueAccountName(client, name, null);
+                    Account account = new Account(name);
+                    account.setCurrencyCode(currency(client, in.currency()));
+                    account.setNote(trimToNull(in.note()));
+                    client.addAccount(account);
+                    AccountState s = state(account);
+                    return OpOutcome.changed(s.uuid(), s, "Created cash account '" + name + "' (" + s.uuid() + ")");
+                }),
+            Operation.of("account.update", "Rename a cash account, change its note, currency or retired flag. "
+                    + "Omitted fields stay unchanged.",
+                AccountUpdateInput.class, "ACCOUNT_UPDATED",
                 (client, in, ctx) -> {
                     Account account = requireAccount(client, Inputs.required(in.uuid(), "uuid"));
+                    if (in.name() != null) {
+                        String name = Inputs.required(in.name(), "name");
+                        requireUniqueAccountName(client, name, account);
+                        account.setName(name);
+                    }
+                    if (in.currency() != null) {
+                        String currency = currency(client, in.currency());
+                        if (!currency.equals(account.getCurrencyCode()) && !account.getTransactions().isEmpty()) {
+                            throw new CoreValidationException("Cannot change the currency of '" + account.getName()
+                                + "' because it has transactions.");
+                        }
+                        account.setCurrencyCode(currency);
+                    }
+                    if (in.note() != null) account.setNote(trimToNull(in.note()));
                     if (in.retired() != null) account.setRetired(in.retired());
-                    return updated(new AccountState(account.getUUID(), "ACCOUNT", account.getName(), account.isRetired()));
+                    return updated(state(account));
                 }),
-            Operation.of("depot.update", "Change a depot (securities account).", UpdateInput.class, "ACCOUNT_UPDATED",
+            Operation.of("account.delete", "Delete a cash account that has no transactions and is no depot's "
+                    + "reference account.",
+                DeleteInput.class, "ACCOUNT_DELETED",
+                (client, in, ctx) -> {
+                    Account account = requireAccount(client, Inputs.required(in.uuid(), "uuid"));
+                    if (!account.getTransactions().isEmpty()) {
+                        throw new CoreValidationException("Cash account '" + account.getName() + "' has "
+                            + account.getTransactions().size() + " transaction(s); retire it instead.");
+                    }
+                    for (Portfolio p : client.getPortfolios()) {
+                        if (p.getReferenceAccount() == account) {
+                            throw new CoreValidationException("Cash account '" + account.getName()
+                                + "' is the reference account of depot '" + p.getName() + "'.");
+                        }
+                    }
+                    client.removeAccount(account);
+                    return OpOutcome.changed(account.getUUID(), new Deleted(account.getUUID(), "ACCOUNT", account.getName()),
+                        "Deleted cash account '" + account.getName() + "' (" + account.getUUID() + ")");
+                }),
+            Operation.of("depot.create", "Create a depot (securities account).",
+                DepotCreateInput.class, "DEPOT_CREATED",
+                (client, in, ctx) -> {
+                    String name = Inputs.required(in.name(), "name");
+                    requireUniqueDepotName(client, name, null);
+                    Portfolio depot = new Portfolio(name);
+                    if (trimToNull(in.referenceAccountUuid()) != null) {
+                        depot.setReferenceAccount(requireAccount(client, in.referenceAccountUuid().trim()));
+                    }
+                    depot.setNote(trimToNull(in.note()));
+                    client.addPortfolio(depot);
+                    AccountState s = state(depot);
+                    return OpOutcome.changed(s.uuid(), s, "Created depot '" + name + "' (" + s.uuid() + ")");
+                }),
+            Operation.of("depot.update", "Rename a depot, change its reference account, note or retired flag. "
+                    + "Omitted fields stay unchanged.",
+                DepotUpdateInput.class, "ACCOUNT_UPDATED",
                 (client, in, ctx) -> {
                     Portfolio depot = requireDepot(client, Inputs.required(in.uuid(), "uuid"));
+                    if (in.name() != null) {
+                        String name = Inputs.required(in.name(), "name");
+                        requireUniqueDepotName(client, name, depot);
+                        depot.setName(name);
+                    }
+                    if (in.referenceAccountUuid() != null) {
+                        depot.setReferenceAccount(requireAccount(client, Inputs.required(in.referenceAccountUuid(),
+                            "referenceAccountUuid")));
+                    }
+                    if (in.note() != null) depot.setNote(trimToNull(in.note()));
                     if (in.retired() != null) depot.setRetired(in.retired());
-                    return updated(new AccountState(depot.getUUID(), "PORTFOLIO", depot.getName(), depot.isRetired()));
+                    return updated(state(depot));
+                }),
+            Operation.of("depot.delete", "Delete a depot that has no transactions.",
+                DeleteInput.class, "DEPOT_DELETED",
+                (client, in, ctx) -> {
+                    Portfolio depot = requireDepot(client, Inputs.required(in.uuid(), "uuid"));
+                    if (!depot.getTransactions().isEmpty()) {
+                        throw new CoreValidationException("Depot '" + depot.getName() + "' has "
+                            + depot.getTransactions().size() + " transaction(s); retire it instead.");
+                    }
+                    client.removePortfolio(depot);
+                    return OpOutcome.changed(depot.getUUID(), new Deleted(depot.getUUID(), "PORTFOLIO", depot.getName()),
+                        "Deleted depot '" + depot.getName() + "' (" + depot.getUUID() + ")");
                 })
         );
     }
 
-    private static OpOutcome updated(AccountState state) {
-        String what = state.retired() ? "Marked inactive: " : "Marked active: ";
-        return OpOutcome.changed(state.uuid(), state, what + state.name() + " (" + state.uuid() + ")");
+    private static OpOutcome updated(AccountState s) {
+        return OpOutcome.changed(s.uuid(), s, "Updated " + ("ACCOUNT".equals(s.kind()) ? "cash account" : "depot")
+            + " '" + s.name() + "' (" + s.uuid() + ")" + (s.retired() ? ", inactive" : ""));
+    }
+
+    private static AccountState state(Account a) {
+        return new AccountState(a.getUUID(), "ACCOUNT", a.getName(), a.getCurrencyCode(), a.getNote(), null, a.isRetired());
+    }
+
+    private static AccountState state(Portfolio p) {
+        Account ref = p.getReferenceAccount();
+        return new AccountState(p.getUUID(), "PORTFOLIO", p.getName(), ref != null ? ref.getCurrencyCode() : null,
+            p.getNote(), ref != null ? ref.getUUID() : null, p.isRetired());
+    }
+
+    static String currency(Client client, String raw) {
+        if (trimToNull(raw) == null) return client.getBaseCurrency();
+        String code = raw.trim().toUpperCase(Locale.ROOT);
+        if (CurrencyUnit.getInstance(code) == null) {
+            throw new CoreValidationException("Unknown currency '" + raw + "'.");
+        }
+        return code;
+    }
+
+    private static void requireUniqueAccountName(Client client, String name, Account self) {
+        for (Account a : client.getAccounts()) {
+            if (a != self && name.equalsIgnoreCase(a.getName())) {
+                throw new CoreDuplicateException("A cash account named '" + name + "' already exists (uuid=" + a.getUUID() + ").");
+            }
+        }
+    }
+
+    private static void requireUniqueDepotName(Client client, String name, Portfolio self) {
+        for (Portfolio p : client.getPortfolios()) {
+            if (p != self && name.equalsIgnoreCase(p.getName())) {
+                throw new CoreDuplicateException("A depot named '" + name + "' already exists (uuid=" + p.getUUID() + ").");
+            }
+        }
     }
 
     public static Account requireAccount(Client client, String uuid) {

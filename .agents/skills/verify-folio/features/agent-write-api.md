@@ -9,6 +9,7 @@ Agents and scripts change the Portfolio Performance model through one catalog of
 - `changeset-temp-refs` binds `ref: "$name"` to the UUID a change produced, usable by later changes in the same changeset.
 - `changeset-dry-run` validates and previews on a copy (`dryRun=true`), with no snapshot, save or audit entry.
 - `changeset-noop` skips snapshot, save and audit when nothing would change (e.g. all transactions are duplicates).
+- `accounts-and-depots-write` creates, renames, retires and deletes cash accounts (`account.*`) and depots (`depot.*`); names are unique per kind, deletes only succeed without transactions.
 - `changeset-strict-input` rejects unknown input fields and unknown operations with `422`.
 
 ## How to get to it (user POV)
@@ -27,6 +28,7 @@ Preconditions:
 - **Atomic changeset with a ref.** Read a depot UUID from `$CTRL api GET /api/v1/files/sample/accounts`, then `$CTRL api POST /api/v1/files/sample/changes --body '{"changes":[{"op":"instrument.create","ref":"$etf","input":{"name":"Verify ETF"}},{"op":"transactions.create","input":{"transactions":[{"type":"BUY","date":"2026-03-02","amount":100,"shares":1,"securityUuid":"$etf","portfolioUuid":"<depot>","externalId":"verify-1"}]}}]}'`. Expect `200`, non-null `backupId`, `results[0].uuid` equal to the security in `GET /holdings`, and `GET /backups` grown by exactly 1. `GET /audit?limit=1` shows `action: CHANGESET_APPLIED` with both operation names.
 - **Rollback on failure.** Repeat with `portfolioUuid: "nope"` and a new ISIN: expect `422` with `detail` starting `changes[1] (transactions.create):`, unchanged instrument count and backup count.
 - **No-op commit.** Send a `DEPOSIT` with a fixed `externalId` twice: the second response has `changed: false` and `backupId: null`.
+- **Accounts and depots.** `{"changes":[{"op":"account.create","ref":"$cash","input":{"name":"Verify Cash"}},{"op":"depot.create","input":{"name":"Verify Depot","referenceAccountUuid":"$cash"}}]}` returns `200`; `GET /accounts` lists both with the depot's `referenceAccountUuid` equal to the new account. Repeating it returns `409`.
 - **MCP.** `tools/call` `folio_apply_changes` with `{"fileId":"sample","changes":[...]}` returns the same response shape; the audit entry has `source: "mcp"`.
 
 ## Gotchas

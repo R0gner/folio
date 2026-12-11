@@ -115,8 +115,9 @@ public class WriteService {
 
     /** PATCH /accounts/{uuid} serves cash accounts and depots alike, so pick the operation by kind. */
     public AccountMutationResponse patchAccount(String fileId, String uuid, PatchAccountRequest req) throws IOException {
-        if (req == null || req.retired() == null) {
-            throw new ValidationException("Patch payload must set 'retired'.");
+        if (req == null || (req.retired() == null && req.name() == null && req.note() == null
+                && req.referenceAccountUuid() == null)) {
+            throw new ValidationException("Patch payload must set 'retired', 'name', 'note' or 'referenceAccountUuid'.");
         }
         boolean isDepot = registry.readLocked(fileId, managed ->
             managed.client().getPortfolios().stream().anyMatch(p -> uuid.equals(p.getUUID())));
@@ -125,8 +126,15 @@ public class WriteService {
         if (!isDepot && !isAccount) {
             throw new PortfolioNotFoundException("No account or depot with uuid '" + uuid + "' in file '" + fileId + "'.");
         }
-        ChangesetResponse res = executor.executeOne(fileId, catalog.get(isDepot ? "depot.update" : "account.update"),
-            new AccountOps.UpdateInput(uuid, req.retired()), false, req.source());
+        if (isAccount && req.referenceAccountUuid() != null) {
+            throw new ValidationException("'referenceAccountUuid' only applies to depots.");
+        }
+        ChangesetResponse res = isDepot
+            ? executor.executeOne(fileId, catalog.get("depot.update"),
+                new AccountOps.DepotUpdateInput(uuid, req.name(), req.referenceAccountUuid(), req.note(), req.retired()),
+                false, req.source())
+            : executor.executeOne(fileId, catalog.get("account.update"),
+                new AccountOps.AccountUpdateInput(uuid, req.name(), null, req.note(), req.retired()), false, req.source());
         AccountOps.AccountState r = firstResult(res);
         return new AccountMutationResponse(fileId, res.revision(), res.backupId(), r.uuid(), r.kind(), r.name(), r.retired());
     }
