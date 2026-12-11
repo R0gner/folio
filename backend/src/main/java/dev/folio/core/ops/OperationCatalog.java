@@ -1,0 +1,47 @@
+package dev.folio.core.ops;
+
+import dev.folio.core.PortfolioImportAdapter;
+import dev.folio.core.PortfolioWriteAdapter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Every write Folio offers, by name. REST ({@code POST /files/{id}/changes}) and MCP
+ * ({@code folio_apply_changes}) both dispatch through this catalog, so an operation added here is
+ * reachable from both without further wiring.
+ */
+public final class OperationCatalog {
+
+    private final Map<String, Operation<?>> byName = new LinkedHashMap<>();
+
+    public OperationCatalog(PortfolioWriteAdapter writeAdapter, PortfolioImportAdapter importAdapter) {
+        List<Operation<?>> ops = new ArrayList<>();
+        ops.addAll(AccountOps.all());
+        ops.addAll(InstrumentOps.all(writeAdapter));
+        ops.addAll(TransactionOps.all(writeAdapter));
+        ops.addAll(ImportOps.all(importAdapter));
+        for (Operation<?> op : ops) {
+            if (byName.put(op.name(), op) != null) {
+                throw new IllegalStateException("Duplicate operation " + op.name());
+            }
+        }
+    }
+
+    public List<Operation<?>> all() {
+        return Collections.unmodifiableList(new ArrayList<>(byName.values()));
+    }
+
+    public Operation<?> find(String name) {
+        return name == null ? null : byName.get(name.trim());
+    }
+
+    @SuppressWarnings("unchecked")
+    public <I> Operation<I> get(String name) {
+        Operation<?> op = byName.get(name);
+        if (op == null) throw new IllegalArgumentException("Unknown operation " + name);
+        return (Operation<I>) op;
+    }
+}

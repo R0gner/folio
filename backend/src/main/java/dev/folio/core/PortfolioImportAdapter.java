@@ -3,7 +3,7 @@ package dev.folio.core;
 import static dev.folio.core.CoreStrings.trimToNull;
 import static dev.folio.core.PpNumberUtil.round2;
 
-import dev.folio.core.PortfolioWriteAdapter.CoreValidationException;
+import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.model.ImportModels.*;
 import java.io.File;
 import java.io.IOException;

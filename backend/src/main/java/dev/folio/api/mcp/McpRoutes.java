@@ -4,7 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.folio.core.model.ChangeModels.ChangeRequest;
+import dev.folio.core.model.ChangeModels.ChangesetRequest;
+import dev.folio.core.model.ChangeModels.OperationInfo;
+import dev.folio.core.model.ChangeModels.OperationsResponse;
 import dev.folio.core.model.WriteModels.*;
+import dev.folio.core.ops.JsonSchemas;
+import dev.folio.core.ops.Operation;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
@@ -227,6 +233,11 @@ public class McpRoutes {
                 ReconcileRequest req = mapper.treeToValue(args, ReconcileRequest.class);
                 yield writeService.reconcile(fileId, req);
             }
+            case "folio_describe_operations" -> describeOperations(optStr(args, "op"));
+            case "folio_apply_changes" -> {
+                ChangesetRequest req = mapper.treeToValue(args, ChangesetRequest.class);
+                yield writeService.executor().applyChangeset(reqStr(args, "fileId"), req, null, "mcp");
+            }
             case "folio_refresh_quotes" -> quoteUpdates.refreshFile(reqStr(args, "fileId"));
             case "folio_restore_backup" -> writeService.restoreBackup(
                 reqStr(args, "fileId"), reqStr(args, "backupId"), optStr(args, "source", "mcp"));
@@ -401,22 +412,92 @@ public class McpRoutes {
         tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "content", strProp("Markdown content"), "scope", strProp("file (default) or global")), List.of("fileId", "content"))));
         tools.add(tool("folio_create_instrument", "Create a new security/instrument (with ISIN duplicate check and optional quote fetch).",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "name", strProp("Security name"), "isin", strProp("ISIN"), "ticker", strProp("Ticker"), "currency", strProp("ISO currency"), "feed", strProp("Quote feed ID"), "fetchQuotes", boolProp("Fetch EoD quotes immediately")), List.of("fileId", "name"))));
-        tools.add(tool("folio_update_instrument", "Update metadata or quote feed of an existing security.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Security UUID"), "name", strProp("New name"), "isin", strProp("ISIN"), "ticker", strProp("Ticker"), "feed", strProp("Quote feed"), "note", strProp("Note"), "retired", boolProp("Retired flag")), List.of("fileId", "uuid"))));
+            opToolSchema("instrument.create", false)));
+        tools.add(tool("folio_update_instrument", "Update metadata, quote feed or retired flag of an existing security. Omitted fields stay unchanged.",
+            opToolSchema("instrument.update", false)));
         tools.add(tool("folio_assign_taxonomies", "Assign or replace taxonomy classifications for an instrument (supports dryRun=true, weight default 10000 = 100%).",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Security UUID"), "dryRun", boolProp("Preview only without mutating"), "assignments", Map.of("type", "array", "description", "List of { taxonomyId, categoryId, weight? }")), List.of("fileId", "uuid", "assignments"))));
+            opToolSchema("instrument.classify", true)));
         tools.add(tool("folio_create_transactions", "Validate (dryRun=true) or atomically commit a batch of transactions with portable [ref:externalId] idempotency.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "dryRun", boolProp("Preview only without mutating"), "skipDuplicates", boolProp("Skip duplicates instead of 409"), "transactions", Map.of("type", "array", "description", "List of transaction objects")), List.of("fileId", "transactions"))));
+            opToolSchema("transactions.create", true)));
         tools.add(tool("folio_delete_transaction", "Delete a transaction and its coupled CrossEntry cleanly with Pre-Write Snapshot.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Transaction UUID")), List.of("fileId", "uuid"))));
+            opToolSchema("transaction.delete", false)));
         tools.add(tool("folio_reconcile_portfolio", "Compare broker-reported holdings and cash balances against Folio.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "portfolioUuid", strProp("Optional depot UUID"), "holdings", Map.of("type", "array"), "cashBalances", Map.of("type", "array")), List.of("fileId"))));
+        tools.add(tool("folio_describe_operations",
+            "List every write operation folio_apply_changes accepts, with its description and JSON input schema. "
+                + "Pass 'op' to get a single operation.",
+            objSchema(Map.of("op", strProp("Operation name, e.g. account.create (optional)")), List.of())));
+        tools.add(tool("folio_apply_changes", applyChangesDescription(), applyChangesSchema()));
         tools.add(tool("folio_refresh_quotes", "Refresh End-of-Day quotes via configured PP QuoteFeeds.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_restore_backup", "Restore a Pre-Write Snapshot Backup atomically (creates a pre-restore safety snapshot first).",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "backupId", strProp("Backup filename ID")), List.of("fileId", "backupId"))));
         return tools;
+    }
+
+    private Object describeOperations(String opName) {
+        List<OperationInfo> all = writeService.executor().describe();
+        if (opName == null) {
+            return new OperationsResponse(all);
+        }
+        return all.stream().filter(o -> o.name().equals(opName.trim())).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Unknown operation: " + opName));
+    }
+
+    private List<String> operationNames() {
+        return writeService.executor().catalog().all().stream().map(Operation::name).toList();
+    }
+
+    private String applyChangesDescription() {
+        return "Apply one or more write operations to a file atomically: all succeed or nothing is written, with "
+            + "ONE pre-write backup and ONE audit entry. Run with dryRun=true first: it validates and previews on a "
+            + "copy. A change may set ref='$name'; later changes can use '$name' wherever a UUID is expected "
+            + "(e.g. create a cash account, then a depot whose referenceAccountUuid is '$name'). "
+            + "Get input schemas from folio_describe_operations. Operations: " + String.join(", ", operationNames()) + ".";
+    }
+
+    private Map<String, Object> applyChangesSchema() {
+        Map<String, Object> change = new LinkedHashMap<>(JsonSchemas.of(ChangeRequest.class));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> changeProps = new LinkedHashMap<>((Map<String, Object>) change.get("properties"));
+        Map<String, Object> opProp = new LinkedHashMap<>(castMap(changeProps.get("op")));
+        opProp.put("enum", operationNames());
+        changeProps.put("op", opProp);
+        change.put("properties", changeProps);
+
+        Map<String, Object> schema = new LinkedHashMap<>(JsonSchemas.of(ChangesetRequest.class));
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("fileId", strProp("Portfolio file ID"));
+        props.putAll(castMap(schema.get("properties")));
+        Map<String, Object> changes = new LinkedHashMap<>(castMap(props.get("changes")));
+        changes.put("items", change);
+        props.put("changes", changes);
+        schema.put("properties", props);
+        schema.put("required", List.of("fileId", "changes"));
+        return schema;
+    }
+
+    /**
+     * Input schema of a resource-style write tool: {@code fileId} (+ {@code dryRun}) plus the fields of the
+     * operation's input record, generated so the tool can never drift from what the server deserializes.
+     */
+    private Map<String, Object> opToolSchema(String opName, boolean withDryRun) {
+        Map<String, Object> opSchema = JsonSchemas.of(writeService.executor().catalog().get(opName).inputType());
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("fileId", strProp("Portfolio file ID"));
+        if (withDryRun) props.put("dryRun", boolProp("Validate and preview without writing"));
+        props.putAll(castMap(opSchema.get("properties")));
+        props.put("source", strProp("Caller label for the audit log (default 'mcp')"));
+        List<String> required = new ArrayList<>(List.of("fileId"));
+        @SuppressWarnings("unchecked")
+        List<String> opRequired = (List<String>) opSchema.getOrDefault("required", List.of());
+        required.addAll(opRequired);
+        return objSchema(props, required);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castMap(Object o) {
+        return (Map<String, Object>) o;
     }
 
     private static Map<String, Object> tool(String name, String desc, Map<String, Object> schema) {

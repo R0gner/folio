@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
-import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.AuditLogService;
@@ -61,7 +60,6 @@ class McpAndImportTest {
             0, tempDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
         PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter();
-        PortfolioImportAdapter importAdapter = new PortfolioImportAdapter();
         PersistenceService persistence = new PersistenceService(readAdapter, false, 7, 20);
         PortfolioRegistry registry = new PortfolioRegistry(tempDir, readAdapter, Map.of());
         registry.start();
@@ -71,8 +69,7 @@ class McpAndImportTest {
         AccountingRulesService rules = new AccountingRulesService(tempDir);
         WriteService writeService = new WriteService(
             config, registry, readAdapter, writeAdapter, persistence, calc, audit, rules);
-        ImportService importService = new ImportService(
-            config, registry, readAdapter, importAdapter, persistence, calc, audit);
+        ImportService importService = new ImportService(writeService.executor());
         FolioServer server = new FolioServer(
             config, registry, calc, quotes, writeService, importService, rules);
         int port = server.start(0);
@@ -115,9 +112,12 @@ class McpAndImportTest {
                 HttpResponse.BodyHandlers.ofString());
             assertEquals(202, notif.statusCode());
 
-            // 3. tools/list -> 22 tools
+            // 3. tools/list
             JsonNode tools = mcpCall(http, base, 2, "tools/list", "{}");
-            assertEquals(22, tools.path("result").path("tools").size());
+            java.util.Set<String> toolNames = new java.util.HashSet<>();
+            tools.path("result").path("tools").forEach(t -> toolNames.add(t.path("name").asText()));
+            assertTrue(toolNames.containsAll(Set.of("folio_list_files", "folio_create_transactions",
+                "folio_apply_changes", "folio_describe_operations")), toolNames.toString());
 
             // 4. tools/call read tools
             JsonNode filesRes = callTool(http, base, 3, "folio_list_files", "{}");

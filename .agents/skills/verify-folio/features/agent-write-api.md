@@ -1,0 +1,36 @@
+# Agent Write API (Operations & Changesets)
+
+Agents and scripts change the Portfolio Performance model through one catalog of named operations, applied as atomic changesets over REST (`POST /api/v1/files/{id}/changes`) or MCP (`folio_apply_changes`). A changeset is previewed on a copy first, then committed with exactly one pre-write snapshot and one audit entry.
+
+## Sub-features
+
+- `operation-catalog` lists every write operation with a generated JSON input schema (`GET /api/v1/operations`, MCP `folio_describe_operations`).
+- `changeset-atomic` applies several operations in order, all or nothing; a failing change leaves the file, the live data and the backup list untouched.
+- `changeset-temp-refs` binds `ref: "$name"` to the UUID a change produced, usable by later changes in the same changeset.
+- `changeset-dry-run` validates and previews on a copy (`dryRun=true`), with no snapshot, save or audit entry.
+- `changeset-noop` skips snapshot, save and audit when nothing would change (e.g. all transactions are duplicates).
+- `changeset-strict-input` rejects unknown input fields and unknown operations with `422`.
+
+## How to get to it (user POV)
+
+- REST: `GET /api/v1/operations`, `POST /api/v1/files/{id}/changes[?dryRun=true]`.
+- MCP: `folio_describe_operations`, `folio_apply_changes` at `POST /mcp`.
+- The older resource-style write routes and MCP tools (`POST /transactions`, `folio_create_instrument`, ...) run the same operations.
+
+## Driving it with control-folio
+
+Preconditions:
+
+- Folio is launched against a disposable copy of `fixtures/` via `control-folio launch` and `control-folio doctor` reports `ok: true` with `readOnly: false`.
+
+- **List operations.** `$CTRL api GET /api/v1/operations` returns HTTP `200` and every `operations[].inputSchema.type === "object"`.
+- **Atomic changeset with a ref.** Read a depot UUID from `$CTRL api GET /api/v1/files/sample/accounts`, then `$CTRL api POST /api/v1/files/sample/changes --body '{"changes":[{"op":"instrument.create","ref":"$etf","input":{"name":"Verify ETF"}},{"op":"transactions.create","input":{"transactions":[{"type":"BUY","date":"2026-03-02","amount":100,"shares":1,"securityUuid":"$etf","portfolioUuid":"<depot>","externalId":"verify-1"}]}}]}'`. Expect `200`, non-null `backupId`, `results[0].uuid` equal to the security in `GET /holdings`, and `GET /backups` grown by exactly 1. `GET /audit?limit=1` shows `action: CHANGESET_APPLIED` with both operation names.
+- **Rollback on failure.** Repeat with `portfolioUuid: "nope"` and a new ISIN: expect `422` with `detail` starting `changes[1] (transactions.create):`, unchanged instrument count and backup count.
+- **No-op commit.** Send a `DEPOSIT` with a fixed `externalId` twice: the second response has `changed: false` and `backupId: null`.
+- **MCP.** `tools/call` `folio_apply_changes` with `{"fileId":"sample","changes":[...]}` returns the same response shape; the audit entry has `source: "mcp"`.
+
+## Gotchas
+
+- Never drive writes against a real portfolio directory; use a `control-folio launch` data dir.
+- A ref can only be bound by a change that yields exactly one UUID (`transactions.create` with several items yields none).
+- `$`-prefixed text in other fields (e.g. a note "$5") is only replaced if it equals a ref defined earlier in the same changeset.

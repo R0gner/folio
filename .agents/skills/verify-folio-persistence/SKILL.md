@@ -1,6 +1,6 @@
 ---
 name: verify-folio-persistence
-description: "Formal exhaustive state-space verification of Folio's file persistence, optimistic locking, pre-write snapshot backups, restore, crash recovery, and file-watcher reload protocol. Use whenever modifying PersistenceService, PortfolioRegistry, ManagedPortfolio, WriteService rollback/persistence paths, or QuoteUpdateService."
+description: "Formal exhaustive state-space verification of Folio's file persistence, optimistic locking, pre-write snapshot backups, restore, crash recovery, and file-watcher reload protocol. Use whenever modifying PersistenceService, PortfolioRegistry, ManagedPortfolio, MutationExecutor (the single write path), or QuoteUpdateService."
 ---
 
 # Verify Folio Persistence
@@ -17,7 +17,7 @@ Checker script: `.agents/skills/verify-folio-persistence/scripts/check-persisten
    *Harm prevented:* Power loss during a save corrupts the user's portfolio file.
 3. **I3 — Memory/Disk Consistency:** Whenever the write lock is free and a portfolio is healthy (not poisoned), the live `Client` holds no uncommitted (ghost) mutations from a failed write and Folio's recorded fingerprint matches the content the `Client` represents.
    *Harm prevented:* Subsequent reads serve phantom transactions/quotes or subsequent writes pass the optimistic guard against an unseen external edit.
-4. **I4 — Pre-Write Snapshot Guarantee:** Every committed structural mutation (`POST /transactions`, `DELETE /transactions/{uuid}`, `POST/PATCH /instruments`, `POST /backups/{id}/restore`) is preceded by a durable (`fsync`ed) snapshot of the exact live file content being replaced.
+4. **I4 — Pre-Write Snapshot Guarantee:** Every committed structural mutation (every changeset committed by `MutationExecutor.execute`, which serves `POST /changes`, all resource-style write routes, MCP write tools and imports, plus `POST /backups/{id}/restore`) is preceded by a durable (`fsync`ed) snapshot of the exact live file content being replaced.
    *Harm prevented:* A structural write cannot be rolled back cleanly after an agent mistake or crash.
 5. **I5 — Restore Source Survives:** `restoreBackup` never loses the backup file it is restoring to its own pre-restore snapshot pruning (even when `FOLIO_WRITE_BACKUP_KEEP=1`).
    *Harm prevented:* Restoring the oldest retained backup fails with `NoSuchFileException` after already creating a pre-restore snapshot.
@@ -50,7 +50,8 @@ Useful options:
 | File | Covered Functions | Modeled Guarantees (`FLAGS`) |
 |---|---|---|
 | `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `restoreCopyFirst` |
-| `backend/src/main/java/dev/folio/service/WriteService.java` | `createTransactions`, `deleteTransaction`, `createInstrument`, `patchInstrument`, `restoreBackup`, `rollbackFromSnapshotOrPoison` | `rollbackFallback`, `reloadHashFirst` |
+| `backend/src/main/java/dev/folio/service/MutationExecutor.java` | `execute` (commit: snapshot -> apply to live Client -> `saveAtomically` -> `rollbackFromSnapshotOrPoison`), `loadWorkingCopy` (read-only preview, no disk writes) | `rollbackFallback`, `reloadHashFirst` |
+| `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup` (all other writes delegate to `MutationExecutor`) | `restoreCopyFirst` |
 | `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `rollbackFallback` |
 | `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked` | `watcherLocked`, `rollbackFallback` (poisoned 503 gate) |
 | `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `poison`, `isPoisoned` | `I3` state tracking & poisoning |
@@ -59,6 +60,7 @@ Check whether a change touches covered code:
 ```bash
 git diff --name-only <sync-commit>..HEAD -- \
   backend/src/main/java/dev/folio/service/PersistenceService.java \
+  backend/src/main/java/dev/folio/service/MutationExecutor.java \
   backend/src/main/java/dev/folio/service/WriteService.java \
   backend/src/main/java/dev/folio/service/QuoteUpdateService.java \
   backend/src/main/java/dev/folio/service/PortfolioRegistry.java \

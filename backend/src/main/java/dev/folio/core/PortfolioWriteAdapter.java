@@ -3,6 +3,9 @@ package dev.folio.core;
 import static dev.folio.core.CoreStrings.trimToNull;
 import static dev.folio.core.PpNumberUtil.round2;
 
+import dev.folio.core.CoreErrors.CoreDuplicateException;
+import dev.folio.core.CoreErrors.CoreNotFoundException;
+import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.model.WriteModels.*;
 import java.math.BigDecimal;
@@ -61,17 +64,6 @@ public class PortfolioWriteAdapter {
     private static final Logger log = LoggerFactory.getLogger(PortfolioWriteAdapter.class);
     private static final Pattern EXTERNAL_REF_PATTERN = Pattern.compile("\\[ref:([^\\]]+)\\]");
 
-    public static class CoreValidationException extends RuntimeException {
-        public CoreValidationException(String message) { super(message); }
-    }
-
-    public static class CoreDuplicateException extends RuntimeException {
-        public CoreDuplicateException(String message) { super(message); }
-    }
-
-    public static class CoreNotFoundException extends RuntimeException {
-        public CoreNotFoundException(String message) { super(message); }
-    }
 
     /**
      * Validates all transactions and detects duplicates BEFORE mutating {@code client}.
@@ -508,23 +500,6 @@ public class PortfolioWriteAdapter {
 
         boolean fetched = Boolean.TRUE.equals(req.fetchQuotes()) && fetchQuotesForSingle(sec);
         return new InstrumentCoreMutation(toSecurityInfo(sec), fetched);
-    }
-
-    /** Sets PP's retired flag of a cash account or depot; returns the mutated item. */
-    public AccountMutationResponse setAccountRetired(String fileId, Client client, String uuid, boolean retired) {
-        for (Account account : client.getAccounts()) {
-            if (uuid.equals(account.getUUID())) {
-                account.setRetired(retired);
-                return new AccountMutationResponse(fileId, 0L, null, uuid, "ACCOUNT", account.getName(), retired);
-            }
-        }
-        for (Portfolio portfolio : client.getPortfolios()) {
-            if (uuid.equals(portfolio.getUUID())) {
-                portfolio.setRetired(retired);
-                return new AccountMutationResponse(fileId, 0L, null, uuid, "PORTFOLIO", portfolio.getName(), retired);
-            }
-        }
-        throw new CoreNotFoundException("No account or depot with uuid '" + uuid + "' found.");
     }
 
     public InstrumentCoreMutation patchInstrument(Client client, String uuid, PatchInstrumentRequest req) {

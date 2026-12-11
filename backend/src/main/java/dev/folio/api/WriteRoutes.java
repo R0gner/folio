@@ -1,5 +1,7 @@
 package dev.folio.api;
 
+import dev.folio.core.model.ChangeModels.ChangesetRequest;
+import dev.folio.core.model.ChangeModels.OperationsResponse;
 import dev.folio.core.model.ImportModels.ImportResponse;
 import dev.folio.core.model.WriteModels.*;
 import dev.folio.service.ImportService;
@@ -31,6 +33,16 @@ public class WriteRoutes {
     }
 
     public void register(Javalin app) {
+        app.get("/api/v1/operations", ctx ->
+            ctx.json(new OperationsResponse(writeService.executor().describe())));
+
+        app.post("/api/v1/files/{id}/changes", ctx -> {
+            String id = ctx.pathParam("id");
+            Boolean queryDryRun = parseOptionalBoolean(ctx, "dryRun");
+            ChangesetRequest req = parseBody(ctx, ChangesetRequest.class);
+            ctx.json(writeService.executor().applyChangeset(id, req, queryDryRun, "api"));
+        });
+
         app.post("/api/v1/files/{id}/transactions", ctx -> {
             String id = ctx.pathParam("id");
             Boolean queryDryRun = parseOptionalBoolean(ctx, "dryRun");
