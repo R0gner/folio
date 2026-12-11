@@ -45,6 +45,7 @@ Keep implementation details out of the map. Document only user paths, stable han
 - [`holdings-and-instrument-detail.md`](holdings-and-instrument-detail.md) — Sortable/searchable holdings table (Desktop), card list (Mobile), and single-instrument detail view.
 - [`accounts-and-depots.md`](accounts-and-depots.md) — Read-only list of cash accounts (balance) and depots (value), with per-item statement: running-balance bookings or current positions.
 - [`watchlists.md`](watchlists.md) — PP watchlists: list with prices, create/rename/delete, add securities, star on the security page.
+- [`first-start.md`](first-start.md) — empty data folder: welcome screen to import a PP file or create a new portfolio.
 - [`quote-sources-and-notices.md`](quote-sources-and-notices.md) — PP account login, API keys (typed, uploaded or mounted desktop prefs), persistent notices with nav badge.
 - [`trades.md`](trades.md) — Native FIFO-matched open & closed trades (`TradeCollector`), KPIs, status filters, sorting, and per-security Trades table.
 - [`dividends-and-taxonomies.md`](dividends-and-taxonomies.md) — Monthly/annual dividend breakdown and taxonomy Donut/Treemap allocation views.

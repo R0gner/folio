@@ -42,6 +42,8 @@ public class WriteService {
     private static final java.util.regex.Pattern FILE_NAME =
         java.util.regex.Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} _.-]{0,79}$");
 
+    private static final int MAX_IMPORT_BYTES = 200 << 20;
+
     public record Download(String fileName, byte[] bytes) {}
 
     public WriteService(
@@ -85,6 +87,79 @@ public class WriteService {
         if (name.abuchen.portfolio.money.CurrencyUnit.getInstance(currency) == null) {
             throw new ValidationException("Unknown currency '" + baseCurrency + "'.");
         }
+        java.nio.file.Path target = newFileTarget(stem, fmt);
+        name.abuchen.portfolio.model.Client client = new name.abuchen.portfolio.model.Client();
+        client.setBaseCurrency(currency);
+        java.nio.file.Path tmp = registry.dataDir().resolve(".folio-new-" + java.util.UUID.randomUUID() + ".tmp");
+        try {
+            readAdapter.saveNew(client, tmp, fmt.equals("xml"));
+            moveIntoPlace(tmp, target);
+        } finally {
+            java.nio.file.Files.deleteIfExists(tmp);
+        }
+        return registerNew(target, "FILE_CREATED", "Created empty file " + target.getFileName() + " (base currency "
+            + currency + ")", source);
+    }
+
+    /**
+     * Copies an existing Portfolio Performance file (e.g. from the desktop app) into the data folder and
+     * registers it. The upload is loaded once before it lands there, so a broken or locked file never
+     * appears in the folder; encrypted files need their password in FOLIO_FILE_PASSWORDS.
+     */
+    public PortfolioRegistry.FileSummary importFile(String uploadName, byte[] bytes, String source) throws IOException {
+        requireWritable();
+        if (bytes == null || bytes.length == 0) {
+            throw new ValidationException(ErrorCode.FILE_INVALID, java.util.Map.of(), "The upload is empty.");
+        }
+        if (bytes.length > MAX_IMPORT_BYTES) {
+            throw new ValidationException(ErrorCode.FILE_TOO_LARGE, java.util.Map.of("mb", MAX_IMPORT_BYTES >> 20),
+                "Portfolio files are limited to " + (MAX_IMPORT_BYTES >> 20) + " MB.");
+        }
+        String fileName = uploadName == null ? "" : uploadName.substring(uploadName.replace('\\', '/').lastIndexOf('/') + 1);
+        int dot = fileName.lastIndexOf('.');
+        String ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : "";
+        if (!ext.equals("portfolio") && !ext.equals("xml")) {
+            throw new ValidationException(ErrorCode.FILE_INVALID, java.util.Map.of(),
+                "Only Portfolio Performance files (.portfolio or .xml) can be imported.");
+        }
+        java.nio.file.Path target = newFileTarget(importStem(fileName.substring(0, dot)), ext);
+        // A dot file is ignored by the folder watcher until it is moved into place.
+        java.nio.file.Path tmp = registry.dataDir().resolve(".folio-import-" + java.util.UUID.randomUUID() + "." + ext);
+        try {
+            java.nio.file.Files.write(tmp, bytes);
+            char[] password = registry.passwordFor(target.getFileName().toString());
+            if (readAdapter.isEncrypted(tmp) && password == null) {
+                throw new ValidationException(ErrorCode.FILE_ENCRYPTED, java.util.Map.of("name", target.getFileName().toString()),
+                    "The file is encrypted. Save it without a password in Portfolio Performance, or set its password "
+                        + "in FOLIO_FILE_PASSWORDS and import it again.");
+            }
+            name.abuchen.portfolio.model.Client client;
+            try {
+                client = readAdapter.load(tmp, password);
+            } catch (Exception e) {
+                throw new ValidationException(ErrorCode.FILE_INVALID, java.util.Map.of(),
+                    "Not a readable Portfolio Performance file: " + e.getMessage());
+            }
+            moveIntoPlace(tmp, target);
+            return registerNew(target, "FILE_IMPORTED", "Imported " + target.getFileName() + " ("
+                + client.getAccounts().size() + " accounts, " + client.getPortfolios().size() + " depots, "
+                + client.getSecurities().size() + " securities)", source);
+        } finally {
+            java.nio.file.Files.deleteIfExists(tmp);
+        }
+    }
+
+    /** "Depot (2)" becomes "Depot 2": file ids and names stay within {@link #FILE_NAME}. */
+    private static String importStem(String stem) {
+        String clean = stem.replaceAll("[^\\p{L}\\p{N} _.-]", "").replaceAll("^[^\\p{L}\\p{N}]+", "")
+            .replaceAll("\\s+", " ").trim();
+        if (clean.length() > 80) clean = clean.substring(0, 80).trim();
+        while (clean.endsWith(".")) clean = clean.substring(0, clean.length() - 1);
+        return clean.isEmpty() ? "Portfolio" : clean;
+    }
+
+    /** The data-folder path for a new file, refusing names that differ from an existing file only in case. */
+    private java.nio.file.Path newFileTarget(String stem, String fmt) throws IOException {
         java.nio.file.Path dir = registry.dataDir();
         java.nio.file.Path target = dir.resolve(stem + "." + fmt).normalize();
         if (!dir.equals(target.getParent())) throw new ValidationException("Invalid file name.");
@@ -98,28 +173,31 @@ public class WriteService {
                     return dot > 0 && n.substring(0, dot).toLowerCase(java.util.Locale.ROOT).equals(wanted);
                 })
                 .findFirst();
-            if (clash.isPresent()) {
-                throw new DuplicateConflictException(ErrorCode.FILE_EXISTS,
-                    java.util.Map.of("name", clash.get().getFileName().toString()), "A file named '" + clash.get().getFileName() + "' already exists.");
-            }
+            if (clash.isPresent()) throw fileExists(clash.get());
         }
-        name.abuchen.portfolio.model.Client client = new name.abuchen.portfolio.model.Client();
-        client.setBaseCurrency(currency);
-        java.nio.file.Path tmp = dir.resolve(".folio-new-" + java.util.UUID.randomUUID() + ".tmp");
+        return target;
+    }
+
+    private static void moveIntoPlace(java.nio.file.Path tmp, java.nio.file.Path target) throws IOException {
         try {
-            readAdapter.saveNew(client, tmp, fmt.equals("xml"));
             // A plain rename fails instead of replacing when the target appeared meanwhile.
             java.nio.file.Files.move(tmp, target);
         } catch (java.nio.file.FileAlreadyExistsException e) {
-            throw new DuplicateConflictException(ErrorCode.FILE_EXISTS,
-                java.util.Map.of("name", target.getFileName().toString()), "A file named '" + target.getFileName() + "' already exists.");
-        } finally {
-            java.nio.file.Files.deleteIfExists(tmp);
+            throw fileExists(target);
         }
+    }
+
+    private static DuplicateConflictException fileExists(java.nio.file.Path file) {
+        String name = file.getFileName().toString();
+        return new DuplicateConflictException(ErrorCode.FILE_EXISTS, java.util.Map.of("name", name),
+            "A file named '" + name + "' already exists.");
+    }
+
+    private PortfolioRegistry.FileSummary registerNew(java.nio.file.Path target, String action, String summary,
+                                                      String source) throws IOException {
         String id = registry.register(target);
-        if (id == null) throw new IOException("Created " + target.getFileName() + " but could not load it.");
-        auditLog.append(id, "FILE_CREATED", "Created empty file " + target.getFileName() + " (base currency "
-            + currency + ")", null, List.of(), source == null || source.isBlank() ? "api" : source.trim());
+        if (id == null) throw new IOException("Wrote " + target.getFileName() + " but could not load it.");
+        auditLog.append(id, action, summary, null, List.of(), source == null || source.isBlank() ? "api" : source.trim());
         return registry.summary(id);
     }
 

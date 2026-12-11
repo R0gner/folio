@@ -3,6 +3,7 @@ package dev.folio;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.folio.core.PortfolioClientAdapter;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -55,6 +56,50 @@ class FileOpsTest {
             assertEquals(1, loaded.getAccounts().get(0).getTransactions().size());
             Files.delete(copy);
         }
+    }
+
+    @Test
+    void firstStartWithoutAnyFileThenImportOne() throws Exception {
+        try (TestApp app = TestApp.startEmpty(tempDir)) {
+            assertEquals(0, app.get("/api/v1/files").get("files").size());
+            assertEquals(200, app.send("GET", "/api/v1/health", null).statusCode());
+            assertEquals(0, app.tool("folio_list_files", "{}").get("files").size());
+            assertEquals(404, app.send("GET", "/api/v1/files/sample/overview", null).statusCode());
+
+            byte[] sample = Files.readAllBytes(TestApp.sampleFixture());
+            String url = app.base + "/api/v1/files/import";
+            HttpResponse<String> res = TestApp.postMultipart(app.http, url, "file", "My Depot (2).xml", "application/xml", sample);
+            assertEquals(201, res.statusCode(), res.body());
+            JsonNode imported = TestApp.JSON.readTree(res.body());
+            assertEquals("my-depot-2", imported.get("id").asText());
+            assertTrue(imported.get("transactionsCount").asInt() > 0);
+            assertTrue(Files.exists(tempDir.resolve("My Depot 2.xml")));
+            assertTrue(app.get("/api/v1/files/my-depot-2/holdings").get("holdings").size() > 0);
+
+            assertCode(TestApp.postMultipart(app.http, url, "file", "my depot 2.portfolio", "application/octet-stream", sample),
+                409, "file-exists");
+            assertCode(TestApp.postMultipart(app.http, url, "file", "notes.xml", "application/xml",
+                "hello".getBytes()), 422, "file-invalid");
+            assertCode(TestApp.postMultipart(app.http, url, "file", "export.csv", "text/csv", sample), 422, "file-invalid");
+
+            Path encrypted = Files.createTempFile("folio-encrypted", ".portfolio");
+            Client client = ClientFactory.load(TestApp.sampleFixture().toFile(), null, new NullProgressMonitor());
+            new PortfolioClientAdapter().save(client, encrypted, "secret".toCharArray());
+            assertCode(TestApp.postMultipart(app.http, url, "file", "Locked.portfolio", "application/octet-stream",
+                Files.readAllBytes(encrypted)), 422, "file-encrypted");
+            Files.delete(encrypted);
+
+            try (var left = Files.list(tempDir)) {
+                assertTrue(left.noneMatch(p -> p.getFileName().toString().startsWith(".folio-")),
+                    "no temporary upload may stay behind");
+            }
+            assertEquals(1, app.get("/api/v1/files").get("files").size());
+        }
+    }
+
+    private static void assertCode(HttpResponse<String> res, int status, String code) throws Exception {
+        assertEquals(status, res.statusCode(), res.body());
+        assertEquals(code, TestApp.JSON.readTree(res.body()).path("code").asText(), res.body());
     }
 
     @Test

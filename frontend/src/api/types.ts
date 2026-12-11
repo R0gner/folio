@@ -735,6 +735,8 @@ export interface InstrumentsResponse {
 /** One change of a `POST /changes` changeset (see docs/api-contract.md, operation catalog). */
 export interface Change {
   op: string;
+  /** `$name` that later changes of the same changeset use in place of the new object's UUID. */
+  ref?: string;
   input: Record<string, unknown>;
 }
 

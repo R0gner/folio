@@ -19,10 +19,12 @@ import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
 import dev.folio.service.WriteService;
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -54,11 +56,23 @@ final class TestApp implements AutoCloseable {
     }
 
     static TestApp start(Path dataDir, boolean readOnly) throws Exception {
-        Path source = Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
         Path dest = dataDir.resolve("sample.xml");
         if (!Files.exists(dest)) {
-            Files.copy(source, dest);
+            Files.copy(sampleFixture(), dest);
         }
+        return startServer(dataDir, readOnly);
+    }
+
+    /** A first start: the data folder holds no portfolio file yet. */
+    static TestApp startEmpty(Path dataDir) throws Exception {
+        return startServer(dataDir, false);
+    }
+
+    static Path sampleFixture() {
+        return Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
+    }
+
+    private static TestApp startServer(Path dataDir, boolean readOnly) throws Exception {
         FolioConfig config = new FolioConfig(
             0, dataDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
@@ -122,6 +136,25 @@ final class TestApp implements AutoCloseable {
 
     int backupCount() throws Exception {
         return get("/api/v1/files/sample/backups").path("backups").size();
+    }
+
+    static HttpResponse<String> postMultipart(HttpClient http, String url, String fieldName,
+                                                      String filename, String contentType, byte[] data) throws Exception {
+        String boundary = "----FolioTestBoundary12345";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(("Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + filename + "\"\r\n")
+            .getBytes(StandardCharsets.UTF_8));
+        out.write(("Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        out.write(data);
+        out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+
+        return http.send(
+            HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
     }
 
     @Override

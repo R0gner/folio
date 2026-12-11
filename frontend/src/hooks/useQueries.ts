@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { IS_DEMO_MODE, api } from '@/api/client';
-import type { Change, CsvImportPreset, TradeSortField, TradeStatusFilter } from '@/api/types';
+import type { Change, CsvImportPreset, PortfolioFileSummary, TradeSortField, TradeStatusFilter } from '@/api/types';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
 
@@ -319,6 +319,42 @@ export function useBackupsQuery() {
     queryFn: () => api.getBackups(selectedFileId!),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 30_000,
+  });
+}
+
+export interface NewPortfolioInput {
+  name: string;
+  baseCurrency: string;
+  /** Optional first cash account and depot (booked against that account); empty skips it. */
+  accountName: string;
+  depotName: string;
+}
+
+/** First portfolio file, either imported from Portfolio Performance or created empty; then opens it. */
+export function useAddPortfolioFileMutation() {
+  const { setSelectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (source: File | NewPortfolioInput): Promise<PortfolioFileSummary> => {
+      if (source instanceof File) return api.importFile(source);
+      const file = await api.createFile(source.name.trim(), source.baseCurrency);
+      const changes: Change[] = [];
+      const account = source.accountName.trim();
+      const depot = source.depotName.trim();
+      if (account) changes.push({ op: 'account.create', ref: '$cash', input: { name: account } });
+      if (depot) {
+        changes.push({
+          op: 'depot.create',
+          input: { name: depot, ...(account ? { referenceAccountUuid: '$cash' } : {}) },
+        });
+      }
+      if (changes.length > 0) await api.applyChanges(file.id, changes);
+      return file;
+    },
+    onSuccess: async (file) => {
+      setSelectedFileId(file.id);
+      await queryClient.invalidateQueries({ queryKey: ['files'] });
+    },
   });
 }
 

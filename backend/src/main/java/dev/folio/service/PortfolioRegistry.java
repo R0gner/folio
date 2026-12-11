@@ -223,6 +223,12 @@ public class PortfolioRegistry implements AutoCloseable {
         }
     }
 
+    /** The configured password for a file that is not registered yet (null when none is set). */
+    public char[] passwordFor(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return resolvePassword(dot > 0 ? fileName.substring(0, dot).toLowerCase(Locale.ROOT) : fileName, fileName);
+    }
+
     private char[] resolvePassword(String id, String fileName) {
         if (filePasswords.containsKey(id)) return filePasswords.get(id);
         if (filePasswords.containsKey(fileName)) return filePasswords.get(fileName);

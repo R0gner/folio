@@ -326,8 +326,6 @@
     "loading": "Wird geladen…",
     "error": "Etwas ist schiefgelaufen",
     "retry": "Erneut versuchen",
-    "noFiles": "Keine Portfolio-Dateien gefunden",
-    "noFilesDesc": "Binden Sie eine .portfolio- oder .xml-Datei im Datenverzeichnis von Folio ein, um zu starten.",
     "loadingMore": "Weitere werden geladen…",
     "close": "Schließen",
     "copy": "Kopieren"
@@ -600,6 +598,28 @@
     "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden. ({{reason}})",
     "pp-login-unavailable": "Der PP-Login ist in dieser Version nicht verfügbar.",
     "credentials-not-saved": "Die Zugangsdaten konnten nicht gespeichert werden.",
-    "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der Key prüfen lässt."
+    "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der Key prüfen lässt.",
+    "file-invalid": "Das ist keine Portfolio-Performance-Datei (.portfolio oder .xml).",
+    "file-encrypted": "„{{name}}“ ist mit Passwort geschützt. Speichere sie in Portfolio Performance ohne Passwort oder setze FOLIO_FILE_PASSWORDS auf dem Server.",
+    "file-too-large": "Die Datei ist größer als {{mb}} MB."
+  },
+  "welcome": {
+    "title": "Willkommen bei Folio",
+    "subtitle": "Noch kein Portfolio vorhanden.",
+    "importTitle": "Portfolio-Performance-Datei importieren",
+    "importHint": ".portfolio- oder .xml-Datei hierher ziehen",
+    "choose": "Datei auswählen",
+    "or": "oder",
+    "createTitle": "Neues Portfolio anlegen",
+    "name": "Name",
+    "defaultName": "Portfolio",
+    "currency": "Basiswährung",
+    "depot": "Depot",
+    "defaultDepot": "Depot",
+    "account": "Verrechnungskonto",
+    "defaultAccount": "Verrechnungskonto",
+    "optional": "Depot und Konto leer lassen, um sie später anzulegen.",
+    "create": "Anlegen",
+    "dataDir": "Dateien im Datenverzeichnis erscheinen automatisch."
   }
 }

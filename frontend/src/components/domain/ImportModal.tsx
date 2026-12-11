@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   AlertTriangle,
@@ -6,13 +6,13 @@ import {
   FileSpreadsheet,
   FileText,
   RefreshCw,
-  Upload,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CsvImportPreset, ImportPreviewItem, ImportResponse } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { DropZone } from '@/components/ui/DropZone';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { ErrorBanner } from '@/components/ui/QueryState';
@@ -51,7 +51,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   const { data: accountsData } = useAccountsQuery();
   const importMutation = useImportMutation();
   const { mutate: mutateImport, reset: resetImport } = importMutation;
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const prevOpenRef = useRef(open);
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -60,7 +59,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   const [portfolioUuid, setPortfolioUuid] = useState<string>('');
   const [accountUuid, setAccountUuid] = useState<string>('');
   const [skipDuplicates, setSkipDuplicates] = useState(true);
-  const [isDragging, setIsDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
@@ -212,14 +210,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     initialFilesConsumedRef.current = true;
     handleFilesSelected(initialFiles, 'replace');
   }, [accountsData, handleFilesSelected, initialFiles]);
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFilesSelected(e.dataTransfer.files);
-    }
-  };
 
   const handleCommit = () => {
     if (!fileKind || selectedFiles.length === 0) return;
@@ -390,48 +380,14 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
               </div>
             ) : (
               <>
-                {/* Dropzone */}
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  className={cn(
-                    'rounded-xl border border-dashed p-5 text-center transition-colors',
-                    isDragging
-                      ? 'border-accent bg-accent/8'
-                      : 'border-border-strong bg-surface-subtle/60 hover:border-accent/60',
-                  )}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    accept=".pdf,.csv,application/pdf,text/csv"
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files) {
-                        handleFilesSelected(e.target.files);
-                      }
-                      e.target.value = '';
-                    }}
-                  />
-                  <Upload className="h-6 w-6 text-fg-muted mx-auto mb-2" aria-hidden="true" />
-                  <p className="text-sm font-medium text-fg">{t('import.dropzoneTitle')}</p>
-                  <p className="text-xs text-fg-muted mt-1">{t('import.dropzoneHint')}</p>
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      {t('import.selectFiles')}
-                    </Button>
-                  </div>
-                </div>
+                <DropZone
+                  accept=".pdf,.csv,application/pdf,text/csv"
+                  multiple
+                  onFiles={(files) => handleFilesSelected(files)}
+                  title={t('import.dropzoneTitle')}
+                  hint={t('import.dropzoneHint')}
+                  buttonLabel={t('import.selectFiles')}
+                />
 
                 {/* Selected files with recognized bank, errors and remove buttons */}
                 {selectedFiles.length > 0 && (
