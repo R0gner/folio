@@ -438,7 +438,13 @@
     "refreshFailed_one": "{{count}} security: {{name}} returned no prices",
     "refreshFailed_other": "{{count}} securities: {{name}} returned no prices",
     "keyRejected_one": "{{name}} rejects the API key: {{count}} security without prices",
-    "keyRejected_other": "{{name}} rejects the API key: {{count}} securities without prices"
+    "keyRejected_other": "{{name}} rejects the API key: {{count}} securities without prices",
+    "discontinued_one": "{{count}} security uses the discontinued Portfolio Report feed",
+    "discontinued_other": "{{count}} securities use the discontinued Portfolio Report feed",
+    "discontinuedHint": "Portfolio Report no longer exists. Switch these securities to the PP quote service or another feed in Portfolio Performance.",
+    "toQuoteSources": "Go to quote sources",
+    "affected": "Affected securities",
+    "more": "and {{count}} more"
   },
   "quoteSources": {
     "title": "Quote sources",

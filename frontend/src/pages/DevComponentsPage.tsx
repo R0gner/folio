@@ -18,6 +18,7 @@ import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { ErrorDetail } from '@/components/ui/ErrorDetail';
 import { Notice } from '@/components/ui/Notice';
 import { PageTabs } from '@/components/ui/PageTabs';
 import { PagedList, type RowType } from '@/components/ui/PagedList';
@@ -448,7 +449,7 @@ export function DevComponentsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Notice, FormField, ModalDialog, BottomSheet</CardTitle>
+            <CardTitle>Notice, ErrorDetail, FormField, ModalDialog, BottomSheet</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <Notice>Read-only mode: changes are disabled.</Notice>
@@ -456,6 +457,9 @@ export function DevComponentsPage() {
               Saved.
             </Notice>
             <Notice tone="hint">Tip: start from the template.</Notice>
+            <ErrorDetail
+              text={`Download error (attempt 1) for ticker AR4.DE: 404 Not Found --> https://query1.finance.yahoo.com/v8/finance/chart/AR4.DE?range=5y&interval=1d\n${'<li><a>DAX 40 Werte</a> <span>(<a>Realtime</a>)</span></li> '.repeat(40)}`}
+            />
             <div className="max-w-xs">
               <FormField
                 label="Shares"

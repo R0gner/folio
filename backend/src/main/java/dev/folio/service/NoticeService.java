@@ -30,7 +30,12 @@ public class NoticeService {
      * @param message  English one-liner for agents (MCP) and logs
      */
     public record Notice(String id, String kind, String severity, int count, String sourceId, String sourceName,
-                         String detail, String action, String message) {}
+                         String detail, String action, String message, List<NoticeItem> items) {}
+
+    /** One affected item (security) with its own error text, for the notice's detail view. */
+    public record NoticeItem(String name, String detail) {}
+
+    private static final int MAX_ITEMS = 50;
 
     public record NoticeList(List<Notice> notices, int warnings, int errors) {}
 
@@ -57,7 +62,7 @@ public class NoticeService {
                 expired
                     ? s.name() + " login expired: " + securities(count) + " get no prices. Sign in again under Quote sources."
                     : securities(count) + " use " + s.name() + " without " + what
-                        + ". Add it under Quote sources or import the Portfolio Performance preferences."));
+                        + ". Add it under Quote sources or import the Portfolio Performance preferences.", List.of()));
         }
 
         // A stored key the provider rejected in its last check.
@@ -68,7 +73,8 @@ public class NoticeService {
             if (s == null || !quoteSources.isReady(s)) return;
             notices.add(new Notice("quote-key-rejected:" + id, "quote-key-rejected", "error", count, id, s.name(),
                 check.error(), "quote-sources",
-                s.name() + " rejected the API key (" + check.error() + "): " + securities(count) + " get no prices."));
+                s.name() + " rejected the API key (" + check.error() + "): " + securities(count) + " get no prices.",
+                List.of()));
         });
 
         // Last refresh failures per feed, except feeds already reported as missing credentials.
@@ -79,12 +85,23 @@ public class NoticeService {
         byFeed.forEach((feedId, failures) -> {
             Optional<Source> source = QuoteSourceCatalog.forFeed(feedId);
             if (source.isPresent() && reported.contains(source.get().id())) return;
-            int count = (int) failures.stream().map(QuoteFailure::securityUuid).distinct().count();
-            String name = source.map(Source::name).orElse(feedId);
+            Map<String, QuoteFailure> bySecurity = new LinkedHashMap<>();
+            failures.forEach(f -> bySecurity.putIfAbsent(f.securityUuid(), f));
+            int count = bySecurity.size();
+            List<NoticeItem> items = bySecurity.values().stream().limit(MAX_ITEMS)
+                .map(f -> new NoticeItem(f.securityName(), f.message())).toList();
+            String name = source.map(Source::name).orElse(QuoteSourceCatalog.feedName(feedId));
             String sample = failures.get(0).message();
+            if (QuoteSourceCatalog.DISCONTINUED_PORTFOLIO_REPORT.equals(feedId)) {
+                notices.add(new Notice("quote-feed-discontinued:" + feedId, "quote-feed-discontinued", "warning", count,
+                    feedId, name, sample, null,
+                    securities(count) + " still use the discontinued Portfolio Report feed; switch them to the "
+                        + "Portfolio Performance quote service (feed PP) or another feed.", items));
+                return;
+            }
             notices.add(new Notice("quote-refresh-failed:" + feedId, "quote-refresh-failed", "warning", count,
                 feedId, name, sample, source.isPresent() ? "quote-sources" : null,
-                "Last quote refresh: " + securities(count) + " from " + name + " failed (" + sample + ")."));
+                "Last quote refresh: " + securities(count) + " from " + name + " failed (" + sample + ").", items));
         });
 
         notices.sort(Comparator.comparing((Notice n) -> !"error".equals(n.severity())).thenComparing(n -> -n.count()));

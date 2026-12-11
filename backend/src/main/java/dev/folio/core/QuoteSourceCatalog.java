@@ -160,6 +160,17 @@ public final class QuoteSourceCatalog {
         return result;
     }
 
+    /** PP's discontinued Portfolio Report feed; its securities need another feed (e.g. PP's quote service). */
+    public static final String DISCONTINUED_PORTFOLIO_REPORT = "PORTFOLIO-REPORT";
+
+    /** Display name of a PP feed (PP's own label), the id when unknown. */
+    public static String feedName(String feedId) {
+        if (feedId == null) return "";
+        QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
+        String name = feed != null ? feed.getName() : null;
+        return name != null && !name.isBlank() ? name : feedId;
+    }
+
     /** The source whose credentials a feed id needs, if any. */
     public static Optional<Source> forFeed(String feedId) {
         if (feedId == null) return Optional.empty();

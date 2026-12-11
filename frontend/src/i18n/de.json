@@ -438,7 +438,13 @@
     "refreshFailed_one": "{{count}} Wertpapier: {{name}} lieferte keine Kurse",
     "refreshFailed_other": "{{count}} Wertpapiere: {{name}} lieferte keine Kurse",
     "keyRejected_one": "{{name}} lehnt den API-Key ab: {{count}} Wertpapier ohne Kurse",
-    "keyRejected_other": "{{name}} lehnt den API-Key ab: {{count}} Wertpapiere ohne Kurse"
+    "keyRejected_other": "{{name}} lehnt den API-Key ab: {{count}} Wertpapiere ohne Kurse",
+    "discontinued_one": "{{count}} Wertpapier nutzt den abgeschalteten Kursdienst Portfolio Report",
+    "discontinued_other": "{{count}} Wertpapiere nutzen den abgeschalteten Kursdienst Portfolio Report",
+    "discontinuedHint": "Portfolio Report gibt es nicht mehr. Stell diese Wertpapiere in Portfolio Performance auf den PP-Kursdienst oder eine andere Kursquelle um.",
+    "toQuoteSources": "Zu den Kursquellen",
+    "affected": "Betroffene Wertpapiere",
+    "more": "und {{count}} weitere"
   },
   "quoteSources": {
     "title": "Kursquellen",

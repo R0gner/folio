@@ -749,7 +749,12 @@ export interface ChangesResponse {
 
 // --- Quote sources & notices ---
 
-export type NoticeKind = 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed';
+export type NoticeKind =
+  | 'quote-source-missing'
+  | 'quote-source-expired'
+  | 'quote-key-rejected'
+  | 'quote-refresh-failed'
+  | 'quote-feed-discontinued';
 
 /** A problem that stays until it is fixed; derived from the current state, never dismissed. */
 export interface FolioNotice {
@@ -763,6 +768,8 @@ export interface FolioNotice {
   detail: string | null;
   action: 'quote-sources' | null;
   message: string;
+  /** Affected securities with their own error text (failed refreshes). */
+  items: { name: string; detail: string | null }[];
 }
 
 export interface NoticeList {
