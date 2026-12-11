@@ -1226,6 +1226,13 @@ Response `200`:
 | `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
 | `transaction.update` | `uuid` (either side of a coupled entry) + any field of a create item; omitted fields keep their value. Re-booked with full validation, gets a **new** uuid (`result.previousUuid`, `result.uuid`) |
 | `transaction.delete` | `uuid` (either side; the coupled entry goes with it) |
+| `taxonomy.create` | `name` (unique), optional `template` (PP template id: `assetclasses`, `industry-gics`, `industry-gics-1st-level`, `industry-simple`, `kommer`, `regions`, `regions-msci`, `security-type`); result lists all categories with ids |
+| `taxonomy.update` | `id`, `name` |
+| `taxonomy.delete` | `id` (tree and assignments) |
+| `category.create` | `taxonomyId`, `parentId` (omitted = top level), `name` (unique among siblings), `color` (`#RRGGBB`), `note`, `weight` (target within parent, 0..10000), `position` |
+| `category.update` | `taxonomyId`, `id` + any of `name`, `color`, `note`, `weight`, `parentId` (move; taxonomy id = top level), `position` |
+| `category.delete` | `taxonomyId`, `id` (sub-categories go with it; their securities/accounts become unassigned) |
+| `taxonomy.assign` | `taxonomyId`, `assignments[]` (`uuid` of a security or cash account, `categories[]` of `categoryId` + `weight` 1..10000, default 10000). Replaces that security's/account's categories in this taxonomy; empty list unassigns |
 | `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
 | `import.csv` | `file`, `preset`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
 

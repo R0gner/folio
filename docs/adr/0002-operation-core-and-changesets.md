@@ -43,3 +43,9 @@ and an agent that changed 80 securities produced 80 snapshots (issue #1).
 - New operations need no persistence code and are reachable from REST and MCP immediately.
 - A CLI, if ever needed, is a client of `/changes` and `/operations`; nothing in the core assumes HTTP.
 - Issue #1: a batch of N changes is one snapshot and one audit entry; no-op commits take none.
+
+## Note: headless SWT colour classes
+
+PP core's taxonomy templates and category colours call `ColorConversion`, which needs
+`org.eclipse.swt.graphics.RGB`/`RGBA`. Folio runs without SWT, so `backend/src/main/java/org/eclipse/swt/graphics/`
+holds minimal stand-ins with the same public shape (fields, HSB conversion). Nothing else from SWT is used.
