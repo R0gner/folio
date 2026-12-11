@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   FileText,
-  RefreshCw,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -169,9 +168,29 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
       return;
     }
     setSelectedFiles(remaining);
-    setPreview(null);
-    runPreview(remaining, fileKind);
+    // A running analysis still includes the removed file, so it restarts (the latest request wins).
+    if (importMutation.isPending) {
+      runPreview(remaining, fileKind);
+      return;
+    }
+    // Every document is extracted on its own (no merging across files) and duplicates are checked
+    // against the portfolio only, so the other files' results stay valid: no new request.
+    setPreview((prev) => {
+      if (!prev || prev.files.length !== selectedFiles.length) return prev;
+      // The server reports sanitized file names, so results are matched by position.
+      const removed = prev.files[index].filename;
+      return {
+        ...prev,
+        files: prev.files.filter((_, i) => i !== index),
+        items: prev.items.filter((it) => it.filename !== removed),
+      };
+    });
   };
+
+  const committing = importMutation.isPending && importMutation.variables?.dryRun === false;
+  const analyzing = importMutation.isPending && !committing;
+  // A preview is recomputed while the previous one stays visible (dimmed), never blanked.
+  const refreshing = analyzing && preview !== null;
 
   // Banks recognized in the current preview (one per file; unrecognized files are skipped).
   const recognizedBanks = useMemo(
@@ -398,14 +417,14 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                       const recognized = result && result.itemCount > 0;
                       const FileIcon = fileKind === 'csv' ? FileSpreadsheet : FileText;
                       return (
-                        <li key={`${f.name}-${f.size}`} className="flex items-start gap-2.5 px-3 py-2 text-xs">
+                        <li key={`${f.name}-${f.size}`} className="flex items-center gap-2.5 px-3 py-2 text-xs">
                           <FileIcon
-                            className={cn('h-4 w-4 mt-0.5 shrink-0', result && !recognized ? 'text-negative' : 'text-fg-muted')}
+                            className={cn('h-4 w-4 self-start mt-0.5 shrink-0', result && !recognized ? 'text-negative' : 'text-fg-muted')}
                             aria-hidden="true"
                           />
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-medium text-fg">{f.name}</div>
-                            {result && (
+                            {result ? (
                               <div
                                 className={cn('mt-0.5 break-words', recognized ? 'text-fg-muted' : 'text-negative')}
                                 title={result.errors.join('\n') || undefined}
@@ -416,6 +435,10 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                                     : t('import.fileItems', { count: result.itemCount })
                                   : t('import.fileUnrecognized')}
                               </div>
+                            ) : (
+                              analyzing && (
+                                <div className="mt-0.5 text-fg-subtle animate-pulse">{t('import.fileAnalyzing')}</div>
+                              )
                             )}
                           </div>
                           <Button
@@ -425,7 +448,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                             className="shrink-0 -my-1"
                             aria-label={t('import.removeFile', { name: f.name })}
                             onClick={() => handleRemoveFile(i)}
-                            disabled={importMutation.isPending}
+                            disabled={committing}
                           >
                             <X className="h-3.5 w-3.5" />
                           </Button>
@@ -544,20 +567,14 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                   <ErrorBanner message={localError || errorMessage(importMutation.error)} />
                 )}
 
-                {/* Loading Preview */}
-                {importMutation.isPending && !preview && (
-                  <div className="flex items-center justify-center gap-2 py-6 text-sm text-fg-muted">
-                    {/* folio-allow button-spinner: loading state of the preview area, not a button */}
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    <span>{t('import.previewLoading')}</span>
-                  </div>
-                )}
-
                 {/* Preview Result */}
                 {preview && (
                   <div className="space-y-3">
                     {/* Extracted Items */}
-                    <div className="rounded-lg border border-border overflow-hidden">
+                    <div
+                      className={cn('rounded-lg border border-border overflow-hidden transition-opacity', refreshing && 'opacity-50')}
+                      aria-busy={refreshing || undefined}
+                    >
                       <PagedList
                         rows={preview.items}
                         columns={previewColumns}
@@ -620,13 +637,15 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                   variant="default"
                   size="sm"
                   disabled={importableCount === 0 || mixedBanks || importMutation.isPending}
-                  busy={importMutation.isPending && importMutation.variables?.dryRun === false}
+                  busy={importMutation.isPending}
                   onClick={handleCommit}
                 >
-                  {/* Preview and commit share one mutation; only a real commit says "Importing…". */}
-                  {importMutation.isPending && importMutation.variables?.dryRun === false
+                  {/* The footer stays in view however long the file list gets, so it carries the status. */}
+                  {committing
                     ? t('import.importing')
-                    : t('import.importButton', { count: importableCount })}
+                    : analyzing
+                      ? t('import.previewLoading')
+                      : t('import.importButton', { count: importableCount })}
                 </Button>
               </>
             )}

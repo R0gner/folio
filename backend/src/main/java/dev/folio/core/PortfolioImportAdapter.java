@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
@@ -42,6 +44,8 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Isolated core adapter over Portfolio Performance's native PDFImportAssistant,
@@ -49,33 +53,50 @@ import org.eclipse.core.runtime.NullProgressMonitor;
  */
 public class PortfolioImportAdapter {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PortfolioImportAdapter.class);
+
     public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads,
                                       String portfolioUuid, String accountUuid,
                                       boolean dryRun, boolean skipDuplicates) throws IOException {
         if (uploads == null || uploads.isEmpty()) {
             throw new CoreValidationException("At least one PDF file is required.");
         }
+        long started = System.nanoTime();
         Path tmpDir = Files.createTempDirectory("folio-pdf-import-");
         try {
             List<File> files = new ArrayList<>();
             Map<File, String> displayNames = new HashMap<>();
-            Map<File, List<Exception>> errorsByFile = new LinkedHashMap<>();
+            Map<File, List<Exception>> errorsByFile = new ConcurrentHashMap<>();
             Map<Extractor, List<Extractor.Item>> extracted = new LinkedHashMap<>();
+            List<Path> pdfs = new ArrayList<>();
             for (int i = 0; i < uploads.size(); i++) {
                 UploadedFile u = uploads.get(i);
                 String safeName = sanitizeFilename(u.filename(), "upload-" + i + ".pdf");
                 Path pdf = tmpDir.resolve(i + "-" + safeName);
                 Files.write(pdf, u.bytes());
-                Path txt = tmpDir.resolve(i + "-" + safeName + ".txt");
-                files.add(txt.toFile());
-                displayNames.put(txt.toFile(), safeName);
-                try {
-                    extractPdf(client, pdf, txt, extracted, errorsByFile);
-                } catch (IOException | RuntimeException | LinkageError e) {
-                    // Contain parser/extractor bugs per file so one odd document never fails the whole batch.
-                    errorsByFile.put(txt.toFile(), List.of(new IOException("PDF could not be read: " + describe(e), e)));
-                }
+                pdfs.add(pdf);
+                File txt = tmpDir.resolve(i + "-" + safeName + ".txt").toFile();
+                files.add(txt);
+                displayNames.put(txt, safeName);
             }
+            // Each document gets its own assistant (PP post-processing never merges across files, so
+            // every file keeps its own result). Building one instantiates every bank extractor and
+            // dominates the time, so documents run in parallel; they only read the client.
+            List<Map<Extractor, List<Extractor.Item>>> perFile = IntStream.range(0, pdfs.size()).parallel()
+                .mapToObj(i -> {
+                    File txt = files.get(i);
+                    try {
+                        return extractPdf(client, pdfs.get(i), txt.toPath(), errorsByFile);
+                    } catch (IOException | RuntimeException | LinkageError e) {
+                        // Contain parser/extractor bugs per file so one odd document never fails the whole batch.
+                        errorsByFile.put(txt, List.of(new IOException("PDF could not be read: " + describe(e), e)));
+                        return Map.<Extractor, List<Extractor.Item>>of();
+                    }
+                })
+                .toList();
+            perFile.forEach(items -> items.forEach(
+                (extractor, list) -> extracted.computeIfAbsent(extractor, k -> new ArrayList<>()).addAll(list)));
+            LOG.info("PDF import: extracted {} file(s) in {} ms", pdfs.size(), (System.nanoTime() - started) / 1_000_000);
 
             List<ImportedFileSummary> fileSummaries = new ArrayList<>();
             List<ExtractedRecord> allItems = new ArrayList<>();
@@ -121,9 +142,8 @@ public class PortfolioImportAdapter {
      * If no extractor matches, retry once without invisible (render mode 3) text: OCR/"VDI" layers that
      * some Android apps add on top of broker PDFs otherwise interleave every glyph twice.
      */
-    private static void extractPdf(Client client, Path pdf, Path txt,
-                                   Map<Extractor, List<Extractor.Item>> extracted,
-                                   Map<File, List<Exception>> errorsByFile) throws IOException {
+    private static Map<Extractor, List<Extractor.Item>> extractPdf(Client client, Path pdf, Path txt,
+                                                                Map<File, List<Exception>> errorsByFile) throws IOException {
         String text = PdfTextExtractor.extract(pdf.toFile(), false);
         Map<Extractor, List<Extractor.Item>> items = runPdfAssistant(client, txt, text, errorsByFile);
         if (items.isEmpty()) {
@@ -137,7 +157,7 @@ public class PortfolioImportAdapter {
                 }
             }
         }
-        items.forEach((extractor, list) -> extracted.computeIfAbsent(extractor, k -> new ArrayList<>()).addAll(list));
+        return items;
     }
 
     private static Map<Extractor, List<Extractor.Item>> runPdfAssistant(Client client, Path txt, String text,
