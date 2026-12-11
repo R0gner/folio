@@ -27,6 +27,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useImportMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { rememberImportTarget, resolveImportTarget } from '@/lib/importTarget';
 import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
 
 interface ImportModalProps {
@@ -42,7 +43,7 @@ const CSV_PRESETS: CsvImportPreset[] = ['auto', 'scalable', 'traderepublic', 'xt
 
 export function ImportModal({ open, onOpenChange, initialFiles, initialError }: ImportModalProps) {
   const { t } = useTranslation();
-  const { locale, currency } = usePortfolio();
+  const { locale, currency, selectedFileId } = usePortfolio();
   const { data: accountsData } = useAccountsQuery();
   const importMutation = useImportMutation();
   const { mutate: mutateImport, reset: resetImport } = importMutation;
@@ -59,6 +60,9 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
+  const [autoTargetLabel, setAutoTargetLabel] = useState<string | null>(null);
+  // Auto pre-selection runs at most once per file selection and never overrides a manual pick.
+  const targetPickedRef = useRef(false);
 
   const activePortfolios = useMemo(
     () => (accountsData?.portfolios ?? []).filter((p) => !p.retired),
@@ -84,6 +88,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     setLocalError(null);
     setPreview(null);
     setCommitted(null);
+    setAutoTargetLabel(null);
+    targetPickedRef.current = false;
     resetImport();
   }, [resetImport]);
 
@@ -153,10 +159,34 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
       setSelectedFiles(chosen);
       setFileKind(kind);
       setPreview(null);
+      setAutoTargetLabel(null);
+      targetPickedRef.current = false;
       runPreview(chosen, kind);
     },
     [runPreview, t],
   );
+
+  // Pre-select the depot that belongs to the recognized broker (see lib/importTarget).
+  useEffect(() => {
+    if (!preview || preview.dryRun === false || targetPickedRef.current || !selectedFileId || !fileKind) return;
+    targetPickedRef.current = true;
+    const labels = new Set(
+      preview.files.filter((f) => f.itemCount > 0 && f.extractorLabel).map((f) => f.extractorLabel as string),
+    );
+    if (labels.size !== 1) return;
+    const [label] = labels;
+    const target = resolveImportTarget(selectedFileId, label, activePortfolios, activeAccounts);
+    if (!target || target.portfolioUuid === effectivePortfolioUuid) return;
+    const account =
+      target.accountUuid ??
+      activePortfolios.find((p) => p.uuid === target.portfolioUuid)?.referenceAccountUuid ??
+      '';
+    setPortfolioUuid(target.portfolioUuid);
+    setAccountUuid(account);
+    setAutoTargetLabel(label);
+    // Duplicate detection is per depot, so the preview must be recomputed for the new target.
+    runPreview(selectedFiles, fileKind, { portfolio: target.portfolioUuid, account });
+  }, [activeAccounts, activePortfolios, effectivePortfolioUuid, fileKind, preview, runPreview, selectedFileId, selectedFiles]);
 
   // Consume OS-provided files exactly once, after accounts load so the preview targets the
   // same default portfolio/account as a manual pick would.
@@ -191,6 +221,15 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
       {
         onSuccess: (res) => {
           setCommitted(res);
+          const labels = new Set(
+            res.files.filter((f) => f.itemCount > 0 && f.extractorLabel).map((f) => f.extractorLabel as string),
+          );
+          if (selectedFileId && labels.size === 1 && effectivePortfolioUuid) {
+            rememberImportTarget(selectedFileId, [...labels][0], {
+              portfolioUuid: effectivePortfolioUuid,
+              accountUuid: effectiveAccountUuid || undefined,
+            });
+          }
         },
       },
     );
@@ -404,6 +443,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     <Select
                       value={effectivePortfolioUuid}
                       onValueChange={(val) => {
+                        targetPickedRef.current = true;
+                        setAutoTargetLabel(null);
                         setPortfolioUuid(val);
                         if (selectedFiles.length > 0 && fileKind) {
                           runPreview(selectedFiles, fileKind, { portfolio: val });
@@ -430,6 +471,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     <Select
                       value={effectiveAccountUuid}
                       onValueChange={(val) => {
+                        targetPickedRef.current = true;
+                        setAutoTargetLabel(null);
                         setAccountUuid(val);
                         if (selectedFiles.length > 0 && fileKind) {
                           runPreview(selectedFiles, fileKind, { account: val });
@@ -490,6 +533,12 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     </label>
                   </div>
                 </div>
+
+                {autoTargetLabel && (
+                  <p className="text-xs text-fg-muted" role="status">
+                    {t('import.autoTarget', { label: autoTargetLabel })}
+                  </p>
+                )}
 
                 {/* Error Feedback */}
                 {(localError || importMutation.isError) && (

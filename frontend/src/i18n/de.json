@@ -254,6 +254,7 @@
     "backupCreated": "Pre-Write-Backup",
     "close": "Fertig",
     "cancel": "Abbrechen",
+    "autoTarget": "Depot passend zu {{label}} vorausgewählt. Bitte vor dem Import prüfen.",
     "shareFailed": "Die geteilte Datei konnte nicht übernommen werden. Bitte hier erneut auswählen.",
     "mixedFilesError": "Bitte entweder PDF-Dateien oder eine einzelne CSV-Datei gleichzeitig hochladen."
   },
