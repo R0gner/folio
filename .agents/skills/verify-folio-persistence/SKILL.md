@@ -40,6 +40,8 @@ Useful options:
 - `--ops=3 --ext=2` — deeper bound check (~12s, ~698k states, max depth 39).
 - `--keep=1` — stress-test `FOLIO_WRITE_BACKUP_KEEP=1`.
 
+`prune` models only the `keepLast` floor of `SnapshotRetention` (newest N + protected restore source). The hourly/daily/weekly anchors only ever retain *more* snapshots, so the floor is the worst case for I4/I5 and the model stays sound without modeling time.
+
 ## Coverage Record
 
 **Sync base commit:** `70e8aa30f5636961193428a746eb7fc2eec9967b` (`70e8aa3`) + v0.2.0 post-audit working tree.
@@ -47,7 +49,7 @@ Useful options:
 
 | File | Covered Functions | Modeled Guarantees (`FLAGS`) |
 |---|---|---|
-| `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots`, `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `restoreCopyFirst` |
+| `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `restoreCopyFirst` |
 | `backend/src/main/java/dev/folio/service/WriteService.java` | `createTransactions`, `deleteTransaction`, `createInstrument`, `patchInstrument`, `restoreBackup`, `rollbackFromSnapshotOrPoison` | `rollbackFallback`, `reloadHashFirst` |
 | `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `rollbackFallback` |
 | `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked` | `watcherLocked`, `rollbackFallback` (poisoned 503 gate) |

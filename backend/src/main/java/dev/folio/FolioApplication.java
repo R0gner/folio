@@ -28,7 +28,7 @@ public final class FolioApplication {
         PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter();
         PortfolioImportAdapter importAdapter = new PortfolioImportAdapter();
         PersistenceService persistence = new PersistenceService(
-            adapter, config.backupEnabled(), config.backupRetentionDays(), config.writeBackupKeep());
+            adapter, config.backupEnabled(), config.backupRetentionDays(), config.snapshotRetention());
         PortfolioRegistry registry = new PortfolioRegistry(
             config.dataDir(), adapter, config.filePasswords());
         registry.start();
