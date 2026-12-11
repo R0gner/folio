@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Check, LogOut, Moon, RefreshCw, Sun, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
@@ -15,146 +14,93 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { useAuth } from '@/hooks/useAuth';
+import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
-  useAccountsQuery,
   useHealthQuery,
   useRefreshQuotesMutation,
 } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 
-const COMMON_CURRENCIES = ['EUR', 'USD', 'CHF', 'GBP', 'JPY', 'CAD', 'AUD'];
 interface ControlLayoutProps {
   layout: 'desktop' | 'mobile';
   onOpenImport?: () => void;
 }
 
-export function FilterControls({ layout }: ControlLayoutProps) {
+/** Desktop header filters; phones get the same choices as levels of `MobileFilterSheet`. */
+export function FilterControls() {
   const { t } = useTranslation();
-  const {
-    files,
-    selectedFileId,
-    selectedFile,
-    setSelectedFileId,
-    depotFilter,
-    setDepotFilter,
-    currency,
-    setCurrency,
-  } = usePortfolio();
-
-  const { data: accountsData } = useAccountsQuery();
-
-  const currencies = useMemo(() => {
-    const set = new Set<string>(COMMON_CURRENCIES);
-    if (selectedFile?.baseCurrency) set.add(selectedFile.baseCurrency);
-    if (accountsData?.accounts) {
-      for (const acc of accountsData.accounts) {
-        if (acc.currency) set.add(acc.currency);
-      }
-    }
-    return Array.from(set);
-  }, [selectedFile, accountsData]);
-
-  const isMobile = layout === 'mobile';
+  const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter, currency, setCurrency } =
+    usePortfolio();
+  const { currencies, portfolios, accounts } = useScopeOptions();
 
   return (
-    <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
+    <div className="flex items-center gap-2">
       {/* File switcher: rendered ONLY when >1 portfolio file exists */}
       {files.length > 1 && selectedFileId && (
-        <div className={cn(isMobile && 'space-y-1.5')}>
-          {isMobile && (
-            <span className="text-xs font-medium text-fg-muted">{t('controls.portfolioFile')}</span>
-          )}
-          <Select value={selectedFileId} onValueChange={setSelectedFileId}>
-            <SelectTrigger
-              aria-label={t('controls.portfolioFile')}
-              className={cn(isMobile ? 'w-full h-11' : 'max-w-[170px]')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {files.map((f) => (
-                <SelectItem key={f.id} value={f.id}>
-                  {f.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      {/* Depot / Account Filter */}
-      <div className={cn(isMobile && 'space-y-1.5')}>
-        {isMobile && (
-          <span className="text-xs font-medium text-fg-muted">{t('controls.depotFilter')}</span>
-        )}
-        <Select value={depotFilter} onValueChange={setDepotFilter}>
-          <SelectTrigger
-            aria-label={t('controls.depotFilter')}
-            className={cn(isMobile ? 'w-full h-11' : 'max-w-[200px]')}
-          >
-            <SelectValue placeholder={t('controls.allDepots')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
-            {accountsData && accountsData.portfolios.length > 0 && (
-              <>
-                <SelectSeparator />
-                <SelectGroup>
-                  <SelectLabel>{t('nav.holdings')}</SelectLabel>
-                  {accountsData.portfolios
-                    .filter((p) => !p.retired)
-                    .map((p) => (
-                      <SelectItem key={p.uuid} value={p.uuid}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                </SelectGroup>
-              </>
-            )}
-            {accountsData && accountsData.accounts.length > 0 && (
-              <>
-                <SelectSeparator />
-                <SelectGroup>
-                  <SelectLabel>{t('overview.cash')}</SelectLabel>
-                  {accountsData.accounts
-                    .filter((a) => !a.retired)
-                    .map((a) => (
-                      <SelectItem key={a.uuid} value={a.uuid}>
-                        {a.name} ({a.currency})
-                      </SelectItem>
-                    ))}
-                </SelectGroup>
-              </>
-            )}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Category filter: narrows every view to the securities of one taxonomy category */}
-      <CategoryFilter isMobile={isMobile} />
-
-      {/* Reporting Currency */}
-      <div className={cn(isMobile && 'space-y-1.5')}>
-        {isMobile && (
-          <span className="text-xs font-medium text-fg-muted">{t('controls.currency')}</span>
-        )}
-        <Select value={currency} onValueChange={setCurrency}>
-          <SelectTrigger
-            aria-label={t('controls.currency')}
-            className={cn(isMobile ? 'w-full h-11' : 'w-[78px]')}
-          >
+        <Select value={selectedFileId} onValueChange={setSelectedFileId}>
+          <SelectTrigger aria-label={t('controls.portfolioFile')} className="max-w-[170px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {currencies.map((code) => (
-              <SelectItem key={code} value={code}>
-                {code}
+            {files.map((f) => (
+              <SelectItem key={f.id} value={f.id}>
+                {f.name}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-      </div>
+      )}
+
+      <Select value={depotFilter} onValueChange={setDepotFilter}>
+        <SelectTrigger aria-label={t('controls.depotFilter')} className="max-w-[200px]">
+          <SelectValue placeholder={t('controls.allDepots')} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
+          {portfolios.length > 0 && (
+            <>
+              <SelectSeparator />
+              <SelectGroup>
+                <SelectLabel>{t('nav.holdings')}</SelectLabel>
+                {portfolios.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </>
+          )}
+          {accounts.length > 0 && (
+            <>
+              <SelectSeparator />
+              <SelectGroup>
+                <SelectLabel>{t('overview.cash')}</SelectLabel>
+                {accounts.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </>
+          )}
+        </SelectContent>
+      </Select>
+
+      <CategoryFilter />
+
+      <Select value={currency} onValueChange={setCurrency}>
+        <SelectTrigger aria-label={t('controls.currency')} className="w-[78px]">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {currencies.map((code) => (
+            <SelectItem key={code} value={code}>
+              {code}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -296,8 +242,12 @@ export function GlobalControls({ layout, onOpenImport }: ControlLayoutProps) {
           : 'flex items-center gap-3 flex-wrap justify-end',
       )}
     >
-      <FilterControls layout={layout} />
-      {layout === 'desktop' && <div className="h-4 w-px bg-border" aria-hidden="true" />}
+      {layout === 'desktop' && (
+        <>
+          <FilterControls />
+          <div className="h-4 w-px bg-border" aria-hidden="true" />
+        </>
+      )}
       <SettingsControls layout={layout} onOpenImport={onOpenImport} />
     </div>
   );

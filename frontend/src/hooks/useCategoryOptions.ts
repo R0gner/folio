@@ -1,0 +1,56 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TaxonomyCategory, TaxonomyDetail } from '@/api/types';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useTaxonomyTreeQuery } from '@/hooks/useQueries';
+
+/** PP's pseudo category for unclassified holdings; not a filterable category. */
+const UNASSIGNED_ID = '$unassigned$';
+
+export interface CategoryNode {
+  /** Filter value `<taxonomyId>:<categoryId>`; the taxonomy itself uses its bare id. */
+  key: string;
+  name: string;
+  children: CategoryNode[];
+  /** Taxonomy and ancestor names, for search results. */
+  path: string[];
+}
+
+function toNodes(taxonomyId: string, categories: TaxonomyCategory[], path: string[]): CategoryNode[] {
+  return categories
+    .filter((c) => c.id !== UNASSIGNED_ID)
+    .map((c) => ({
+      key: `${taxonomyId}:${c.id}`,
+      name: c.name,
+      path,
+      children: toNodes(taxonomyId, c.children, [...path, c.name]),
+    }));
+}
+
+function buildTree(taxonomies: TaxonomyDetail[]): CategoryNode[] {
+  return taxonomies
+    .map((tax) => ({ key: tax.id, name: tax.name, path: [], children: toNodes(tax.id, tax.categories, [tax.name]) }))
+    .filter((t) => t.children.length > 0);
+}
+
+function flatten(nodes: CategoryNode[]): CategoryNode[] {
+  return nodes.flatMap((n) => [n, ...flatten(n.children)]);
+}
+
+/** The file's taxonomies as filter nodes, plus the label of the applied selection. */
+export function useCategoryOptions() {
+  const { t } = useTranslation();
+  const { categoryFilter } = usePortfolio();
+  const { data } = useTaxonomyTreeQuery();
+  const tree = useMemo(() => buildTree(data?.taxonomies ?? []), [data]);
+  const all = useMemo(() => flatten(tree).filter((n) => n.path.length > 0), [tree]);
+  const names = useMemo(() => new Map(all.map((n) => [n.key, n.name])), [all]);
+  const applied = categoryFilter.filter((key) => names.has(key));
+  const label =
+    applied.length === 0
+      ? t('controls.allCategories')
+      : applied.length === 1
+        ? (names.get(applied[0]) ?? '')
+        : t('controls.categoriesMore', { first: names.get(applied[0]), count: applied.length - 1 });
+  return { tree, all, applied, label };
+}

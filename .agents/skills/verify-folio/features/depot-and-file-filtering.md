@@ -12,8 +12,8 @@ Global controls let a user scope all KPIs, charts, holdings, dividends, and tran
 
 ## How to get to it (user POV)
 
-- Desktop: use the `Depot / Account filter`, `Category` (only when the file has taxonomies; opens a sheet with a collapsible taxonomy tree and search, the path to the current choice expanded), `Reporting currency`, and (when >1 file exists) file switcher controls in the top header.
-- Mobile (`375x812`): tap `Filters` in the top bar to open the filter drawer.
+- Desktop: use the `Accounts & depots`, `Category` (only when the file has taxonomies; opens a sheet with a collapsible taxonomy tree and search, the path to the current choice expanded), `Reporting currency`, and (when >1 file exists) file switcher controls in the top header.
+- Mobile (`375x812`): tap `Filters` in the top bar. The sheet lists the filters (file when >1, Accounts & depots, Category, Reporting currency) with their current value and a bottom `Reset` (depot + category). Each row opens a level in the same sheet: `Back` top left discards, `Reset` resets the draft, `Apply` applies and returns. No nested sheets or popups.
 - API: pass `?filter=<uuid>`, `?currency=USD`, or target `/api/v1/files/{id}/*`.
 
 ## Driving it with control-folio
