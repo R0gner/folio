@@ -251,7 +251,7 @@ class McpAndImportTest {
             String csvContent = "Date;Type;Value;Transaction Currency;Note\n2026-06-15;Deposit;123.45;EUR;CSV Import Test\n";
 
             // 1. CSV dryRun=true -> preview without mutation
-            HttpResponse<String> dryRes = postMultipart(
+            HttpResponse<String> dryRes = TestApp.postMultipart(
                 http, base + "/api/v1/files/sample/import/csv?dryRun=true&preset=generic",
                 "file", "deposit.csv", "text/csv", csvContent.getBytes(StandardCharsets.UTF_8));
             assertEquals(200, dryRes.statusCode(), dryRes.body());
@@ -266,7 +266,7 @@ class McpAndImportTest {
                 HttpResponse.BodyHandlers.ofString()).body()).get("totalCount").asInt());
 
             // 2. CSV dryRun=false -> commits with Pre-Write Snapshot & Audit Log
-            HttpResponse<String> commitRes = postMultipart(
+            HttpResponse<String> commitRes = TestApp.postMultipart(
                 http, base + "/api/v1/files/sample/import/csv?dryRun=false&preset=generic",
                 "file", "deposit.csv", "text/csv", csvContent.getBytes(StandardCharsets.UTF_8));
             assertEquals(201, commitRes.statusCode(), commitRes.body());
@@ -281,7 +281,7 @@ class McpAndImportTest {
             assertEquals(initialTxCount + 1, afterTxCount);
 
             // 3. Re-upload same CSV -> PP DetectDuplicatesAction flags duplicate=true
-            HttpResponse<String> dupRes = postMultipart(
+            HttpResponse<String> dupRes = TestApp.postMultipart(
                 http, base + "/api/v1/files/sample/import/csv?dryRun=true&preset=generic",
                 "file", "deposit.csv", "text/csv", csvContent.getBytes(StandardCharsets.UTF_8));
             assertEquals(200, dupRes.statusCode());
@@ -290,7 +290,7 @@ class McpAndImportTest {
             assertEquals(1, dupJson.get("skippedDuplicates").asInt());
 
             // 4. PDF endpoint gracefully handles non-matching PDF without 500
-            HttpResponse<String> pdfRes = postMultipart(
+            HttpResponse<String> pdfRes = TestApp.postMultipart(
                 http, base + "/api/v1/files/sample/import/pdf?dryRun=true",
                 "files", "empty.pdf", "application/pdf", "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.UTF_8));
             assertEquals(200, pdfRes.statusCode(), pdfRes.body());
@@ -329,7 +329,7 @@ class McpAndImportTest {
         try (RunningApp app = startApp(false)) {
             HttpClient http = HttpClient.newHttpClient();
             for (boolean ocrLayer : new boolean[] {false, true}) {
-                HttpResponse<String> res = postMultipart(
+                HttpResponse<String> res = TestApp.postMultipart(
                     http, app.baseUrl() + "/api/v1/files/sample/import/pdf?dryRun=true",
                     "files", "kauf.pdf", "application/pdf", renderPdf(lines, ocrLayer));
                 assertEquals(200, res.statusCode(), res.body());
@@ -566,24 +566,5 @@ class McpAndImportTest {
             "Tool " + toolName + " failed: " + resp.path("result").path("content"));
         String text = resp.path("result").path("content").get(0).path("text").asText();
         return JSON.readTree(text);
-    }
-
-    private static HttpResponse<String> postMultipart(HttpClient http, String url, String fieldName,
-                                                      String filename, String contentType, byte[] data) throws Exception {
-        String boundary = "----FolioTestBoundary12345";
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + filename + "\"\r\n")
-            .getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(data);
-        out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-
-        return http.send(
-            HttpRequest.newBuilder(URI.create(url))
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()))
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
     }
 }

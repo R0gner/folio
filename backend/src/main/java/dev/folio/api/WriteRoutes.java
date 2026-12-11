@@ -50,6 +50,13 @@ public class WriteRoutes {
                 req.source() != null ? req.source() : "api"));
         });
 
+        app.post("/api/v1/files/import", ctx -> {
+            List<dev.folio.core.model.ImportModels.UploadedFile> uploads = extractUploads(ctx);
+            if (uploads.size() != 1) throw new InvalidQueryException("Send exactly one multipart file field 'file'.");
+            var upload = uploads.get(0);
+            ctx.status(201).json(writeService.importFile(upload.filename(), upload.bytes(), paramOrForm(ctx, "source")));
+        });
+
         app.get("/api/v1/files/{id}/download", ctx -> {
             WriteService.Download d = writeService.download(ctx.pathParam("id"));
             String ascii = d.fileName().replaceAll("[^A-Za-z0-9._-]", "_");

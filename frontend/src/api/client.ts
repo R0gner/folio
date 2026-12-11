@@ -11,6 +11,7 @@ import type {
   CsvImportPreset,
   DividendsResponse,
   FilesResponse,
+  PortfolioFileSummary,
   HealthResponse,
   HoldingsResponse,
   ImportResponse,
@@ -607,6 +608,21 @@ export const api = {
     IS_DEMO_MODE
       ? Promise.resolve<InstrumentsResponse>({ fileId, instruments: [] })
       : request<InstrumentsResponse>(`/files/${encodeURIComponent(fileId)}/instruments`),
+
+  /** New, empty portfolio file in the data folder. */
+  createFile: (name: string, baseCurrency: string) =>
+    request<PortfolioFileSummary>('/files', {
+      method: 'POST',
+      body: JSON.stringify({ name, baseCurrency, source: 'web-ui' }),
+    }),
+
+  /** Copies an existing Portfolio Performance file into the data folder. */
+  importFile: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('source', 'web-ui');
+    return request<PortfolioFileSummary>('/files/import', { method: 'POST', body: fd });
+  },
 
   /** Atomic changeset through the operation core (one backup + audit entry for all changes). */
   applyChanges: (fileId: string, changes: Change[]) =>

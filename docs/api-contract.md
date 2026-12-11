@@ -135,6 +135,15 @@ PP compressed binary, default; or `xml`), `source`. Never overwrites: a file wit
 the new file id). Audited as `FILE_CREATED`. MCP: `folio_create_file`. Build the file up with
 `POST /files/{id}/changes`; `file.update` can still change the base currency while it has no transactions.
 
+### `POST /api/v1/files/import`
+Copies an existing Portfolio Performance file into `FOLIO_DATA_DIR` and loads it (the web UI's first-start
+screen uses it). Multipart, one field `file` (`*.portfolio` or `*.xml`, at most 200 MB), optional `source`.
+The name is kept, minus characters outside letters/digits/space/`_`/`-`/`.`. The upload is loaded once
+before it lands in the folder, so a broken file never appears there: not a PP file → `422 file-invalid`;
+encrypted without a matching `FOLIO_FILE_PASSWORDS` entry → `422 file-encrypted`; too large →
+`422 file-too-large`; same name (case-insensitive) → `409 file-exists`. Returns `201` with the file summary
+as in `GET /files`. Audited as `FILE_IMPORTED`.
+
 ### `GET /api/v1/files/{id}/download`
 The file exactly as stored on disk (`Content-Disposition: attachment`), read under the file's read lock
 so a concurrent save is never half-way. Encrypted files stay encrypted.

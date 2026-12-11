@@ -12,9 +12,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { RouteErrorBoundary } from '@/components/domain/RouteErrorBoundary';
-import { EmptyState, QueryError } from '@/components/ui/QueryState';
+import { QueryError } from '@/components/ui/QueryState';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginScreen } from '@/components/layout/LoginScreen';
+import { WelcomeScreen } from '@/components/layout/WelcomeScreen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FolioLogo } from '@/components/ui/FolioLogo';
@@ -118,11 +119,7 @@ function FolioRoutes() {
   }
 
   if (!filesQuery.isLoading && filesQuery.data && filesQuery.data.files.length === 0) {
-    return (
-      <AppShell>
-        <EmptyState title={t('common.noFiles')} description={t('common.noFilesDesc')} />
-      </AppShell>
-    );
+    return <WelcomeScreen />;
   }
 
   return (

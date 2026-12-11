@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
+import { DropZone } from '@/components/ui/DropZone';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
@@ -410,6 +411,18 @@ export function DevComponentsPage() {
               ),
             })}
           />
+        </PageSection>
+
+        <PageSection title="DropZone (drag & drop or choose a file)">
+          <CardContent>
+            <DropZone
+              accept=".portfolio,.xml"
+              onFiles={() => undefined}
+              title="Import a Portfolio Performance file"
+              hint="Drop a .portfolio or .xml file here"
+              buttonLabel="Choose file"
+            />
+          </CardContent>
         </PageSection>
 
         <PageSection

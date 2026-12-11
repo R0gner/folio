@@ -326,8 +326,6 @@
     "loading": "Loading…",
     "error": "Something went wrong",
     "retry": "Retry",
-    "noFiles": "No portfolio files found",
-    "noFilesDesc": "Mount a .portfolio or .xml file into your Folio data directory to get started.",
     "loadingMore": "Loading more…",
     "close": "Close",
     "copy": "Copy"
@@ -600,6 +598,28 @@
     "pp-login-failed": "Signing in to Portfolio Performance did not work. Please sign in again. ({{reason}})",
     "pp-login-unavailable": "The PP login is not available in this version.",
     "credentials-not-saved": "The credentials could not be saved.",
-    "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with."
+    "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with.",
+    "file-invalid": "This is not a Portfolio Performance file (.portfolio or .xml).",
+    "file-encrypted": "“{{name}}” is password protected. Save it without a password in Portfolio Performance, or set FOLIO_FILE_PASSWORDS on the server.",
+    "file-too-large": "The file is larger than {{mb}} MB."
+  },
+  "welcome": {
+    "title": "Welcome to Folio",
+    "subtitle": "No portfolio yet.",
+    "importTitle": "Import a Portfolio Performance file",
+    "importHint": "Drop a .portfolio or .xml file here",
+    "choose": "Choose file",
+    "or": "or",
+    "createTitle": "Start a new portfolio",
+    "name": "Name",
+    "defaultName": "Portfolio",
+    "currency": "Base currency",
+    "depot": "Depot",
+    "defaultDepot": "Depot",
+    "account": "Cash account",
+    "defaultAccount": "Cash account",
+    "optional": "Leave depot and account empty to add them later.",
+    "create": "Create",
+    "dataDir": "Files placed in the data directory appear automatically."
   }
 }

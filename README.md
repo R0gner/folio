@@ -39,7 +39,7 @@ mkdir data   # put your .portfolio / .xml files here
 docker compose up -d
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Health check: `GET /api/v1/health`. The container runs as UID `1000`; if your user has another UID, run `sudo chown -R 1000:1000 data`.
+Open [http://localhost:8080](http://localhost:8080). With an empty data folder Folio offers to **import** your Portfolio Performance file (drag & drop, `.portfolio` or `.xml`) or to **start a new portfolio**; files you put into the data folder yourself are picked up automatically. Health check: `GET /api/v1/health`. The container runs as UID `1000`; if your user has another UID, run `sudo chown -R 1000:1000 data`.
 
 | Tag | Follows |
 |---|---|
@@ -64,7 +64,7 @@ docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-com
 
 Folio runs on the unchanged Portfolio Performance core, so your desktop data works as is. Take two files from the desktop app:
 
-1. **Your portfolio file** (`*.portfolio` or `*.xml`): put it into `FOLIO_DATA_DIR`.
+1. **Your portfolio file** (`*.portfolio` or `*.xml`): import it on Folio's welcome screen, or put it into `FOLIO_DATA_DIR`. Encrypted files need their password in `FOLIO_FILE_PASSWORDS`.
 2. **Recommended: your PP preferences** (`name.abuchen.portfolio.ui.prefs`). They hold the API keys of your quote sources (EODHD, Alpha Vantage, Finnhub, Twelve Data, CoinGecko, ...). Without them, securities on those sources get no prices.
 
    | OS | File |

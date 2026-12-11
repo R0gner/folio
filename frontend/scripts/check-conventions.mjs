@@ -159,6 +159,7 @@ const NOT_IN_GALLERY = new Set([
   'layout/AppShell.tsx',
   'layout/GlobalControls.tsx',
   'layout/LoginScreen.tsx',
+  'layout/WelcomeScreen.tsx', // full screen on first start
   'ui/DataTable.tsx', // shown through PagedList
   'ui/InfiniteScrollSentinel.tsx', // shown through PagedList
   'ui/MarkdownView.tsx',
