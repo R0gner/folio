@@ -17,7 +17,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.stream.IntStream;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.ImportAction;
@@ -58,81 +62,89 @@ public class PortfolioImportAdapter {
     public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads,
                                       String portfolioUuid, String accountUuid,
                                       boolean dryRun, boolean skipDuplicates) throws IOException {
+        return importPdf(client, uploads, portfolioUuid, accountUuid, dryRun, skipDuplicates, p -> {});
+    }
+
+    /**
+     * @param onFile called once per document as soon as it is analyzed (from worker threads, in
+     *               completion order), with the same summary the result later lists for it
+     */
+    public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads,
+                                      String portfolioUuid, String accountUuid,
+                                      boolean dryRun, boolean skipDuplicates,
+                                      Consumer<ImportFileProgress> onFile) throws IOException {
         if (uploads == null || uploads.isEmpty()) {
             throw new CoreValidationException("At least one PDF file is required.");
         }
         long started = System.nanoTime();
         Path tmpDir = Files.createTempDirectory("folio-pdf-import-");
         try {
-            List<File> files = new ArrayList<>();
-            Map<File, String> displayNames = new HashMap<>();
-            Map<File, List<Exception>> errorsByFile = new ConcurrentHashMap<>();
-            Map<Extractor, List<Extractor.Item>> extracted = new LinkedHashMap<>();
+            int total = uploads.size();
             List<Path> pdfs = new ArrayList<>();
-            for (int i = 0; i < uploads.size(); i++) {
+            List<String> names = new ArrayList<>();
+            for (int i = 0; i < total; i++) {
                 UploadedFile u = uploads.get(i);
                 String safeName = sanitizeFilename(u.filename(), "upload-" + i + ".pdf");
                 Path pdf = tmpDir.resolve(i + "-" + safeName);
                 Files.write(pdf, u.bytes());
                 pdfs.add(pdf);
-                File txt = tmpDir.resolve(i + "-" + safeName + ".txt").toFile();
-                files.add(txt);
-                displayNames.put(txt, safeName);
+                names.add(safeName);
             }
             // Each document gets its own assistant (PP post-processing never merges across files, so
             // every file keeps its own result). Building one instantiates every bank extractor and
             // dominates the time, so documents run in parallel; they only read the client.
-            List<Map<Extractor, List<Extractor.Item>>> perFile = IntStream.range(0, pdfs.size()).parallel()
+            AtomicInteger done = new AtomicInteger();
+            List<FileExtraction> perFile = IntStream.range(0, total).parallel()
                 .mapToObj(i -> {
-                    File txt = files.get(i);
-                    try {
-                        return extractPdf(client, pdfs.get(i), txt.toPath(), errorsByFile);
-                    } catch (IOException | RuntimeException | LinkageError e) {
-                        // Contain parser/extractor bugs per file so one odd document never fails the whole batch.
-                        errorsByFile.put(txt, List.of(new IOException("PDF could not be read: " + describe(e), e)));
-                        return Map.<Extractor, List<Extractor.Item>>of();
-                    }
+                    FileExtraction result = extractFile(client, pdfs.get(i), names.get(i));
+                    onFile.accept(new ImportFileProgress(i, done.incrementAndGet(), total, result.summary()));
+                    return result;
                 })
                 .toList();
-            perFile.forEach(items -> items.forEach(
-                (extractor, list) -> extracted.computeIfAbsent(extractor, k -> new ArrayList<>()).addAll(list)));
-            LOG.info("PDF import: extracted {} file(s) in {} ms", pdfs.size(), (System.nanoTime() - started) / 1_000_000);
+            LOG.info("PDF import: extracted {} file(s) in {} ms", total, (System.nanoTime() - started) / 1_000_000);
 
             List<ImportedFileSummary> fileSummaries = new ArrayList<>();
             List<ExtractedRecord> allItems = new ArrayList<>();
-
-            // Group extracted items by extractor & file
-            Map<String, List<Extractor.Item>> itemsByFileName = new LinkedHashMap<>();
-            Map<String, String> labelByFileName = new LinkedHashMap<>();
-            for (Map.Entry<Extractor, List<Extractor.Item>> entry : extracted.entrySet()) {
-                String label = entry.getKey().getLabel();
-                for (Extractor.Item item : entry.getValue()) {
-                    String srcName = item.getSource() != null ? item.getSource() : "document.pdf";
-                    // Match against original display name if prefixed with index
-                    for (Map.Entry<File, String> dn : displayNames.entrySet()) {
-                        if (dn.getKey().getName().equals(srcName) || dn.getValue().equals(srcName)) {
-                            srcName = dn.getValue();
-                            break;
-                        }
-                    }
-                    itemsByFileName.computeIfAbsent(srcName, k -> new ArrayList<>()).add(item);
-                    labelByFileName.putIfAbsent(srcName, label);
-                    allItems.add(new ExtractedRecord(srcName, item));
-                }
+            for (FileExtraction file : perFile) {
+                fileSummaries.add(file.summary());
+                allItems.addAll(file.records());
             }
-
-            for (File f : files) {
-                String name = displayNames.get(f);
-                List<String> errs = summarizePdfErrors(errorsByFile.getOrDefault(f, List.of()));
-                int count = itemsByFileName.getOrDefault(name, List.of()).size();
-                String label = labelByFileName.get(name);
-                fileSummaries.add(new ImportedFileSummary(name, label, count, errs));
-            }
-
+            shareNewSecurities(client, allItems);
             return evaluateAndApply(client, allItems, fileSummaries, portfolioUuid, accountUuid, dryRun, skipDuplicates);
         } finally {
             deleteRecursively(tmpDir);
         }
+    }
+
+    private record FileExtraction(ImportedFileSummary summary, List<ExtractedRecord> records) {}
+
+    private static FileExtraction extractFile(Client client, Path pdf, String name) {
+        File txt = pdf.resolveSibling(pdf.getFileName() + ".txt").toFile();
+        Map<File, List<Exception>> errors = new HashMap<>();
+        Map<Extractor, List<Extractor.Item>> items;
+        try {
+            items = extractPdf(client, pdf, txt.toPath(), errors);
+        } catch (IOException | RuntimeException | LinkageError e) {
+            // Contain parser/extractor bugs per file so one odd document never fails the whole batch.
+            errors.put(txt, List.of(new IOException("PDF could not be read: " + describe(e), e)));
+            items = Map.of();
+        }
+        List<ExtractedRecord> records = new ArrayList<>();
+        String label = null;
+        int count = 0;
+        for (Map.Entry<Extractor, List<Extractor.Item>> entry : items.entrySet()) {
+            for (Extractor.Item item : entry.getValue()) {
+                String source = item.getSource();
+                boolean own = txt.getName().equals(source) || name.equals(source);
+                if (own) {
+                    count++;
+                    if (label == null) label = entry.getKey().getLabel();
+                }
+                records.add(new ExtractedRecord(own ? name : source != null ? source : "document.pdf", item));
+            }
+        }
+        List<String> errs = summarizePdfErrors(errors.getOrDefault(txt, List.of()));
+        return new FileExtraction(new ImportedFileSummary(name, label, count, errs), records);
     }
 
     /**
@@ -262,6 +274,35 @@ public class PortfolioImportAdapter {
     }
 
     private record ExtractedRecord(String filename, Extractor.Item item) {}
+
+    /**
+     * Every document runs its own PDFImportAssistant, and each one creates its own Security object for
+     * a security the portfolio does not know yet. Without this, ten documents for one new ETF would
+     * create ten securities (and a sale would never meet its purchase). Items of the same new security
+     * are pointed at one instance, as PP desktop's single SecurityCache does within one import.
+     */
+    private static void shareNewSecurities(Client client, List<ExtractedRecord> records) {
+        Set<Security> known = Collections.newSetFromMap(new IdentityHashMap<>());
+        known.addAll(client.getSecurities());
+        Map<String, Security> shared = new HashMap<>();
+        records.removeIf(rec -> {
+            Extractor.Item item = rec.item();
+            Security security = item.getSecurity();
+            if (security == null || known.contains(security)) return false;
+            Security first = shared.putIfAbsent(securityKey(security), security);
+            if (first == null || first == security) return false;
+            if (item instanceof Extractor.SecurityItem) return true; // the first document creates it
+            item.setSecurity(first);
+            return false;
+        });
+    }
+
+    private static String securityKey(Security s) {
+        if (trimToNull(s.getIsin()) != null) return "isin:" + s.getIsin().trim();
+        if (trimToNull(s.getWkn()) != null) return "wkn:" + s.getWkn().trim();
+        if (trimToNull(s.getTickerSymbol()) != null) return "ticker:" + s.getTickerSymbol().trim();
+        return "name:" + s.getName() + "|" + s.getCurrencyCode();
+    }
 
     private ImportCoreResult evaluateAndApply(Client client, List<ExtractedRecord> extracted,
                                               List<ImportedFileSummary> fileSummaries,

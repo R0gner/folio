@@ -13,14 +13,7 @@ import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
-import dev.folio.service.ServiceExceptions.DuplicateConflictException;
 import dev.folio.service.ServiceExceptions.ForbiddenOriginException;
-import dev.folio.service.ServiceExceptions.InvalidQueryException;
-import dev.folio.service.ServiceExceptions.OptimisticLockConflictException;
-import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
-import dev.folio.service.ServiceExceptions.ReadOnlyException;
-import dev.folio.service.ServiceExceptions.ServiceUnavailableException;
-import dev.folio.service.ServiceExceptions.ValidationException;
 import dev.folio.service.WriteService;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -154,43 +147,14 @@ public class FolioServer implements AutoCloseable {
             }
         }
 
-        // RFC 9457 error handling
-        app.exception(ForbiddenOriginException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 403, "forbidden-origin", "Forbidden origin", e));
-
-        app.exception(ReadOnlyException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 403, "read-only", "Read-only mode enabled", e));
-
-        app.exception(ServiceUnavailableException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 503, "service-unavailable", "Portfolio temporarily unavailable", e));
-
-        app.exception(PortfolioNotFoundException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 404, "not-found", "Resource not found", e));
-
-        app.exception(InvalidQueryException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 400, "bad-request", "Invalid request", e));
-
-        app.exception(ValidationException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 422, "unprocessable-entity", "Validation failed", e));
-
-        app.exception(IllegalArgumentException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 400, "bad-request", "Invalid request", e.getMessage()));
-
-        app.exception(DuplicateConflictException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 409, "conflict", "Duplicate resource", e));
-
-        app.exception(OptimisticLockConflictException.class, (e, ctx) ->
-            ProblemDetail.write(ctx, 409, "conflict", "File modified externally", e));
-
+        // RFC 9457 error handling (status mapping in ProblemDetail.of)
         app.exception(Exception.class, (e, ctx) -> {
-            log.error("Unhandled error on {} {}", ctx.method(), ctx.path(), e);
-            dev.folio.core.ErrorReporter.report(ctx.method() + " " + ctx.matchedPath(), e);
-            if (CodedException.codeOf(e) != null) {
-                ProblemDetail.write(ctx, 500, "internal-error", "Internal server error", e);
-            } else {
-                ProblemDetail.write(ctx, 500, "internal-error", "Internal server error",
-                    e.getMessage() != null ? e.getMessage() : "Unexpected error");
+            ProblemDetail problem = ProblemDetail.of(ctx.path(), e);
+            if (problem.status() == 500) {
+                log.error("Unhandled error on {} {}", ctx.method(), ctx.path(), e);
+                dev.folio.core.ErrorReporter.report(ctx.method() + " " + ctx.matchedPath(), e);
             }
+            ProblemDetail.write(ctx, problem);
         });
 
         app.error(404, ctx -> {

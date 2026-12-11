@@ -277,6 +277,7 @@
     "fileRecognized": "{{bank}} · {{count}} transaction(s)",
     "fileItems": "{{count}} transaction(s)",
     "fileAnalyzing": "Analyzing…",
+    "progress": "{{done}} of {{total}}",
     "fileUnrecognized": "Not recognized. No supported statement.",
     "removeFile": "Remove {{name}}",
     "unsupportedFile": "Only PDF and CSV files are supported.",

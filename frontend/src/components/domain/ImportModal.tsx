@@ -8,12 +8,13 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { CsvImportPreset, ImportPreviewItem, ImportResponse } from '@/api/types';
+import type { CsvImportPreset, ImportFileResult, ImportPreviewItem, ImportResponse } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DropZone } from '@/components/ui/DropZone';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ErrorBanner } from '@/components/ui/QueryState';
 import {
   Select,
@@ -61,6 +62,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
+  const [streamed, setStreamed] = useState<{ files: (ImportFileResult | undefined)[]; done: number } | null>(null);
+  const runIdRef = useRef(0);
   // Broker-based depot pre-selection never overrides a manual pick (see lib/importTarget).
   const manualTargetRef = useRef(false);
 
@@ -88,6 +91,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     setLocalError(null);
     setPreview(null);
     setCommitted(null);
+    setStreamed(null);
+    runIdRef.current++;
     manualTargetRef.current = false;
     resetImport();
   }, [resetImport]);
@@ -112,10 +117,22 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     ) => {
       setLocalError(null);
       setCommitted(null);
+      // Results of the files analyzed so far; events of an outdated run are ignored.
+      const runId = ++runIdRef.current;
+      setStreamed(kind === 'pdf' ? { files: Array<ImportFileResult | undefined>(files.length).fill(undefined), done: 0 } : null);
       mutateImport(
         {
           kind,
           files,
+          onFile: (p) => {
+            if (runIdRef.current !== runId) return;
+            setStreamed((prev) =>
+              prev && {
+                files: prev.files.map((r, i) => (i === p.index ? p.file : r)),
+                done: Math.max(prev.done, p.done),
+              },
+            );
+          },
           preset: kind === 'csv' ? (opts?.preset ?? csvPreset) : undefined,
           dryRun: true,
           portfolioUuid: (opts?.portfolio ?? effectivePortfolioUuid) || undefined,
@@ -125,6 +142,9 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
         {
           onSuccess: (res) => {
             setPreview(res);
+          },
+          onSettled: () => {
+            if (runIdRef.current === runId) setStreamed(null);
           },
         },
       );
@@ -410,52 +430,65 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
 
                 {/* Selected files with recognized bank, errors and remove buttons */}
                 {selectedFiles.length > 0 && (
-                  <ul className="rounded-lg border border-border divide-y divide-border" aria-label={t('import.selectedFiles')}>
-                    {selectedFiles.map((f, i) => {
-                      const result =
-                        preview && preview.files.length === selectedFiles.length ? preview.files[i] : undefined;
-                      const recognized = result && result.itemCount > 0;
-                      const FileIcon = fileKind === 'csv' ? FileSpreadsheet : FileText;
-                      return (
-                        <li key={`${f.name}-${f.size}`} className="flex items-center gap-2.5 px-3 py-2 text-xs">
-                          <FileIcon
-                            className={cn('h-4 w-4 self-start mt-0.5 shrink-0', result && !recognized ? 'text-negative' : 'text-fg-muted')}
-                            aria-hidden="true"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate font-medium text-fg">{f.name}</div>
-                            {result ? (
-                              <div
-                                className={cn('mt-0.5 break-words', recognized ? 'text-fg-muted' : 'text-negative')}
-                                title={result.errors.join('\n') || undefined}
-                              >
-                                {recognized
-                                  ? result.extractorLabel
-                                    ? t('import.fileRecognized', { bank: result.extractorLabel, count: result.itemCount })
-                                    : t('import.fileItems', { count: result.itemCount })
-                                  : t('import.fileUnrecognized')}
-                              </div>
-                            ) : (
-                              analyzing && (
-                                <div className="mt-0.5 text-fg-subtle animate-pulse">{t('import.fileAnalyzing')}</div>
-                              )
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="iconSm"
-                            className="shrink-0 -my-1"
-                            aria-label={t('import.removeFile', { name: f.name })}
-                            onClick={() => handleRemoveFile(i)}
-                            disabled={committing}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <div className="rounded-lg border border-border">
+                    {analyzing && streamed && streamed.files.length > 1 && (
+                      // Sticky, so the progress stays in view while scrolling a long file list.
+                      <div className="sticky -top-4 md:-top-5 z-10 space-y-1.5 rounded-t-lg border-b border-border bg-surface px-3 py-2.5">
+                        <div className="flex items-center justify-between text-xs text-fg-muted tabular-nums">
+                          <span>{t('import.previewLoading')}</span>
+                          <span>{t('import.progress', { done: streamed.done, total: streamed.files.length })}</span>
+                        </div>
+                        <ProgressBar value={streamed.done} max={streamed.files.length} label={t('import.previewLoading')} />
+                      </div>
+                    )}
+                    <ul className="divide-y divide-border" aria-label={t('import.selectedFiles')}>
+                      {selectedFiles.map((f, i) => {
+                        const result =
+                          (streamed?.files.length === selectedFiles.length ? streamed.files[i] : undefined) ??
+                          (preview && preview.files.length === selectedFiles.length ? preview.files[i] : undefined);
+                        const recognized = result && result.itemCount > 0;
+                        const FileIcon = fileKind === 'csv' ? FileSpreadsheet : FileText;
+                        return (
+                          <li key={`${f.name}-${f.size}`} className="flex items-center gap-2.5 px-3 py-2 text-xs">
+                            <FileIcon
+                              className={cn('h-4 w-4 self-start mt-0.5 shrink-0', result && !recognized ? 'text-negative' : 'text-fg-muted')}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate font-medium text-fg">{f.name}</div>
+                              {result ? (
+                                <div
+                                  className={cn('mt-0.5 break-words', recognized ? 'text-fg-muted' : 'text-negative')}
+                                  title={result.errors.join('\n') || undefined}
+                                >
+                                  {recognized
+                                    ? result.extractorLabel
+                                      ? t('import.fileRecognized', { bank: result.extractorLabel, count: result.itemCount })
+                                      : t('import.fileItems', { count: result.itemCount })
+                                    : t('import.fileUnrecognized')}
+                                </div>
+                              ) : (
+                                analyzing && (
+                                  <div className="mt-0.5 text-fg-subtle animate-pulse">{t('import.fileAnalyzing')}</div>
+                                )
+                              )}
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="iconSm"
+                              className="shrink-0 -my-1"
+                              aria-label={t('import.removeFile', { name: f.name })}
+                              onClick={() => handleRemoveFile(i)}
+                              disabled={committing}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 )}
 
                 {/* Target Depot, Account, CSV Preset & Skip Duplicates */}

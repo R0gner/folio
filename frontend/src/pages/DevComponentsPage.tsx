@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/Input';
 import { ErrorDetail } from '@/components/ui/ErrorDetail';
 import { Notice } from '@/components/ui/Notice';
 import { PageTabs } from '@/components/ui/PageTabs';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { PagedList, type RowType } from '@/components/ui/PagedList';
 import { QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -411,6 +412,16 @@ export function DevComponentsPage() {
               ),
             })}
           />
+        </PageSection>
+
+        <PageSection title="ProgressBar (determinate, e.g. files analyzed)">
+          <CardContent className="space-y-2">
+            <div className="flex justify-between text-xs text-fg-muted tabular-nums">
+              <span>Analyzing files…</span>
+              <span>12 / 40</span>
+            </div>
+            <ProgressBar value={12} max={40} label="Analyzing files" />
+          </CardContent>
         </PageSection>
 
         <PageSection title="DropZone (drag & drop or choose a file)">

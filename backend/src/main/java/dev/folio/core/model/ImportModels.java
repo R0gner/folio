@@ -42,6 +42,9 @@ public final class ImportModels {
         List<String> warnings
     ) {}
 
+    /** One analyzed document while a PDF import runs: {@code done} of {@code total}, in completion order. */
+    public record ImportFileProgress(int index, int done, int total, ImportedFileSummary file) {}
+
     public record ImportCoreResult(
         int importedCount,
         int skippedDuplicates,

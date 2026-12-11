@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { IS_DEMO_MODE, api } from '@/api/client';
-import type { Change, CsvImportPreset, PortfolioFileSummary, TradeSortField, TradeStatusFilter } from '@/api/types';
+import type { Change, CsvImportPreset, ImportFileProgress, PortfolioFileSummary, TradeSortField, TradeStatusFilter } from '@/api/types';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
 
@@ -491,6 +491,7 @@ export function useImportMutation() {
       portfolioUuid?: string;
       accountUuid?: string;
       skipDuplicates?: boolean;
+      onFile?: (progress: ImportFileProgress) => void;
     }) => {
       if (!selectedFileId) throw new Error('No file selected');
       if (params.kind === 'csv') {
@@ -511,6 +512,7 @@ export function useImportMutation() {
         accountUuid: params.accountUuid,
         skipDuplicates: params.skipDuplicates,
         source: 'web-ui',
+        onFile: params.onFile,
       });
     },
     onSuccess: async (data) => {
