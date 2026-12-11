@@ -216,7 +216,10 @@
     "passwordPlaceholder": "Enter password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "invalidPassword": "Invalid password. Please try again."
+    "invalidPassword": "Invalid password. Please try again.",
+    "externalSessionExpiredTitle": "Session expired",
+    "externalSessionExpiredDesc": "Your authentication session has expired. Sign in again to continue.",
+    "externalSessionSignIn": "Sign in again"
   },
   "import": {
     "title": "Import PDF / CSV",

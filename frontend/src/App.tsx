@@ -9,10 +9,14 @@ import {
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '@/api/client';
 import { RouteErrorBoundary } from '@/components/domain/RouteErrorBoundary';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginScreen } from '@/components/layout/LoginScreen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { FolioLogo } from '@/components/ui/FolioLogo';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { PortfolioProvider, usePortfolio } from '@/hooks/usePortfolioContext';
@@ -30,7 +34,8 @@ import { TransactionsPage } from '@/pages/TransactionsPage';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: (failureCount, error) =>
+        !(error instanceof ApiError && error.status === 401) && failureCount < 1,
       refetchOnWindowFocus: false,
     },
   },
@@ -41,7 +46,7 @@ function FolioRoutes() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const isStandaloneGallery = location.pathname === '/dev/components';
-  const { authMode, authenticated, isChecking } = useAuth();
+  const { authMode, authenticated, isChecking, proxyAuthExpired, retryExternalAuth } = useAuth();
   const { setFiles } = usePortfolio();
   const filesQuery = useFilesQuery();
 
@@ -66,6 +71,25 @@ function FolioRoutes() {
       <div className="min-h-screen flex items-center justify-center bg-bg p-6">
         <Skeleton className="h-10 w-48" />
       </div>
+    );
+  }
+
+  if (proxyAuthExpired) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-bg px-4 py-8">
+        <Card className="w-full max-w-sm p-6">
+          <div className="flex flex-col items-center text-center mb-6">
+            <FolioLogo className="h-11 w-11 mb-3" />
+            <h1 className="text-lg font-semibold tracking-tight text-fg">
+              {t('auth.externalSessionExpiredTitle')}
+            </h1>
+            <p className="text-xs text-fg-muted mt-1">{t('auth.externalSessionExpiredDesc')}</p>
+          </div>
+          <Button type="button" className="w-full" onClick={retryExternalAuth}>
+            {t('auth.externalSessionSignIn')}
+          </Button>
+        </Card>
+      </main>
     );
   }
 

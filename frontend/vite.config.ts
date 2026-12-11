@@ -67,19 +67,6 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,svg,png,ico,woff2}'],
         navigateFallback: null,
-        runtimeCaching: [
-          {
-            urlPattern: ({ request, url }) =>
-              request.mode === 'navigate' &&
-              !url.pathname.startsWith('/api/') &&
-              url.pathname !== '/mcp',
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'folio-html-nav',
-              networkTimeoutSeconds: 4,
-            },
-          },
-        ],
       },
     }),
     ...(isDemo ? [copyIndexTo404Plugin()] : []),

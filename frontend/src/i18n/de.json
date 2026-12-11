@@ -216,7 +216,10 @@
     "passwordPlaceholder": "Passwort eingeben",
     "submit": "Anmelden",
     "submitting": "Anmeldung läuft…",
-    "invalidPassword": "Ungültiges Passwort. Bitte erneut versuchen."
+    "invalidPassword": "Ungültiges Passwort. Bitte erneut versuchen.",
+    "externalSessionExpiredTitle": "Sitzung abgelaufen",
+    "externalSessionExpiredDesc": "Ihre Anmeldesitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.",
+    "externalSessionSignIn": "Erneut anmelden"
   },
   "import": {
     "title": "PDF / CSV importieren",

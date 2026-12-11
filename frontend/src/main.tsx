@@ -9,6 +9,10 @@ if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual';
 }
 
+if (typeof window !== 'undefined' && 'caches' in window) {
+  void window.caches.delete('folio-html-nav').catch(() => {});
+}
+
 // Seamless PWA auto-update: check for updates when returning to foreground
 // and auto-reload once when a new service worker takes control.
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

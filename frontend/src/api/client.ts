@@ -40,7 +40,8 @@ export class ApiError extends Error {
   }
 }
 
-type UnauthorizedHandler = () => void;
+export type UnauthorizedReason = 'folio' | 'external';
+type UnauthorizedHandler = (reason: UnauthorizedReason) => void;
 let onUnauthorizedHandler: UnauthorizedHandler | null = null;
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
@@ -70,9 +71,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
 
-  if (res.status === 401) {
-    onUnauthorizedHandler?.();
-  }
+  const contentType = res.headers.get('content-type') ?? '';
 
   if (!res.ok) {
     let problem: ProblemDetail | undefined;
@@ -81,8 +80,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // non-JSON error body
     }
+    if (res.status === 401) {
+      const isFolioUnauthorized =
+        contentType.includes('application/problem+json') &&
+        typeof problem?.type === 'string' &&
+        problem.type.startsWith('https://folio.local/problems/');
+      onUnauthorizedHandler?.(isFolioUnauthorized ? 'folio' : 'external');
+    }
     const message = problem?.detail || problem?.title || `HTTP ${res.status}`;
     throw new ApiError(res.status, message, problem);
+  }
+
+  if (contentType.includes('text/html')) {
+    onUnauthorizedHandler?.('external');
+    throw new ApiError(401, 'External authentication required');
   }
 
   return (await res.json()) as T;
