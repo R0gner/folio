@@ -57,7 +57,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}},value=${{ inputs.tag }},enable=${{ github.event_name == 'release' || github.event_name == 'workflow_dispatch' }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }},enable=${{ github.event_name == 'release' || github.event_name == 'workflow_dispatch' }}
-            type=raw,value=latest,enable=${{ (github.event_name == 'release' && !github.event.release.prerelease) || inputs.latest }}
+            type=raw,value=latest,enable=${{ (github.event_name == 'release' && !github.event.release.prerelease) || inputs.latest == true }}
             type=edge,branch=main
             type=sha,enable=${{ github.event_name == 'push' }}
             type=ref,event=pr
