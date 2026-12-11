@@ -591,6 +591,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 {/* Loading Preview */}
                 {importMutation.isPending && !preview && (
                   <div className="flex items-center justify-center gap-2 py-6 text-sm text-fg-muted">
+                    {/* folio-allow button-spinner: loading state of the preview area, not a button */}
                     <RefreshCw className="h-4 w-4 animate-spin" />
                     <span>{t('import.previewLoading')}</span>
                   </div>
@@ -663,6 +664,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                   variant="default"
                   size="sm"
                   disabled={importableCount === 0 || mixedBanks || importMutation.isPending}
+                  busy={importMutation.isPending && importMutation.variables?.dryRun === false}
                   onClick={handleCommit}
                 >
                   {/* Preview and commit share one mutation; only a real commit says "Importing…". */}

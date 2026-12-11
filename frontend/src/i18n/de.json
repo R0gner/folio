@@ -435,7 +435,6 @@
     "loginExpired": "Login abgelaufen",
     "securitiesNeedLogin_one": "{{count}} Wertpapier braucht den Login",
     "securitiesNeedLogin_other": "{{count}} Wertpapiere brauchen den Login",
-    "lastCheck": "Zuletzt geprüft {{date}}",
     "check": "Prüfen",
     "logout": "Abmelden",
     "login": "Bei Portfolio Performance anmelden",
@@ -464,6 +463,10 @@
     "prefsHint": "Deine API-Keys stehen in der Datei name.abuchen.portfolio.ui.prefs der Desktop-App. Lade sie oben hoch:",
     "prefsMounted": "Datei im Datenordner gefunden ({{path}}), Folio liest sie bei jedem Start.",
     "prefsMountHint": "Alternativ die Datei nach {{path}} legen, Folio liest sie beim Start.",
-    "prefsImportedAt": "Zuletzt importiert {{date}}."
+    "prefsImportedAt": "Zuletzt importiert {{date}}.",
+    "checkOk": "Login funktioniert",
+    "checkExpired": "Login abgelaufen",
+    "checkUnreachable": "PP-Server nicht erreichbar",
+    "checkedAt": "geprüft {{time}}"
   }
 }

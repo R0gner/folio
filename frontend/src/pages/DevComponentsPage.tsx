@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, List, Moon, Pencil, PieChart, Sun } from 'lucide-react';
+import { ArrowRight, Eye, List, Moon, Pencil, PieChart, Save, Sun } from 'lucide-react';
 import type { PerformanceSeriesPoint } from '@/api/types';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
@@ -133,6 +133,7 @@ export function DevComponentsPage() {
   const { theme, toggleTheme, locale, setLocale } = usePortfolio();
   const [segMode, setSegMode] = useState<'value' | 'percent'>('value');
   const [switchOn, setSwitchOn] = useState(true);
+  const [busyDemo, setBusyDemo] = useState(false);
   const sort = useSortState<SampleSortField>({ fields: SORT_FIELDS, initial: 'value', ascending: ['name'] });
   const [pages, setPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -571,6 +572,18 @@ export function DevComponentsPage() {
               <Button variant="ghost">Ghost</Button>
               <Button variant="pill">Pill</Button>
               <Button variant="pillActive">Active Pill</Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button busy={busyDemo} onClick={() => setBusyDemo((b) => !b)}>
+                <Save className="h-4 w-4" aria-hidden="true" />
+                Busy: {String(busyDemo)}
+              </Button>
+              <Button variant="secondary" size="sm" busy>
+                Checking
+              </Button>
+              <Button variant="ghost" size="iconSm" busy aria-label="Busy icon button">
+                <Save className="h-3.5 w-3.5" />
+              </Button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="default">Default</Badge>

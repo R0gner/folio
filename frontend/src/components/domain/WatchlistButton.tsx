@@ -54,7 +54,7 @@ export function WatchlistButton({ securityUuid }: { securityUuid: string }) {
         {lists.length === 0 ? (
           <Button
             className="w-full"
-            disabled={mutation.isPending}
+            busy={mutation.isPending}
             onClick={() =>
               mutation.mutate([{ op: 'watchlist.create', input: { name: defaultName, securityUuids: [securityUuid] } }])
             }

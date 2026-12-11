@@ -242,7 +242,8 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
         onClick={() => {
           if (!isReadOnly) refreshMutation.mutate();
         }}
-        disabled={isReadOnly || refreshMutation.isPending || !selectedFileId}
+        disabled={isReadOnly || !selectedFileId}
+        busy={refreshMutation.isPending}
         aria-label={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
         title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
         className={cn(isMobile && 'w-full h-11')}
@@ -250,7 +251,7 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
         {refreshMutation.isSuccess && !refreshMutation.isPending ? (
           <Check className="h-3.5 w-3.5 text-positive" />
         ) : (
-          <RefreshCw className={cn('h-3.5 w-3.5', refreshMutation.isPending && 'animate-spin')} />
+          <RefreshCw className="h-3.5 w-3.5" />
         )}
         <span className={cn(!isMobile && 'hidden xl:inline')}>
           {refreshMutation.isPending

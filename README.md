@@ -59,7 +59,7 @@ Folio runs on the unchanged Portfolio Performance core, so your desktop data wor
 
    Either copy it next to your portfolio into `FOLIO_DATA_DIR` (or point `FOLIO_PP_PREFS_FILE` at it); Folio imports the keys on every start when the file changed. Or upload it later in the app under **Quote sources → Import PP preferences**.
 
-Securities on the **Portfolio Performance quote service** (feed `PP`) need a PP account. Sign in under **Quote sources**: Folio opens PP's login page; after the login your browser lands on an error page at `localhost`, copy that address back into Folio. Folio uses its own login session (the desktop app keeps its own; PP rotates the token, so copying it would log one of them out) and checks it daily.
+Securities on the **Portfolio Performance quote service** (feed `PP`) need a PP account. Sign in under **Quote sources**: Folio opens PP's login page; after the login your browser lands on an error page at `localhost`, copy that address back into Folio. Folio uses its own login session (the desktop app keeps its own; PP rotates the token, so copying it would log one of them out) and checks it daily. Every Folio user signs in with their **own** PP account: the PP quote service is for private use and its access must not be shared with others ([PP terms](https://www.portfolio-performance.app/terms)).
 
 Anything that still needs your attention (a source without key or login, an expired login, a source that failed in the last refresh) shows up under **Notices** with an orange count in the navigation until it is fixed. Credentials live in `<dataDir>/quote-sources/` (file mode `600`), never in the portfolio file.
 

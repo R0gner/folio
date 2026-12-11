@@ -1,6 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 const buttonVariants = cva(
@@ -37,13 +38,43 @@ export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  /**
+   * The button's action is running (e.g. `mutation.isPending`): a spinner takes the place of its
+   * icon (or is added before the label), the button is disabled and announced as busy. Every
+   * button that starts something async uses this instead of a hand-rolled spinner.
+   */
+  busy?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button';
+  ({ className, variant, size, asChild = false, busy = false, disabled, children, ...props }, ref) => {
+    if (asChild) {
+      return (
+        <Slot className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props}>
+          {children}
+        </Slot>
+      );
+    }
     return (
-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+      <button
+        className={cn(
+          buttonVariants({ variant, size, className }),
+          busy && 'cursor-progress disabled:opacity-80 [&>svg:not([data-busy-spinner])]:hidden',
+        )}
+        ref={ref}
+        disabled={disabled || busy}
+        aria-busy={busy || undefined}
+        {...props}
+      >
+        {busy && (
+          <Loader2
+            data-busy-spinner
+            className={cn('shrink-0 animate-spin', size === 'sm' || size === 'iconSm' ? 'h-3.5 w-3.5' : 'h-4 w-4')}
+            aria-hidden="true"
+          />
+        )}
+        {children}
+      </button>
     );
   },
 );

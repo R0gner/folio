@@ -16,7 +16,7 @@ import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QuerySt
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useQuoteSourceMutation, useQuoteSourcesQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatTimestamp } from '@/lib/format';
 
 type SourceState = 'missing' | 'ready' | 'unused';
 
@@ -67,7 +67,7 @@ export function QuoteSourcesPage() {
             <Button
               variant="secondary"
               className="h-10 md:h-9"
-              disabled={importMutation.isPending}
+              busy={importMutation.isPending}
               onClick={() => fileInput.current?.click()}
             >
               <FileUp className="h-4 w-4" aria-hidden="true" />
@@ -152,23 +152,25 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
                 : t('quoteSources.securitiesNeedLogin', { count: needed })}
             </div>
             {status === 'ok' && account.lastCheckAt && (
-              <div className="text-[11px] text-fg-subtle">
-                {t('quoteSources.lastCheck', { date: formatDate(account.lastCheckAt.slice(0, 10), locale) })}
-              </div>
+              <CheckResult
+                key={account.lastCheckAt}
+                result={account.lastCheckResult}
+                at={formatTimestamp(account.lastCheckAt, locale, true)}
+              />
             )}
           </div>
         </div>
 
         {account.loggedIn ? (
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" disabled={check.isPending} onClick={() => check.mutate(undefined)}>
+            <Button variant="secondary" size="sm" busy={check.isPending} onClick={() => check.mutate(undefined)}>
               {t('quoteSources.check')}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               className="text-negative hover:text-negative"
-              disabled={logout.isPending}
+              busy={logout.isPending}
               onClick={() => {
                 setStarted(false);
                 logout.mutate(undefined);
@@ -181,7 +183,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
           <ol className="space-y-3">
             <li className="flex items-center gap-3">
               <StepNumber n={1} done={started} />
-              <Button size="sm" disabled={start.isPending} onClick={begin}>
+              <Button size="sm" busy={start.isPending} onClick={begin}>
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 {t('quoteSources.login')}
               </Button>
@@ -208,7 +210,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
                     />
                   )}
                 </FormField>
-                <Button type="submit" size="sm" disabled={!started || !redirect.trim() || complete.isPending}>
+                <Button type="submit" size="sm" disabled={!started || !redirect.trim()} busy={complete.isPending}>
                   {t('quoteSources.connect')}
                 </Button>
               </form>
@@ -221,6 +223,24 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
         <MutationError mutation={logout} />
       </div>
     </PageSection>
+  );
+}
+
+/** Last login check: result in its color and the exact time, so a click on "Check" visibly lands. */
+function CheckResult({ result, at }: { result: string | null; at: string }) {
+  const { t } = useTranslation();
+  const tone =
+    result === 'OK' ? 'text-positive' : result === 'EXPIRED' ? 'text-negative' : 'text-warning';
+  const label =
+    result === 'OK'
+      ? t('quoteSources.checkOk')
+      : result === 'EXPIRED'
+        ? t('quoteSources.checkExpired')
+        : t('quoteSources.checkUnreachable');
+  return (
+    <div role="status" className="text-[11px] text-fg-subtle">
+      <span className={cn('font-medium', tone)}>{label}</span> · {t('quoteSources.checkedAt', { time: at })}
+    </div>
   );
 }
 
@@ -346,7 +366,8 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
               variant="ghost"
               size="sm"
               className="mr-auto text-negative hover:text-negative"
-              disabled={busy}
+              disabled={save.isPending}
+              busy={clear.isPending}
               onClick={() => clear.mutate(undefined, { onSuccess: onClose })}
             >
               {t('quoteSources.removeKey')}
@@ -355,7 +376,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
           <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
             {t('import.cancel')}
           </Button>
-          <Button size="sm" disabled={busy || !Object.keys(changed).length} onClick={submit}>
+          <Button size="sm" disabled={clear.isPending || !Object.keys(changed).length} busy={save.isPending} onClick={submit}>
             {t('watchlists.save')}
           </Button>
         </>

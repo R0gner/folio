@@ -320,7 +320,8 @@ export function ActivityPage() {
                   <Button
                     variant="default"
                     size="sm"
-                    disabled={!hasUnsavedRules || saveRulesMutation.isPending}
+                    disabled={!hasUnsavedRules}
+                    busy={saveRulesMutation.isPending}
                     onClick={handleSaveRules}
                   >
                     <Save className="h-3.5 w-3.5" aria-hidden="true" />
@@ -442,7 +443,7 @@ export function ActivityPage() {
             >
               {t('import.cancel')}
             </Button>
-            <Button variant="default" size="sm" disabled={restoreMutation.isPending} onClick={handleConfirmRestore}>
+            <Button variant="default" size="sm" busy={restoreMutation.isPending} onClick={handleConfirmRestore}>
               {restoreMutation.isPending ? t('activity.restoring') : t('activity.restoreConfirm')}
             </Button>
           </>

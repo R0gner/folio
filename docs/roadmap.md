@@ -70,3 +70,11 @@ Before implementing `v0.5`, Folio will explicitly decide between three dashboard
 - **Savings Plans Overview:** Visualize and track PP native `client.getPlans()` (Sparpläne).
 - **AI Auto-Classification:** Lightweight workflow to suggest and apply taxonomy classifications for unassigned securities.
 - **Optional Decoupled Broker Modules:** Strictly opt-in, decoupled broker sync/execution adapters (configured externally via user tokens), keeping Folio core 100% broker-agnostic.
+
+## `v1.0` — Public Launch (announcement in the Portfolio Performance forum)
+
+Launch checklist; nothing here ships before it is done.
+
+- **Clarify the PP quote service with the PP maintainers.** Folio signs in to the Portfolio Performance quote service (feed `PP`) with PP's own OAuth client and fetches prices through PP core. PP's [terms](https://www.portfolio-performance.app/terms) describe the service for private use, accessed "via the Portfolio Performance app", and forbid passing data or access on to third parties. They neither allow nor forbid third-party clients explicitly. Ask the maintainers whether Folio is acceptable as a client before announcing it; adjust or drop the PP login otherwise.
+- **One PP account per user.** The README already states it; a shared Folio instance must never serve one PP account's prices to several people.
+- **Longer real-world use first:** run Folio daily for a while, have a second person set it up from the README quickstart, fix what they stumble over.

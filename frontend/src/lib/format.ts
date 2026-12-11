@@ -205,10 +205,13 @@ export function formatDate(
 }
 
 /** Date + time of an event (audit log, backups). */
-export function formatTimestamp(iso: string, locale: SupportedLocale): string {
+export function formatTimestamp(iso: string, locale: SupportedLocale, withSeconds = false): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
-  return new Intl.DateTimeFormat(resolveIntlLocale(locale), { dateStyle: 'short', timeStyle: 'short' }).format(parsed);
+  return new Intl.DateTimeFormat(resolveIntlLocale(locale), {
+    dateStyle: 'short',
+    timeStyle: withSeconds ? 'medium' : 'short',
+  }).format(parsed);
 }
 
 /** File size in B / KB / MB (binary units). */

@@ -106,6 +106,13 @@ const RULES = [
     message: 'One row = one action: no link or button inside a row. Put actions in a DetailSheet (AGENTS.md "List rows").',
   },
   {
+    id: 'button-spinner',
+    pattern: /\banimate-spin\b/,
+    scope: under('pages/', 'components/'),
+    allow: under('components/ui/'),
+    message: 'A running action shows <Button busy={mutation.isPending}> (spinner + disabled), no own spinner.',
+  },
+  {
     id: 'bar-title',
     pattern: /\bsetDetailTitle\b/,
     scope: under('pages/', 'components/'),

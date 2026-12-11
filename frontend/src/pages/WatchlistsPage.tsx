@@ -309,7 +309,7 @@ function WatchlistDialog({
           <Button variant="ghost" size="sm" disabled={mutation.isPending} onClick={onClose}>
             {t('import.cancel')}
           </Button>
-          <Button size="sm" disabled={!trimmed || mutation.isPending} onClick={save}>
+          <Button size="sm" disabled={!trimmed} busy={mutation.isPending} onClick={save}>
             {t('watchlists.save')}
           </Button>
         </>

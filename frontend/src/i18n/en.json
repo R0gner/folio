@@ -435,7 +435,6 @@
     "loginExpired": "Login expired",
     "securitiesNeedLogin_one": "{{count}} security needs the login",
     "securitiesNeedLogin_other": "{{count}} securities need the login",
-    "lastCheck": "Last checked {{date}}",
     "check": "Check",
     "logout": "Sign out",
     "login": "Sign in at Portfolio Performance",
@@ -464,6 +463,10 @@
     "prefsHint": "Your API keys are in the desktop app's file name.abuchen.portfolio.ui.prefs. Upload it above:",
     "prefsMounted": "File found in the data folder ({{path}}); Folio reads it on every start.",
     "prefsMountHint": "Or place the file at {{path}}; Folio reads it on start.",
-    "prefsImportedAt": "Last imported {{date}}."
+    "prefsImportedAt": "Last imported {{date}}.",
+    "checkOk": "Login works",
+    "checkExpired": "Login expired",
+    "checkUnreachable": "PP server unreachable",
+    "checkedAt": "checked {{time}}"
   }
 }
