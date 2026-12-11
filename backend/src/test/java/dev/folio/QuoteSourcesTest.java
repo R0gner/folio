@@ -110,6 +110,23 @@ class QuoteSourcesTest {
         assertNotNull(Factory.getQuoteFeed(PortfolioPerformanceFeed.class));
     }
 
+    /**
+     * Guard for PP core updates: every quote feed of the bundled core that takes an API key must be
+     * in QuoteSourceCatalog, otherwise its securities would silently get no prices in Folio.
+     */
+    @Test
+    void everyPpQuoteFeedWithAnApiKeyIsInTheCatalog() {
+        java.util.List<String> missing = Factory.getQuoteFeedProvider().stream()
+            .filter(f -> java.util.Arrays.stream(f.getClass().getMethods())
+                .anyMatch(m -> m.getName().equals("setApiKey") && m.getParameterCount() == 1))
+            .filter(f -> dev.folio.core.QuoteSourceCatalog.forFeed(f.getId()).isEmpty())
+            .map(f -> f.getId() + " (" + f.getClass().getSimpleName() + ")")
+            .toList();
+        assertEquals(java.util.List.of(), missing,
+            "PP core has quote feeds with an API key that QuoteSourceCatalog does not know; add them there "
+                + "(preference key from PP's UIConstants.Preferences / Preference2EnvAddon)");
+    }
+
     private static HttpResponse<String> upload(TestApp app, String content) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(app.base + "/api/v1/quote-sources/import-prefs"))
             .header("Content-Type", "application/octet-stream")
