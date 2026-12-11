@@ -58,7 +58,7 @@ class WriteApiAndSafetyTest {
         FolioConfig config = new FolioConfig(
             0, tempDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
-        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(readAdapter);
+        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter();
         PersistenceService persistence = new PersistenceService(readAdapter, false, 7, 20);
         PortfolioRegistry registry = new PortfolioRegistry(tempDir, readAdapter, Map.of());
         registry.start();

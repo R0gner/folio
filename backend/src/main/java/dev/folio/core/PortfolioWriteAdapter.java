@@ -1,5 +1,8 @@
 package dev.folio.core;
 
+import static dev.folio.core.CoreStrings.trimToNull;
+import static dev.folio.core.PpNumberUtil.round2;
+
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.model.WriteModels.*;
 import java.math.BigDecimal;
@@ -70,12 +73,6 @@ public class PortfolioWriteAdapter {
         public CoreNotFoundException(String message) { super(message); }
     }
 
-    private final PortfolioClientAdapter readAdapter;
-
-    public PortfolioWriteAdapter(PortfolioClientAdapter readAdapter) {
-        this.readAdapter = readAdapter;
-    }
-
     /**
      * Validates all transactions and detects duplicates BEFORE mutating {@code client}.
      * When {@code dryRun} is true, returns the exact preview without mutating {@code client}.
@@ -131,7 +128,7 @@ public class PortfolioWriteAdapter {
             }
 
             String typeStr = item.type().trim().toUpperCase(Locale.ROOT);
-            String extId = emptyToNull(item.externalId());
+            String extId = trimToNull(item.externalId());
             if (extId != null && (extId.contains("[") || extId.contains("]"))) {
                 validationErrors.add("transactions[" + i + "]: 'externalId' must not contain '[' or ']'");
                 continue;
@@ -231,7 +228,7 @@ public class PortfolioWriteAdapter {
             CheckSecurityRelatedValuesAction checkSecurityValues) {
 
         long scaledAmount = Values.Amount.factorize(item.amount());
-        String extId = emptyToNull(item.externalId());
+        String extId = trimToNull(item.externalId());
 
         if ("BUY".equals(typeStr) || "SELL".equals(typeStr)) {
             if (item.amount() <= 0) throw new CoreValidationException(typeStr + " requires amount > 0");
@@ -456,22 +453,22 @@ public class PortfolioWriteAdapter {
                 List<SecuritySearchProvider.ResultItem> items = provider.search(trimmed);
                 if (items == null) continue;
                 for (SecuritySearchProvider.ResultItem item : items) {
-                    String dedupeKey = (emptyToNull(item.getIsin()) != null ? item.getIsin() : "")
-                        + "|" + (emptyToNull(item.getSymbol()) != null ? item.getSymbol() : "")
-                        + "|" + (emptyToNull(item.getName()) != null ? item.getName() : "");
+                    String dedupeKey = (trimToNull(item.getIsin()) != null ? item.getIsin() : "")
+                        + "|" + (trimToNull(item.getSymbol()) != null ? item.getSymbol() : "")
+                        + "|" + (trimToNull(item.getName()) != null ? item.getName() : "");
                     if (!seen.add(dedupeKey.toLowerCase(Locale.ROOT))) {
                         continue;
                     }
                     results.add(new SecuritySearchCandidate(
                         item.getName(),
-                        emptyToNull(item.getIsin()),
-                        emptyToNull(item.getWkn()),
-                        emptyToNull(item.getSymbol()),
-                        emptyToNull(item.getCurrencyCode()),
-                        emptyToNull(item.getFeedId()),
+                        trimToNull(item.getIsin()),
+                        trimToNull(item.getWkn()),
+                        trimToNull(item.getSymbol()),
+                        trimToNull(item.getCurrencyCode()),
+                        trimToNull(item.getFeedId()),
                         null,
-                        emptyToNull(item.getExchange()),
-                        emptyToNull(item.getSource()) != null ? item.getSource() : provider.getName()
+                        trimToNull(item.getExchange()),
+                        trimToNull(item.getSource()) != null ? item.getSource() : provider.getName()
                     ));
                 }
             } catch (Exception e) {
@@ -487,7 +484,7 @@ public class PortfolioWriteAdapter {
         if (req == null || req.name() == null || req.name().isBlank()) {
             throw new CoreValidationException("Instrument 'name' is required.");
         }
-        String isin = emptyToNull(req.isin());
+        String isin = trimToNull(req.isin());
         if (isin != null) {
             for (Security existing : client.getSecurities()) {
                 if (isin.equalsIgnoreCase(existing.getIsin())) {
@@ -502,11 +499,11 @@ public class PortfolioWriteAdapter {
             : req.currency().trim().toUpperCase(Locale.ROOT);
         Security sec = new Security(req.name().trim(), currency);
         sec.setIsin(isin);
-        sec.setWkn(emptyToNull(req.wkn()));
-        sec.setTickerSymbol(emptyToNull(req.ticker()));
+        sec.setWkn(trimToNull(req.wkn()));
+        sec.setTickerSymbol(trimToNull(req.ticker()));
         sec.setFeed(req.feed() != null && !req.feed().isBlank() ? req.feed().trim() : QuoteFeed.MANUAL);
-        sec.setFeedURL(emptyToNull(req.feedUrl()));
-        sec.setNote(emptyToNull(req.note()));
+        sec.setFeedURL(trimToNull(req.feedUrl()));
+        sec.setNote(trimToNull(req.note()));
         client.addSecurity(sec);
 
         boolean fetched = Boolean.TRUE.equals(req.fetchQuotes()) && fetchQuotesForSingle(sec);
@@ -549,8 +546,8 @@ public class PortfolioWriteAdapter {
             sec.setIsin(newIsin);
         }
         if (req.name() != null && !req.name().isBlank()) sec.setName(req.name().trim());
-        if (req.wkn() != null) sec.setWkn(emptyToNull(req.wkn()));
-        if (req.ticker() != null) sec.setTickerSymbol(emptyToNull(req.ticker()));
+        if (req.wkn() != null) sec.setWkn(trimToNull(req.wkn()));
+        if (req.ticker() != null) sec.setTickerSymbol(trimToNull(req.ticker()));
         if (req.currency() != null && !req.currency().isBlank()) {
             String newCurrency = req.currency().trim().toUpperCase(Locale.ROOT);
             // Fix #13: Reject changing currency of a security that already has transactions (preserves PP currency/GROSS_VALUE invariants)
@@ -562,8 +559,8 @@ public class PortfolioWriteAdapter {
             sec.setCurrencyCode(newCurrency);
         }
         if (req.feed() != null && !req.feed().isBlank()) sec.setFeed(req.feed().trim());
-        if (req.feedUrl() != null) sec.setFeedURL(emptyToNull(req.feedUrl()));
-        if (req.note() != null) sec.setNote(emptyToNull(req.note()));
+        if (req.feedUrl() != null) sec.setFeedURL(trimToNull(req.feedUrl()));
+        if (req.note() != null) sec.setNote(trimToNull(req.note()));
         if (req.retired() != null) sec.setRetired(req.retired());
 
         boolean fetched = Boolean.TRUE.equals(req.fetchQuotes()) && fetchQuotesForSingle(sec);
@@ -701,9 +698,9 @@ public class PortfolioWriteAdapter {
         double cashTol = req.cashTolerance() != null && req.cashTolerance() >= 0 ? req.cashTolerance() : 0.01;
 
         Client holdingsClient = (req.portfolioUuid() != null && !req.portfolioUuid().isBlank())
-            ? readAdapter.applyFilter(rawClient, req.portfolioUuid())
+            ? ClientViews.applyFilter(rawClient, req.portfolioUuid())
             : rawClient;
-        CurrencyConverter converter = readAdapter.createConverter(rawClient, rawClient.getBaseCurrency());
+        CurrencyConverter converter = ClientViews.createConverter(rawClient, rawClient.getBaseCurrency());
         ClientSnapshot holdingsSnap = ClientSnapshot.create(holdingsClient, converter, asOf);
 
         // Fix #18: Aggregate Folio open holdings (summing shares if two securities share an ISIN)
@@ -726,8 +723,8 @@ public class PortfolioWriteAdapter {
             double shares = PpNumberUtil.shares(pos.getShares());
             if (shares <= 0.0) continue;
             Security s = pos.getSecurity();
-            String isin = emptyToNull(s.getIsin());
-            String ticker = emptyToNull(s.getTickerSymbol());
+            String isin = trimToNull(s.getIsin());
+            String ticker = trimToNull(s.getTickerSymbol());
             String isinKey = isin != null ? isin.toUpperCase(Locale.ROOT) : null;
             String tickerKey = ticker != null ? ticker.toUpperCase(Locale.ROOT) : null;
 
@@ -763,8 +760,8 @@ public class PortfolioWriteAdapter {
             Map<String, BrokerAgg> brokerAggs = new LinkedHashMap<>();
             for (BrokerHoldingInput bh : req.holdings()) {
                 if (bh == null || bh.shares() == null) continue;
-                String isin = emptyToNull(bh.isin());
-                String ticker = emptyToNull(bh.ticker());
+                String isin = trimToNull(bh.isin());
+                String ticker = trimToNull(bh.ticker());
                 if (isin == null && ticker == null) {
                     throw new CoreValidationException("Each broker holding must specify 'isin' or 'ticker'.");
                 }
@@ -899,12 +896,12 @@ public class PortfolioWriteAdapter {
         return new SecurityInfo(
             sec.getUUID(),
             sec.getName(),
-            emptyToNull(sec.getIsin()),
-            emptyToNull(sec.getWkn()),
-            emptyToNull(sec.getTickerSymbol()),
+            trimToNull(sec.getIsin()),
+            trimToNull(sec.getWkn()),
+            trimToNull(sec.getTickerSymbol()),
             sec.getCurrencyCode(),
             sec.getFeed(),
-            emptyToNull(sec.getNote()),
+            trimToNull(sec.getNote()),
             sec.isRetired(),
             latest != null ? PpNumberUtil.quoteValue(latest.getValue()) : null,
             latest != null ? latest.getDate() : null
@@ -925,7 +922,7 @@ public class PortfolioWriteAdapter {
     }
 
     public static String formatNoteWithExternalId(String note, String externalId) {
-        String cleanNote = emptyToNull(note);
+        String cleanNote = trimToNull(note);
         if (externalId == null || externalId.isBlank()) {
             return cleanNote;
         }
@@ -948,14 +945,6 @@ public class PortfolioWriteAdapter {
             throw new CoreValidationException("Unknown " + field + ": '" + uuid + "'");
         }
         return entity;
-    }
-
-    private static String emptyToNull(String val) {
-        return (val == null || val.isBlank()) ? null : val.trim();
-    }
-
-    private static double round2(double v) {
-        return Math.round(v * 100.0) / 100.0;
     }
 
     private static double round6(double v) {

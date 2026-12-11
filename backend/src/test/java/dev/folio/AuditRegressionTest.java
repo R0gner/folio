@@ -96,7 +96,7 @@ class AuditRegressionTest {
     void audit2b_failedSaveRollsBackFromSnapshotAndPoisonsIfRollbackFails() throws Exception {
         Path file = copySample("rollback.xml");
         PortfolioClientAdapter baseAdapter = new PortfolioClientAdapter();
-        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(baseAdapter);
+        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter();
 
         // Adapter that fails on save so we test snapshot rollback (no ghost mutations)
         PortfolioClientAdapter failingSaveAdapter = new PortfolioClientAdapter() {
@@ -193,7 +193,7 @@ class AuditRegressionTest {
         FolioConfig config = new FolioConfig(
             0, tempDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22, false, 20, Set.of());
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
-        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(readAdapter);
+        PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter();
         PersistenceService persistence = new PersistenceService(readAdapter, false, 7, 20);
 
         try (PortfolioRegistry registry = new PortfolioRegistry(tempDir, readAdapter, Map.of());

@@ -72,4 +72,13 @@ public final class PpNumberUtil {
             .doubleValue();
         return rounded == 0.0 ? 0.0 : rounded;
     }
+
+    /** Rounds an already converted decimal for display; not a replacement for PP math. */
+    public static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    public static double round4(double value) {
+        return Math.round(value * 10000.0) / 10000.0;
+    }
 }
