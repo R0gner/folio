@@ -48,15 +48,15 @@ public class NoticeService {
             int count = usage.getOrDefault(s.id(), 0);
             if (count == 0 || quoteSources.isReady(s)) continue;
             boolean expired = s.kind() == Kind.ACCOUNT && quoteSources.ppLoginExpired();
-            String what = s.kind() == Kind.ACCOUNT ? "login" : "API key";
+            String what = s.kind() == Kind.ACCOUNT ? "a login" : "an API key";
             notices.add(new Notice(
                 (expired ? "quote-source-expired:" : "quote-source-missing:") + s.id(),
                 expired ? "quote-source-expired" : "quote-source-missing",
                 expired ? "error" : "warning",
                 count, s.id(), s.name(), s.kind().name().toLowerCase(), "quote-sources",
                 expired
-                    ? s.name() + " login expired: " + count + " securities get no prices. Sign in again under Quote sources."
-                    : count + " securities use " + s.name() + " without a " + what
+                    ? s.name() + " login expired: " + securities(count) + " get no prices. Sign in again under Quote sources."
+                    : securities(count) + " use " + s.name() + " without " + what
                         + ". Add it under Quote sources or import the Portfolio Performance preferences."));
         }
 
@@ -73,11 +73,15 @@ public class NoticeService {
             String sample = failures.get(0).message();
             notices.add(new Notice("quote-refresh-failed:" + feedId, "quote-refresh-failed", "warning", count,
                 feedId, name, sample, source.isPresent() ? "quote-sources" : null,
-                "Last quote refresh: " + count + " securities from " + name + " failed (" + sample + ")."));
+                "Last quote refresh: " + securities(count) + " from " + name + " failed (" + sample + ")."));
         });
 
         notices.sort(Comparator.comparing((Notice n) -> !"error".equals(n.severity())).thenComparing(n -> -n.count()));
         int errors = (int) notices.stream().filter(n -> "error".equals(n.severity())).count();
         return new NoticeList(notices, notices.size() - errors, errors);
+    }
+
+    private static String securities(int count) {
+        return count == 1 ? "1 security" : count + " securities";
     }
 }

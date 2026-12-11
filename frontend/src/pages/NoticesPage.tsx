@@ -55,7 +55,7 @@ export function NoticesPage() {
     () => [
       {
         id: 'notice',
-        header: t('notices.title'),
+        header: '',
         cell: (n) => {
           const { title, hint } = text(n);
           return (

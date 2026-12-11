@@ -154,7 +154,7 @@ public final class PpAccount {
     }
 
     private void awaitLogin(CompletableFuture<?> pending) throws AuthenticationException {
-        if (pending != null && !pending.isDone()) {
+        if (pending != null) {
             try {
                 pending.get(20, TimeUnit.SECONDS);
                 return;
