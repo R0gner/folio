@@ -771,7 +771,7 @@ export interface FolioNotice {
   action: 'quote-sources' | null;
   message: string;
   /** Affected securities with their own error text (failed refreshes). */
-  items: { name: string; detail: string | null }[];
+  items: { name: string; detail: string | null; fileId: string | null; securityUuid: string | null }[];
 }
 
 /** An unexpected backend error, grouped by kind and place; open until marked done. */

@@ -193,6 +193,24 @@ public class QuoteSourceService implements AutoCloseable {
         }
     }
 
+    /**
+     * Current historical feed of each active (not retired) security of a file, so stale refresh
+     * failures (feed switched to manual/another source, security retired) drop out of the notices.
+     */
+    public Map<String, String> activeFeeds(String fileId) {
+        try {
+            return registry.readLocked(fileId, m -> {
+                Map<String, String> feeds = new HashMap<>();
+                if (m.client() == null) return feeds;
+                m.client().getSecurities().stream().filter(s -> !s.isRetired() && s.getFeed() != null)
+                    .forEach(s -> feeds.put(s.getUUID(), s.getFeed()));
+                return feeds;
+            });
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
+    }
+
     /** Called after every quote refresh of a file; replaces that file's failures. */
     public void recordRefresh(String fileId, List<QuoteFailure> failures) {
         synchronized (lock) {

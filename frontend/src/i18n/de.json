@@ -453,7 +453,9 @@
     "errorMessage": "Meldung",
     "count": "Anzahl",
     "firstAt": "Zuerst",
-    "lastAt": "Zuletzt"
+    "lastAt": "Zuletzt",
+    "stopFetch": "Kursabruf abschalten",
+    "fetchStopped": "Kursabruf abgeschaltet (manuell)"
   },
   "quoteSources": {
     "title": "Kursquellen",

@@ -453,7 +453,9 @@
     "errorMessage": "Message",
     "count": "Count",
     "firstAt": "First",
-    "lastAt": "Last"
+    "lastAt": "Last",
+    "stopFetch": "Stop fetching quotes",
+    "fetchStopped": "Quote fetching stopped (manual)"
   },
   "quoteSources": {
     "title": "Quote sources",

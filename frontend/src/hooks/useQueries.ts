@@ -550,6 +550,21 @@ export function useResolveErrorMutation() {
   });
 }
 
+/**
+ * Switches one security's historical quote feed (e.g. to MANUAL to stop fetching it, and back for
+ * undo) through the write core; the warning drops the security right away.
+ */
+export function useSetQuoteFeedMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fileId, uuid, feed }: { fileId: string; uuid: string; feed: string }) =>
+      api.applyChanges(fileId, [{ op: 'instrument.update', input: { uuid, feed } }]),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  });
+}
+
 export function useQuoteSourcesQuery() {
   const { authenticated } = useAuth();
   return useQuery({

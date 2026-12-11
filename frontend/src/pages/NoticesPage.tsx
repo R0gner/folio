@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ArrowRight, Check, CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, CircleCheck, CirclePause, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { ErrorLogEntry, FolioNotice } from '@/api/types';
@@ -13,7 +13,7 @@ import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useNoticesQuery, useResolveErrorMutation } from '@/hooks/useQueries';
+import { useCanWrite, useNoticesQuery, useResolveErrorMutation, useSetQuoteFeedMutation } from '@/hooks/useQueries';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { formatTimestamp } from '@/lib/format';
 
@@ -309,15 +309,19 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
 function NoticeDetail({ notice, hint }: { notice: FolioNotice; hint: string }) {
   const { t } = useTranslation();
   const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-key-rejected';
+  const canStop = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-feed-discontinued';
   return (
     <div className="space-y-4">
       {!technical && hint && <p className="text-sm text-fg-muted">{hint}</p>}
       {notice.items.length > 0 ? (
-        <ul className="space-y-3" aria-label={t('notices.affected')}>
+        <ul className="space-y-4" aria-label={t('notices.affected')}>
           {notice.items.map((item) => (
-            <li key={item.name} className="space-y-1.5">
+            <li key={`${item.fileId}/${item.securityUuid ?? item.name}`} className="space-y-1.5">
               <div className="text-sm font-medium text-fg">{item.name}</div>
               {item.detail && <ErrorDetail text={item.detail} maxHeightClassName="max-h-32" />}
+              {canStop && item.fileId && item.securityUuid && notice.sourceId && (
+                <StopFetchAction fileId={item.fileId} uuid={item.securityUuid} feed={notice.sourceId} />
+              )}
             </li>
           ))}
           {notice.count > notice.items.length && (
@@ -327,6 +331,39 @@ function NoticeDetail({ notice, hint }: { notice: FolioNotice; hint: string }) {
       ) : (
         technical && notice.detail && <ErrorDetail text={notice.detail} />
       )}
+    </div>
+  );
+}
+
+/**
+ * Stops automatic quotes for one security (quote feed -> manual, PP's "no automatic download"),
+ * with undo back to the feed it had. Not inactive: the security stays visible everywhere.
+ */
+function StopFetchAction({ fileId, uuid, feed }: { fileId: string; uuid: string; feed: string }) {
+  const { t } = useTranslation();
+  const canWrite = useCanWrite();
+  const mutation = useSetQuoteFeedMutation();
+  const [stopped, setStopped] = useState(false);
+  if (!canWrite) return null;
+  const set = (nextFeed: string, nowStopped: boolean) =>
+    mutation.mutate({ fileId, uuid, feed: nextFeed }, { onSuccess: () => setStopped(nowStopped) });
+  return (
+    <div className="space-y-1.5">
+      {stopped ? (
+        <div className="flex items-center gap-2 text-xs text-fg-muted">
+          <Check className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
+          <span>{t('notices.fetchStopped')}</span>
+          <Button variant="ghost" size="sm" busy={mutation.isPending} onClick={() => set(feed, false)}>
+            {t('watchlists.undo')}
+          </Button>
+        </div>
+      ) : (
+        <Button variant="secondary" size="sm" busy={mutation.isPending} onClick={() => set('MANUAL', true)}>
+          <CirclePause className="h-3.5 w-3.5" aria-hidden="true" />
+          {t('notices.stopFetch')}
+        </Button>
+      )}
+      <MutationError mutation={mutation} />
     </div>
   );
 }

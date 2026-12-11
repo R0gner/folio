@@ -33,7 +33,9 @@ public class NoticeService {
                          String detail, String action, String message, List<NoticeItem> items) {}
 
     /** One affected item (security) with its own error text, for the notice's detail view. */
-    public record NoticeItem(String name, String detail) {}
+    public record NoticeItem(String name, String detail, String fileId, String securityUuid) {}
+
+    private record FileFailure(String fileId, QuoteFailure failure) {}
 
     private static final int MAX_ITEMS = 50;
 
@@ -89,17 +91,24 @@ public class NoticeService {
 
         // Last refresh failures per feed, except feeds already reported as missing credentials.
         Set<String> reported = notices.stream().map(Notice::sourceId).collect(Collectors.toSet());
-        Map<String, List<QuoteFailure>> byFeed = new LinkedHashMap<>();
-        quoteSources.lastRefreshFailures().values().forEach(list -> list.forEach(f ->
-            byFeed.computeIfAbsent(f.feedId(), k -> new ArrayList<>()).add(f)));
-        byFeed.forEach((feedId, failures) -> {
+        // Only securities still on the feed that failed: switched to manual/another feed or retired
+        // ones drop out right away, without waiting for the next refresh.
+        Map<String, List<FileFailure>> byFeed = new LinkedHashMap<>();
+        quoteSources.lastRefreshFailures().forEach((fileId, list) -> {
+            Map<String, String> feeds = quoteSources.activeFeeds(fileId);
+            list.stream().filter(f -> f.feedId().equals(feeds.get(f.securityUuid())))
+                .forEach(f -> byFeed.computeIfAbsent(f.feedId(), k -> new ArrayList<>()).add(new FileFailure(fileId, f)));
+        });
+        byFeed.forEach((feedId, fileFailures) -> {
+            List<QuoteFailure> failures = fileFailures.stream().map(FileFailure::failure).toList();
             Optional<Source> source = QuoteSourceCatalog.forFeed(feedId);
             if (source.isPresent() && reported.contains(source.get().id())) return;
-            Map<String, QuoteFailure> bySecurity = new LinkedHashMap<>();
-            failures.forEach(f -> bySecurity.putIfAbsent(f.securityUuid(), f));
+            Map<String, FileFailure> bySecurity = new LinkedHashMap<>();
+            fileFailures.forEach(f -> bySecurity.putIfAbsent(f.fileId() + "/" + f.failure().securityUuid(), f));
             int count = bySecurity.size();
             List<NoticeItem> items = bySecurity.values().stream().limit(MAX_ITEMS)
-                .map(f -> new NoticeItem(f.securityName(), f.message())).toList();
+                .map(f -> new NoticeItem(f.failure().securityName(), f.failure().message(), f.fileId(),
+                    f.failure().securityUuid())).toList();
             String name = source.map(Source::name).orElse(QuoteSourceCatalog.feedName(feedId));
             String sample = failures.get(0).message();
             if (QuoteSourceCatalog.DISCONTINUED_PORTFOLIO_REPORT.equals(feedId)) {
