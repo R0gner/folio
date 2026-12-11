@@ -2,7 +2,6 @@ package dev.folio;
 
 import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
-import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.AuditLogService;
@@ -26,7 +25,6 @@ public final class FolioApplication {
 
         PortfolioClientAdapter adapter = new PortfolioClientAdapter();
         PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter();
-        PortfolioImportAdapter importAdapter = new PortfolioImportAdapter();
         PersistenceService persistence = new PersistenceService(
             adapter, config.backupEnabled(), config.backupRetentionDays(), config.snapshotRetention());
         PortfolioRegistry registry = new PortfolioRegistry(
@@ -42,8 +40,7 @@ public final class FolioApplication {
         AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());
         WriteService writeService = new WriteService(
             config, registry, adapter, writeAdapter, persistence, calculations, auditLog, accountingRules);
-        ImportService importService = new ImportService(
-            config, registry, adapter, importAdapter, persistence, calculations, auditLog);
+        ImportService importService = new ImportService(writeService.executor());
 
         FolioServer server = new FolioServer(
             config, registry, calculations, quoteUpdates, writeService, importService, accountingRules);

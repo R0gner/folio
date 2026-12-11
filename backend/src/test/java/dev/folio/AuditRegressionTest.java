@@ -126,10 +126,14 @@ class AuditRegressionTest {
         assertFalse(registry.require("rollback").isPoisoned());
 
         // Now test poisoning when snapshot rollback ALSO fails (corrupted/unreadable snapshot)
+        // Only snapshot loads fail: the changeset preview loads its working copy from outside backups/.
         PortfolioClientAdapter failingLoadAdapter = new PortfolioClientAdapter() {
             @Override
             public name.abuchen.portfolio.model.Client load(Path path, char[] password) throws IOException {
-                throw new IOException("Simulated corrupted snapshot during rollback");
+                if (path.startsWith(tempDir.resolve("backups"))) {
+                    throw new IOException("Simulated corrupted snapshot during rollback");
+                }
+                return super.load(path, password);
             }
         };
         WriteService poisoningWs = new WriteService(

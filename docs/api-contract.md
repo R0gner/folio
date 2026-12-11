@@ -733,6 +733,9 @@ Response (`200 OK`):
 
 ## 15. Write API, Security Search, Reconciliation, Backups & Audit (v0.2.0)
 
+> Every write below runs as a one-operation changeset through the operation core (section 17):
+> same validation, dry run, snapshot, atomic save, rollback and audit for all of them.
+
 All mutating endpoints (`POST`/`PATCH`/`DELETE` on portfolio data, backup restore, quote refresh) respect:
 - `AUTH_MODE` (same auth rules as read endpoints; `none` allows writes without token, `password` requires session cookie or Bearer token in `FOLIO_API_TOKENS`).
 - `FOLIO_READ_ONLY=true` -> immediately returns `403 read-only` (RFC 9457 Problem JSON).
@@ -1129,6 +1132,73 @@ Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/p
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_refresh_quotes`, `folio_restore_backup`.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_describe_operations`, `folio_apply_changes`, `folio_refresh_quotes`, `folio_restore_backup`. `tools/list` is authoritative; write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
+
+## 17. Operations & Changesets (operation core)
+
+Every write is a named operation from one catalog (`core/ops/OperationCatalog`). REST and MCP reach
+all of them; the input schemas are generated from the Java input records. See ADR 0002.
+
+### `GET /api/v1/operations`
+Lists every operation with `name`, `description` and `inputSchema` (JSON Schema).
+
+### `POST /api/v1/files/{id}/changes`
+Applies changes in order, atomically: all succeed or nothing is written. Query `dryRun=true` (or body
+`dryRun: true`) validates and previews on a copy of the file without writing.
+
+Request:
+```json
+{
+  "dryRun": false,
+  "source": "openclaw",
+  "changes": [
+    { "op": "instrument.create", "ref": "$etf", "input": { "name": "MSCI World", "isin": "IE00B4L5Y983" } },
+    { "op": "transactions.create", "input": { "transactions": [
+      { "type": "BUY", "date": "2026-03-02", "amount": 1000, "shares": 10,
+        "securityUuid": "$etf", "portfolioUuid": "…", "externalId": "t212:abc" } ] } }
+  ]
+}
+```
+
+- `ref` (optional, `$name`): later changes may use `$name` wherever a UUID is expected; it resolves to
+  the UUID the change created or changed. A change that yields no single UUID cannot carry a ref.
+- `input` is deserialized strictly: unknown fields are rejected with `422`.
+
+Response `200`:
+```json
+{
+  "fileId": "sample", "dryRun": false, "revision": 7, "backupId": "20260302T101500000Z-1a2b3c4d.xml",
+  "changed": true,
+  "results": [
+    { "index": 0, "op": "instrument.create", "ref": "$etf", "uuid": "…", "changed": true, "result": { "security": { } } },
+    { "index": 1, "op": "transactions.create", "ref": null, "uuid": "…", "changed": true, "result": { "created": [ ] } }
+  ],
+  "warnings": []
+}
+```
+
+- One pre-write snapshot (`backupId`) and one audit entry per changeset (`action` is the operation's
+  own action for a single change, `CHANGESET_APPLIED` otherwise; `operations` lists the names).
+- `changed: false` (e.g. every transaction a duplicate): nothing is written, `backupId` is `null`,
+  `revision` is unchanged.
+- Errors: `422` invalid input (multi-change messages start with `changes[i] (op): `), `404` unknown
+  entity, `409` duplicate or external file modification, `403` read-only, `503` poisoned file.
+
+### Operation catalog
+
+| Operation | Input (see `GET /api/v1/operations` for the schema) |
+|---|---|
+| `account.update` | `uuid`, `retired` |
+| `depot.update` | `uuid`, `retired` |
+| `instrument.create` | `name`, `isin`, `wkn`, `ticker`, `currency`, `feed`, `feedUrl`, `note`, `fetchQuotes` |
+| `instrument.update` | `uuid` + any field of `instrument.create`, `retired` |
+| `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |
+| `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
+| `transaction.delete` | `uuid` |
+| `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
+| `import.csv` | `file`, `preset`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
+
+MCP: `folio_describe_operations` (optional `op`) returns the same catalog; `folio_apply_changes`
+takes `fileId`, `dryRun`, `source` and `changes` exactly like the REST body (default source `mcp`).

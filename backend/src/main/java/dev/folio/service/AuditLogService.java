@@ -28,7 +28,8 @@ public class AuditLogService {
         String summary,
         String backupId,
         List<String> transactionUuids,
-        String source
+        String source,
+        List<String> operations
     ) {}
 
     public record AuditLogResponse(
@@ -46,8 +47,14 @@ public class AuditLogService {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     }
 
-    public synchronized void append(String fileId, String action, String summary,
-                                    String backupId, List<String> transactionUuids, String source) {
+    public void append(String fileId, String action, String summary,
+                       String backupId, List<String> transactionUuids, String source) {
+        append(fileId, action, summary, backupId, transactionUuids, source, List.of());
+    }
+
+    /** @param operations catalog operations a changeset applied (empty for non-changeset actions) */
+    public synchronized void append(String fileId, String action, String summary, String backupId,
+                                    List<String> transactionUuids, String source, List<String> operations) {
         try {
             Path auditDir = dataDir.resolve("audit");
             Files.createDirectories(auditDir);
@@ -59,7 +66,8 @@ public class AuditLogService {
                 summary,
                 backupId,
                 transactionUuids != null ? List.copyOf(transactionUuids) : List.of(),
-                (source == null || source.isBlank()) ? "api" : source.trim()
+                (source == null || source.isBlank()) ? "api" : source.trim(),
+                operations != null ? List.copyOf(operations) : List.of()
             );
             String line = mapper.writeValueAsString(entry) + "\n";
             Files.writeString(logFile, line, StandardCharsets.UTF_8,

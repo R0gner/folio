@@ -1,5 +1,6 @@
 package dev.folio.core.model;
 
+import dev.folio.core.ops.Doc;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -11,7 +12,10 @@ public final class ImportModels {
 
     private ImportModels() {}
 
-    public record UploadedFile(String filename, byte[] bytes) {}
+    public record UploadedFile(
+        @Doc(value = "File name incl. extension.", required = true) String filename,
+        @Doc(value = "File content, base64-encoded.", required = true) byte[] bytes
+    ) {}
 
     public record ImportedFileSummary(
         String filename,

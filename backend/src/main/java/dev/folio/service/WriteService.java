@@ -1,36 +1,41 @@
 package dev.folio.service;
 
+import dev.folio.core.CoreErrors.CoreDuplicateException;
+import dev.folio.core.CoreErrors.CoreNotFoundException;
+import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
-import dev.folio.core.PortfolioWriteAdapter.CoreDuplicateException;
-import dev.folio.core.PortfolioWriteAdapter.CoreNotFoundException;
-import dev.folio.core.PortfolioWriteAdapter.CoreValidationException;
 import dev.folio.core.PortfolioWriteAdapter.InstrumentCoreMutation;
+import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.model.WriteModels.*;
+import dev.folio.core.ops.AccountOps;
+import dev.folio.core.ops.InstrumentOps;
+import dev.folio.core.ops.OperationCatalog;
+import dev.folio.core.ops.TransactionOps;
 import dev.folio.service.PersistenceService.BackupInfo;
 import dev.folio.service.PersistenceService.RestoreResult;
 import dev.folio.service.ServiceExceptions.DuplicateConflictException;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
-import dev.folio.service.ServiceExceptions.ReadOnlyException;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.IOException;
 import java.util.List;
-import name.abuchen.portfolio.model.Client;
 
 /**
- * Orchestrates all v0.2.0 structural write operations, security search, reconciliation,
- * Pre-Write Snapshot Backups, restore, and append-only audit logging.
+ * Resource-style write endpoints (v0.2.0 contract) plus search, reconciliation, backups, audit and
+ * accounting rules. Every portfolio mutation is delegated to the {@link MutationExecutor} as a
+ * one-operation changeset, so these methods only translate request and response shapes.
  */
 public class WriteService {
 
-    private final FolioConfig config;
     private final PortfolioRegistry registry;
-    private final PortfolioClientAdapter readAdapter;
     private final PortfolioWriteAdapter writeAdapter;
     private final PersistenceService persistence;
     private final CalculationService calculations;
     private final AuditLogService auditLog;
     private final AccountingRulesService accountingRules;
+    private final MutationExecutor executor;
+    private final OperationCatalog catalog;
 
     public WriteService(
             FolioConfig config,
@@ -41,129 +46,44 @@ public class WriteService {
             CalculationService calculations,
             AuditLogService auditLog,
             AccountingRulesService accountingRules) {
-        this.config = config;
         this.registry = registry;
-        this.readAdapter = readAdapter;
         this.writeAdapter = writeAdapter;
         this.persistence = persistence;
         this.calculations = calculations;
         this.auditLog = auditLog;
         this.accountingRules = accountingRules;
+        this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter());
+        this.executor = new MutationExecutor(config, registry, readAdapter, persistence, calculations, auditLog, catalog);
+    }
+
+    public MutationExecutor executor() {
+        return executor;
     }
 
     public void requireWritable() {
-        if (config.readOnly()) {
-            throw new ReadOnlyException("Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
-        }
+        executor.requireWritable();
     }
 
     public BatchTransactionResponse createTransactions(String fileId, BatchTransactionRequest request,
                                                        Boolean queryDryRun) throws IOException {
-        // Fix #17: OR combination — ?dryRun=false never overrides body dryRun:true
+        // ?dryRun=false never overrides body dryRun:true
         boolean dryRun = Boolean.TRUE.equals(queryDryRun)
             || (request != null && Boolean.TRUE.equals(request.dryRun()));
-
-        if (!dryRun) {
-            requireWritable();
+        if (request == null) {
+            throw new ValidationException("Request must include a non-empty 'transactions' list.");
         }
-
-        if (dryRun) {
-            return registry.readLocked(fileId, managed -> {
-                BatchTransactionCoreResult preview = runCore(() ->
-                    writeAdapter.applyTransactionBatch(managed.client(), request, true));
-                return new BatchTransactionResponse(
-                    fileId,
-                    true,
-                    managed.revision(),
-                    null,
-                    preview.created(),
-                    preview.skippedDuplicates(),
-                    preview.warnings()
-                );
-            });
-        }
-
-        return registry.writeLocked(fileId, managed -> {
-            // 1. Validate ALL items & detect duplicates before creating backup or mutating Client
-            BatchTransactionCoreResult preview = runCore(() ->
-                writeAdapter.applyTransactionBatch(managed.client(), request, true));
-
-            if (preview.created().isEmpty()) {
-                return new BatchTransactionResponse(
-                    fileId,
-                    false,
-                    managed.revision(),
-                    null,
-                    preview.created(),
-                    preview.skippedDuplicates(),
-                    preview.warnings()
-                );
-            }
-
-            // 2. Capture prior state & take exactly 1 durable Pre-Write Snapshot Backup
-            java.time.Instant prevMtime = managed.loadedMtime();
-            String prevSha = managed.loadedSha256();
-            String backupId = persistence.createPreWriteSnapshot(managed);
-
-            // 3. Apply batch to Client and persist atomically (rollback from immutable snapshot or poison on failure)
-            BatchTransactionCoreResult committed;
-            try {
-                committed = runCore(() ->
-                    writeAdapter.applyTransactionBatch(managed.client(), request, false));
-                persistence.saveAtomically(managed, false);
-            } catch (IOException | RuntimeException e) {
-                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
-                throw e;
-            }
-
-            calculations.invalidateAll();
-            List<String> uuids = committed.created().stream().map(CreatedTransactionSummary::uuid).toList();
-            String summary = "Created " + committed.created().size() + " transaction(s) (skipped "
-                + committed.skippedDuplicates().size() + " duplicate(s))";
-            auditLog.append(fileId, "TRANSACTIONS_CREATED", summary, backupId, uuids,
-                request != null ? request.source() : null);
-
-            return new BatchTransactionResponse(
-                fileId,
-                false,
-                managed.revision(),
-                backupId,
-                committed.created(),
-                committed.skippedDuplicates(),
-                committed.warnings()
-            );
-        });
+        ChangesetResponse res = executor.executeOne(fileId, catalog.get("transactions.create"),
+            new TransactionOps.CreateInput(request.skipDuplicates(), request.transactions()), dryRun, request.source());
+        BatchTransactionCoreResult r = firstResult(res);
+        return new BatchTransactionResponse(fileId, res.dryRun(), res.revision(), res.backupId(),
+            r.created(), r.skippedDuplicates(), r.warnings());
     }
 
     public DeleteTransactionResult deleteTransaction(String fileId, String txUuid, String source) throws IOException {
-        requireWritable();
-        return registry.writeLocked(fileId, managed -> {
-            // Confirm existence before creating snapshot
-            boolean exists = managed.client().getAllTransactions().stream()
-                .anyMatch(p -> txUuid.equals(p.getTransaction().getUUID()));
-            if (!exists) {
-                throw new PortfolioNotFoundException("No transaction with uuid '" + txUuid + "' in file '" + fileId + "'.");
-            }
-
-            java.time.Instant prevMtime = managed.loadedMtime();
-            String prevSha = managed.loadedSha256();
-            String backupId = persistence.createPreWriteSnapshot(managed);
-            boolean hadCrossEntry;
-            try {
-                hadCrossEntry = runCore(() -> writeAdapter.deleteTransaction(managed.client(), txUuid));
-                persistence.saveAtomically(managed, false);
-            } catch (IOException | RuntimeException e) {
-                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
-                throw e;
-            }
-
-            calculations.invalidateAll();
-            auditLog.append(fileId, "TRANSACTION_DELETED",
-                "Deleted transaction " + txUuid + (hadCrossEntry ? " (with coupled cross-entry)" : ""),
-                backupId, List.of(txUuid), source);
-
-            return new DeleteTransactionResult(fileId, txUuid, hadCrossEntry, managed.revision(), backupId);
-        });
+        ChangesetResponse res = executor.executeOne(fileId, catalog.get("transaction.delete"),
+            new TransactionOps.DeleteInput(txUuid), false, source);
+        TransactionOps.Deleted r = firstResult(res);
+        return new DeleteTransactionResult(fileId, r.deletedUuid(), r.deletedCrossEntry(), res.revision(), res.backupId());
     }
 
     public SecuritySearchResponse searchSecurities(String query) {
@@ -171,116 +91,58 @@ public class WriteService {
     }
 
     public InstrumentMutationResponse createInstrument(String fileId, CreateInstrumentRequest req) throws IOException {
-        requireWritable();
-        return registry.writeLocked(fileId, managed -> {
-            // Pre-validate name & ISIN uniqueness before taking snapshot
-            if (req == null || req.name() == null || req.name().isBlank()) {
-                throw new ValidationException("Instrument 'name' is required.");
-            }
-            if (req.isin() != null && !req.isin().isBlank()) {
-                String isin = req.isin().trim();
-                boolean dup = managed.client().getSecurities().stream()
-                    .anyMatch(s -> isin.equalsIgnoreCase(s.getIsin()));
-                if (dup) {
-                    throw new DuplicateConflictException("An instrument with ISIN '" + isin + "' already exists.");
-                }
-            }
-
-            java.time.Instant prevMtime = managed.loadedMtime();
-            String prevSha = managed.loadedSha256();
-            String backupId = persistence.createPreWriteSnapshot(managed);
-            InstrumentCoreMutation res;
-            try {
-                res = runCore(() -> writeAdapter.createInstrument(managed.client(), req));
-                persistence.saveAtomically(managed, false);
-            } catch (IOException | RuntimeException e) {
-                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
-                throw e;
-            }
-
-            calculations.invalidateAll();
-            auditLog.append(fileId, "INSTRUMENT_CREATED",
-                "Created instrument '" + res.security().name() + "' (" + res.security().uuid() + ")",
-                backupId, List.of(), req.source());
-
-            return new InstrumentMutationResponse(
-                fileId, managed.revision(), backupId, res.quotesFetched(), res.security());
-        });
+        if (req == null) {
+            throw new ValidationException("Instrument 'name' is required.");
+        }
+        ChangesetResponse res = executor.executeOne(fileId, catalog.get("instrument.create"),
+            new InstrumentOps.CreateInput(req.name(), req.isin(), req.wkn(), req.ticker(), req.currency(),
+                req.feed(), req.feedUrl(), req.note(), req.fetchQuotes()), false, req.source());
+        InstrumentCoreMutation r = firstResult(res);
+        return new InstrumentMutationResponse(fileId, res.revision(), res.backupId(), r.quotesFetched(), r.security());
     }
 
     public InstrumentMutationResponse patchInstrument(String fileId, String uuid,
                                                       PatchInstrumentRequest req) throws IOException {
-        requireWritable();
-        return registry.writeLocked(fileId, managed -> {
-            boolean exists = managed.client().getSecurities().stream()
-                .anyMatch(s -> uuid.equals(s.getUUID()));
-            if (!exists) {
-                throw new PortfolioNotFoundException("No instrument with uuid '" + uuid + "' in file '" + fileId + "'.");
-            }
-            if (req != null && req.isin() != null && !req.isin().isBlank()) {
-                String newIsin = req.isin().trim();
-                boolean dup = managed.client().getSecurities().stream()
-                    .anyMatch(s -> !s.getUUID().equals(uuid) && newIsin.equalsIgnoreCase(s.getIsin()));
-                if (dup) {
-                    throw new DuplicateConflictException("Another instrument already uses ISIN '" + newIsin + "'.");
-                }
-            }
-
-            java.time.Instant prevMtime = managed.loadedMtime();
-            String prevSha = managed.loadedSha256();
-            String backupId = persistence.createPreWriteSnapshot(managed);
-            InstrumentCoreMutation res;
-            try {
-                res = runCore(() -> writeAdapter.patchInstrument(managed.client(), uuid, req));
-                persistence.saveAtomically(managed, false);
-            } catch (IOException | RuntimeException e) {
-                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
-                throw e;
-            }
-
-            calculations.invalidateAll();
-            auditLog.append(fileId, "INSTRUMENT_UPDATED",
-                "Updated instrument '" + res.security().name() + "' (" + uuid + ")",
-                backupId, List.of(), req != null ? req.source() : null);
-
-            return new InstrumentMutationResponse(
-                fileId, managed.revision(), backupId, res.quotesFetched(), res.security());
-        });
+        if (req == null) {
+            throw new ValidationException("Patch payload must not be null.");
+        }
+        ChangesetResponse res = executor.executeOne(fileId, catalog.get("instrument.update"),
+            new InstrumentOps.UpdateInput(uuid, req.name(), req.isin(), req.wkn(), req.ticker(), req.currency(),
+                req.feed(), req.feedUrl(), req.note(), req.retired(), req.fetchQuotes()), false, req.source());
+        InstrumentCoreMutation r = firstResult(res);
+        return new InstrumentMutationResponse(fileId, res.revision(), res.backupId(), r.quotesFetched(), r.security());
     }
 
+    /** PATCH /accounts/{uuid} serves cash accounts and depots alike, so pick the operation by kind. */
     public AccountMutationResponse patchAccount(String fileId, String uuid, PatchAccountRequest req) throws IOException {
-        requireWritable();
         if (req == null || req.retired() == null) {
             throw new ValidationException("Patch payload must set 'retired'.");
         }
-        return registry.writeLocked(fileId, managed -> {
-            boolean exists = managed.client().getAccounts().stream().anyMatch(a -> uuid.equals(a.getUUID()))
-                || managed.client().getPortfolios().stream().anyMatch(p -> uuid.equals(p.getUUID()));
-            if (!exists) {
-                throw new PortfolioNotFoundException(
-                    "No account or depot with uuid '" + uuid + "' in file '" + fileId + "'.");
-            }
+        boolean isDepot = registry.readLocked(fileId, managed ->
+            managed.client().getPortfolios().stream().anyMatch(p -> uuid.equals(p.getUUID())));
+        boolean isAccount = !isDepot && registry.readLocked(fileId, managed ->
+            managed.client().getAccounts().stream().anyMatch(a -> uuid.equals(a.getUUID())));
+        if (!isDepot && !isAccount) {
+            throw new PortfolioNotFoundException("No account or depot with uuid '" + uuid + "' in file '" + fileId + "'.");
+        }
+        ChangesetResponse res = executor.executeOne(fileId, catalog.get(isDepot ? "depot.update" : "account.update"),
+            new AccountOps.UpdateInput(uuid, req.retired()), false, req.source());
+        AccountOps.AccountState r = firstResult(res);
+        return new AccountMutationResponse(fileId, res.revision(), res.backupId(), r.uuid(), r.kind(), r.name(), r.retired());
+    }
 
-            java.time.Instant prevMtime = managed.loadedMtime();
-            String prevSha = managed.loadedSha256();
-            String backupId = persistence.createPreWriteSnapshot(managed);
-            AccountMutationResponse res;
-            try {
-                res = runCore(() -> writeAdapter.setAccountRetired(fileId, managed.client(), uuid, req.retired()));
-                persistence.saveAtomically(managed, false);
-            } catch (IOException | RuntimeException e) {
-                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
-                throw e;
-            }
-
-            calculations.invalidateAll();
-            auditLog.append(fileId, "ACCOUNT_UPDATED",
-                (res.retired() ? "Marked inactive: " : "Marked active: ") + res.name() + " (" + uuid + ")",
-                backupId, List.of(), req.source());
-
-            return new AccountMutationResponse(fileId, managed.revision(), backupId, uuid, res.kind(),
-                res.name(), res.retired());
-        });
+    public AssignTaxonomiesResponse assignTaxonomies(String fileId, String securityUuid,
+                                                     AssignTaxonomiesRequest req, Boolean queryDryRun) throws IOException {
+        boolean dryRun = Boolean.TRUE.equals(queryDryRun)
+            || (req != null && Boolean.TRUE.equals(req.dryRun()));
+        if (req == null) {
+            throw new ValidationException("Request must include a non-empty 'assignments' list.");
+        }
+        ChangesetResponse res = executor.executeOne(fileId, catalog.get("instrument.classify"),
+            new InstrumentOps.ClassifyInput(securityUuid, req.assignments()), dryRun, req.source());
+        InstrumentOps.Classified r = firstResult(res);
+        return new AssignTaxonomiesResponse(fileId, securityUuid, res.dryRun(), res.revision(), res.backupId(),
+            r.assigned());
     }
 
     public ReconcileResponse reconcile(String fileId, ReconcileRequest req) {
@@ -319,48 +181,6 @@ public class WriteService {
         return accountingRules.getRules(fileId, lang);
     }
 
-    public AssignTaxonomiesResponse assignTaxonomies(String fileId, String securityUuid,
-                                                     AssignTaxonomiesRequest req, Boolean queryDryRun) throws IOException {
-        boolean dryRun = Boolean.TRUE.equals(queryDryRun)
-            || (req != null && Boolean.TRUE.equals(req.dryRun()));
-        if (!dryRun) {
-            requireWritable();
-        }
-
-        if (dryRun) {
-            return registry.readLocked(fileId, managed -> {
-                List<AssignedTaxonomyResult> preview = runCore(() ->
-                    writeAdapter.assignTaxonomies(managed.client(), securityUuid, req, true));
-                return new AssignTaxonomiesResponse(fileId, securityUuid, true, managed.revision(), null, preview);
-            });
-        }
-
-        return registry.writeLocked(fileId, managed -> {
-            // Validate all taxonomy/category IDs and weights BEFORE creating Pre-Write Snapshot
-            runCore(() -> writeAdapter.assignTaxonomies(managed.client(), securityUuid, req, true));
-
-            java.time.Instant prevMtime = managed.loadedMtime();
-            String prevSha = managed.loadedSha256();
-            String backupId = persistence.createPreWriteSnapshot(managed);
-
-            List<AssignedTaxonomyResult> assigned;
-            try {
-                assigned = runCore(() -> writeAdapter.assignTaxonomies(managed.client(), securityUuid, req, false));
-                persistence.saveAtomically(managed, false);
-            } catch (IOException | RuntimeException e) {
-                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
-                throw e;
-            }
-
-            calculations.invalidateAll();
-            auditLog.append(fileId, "TAXONOMY_ASSIGNED",
-                "Assigned " + assigned.size() + " taxonomy classification(s) for instrument " + securityUuid,
-                backupId, List.of(), req != null ? req.source() : null);
-
-            return new AssignTaxonomiesResponse(fileId, securityUuid, false, managed.revision(), backupId, assigned);
-        });
-    }
-
     public AccountingRulesService.AccountingRulesResponse saveAccountingRules(
             String fileId, String content, String scope, String source) throws IOException {
         requireWritable();
@@ -372,22 +192,9 @@ public class WriteService {
         return saved;
     }
 
-    /**
-     * Fix #2: Restores the live in-memory Client from the immutable pre-write snapshot file
-     * with the exact prior (mtime, sha256), never touching or mis-hashing the live file.
-     * If rollback fails, poisons the portfolio (HTTP 503) so ghost mutations are never served.
-     */
-    private void rollbackFromSnapshotOrPoison(ManagedPortfolio managed, String backupId,
-                                              java.time.Instant prevMtime, String prevSha, Exception cause) {
-        try {
-            java.nio.file.Path snapshotFile = PersistenceService.snapshotDirFor(
-                managed.path().getParent(), managed.fileId()).resolve(backupId);
-            Client clean = readAdapter.load(snapshotFile, managed.password());
-            managed.rollbackState(clean, prevMtime, prevSha);
-        } catch (Exception rollbackErr) {
-            managed.poison("Write failed (" + cause.getMessage() + ") and snapshot rollback failed ("
-                + rollbackErr.getMessage() + ").");
-        }
+    @SuppressWarnings("unchecked")
+    private static <T> T firstResult(ChangesetResponse res) {
+        return (T) res.results().get(0).result();
     }
 
     @FunctionalInterface

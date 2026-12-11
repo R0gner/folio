@@ -4,8 +4,8 @@
 //
 // Models the atomic steps of:
 //   PersistenceService.saveAtomically / createPreWriteSnapshot / restoreBackup / verifyOptimisticGuard
-//   WriteService.createTransactions (+ deleteTransaction / createInstrument / patchInstrument: same shape)
-//   WriteService.reloadClientSafely (rollback on failed write)
+//   MutationExecutor.execute (commit of every changeset; the preview on a copy only reads the file)
+//   MutationExecutor.rollbackFromSnapshotOrPoison (rollback on failed write)
 //   QuoteUpdateService.refreshFile (non-structural save)
 //   PortfolioRegistry.loadOrReloadFile / watcher debounce task / removeFile
 // interleaved with a concurrent external editor (PP Desktop), a Folio process crash, and an IO failure.
@@ -165,7 +165,7 @@ function successors(s, F) {
   // ---------------- Folio request thread ----------------
   if (s.f === null) {
     if (s.ops < BOUNDS.ops && s.mem.reg && s.lock === null) {
-      step('Folio', 'POST /transactions (WriteService.createTransactions) acquires the write lock', (n) => {
+      step('Folio', 'a changeset commit (MutationExecutor.execute) acquires the write lock', (n) => {
         n.ops++; n.lock = 'F'; n.f = { op: 'WRITE', pc: 'snapGuard' };
       });
       step('Folio', 'POST /quotes/refresh (QuoteUpdateService.refreshFile) acquires the write lock', (n) => {
