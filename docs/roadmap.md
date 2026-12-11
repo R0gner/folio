@@ -34,7 +34,7 @@ See the full design and phased delivery specification in **[docs/v0.3-plan.md](v
 
 - **`v0.3.0` — Navigation & Information Architecture Cleanup:** Split sidebar into `PORTFOLIO` (read-only analysis) and `MANAGE` (`Import`, `Data`, `System`), promote PDF/CSV import to full-page `/manage/import`, move `/activity` → `/manage/system` with Quote Engine status, and add non-blocking EoD staleness refresh.
 - **`v0.3.1` — Securities, Quote Feeds & Taxonomy Assignment (`/manage/data/securities`):** Filterable securities table, Security Drawer/Editor with live `POST /instruments/{uuid}/test-quote` feed check, retire flag, and taxonomy assignment.
-- **`v0.3.2` — Depots, Cash Accounts & Zero-Desktop Onboarding (`/manage/data/accounts`):** `POST`/`PATCH /portfolios` and `/accounts`, `.portfolio` export (`GET /files/{id}/download`), and creating empty `.portfolio` files (`POST /files`).
+- **`v0.3.2` — Depots, Cash Accounts & File Management (`/manage/data/accounts`, `/manage/data/files`):** `POST`/`PATCH /portfolios` and `/accounts`, `.portfolio` export (`GET /files/{id}/download`). File management page for every portfolio file in the data folder: create a new one and import a PP file (same flows as the first-start welcome screen, shipped in `v0.2`), remove a file or switch its tracking off so it leaves the analysis views. The analysis views keep only a slim file switcher in the top bar, shown only when more than one file is tracked; no desktop-style tab bar.
 - **`v0.3.3` — Manual Transaction Booking & Editing (`/manage/data/transactions`):** Atomic `PATCH /transactions/{uuid}` preserving PP cross-entry invariants, plus guided booking/edit UI for all transaction types.
 
 ---
