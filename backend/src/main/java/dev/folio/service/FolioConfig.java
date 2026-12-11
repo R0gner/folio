@@ -25,8 +25,8 @@ public record FolioConfig(
     int writeBackupKeep,
     Set<String> corsOrigins
 ) {
-    public static final String VERSION = "0.2.7";
-    public static final String PP_CORE_VERSION = "0.91.0";
+    public static final String VERSION = "0.2.8-dev";
+    public static final String PP_CORE_VERSION = "0.2.8-dev";
 
     /** Backward-compatible constructor defaulting readOnly=false, writeBackupKeep=20, corsOrigins=empty. */
     public FolioConfig(

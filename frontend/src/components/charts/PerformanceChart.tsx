@@ -199,11 +199,16 @@ export function PerformanceChart({
     ];
 
     if (hasCashflowBars) {
+      // Hidden scale for the cashflow bars. `show: false` alone is not enough: with
+      // grid.containLabel, ECharts still reserves room for this axis' labels on the right.
       yAxes.push({
         type: 'value',
         show: false,
         min: 0,
         max: maxAbsCashflow * 4.6,
+        axisLabel: { show: false },
+        axisLine: { show: false },
+        axisTick: { show: false },
         splitLine: { show: false },
       });
     }
