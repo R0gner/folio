@@ -189,7 +189,7 @@ Read-only statement of one cash account or depot, as Portfolio Performance's acc
 ```
 
 ### `PATCH /api/v1/files/{id}/accounts/{uuid}`
-Body: `{ "retired": true | false, "source": "web-ui" }`. Sets Portfolio Performance's retired ("inactive") flag of a cash account or depot through the normal write path (write lock, pre-write backup, atomic save, audit action `ACCOUNT_UPDATED`). `404` for an unknown UUID, `422` without `retired`, `403` in read-only mode.
+Body: `{ "retired": true | false, "name": "...", "note": "...", "referenceAccountUuid": "...", "source": "web-ui" }` (every field optional, at least one required; `referenceAccountUuid` only for depots). Runs `account.update` or `depot.update` (section 17) depending on the UUID: write lock, pre-write backup, atomic save, audit action `ACCOUNT_UPDATED`. `404` for an unknown UUID, `409` for a duplicate name, `422` for an empty patch, `403` in read-only mode. Creating and deleting accounts and depots goes through `POST /changes`.
 
 ```json
 { "fileId": "sample", "revision": 4, "backupId": "...", "uuid": "8c5d0b4f-...", "kind": "PORTFOLIO", "name": "Depot", "retired": true }
@@ -1190,8 +1190,12 @@ Response `200`:
 
 | Operation | Input (see `GET /api/v1/operations` for the schema) |
 |---|---|
-| `account.update` | `uuid`, `retired` |
-| `depot.update` | `uuid`, `retired` |
+| `account.create` | `name` (unique), `currency` (default base currency), `note` |
+| `account.update` | `uuid`, `name`, `currency` (only without transactions), `note`, `retired` |
+| `account.delete` | `uuid` (only without transactions and when no depot references it) |
+| `depot.create` | `name` (unique), `referenceAccountUuid`, `note` |
+| `depot.update` | `uuid`, `name`, `referenceAccountUuid`, `note`, `retired` |
+| `depot.delete` | `uuid` (only without transactions) |
 | `instrument.create` | `name`, `isin`, `wkn`, `ticker`, `currency`, `feed`, `feedUrl`, `note`, `fetchQuotes` |
 | `instrument.update` | `uuid` + any field of `instrument.create`, `retired` |
 | `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |

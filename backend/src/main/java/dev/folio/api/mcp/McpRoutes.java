@@ -366,7 +366,7 @@ public class McpRoutes {
 
             ## Mandatory Step-by-Step Workflow
             1. **Inspect Folio State:** Call `folio_list_files`, `folio_list_accounts`, `folio_list_instruments`, and `folio_list_holdings` to map exact `portfolioUuid`, `accountUuid`, and existing securities.
-            2. **Resolve Missing Securities:** For any new ISIN/ticker in broker data, call `folio_search_securities` and `folio_create_instrument` first.
+            2. **Resolve Missing Accounts & Securities:** If the broker has no cash account or depot in Folio yet, create both in ONE `folio_apply_changes` call (`account.create` with `ref: "$cash"`, then `depot.create` with `referenceAccountUuid: "$cash"`). For any new ISIN/ticker in broker data, call `folio_search_securities` and `folio_create_instrument` first.
             3. **Mandatory Dry-Run:** Call `folio_create_transactions` with `dryRun: true`, `skipDuplicates: true`, and a deterministic `externalId` on every item. Inspect all `created`, `skippedDuplicates`, and `warnings`.
             4. **Commit Batch:** Only after dry-run is clean, call `folio_create_transactions` with `dryRun: false`. Record the returned `backupId`.
             5. **Mandatory Reconciliation:** Call `folio_reconcile_portfolio` comparing live broker holdings & cash balances against Folio.
