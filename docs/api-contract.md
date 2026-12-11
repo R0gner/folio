@@ -1138,7 +1138,13 @@ Content-Type: `multipart/form-data`
   - `accountUuid`: optional target cash account UUID (defaults to target portfolio's reference account or first active account)
   - `skipDuplicates`: boolean (default `true`)
   - `source`: optional audit actor label (default `"pdf-import"`)
+  - `stream`: boolean (default `false`, dry run only). Answers `application/x-ndjson`: one line
+    `{"type":"file","progress":{"index","done","total","file":ImportFileResult}}` per document as soon as it
+    is analyzed (completion order), then `{"type":"result","response":ImportResponse}`. An error after the
+    first line arrives as `{"type":"error","problem":ProblemDetail}`; earlier errors are normal problem responses.
 
+Every document is analyzed by its own `PDFImportAssistant` (documents in parallel); a security the
+portfolio does not know yet is created once per import, however many documents mention it.
 Runs Portfolio Performance's native `PDFImportAssistant` (100+ bank extractors) + `DetectDuplicatesAction`.
 - On `dryRun=true`: returns `200 OK` with zero mutation to live `Client`, disk, backups, or audit log.
 - On `dryRun=false`: enforces `FOLIO_READ_ONLY`, takes 1 Pre-Write Snapshot Backup, inserts non-duplicate items via PP's `InsertAction` under `writeLock`, saves atomically (`mtime` + SHA-256 guard, rollback/poison on failure), bumps `revision`, invalidates Caffeine caches, and appends an audit entry.

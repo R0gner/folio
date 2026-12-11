@@ -609,6 +609,14 @@ export interface ImportFileResult {
   errors: string[];
 }
 
+/** One analyzed document of a streamed PDF preview; `done` counts in completion order. */
+export interface ImportFileProgress {
+  index: number;
+  done: number;
+  total: number;
+  file: ImportFileResult;
+}
+
 export interface ImportPreviewItem {
   index: number;
   filename: string;

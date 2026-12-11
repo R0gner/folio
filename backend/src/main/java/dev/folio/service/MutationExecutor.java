@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Map;
 import java.util.regex.Pattern;
 import name.abuchen.portfolio.model.Client;
@@ -147,6 +148,21 @@ public class MutationExecutor {
         return execute(fileId, List.of(new PlannedChange(op, null, input)), dryRun, source);
     }
 
+    /** Dry run of one typed operation that streams its progress events (see {@link OpContext#report}). */
+    public <I> ChangesetResponse previewOne(String fileId, Operation<I> op, I input, String source,
+                                            Consumer<Object> progress) throws IOException {
+        String src = source == null || source.isBlank() ? null : source.trim();
+        List<PlannedChange> changes = List.of(new PlannedChange(op, null, input));
+        try {
+            return registry.readLocked(fileId, managed -> {
+                Run preview = run(loadWorkingCopyUnchecked(managed), changes, true, src, progress);
+                return response(fileId, true, managed.revision(), null, preview);
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+    }
+
     public ChangesetResponse execute(String fileId, List<PlannedChange> changes, boolean dryRun, String source)
             throws IOException {
         String src = source == null || source.isBlank() ? null : source.trim();
@@ -193,7 +209,12 @@ public class MutationExecutor {
     }
 
     private Run run(Client client, List<PlannedChange> changes, boolean preview, String source) {
-        OpContext ctx = new OpContext(preview, source, new ArrayList<>());
+        return run(client, changes, preview, source, event -> {});
+    }
+
+    private Run run(Client client, List<PlannedChange> changes, boolean preview, String source,
+                    Consumer<Object> progress) {
+        OpContext ctx = new OpContext(preview, source, new ArrayList<>(), progress);
         Map<String, String> refs = new HashMap<>();
         List<ChangeResult> results = new ArrayList<>(changes.size());
         List<OpOutcome> outcomes = new ArrayList<>(changes.size());

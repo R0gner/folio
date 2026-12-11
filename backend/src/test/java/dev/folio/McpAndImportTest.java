@@ -299,10 +299,8 @@ class McpAndImportTest {
         }
     }
 
-    @Test
-    void pdfImportExtractsRealBrokerPdfOutsideOsgiIncludingInvisibleOcrLayer() throws Exception {
-        // Text of PP's own ScalableCapital Kauf05 test case, rendered into a real PDF.
-        String[] lines = {
+    // Text of PP's own ScalableCapital Kauf05 test case, rendered into real PDFs.
+    private static final String[] SCALABLE_BUY = {
             "Scalable Capital Bank GmbH \u2022 Seitzstra\u00dfe 8e \u2022 80538 M\u00fcnchen \u2022 Deutschland",
             "XXX",
             "XXX",
@@ -325,7 +323,11 @@ class McpAndImportTest {
             "Scalable Capital Bank GmbH HRB 217778 Gesch\u00e4ftsf\u00fchrer: Aufsichtsrat: Seite",
             "Seitzstra\u00dfe 8e Amtsgericht M\u00fcnchen Florian Prucker, Martin Krebs, Patrick Olson (Vorsitzender)",
             "80538 M\u00fcnchen USt.-Id. Nr.: DE300434774 Dirk Franzmeyer 1 / 1",
-        };
+    };
+
+    @Test
+    void pdfImportExtractsRealBrokerPdfOutsideOsgiIncludingInvisibleOcrLayer() throws Exception {
+        String[] lines = SCALABLE_BUY;
         try (RunningApp app = startApp(false)) {
             HttpClient http = HttpClient.newHttpClient();
             for (boolean ocrLayer : new boolean[] {false, true}) {
@@ -342,6 +344,57 @@ class McpAndImportTest {
                 assertEquals(7807.88, item.get("amount").asDouble(), 0.001);
                 assertTrue(json.get("files").get(0).get("errors").isEmpty(), res.body());
             }
+        }
+    }
+
+    @Test
+    void pdfImportOfSeveralDocumentsCreatesANewSecurityOnlyOnce() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            byte[] pdf = renderPdf(SCALABLE_BUY, false);
+            HttpResponse<String> res = TestApp.postMultipart(
+                http, app.baseUrl() + "/api/v1/files/sample/import/pdf?dryRun=false&skipDuplicates=false",
+                "files", "application/pdf", java.util.Map.of("kauf-1.pdf", pdf, "kauf-2.pdf", pdf));
+            assertEquals(201, res.statusCode(), res.body());
+            assertEquals(2, JSON.readTree(res.body()).get("importedCount").asInt(), res.body());
+
+            HttpResponse<String> instruments = http.send(
+                HttpRequest.newBuilder(URI.create(app.baseUrl() + "/api/v1/files/sample/instruments?limit=500")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            long copies = 0;
+            for (JsonNode i : JSON.readTree(instruments.body()).get("instruments")) {
+                if ("NL0011683594".equals(i.path("isin").asText())) copies++;
+            }
+            assertEquals(1, copies, instruments.body());
+        }
+    }
+
+    @Test
+    void pdfPreviewStreamsOneLinePerDocumentThenTheResult() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            HttpResponse<String> res = TestApp.postMultipart(
+                http, app.baseUrl() + "/api/v1/files/sample/import/pdf?dryRun=true&stream=true",
+                "files", "application/pdf", java.util.Map.of(
+                    "kauf.pdf", renderPdf(SCALABLE_BUY, false),
+                    "other.pdf", "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.UTF_8)));
+            assertEquals(200, res.statusCode(), res.body());
+            assertTrue(res.headers().firstValue("Content-Type").orElse("").startsWith("application/x-ndjson"));
+            String[] lines = res.body().strip().split("\n");
+            assertEquals(3, lines.length, res.body());
+            java.util.Set<Integer> indexes = new java.util.HashSet<>();
+            for (int i = 0; i < 2; i++) {
+                JsonNode line = JSON.readTree(lines[i]);
+                assertEquals("file", line.get("type").asText());
+                assertEquals(2, line.at("/progress/total").asInt());
+                assertEquals(i + 1, line.at("/progress/done").asInt());
+                indexes.add(line.at("/progress/index").asInt());
+            }
+            assertEquals(java.util.Set.of(0, 1), indexes);
+            JsonNode result = JSON.readTree(lines[2]);
+            assertEquals("result", result.get("type").asText());
+            assertEquals(1, result.at("/response/items").size(), res.body());
+            assertEquals("kauf.pdf", result.at("/response/files/0/filename").asText());
         }
     }
 

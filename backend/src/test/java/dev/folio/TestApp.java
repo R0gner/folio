@@ -140,14 +140,23 @@ final class TestApp implements AutoCloseable {
 
     static HttpResponse<String> postMultipart(HttpClient http, String url, String fieldName,
                                                       String filename, String contentType, byte[] data) throws Exception {
+        return postMultipart(http, url, fieldName, contentType, java.util.Map.of(filename, data));
+    }
+
+    /** One multipart request with several files in the same field. */
+    static HttpResponse<String> postMultipart(HttpClient http, String url, String fieldName, String contentType,
+                                              java.util.Map<String, byte[]> files) throws Exception {
         String boundary = "----FolioTestBoundary12345";
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + filename + "\"\r\n")
-            .getBytes(StandardCharsets.UTF_8));
-        out.write(("Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        out.write(data);
-        out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        for (var file : new java.util.TreeMap<>(files).entrySet()) {
+            out.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+            out.write(("Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + file.getKey() + "\"\r\n")
+                .getBytes(StandardCharsets.UTF_8));
+            out.write(("Content-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.write(file.getValue());
+            out.write("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        out.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
 
         return http.send(
             HttpRequest.newBuilder(URI.create(url))

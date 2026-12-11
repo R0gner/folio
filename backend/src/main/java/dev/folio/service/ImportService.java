@@ -5,6 +5,7 @@ import dev.folio.core.model.ImportModels.*;
 import dev.folio.core.ops.ImportOps;
 import java.io.IOException;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * PDF and CSV imports for the upload routes. The import itself is the catalog operation
@@ -25,6 +26,19 @@ public class ImportService {
         ChangesetResponse res = executor.executeOne(fileId, executor.catalog().get("import.pdf"),
             new ImportOps.PdfInput(uploads, portfolioUuid, accountUuid, skipDuplicates),
             dryRun, defaultSource(source, "pdf-import"));
+        return toResponse(fileId, res);
+    }
+
+    /** Dry run of a PDF import that reports each analyzed document to {@code onFile} as soon as it is done. */
+    public ImportResponse previewPdf(String fileId, List<UploadedFile> uploads, String portfolioUuid,
+                                     String accountUuid, boolean skipDuplicates, String source,
+                                     Consumer<ImportFileProgress> onFile) throws IOException {
+        ChangesetResponse res = executor.previewOne(fileId, executor.catalog().get("import.pdf"),
+            new ImportOps.PdfInput(uploads, portfolioUuid, accountUuid, skipDuplicates),
+            defaultSource(source, "pdf-import"),
+            event -> {
+                if (event instanceof ImportFileProgress p) onFile.accept(p);
+            });
         return toResponse(fileId, res);
     }
 

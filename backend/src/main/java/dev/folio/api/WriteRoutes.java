@@ -176,6 +176,10 @@ public class WriteRoutes {
                 String portfolioUuid = paramOrForm(ctx, "portfolioUuid");
                 String accountUuid = paramOrForm(ctx, "accountUuid");
                 String source = paramOrForm(ctx, "source");
+                if (dryRun && parseImportBool(ctx, "stream", false)) {
+                    streamPdfPreview(ctx, id, uploads, portfolioUuid, accountUuid, skipDuplicates, source);
+                    return;
+                }
                 ImportResponse res = importService.importPdf(
                     id, uploads, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
                 ctx.status(res.dryRun() ? 200 : 201).json(res);
@@ -221,6 +225,45 @@ public class WriteRoutes {
         if (q != null && !q.isBlank()) return q.trim();
         String f = ctx.formParam(name);
         return (f != null && !f.isBlank()) ? f.trim() : null;
+    }
+
+    /**
+     * PDF preview as NDJSON: one {@code {"type":"file",...}} line per analyzed document as soon as it is
+     * done, then {@code {"type":"result","response":...}} or {@code {"type":"error","problem":...}}.
+     * Errors before the first line still answer with a normal problem response.
+     */
+    private void streamPdfPreview(Context ctx, String fileId, List<dev.folio.core.model.ImportModels.UploadedFile> uploads,
+                                  String portfolioUuid, String accountUuid, boolean skipDuplicates, String source)
+            throws java.io.IOException {
+        java.io.OutputStream out = ctx.res().getOutputStream();
+        boolean[] started = {false};
+        Object lock = new Object();
+        java.util.function.Consumer<Object> emit = line -> {
+            synchronized (lock) {
+                try {
+                    if (!started[0]) {
+                        ctx.res().setStatus(200);
+                        ctx.res().setContentType("application/x-ndjson");
+                        started[0] = true;
+                    }
+                    out.write((ctx.jsonMapper().toJsonString(line, Object.class) + "\n")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.flush();
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }
+        };
+        try {
+            ImportResponse res = importService.previewPdf(fileId, uploads, portfolioUuid, accountUuid,
+                skipDuplicates, source, p -> emit.accept(java.util.Map.of("type", "file", "progress", p)));
+            emit.accept(java.util.Map.of("type", "result", "response", res));
+        } catch (Exception e) {
+            synchronized (lock) {
+                if (!started[0]) throw e;
+            }
+            emit.accept(java.util.Map.of("type", "error", "problem", ProblemDetail.of(ctx.path(), e)));
+        }
     }
 
     private static boolean parseImportDryRun(Context ctx) {

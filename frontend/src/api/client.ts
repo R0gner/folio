@@ -2,6 +2,7 @@ import type {
   AccountingRulesResponse,
   AccountMutationResponse,
   AccountsResponse,
+  ImportFileProgress,
   LedgerResponse,
   PatchAccountRequest,
   AuditResponse,
@@ -71,6 +72,65 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   return qs ? `?${qs}` : '';
 }
 
+async function toApiError(res: Response, contentType: string): Promise<ApiError> {
+  let problem: ProblemDetail | undefined;
+  try {
+    problem = (await res.json()) as ProblemDetail;
+  } catch {
+    // non-JSON error body
+  }
+  if (res.status === 401) {
+    const isFolioUnauthorized =
+      contentType.includes('application/problem+json') &&
+      typeof problem?.type === 'string' &&
+      problem.type.startsWith('https://folio.local/problems/');
+    onUnauthorizedHandler?.(isFolioUnauthorized ? 'folio' : 'external');
+  }
+  const message = problem?.detail || problem?.title || `HTTP ${res.status}`;
+  return new ApiError(res.status, message, problem);
+}
+
+type ImportStreamLine =
+  | { type: 'file'; progress: ImportFileProgress }
+  | { type: 'result'; response: ImportResponse }
+  | { type: 'error'; problem: ProblemDetail };
+
+/** Reads an NDJSON PDF preview: reports each analyzed file, resolves with the final result. */
+async function requestImportStream(
+  path: string,
+  body: FormData,
+  onFile: (progress: ImportFileProgress) => void,
+): Promise<ImportResponse> {
+  const res = await fetch(`/api/v1${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/x-ndjson' },
+    body,
+  });
+  const contentType = res.headers.get('content-type') ?? '';
+  if (!res.ok) throw await toApiError(res, contentType);
+  if (!contentType.includes('application/x-ndjson') || !res.body) {
+    onUnauthorizedHandler?.('external');
+    throw new ApiError(401, 'External authentication required');
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += value ?? '';
+    const lines = buffer.split('\n');
+    buffer = done ? '' : (lines.pop() ?? '');
+    for (const raw of lines) {
+      if (!raw.trim()) continue;
+      const line = JSON.parse(raw) as ImportStreamLine;
+      if (line.type === 'file') onFile(line.progress);
+      else if (line.type === 'result') return line.response;
+      else throw new ApiError(line.problem.status, line.problem.detail || line.problem.title || 'Import failed', line.problem);
+    }
+    if (done) throw new ApiError(500, 'Import preview ended without a result');
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
   const res = await fetch(`/api/v1${path}`, {
@@ -85,23 +145,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   const contentType = res.headers.get('content-type') ?? '';
 
-  if (!res.ok) {
-    let problem: ProblemDetail | undefined;
-    try {
-      problem = (await res.json()) as ProblemDetail;
-    } catch {
-      // non-JSON error body
-    }
-    if (res.status === 401) {
-      const isFolioUnauthorized =
-        contentType.includes('application/problem+json') &&
-        typeof problem?.type === 'string' &&
-        problem.type.startsWith('https://folio.local/problems/');
-      onUnauthorizedHandler?.(isFolioUnauthorized ? 'folio' : 'external');
-    }
-    const message = problem?.detail || problem?.title || `HTTP ${res.status}`;
-    throw new ApiError(res.status, message, problem);
-  }
+  if (!res.ok) throw await toApiError(res, contentType);
 
   if (contentType.includes('text/html')) {
     onUnauthorizedHandler?.('external');
@@ -697,6 +741,8 @@ export const api = {
       accountUuid?: string;
       skipDuplicates?: boolean;
       source?: string;
+      /** Dry run only: streams each analyzed file before the result. */
+      onFile?: (progress: ImportFileProgress) => void;
     },
   ) => {
     const fd = new FormData();
@@ -708,13 +754,14 @@ export const api = {
     if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
     if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
     if (params.source) fd.append('source', params.source);
-    return request<ImportResponse>(
-      `/files/${encodeURIComponent(fileId)}/import/pdf${buildQuery({
-        dryRun: params.dryRun,
-        skipDuplicates: params.skipDuplicates ?? true,
-      })}`,
-      { method: 'POST', body: fd },
-    );
+    const stream = params.dryRun && params.onFile !== undefined;
+    const path = `/files/${encodeURIComponent(fileId)}/import/pdf${buildQuery({
+      dryRun: params.dryRun,
+      skipDuplicates: params.skipDuplicates ?? true,
+      stream: stream || undefined,
+    })}`;
+    if (stream && params.onFile) return requestImportStream(path, fd, params.onFile);
+    return request<ImportResponse>(path, { method: 'POST', body: fd });
   },
 
   importCsv: (
