@@ -107,7 +107,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
             </div>
             <div className="text-xs text-fg-muted">
               {status === 'ok'
-                ? [account.email, account.plan].filter(Boolean).join(' · ') || t('quoteSources.ppName')
+                ? [account.email, planLabel(account.plan, t)].filter(Boolean).join(' · ') || t('quoteSources.ppName')
                 : t('quoteSources.securitiesNeedLogin', { count: needed })}
             </div>
             {status === 'ok' && account.lastCheckAt && (
@@ -203,6 +203,14 @@ function CheckResult({ result, at }: { result: string | null; at: string }) {
   );
 }
 
+const hasKey = (s: QuoteSource) => s.keys.some((k) => k.set);
+
+/** PP's `plan` claim: "none" for a free account, otherwise the subscription name. */
+function planLabel(plan: string | null, t: (key: string, opts?: Record<string, unknown>) => string): string | null {
+  if (!plan || plan.toLowerCase() === 'none') return t('quoteSources.planFree');
+  return t('quoteSources.planPaid', { plan });
+}
+
 function StepNumber({ n, done }: { n: number; done: boolean }) {
   return (
     <span
@@ -253,8 +261,8 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
       {
         id: 'key',
         header: t('quoteSources.key'),
-        cellClassName: 'font-mono text-xs text-fg-muted',
-        cell: (s) => statusText(s),
+        cellClassName: 'text-xs text-fg-muted',
+        cell: (s) => <span className={cn(hasKey(s) && 'font-mono')}>{statusText(s)}</span>,
       },
       {
         id: 'securities',
@@ -284,7 +292,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
               <StateMark state={stateOf(s)} />
               <div className="min-w-0">
                 <div className="text-sm font-medium text-fg truncate">{s.name}</div>
-                <div className="text-[11px] text-fg-muted font-mono truncate">{statusText(s)}</div>
+                <div className={cn('text-[11px] text-fg-muted truncate', hasKey(s) && 'font-mono')}>{statusText(s)}</div>
               </div>
             </div>
           ),

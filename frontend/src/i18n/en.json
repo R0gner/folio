@@ -469,6 +469,8 @@
     "checkUnreachable": "PP server unreachable",
     "checkedAt": "checked {{time}}",
     "whereIsFile": "Where do I find the file?",
-    "prefsMerge": "Folio takes only the API keys from it, not the file. A new import overwrites the keys in the file; all others stay."
+    "prefsMerge": "Folio takes only the API keys from it, not the file. A new import overwrites the keys in the file; all others stay.",
+    "planFree": "Free account",
+    "planPaid": "Plan: {{plan}}"
   }
 }

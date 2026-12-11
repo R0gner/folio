@@ -469,6 +469,8 @@
     "checkUnreachable": "PP-Server nicht erreichbar",
     "checkedAt": "geprüft {{time}}",
     "whereIsFile": "Wo finde ich die Datei?",
-    "prefsMerge": "Folio übernimmt nur die API-Keys daraus, nicht die Datei. Ein neuer Import überschreibt die Keys, die in der Datei stehen; alle anderen bleiben."
+    "prefsMerge": "Folio übernimmt nur die API-Keys daraus, nicht die Datei. Ein neuer Import überschreibt die Keys, die in der Datei stehen; alle anderen bleiben.",
+    "planFree": "Kostenloses Konto",
+    "planPaid": "Abo: {{plan}}"
   }
 }
