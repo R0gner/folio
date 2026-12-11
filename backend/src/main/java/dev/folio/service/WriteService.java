@@ -248,6 +248,41 @@ public class WriteService {
         });
     }
 
+    public AccountMutationResponse patchAccount(String fileId, String uuid, PatchAccountRequest req) throws IOException {
+        requireWritable();
+        if (req == null || req.retired() == null) {
+            throw new ValidationException("Patch payload must set 'retired'.");
+        }
+        return registry.writeLocked(fileId, managed -> {
+            boolean exists = managed.client().getAccounts().stream().anyMatch(a -> uuid.equals(a.getUUID()))
+                || managed.client().getPortfolios().stream().anyMatch(p -> uuid.equals(p.getUUID()));
+            if (!exists) {
+                throw new PortfolioNotFoundException(
+                    "No account or depot with uuid '" + uuid + "' in file '" + fileId + "'.");
+            }
+
+            java.time.Instant prevMtime = managed.loadedMtime();
+            String prevSha = managed.loadedSha256();
+            String backupId = persistence.createPreWriteSnapshot(managed);
+            AccountMutationResponse res;
+            try {
+                res = runCore(() -> writeAdapter.setAccountRetired(fileId, managed.client(), uuid, req.retired()));
+                persistence.saveAtomically(managed, false);
+            } catch (IOException | RuntimeException e) {
+                rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
+                throw e;
+            }
+
+            calculations.invalidateAll();
+            auditLog.append(fileId, "ACCOUNT_UPDATED",
+                (res.retired() ? "Marked inactive: " : "Marked active: ") + res.name() + " (" + uuid + ")",
+                backupId, List.of(), req.source());
+
+            return new AccountMutationResponse(fileId, managed.revision(), backupId, uuid, res.kind(),
+                res.name(), res.retired());
+        });
+    }
+
     public ReconcileResponse reconcile(String fileId, ReconcileRequest req) {
         return registry.readLocked(fileId, managed ->
             runCore(() -> writeAdapter.reconcile(fileId, managed.client(), req)));

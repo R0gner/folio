@@ -166,7 +166,6 @@
     "taxes": "Steuern",
     "empty": "Keine Buchungen entsprechen dem Filter.",
     "loadMore": "Mehr laden",
-    "loadingMore": "Weitere werden geladen…",
     "count": "{{count}} Buchungen",
     "types": {
       "BUY": "Kauf",
@@ -302,7 +301,8 @@
     "error": "Etwas ist schiefgelaufen",
     "retry": "Erneut versuchen",
     "noFiles": "Keine Portfolio-Dateien gefunden",
-    "noFilesDesc": "Binden Sie eine .portfolio- oder .xml-Datei im Datenverzeichnis von Folio ein, um zu starten."
+    "noFilesDesc": "Binden Sie eine .portfolio- oder .xml-Datei im Datenverzeichnis von Folio ein, um zu starten.",
+    "loadingMore": "Weitere werden geladen…"
   },
   "accounts": {
     "title": "Konten & Depots",
@@ -329,7 +329,6 @@
     "noBookings": "Keine Umsätze.",
     "runningBalance": "Saldo",
     "value": "Betrag",
-    "loadMore": "Weitere laden",
     "selectHint": "Wähle ein Konto oder Depot aus, um Stand und Umsätze zu sehen.",
     "empty": "Diese Datei enthält keine Konten oder Depots.",
     "noneActive": "Keine aktiven Konten oder Depots. Wechsle auf „Alle“, um inaktive zu sehen.",

@@ -1,17 +1,18 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { IS_DEMO_MODE } from '@/api/client';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { InfiniteScrollSentinel } from '@/components/ui/InfiniteScrollSentinel';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useInfiniteLedgerQuery } from '@/hooks/useQueries';
+import { useHealthQuery, useInfiniteLedgerQuery, usePatchAccountMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatPercent, formatShares } from '@/lib/format';
 
@@ -62,9 +63,12 @@ export function LedgerPanel({ uuid, fromTab, onLoaded }: LedgerPanelProps) {
   return (
     <div className="space-y-0 md:space-y-4" aria-label={first.name}>
       <Card bleed className="border-t-0 md:border-t px-3.5 py-4 md:p-5">
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-base md:text-lg font-semibold tracking-tight text-fg truncate">{first.name}</h2>
-          {first.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0 pt-1">
+            <h2 className="text-base md:text-lg font-semibold tracking-tight text-fg truncate">{first.name}</h2>
+            {first.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+          </div>
+          <ActiveSwitch uuid={first.uuid} retired={first.retired} />
         </div>
         <div className="mt-3 text-xs font-medium text-fg-muted">
           {isAccount ? t('accounts.balance') : t('accounts.marketValue')}
@@ -107,20 +111,35 @@ export function LedgerPanel({ uuid, fromTab, onLoaded }: LedgerPanelProps) {
         ) : (
           <EntriesList entries={entries} isAccount={isAccount} fromTab={fromTab} />
         )}
-        {query.hasNextPage && (
-          <div className="flex justify-center p-3 border-t border-border">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void query.fetchNextPage()}
-              disabled={query.isFetchingNextPage}
-            >
-              {query.isFetchingNextPage && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-              {t('accounts.loadMore')}
-            </Button>
-          </div>
-        )}
+        <InfiniteScrollSentinel
+          hasNextPage={query.hasNextPage}
+          isFetchingNextPage={query.isFetchingNextPage}
+          fetchNextPage={query.fetchNextPage}
+        />
       </Card>
+    </div>
+  );
+}
+
+/** Toggles PP's retired flag; hidden when Folio cannot write (read-only or demo). */
+function ActiveSwitch({ uuid, retired }: { uuid: string; retired: boolean }) {
+  const { t } = useTranslation();
+  const { data: health } = useHealthQuery();
+  const mutation = usePatchAccountMutation();
+  if (IS_DEMO_MODE || !health || health.readOnly) return null;
+  return (
+    <div className="flex flex-col items-end shrink-0">
+      <Switch
+        label={t('accounts.active')}
+        checked={mutation.isPending ? !mutation.variables.retired : !retired}
+        disabled={mutation.isPending}
+        onCheckedChange={(active) => mutation.mutate({ uuid, retired: !active })}
+      />
+      {mutation.isError && (
+        <p role="alert" className="text-[11px] text-negative max-w-[180px] text-right break-words">
+          {mutation.error instanceof Error ? mutation.error.message : t('common.error')}
+        </p>
+      )}
     </div>
   );
 }

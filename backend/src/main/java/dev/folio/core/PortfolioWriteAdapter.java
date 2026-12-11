@@ -513,6 +513,23 @@ public class PortfolioWriteAdapter {
         return new InstrumentCoreMutation(toSecurityInfo(sec), fetched);
     }
 
+    /** Sets PP's retired flag of a cash account or depot; returns the mutated item. */
+    public AccountMutationResponse setAccountRetired(String fileId, Client client, String uuid, boolean retired) {
+        for (Account account : client.getAccounts()) {
+            if (uuid.equals(account.getUUID())) {
+                account.setRetired(retired);
+                return new AccountMutationResponse(fileId, 0L, null, uuid, "ACCOUNT", account.getName(), retired);
+            }
+        }
+        for (Portfolio portfolio : client.getPortfolios()) {
+            if (uuid.equals(portfolio.getUUID())) {
+                portfolio.setRetired(retired);
+                return new AccountMutationResponse(fileId, 0L, null, uuid, "PORTFOLIO", portfolio.getName(), retired);
+            }
+        }
+        throw new CoreNotFoundException("No account or depot with uuid '" + uuid + "' found.");
+    }
+
     public InstrumentCoreMutation patchInstrument(Client client, String uuid, PatchInstrumentRequest req) {
         if (req == null) {
             throw new CoreValidationException("Patch payload must not be null.");

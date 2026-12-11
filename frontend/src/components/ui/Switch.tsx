@@ -1,0 +1,43 @@
+import { cn } from '@/lib/cn';
+
+export interface SwitchProps {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  /** Visible label, rendered next to the track and used as the accessible name. */
+  label: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+/** Canonical on/off toggle (`role="switch"`) for boolean settings. */
+export function Switch({ checked, onCheckedChange, label, disabled = false, className }: SwitchProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onCheckedChange(!checked)}
+      className={cn(
+        'inline-flex items-center gap-2 rounded-md text-xs font-medium text-fg-muted cursor-pointer min-h-[32px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
+        className,
+      )}
+    >
+      <span>{label}</span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative inline-flex h-5 w-9 shrink-0 rounded-full border transition-[background-color,border-color] duration-150',
+          checked ? 'bg-accent border-accent' : 'bg-surface-hover border-border',
+        )}
+      >
+        <span
+          className={cn(
+            'absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-[left] duration-150',
+            checked ? 'left-[18px]' : 'left-0.5',
+          )}
+        />
+      </span>
+    </button>
+  );
+}

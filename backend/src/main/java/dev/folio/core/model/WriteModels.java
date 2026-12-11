@@ -124,6 +124,22 @@ public final class WriteModels {
         String source
     ) {}
 
+    /** Partial update of a cash account or depot. Only the PP "retired" (inactive) flag for now. */
+    public record PatchAccountRequest(
+        Boolean retired,
+        String source
+    ) {}
+
+    public record AccountMutationResponse(
+        String fileId,
+        long revision,
+        String backupId,
+        String uuid,
+        String kind,
+        String name,
+        boolean retired
+    ) {}
+
     public record InstrumentMutationResponse(
         String fileId,
         long revision,

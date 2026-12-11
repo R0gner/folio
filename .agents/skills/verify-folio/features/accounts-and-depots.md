@@ -7,13 +7,15 @@ The Accounts & Depots view lists every cash account with its current balance and
 - `accounts-list` groups items into Cash accounts and Depots with section totals (`cashTotal`, `securitiesTotal`), retired items hidden behind the `Active | All` segmented control, negative balances in red.
 - `account-statement` shows balance, as-of date, and bookings (newest first) with signed amount and running balance; the newest booking's balance equals the account balance.
 - `depot-statement` shows depot value, reference account, positions (shares, latest price, value, weight) and bookings with signed share deltas.
-- `statement-paging` loads 50 bookings at a time via `Load more`.
+- `statement-paging` loads 50 bookings at a time and fetches the next page automatically while scrolling.
+- `active-switch` toggles the PP retired flag of the open account/depot (`PATCH /accounts/{uuid}`, pre-write backup, audit `ACCOUNT_UPDATED`); hidden in read-only and demo mode.
 - `layout` is a side-by-side split from 1024px (first active account auto-selected); below that the list (`/accounts`) and statement (`/accounts/:uuid`) are separate screens, phones get the header back button.
 
 ## How to get to it (user POV)
 
 - Choose `Accounts & Depots` / `Konten & Depots` in the sidebar or mobile menu (route `/accounts`, item route `/accounts/{uuid}`).
 - API: `GET /api/v1/files/{id}/accounts`, `GET /api/v1/files/{id}/accounts/{uuid}/ledger?limit=50&offset=0`.
+- API (write): `PATCH /api/v1/files/{id}/accounts/{uuid}` with `{"retired": true|false}`.
 - MCP: `folio_get_ledger`.
 
 ## Driving it with control-folio
@@ -27,6 +29,7 @@ Preconditions:
 - **Open a depot.** Click the button named `Open <depot name>`. A `Positions` card and a `Bookings` card render; position values sum to the depot value.
 - **Mobile 375x812.** Run `$CTRL browser open /accounts --viewport 375x812`, click `Open <account name>`, then the header `Back` button. Statement and list are separate screens, `horizontalOverflow` is `false`.
 - **API consistency.** Run `$CTRL api GET "/api/v1/files/sample/accounts/<accountUuid>/ledger?limit=5"`. HTTP `200`, `kind: "ACCOUNT"`, `balance` equals the account's `balance` from `/accounts`, `entries[0].balance === balance`.
+- **Toggle active.** On a disposable copy, click the switch named `Active` in the statement header. The `Inactive` badge appears, the item disappears from the list under `Active` after leaving it, `GET /accounts` shows `retired: true`, and `/activity` lists `ACCOUNT_UPDATED`. Toggle back.
 - **Unknown item.** `$CTRL api GET "/api/v1/files/sample/accounts/nope/ledger"` returns HTTP `404`.
 - **Proof.** Capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/accounts.aria.txt"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/accounts.png"`.
 

@@ -13,6 +13,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 
@@ -58,6 +59,7 @@ const SAMPLE_ROWS: SampleRow[] = [
 export function DevComponentsPage() {
   const { theme, toggleTheme, locale, setLocale } = usePortfolio();
   const [segMode, setSegMode] = useState<'value' | 'percent'>('value');
+  const [switchOn, setSwitchOn] = useState(true);
   const [sortBy, setSortBy] = useState<'name' | 'value' | 'returnPct'>('value');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -190,7 +192,7 @@ export function DevComponentsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>SegmentedControl, TimeframeBar, Buttons, Badges &amp; Inputs</CardTitle>
+          <CardTitle>SegmentedControl, TimeframeBar, Switch, Buttons, Badges &amp; Inputs</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -204,6 +206,7 @@ export function DevComponentsPage() {
               ]}
             />
             <TimeframeBar />
+            <Switch label="Active" checked={switchOn} onCheckedChange={setSwitchOn} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="default">Primary</Button>

@@ -188,6 +188,13 @@ Read-only statement of one cash account or depot, as Portfolio Performance's acc
 }
 ```
 
+### `PATCH /api/v1/files/{id}/accounts/{uuid}`
+Body: `{ "retired": true | false, "source": "web-ui" }`. Sets Portfolio Performance's retired ("inactive") flag of a cash account or depot through the normal write path (write lock, pre-write backup, atomic save, audit action `ACCOUNT_UPDATED`). `404` for an unknown UUID, `422` without `retired`, `403` in read-only mode.
+
+```json
+{ "fileId": "sample", "revision": 4, "backupId": "...", "uuid": "8c5d0b4f-...", "kind": "PORTFOLIO", "name": "Depot", "retired": true }
+```
+
 ---
 
 ## 6. Overview Dashboard

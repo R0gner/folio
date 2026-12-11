@@ -1,7 +1,9 @@
 import type {
   AccountingRulesResponse,
+  AccountMutationResponse,
   AccountsResponse,
   LedgerResponse,
+  PatchAccountRequest,
   AuditResponse,
   AuthActionResponse,
   AuthStatusResponse,
@@ -575,6 +577,12 @@ export const api = {
     IS_DEMO_MODE
       ? Promise.resolve<BackupsResponse>({ fileId, backups: [] })
       : request<BackupsResponse>(`/files/${encodeURIComponent(fileId)}/backups`),
+
+  patchAccount: (fileId: string, uuid: string, body: PatchAccountRequest) =>
+    request<AccountMutationResponse>(
+      `/files/${encodeURIComponent(fileId)}/accounts/${encodeURIComponent(uuid)}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    ),
 
   restoreBackup: (fileId: string, backupId: string) =>
     request<RestoreBackupResponse>(

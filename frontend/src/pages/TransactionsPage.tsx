@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Loader2, Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TransactionItem } from '@/api/types';
 import { EmptyState, ErrorBanner } from '@/components/domain/StateFeedback';
 import { Card } from '@/components/ui/Card';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { InfiniteScrollSentinel } from '@/components/ui/InfiniteScrollSentinel';
 import { Input } from '@/components/ui/Input';
 import {
   Select,
@@ -81,7 +82,6 @@ export function TransactionsPage() {
   const [selectedType, setSelectedType] = useState(initial.selectedType);
   const [sortBy, setSortBy] = useState<TxSortField>(initial.sortBy);
   const [sortDir, setSortDir] = useState<SortDir>(initial.sortDir);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
@@ -218,23 +218,6 @@ export function TransactionsPage() {
     ],
     [t, locale, activeCurrency],
   );
-
-  // True infinite scroll with early 600px prefetch and zero scroll reset
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !hasNextPage || isFetchingNextPage) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: '600px 0px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (txQuery.isError) {
     return (
@@ -406,21 +389,11 @@ export function TransactionsPage() {
             })}
           </div>
 
-          {/* Early-prefetch Infinite Scroll Sentinel */}
-          {hasNextPage && (
-            <div
-              ref={sentinelRef}
-              aria-live="polite"
-              className="py-4 flex items-center justify-center gap-2 text-xs text-fg-muted"
-            >
-              {isFetchingNextPage && (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  <span>{t('transactions.loadingMore')}</span>
-                </>
-              )}
-            </div>
-          )}
+          <InfiniteScrollSentinel
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            fetchNextPage={fetchNextPage}
+          />
         </>
       )}
     </div>

@@ -18,6 +18,7 @@ import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.WriteService;
 import java.net.URI;
 import java.net.http.HttpClient;
+import name.abuchen.portfolio.model.Client;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -245,6 +246,55 @@ class WriteApiAndSafetyTest {
             assertTrue(audit.get("entries").size() >= 5);
             assertEquals("BACKUP_RESTORED", audit.get("entries").get(0).get("action").asText());
         }
+    }
+
+    @Test
+    void patchAccountTogglesRetiredFlagPersistsAndAudits() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String base = app.baseUrl();
+            JsonNode accounts = getJson(http, base + "/api/v1/files/sample/accounts", 200);
+            String depotUuid = accounts.get("portfolios").get(0).get("uuid").asText();
+            assertFalse(accounts.get("portfolios").get(0).get("retired").asBoolean());
+
+            HttpResponse<String> res = sendPatch(http, base + "/api/v1/files/sample/accounts/" + depotUuid,
+                "{\"retired\":true,\"source\":\"web-ui\"}");
+            assertEquals(200, res.statusCode());
+            JsonNode body = JSON.readTree(res.body());
+            assertEquals("PORTFOLIO", body.get("kind").asText());
+            assertTrue(body.get("retired").asBoolean());
+            assertFalse(body.get("backupId").asText().isBlank());
+
+            // Visible through the API (cache invalidated) and saved to disk.
+            JsonNode after = getJson(http, base + "/api/v1/files/sample/accounts", 200);
+            assertTrue(after.get("portfolios").get(0).get("retired").asBoolean());
+            JsonNode ledger = getJson(http, base + "/api/v1/files/sample/accounts/" + depotUuid + "/ledger", 200);
+            assertTrue(ledger.get("retired").asBoolean());
+            Client reloaded = new PortfolioClientAdapter().load(tempDir.resolve("sample.xml"), null);
+            assertTrue(reloaded.getPortfolios().stream()
+                .filter(p -> p.getUUID().equals(depotUuid)).findFirst().orElseThrow().isRetired());
+
+            JsonNode audit = getJson(http, base + "/api/v1/files/sample/audit?limit=1", 200);
+            assertEquals("ACCOUNT_UPDATED", audit.get("entries").get(0).get("action").asText());
+
+            assertEquals(200, sendPatch(http, base + "/api/v1/files/sample/accounts/" + depotUuid,
+                "{\"retired\":false}").statusCode());
+            assertFalse(getJson(http, base + "/api/v1/files/sample/accounts", 200)
+                .get("portfolios").get(0).get("retired").asBoolean());
+
+            assertEquals(404, sendPatch(http, base + "/api/v1/files/sample/accounts/no-such-uuid",
+                "{\"retired\":true}").statusCode());
+            assertEquals(422, sendPatch(http, base + "/api/v1/files/sample/accounts/" + depotUuid, "{}").statusCode());
+        }
+    }
+
+    private static HttpResponse<String> sendPatch(HttpClient http, String url, String body) throws Exception {
+        return http.send(
+            HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
     }
 
     @Test

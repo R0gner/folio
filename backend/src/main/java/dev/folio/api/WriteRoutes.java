@@ -64,6 +64,13 @@ public class WriteRoutes {
             ctx.json(writeService.patchInstrument(id, uuid, req));
         });
 
+        app.patch("/api/v1/files/{id}/accounts/{uuid}", ctx -> {
+            String id = ctx.pathParam("id");
+            String uuid = ctx.pathParam("uuid");
+            PatchAccountRequest req = parseBody(ctx, PatchAccountRequest.class);
+            ctx.json(writeService.patchAccount(id, uuid, req));
+        });
+
         app.put("/api/v1/files/{id}/instruments/{uuid}/taxonomies", ctx -> {
             String id = ctx.pathParam("id");
             String uuid = ctx.pathParam("uuid");
