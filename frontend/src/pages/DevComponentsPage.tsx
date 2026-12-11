@@ -6,6 +6,7 @@ import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { MobileFilterSheet } from '@/components/layout/MobileFilterSheet';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -518,6 +519,8 @@ export function DevComponentsPage() {
               >
                 <p className="text-sm text-fg-muted">Mobile sheet for filters, settings and short edit forms.</p>
               </BottomSheet>
+              {/* In-sheet levels: "Zurück" (onBack) replaces the close button, no nested sheets or popups. */}
+              <MobileFilterSheet />
             </div>
           </CardContent>
         </Card>

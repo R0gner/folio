@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Menu, PanelLeftClose, PanelLeftOpen, Settings, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeft, Download, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/EChart';
@@ -16,7 +16,8 @@ import { cn } from '@/lib/cn';
 import { useNoticesQuery } from '@/hooks/useQueries';
 import { NAV_ROUTES, NOTICES_PATH, resolveRoute, type NavRoute } from '@/lib/routes';
 import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
-import { FilterControls, GlobalControls, SettingsControls } from './GlobalControls';
+import { GlobalControls, SettingsControls } from './GlobalControls';
+import { MobileFilterSheet } from './MobileFilterSheet';
 
 const MAIN_ROUTES = NAV_ROUTES.filter((r) => r.group !== 'system');
 const SYSTEM_ROUTES = NAV_ROUTES.filter((r) => r.group === 'system');
@@ -133,11 +134,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { detailTitle, largeTitleInView, filter } = usePortfolio();
-  const filtersActive = filter !== 'all';
+  const { detailTitle, largeTitleInView } = usePortfolio();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFiles, setImportInitialFiles] = useState<File[] | undefined>(undefined);
@@ -231,11 +230,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileNavOpen]);
-
-  const handleFilterOpenChange = (open: boolean) => {
-    if (open) dismissAllChartTooltips();
-    setFilterDrawerOpen(open);
-  };
 
   const handleSettingsOpenChange = (open: boolean) => {
     if (open) dismissAllChartTooltips();
@@ -424,26 +418,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Mobile split controls: scope (sliders: which accounts/depots, currency) + settings (gear). The funnel belongs to list filters. */}
           <div className="flex md:hidden items-center gap-0.5 shrink-0">
-            <BottomSheet
-              open={filterDrawerOpen}
-              onOpenChange={handleFilterOpenChange}
-              title={t('controls.filters')}
-              trigger={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={filtersActive ? t('controls.filtersActive') : t('controls.filters')}
-                  className={cn('relative h-11 w-11 hover:text-fg', filtersActive ? 'text-accent' : 'text-fg-muted')}
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                  {filtersActive && (
-                    <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
-                  )}
-                </Button>
-              }
-            >
-              <FilterControls layout="mobile" />
-            </BottomSheet>
+            <MobileFilterSheet onOpen={dismissAllChartTooltips} />
 
             <BottomSheet
               open={settingsDrawerOpen}
