@@ -90,7 +90,8 @@
     "viewDonut": "Donut",
     "returnPct": "Return %",
     "count_one": "{{count}} position",
-    "count_other": "{{count}} positions"
+    "count_other": "{{count}} positions",
+    "depotValue": "Portfolio value"
   },
   "instrument": {
     "backToHoldings": "Back to Holdings",
@@ -396,7 +397,8 @@
     "ascending": "ascending",
     "descending": "descending",
     "ofTotal": "{{shown}} of {{total}}",
-    "filterList": "Filter list"
+    "filterList": "Filter list",
+    "view": "View"
   },
   "donut": {
     "categories_one": "{{count}} category",

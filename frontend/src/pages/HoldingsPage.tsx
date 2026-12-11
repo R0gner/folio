@@ -7,11 +7,10 @@ import { CHART_PALETTE } from '@/components/charts/EChart';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
-import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
-import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { ListHeader } from '@/components/ui/ListHeader';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
@@ -200,41 +199,40 @@ export function HoldingsPage() {
     };
   };
 
+  const viewSwitch = {
+    value: viewMode,
+    onChange: (v: string) => setViewMode(v as HoldingsViewMode),
+    options: [
+      { value: 'list', label: t('holdings.viewList'), icon: List },
+      { value: 'donut', label: t('holdings.viewDonut'), icon: PieChart },
+    ],
+  };
+
   return (
     <Page>
       <PageHeader
         title={t('holdings.title')}
-        tabs={
-          <PageTabs
-            value={viewMode}
-            onValueChange={setViewMode}
-            ariaLabel={t('holdings.title')}
-            tabs={[
-              { value: 'list', label: t('holdings.viewList'), icon: List },
-              { value: 'donut', label: t('holdings.viewDonut'), icon: PieChart },
-            ]}
-          />
-        }
+        figure={{
+          label: t('holdings.depotValue'),
+          value: data ? formatCurrency(data.securitiesValue, activeCurrency, locale) : '—',
+        }}
       />
 
       <QueryState query={holdingsQuery} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
         {(holdings) => (
-          <TabPanel index={viewMode === 'donut' ? 1 : 0}>
+          <PageSection className={viewMode === 'donut' ? 'overflow-visible' : undefined}>
             {viewMode === 'donut' ? (
-              <HoldingsDonut data={holdings} currency={activeCurrency} onOpen={openSecurity} />
+              <>
+                <ListHeader summary={t('holdings.count', { count: holdings.holdings.length })} views={viewSwitch} />
+                <HoldingsDonut data={holdings} currency={activeCurrency} onOpen={openSecurity} />
+              </>
             ) : (
-              <PageSection>
+              <>
                 <ListHeader
                   summary={
-                    <>
-                      <span className="font-semibold text-fg">
-                        {formatCurrency(holdings.securitiesValue, activeCurrency, locale)}
-                      </span>
-                      {' · '}
-                      {rows.length === holdings.holdings.length
-                        ? t('holdings.count', { count: rows.length })
-                        : t('list.ofTotal', { shown: rows.length, total: holdings.holdings.length })}
-                    </>
+                    rows.length === holdings.holdings.length
+                      ? t('holdings.count', { count: rows.length })
+                      : t('list.ofTotal', { shown: rows.length, total: holdings.holdings.length })
                   }
                   search={{ value: search, onChange: setSearch, placeholder: t('holdings.searchPlaceholder') }}
                   sort={{
@@ -247,6 +245,7 @@ export function HoldingsPage() {
                       { value: 'name', label: t('holdings.security') },
                     ],
                   }}
+                  views={viewSwitch}
                 />
                 <PagedList
                   rows={rows}
@@ -259,9 +258,9 @@ export function HoldingsPage() {
                   getRowAriaLabel={(row) => row.name}
                   emptyTitle={t('holdings.empty')}
                 />
-              </PageSection>
+              </>
             )}
-          </TabPanel>
+          </PageSection>
         )}
       </QueryState>
     </Page>
@@ -311,75 +310,63 @@ function HoldingsDonut({
   );
 
   if (slices.length === 0) {
-    return (
-      <PageSection>
-        <EmptyState title={t('holdings.empty')} />
-      </PageSection>
-    );
+    return <EmptyState title={t('holdings.empty')} />;
   }
 
   return (
-    <PageSection className="overflow-visible">
-      <CardHeader>
-        <CardTitle>{t('holdings.allocationChart')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-6">
-            <DonutChart
-              slices={slices}
-              currency={currency}
-              ariaLabel={t('holdings.allocationChart')}
-              className="h-[260px] sm:h-[320px] lg:h-[400px]"
-              radius={['58%', '88%']}
-              centerValue={formatCurrency(data.securitiesValue, currency, locale)}
-              centerLabel={t('common.total')}
-              centerNote={t('holdings.count', { count: data.holdings.filter((h) => h.marketValue > 0).length })}
-              onSelectSlice={select}
-            />
-          </div>
-          <div className="lg:col-span-6">
-            <ul className="divide-y divide-border/60">
-              {slices.map((slice) => {
-                const clickable = slice.id !== OTHER_SLICE_ID;
-                return (
-                  <li key={slice.id}>
-                    <button
-                      type="button"
-                      disabled={!clickable}
-                      onClick={() => select(slice)}
-                      className={`w-full flex items-center justify-between gap-2 min-h-[44px] py-2 px-1.5 rounded-lg text-left text-xs transition-colors ${
-                        clickable ? 'hover:bg-surface-hover active:bg-surface-hover cursor-pointer' : 'cursor-default'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: slice.color || CHART_PALETTE[0] }}
-                        />
-                        <span className="truncate text-fg font-medium text-sm">{slice.name}</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="tabular-nums text-fg-muted">
-                          {formatCurrency(slice.value, currency, locale)}
-                        </span>
-                        <span className="tabular-nums text-fg font-semibold w-12 text-right">
-                          {formatPercent(slice.weight, locale, { isRatio: true, fractionDigits: 1 })}
-                        </span>
-                        {clickable ? (
-                          <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
-                        ) : (
-                          <span className="w-4 shrink-0" aria-hidden="true" />
-                        )}
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+    <CardContent className="pt-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="lg:col-span-6">
+          <DonutChart
+            slices={slices}
+            currency={currency}
+            ariaLabel={t('holdings.allocationChart')}
+            className="h-[260px] sm:h-[320px] lg:h-[400px]"
+            radius={['58%', '88%']}
+            onSelectSlice={select}
+          />
         </div>
-      </CardContent>
-    </PageSection>
+        <div className="lg:col-span-6">
+          <ul className="divide-y divide-border/60">
+            {slices.map((slice) => {
+              const clickable = slice.id !== OTHER_SLICE_ID;
+              return (
+                <li key={slice.id}>
+                  <button
+                    type="button"
+                    disabled={!clickable}
+                    onClick={() => select(slice)}
+                    className={`w-full flex items-center justify-between gap-2 min-h-[44px] py-2 px-1.5 rounded-lg text-left text-xs transition-colors ${
+                      clickable ? 'hover:bg-surface-hover active:bg-surface-hover cursor-pointer' : 'cursor-default'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: slice.color || CHART_PALETTE[0] }}
+                      />
+                      <span className="truncate text-fg font-medium text-sm">{slice.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="tabular-nums text-fg-muted">
+                        {formatCurrency(slice.value, currency, locale)}
+                      </span>
+                      <span className="tabular-nums text-fg font-semibold w-12 text-right">
+                        {formatPercent(slice.weight, locale, { isRatio: true, fractionDigits: 1 })}
+                      </span>
+                      {clickable ? (
+                        <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
+                      ) : (
+                        <span className="w-4 shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </CardContent>
   );
 }

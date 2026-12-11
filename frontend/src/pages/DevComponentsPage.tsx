@@ -151,6 +151,7 @@ export function DevComponentsPage() {
   const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
   const [rowType, setRowType] = useState<RowType>('event');
   const [removed, setRemoved] = useState<SampleRow | null>(null);
+  const [galleryView, setGalleryView] = useState('list');
   const [filterKinds, setFilterKinds] = useState<('etf' | 'bond' | 'stock')[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
@@ -344,6 +345,14 @@ export function DevComponentsPage() {
                 { value: 'value', label: 'Value' },
                 { value: 'returnPct', label: 'Return %' },
                 { value: 'name', label: 'Security' },
+              ],
+            }}
+            views={{
+              value: galleryView,
+              onChange: setGalleryView,
+              options: [
+                { value: 'list', label: 'List', icon: List },
+                { value: 'donut', label: 'Donut', icon: PieChart },
               ],
             }}
             filter={{

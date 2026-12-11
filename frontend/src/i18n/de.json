@@ -90,7 +90,8 @@
     "viewDonut": "Donut",
     "returnPct": "Rendite %",
     "count_one": "{{count}} Position",
-    "count_other": "{{count}} Positionen"
+    "count_other": "{{count}} Positionen",
+    "depotValue": "Depotwert"
   },
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
@@ -396,7 +397,8 @@
     "ascending": "aufsteigend",
     "descending": "absteigend",
     "ofTotal": "{{shown}} von {{total}}",
-    "filterList": "Liste filtern"
+    "filterList": "Liste filtern",
+    "view": "Ansicht"
   },
   "donut": {
     "categories_one": "{{count}} Kategorie",

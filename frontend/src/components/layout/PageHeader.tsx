@@ -27,6 +27,8 @@ interface PageHeaderProps {
   actionsLayout?: 'stack' | 'inline';
   /** Section only: full-width rows below title and actions (search, filters). */
   children?: ReactNode;
+  /** Section only: the page's one key figure, large (e.g. Depotwert on Holdings); details go in the list header. */
+  figure?: { label: string; value: ReactNode };
   /** Section only: `<PageTabs>` between the views of the page; sits flush at the header's bottom edge. */
   tabs?: ReactNode;
   /** Detail only: data not there yet; keeps frame and back button, shows a title placeholder. */
@@ -75,9 +77,10 @@ function SectionHeader({
   actionsLayout = 'stack',
   children,
   tabs,
+  figure,
   className,
 }: PageHeaderProps) {
-  const hasTopRow = Boolean(subtitle || actions);
+  const hasTopRow = Boolean(subtitle || actions || figure);
   const topRow = (padded: boolean) => (
     <div
       className={cn(
@@ -90,6 +93,12 @@ function SectionHeader({
       <div className="min-w-0">
         <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg">{title}</h1>
         {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums truncate">{subtitle}</p>}
+        {figure && (
+          <div className="md:mt-2">
+            <div className="text-xs font-medium text-fg-muted">{figure.label}</div>
+            <div className="text-3xl font-semibold tracking-tight tabular-nums text-fg">{figure.value}</div>
+          </div>
+        )}
       </div>
       {actions}
     </div>

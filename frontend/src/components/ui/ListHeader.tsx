@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Check, Filter, Search, X } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
@@ -22,6 +23,15 @@ export interface ListHeaderProps<F extends string> {
   /** Filter icon (dot when active) → sheet with `FilterGroup`s, "Zurücksetzen" and "Fertig". */
   filter?: { activeCount: number; onReset: () => void; children: ReactNode };
   className?: string;
+  /**
+   * Switch between views of the same data (Liste | Donut), always the rightmost control so it never
+   * moves when a view has fewer actions.
+   */
+  views?: {
+    value: string;
+    onChange: (value: string) => void;
+    options: readonly { value: string; label: string; icon: LucideIcon }[];
+  };
 }
 
 const ICON_BUTTON =
@@ -32,7 +42,7 @@ const ICON_BUTTON =
  * search, sort, filter — each optional. On phones sort and filter open bottom sheets instead of
  * dropdowns; search takes over the whole row while it is open.
  */
-export function ListHeader<F extends string>({ summary, search, sort, filter, className }: ListHeaderProps<F>) {
+export function ListHeader<F extends string>({ summary, search, sort, filter, views, className }: ListHeaderProps<F>) {
   const { t } = useTranslation();
   const [searching, setSearching] = useState(Boolean(search?.value));
   const [sortOpen, setSortOpen] = useState(false);
@@ -112,6 +122,34 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, cl
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
               )}
             </button>
+          )}
+          {views && (
+            <div
+              role="group"
+              aria-label={t('list.view')}
+              className="ml-1 inline-flex rounded-lg bg-surface-hover p-0.5"
+            >
+              {views.options.map((opt) => {
+                const active = opt.value === views.value;
+                const Icon = opt.icon;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={opt.label}
+                    title={opt.label}
+                    onClick={() => views.onChange(opt.value)}
+                    className={cn(
+                      'inline-flex h-9 w-9 items-center justify-center rounded-md cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                      active ? 'bg-accent/20 text-accent' : 'text-fg-muted hover:text-fg',
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </button>
+                );
+              })}
+            </div>
           )}
         </>
       )}
