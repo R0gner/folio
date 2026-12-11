@@ -477,7 +477,7 @@ export function useQuoteSourcesQuery() {
   return useQuery({
     queryKey: ['quote-sources'],
     queryFn: () => api.getQuoteSources(),
-    enabled: authenticated && !IS_DEMO_MODE,
+    enabled: authenticated,
     staleTime: 30_000,
   });
 }

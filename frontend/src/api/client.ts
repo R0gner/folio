@@ -732,7 +732,14 @@ export const api = {
       ? Promise.resolve<NoticeList>({ notices: [], warnings: 0, errors: 0 })
       : request<NoticeList>('/notices'),
 
-  getQuoteSources: () => request<QuoteSourcesStatus>('/quote-sources'),
+  getQuoteSources: () =>
+    IS_DEMO_MODE
+      ? Promise.resolve<QuoteSourcesStatus>({
+          sources: [],
+          ppAccount: { loggedIn: false, expired: false, email: null, plan: null, lastCheckAt: null, lastCheckResult: null },
+          prefsFile: { path: '', present: false, importedAt: null },
+        })
+      : request<QuoteSourcesStatus>('/quote-sources'),
 
   setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
