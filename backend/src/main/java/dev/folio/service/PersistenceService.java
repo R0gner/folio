@@ -19,11 +19,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import name.abuchen.portfolio.model.Client;
@@ -59,18 +63,27 @@ public class PersistenceService {
     private final PortfolioClientAdapter adapter;
     private final boolean backupEnabled;
     private final int backupRetentionDays;
-    private final int writeBackupKeep;
+    private final SnapshotRetention snapshotRetention;
+    // Snapshots are immutable once written, so their hash is computed once per (path, size, mtime).
+    private final Map<SnapshotKey, String> snapshotShaCache = new ConcurrentHashMap<>();
+
+    private record SnapshotKey(Path path, long size, Instant mtime) {}
 
     public PersistenceService(PortfolioClientAdapter adapter, boolean backupEnabled, int backupRetentionDays) {
-        this(adapter, backupEnabled, backupRetentionDays, 20);
+        this(adapter, backupEnabled, backupRetentionDays, SnapshotRetention.defaults());
     }
 
     public PersistenceService(PortfolioClientAdapter adapter, boolean backupEnabled,
                               int backupRetentionDays, int writeBackupKeep) {
+        this(adapter, backupEnabled, backupRetentionDays, SnapshotRetention.withKeepLast(writeBackupKeep));
+    }
+
+    public PersistenceService(PortfolioClientAdapter adapter, boolean backupEnabled,
+                              int backupRetentionDays, SnapshotRetention snapshotRetention) {
         this.adapter = adapter;
         this.backupEnabled = backupEnabled;
         this.backupRetentionDays = Math.max(1, backupRetentionDays);
-        this.writeBackupKeep = Math.max(1, writeBackupKeep);
+        this.snapshotRetention = snapshotRetention;
     }
 
     /**
@@ -187,7 +200,12 @@ public class PersistenceService {
                 if (!SAFE_BACKUP_ID.matcher(id).matches()) continue;
                 Instant created = Files.getLastModifiedTime(f).toInstant();
                 long size = Files.size(f);
-                String sha = computeSha256(f);
+                SnapshotKey key = new SnapshotKey(f, size, created);
+                String sha = snapshotShaCache.get(key);
+                if (sha == null) {
+                    sha = computeSha256(f);
+                    snapshotShaCache.put(key, sha);
+                }
                 result.add(new BackupInfo(id, created, size, sha));
             }
         }
@@ -274,20 +292,41 @@ public class PersistenceService {
 
     private void pruneWriteSnapshots(Path backupDir, String protectedBackupId) {
         try (Stream<Path> stream = Files.list(backupDir)) {
-            List<Path> sortedNewestFirst = stream
+            List<Path> files = stream
                 .filter(f -> Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS))
-                .sorted(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed())
                 .toList();
-            for (int i = writeBackupKeep; i < sortedNewestFirst.size(); i++) {
-                Path candidate = sortedNewestFirst.get(i);
-                if (protectedBackupId != null && protectedBackupId.equals(candidate.getFileName().toString())) {
-                    continue;
-                }
-                Files.deleteIfExists(candidate);
+            List<SnapshotRetention.Snapshot> snapshots = new ArrayList<>(files.size());
+            for (Path f : files) {
+                snapshots.add(new SnapshotRetention.Snapshot(f.getFileName().toString(), snapshotCreatedAt(f)));
             }
+            Set<String> kept = snapshotRetention.selectKept(snapshots,
+                protectedBackupId == null ? Set.of() : Set.of(protectedBackupId));
+            for (Path f : files) {
+                if (!kept.contains(f.getFileName().toString())) {
+                    Files.deleteIfExists(f);
+                }
+            }
+            snapshotShaCache.keySet().removeIf(k -> k.path().startsWith(backupDir) && !Files.exists(k.path()));
         } catch (IOException ignored) {
             // Best-effort retention pruning
         }
+    }
+
+    /**
+     * Snapshot time from the backupId prefix; the file mtime is the snapshotted file's own mtime
+     * (copied with COPY_ATTRIBUTES), so it is only a fallback for foreign file names.
+     */
+    private static Instant snapshotCreatedAt(Path file) throws IOException {
+        String name = file.getFileName().toString();
+        int dash = name.indexOf('-');
+        if (dash > 0) {
+            try {
+                return Instant.from(SNAPSHOT_TS.parse(name.substring(0, dash)));
+            } catch (DateTimeParseException ignored) {
+                // fall through
+            }
+        }
+        return Files.getLastModifiedTime(file).toInstant();
     }
 
     private static void fsyncFile(Path file) throws IOException {

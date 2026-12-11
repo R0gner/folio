@@ -58,7 +58,7 @@ class McpAndImportTest {
             Files.copy(source, dest);
         }
         FolioConfig config = new FolioConfig(
-            0, tempDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20, Set.of());
+            0, tempDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
         PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(readAdapter);
         PortfolioImportAdapter importAdapter = new PortfolioImportAdapter();
@@ -387,7 +387,7 @@ class McpAndImportTest {
         Files.copy(source, tempDir.resolve("sample.xml"));
 
         FolioConfig config = new FolioConfig(
-            0, tempDir, staticDir, "none", null, Set.of(), Map.of(), false, 7, false, 22, false, 20, Set.of());
+            0, tempDir, staticDir, "none", null, Set.of(), Map.of(), false, 7, false, 22, false, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
         PortfolioWriteAdapter writeAdapter = new PortfolioWriteAdapter(readAdapter);
         PersistenceService persistence = new PersistenceService(readAdapter, false, 7, 20);

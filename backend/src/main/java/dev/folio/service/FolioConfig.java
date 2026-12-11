@@ -2,6 +2,7 @@ package dev.folio.service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -22,13 +23,13 @@ public record FolioConfig(
     boolean quoteRefreshEnabled,
     int quoteRefreshHourUtc,
     boolean readOnly,
-    int writeBackupKeep,
+    SnapshotRetention snapshotRetention,
     Set<String> corsOrigins
 ) {
     public static final String VERSION = "0.2.8-dev";
     public static final String PP_CORE_VERSION = "0.91.0";
 
-    /** Backward-compatible constructor defaulting readOnly=false, writeBackupKeep=20, corsOrigins=empty. */
+    /** Backward-compatible constructor defaulting readOnly=false, default snapshot retention, corsOrigins=empty. */
     public FolioConfig(
         int port,
         Path dataDir,
@@ -43,10 +44,11 @@ public record FolioConfig(
         int quoteRefreshHourUtc
     ) {
         this(port, dataDir, staticDir, authMode, password, apiTokens, filePasswords,
-            backupEnabled, backupRetentionDays, quoteRefreshEnabled, quoteRefreshHourUtc, false, 20, Set.of());
+            backupEnabled, backupRetentionDays, quoteRefreshEnabled, quoteRefreshHourUtc, false,
+            SnapshotRetention.defaults(), Set.of());
     }
 
-    /** Convenience constructor defaulting corsOrigins=empty. */
+    /** Convenience constructor: default hourly/daily/weekly snapshot tiers, corsOrigins=empty. */
     public FolioConfig(
         int port,
         Path dataDir,
@@ -63,7 +65,8 @@ public record FolioConfig(
         int writeBackupKeep
     ) {
         this(port, dataDir, staticDir, authMode, password, apiTokens, filePasswords,
-            backupEnabled, backupRetentionDays, quoteRefreshEnabled, quoteRefreshHourUtc, readOnly, writeBackupKeep, Set.of());
+            backupEnabled, backupRetentionDays, quoteRefreshEnabled, quoteRefreshHourUtc, readOnly,
+            SnapshotRetention.withKeepLast(writeBackupKeep), Set.of());
     }
 
     public static FolioConfig fromEnv() {
@@ -79,7 +82,12 @@ public record FolioConfig(
         boolean quoteRefreshEnabled = "true".equalsIgnoreCase(envOrDefault("FOLIO_QUOTE_REFRESH_ENABLED", "false"));
         int quoteRefreshHourUtc = parseInt(System.getenv("FOLIO_QUOTE_REFRESH_HOUR_UTC"), 22);
         boolean readOnly = "true".equalsIgnoreCase(envOrDefault("FOLIO_READ_ONLY", "false"));
-        int writeBackupKeep = Math.max(1, parseInt(System.getenv("FOLIO_WRITE_BACKUP_KEEP"), 20));
+        SnapshotRetention snapshotRetention = new SnapshotRetention(
+            parseInt(System.getenv("FOLIO_WRITE_BACKUP_KEEP"), SnapshotRetention.DEFAULT_KEEP_LAST),
+            parseInt(System.getenv("FOLIO_BACKUP_KEEP_HOURLY"), SnapshotRetention.DEFAULT_KEEP_HOURLY),
+            parseInt(System.getenv("FOLIO_BACKUP_KEEP_DAILY"), SnapshotRetention.DEFAULT_KEEP_DAILY),
+            parseInt(System.getenv("FOLIO_BACKUP_KEEP_WEEKLY"), SnapshotRetention.DEFAULT_KEEP_WEEKLY),
+            ZoneId.systemDefault());
         Set<String> corsOrigins = parseCsvSet(System.getenv("FOLIO_CORS_ORIGINS"));
 
         return new FolioConfig(
@@ -95,7 +103,7 @@ public record FolioConfig(
             quoteRefreshEnabled,
             quoteRefreshHourUtc,
             readOnly,
-            writeBackupKeep,
+            snapshotRetention,
             corsOrigins
         );
     }

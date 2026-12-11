@@ -61,7 +61,10 @@ See [.env.example](.env.example) for the full list:
 | `FOLIO_BACKUP_ENABLED` | `true` | Keep daily backup snapshots before saving files |
 | `FOLIO_BACKUP_RETENTION_DAYS` | `7` | Days to retain daily backups |
 | `FOLIO_READ_ONLY` | `false` | When `true`, blocks all mutating REST & MCP endpoints (`403 read-only`) |
-| `FOLIO_WRITE_BACKUP_KEEP` | `20` | Number of pre-write snapshot backups retained per file |
+| `FOLIO_WRITE_BACKUP_KEEP` | `20` | Newest pre-write snapshot backups always retained per file |
+| `FOLIO_BACKUP_KEEP_HOURLY` | `48` | Additionally keep one snapshot (the state before the first write) per hour, for the newest N hours with writes |
+| `FOLIO_BACKUP_KEEP_DAILY` | `30` | ... per day, for the newest N days with writes |
+| `FOLIO_BACKUP_KEEP_WEEKLY` | `52` | ... per ISO week, for the newest N weeks with writes |
 | `FOLIO_CORS_ORIGINS` | *(empty)* | Optional comma-separated browser origins allowed for CORS |
 
 ## Documentation & Roadmap

@@ -940,7 +940,7 @@ Response (`200 OK`):
 ```
 
 ### `GET /api/v1/files/{id}/backups`
-Lists Pre-Write Snapshot Backups in `<dataDir>/backups/<fileId>/`, newest first.
+Lists Pre-Write Snapshot Backups in `<dataDir>/backups/<fileId>/`, newest first. Retention is tiered (newest `FOLIO_WRITE_BACKUP_KEEP` plus one hourly/daily/weekly anchor each holding the state before the first write of its period), so a burst of writes never evicts older restore points (ADR 0001).
 Response (`200 OK`):
 ```json
 {
