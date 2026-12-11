@@ -68,6 +68,12 @@ Every route is built from the same parts, so a new page is mostly configuration.
 7. **Page state** ✓ — filters, sort and view modes persist with `usePersistentState` (session for filters/sort, `storage: 'local'` for preferences). Never touch `sessionStorage`/`localStorage` in pages or components.
 8. **Forms** — fields use `FormField` (label, hint, inline error, aria wiring); edits open in `ModalDialog` (desktop) or `BottomSheet` (phone); a mutation invalidates its queries and shows its error inline (`MutationError`), never as a toast.
 9. **Gallery** ✓ — every `components/ui` and `components/layout` block appears in `/dev/components`.
+10. **List rows (one row = one action)** ✓ — every `PagedList` declares its `rowType`; a tap on a row shows exactly what the row stands for. No second hit area inside a row (no title links, no icon buttons, no per-row action buttons); extra actions live one level deeper. Desktop has the same semantics with whole-row hover and no special title links.
+    - `object` (account, depot, holding, watchlist entry): opens the object's detail page; chevron.
+    - `aggregate` (e.g. dividends per security): drills into the aggregated items, e.g. the security page with the matching tab selected and scrolled into view (`useOpenSecurity(..., { tab })`); chevron. No extra sub-view that duplicates a tab of a detail page.
+    - `event` (trade, booking, backup): opens a detail sheet (`DetailSheet`: BottomSheet on the phone, side panel on desktop) with every field plus the actions (e.g. "Zum Wertpapier", "Wiederherstellen"). Destructive actions only ever run from inside the sheet, never from a row tap.
+    - `display` (activity log): not clickable, no chevron, no hover.
+    - One dynamic security page serves every security: the position block shows only with a holding, trades/bookings only with history, price and master data always.
 
 **The check gate:** run `npm run check` after every change (type check with the TypeScript 7 native compiler, cached ESLint and the convention rules in parallel, under 1 s warm). `npm run build` is for deploys only. Add a convention rule only when a pattern has actually been copied wrongly at least twice, and keep each rule a single cheap text match.
 
