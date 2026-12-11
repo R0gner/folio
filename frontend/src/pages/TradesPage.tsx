@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { TRADE_SORT_FIELDS, type TradeSortField, type TradeStatusFilter } from '@/api/types';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TradesTable } from '@/components/domain/TradesTable';
-import { tradeSortOptions, tradeStatusChips } from '@/components/domain/tradeSort';
+import { tradeSortOptions, tradeStatusFilter } from '@/components/domain/tradeSort';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
@@ -119,9 +119,7 @@ export function TradesPage() {
           filter={{
             activeCount: status === 'all' ? 0 : 1,
             onReset: () => setStatus('all'),
-            children: (
-              <FilterGroup label={t('trades.status')} value={status} onChange={setStatus} chips={tradeStatusChips(t)} />
-            ),
+            children: <FilterGroup label={t('trades.status')} multiple {...tradeStatusFilter(t, status, setStatus)} />,
           }}
         />
         <QueryState query={tradesQuery} loading={<ListSkeleton className="p-3.5 md:p-0" />}>

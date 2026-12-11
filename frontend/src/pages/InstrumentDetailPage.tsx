@@ -18,7 +18,7 @@ import { PriceChange } from '@/components/domain/PriceChange';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { WatchlistButton } from '@/components/domain/WatchlistButton';
 import { TradesTable } from '@/components/domain/TradesTable';
-import { tradeSortOptions, tradeStatusChips } from '@/components/domain/tradeSort';
+import { tradeSortOptions, tradeStatusFilter } from '@/components/domain/tradeSort';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -478,9 +478,8 @@ export function InstrumentDetailPage() {
                   children: (
                     <FilterGroup
                       label={t('trades.status')}
-                      value={tradeStatus}
-                      onChange={setTradeStatus}
-                      chips={tradeStatusChips(t)}
+                      multiple
+                      {...tradeStatusFilter(t, tradeStatus, setTradeStatus)}
                     />
                   ),
                 }}

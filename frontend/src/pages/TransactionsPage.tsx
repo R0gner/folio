@@ -12,7 +12,7 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePagedRows } from '@/hooks/usePagedRows';
-import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
+import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInfiniteTransactionsQuery } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
@@ -30,8 +30,8 @@ export function TransactionsPage() {
   const { currency, locale } = usePortfolio();
   const sheet = useRowSheet<Booking>();
   const [search, setSearch] = usePersistentState('folio.transactions.search', '', { isValid: isString });
-  const [selectedType, setSelectedType] = usePersistentState<string>('folio.transactions.type', 'ALL', {
-    isValid: isOneOf(TRANSACTION_TYPE_FILTERS),
+  const [selectedTypes, setSelectedTypes] = usePersistentState<string[]>('folio.transactions.types', [], {
+    isValid: (v) => Array.isArray(v) && v.every((x) => (TRANSACTION_TYPE_FILTERS as readonly unknown[]).includes(x)),
   });
   const sort = useSortState<TxSortField>({
     fields: SORT_FIELDS,
@@ -41,7 +41,7 @@ export function TransactionsPage() {
   });
 
   const txQuery = useInfiniteTransactionsQuery({
-    type: selectedType === 'ALL' ? undefined : selectedType,
+    type: selectedTypes.length > 0 ? selectedTypes.join(',') : undefined,
     search: search.trim() || undefined,
     sortBy: sort.sortBy,
     sortDir: sort.sortDir,
@@ -170,19 +170,17 @@ export function TransactionsPage() {
             ],
           }}
           filter={{
-            activeCount: selectedType === 'ALL' ? 0 : 1,
-            onReset: () => setSelectedType('ALL'),
+            activeCount: selectedTypes.length,
+            onReset: () => setSelectedTypes([]),
             children: (
               <FilterGroup
                 label={t('transactions.type')}
-                value={selectedType}
-                onChange={setSelectedType}
+                multiple
+                value={selectedTypes}
+                onChange={setSelectedTypes}
                 chips={TRANSACTION_TYPE_FILTERS.map((type) => ({
                   value: type,
-                  label:
-                    type === 'ALL'
-                      ? t('transactions.allTypes')
-                      : t(`transactions.types.${type}`, { defaultValue: type }),
+                  label: t(`transactions.types.${type}`, { defaultValue: type }),
                 }))}
               />
             ),

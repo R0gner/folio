@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Check, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Filter, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
@@ -70,7 +70,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, cl
         </>
       ) : (
         <>
-          <div className="flex-1 min-w-0 text-sm text-fg-muted tabular-nums truncate">{summary}</div>
+          <div className="flex-1 min-w-0 text-[13px] text-fg-muted tabular-nums truncate">{summary}</div>
           {sort && activeSort && (
             <button
               type="button"
@@ -107,7 +107,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, cl
               title={t('list.filterList')}
               onClick={() => setFilterOpen(true)}
             >
-              <SlidersHorizontal className="h-5 w-5" />
+              <Filter className="h-5 w-5" />
               {filter.activeCount > 0 && (
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
               )}
@@ -166,9 +166,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, cl
               <Button variant="ghost" onClick={filter.onReset}>
                 {t('list.reset')}
               </Button>
-              <Button onClick={() => setFilterOpen(false)}>
-                {t('list.done')}
-              </Button>
+              <Button onClick={() => setFilterOpen(false)}>{t('list.done')}</Button>
             </>
           }
         >
@@ -185,30 +183,35 @@ export interface FilterChip<T extends string> {
   count?: number;
 }
 
-/** One group in the filter sheet: a label and chips. `multiple` toggles chips, otherwise one is active. */
+type FilterGroupSelection<T extends string> =
+  | { multiple?: false; value: T; onChange: (value: T) => void }
+  /** Several chips at once; none selected means "all". */
+  | { multiple: true; value: readonly T[]; onChange: (values: T[]) => void };
+
+/** One group in the filter sheet: a label and chips, single choice or `multiple`. */
 export function FilterGroup<T extends string>({
   label,
   chips,
-  value,
-  onChange,
-}: {
-  label: string;
-  chips: readonly FilterChip<T>[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
+  ...selection
+}: { label: string; chips: readonly FilterChip<T>[] } & FilterGroupSelection<T>) {
+  const isActive = (v: T) => (selection.multiple ? selection.value.includes(v) : selection.value === v);
+  const toggle = (v: T) => {
+    if (!selection.multiple) return selection.onChange(v);
+    const next = selection.value.includes(v) ? selection.value.filter((x) => x !== v) : [...selection.value, v];
+    selection.onChange(next);
+  };
   return (
     <fieldset className="py-4 first:pt-1">
       <legend className="mb-3 text-sm font-medium text-fg-muted">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {chips.map((chip) => {
-          const active = chip.value === value;
+          const active = isActive(chip.value);
           return (
             <button
               key={chip.value}
               type="button"
               aria-pressed={active}
-              onClick={() => onChange(chip.value)}
+              onClick={() => toggle(chip.value)}
               className={cn(
                 'inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg border text-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                 active

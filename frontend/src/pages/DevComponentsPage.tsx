@@ -151,7 +151,7 @@ export function DevComponentsPage() {
   const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
   const [rowType, setRowType] = useState<RowType>('event');
   const [removed, setRemoved] = useState<SampleRow | null>(null);
-  const [filterKind, setFilterKind] = useState<'all' | 'etf' | 'bond'>('all');
+  const [filterKinds, setFilterKinds] = useState<('etf' | 'bond' | 'stock')[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
 
@@ -347,17 +347,18 @@ export function DevComponentsPage() {
               ],
             }}
             filter={{
-              activeCount: filterKind === 'all' ? 0 : 1,
-              onReset: () => setFilterKind('all'),
+              activeCount: filterKinds.length,
+              onReset: () => setFilterKinds([]),
               children: (
                 <FilterGroup
-                  label="Kind"
-                  value={filterKind}
-                  onChange={setFilterKind}
+                  label="Kind (multiple; none = all)"
+                  multiple
+                  value={filterKinds}
+                  onChange={setFilterKinds}
                   chips={[
-                    { value: 'all', label: 'All', count: 20 },
                     { value: 'etf', label: 'ETFs', count: 12 },
                     { value: 'bond', label: 'Bonds', count: 8 },
+                    { value: 'stock', label: 'Stocks', count: 5 },
                   ]}
                 />
               ),

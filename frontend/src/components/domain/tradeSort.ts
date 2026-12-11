@@ -15,10 +15,22 @@ export function tradeSortOptions(t: TFunction, withSecurity = true): SortOption<
   ];
 }
 
-export function tradeStatusChips(t: TFunction): FilterChip<TradeStatusFilter>[] {
-  return [
-    { value: 'all', label: t('trades.statusAll') },
-    { value: 'open', label: t('trades.statusOpen') },
-    { value: 'closed', label: t('trades.statusClosed') },
-  ];
+/** Status filter as multi-select chips: none or both = all (the API takes one status). */
+export function tradeStatusFilter(
+  t: TFunction,
+  status: TradeStatusFilter,
+  setStatus: (status: TradeStatusFilter) => void,
+): {
+  chips: FilterChip<'open' | 'closed'>[];
+  value: ('open' | 'closed')[];
+  onChange: (values: ('open' | 'closed')[]) => void;
+} {
+  return {
+    chips: [
+      { value: 'open', label: t('trades.statusOpen') },
+      { value: 'closed', label: t('trades.statusClosed') },
+    ],
+    value: status === 'all' ? [] : [status],
+    onChange: (values) => setStatus(values.length === 1 ? values[0] : 'all'),
+  };
 }

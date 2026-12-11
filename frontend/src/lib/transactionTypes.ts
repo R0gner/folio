@@ -1,6 +1,5 @@
-/** Portfolio Performance transaction types the Transactions filter offers (`ALL` = no filter). */
+/** Portfolio Performance transaction types the Transactions filter offers (none selected = all). */
 export const TRANSACTION_TYPE_FILTERS = [
-  'ALL',
   'BUY',
   'SELL',
   'DIVIDENDS',

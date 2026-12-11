@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Filter, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
+import { ArrowLeft, Download, Menu, PanelLeftClose, PanelLeftOpen, Settings, SlidersHorizontal, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/EChart';
@@ -347,7 +347,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </div>
 
-          {/* Mobile Split Controls: Filter (Funnel) + Settings (Gear) */}
+          {/* Mobile split controls: scope (sliders: which accounts/depots, currency) + settings (gear). The funnel belongs to list filters. */}
           <div className="flex md:hidden items-center gap-0.5 shrink-0">
             <BottomSheet
               open={filterDrawerOpen}
@@ -355,7 +355,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               title={t('controls.filters')}
               trigger={
                 <Button variant="ghost" size="icon" aria-label={t('controls.filters')} className="h-11 w-11 text-fg-muted hover:text-fg">
-                  <Filter className="h-4 w-4" />
+                  <SlidersHorizontal className="h-4 w-4" />
                 </Button>
               }
             >
