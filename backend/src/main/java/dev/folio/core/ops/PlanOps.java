@@ -110,7 +110,7 @@ public final class PlanOps {
                     validate(plan);
                     client.addPlan(plan);
                     PlanState s = state(plan);
-                    return OpOutcome.changed(name, s, "Created savings plan '" + name + "'");
+                    return OpOutcome.changed(name, s, "Created savings plan '" + name + "'").on(name);
                 }),
             Operation.of("plan.update", "Change a savings plan. Omitted fields stay unchanged.", UpdateInput.class,
                 "PLAN_UPDATED",
@@ -138,14 +138,14 @@ public final class PlanOps {
                     if (in.note() != null) plan.setNote(trimToNull(in.note()));
                     validate(plan);
                     PlanState s = state(plan);
-                    return OpOutcome.changed(plan.getName(), s, "Updated savings plan '" + plan.getName() + "'");
+                    return OpOutcome.changed(plan.getName(), s, "Updated savings plan '" + plan.getName() + "'").on(plan.getName());
                 }),
             Operation.of("plan.delete", "Delete a savings plan; transactions it booked stay.", DeleteInput.class,
                 "PLAN_DELETED",
                 (client, in, ctx) -> {
                     InvestmentPlan plan = require(client, in.name());
                     client.removePlan(plan);
-                    return OpOutcome.changed(plan.getName(), state(plan), "Deleted savings plan '" + plan.getName() + "'");
+                    return OpOutcome.changed(plan.getName(), state(plan), "Deleted savings plan '" + plan.getName() + "'").on(plan.getName());
                 }),
             Operation.of("plan.execute", "Book all executions of a savings plan that are due up to today. Security "
                     + "plans need a price on (or before) each execution date.",
@@ -164,7 +164,7 @@ public final class PlanOps {
                     String summary = "Executed savings plan '" + plan.getName() + "' (" + uuids.size() + " transaction(s))";
                     OpOutcome out = uuids.isEmpty() ? OpOutcome.unchanged(plan.getName(), result, summary)
                         : OpOutcome.changed(plan.getName(), result, summary);
-                    return out.withAffected(uuids);
+                    return out.withAffected(uuids).on(plan.getName()).withCount(uuids.size());
                 })
         );
     }

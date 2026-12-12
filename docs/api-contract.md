@@ -1040,6 +1040,7 @@ Response (`200 OK`):
 
 ### `GET /api/v1/files/{id}/audit?limit=50`
 Returns recent entries from `<dataDir>/audit/<fileId>.jsonl`, newest first.
+Each entry carries `changes`: one item per applied operation (`op`, `target` display name, `fields` whose value changed for update operations, `count` of touched items such as prices or transactions, English `summary`). Entries written before this field existed are rebuilt from `operations` + the joined summary when both line up, otherwise `changes` is empty.
 Response (`200 OK`):
 ```json
 {

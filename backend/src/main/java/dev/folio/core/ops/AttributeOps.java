@@ -124,7 +124,7 @@ public final class AttributeOps {
                     t.setConverter(kind.converter);
                     client.getSettings().addAttributeType(t);
                     TypeState s = state(t);
-                    return OpOutcome.changed(t.getId(), s, "Created attribute '" + name + "' for " + target);
+                    return OpOutcome.changed(t.getId(), s, "Created attribute '" + name + "' for " + target).on(name);
                 }),
             Operation.of("attributeType.update", "Rename an attribute or change its column label. "
                     + "Kind and target cannot change.",
@@ -138,7 +138,7 @@ public final class AttributeOps {
                     }
                     if (in.columnLabel() != null) t.setColumnLabel(Inputs.required(in.columnLabel(), "columnLabel"));
                     TypeState s = state(t);
-                    return OpOutcome.changed(t.getId(), s, "Updated attribute '" + t.getName() + "'");
+                    return OpOutcome.changed(t.getId(), s, "Updated attribute '" + t.getName() + "'").on(t.getName());
                 }),
             Operation.of("attributeType.delete", "Delete an attribute and all its values.", TypeDeleteInput.class,
                 "ATTRIBUTE_TYPE_DELETED",
@@ -153,7 +153,7 @@ public final class AttributeOps {
                     }
                     client.getSettings().removeAttributeType(t);
                     return OpOutcome.changed(t.getId(), new TypeDeleted(t.getId(), t.getName(), removed),
-                        "Deleted attribute '" + t.getName() + "' (" + removed + " value(s))");
+                        "Deleted attribute '" + t.getName() + "' (" + removed + " value(s))").on(t.getName());
                 }),
             Operation.of("attributes.set", "Set or remove custom attribute values of one security, cash account, "
                     + "depot or savings plan. Other attributes stay unchanged.",
@@ -183,7 +183,7 @@ public final class AttributeOps {
                     EntityValues s = values(client, owner);
                     String id = owner instanceof InvestmentPlan p ? p.getName() : uuidOf(owner);
                     return OpOutcome.changed(id, s, "Set " + planned.size() + " attribute(s) on " + targetOf(owner)
-                        + " '" + s.name() + "'");
+                        + " '" + s.name() + "'").on(s.name()).withCount(planned.size());
                 })
         );
     }

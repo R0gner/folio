@@ -18,8 +18,8 @@ export interface MobileRow {
  * What a row stands for (AGENTS.md "List rows"): one row = one action.
  * - `object`: opens the object's detail page (account, depot, holding, watchlist entry).
  * - `aggregate`: drills into the aggregated items (dividends per security → its Dividends tab).
- * - `event`: opens a `DetailSheet` with every field and the actions (trade, booking, backup).
- * - `display`: read-only, no tap, no chevron, no hover (activity log).
+ * - `event`: opens a `DetailSheet` with every field and the actions (trade, booking, backup, activity).
+ * - `display`: read-only, no tap, no chevron, no hover (taxonomy table, import preview).
  */
 export type RowType = 'object' | 'aggregate' | 'event' | 'display';
 

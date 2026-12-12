@@ -128,7 +128,7 @@ public final class TaxonomyOps {
                     requireUniqueName(client, taxonomy.getName(), null);
                     client.addTaxonomy(taxonomy);
                     TaxonomyState s = state(taxonomy, templateId);
-                    return OpOutcome.changed(s.id(), s, "Created taxonomy '" + s.name() + "' (" + s.id() + ")");
+                    return OpOutcome.changed(s.id(), s, "Created taxonomy '" + s.name() + "' (" + s.id() + ")").on(s.name());
                 }),
             Operation.of("taxonomy.update", "Rename a taxonomy.", TaxonomyUpdateInput.class, "TAXONOMY_UPDATED",
                 (client, in, ctx) -> {
@@ -140,7 +140,7 @@ public final class TaxonomyOps {
                         taxonomy.getRoot().setName(name);
                     }
                     TaxonomyState s = state(taxonomy, null);
-                    return OpOutcome.changed(s.id(), s, "Updated taxonomy '" + s.name() + "' (" + s.id() + ")");
+                    return OpOutcome.changed(s.id(), s, "Updated taxonomy '" + s.name() + "' (" + s.id() + ")").on(s.name());
                 }),
             Operation.of("taxonomy.delete", "Delete a taxonomy with all its categories and assignments.",
                 TaxonomyDeleteInput.class, "TAXONOMY_DELETED",
@@ -148,7 +148,7 @@ public final class TaxonomyOps {
                     Taxonomy taxonomy = requireTaxonomy(client, in.id());
                     client.removeTaxonomy(taxonomy);
                     return OpOutcome.changed(taxonomy.getId(), new TaxonomyDeleted(taxonomy.getId(), taxonomy.getName()),
-                        "Deleted taxonomy '" + taxonomy.getName() + "' (" + taxonomy.getId() + ")");
+                        "Deleted taxonomy '" + taxonomy.getName() + "' (" + taxonomy.getId() + ")").on(taxonomy.getName());
                 }),
             Operation.of("category.create", "Add a category to a taxonomy.", CategoryCreateInput.class,
                 "TAXONOMY_CATEGORY_CREATED",
@@ -168,7 +168,7 @@ public final class TaxonomyOps {
                     place(parent, category, in.position());
                     CategoryState s = new CategoryState(taxonomy.getId(), info(taxonomy, category));
                     return OpOutcome.changed(category.getId(), s,
-                        "Created category '" + s.category().path() + "' in taxonomy '" + taxonomy.getName() + "'");
+                        "Created category '" + s.category().path() + "' in taxonomy '" + taxonomy.getName() + "'").on(s.category().path());
                 }),
             Operation.of("category.update", "Rename, recolour, re-weight, move or reorder a category. "
                     + "Omitted fields stay unchanged.",
@@ -208,7 +208,7 @@ public final class TaxonomyOps {
                     if (in.position() != null) place(parent, category, in.position());
                     CategoryState s = new CategoryState(taxonomy.getId(), info(taxonomy, category));
                     return OpOutcome.changed(category.getId(), s,
-                        "Updated category '" + s.category().path() + "' in taxonomy '" + taxonomy.getName() + "'");
+                        "Updated category '" + s.category().path() + "' in taxonomy '" + taxonomy.getName() + "'").on(s.category().path());
                 }),
             Operation.of("category.delete", "Delete a category with its sub-categories; the securities and accounts "
                     + "in it become unassigned in this taxonomy.",
@@ -225,7 +225,7 @@ public final class TaxonomyOps {
                         new CategoryDeleted(taxonomy.getId(), category.getId(), category.getName(), subtree.size(),
                             assignments),
                         "Deleted category '" + category.getName() + "' (" + subtree.size() + " categories, "
-                            + assignments + " assignments) from taxonomy '" + taxonomy.getName() + "'");
+                            + assignments + " assignments) from taxonomy '" + taxonomy.getName() + "'").on(category.getName());
                 }),
             Operation.of("taxonomy.assign", "Put securities and cash accounts into categories of one taxonomy. "
                     + "Each listed security/account gets exactly the given categories in this taxonomy.",
@@ -282,7 +282,8 @@ public final class TaxonomyOps {
                         }
                     }
                     return OpOutcome.changed(taxonomy.getId(), new Assigned(taxonomy.getId(), plan.size(), count),
-                        "Assigned " + plan.size() + " security/account(s) in taxonomy '" + taxonomy.getName() + "'");
+                        "Assigned " + plan.size() + " security/account(s) in taxonomy '" + taxonomy.getName() + "'")
+                        .on(taxonomy.getName()).withCount(plan.size());
                 })
         );
     }

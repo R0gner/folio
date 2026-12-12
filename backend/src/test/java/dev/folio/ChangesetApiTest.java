@@ -73,6 +73,20 @@ class ChangesetApiTest {
             assertEquals(List.of("instrument.create", "transactions.create"),
                 texts(audit.get("operations")));
             assertEquals(res.get("backupId").asText(), audit.get("backupId").asText());
+            JsonNode details = audit.get("changes");
+            assertEquals(2, details.size());
+            assertEquals("instrument.create", details.get(0).get("op").asText());
+            assertEquals("Changeset ETF", details.get(0).get("target").asText());
+            assertEquals("transactions.create", details.get(1).get("op").asText());
+            assertEquals(1, details.get(1).get("count").asInt());
+
+            // instrument.update records only the fields whose value actually changed
+            app.changes("""
+                {"changes":[{"op":"instrument.update","input":{"uuid":"%s","name":"Changeset ETF","feed":"YAHOO"}}]}
+                """.formatted(etfUuid), 200);
+            JsonNode update = app.get("/api/v1/files/sample/audit?limit=1").get("entries").get(0).get("changes").get(0);
+            assertEquals("instrument.update", update.get("op").asText());
+            assertEquals(List.of("feed"), texts(update.get("fields")));
 
             // Replaying the same changeset is no longer a no-op for the security (ISIN exists) -> 409, nothing written
             int backupsAfter = app.backupCount();

@@ -47,7 +47,7 @@ public final class ImportOps {
         OpOutcome out = res.importedCount() > 0
             ? OpOutcome.changed(null, res, summary)
             : OpOutcome.unchanged(null, res, summary);
-        return out.withAffected(res.createdTransactionUuids());
+        return out.withAffected(res.createdTransactionUuids()).withCount(res.importedCount());
     }
 
     private interface Importer {

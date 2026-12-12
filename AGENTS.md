@@ -72,8 +72,8 @@ Every route is built from the same parts, so a new page is mostly configuration.
 10. **List rows (one row = one action)** ✓ — every `PagedList` declares its `rowType` (required prop, type-checked); a tap on a row shows exactly what the row stands for. No second hit area inside a row (no title links, no icon buttons, no per-row action buttons; `stopPropagation` in pages/domain components is flagged ✓); extra actions live one level deeper. Desktop has the same semantics with whole-row hover and no special title links.
     - `object` (account, depot, holding, watchlist entry): opens the object's detail page; chevron.
     - `aggregate` (e.g. dividends per security): drills into the aggregated items, e.g. the security page with the matching tab selected and scrolled into view (`useOpenSecurity(..., { tab })`); chevron. No extra sub-view that duplicates a tab of a detail page.
-    - `event` (trade, booking, backup): opens a detail sheet (`DetailSheet` + `DetailFields`, bookings via `BookingSheet`: BottomSheet on the phone, side panel on desktop) with every field plus the actions (e.g. "Zum Wertpapier", "Wiederherstellen"). Destructive actions only ever run from inside the sheet, never from a row tap.
-    - `display` (activity log): not clickable, no chevron, no hover.
+    - `event` (trade, booking, backup, activity entry): opens a detail sheet (`DetailSheet` + `DetailFields`, bookings via `BookingSheet`: BottomSheet on the phone, side panel on desktop) with every field plus the actions (e.g. "Zum Wertpapier", "Wiederherstellen"). Destructive actions only ever run from inside the sheet, never from a row tap.
+    - `display` (taxonomy table, import preview): not clickable, no chevron, no hover.
     - Optional `removable` (watchlist entries): swipe a card left on phones / bin on hover on desktop; remove optimistically and offer undo with `Snackbar`, write only after it times out. Never on a page with swipe `PageTabs` ✓ (same gesture).
     - One dynamic security page serves every security: the position block shows only with a holding, trades/bookings only with history, price and master data always.
 

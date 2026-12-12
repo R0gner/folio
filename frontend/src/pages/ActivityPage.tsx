@@ -22,6 +22,7 @@ import {
   useHealthQuery,
   useRestoreBackupMutation,
 } from '@/hooks/useQueries';
+import { auditSummary, changeAmount, changeLabel } from '@/lib/auditText';
 import { formatBytes, formatTimestamp } from '@/lib/format';
 
 const SECTIONS = ['audit', 'backups'] as const;
@@ -35,6 +36,7 @@ export function ActivityPage() {
   const { locale } = usePortfolio();
   const [section, setSection] = useState<ActivitySection>('audit');
   const backupSheet = useRowSheet<BackupItem>();
+  const auditSheet = useRowSheet<AuditEntry>();
   const [restoreTarget, setRestoreTarget] = useState<BackupItem | null>(null);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
 
@@ -61,27 +63,17 @@ export function ActivityPage() {
         cell: (entry) => <Badge variant="accent">{entry.source || 'api'}</Badge>,
       },
       {
-        id: 'action',
-        header: t('activity.action'),
-        cellClassName: 'whitespace-nowrap',
-        cell: (entry) => (
-          <Badge variant="default" className="font-mono text-[11px]">
-            {entry.action}
-          </Badge>
-        ),
-      },
-      {
         id: 'summary',
         header: t('activity.summary'),
-        cellClassName: 'text-fg max-w-[360px]',
-        cell: (entry) => <span className="line-clamp-2 text-xs">{entry.summary}</span>,
+        cellClassName: 'text-fg',
+        cell: (entry) => <span className="line-clamp-2 text-xs">{auditSummary(entry, t)}</span>,
       },
       {
-        id: 'backupId',
-        header: t('activity.backup'),
+        id: 'changes',
+        header: t('activity.changes'),
         align: 'right',
-        cellClassName: 'whitespace-nowrap text-xs font-mono text-fg-muted',
-        cell: (entry) => entry.backupId || '—',
+        cellClassName: 'tabular-nums whitespace-nowrap text-xs text-fg-muted',
+        cell: (entry) => entry.changes?.length || '—',
       },
     ],
     [t, locale],
@@ -89,6 +81,10 @@ export function ActivityPage() {
 
   // The change that triggered a pre-write snapshot names it in its audit entry.
   const triggerOf = (b: BackupItem) => auditQuery.data?.entries.find((e) => e.backupId === b.backupId) ?? null;
+  const triggerText = (b: BackupItem) => {
+    const entry = triggerOf(b);
+    return entry ? auditSummary(entry, t) : null;
+  };
 
   const backupColumns: DataTableColumn<BackupItem>[] = [
     {
@@ -107,7 +103,7 @@ export function ActivityPage() {
       id: 'trigger',
       header: t('activity.trigger'),
       cellClassName: 'text-xs text-fg-muted max-w-[320px]',
-      cell: (b) => <span className="line-clamp-1">{triggerOf(b)?.summary ?? '—'}</span>,
+      cell: (b) => <span className="line-clamp-1">{triggerText(b) ?? '—'}</span>,
     },
     {
       id: 'sizeBytes',
@@ -177,27 +173,21 @@ export function ActivityPage() {
                   rows={audit.entries}
                   columns={auditColumns}
                   getRowKey={auditKey}
-                  rowType="display"
+                  rowType="event"
+                  onRowClick={auditSheet.open}
+                  getRowAriaLabel={(entry) => `${auditSummary(entry, t)}, ${formatTimestamp(entry.timestamp, locale)}`}
                   compact
                   emptyTitle={t('activity.auditEmpty')}
                   renderMobileRow={(entry) => ({
                     main: (
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <Badge variant="accent">{entry.source || 'api'}</Badge>
-                            <Badge variant="default" className="font-mono text-[10px]">
-                              {entry.action}
-                            </Badge>
-                          </div>
+                          <Badge variant="accent">{entry.source || 'api'}</Badge>
                           <span className="text-fg-muted tabular-nums shrink-0">
                             {formatTimestamp(entry.timestamp, locale)}
                           </span>
                         </div>
-                        <div className="text-fg">{entry.summary}</div>
-                        {entry.backupId && (
-                          <div className="font-mono text-[11px] text-fg-subtle truncate">{entry.backupId}</div>
-                        )}
+                        <div className="text-sm text-fg line-clamp-2">{auditSummary(entry, t)}</div>
                       </div>
                     ),
                   })}
@@ -225,7 +215,7 @@ export function ActivityPage() {
                       <div className="text-xs">
                         <div className="text-sm text-fg tabular-nums">{formatTimestamp(b.createdAt, locale)}</div>
                         <div className="text-fg-muted truncate mt-0.5">
-                          {triggerOf(b)?.summary ?? formatBytes(b.sizeBytes, locale)}
+                          {triggerText(b) ?? formatBytes(b.sizeBytes, locale)}
                         </div>
                         <div className="font-mono text-[11px] text-fg-subtle break-all mt-0.5">{b.backupId}</div>
                       </div>
@@ -238,6 +228,53 @@ export function ActivityPage() {
         )}
 
       </TabPanel>
+
+      <RowSheet sheet={auditSheet}>
+        {(entry, open, close) => (
+          <DetailSheet
+            open={open && Boolean(entry)}
+            onOpenChange={(next) => !next && close()}
+            title={entry && entry.changes?.length === 1 ? changeLabel(entry.changes[0], t) : t('activity.entry')}
+            subtitle={entry && formatTimestamp(entry.timestamp, locale)}
+          >
+            {entry && (
+              <>
+                <DetailFields
+                  fields={[
+                    { label: t('activity.source'), value: entry.source || 'api' },
+                    {
+                      label: t('activity.summary'),
+                      value: (entry.changes?.length ?? 0) > 1 ? auditSummary(entry, t) : null,
+                    },
+                    { label: t('activity.action'), value: entry.action, mono: true },
+                    { label: t('activity.backup'), value: entry.backupId, mono: true, copy: entry.backupId ?? undefined },
+                  ]}
+                />
+                {entry.changes && entry.changes.length > 0 ? (
+                  <section className="mt-4">
+                    <h3 className="text-xs font-medium text-fg-muted pb-1">
+                      {t('activity.changes')} ({entry.changes.length})
+                    </h3>
+                    <ul className="divide-y divide-border">
+                      {entry.changes.map((c, i) => (
+                        <li key={i} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+                          <div className="min-w-0">
+                            <div className="text-fg">{changeLabel(c, t)}</div>
+                            {c.target && <div className="text-xs text-fg-muted break-words">{c.target}</div>}
+                          </div>
+                          <span className="shrink-0 text-xs text-fg-muted tabular-nums">{changeAmount(c, t)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : (
+                  <p className="mt-4 text-sm text-fg break-words">{entry.summary}</p>
+                )}
+              </>
+            )}
+          </DetailSheet>
+        )}
+      </RowSheet>
 
       <RowSheet sheet={backupSheet}>
         {(selectedBackup, open, close) => (
@@ -277,7 +314,7 @@ export function ActivityPage() {
                   { label: t('activity.timestamp'), value: formatTimestamp(selectedBackup.createdAt, locale) },
                   {
                     label: t('activity.trigger'),
-                    value: triggerOf(selectedBackup)?.summary ?? t('activity.triggerUnknown'),
+                    value: triggerText(selectedBackup) ?? t('activity.triggerUnknown'),
                   },
                   { label: t('activity.action'), value: triggerOf(selectedBackup)?.action, mono: true },
                   { label: t('activity.source'), value: triggerOf(selectedBackup)?.source },
