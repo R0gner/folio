@@ -360,7 +360,14 @@ public class MutationExecutor {
             List<String> parts = run.outcomes().stream().filter(OpOutcome::changed).map(OpOutcome::summary).toList();
             summary = changes.size() + " changes: " + String.join("; ", parts);
         }
-        auditLog.append(fileId, action, summary, backupId, uuids, source, ops);
+        List<AuditLogService.ChangeDetail> details = new ArrayList<>();
+        for (int i = 0; i < changes.size(); i++) {
+            OpOutcome o = run.outcomes().get(i);
+            if (!o.changed()) continue;
+            details.add(new AuditLogService.ChangeDetail(changes.get(i).op().name(), o.target(), o.fields(),
+                o.count(), o.summary()));
+        }
+        auditLog.append(fileId, action, summary, backupId, uuids, source, ops, details);
     }
 
     private static ChangesetResponse response(String fileId, boolean dryRun, long revision, String backupId, Run run) {

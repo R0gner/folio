@@ -70,7 +70,7 @@ public final class AccountOps {
                     account.setNote(trimToNull(in.note()));
                     client.addAccount(account);
                     AccountState s = state(account);
-                    return OpOutcome.changed(s.uuid(), s, "Created cash account '" + name + "' (" + s.uuid() + ")");
+                    return OpOutcome.changed(s.uuid(), s, "Created cash account '" + name + "' (" + s.uuid() + ")").on(name);
                 }),
             Operation.of("account.update", "Rename a cash account, change its note, currency or retired flag. "
                     + "Omitted fields stay unchanged.",
@@ -112,7 +112,7 @@ public final class AccountOps {
                     requireNoPlan(client, account, "Cash account '" + account.getName() + "'");
                     client.removeAccount(account);
                     return OpOutcome.changed(account.getUUID(), new Deleted(account.getUUID(), "ACCOUNT", account.getName()),
-                        "Deleted cash account '" + account.getName() + "' (" + account.getUUID() + ")");
+                        "Deleted cash account '" + account.getName() + "' (" + account.getUUID() + ")").on(account.getName());
                 }),
             Operation.of("depot.create", "Create a depot (securities account).",
                 DepotCreateInput.class, "DEPOT_CREATED",
@@ -126,7 +126,7 @@ public final class AccountOps {
                     depot.setNote(trimToNull(in.note()));
                     client.addPortfolio(depot);
                     AccountState s = state(depot);
-                    return OpOutcome.changed(s.uuid(), s, "Created depot '" + name + "' (" + s.uuid() + ")");
+                    return OpOutcome.changed(s.uuid(), s, "Created depot '" + name + "' (" + s.uuid() + ")").on(name);
                 }),
             Operation.of("depot.update", "Rename a depot, change its reference account, note or retired flag. "
                     + "Omitted fields stay unchanged.",
@@ -157,14 +157,14 @@ public final class AccountOps {
                     requireNoPlan(client, depot, "Depot '" + depot.getName() + "'");
                     client.removePortfolio(depot);
                     return OpOutcome.changed(depot.getUUID(), new Deleted(depot.getUUID(), "PORTFOLIO", depot.getName()),
-                        "Deleted depot '" + depot.getName() + "' (" + depot.getUUID() + ")");
+                        "Deleted depot '" + depot.getName() + "' (" + depot.getUUID() + ")").on(depot.getName());
                 })
         );
     }
 
     private static OpOutcome updated(AccountState s) {
         return OpOutcome.changed(s.uuid(), s, "Updated " + ("ACCOUNT".equals(s.kind()) ? "cash account" : "depot")
-            + " '" + s.name() + "' (" + s.uuid() + ")" + (s.retired() ? ", inactive" : ""));
+            + " '" + s.name() + "' (" + s.uuid() + ")" + (s.retired() ? ", inactive" : "")).on(s.name());
     }
 
     private static AccountState state(Account a) {

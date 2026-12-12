@@ -145,13 +145,14 @@ public final class InstrumentOps {
                     client.addSecurity(sec);
                     boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview() && fetchHistorical(sec);
                     return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched),
-                        "Created instrument '" + name + "' (" + sec.getUUID() + ")");
+                        "Created instrument '" + name + "' (" + sec.getUUID() + ")").on(name);
                 }),
             Operation.of("instrument.update", "Change master data, quote feeds or retired flag of a security. "
                     + "Omitted fields stay unchanged.",
                 UpdateInput.class, "INSTRUMENT_UPDATED",
                 (client, in, ctx) -> {
                     Security sec = require(client, in.uuid());
+                    java.util.Map<String, Object> before = masterData(sec);
                     if (in.name() != null) sec.setName(Inputs.required(in.name(), "name"));
                     if (in.isin() != null) {
                         String isin = trimToNull(in.isin());
@@ -184,7 +185,8 @@ public final class InstrumentOps {
                     if (in.retired() != null) sec.setRetired(in.retired());
                     boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview() && fetchHistorical(sec);
                     return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched),
-                        "Updated instrument '" + sec.getName() + "' (" + sec.getUUID() + ")");
+                        "Updated instrument '" + sec.getName() + "' (" + sec.getUUID() + ")")
+                        .on(sec.getName()).withFields(changedKeys(before, masterData(sec)));
                 }),
             Operation.of("instrument.delete", "Delete a security that has no transactions and no savings plan. "
                     + "Its prices, events, watchlist entries and taxonomy assignments go with it.",
@@ -205,7 +207,7 @@ public final class InstrumentOps {
                     }
                     client.removeSecurity(sec);
                     return OpOutcome.changed(sec.getUUID(), new Deleted(sec.getUUID(), sec.getName()),
-                        "Deleted instrument '" + sec.getName() + "' (" + sec.getUUID() + ")");
+                        "Deleted instrument '" + sec.getName() + "' (" + sec.getUUID() + ")").on(sec.getName());
                 }),
             Operation.of("instrument.setPrices", "Insert or overwrite historical closing prices (manual quotes).",
                 SetPricesInput.class, "PRICES_UPDATED",
@@ -223,7 +225,8 @@ public final class InstrumentOps {
                     }
                     for (SecurityPrice p : parsed) sec.addPrice(p, true);
                     return OpOutcome.changed(sec.getUUID(), new PricesChanged(sec.getUUID(), parsed.size(), sec.getPrices().size()),
-                        "Set " + parsed.size() + " price(s) of '" + sec.getName() + "'");
+                        "Set " + parsed.size() + " price(s) of '" + sec.getName() + "'")
+                        .on(sec.getName()).withCount(parsed.size());
                 }),
             Operation.of("instrument.deletePrices", "Delete historical prices in a date range, or all of them.",
                 DeletePricesInput.class, "PRICES_DELETED",
@@ -236,8 +239,9 @@ public final class InstrumentOps {
                     doomed.forEach(sec::removePrice);
                     PricesChanged res = new PricesChanged(sec.getUUID(), doomed.size(), sec.getPrices().size());
                     String summary = "Deleted " + doomed.size() + " price(s) of '" + sec.getName() + "'";
-                    return doomed.isEmpty() ? OpOutcome.unchanged(sec.getUUID(), res, summary)
+                    OpOutcome out = doomed.isEmpty() ? OpOutcome.unchanged(sec.getUUID(), res, summary)
                         : OpOutcome.changed(sec.getUUID(), res, summary);
+                    return out.on(sec.getName()).withCount(doomed.size());
                 }),
             Operation.of("instrument.refreshQuotes", "Download historical quotes of one security from its feed now.",
                 UuidInput.class, "QUOTES_REFRESHED",
@@ -252,7 +256,8 @@ public final class InstrumentOps {
                     if (!ctx.preview() && !fetched) ctx.warn("No new quotes for '" + sec.getName() + "'.");
                     return OpOutcome.changed(sec.getUUID(),
                         new PricesChanged(sec.getUUID(), sec.getPrices().size() - before, sec.getPrices().size()),
-                        "Refreshed quotes of '" + sec.getName() + "'");
+                        "Refreshed quotes of '" + sec.getName() + "'")
+                        .on(sec.getName()).withCount(Math.max(0, sec.getPrices().size() - before));
                 }),
             Operation.of("instrument.addEvent", "Record a stock split or a note on a security's chart.",
                 EventInput.class, "EVENT_ADDED",
@@ -265,7 +270,7 @@ public final class InstrumentOps {
                     SecurityEvent event = new SecurityEvent(Inputs.required(in.date(), "date"), type, trimToNull(in.details()));
                     sec.addEvent(event);
                     return OpOutcome.changed(sec.getUUID(), eventState(sec, event),
-                        "Added " + type.name() + " event on " + in.date() + " to '" + sec.getName() + "'");
+                        "Added " + type.name() + " event on " + in.date() + " to '" + sec.getName() + "'").on(sec.getName());
                 }),
             Operation.of("instrument.deleteEvent", "Delete a security event, identified by date, type and details.",
                 DeleteEventInput.class, "EVENT_DELETED",
@@ -286,7 +291,7 @@ public final class InstrumentOps {
                     }
                     sec.removeEvent(matches.get(0));
                     return OpOutcome.changed(sec.getUUID(), eventState(sec, matches.get(0)),
-                        "Deleted " + type.name() + " event on " + in.date() + " of '" + sec.getName() + "'");
+                        "Deleted " + type.name() + " event on " + in.date() + " of '" + sec.getName() + "'").on(sec.getName());
                 }),
             Operation.of("instrument.classify", "Assign a security to taxonomy categories (weight 10000 = 100%).",
                 ClassifyInput.class, "TAXONOMY_ASSIGNED",
@@ -295,9 +300,35 @@ public final class InstrumentOps {
                     List<AssignedTaxonomyResult> assigned = adapter.assignTaxonomies(client, uuid,
                         new AssignTaxonomiesRequest(null, null, in.assignments()), false);
                     return OpOutcome.changed(uuid, new Classified(uuid, assigned),
-                        "Assigned " + assigned.size() + " taxonomy classification(s) for instrument " + uuid);
+                        "Assigned " + assigned.size() + " taxonomy classification(s) for instrument " + uuid)
+                        .on(require(client, uuid).getName()).withCount(assigned.size());
                 })
         );
+    }
+
+    /** Master data compared before/after {@code instrument.update} to record which fields changed. */
+    private static java.util.Map<String, Object> masterData(Security sec) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("name", sec.getName());
+        m.put("isin", sec.getIsin());
+        m.put("wkn", sec.getWkn());
+        m.put("ticker", sec.getTickerSymbol());
+        m.put("currency", sec.getCurrencyCode());
+        m.put("targetCurrency", sec.getTargetCurrencyCode());
+        m.put("calendar", sec.getCalendar());
+        m.put("feed", sec.getFeed());
+        m.put("feedUrl", sec.getFeedURL());
+        m.put("latestFeed", sec.getLatestFeed());
+        m.put("latestFeedUrl", sec.getLatestFeedURL());
+        m.put("note", sec.getNote());
+        m.put("retired", sec.isRetired());
+        return m;
+    }
+
+    private static List<String> changedKeys(java.util.Map<String, Object> before, java.util.Map<String, Object> after) {
+        return before.keySet().stream()
+            .filter(k -> !java.util.Objects.equals(before.get(k), after.get(k)))
+            .toList();
     }
 
     public record FeedTestInput(

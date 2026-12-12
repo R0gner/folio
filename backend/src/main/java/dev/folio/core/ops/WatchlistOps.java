@@ -58,7 +58,7 @@ public final class WatchlistOps {
                     if (in.securityUuids() != null) w.getSecurities().addAll(resolve(client, in.securityUuids()));
                     client.addWatchlist(w);
                     WatchlistState s = state(w);
-                    return OpOutcome.changed(name, s, "Created watchlist '" + name + "'");
+                    return OpOutcome.changed(name, s, "Created watchlist '" + name + "'").on(name);
                 }),
             Operation.of("watchlist.update", "Rename a watchlist or change its securities.", UpdateInput.class,
                 "WATCHLIST_UPDATED",
@@ -81,14 +81,14 @@ public final class WatchlistOps {
                     }
                     if (in.remove() != null) w.getSecurities().removeAll(resolve(client, in.remove()));
                     WatchlistState s = state(w);
-                    return OpOutcome.changed(w.getName(), s, "Updated watchlist '" + w.getName() + "'");
+                    return OpOutcome.changed(w.getName(), s, "Updated watchlist '" + w.getName() + "'").on(w.getName());
                 }),
             Operation.of("watchlist.delete", "Delete a watchlist (the securities stay).", DeleteInput.class,
                 "WATCHLIST_DELETED",
                 (client, in, ctx) -> {
                     Watchlist w = require(client, in.name());
                     client.removeWatchlist(w);
-                    return OpOutcome.changed(w.getName(), state(w), "Deleted watchlist '" + w.getName() + "'");
+                    return OpOutcome.changed(w.getName(), state(w), "Deleted watchlist '" + w.getName() + "'").on(w.getName());
                 })
         );
     }

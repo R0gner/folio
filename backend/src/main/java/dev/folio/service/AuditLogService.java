@@ -29,8 +29,24 @@ public class AuditLogService {
         String backupId,
         List<String> transactionUuids,
         String source,
-        List<String> operations
+        List<String> operations,
+        List<ChangeDetail> changes
     ) {}
+
+    /**
+     * One applied operation of an audit entry (a changeset holds several).
+     *
+     * @param op      catalog operation, e.g. {@code instrument.update}
+     * @param target  display name of the touched entity (null when unknown)
+     * @param fields  input fields whose value changed (update operations)
+     * @param count   items touched (prices, transactions, ...), null when not countable
+     * @param summary English one-liner, as in the entry's summary
+     */
+    public record ChangeDetail(String op, String target, List<String> fields, Integer count, String summary) {
+        public ChangeDetail {
+            fields = fields == null ? List.of() : List.copyOf(fields);
+        }
+    }
 
     public record AuditLogResponse(
         String fileId,
@@ -53,8 +69,15 @@ public class AuditLogService {
     }
 
     /** @param operations catalog operations a changeset applied (empty for non-changeset actions) */
+    public void append(String fileId, String action, String summary, String backupId,
+                       List<String> transactionUuids, String source, List<String> operations) {
+        append(fileId, action, summary, backupId, transactionUuids, source, operations, List.of());
+    }
+
+    /** @param changes the changed operations, one detail each, in changeset order */
     public synchronized void append(String fileId, String action, String summary, String backupId,
-                                    List<String> transactionUuids, String source, List<String> operations) {
+                                    List<String> transactionUuids, String source, List<String> operations,
+                                    List<ChangeDetail> changes) {
         try {
             Path auditDir = dataDir.resolve("audit");
             Files.createDirectories(auditDir);
@@ -67,7 +90,8 @@ public class AuditLogService {
                 backupId,
                 transactionUuids != null ? List.copyOf(transactionUuids) : List.of(),
                 (source == null || source.isBlank()) ? "api" : source.trim(),
-                operations != null ? List.copyOf(operations) : List.of()
+                operations != null ? List.copyOf(operations) : List.of(),
+                changes != null ? List.copyOf(changes) : List.of()
             );
             String line = mapper.writeValueAsString(entry) + "\n";
             Files.writeString(logFile, line, StandardCharsets.UTF_8,
@@ -89,11 +113,42 @@ public class AuditLogService {
             String line = lines.get(i).trim();
             if (line.isEmpty()) continue;
             try {
-                entries.add(mapper.readValue(line, AuditEntry.class));
+                entries.add(withLegacyChanges(mapper.readValue(line, AuditEntry.class)));
             } catch (Exception e) {
                 log.warn("Skipping malformed audit line in {}: {}", logFile.getFileName(), e.getMessage());
             }
         }
         return new AuditLogResponse(fileId, Collections.unmodifiableList(entries));
+    }
+
+    private static final java.util.regex.Pattern LEGACY_CHANGESET = java.util.regex.Pattern.compile("^\\d+ changes: (.*)$");
+    private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("'(.*?)'(?=\\s\\(|$|,|\\s(?:in|from)\\s)");
+    private static final java.util.regex.Pattern PRICE_COUNT = java.util.regex.Pattern.compile("(\\d+) price\\(s\\)");
+
+    /**
+     * Entries written before {@code changes} existed only carry the operation names and the joined summary
+     * ("3 changes: a; b; c"). When parts and operations line up, rebuild one detail per operation so the
+     * activity log can show them; the target is the quoted name the summaries carry.
+     */
+    static AuditEntry withLegacyChanges(AuditEntry e) {
+        if (e.changes() != null && !e.changes().isEmpty()) return e;
+        List<String> ops = e.operations() == null ? List.of() : e.operations();
+        List<ChangeDetail> changes = List.of();
+        if (!ops.isEmpty() && e.summary() != null) {
+            java.util.regex.Matcher m = LEGACY_CHANGESET.matcher(e.summary());
+            List<String> parts = m.matches() ? List.of(m.group(1).split("; ")) : List.of(e.summary());
+            if (parts.size() == ops.size()) {
+                List<ChangeDetail> rebuilt = new ArrayList<>(parts.size());
+                for (int i = 0; i < parts.size(); i++) {
+                    java.util.regex.Matcher q = QUOTED.matcher(parts.get(i));
+                    java.util.regex.Matcher n = PRICE_COUNT.matcher(parts.get(i));
+                    rebuilt.add(new ChangeDetail(ops.get(i), q.find() ? q.group(1) : null, List.of(),
+                        n.find() ? Integer.valueOf(n.group(1)) : null, parts.get(i)));
+                }
+                changes = rebuilt;
+            }
+        }
+        return new AuditEntry(e.timestamp(), e.action(), e.summary(), e.backupId(),
+            e.transactionUuids() == null ? List.of() : e.transactionUuids(), e.source(), ops, changes);
     }
 }

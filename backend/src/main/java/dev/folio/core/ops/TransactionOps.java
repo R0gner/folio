@@ -90,7 +90,7 @@ public final class TransactionOps {
                     OpOutcome out = uuids.isEmpty()
                         ? OpOutcome.unchanged(uuid, res, summary)
                         : OpOutcome.changed(uuid, res, summary);
-                    return out.withAffected(uuids);
+                    return out.withAffected(uuids).withCount(uuids.size());
                 }),
             Operation.of("transaction.update",
                 "Change a transaction. Omitted fields keep their value. It is re-booked through the same validation "

@@ -585,6 +585,23 @@ export interface AuditEntry {
   backupId: string | null;
   transactionUuids: string[];
   source: string | null;
+  /** Catalog operations of a changeset (empty for other actions). */
+  operations?: string[];
+  /** One item per applied operation (empty for actions outside the operation core). */
+  changes?: AuditChange[];
+}
+
+export interface AuditChange {
+  /** Catalog operation, e.g. `instrument.update`. */
+  op: string;
+  /** Display name of the touched entity. */
+  target: string | null;
+  /** Fields whose value changed (update operations). */
+  fields: string[];
+  /** Prices / transactions the operation touched. */
+  count: number | null;
+  /** English one-liner from the backend (fallback text). */
+  summary: string;
 }
 
 export interface AuditResponse {
