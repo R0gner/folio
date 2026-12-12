@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, PricePoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate, formatShares } from '@/lib/format';
-import { EChart, getChartThemeTokens, topPinnedTooltipPosition } from './EChart';
+import { EChart } from './EChart';
+import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
 export const BUY_MARKER_COLOR = '#38bdf8'; // sky-cyan (high contrast against green & red)
 export const SELL_MARKER_COLOR = '#f59e0b'; // amber-orange (high contrast against green & red)

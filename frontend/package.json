@@ -8,7 +8,7 @@
     "check": "node scripts/check.mjs",
     "build": "node node_modules/typescript-7/bin/tsc -b && vite build",
     "typecheck": "node node_modules/typescript-7/bin/tsc -b",
-    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
+    "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "conventions": "node scripts/check-conventions.mjs",
     "preview": "vite preview",
     "perf": "node scripts/perf-budget.mjs"
@@ -38,7 +38,7 @@
   "devDependencies": {
     "@eslint/js": "^9.29.0",
     "@tailwindcss/vite": "^4.1.10",
-    "@types/node": "^22.15.30",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.5.2",

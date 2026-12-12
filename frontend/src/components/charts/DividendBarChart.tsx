@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { DividendByMonth, DividendByYear } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency } from '@/lib/format';
-import { EChart, getChartThemeTokens, topPinnedTooltipPosition } from './EChart';
+import { EChart } from './EChart';
+import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
 interface DividendBarChartProps {
   mode: 'monthly' | 'annual';
