@@ -16,7 +16,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useDividendsQuery } from '@/hooks/useQueries';
+import { useDividendsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { formatCurrency, formatDate } from '@/lib/format';
@@ -149,6 +149,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const openSecurity = useOpenSecurity();
+  const prefetchSecurity = usePrefetchSecurity();
   const sort = useSortState<BreakdownSortField>({
     fields: BREAKDOWN_FIELDS,
     initial: 'totalAmount',
@@ -238,6 +239,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
           sort={sort}
           rowType="aggregate"
           onRowClick={(sec) => openSecurity(sec.securityUuid, 'dividends')}
+          prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
           getRowAriaLabel={(sec) => sec.name}
           emptyTitle={t('dividends.empty')}
           compact

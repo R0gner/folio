@@ -9,6 +9,30 @@ function resolveIntlLocale(locale: SupportedLocale): string {
   return locale === 'de' ? 'de-DE' : 'en-US';
 }
 
+// Constructing an Intl formatter costs far more than formatting with it, and charts call these
+// for every point (axis labels of a 10-year price history), so formatters are built once per options.
+const formatters = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
+
+function numberFormat(intlLocale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `n|${intlLocale}|${JSON.stringify(options)}`;
+  let fmt = formatters.get(key) as Intl.NumberFormat | undefined;
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(intlLocale, options);
+    formatters.set(key, fmt);
+  }
+  return fmt;
+}
+
+function dateFormat(intlLocale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `d|${intlLocale}|${JSON.stringify(options)}`;
+  let fmt = formatters.get(key) as Intl.DateTimeFormat | undefined;
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(intlLocale, options);
+    formatters.set(key, fmt);
+  }
+  return fmt;
+}
+
 export function formatCurrency(
   value: number | null | undefined,
   currency: string,
@@ -20,7 +44,7 @@ export function formatCurrency(
   }
   const intlLocale = resolveIntlLocale(locale);
   try {
-    return new Intl.NumberFormat(intlLocale, {
+    return numberFormat(intlLocale, {
       style: 'currency',
       currency: currency || 'EUR',
       notation: options?.compact ? 'compact' : 'standard',
@@ -46,14 +70,14 @@ export function formatPercent(
   // Backend percentage values: if isRatio is true (e.g. 0.125 -> 12.50%), use style: 'percent'.
   // Otherwise format as plain number with '%' suffix to avoid dividing/multiplying in TS.
   if (options?.isRatio) {
-    return new Intl.NumberFormat(intlLocale, {
+    return numberFormat(intlLocale, {
       style: 'percent',
       signDisplay: options?.signed ? 'exceptZero' : 'auto',
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     }).format(value);
   }
-  const formatted = new Intl.NumberFormat(intlLocale, {
+  const formatted = numberFormat(intlLocale, {
     signDisplay: options?.signed ? 'exceptZero' : 'auto',
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -89,7 +113,7 @@ export function formatIrr(
 
 function resolveCurrencySymbol(currency: string, intlLocale: string): string {
   try {
-    const parts = new Intl.NumberFormat(intlLocale, {
+    const parts = numberFormat(intlLocale, {
       style: 'currency',
       currency: currency || 'EUR',
       currencyDisplay: 'narrowSymbol',
@@ -117,19 +141,19 @@ export function formatCompactAxis(
   const sign = value < 0 ? '-' : '';
   let numStr: string;
   if (abs >= 1_000_000) {
-    const scaled = new Intl.NumberFormat(intlLocale, {
+    const scaled = numberFormat(intlLocale, {
       maximumFractionDigits: 1,
       minimumFractionDigits: 0,
     }).format(abs / 1_000_000);
     numStr = `${scaled}M`;
   } else if (abs >= 1_000) {
-    const scaled = new Intl.NumberFormat(intlLocale, {
+    const scaled = numberFormat(intlLocale, {
       maximumFractionDigits: abs >= 10_000 ? 0 : 1,
       minimumFractionDigits: 0,
     }).format(abs / 1_000);
     numStr = `${scaled}k`;
   } else {
-    numStr = new Intl.NumberFormat(intlLocale, {
+    numStr = numberFormat(intlLocale, {
       maximumFractionDigits: abs < 10 ? 1 : 0,
       minimumFractionDigits: 0,
     }).format(abs);
@@ -144,7 +168,7 @@ export function formatShares(
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
   }
-  return new Intl.NumberFormat(resolveIntlLocale(locale), {
+  return numberFormat(resolveIntlLocale(locale), {
     minimumFractionDigits: 0,
     maximumFractionDigits: 4,
   }).format(value);
@@ -165,7 +189,7 @@ export function formatDurationDays(
   }
   const intlLocale = resolveIntlLocale(locale);
   if (days >= 365) {
-    const years = new Intl.NumberFormat(intlLocale, {
+    const years = numberFormat(intlLocale, {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     }).format(days / 365.25);
@@ -185,19 +209,19 @@ export function formatDate(
   if (Number.isNaN(parsed.getTime())) return isoDate;
   const intlLocale = resolveIntlLocale(locale);
   if (style === 'monthYear') {
-    return new Intl.DateTimeFormat(intlLocale, {
+    return dateFormat(intlLocale, {
       month: 'short',
       year: 'numeric',
     }).format(parsed);
   }
   if (style === 'short') {
-    return new Intl.DateTimeFormat(intlLocale, {
+    return dateFormat(intlLocale, {
       day: '2-digit',
       month: '2-digit',
       year: '2-digit',
     }).format(parsed);
   }
-  return new Intl.DateTimeFormat(intlLocale, {
+  return dateFormat(intlLocale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -208,7 +232,7 @@ export function formatDate(
 export function formatTimestamp(iso: string, locale: SupportedLocale, withSeconds = false): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
-  return new Intl.DateTimeFormat(resolveIntlLocale(locale), {
+  return dateFormat(resolveIntlLocale(locale), {
     dateStyle: 'short',
     timeStyle: withSeconds ? 'medium' : 'short',
   }).format(parsed);
@@ -217,7 +241,7 @@ export function formatTimestamp(iso: string, locale: SupportedLocale, withSecond
 /** File size in B / KB / MB (binary units). */
 export function formatBytes(bytes: number, locale: SupportedLocale): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '—';
-  const fmt = new Intl.NumberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 1 });
+  const fmt = numberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 1 });
   if (bytes >= 1_048_576) return `${fmt.format(bytes / 1_048_576)} MB`;
   if (bytes >= 1024) return `${fmt.format(bytes / 1024)} KB`;
   return `${bytes} B`;

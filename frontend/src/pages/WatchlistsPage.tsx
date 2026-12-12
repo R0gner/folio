@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useCanWrite, useInstrumentsQuery, useWatchlistMutation, useWatchlistsQuery } from '@/hooks/useQueries';
+import { useCanWrite, useInstrumentsQuery, usePrefetchSecurity, useWatchlistMutation, useWatchlistsQuery } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { formatCurrency, formatDate } from '@/lib/format';
 
@@ -132,6 +132,7 @@ function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrit
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const openSecurity = useOpenSecurity();
+  const prefetchSecurity = usePrefetchSecurity();
   const mutation = useWatchlistMutation();
   const { mutate } = mutation;
   const [pending, setPending] = useState<WatchlistEntry | null>(null);
@@ -217,6 +218,7 @@ function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrit
         getRowKey={(e) => e.uuid}
         rowType="object"
         onRowClick={(e) => openSecurity(e.uuid)}
+        prefetchRow={(e) => prefetchSecurity(e.uuid)}
         getRowAriaLabel={(e) => e.name}
         emptyTitle={t('watchlists.noEntries')}
         compact
