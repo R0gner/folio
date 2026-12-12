@@ -75,6 +75,13 @@ Before implementing `v0.5`, Folio will explicitly decide between three dashboard
 - **AI Auto-Classification:** Lightweight workflow to suggest and apply taxonomy classifications for unassigned securities.
 - **Optional Decoupled Broker Modules:** Strictly opt-in, decoupled broker sync/execution adapters (configured externally via user tokens), keeping Folio core 100% broker-agnostic.
 
+## Ideas (not scheduled)
+
+Collected ideas without a version yet; inspired partly by Parqet's demo.
+
+- **Privacy mode:** global toggle that hides all absolute amounts and shows only relative values (percentages, shares, returns), like the privacy switch in banking apps. Lets you show your allocation to others without revealing how much is invested.
+- **Share button per view:** a share action on individual charts and views (allocation donut with its legend table, dividends chart, performance chart on the overview, …). It opens a share screen with a generated image laid out for sharing rather than a literal screenshot: lists are expanded (up to a limit) even if the page needs scrolling. The share screen has a Privacy toggle with live preview, then copy or share the image. Rolled out view by view, each with its own layout.
+
 ## `v1.0` — Public Launch (announcement in the Portfolio Performance forum)
 
 Launch checklist; nothing here ships before it is done.
