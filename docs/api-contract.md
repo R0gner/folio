@@ -594,7 +594,7 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
   ]
 }
 ```
-*Note:* `positions` lists all securities (`type: "security"`) and accounts (`type: "account"`) directly assigned to that category node (sorted descending by `marketValue`, in the active reporting `currency`, respecting `filter`). Multi-level taxonomies populate `children` (with their own `actualValue` and `positions`) as well as any direct `positions` at every level, including the `Unassigned` (`"$unassigned$"`) node when present.
+*Note:* `positions` lists all securities (`type: "security"`) and accounts (`type: "account"`) directly assigned to that category node (sorted descending by `marketValue`, in the active reporting `currency`, respecting `filter`). Multi-level taxonomies populate `children` (with their own `actualValue` and `positions`) as well as any direct `positions` at every level, including the `Unassigned` (`"$unassigned$"`) node when present. Like PP's taxonomy view, negative positions (loans, overdrawn accounts) count with their negative value, so top-level `actualWeight`s (including `Unassigned`, which can itself be negative) add up to 1 of the net `totalValue`; a single category can then exceed 100 %.
 
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`
 Query params: `filter`, `from`, `to`, `currency`.

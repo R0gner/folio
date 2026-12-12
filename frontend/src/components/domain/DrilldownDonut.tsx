@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
@@ -45,8 +46,8 @@ function getCategoryPositions(cat: TaxonomyCategory): TaxonomyPositionItem[] {
 }
 
 function hasDrillTargets(cat: TaxonomyCategory): boolean {
-  const hasChildren = cat.children.some((c) => c.actualValue > 0);
-  const hasPositions = getCategoryPositions(cat).some((p) => p.marketValue > 0);
+  const hasChildren = cat.children.some((c) => c.actualValue !== 0);
+  const hasPositions = getCategoryPositions(cat).some((p) => p.marketValue !== 0);
   return hasChildren || hasPositions;
 }
 
@@ -134,7 +135,7 @@ export function DrilldownDonut({
   const entries: DrilldownEntry[] = useMemo(() => {
     if (!activeCategory) {
       return taxonomy.categories
-        .filter((c) => c.actualValue > 0)
+        .filter((c) => c.actualValue !== 0)
         .map((c, idx) => ({
           id: c.id,
           name: c.name,
@@ -147,7 +148,7 @@ export function DrilldownDonut({
     }
 
     const childEntries: DrilldownEntry[] = activeCategory.children
-      .filter((c) => c.actualValue > 0)
+      .filter((c) => c.actualValue !== 0)
       .map((c, idx) => ({
         id: c.id,
         name: c.name,
@@ -159,7 +160,7 @@ export function DrilldownDonut({
       }));
 
     const posEntries: DrilldownEntry[] = getCategoryPositions(activeCategory)
-      .filter((p) => p.marketValue > 0)
+      .filter((p) => p.marketValue !== 0)
       .map((p, idx) => ({
         id: `pos:${p.uuid}`,
         name: p.name,
@@ -176,6 +177,10 @@ export function DrilldownDonut({
   }, [activeCategory, taxonomy.categories]);
 
   const [activeId, setActiveId] = useState<string | null>(null);
+  // Negative entries (loans, overdrawn accounts) stay in the legend with their weight, like in PP, but a
+  // ring can't draw them.
+  const ringSlices = useMemo(() => entries.filter((e) => e.value > 0), [entries]);
+  const hasNegative = ringSlices.length < entries.length;
   const legendItems = useMemo(
     () => entries.slice(0, maxLegendItems).map((e) => ({ ...e, clickable: e.canDrill })),
     [entries, maxLegendItems],
@@ -263,7 +268,7 @@ export function DrilldownDonut({
 
       <CardContent className={fill ? 'flex-1 min-h-0 flex flex-col gap-3 pb-0 md:pb-0' : 'space-y-3'}>
         <DonutChart
-          slices={entries}
+          slices={ringSlices}
           currency={currency}
           ariaLabel={ariaTitle}
           className={cn(chartClassName, fill && 'shrink-0')}
@@ -277,6 +282,12 @@ export function DrilldownDonut({
           onActiveChange={setActiveId}
         />
 
+        {hasNegative && (
+          <p className="flex items-center justify-center gap-1 text-[11px] text-warning shrink-0">
+            <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+            {t('donut.negativeNotInChart')}
+          </p>
+        )}
         <DonutLegend
           items={legendItems}
           currency={currency}
