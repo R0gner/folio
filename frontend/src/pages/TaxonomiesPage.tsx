@@ -1,16 +1,15 @@
 import { useMemo } from 'react';
+import { ListTree } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { TaxonomyCategory } from '@/api/types';
-import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { TaxonomyHistoryChart } from '@/components/charts/TaxonomyHistoryChart';
 import { TreemapChart } from '@/components/charts/TreemapChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
+import { TaxonomyTree } from '@/components/domain/TaxonomyTree';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import type { DataTableColumn } from '@/components/ui/DataTable';
-import { PagedList } from '@/components/ui/PagedList';
 import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
@@ -24,39 +23,13 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { cn } from '@/lib/cn';
+import { formatCurrency } from '@/lib/format';
 
 const VIEW_MODES = ['donut', 'history', 'treemap'] as const;
 type ViewMode = (typeof VIEW_MODES)[number];
-
-interface CategoryRow {
-  id: string;
-  name: string;
-  color: string | null;
-  depth: number;
-  value: number;
-  weight: number | null;
-  targetWeight: number | null;
-  /** The "unassigned" remainder row below the categories. */
-  unassigned?: boolean;
-}
-
-function flattenCategories(categories: TaxonomyCategory[], depth = 0, rows: CategoryRow[] = []): CategoryRow[] {
-  for (const cat of categories) {
-    rows.push({
-      id: cat.id,
-      name: cat.name,
-      color: cat.color ?? CHART_PALETTE[rows.length % CHART_PALETTE.length],
-      depth,
-      value: cat.actualValue,
-      weight: cat.actualWeight,
-      targetWeight: cat.targetWeight,
-    });
-    flattenCategories(cat.children, depth + 1, rows);
-  }
-  return rows;
-}
 
 export function TaxonomiesPage() {
   const { t } = useTranslation();
@@ -71,67 +44,9 @@ export function TaxonomiesPage() {
   const activeCurrency = taxonomiesQuery.data?.currency ?? currency;
   const activeTaxonomy = useMemo(() => resolveActiveTaxonomy(taxonomies), [resolveActiveTaxonomy, taxonomies]);
   const historyQuery = useTaxonomyHistoryQuery(viewMode === 'history' ? activeTaxonomy?.id : null);
-
-  const rows = useMemo<CategoryRow[]>(() => {
-    if (!activeTaxonomy) return [];
-    const flat = flattenCategories(activeTaxonomy.categories);
-    if (activeTaxonomy.unassignedValue > 0) {
-      flat.push({
-        id: '__unassigned__',
-        name: t('taxonomies.unassigned'),
-        color: null,
-        depth: 0,
-        value: activeTaxonomy.unassignedValue,
-        weight: null,
-        targetWeight: null,
-        unassigned: true,
-      });
-    }
-    return flat;
-  }, [activeTaxonomy, t]);
-
-  const columns = useMemo<DataTableColumn<CategoryRow>[]>(
-    () => [
-      {
-        id: 'name',
-        header: t('taxonomies.category'),
-        cell: (row) => (
-          <div className="flex items-center gap-2 min-w-0" style={{ paddingLeft: `${row.depth * 12}px` }}>
-            {row.color && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} />}
-            <span className={`truncate ${row.depth === 0 && !row.unassigned ? 'font-medium text-fg' : 'text-fg-muted'}`}>
-              {row.name}
-            </span>
-          </div>
-        ),
-      },
-      {
-        id: 'value',
-        header: t('taxonomies.value'),
-        align: 'right',
-        cellClassName: 'tabular-nums text-fg whitespace-nowrap',
-        cell: (row) => formatCurrency(row.value, activeCurrency, locale),
-      },
-      {
-        id: 'weight',
-        header: t('taxonomies.actualWeight'),
-        align: 'right',
-        cellClassName: 'tabular-nums font-medium text-fg whitespace-nowrap',
-        cell: (row) =>
-          row.weight === null ? '—' : formatPercent(row.weight, locale, { isRatio: true, fractionDigits: 1 }),
-      },
-      {
-        id: 'target',
-        header: t('taxonomies.targetWeight'),
-        align: 'right',
-        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (row) =>
-          row.targetWeight === null
-            ? '—'
-            : formatPercent(row.targetWeight, locale, { isRatio: true, fractionDigits: 1 }),
-      },
-    ],
-    [t, locale, activeCurrency],
-  );
+  const [showTree, setShowTree] = usePersistentState('folio.taxonomies.tree', false, { storage: 'local' });
+  // Persistent slice labels need the width of a desktop card; phones keep the legend below the ring.
+  const wide = useMediaQuery('(min-width: 1024px)');
 
   return (
     <Page>
@@ -139,11 +54,11 @@ export function TaxonomiesPage() {
         title={t('taxonomies.title')}
         actions={
           activeTaxonomy && (
-            <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto flex-wrap">
+            <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
               <Select value={activeTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
                 <SelectTrigger
                   aria-label={t('taxonomies.selectTaxonomy')}
-                  className="min-w-[140px] flex-1 md:flex-none h-9"
+                  className="min-w-0 md:min-w-[140px] flex-1 md:flex-none h-9"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -165,6 +80,16 @@ export function TaxonomiesPage() {
                   { value: 'treemap', label: t('taxonomies.treemapView') },
                 ]}
               />
+              <Button
+                variant={showTree ? 'secondary' : 'ghost'}
+                size="icon"
+                aria-pressed={showTree}
+                aria-label={t('taxonomies.categories')}
+                title={t('taxonomies.categories')}
+                onClick={() => setShowTree(!showTree)}
+              >
+                <ListTree className="h-4 w-4" />
+              </Button>
             </div>
           )
         }
@@ -178,15 +103,18 @@ export function TaxonomiesPage() {
       >
         {() =>
           activeTaxonomy && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 md:gap-5">
+            <div className={cn('grid grid-cols-1 gap-0 md:gap-5', showTree && 'lg:grid-cols-[minmax(0,1fr)_360px]')}>
               <PageSection className="overflow-visible">
                 {viewMode === 'donut' ? (
                   <DrilldownDonut
                     taxonomy={activeTaxonomy}
                     currency={activeCurrency}
                     rootTitle={activeTaxonomy.name}
-                    chartClassName="h-[240px] sm:h-[280px]"
-                    maxLegendItems={12}
+                    chartClassName="h-[240px] sm:h-[280px] lg:h-[520px]"
+                    maxLegendItems={Infinity}
+                    labels={wide}
+                    radius={wide ? ['46%', '72%'] : undefined}
+                    legendClassName="lg:max-h-[264px] lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-[repeat(var(--legend-rows),auto)] lg:gap-x-10 lg:divide-y-0"
                   />
                 ) : (
                   <>
@@ -237,9 +165,15 @@ export function TaxonomiesPage() {
                 )}
               </PageSection>
 
-              <PageSection title={t('taxonomies.category')}>
-                <PagedList rows={rows} columns={columns} getRowKey={(row) => row.id} rowType="display" compact borderedTop />
-              </PageSection>
+              {showTree && (
+                <PageSection title={t('taxonomies.categories')} className="lg:flex lg:flex-col">
+                  <div className="relative lg:flex-1">
+                    <div className="max-h-[60vh] overflow-y-auto px-2 pb-3 lg:max-h-none lg:absolute lg:inset-0">
+                      <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} currency={activeCurrency} />
+                    </div>
+                  </div>
+                </PageSection>
+              )}
             </div>
           )
         }

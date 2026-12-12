@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { persistentStore } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { cn } from '@/lib/cn';
 import { formatCurrency, formatPercent } from '@/lib/format';
 
 const isStringArray = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === 'string');
@@ -58,6 +59,10 @@ interface DrilldownDonutProps {
   headerRight?: ReactNode;
   chartClassName?: string;
   maxLegendItems?: number;
+  labels?: ComponentProps<typeof DonutChart>['labels'];
+  radius?: [string, string];
+  /** Extra classes for the legend list, e.g. a multi-column grid on wide cards. */
+  legendClassName?: string;
 }
 
 export function DrilldownDonut({
@@ -67,6 +72,9 @@ export function DrilldownDonut({
   headerRight,
   chartClassName = 'h-[200px]',
   maxLegendItems = 8,
+  labels,
+  radius,
+  legendClassName,
 }: DrilldownDonutProps) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -251,10 +259,16 @@ export function DrilldownDonut({
           centerLabel={currentLabel}
           centerNote={entryCountLabel}
           onSelectSlice={handleSelectSlice}
+          labels={labels}
+          radius={radius}
         />
 
         {/* Interactive Drill-Down Legend */}
-        <ul className="divide-y divide-border/60 max-h-[220px] overflow-y-auto">
+        <ul
+          className={cn('divide-y divide-border/60 max-h-[220px] overflow-y-auto', legendClassName)}
+          // Multi-column legends fill top to bottom, so the order still reads like the ring.
+          style={{ '--legend-rows': Math.ceil(Math.min(entries.length, maxLegendItems) / 2) } as CSSProperties}
+        >
           {entries.slice(0, maxLegendItems).map((entry) => (
             <li key={entry.id}>
               <button
