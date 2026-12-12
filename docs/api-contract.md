@@ -447,6 +447,7 @@ Query params: `filter`, `from`, `to`, `currency`.
       "currency": "EUR",
       "shares": 50.0,
       "price": 30.00,
+      "grossPricePerShare": 30.00,
       "fees": 0.0,
       "taxes": 0.0,
       "portfolioName": "Depot",
@@ -456,6 +457,8 @@ Query params: `filter`, `from`, `to`, `currency`.
   ]
 }
 ```
+
+`price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it.
 
 ---
 

@@ -14,7 +14,7 @@
     "trades": "Trades",
     "dividends": "Dividenden",
     "taxonomies": "Allokation",
-    "transactions": "Transaktionen",
+    "transactions": "Buchungen",
     "activity": "Protokoll",
     "watchlists": "Watchlist",
     "notices": "Meldungen",
@@ -174,7 +174,7 @@
     "chartType": "Diagrammtyp"
   },
   "transactions": {
-    "title": "Transaktionen",
+    "title": "Buchungen",
     "searchPlaceholder": "Wertpapier, Konto oder Notiz suchen…",
     "allTypes": "Alle Typen",
     "date": "Datum",

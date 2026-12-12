@@ -192,8 +192,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobileTitle = isDetailSubView ? detailTitle || t(route.titleKey) : t(route.titleKey);
 
   // Detail pages show their title large in the content (PageHeader); the bar only picks it up once
-  // that large title has scrolled away. Pages without a PageHeader keep the bar title on mobile.
-  const largeTitleShown = isDetailSubView && largeTitleInView === true;
+  // that large title has scrolled away. Until the header has mounted (loading, lazy chunk) the bar
+  // stays empty too, otherwise it would flash a title and fade it out again on every open.
+  const largeTitleShown = isDetailSubView && largeTitleInView !== false;
   const compactDetailTitle = isDetailSubView && largeTitleInView === false ? detailTitle : null;
 
   const handleBack = useBack();

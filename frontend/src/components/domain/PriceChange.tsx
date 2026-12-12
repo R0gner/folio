@@ -4,8 +4,9 @@ import { cn } from '@/lib/cn';
 import { formatDate, formatPercent } from '@/lib/format';
 
 /**
- * Change of the latest price against the price before it (backend `changePct`), with what it refers
- * to: `compact` shows a short "1T" tag (lists), otherwise "ggü. <date of the previous price>".
+ * Change of the latest price against the price before it (backend `changePct`). `compact` adds a
+ * short "1T" tag (lists); the full form stands alone next to the price date. The tooltip always
+ * names the previous price's date.
  */
 export function PriceChange({
   pct,
@@ -26,7 +27,7 @@ export function PriceChange({
   return (
     <span className={cn('inline-flex items-baseline gap-1 tabular-nums', className)} title={since}>
       <span className={tone}>{formatPercent(pct, locale, { signed: true, isRatio: true })}</span>
-      <span className="text-[10px] font-medium text-fg-subtle">{compact ? t('priceChange.day') : since}</span>
+      {compact && <span className="text-[10px] font-medium text-fg-subtle">{t('priceChange.day')}</span>}
     </span>
   );
 }

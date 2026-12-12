@@ -26,7 +26,8 @@ interface MappedTrade {
   kind: 'buy' | 'sell';
   priceIndex: number;
   priceDate: string;
-  priceClose: number;
+  /** Marker height: the execution price, or the close where the booking has none (e.g. delivery at 0). */
+  markerY: number;
   dayMs: number;
 }
 
@@ -138,21 +139,19 @@ export function PriceHistoryChart({
           kind: isBuy ? 'buy' : 'sell',
           priceIndex: idx,
           priceDate: dates[idx],
-          priceClose: values[idx],
+          markerY: tx.grossPricePerShare ?? values[idx],
           dayMs: dayMsList[idx],
         });
       }
     }
 
-    // Deduplicate scatter points per (date, kind) so overlapping same-day trades stay crisp
+    // Markers sit at the execution price (the value axis scales to include them). Same-day trades at
+    // the same price collapse into one point so they stay crisp.
     const buyPointsMap = new Map<string, [string, number]>();
     const sellPointsMap = new Map<string, [string, number]>();
     for (const tr of mappedTrades) {
-      if (tr.kind === 'buy') {
-        buyPointsMap.set(tr.priceDate, [tr.priceDate, tr.priceClose]);
-      } else {
-        sellPointsMap.set(tr.priceDate, [tr.priceDate, tr.priceClose]);
-      }
+      const point: [string, number] = [tr.priceDate, tr.markerY];
+      (tr.kind === 'buy' ? buyPointsMap : sellPointsMap).set(`${tr.priceDate}|${tr.markerY}`, point);
     }
 
     const lineColor = buildBaselineGradient(values, baseline, tokens.positive, tokens.negative);
@@ -281,8 +280,9 @@ export function PriceHistoryChart({
                     tr.tx.shares && tr.tx.shares > 0
                       ? `${formatShares(tr.tx.shares, locale)} ${t('instrument.shares')}`
                       : '';
-                  const pricePart =
-                    tr.tx.price && tr.tx.price > 0
+                  const pricePart = tr.tx.grossPricePerShare
+                    ? `@ ${formatCurrency(tr.tx.grossPricePerShare, currency, locale)}`
+                    : tr.tx.price && tr.tx.price > 0
                       ? `@ ${formatCurrency(tr.tx.price, tr.tx.currency, locale)}`
                       : '';
                   const amtPart = `(${formatCurrency(tr.tx.amount, tr.tx.currency, locale)})`;

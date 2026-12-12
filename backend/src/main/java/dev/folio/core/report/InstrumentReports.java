@@ -26,6 +26,7 @@ import java.util.Optional;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
+import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityEvent;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -33,6 +34,7 @@ import name.abuchen.portfolio.model.TaxesAndFees;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
@@ -107,6 +109,7 @@ public final class InstrumentReports {
             .map(p -> new PricePoint(p.getDate(), PpNumberUtil.quoteValue(p.getValue())))
             .toList();
 
+        CurrencyConverter toSecurityCurrency = scope.converter().with(security.getCurrencyCode());
         List<InstrumentTransaction> txs = new ArrayList<>();
         for (TransactionPair<?> pair : client.getAllTransactions()) {
             Transaction tx = pair.getTransaction();
@@ -125,6 +128,13 @@ public final class InstrumentReports {
             double shares = PpNumberUtil.shares(tx.getShares());
             double grossAmt = PpNumberUtil.money(tx.getMonetaryAmount());
             Double unitPrice = shares > 0.0 ? round4(grossAmt / shares) : null;
+            // Execution price as PP shows it (gross value per share, forex unit honored), in the
+            // security's quote currency so it sits on the same axis as the price history.
+            Double grossPricePerShare = null;
+            if (tx instanceof PortfolioTransaction ptx && ptx.getShares() > 0) {
+                double q = PpNumberUtil.quote(ptx.getGrossPricePerShare(toSecurityCurrency));
+                grossPricePerShare = q > 0.0 ? q : null;
+            }
 
             txs.add(new InstrumentTransaction(
                 tx.getUUID(),
@@ -135,6 +145,7 @@ public final class InstrumentReports {
                 tx.getCurrencyCode(),
                 shares,
                 unitPrice,
+                grossPricePerShare,
                 ReportSupport.fees(tx),
                 ReportSupport.taxes(tx),
                 owner.portfolioName(),
