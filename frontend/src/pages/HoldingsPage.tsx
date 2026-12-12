@@ -1,8 +1,9 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ChevronRight, List, PieChart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { HoldingItem, HoldingsResponse } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
+import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -280,7 +281,6 @@ function HoldingsDonut({
   onOpen: (uuid: string) => void;
 }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
 
   const slices: DonutSliceInput[] = useMemo(() => {
     const open = data.holdings.filter((h) => h.marketValue > 0).sort(BY_VALUE_DESC);
@@ -311,6 +311,9 @@ function HoldingsDonut({
     [onOpen],
   );
 
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const legendItems = useMemo(() => slices.map((s) => ({ ...s, clickable: s.id !== OTHER_SLICE_ID })), [slices]);
+
   if (slices.length === 0) {
     return <EmptyState title={t('holdings.empty')} />;
   }
@@ -326,47 +329,18 @@ function HoldingsDonut({
             className="h-[260px] sm:h-[320px] lg:h-[400px]"
             radius={['58%', '88%']}
             onSelectSlice={select}
+            activeId={activeId}
+            onActiveChange={setActiveId}
           />
         </div>
         <div className="lg:col-span-6">
-          <ul className="divide-y divide-border/60">
-            {slices.map((slice) => {
-              const clickable = slice.id !== OTHER_SLICE_ID;
-              return (
-                <li key={slice.id}>
-                  <button
-                    type="button"
-                    disabled={!clickable}
-                    onClick={() => select(slice)}
-                    className={`w-full flex items-center justify-between gap-2 min-h-[44px] py-2 px-1.5 rounded-lg text-left text-xs transition-colors ${
-                      clickable ? 'hover:bg-surface-hover active:bg-surface-hover cursor-pointer' : 'cursor-default'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: slice.color || CHART_PALETTE[0] }}
-                      />
-                      <span className="truncate text-fg font-medium text-sm">{slice.name}</span>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="tabular-nums text-fg-muted">
-                        {formatCurrency(slice.value, currency, locale)}
-                      </span>
-                      <span className="tabular-nums text-fg font-semibold w-12 text-right">
-                        {formatPercent(slice.weight, locale, { isRatio: true, fractionDigits: 1 })}
-                      </span>
-                      {clickable ? (
-                        <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
-                      ) : (
-                        <span className="w-4 shrink-0" aria-hidden="true" />
-                      )}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <DonutLegend
+            items={legendItems}
+            currency={currency}
+            activeId={activeId}
+            onActiveChange={setActiveId}
+            onSelect={select}
+          />
         </div>
       </div>
     </CardContent>
