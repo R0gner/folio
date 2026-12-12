@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { EChartsCoreOption } from 'echarts';
+import type { EChartsCoreOption } from 'echarts/core';
 import type { TaxonomyCategory } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCurrency, formatPercent } from '@/lib/format';
@@ -84,8 +84,11 @@ export function TreemapChart({ categories, currency, ariaLabel, className }: Tre
       series: [
         {
           type: 'treemap',
-          width: '100%',
-          height: '100%',
+          // Explicit edges: echarts 6 positions a percentage-sized treemap differently than 5.
+          left: 0,
+          top: 0,
+          right: 0,
+          bottom: 0,
           roam: false,
           nodeClick: false,
           breadcrumb: { show: false },

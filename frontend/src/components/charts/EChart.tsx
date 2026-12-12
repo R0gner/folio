@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
-import * as echarts from 'echarts';
-import type { ECharts, EChartsCoreOption } from 'echarts';
+import { echarts, type ECharts, type EChartsCoreOption } from './echartsCore';
 import { cn } from '@/lib/cn';
 import { dismissAllChartTooltips, registerChartTooltip, unregisterChartTooltip } from './chartTooltips';
 

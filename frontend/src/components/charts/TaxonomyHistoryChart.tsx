@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { EChartsCoreOption } from 'echarts';
+import type { EChartsCoreOption } from 'echarts/core';
 import type { TaxonomyHistorySeries } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';

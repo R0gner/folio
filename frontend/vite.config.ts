@@ -114,12 +114,17 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          echarts: ['echarts'],
-          react: ['react', 'react-dom', 'react-router-dom'],
-          tanstack: ['@tanstack/react-query', '@tanstack/react-table'],
+        // Vendor chunks that rarely change between releases stay cached across updates. Pages are not
+        // lazy-loaded on purpose: measured, it made warm starts slower and page switches no faster.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+            { name: 'echarts', test: /node_modules[\\/](echarts|zrender)[\\/]/ },
+            { name: 'tanstack', test: /node_modules[\\/]@tanstack[\\/]/ },
+            { name: 'i18n', test: /node_modules[\\/](i18next|react-i18next)[\\/]/ },
+          ],
         },
       },
     },
