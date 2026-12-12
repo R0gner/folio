@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
+import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { persistentStore } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { cn } from '@/lib/cn';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 
 const isStringArray = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === 'string');
 
@@ -61,8 +60,9 @@ interface DrilldownDonutProps {
   maxLegendItems?: number;
   labels?: ComponentProps<typeof DonutChart>['labels'];
   radius?: [string, string];
-  /** Extra classes for the legend list, e.g. a multi-column grid on wide cards. */
+  /** Extra classes for the legend list (e.g. its max height). */
   legendClassName?: string;
+  legendColumns?: 1 | 2;
 }
 
 export function DrilldownDonut({
@@ -74,7 +74,8 @@ export function DrilldownDonut({
   maxLegendItems = 8,
   labels,
   radius,
-  legendClassName,
+  legendClassName = 'max-h-[220px]',
+  legendColumns = 1,
 }: DrilldownDonutProps) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -170,8 +171,15 @@ export function DrilldownDonut({
     return [...childEntries, ...posEntries];
   }, [activeCategory, taxonomy.categories]);
 
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const legendItems = useMemo(
+    () => entries.slice(0, maxLegendItems).map((e) => ({ ...e, clickable: e.canDrill })),
+    [entries, maxLegendItems],
+  );
+
   const handleActivateEntry = useCallback(
     (entry: DrilldownEntry) => {
+      setActiveId(null);
       if (entry.entryKind === 'category' && entry.canDrill) {
         setPath([...trail.map((c) => c.id), entry.id]);
       } else if (
@@ -261,53 +269,19 @@ export function DrilldownDonut({
           onSelectSlice={handleSelectSlice}
           labels={labels}
           radius={radius}
+          activeId={activeId}
+          onActiveChange={setActiveId}
         />
 
-        {/* Interactive Drill-Down Legend */}
-        <ul
-          className={cn('divide-y divide-border/60 max-h-[220px] overflow-y-auto', legendClassName)}
-          // Multi-column legends fill top to bottom, so the order still reads like the ring.
-          style={{ '--legend-rows': Math.ceil(Math.min(entries.length, maxLegendItems) / 2) } as CSSProperties}
-        >
-          {entries.slice(0, maxLegendItems).map((entry) => (
-            <li key={entry.id}>
-              <button
-                type="button"
-                disabled={!entry.canDrill}
-                onClick={() => handleActivateEntry(entry)}
-                className={`w-full flex items-center justify-between gap-2 min-h-[38px] py-1.5 px-1.5 -mx-1.5 rounded-lg text-left text-xs transition-colors ${
-                  entry.canDrill
-                    ? 'hover:bg-surface-hover active:bg-surface-hover cursor-pointer'
-                    : 'cursor-default'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: entry.color || CHART_PALETTE[0] }}
-                  />
-                  <span className="truncate text-fg font-medium">{entry.name}</span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="tabular-nums text-fg-muted hidden sm:inline">
-                    {formatCurrency(entry.value, currency, locale)}
-                  </span>
-                  <span className="tabular-nums text-fg font-medium w-11 text-right">
-                    {formatPercent(entry.weight, locale, { isRatio: true, fractionDigits: 1 })}
-                  </span>
-                  {entry.canDrill ? (
-                    <ChevronRight
-                      className="h-3.5 w-3.5 text-fg-subtle shrink-0"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <span className="w-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <DonutLegend
+          items={legendItems}
+          currency={currency}
+          activeId={activeId}
+          onActiveChange={setActiveId}
+          onSelect={handleActivateEntry}
+          columns={legendColumns}
+          className={legendClassName}
+        />
       </CardContent>
     </>
   );

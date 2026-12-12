@@ -1,10 +1,10 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatPercent } from '@/lib/format';
 import type { SupportedLocale } from '@/lib/format';
-import { EChart } from './EChart';
+import { EChart, type ChartPoint } from './EChart';
 import { CHART_PALETTE, getChartThemeTokens } from './chartTheme';
 
 export interface DonutSliceInput {
@@ -28,8 +28,19 @@ interface DonutChartProps {
   onSelectSlice?: (slice: DonutSliceInput) => void;
   /** Persistent name + percent labels outside the ring (desktop); slices too thin for one stay hover-only. */
   labels?: boolean;
+  /**
+   * The emphasized slice, shared with a legend (`DonutLegend`). Without it the chart tracks hover and
+   * touch scrubbing on its own.
+   */
+  activeId?: string | null;
+  onActiveChange?: (id: string | null) => void;
 }
 
+/**
+ * Donut with a calm detail readout: the slice under the pointer (mouse hover, or a long-press scrub
+ * around the ring on touch screens) shows its name, value and weight in the center instead of a
+ * floating tooltip. A tap opens the slice via `onSelectSlice`.
+ */
 export function DonutChart({
   slices,
   currency,
@@ -41,8 +52,21 @@ export function DonutChart({
   centerNote,
   onSelectSlice,
   labels = false,
+  activeId,
+  onActiveChange,
 }: DonutChartProps) {
   const { theme, locale } = usePortfolio();
+  const [ownActiveId, setOwnActiveId] = useState<string | null>(null);
+  const currentId = activeId === undefined ? ownActiveId : activeId;
+  const setActive = useCallback(
+    (id: string | null) => {
+      setOwnActiveId(id);
+      onActiveChange?.(id);
+    },
+    [onActiveChange],
+  );
+  const startAngle = useMemo(() => (labels ? labelFriendlyStartAngle(slices) : 90), [labels, slices]);
+  const lastTapRef = useRef(0);
 
   const option = useMemo<EChartsCoreOption>(() => {
     const tokens = getChartThemeTokens(theme);
@@ -60,47 +84,37 @@ export function DonutChart({
 
     return {
       animationDuration: 250,
-      tooltip: {
-        trigger: 'item',
-        triggerOn: 'mousemove',
-        confine: true,
-        extraCssText:
-          'z-index: 10; pointer-events: none; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.22);',
-        backgroundColor: tokens.tooltipBg,
-        borderColor: tokens.tooltipBorder,
-        borderWidth: 1,
-        textStyle: { color: tokens.textColor, fontSize: 12 },
-        formatter: (param: unknown) => {
-          const item = param as { data?: { name: string; value: number; weight: number } };
-          if (!item.data) return '';
-          return `<div style="font-variant-numeric:tabular-nums">
-            <div style="font-weight:600;margin-bottom:2px">${item.data.name}</div>
-            <div>${formatCurrency(item.data.value, currency, locale)} (${formatPercent(item.data.weight, locale, { isRatio: true })})</div>
-          </div>`;
-        },
-      },
       series: [
         {
           type: 'pie',
           radius,
           center: ['50%', '50%'],
-          startAngle: labels ? labelFriendlyStartAngle(slices) : 90,
+          startAngle,
           avoidLabelOverlap: true,
           cursor: onSelectSlice ? 'pointer' : 'default',
           ...(labels ? outsideLabels(tokens, locale) : { label: { show: false } }),
           emphasis: {
             scale: true,
-            scaleSize: 4,
+            scaleSize: 6,
           },
           data,
         },
       ],
     };
-  }, [slices, currency, theme, locale, radius, onSelectSlice, labels]);
+  }, [slices, theme, locale, radius, onSelectSlice, labels, startAngle]);
+
+  const sliceAt = useCallback(
+    (point: ChartPoint, ringOnly: boolean): DonutSliceInput | null => {
+      const index = sliceIndexAt(point, slices, startAngle, ringOnly ? radius : null);
+      return index === null ? null : slices[index];
+    },
+    [slices, startAngle, radius],
+  );
 
   const handleChartClick = useCallback(
     (params: unknown) => {
-      if (!onSelectSlice) return;
+      // A touch tap was already handled by handleTap; ignore the click some browsers still synthesize.
+      if (!onSelectSlice || Date.now() - lastTapRef.current < 600) return;
       const p = params as { dataIndex?: number };
       if (typeof p.dataIndex === 'number' && slices[p.dataIndex]) {
         onSelectSlice(slices[p.dataIndex]);
@@ -109,23 +123,62 @@ export function DonutChart({
     [onSelectSlice, slices],
   );
 
+  const handleTap = useCallback(
+    (point: ChartPoint) => {
+      lastTapRef.current = Date.now();
+      const slice = sliceAt(point, true);
+      if (slice && onSelectSlice) onSelectSlice(slice);
+    },
+    [onSelectSlice, sliceAt],
+  );
+
+  const handleScrub = useCallback(
+    (point: ChartPoint | null) => setActive(point ? (sliceAt(point, false)?.id ?? null) : null),
+    [setActive, sliceAt],
+  );
+
+  const handleHover = useCallback(
+    (index: number | null) => setActive(index === null ? null : (slices[index]?.id ?? null)),
+    [setActive, slices],
+  );
+
+  const activeIndex = slices.findIndex((s) => s.id === currentId);
+  const active = activeIndex >= 0 ? slices[activeIndex] : null;
+  const center = active
+    ? {
+        label: active.name,
+        value: formatCurrency(active.value, currency, locale),
+        note: formatPercent(active.weight, locale, { isRatio: true, fractionDigits: 1 }),
+      }
+    : centerValue
+      ? { label: centerLabel, value: centerValue, note: centerNote }
+      : null;
+
   return (
     <div className={cn('relative w-full', className)}>
       <EChart
         option={option}
         className="w-full h-full min-h-0"
         ariaLabel={ariaLabel}
-        touchScrub={!onSelectSlice}
         onChartClick={onSelectSlice ? handleChartClick : undefined}
+        onItemHover={handleHover}
+        highlightIndex={activeIndex}
+        onTouchScrub={handleScrub}
+        onTouchTap={handleTap}
       />
-      {centerValue && (
+      {center && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
         >
-          {centerLabel && (
-            <span className={cn('font-medium text-fg-muted truncate max-w-[130px] leading-tight', labels ? 'text-xs' : 'text-[11px]')}>
-              {centerLabel}
+          {center.label && (
+            <span
+              className={cn(
+                'font-medium text-fg-muted truncate leading-tight',
+                labels ? 'text-xs max-w-[200px]' : 'text-[11px] max-w-[120px]',
+              )}
+            >
+              {center.label}
             </span>
           )}
           <span
@@ -134,10 +187,17 @@ export function DonutChart({
               labels ? 'text-xl' : 'text-sm sm:text-base',
             )}
           >
-            {centerValue}
+            {center.value}
           </span>
-          {centerNote && (
-            <span className="mt-0.5 text-[11px] text-fg-muted tabular-nums leading-tight">{centerNote}</span>
+          {center.note && (
+            <span
+              className={cn(
+                'mt-0.5 text-fg-muted tabular-nums leading-tight',
+                active ? 'font-semibold text-fg text-xs' : 'text-[11px]',
+              )}
+            >
+              {center.note}
+            </span>
           )}
         </div>
       )}
@@ -147,7 +207,7 @@ export function DonutChart({
 
 function outsideLabels(tokens: ReturnType<typeof getChartThemeTokens>, locale: SupportedLocale) {
   return {
-    // Thinner slices and labels that would still collide after ECharts shifts them keep the tooltip only.
+    // Thinner slices and labels that would still collide after ECharts shifts them show in the center on hover.
     minShowLabelAngle: 4,
     labelLayout: { hideOverlap: true },
     label: {
@@ -191,4 +251,36 @@ function labelFriendlyStartAngle(slices: DonutSliceInput[]): number {
   for (let i = 0; i < best.length; i++) run += fractions[(best.start + i) % slices.length];
   // ECharts angles run counter-clockwise from 3 o'clock while slices are laid out clockwise.
   return 180 + 360 * (before + run / 2);
+}
+
+/**
+ * Index of the slice at a point, by angle only (scrubbing anywhere around the ring works), or, with
+ * `ring`, only when the point lies on the ring itself (taps). Mirrors ECharts' clockwise layout.
+ */
+function sliceIndexAt(
+  point: ChartPoint,
+  slices: DonutSliceInput[],
+  startAngle: number,
+  ring: [string, string] | null,
+): number | null {
+  const dx = point.x - point.width / 2;
+  const dy = point.y - point.height / 2;
+  const distance = Math.hypot(dx, dy);
+  const maxRadius = Math.min(point.width, point.height) / 2;
+  if (ring) {
+    const [inner, outer] = ring.map((r) => (parseFloat(r) / 100) * maxRadius);
+    if (distance < inner - 8 || distance > outer + 12) return null;
+  } else if (distance < 12) {
+    return null;
+  }
+  const total = slices.reduce((sum, s) => sum + Math.max(s.value, 0), 0);
+  if (total <= 0) return null;
+  const angle = (Math.atan2(-dy, dx) * 180) / Math.PI;
+  const fraction = ((((startAngle - angle) % 360) + 360) % 360) / 360;
+  let cumulative = 0;
+  for (let i = 0; i < slices.length; i++) {
+    cumulative += Math.max(slices[i].value, 0) / total;
+    if (fraction < cumulative) return i;
+  }
+  return slices.length - 1;
 }

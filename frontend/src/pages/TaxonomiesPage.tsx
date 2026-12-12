@@ -114,7 +114,8 @@ export function TaxonomiesPage() {
                     maxLegendItems={Infinity}
                     labels={wide}
                     radius={wide ? ['46%', '72%'] : undefined}
-                    legendClassName="lg:max-h-[264px] lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-[repeat(var(--legend-rows),auto)] lg:gap-x-10 lg:divide-y-0"
+                    legendClassName="max-h-[220px] lg:max-h-[264px]"
+                    legendColumns={2}
                   />
                 ) : (
                   <>
