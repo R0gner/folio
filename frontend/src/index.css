@@ -85,6 +85,23 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Radix dropdowns and sheets lock scrolling with `overflow: hidden` on <body> plus a right margin
+   for the scrollbar. Here <html> is the scroller (its overflow-x: clip keeps body's overflow from
+   reaching the viewport), so that made <body> a scroll container of its own: the sticky sidebar and
+   top bar snapped to its top (scrolled pages lost them) and the margin shifted the layout. Lock the
+   viewport instead and keep the scrollbar's gutter, so nothing moves. */
+html {
+  scrollbar-gutter: stable;
+}
+html:has(> body[data-scroll-locked]) {
+  overflow-y: hidden;
+}
+html body[data-scroll-locked] {
+  overflow: visible !important;
+  margin-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px;
+}
+
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

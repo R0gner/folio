@@ -4,17 +4,21 @@
     "subtitle": "Portfolio Performance"
   },
   "nav": {
+    "sections": {
+      "portfolio": "Portfolio",
+      "analysis": "Auswertung"
+    },
     "overview": "Übersicht",
     "holdings": "Bestände",
     "accounts": "Konten & Depots",
     "trades": "Trades",
     "dividends": "Dividenden",
     "taxonomies": "Allokation",
-    "transactions": "Buchungen",
-    "activity": "Aktivitäten",
+    "transactions": "Transaktionen",
+    "activity": "Protokoll",
     "watchlists": "Watchlist",
     "notices": "Meldungen",
-    "quoteSources": "Kursquellen"
+    "settings": "Einstellungen"
   },
   "controls": {
     "allDepots": "Alle Konten & Depots",
@@ -49,7 +53,8 @@
     "filtersActive": "Filter (aktiv)",
     "apply": "Übernehmen",
     "reset": "Zurücksetzen",
-    "categoriesMore": "{{first}} +{{count}}"
+    "categoriesMore": "{{first}} +{{count}}",
+    "more": "Mehr"
   },
   "timeframes": {
     "1M": "1M",
@@ -169,7 +174,7 @@
     "chartType": "Diagrammtyp"
   },
   "transactions": {
-    "title": "Buchungen",
+    "title": "Transaktionen",
     "searchPlaceholder": "Wertpapier, Konto oder Notiz suchen…",
     "allTypes": "Alle Typen",
     "date": "Datum",
@@ -285,7 +290,7 @@
     "duplicateSkippedHint": "Bereits vorhanden, wird übersprungen"
   },
   "activity": {
-    "title": "Aktivitäten & Backups",
+    "title": "Protokoll",
     "tabAudit": "Aktivitäten",
     "tabBackups": "Backups",
     "tabRules": "Regeln",
@@ -625,5 +630,16 @@
     "optional": "Depot und Konto leer lassen, um sie später anzulegen.",
     "create": "Anlegen",
     "dataDir": "Dateien im Datenverzeichnis erscheinen automatisch."
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "tabGeneral": "Allgemein",
+    "tabQuoteSources": "Kursquellen",
+    "appearance": "Darstellung",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel",
+    "reporting": "Berichte",
+    "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}",
+    "tabRules": "Regeln"
   }
 }

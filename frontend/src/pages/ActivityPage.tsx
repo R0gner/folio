@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Eye, FileCode2, History, Pencil, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { History, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { AuditEntry, BackupItem } from '@/api/types';
@@ -7,62 +7,44 @@ import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { CardContent, CardHeader } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { ModalDialog } from '@/components/ui/Dialog';
-import { MarkdownView } from '@/components/ui/MarkdownView';
 import { Notice } from '@/components/ui/Notice';
 import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
-  useAccountingRulesQuery,
   useAuditLogQuery,
   useBackupsQuery,
   useHealthQuery,
   useRestoreBackupMutation,
-  useSaveAccountingRulesMutation,
 } from '@/hooks/useQueries';
 import { formatBytes, formatTimestamp } from '@/lib/format';
 
-const SECTIONS = ['audit', 'backups', 'rules'] as const;
+const SECTIONS = ['audit', 'backups'] as const;
 type ActivitySection = (typeof SECTIONS)[number];
-type RulesViewMode = 'edit' | 'preview';
 
 const LIST_SKELETON = <ListSkeleton rows={2} rowClassName="h-10" className="px-3.5 pb-4 md:px-5" />;
 const auditKey = (e: AuditEntry) => `${e.timestamp}-${e.action}-${e.backupId ?? ''}`;
 
 export function ActivityPage() {
   const { t } = useTranslation();
-  const { locale, selectedFileId } = usePortfolio();
+  const { locale } = usePortfolio();
   const [section, setSection] = useState<ActivitySection>('audit');
   const backupSheet = useRowSheet<BackupItem>();
   const [restoreTarget, setRestoreTarget] = useState<BackupItem | null>(null);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
-  const [copiedRules, setCopiedRules] = useState(false);
-  const [rulesMode, setRulesMode] = useState<RulesViewMode>('preview');
-  const [rulesDraft, setRulesDraft] = useState<string | null>(null);
-  const [rulesSavedNotice, setRulesSavedNotice] = useState(false);
 
   const healthQuery = useHealthQuery();
   const auditQuery = useAuditLogQuery(50);
   const backupsQuery = useBackupsQuery();
-  const rulesQuery = useAccountingRulesQuery();
   const restoreMutation = useRestoreBackupMutation();
   const { isPending: isRestoring, reset: resetRestore } = restoreMutation;
-  const saveRulesMutation = useSaveAccountingRulesMutation();
 
   const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
-  const serverRulesContent = rulesQuery.data?.content ?? rulesQuery.data?.markdown ?? '';
-  const activeRulesText = rulesDraft !== null ? rulesDraft : serverRulesContent;
-  const hasUnsavedRules = rulesDraft !== null && rulesDraft !== serverRulesContent;
-  const isStarterTemplate =
-    rulesQuery.data !== undefined && (rulesQuery.data.custom === false || rulesQuery.data.source === 'default');
 
   const auditColumns = useMemo<DataTableColumn<AuditEntry>[]>(
     () => [
@@ -148,31 +130,9 @@ export function ActivityPage() {
     });
   };
 
-  const handleCopyRules = async () => {
-    if (!activeRulesText) return;
-    try {
-      await navigator.clipboard.writeText(activeRulesText);
-      setCopiedRules(true);
-      setTimeout(() => setCopiedRules(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
 
-  const handleSaveRules = () => {
-    if (isReadOnly || !hasUnsavedRules) return;
-    setRulesSavedNotice(false);
-    saveRulesMutation.mutate(
-      { content: activeRulesText, scope: 'file' },
-      {
-        onSuccess: () => {
-          setRulesDraft(null);
-          setRulesSavedNotice(true);
-          setTimeout(() => setRulesSavedNotice(false), 4000);
-        },
-      },
-    );
-  };
+
+
 
   return (
     <Page>
@@ -191,7 +151,6 @@ export function ActivityPage() {
                 icon: ShieldCheck,
                 count: backupsQuery.data?.backups.length,
               },
-              { value: 'rules', label: t('activity.tabRules'), icon: FileCode2 },
             ]}
           />
         }
@@ -278,101 +237,6 @@ export function ActivityPage() {
           </PageSection>
         )}
 
-        {section === 'rules' && (
-          <PageSection>
-            <CardHeader className="md:pb-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {rulesQuery.data && (
-                  <Badge variant={isStarterTemplate ? 'default' : 'accent'}>
-                    {isStarterTemplate ? t('activity.rulesSourceDefault') : t('activity.rulesSourceCustom')}
-                  </Badge>
-                )}
-                {hasUnsavedRules && <Badge variant="default">{t('activity.unsavedChanges')}</Badge>}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {!isReadOnly && (
-                  <SegmentedControl
-                    value={rulesMode}
-                    onValueChange={setRulesMode}
-                    ariaLabel={t('activity.tabRules')}
-                    size="sm"
-                    options={[
-                      { value: 'preview', label: t('activity.previewMode'), icon: Eye },
-                      { value: 'edit', label: t('activity.editMode'), icon: Pencil },
-                    ]}
-                  />
-                )}
-                {!isReadOnly && hasUnsavedRules && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={saveRulesMutation.isPending}
-                    onClick={() => {
-                      setRulesDraft(null);
-                      saveRulesMutation.reset();
-                    }}
-                  >
-                    {t('activity.discardChanges')}
-                  </Button>
-                )}
-                {!isReadOnly && (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    disabled={!hasUnsavedRules}
-                    busy={saveRulesMutation.isPending}
-                    onClick={handleSaveRules}
-                  >
-                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{saveRulesMutation.isPending ? t('activity.savingRules') : t('activity.saveRules')}</span>
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!activeRulesText}
-                  onClick={() => void handleCopyRules()}
-                >
-                  {copiedRules ? (
-                    <Check className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{copiedRules ? t('activity.copied') : t('activity.copyRules')}</span>
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-xs text-fg-muted">
-                {t('activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
-              </p>
-              {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
-              {rulesSavedNotice && <Notice tone="success">{t('activity.rulesSaved')}</Notice>}
-              <MutationError mutation={saveRulesMutation} />
-
-              <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
-                {() =>
-                  !isReadOnly && rulesMode === 'edit' ? (
-                    <textarea
-                      value={activeRulesText}
-                      onChange={(e) => {
-                        setRulesDraft(e.target.value);
-                        if (rulesSavedNotice) setRulesSavedNotice(false);
-                      }}
-                      aria-label={t('activity.tabRules')}
-                      placeholder={t('activity.rulesEditorPlaceholder')}
-                      spellCheck={false}
-                      className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-18.5rem)] md:min-h-[460px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
-                    />
-                  ) : (
-                    <MarkdownView content={activeRulesText} />
-                  )
-                }
-              </QueryState>
-            </CardContent>
-          </PageSection>
-        )}
       </TabPanel>
 
       <RowSheet sheet={backupSheet}>

@@ -4,6 +4,10 @@
     "subtitle": "Portfolio Performance"
   },
   "nav": {
+    "sections": {
+      "portfolio": "Portfolio",
+      "analysis": "Analysis"
+    },
     "overview": "Overview",
     "holdings": "Holdings",
     "accounts": "Accounts & Depots",
@@ -11,10 +15,10 @@
     "dividends": "Dividends",
     "taxonomies": "Allocation",
     "transactions": "Transactions",
-    "activity": "Activity",
+    "activity": "Log",
     "watchlists": "Watchlist",
     "notices": "Alerts",
-    "quoteSources": "Quote sources"
+    "settings": "Settings"
   },
   "controls": {
     "allDepots": "All Accounts & Depots",
@@ -49,7 +53,8 @@
     "filtersActive": "Filters (active)",
     "apply": "Apply",
     "reset": "Reset",
-    "categoriesMore": "{{first}} +{{count}}"
+    "categoriesMore": "{{first}} +{{count}}",
+    "more": "More"
   },
   "timeframes": {
     "1M": "1M",
@@ -285,8 +290,8 @@
     "duplicateSkippedHint": "Already booked, will be skipped"
   },
   "activity": {
-    "title": "Activity & Backups",
-    "tabAudit": "Audit Log",
+    "title": "Log",
+    "tabAudit": "Activity",
     "tabBackups": "Backups",
     "tabRules": "Rules",
     "readOnlyBanner": "Read-only mode is active. Imports and backup restores are disabled.",
@@ -625,5 +630,16 @@
     "optional": "Leave depot and account empty to add them later.",
     "create": "Create",
     "dataDir": "Files placed in the data directory appear automatically."
+  },
+  "settings": {
+    "title": "Settings",
+    "tabGeneral": "General",
+    "tabQuoteSources": "Quote sources",
+    "appearance": "Appearance",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "reporting": "Reports",
+    "currencyHint": "Default for every view. Base currency of the file: {{base}}",
+    "tabRules": "Rules"
   }
 }

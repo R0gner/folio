@@ -68,6 +68,7 @@ Before implementing `v0.5`, Folio will explicitly decide between three dashboard
 ## `v0.6+` — Watchlists, Alerts, Savings Plans & Optional Broker Modules
 
 - **Watchlists & Price Alerts:** Read and manage PP native `client.getWatchlists()` with configurable price/drawdown alert notifications (Webhook / Pushover / Telegram).
+- **Push notifications (Web Push for the installed PWA):** price alerts and "your agent processed something" (e.g. an import or booking done via MCP). Lives in the pinned sidebar footer next to Alerts and Settings. Open question: one inbox together with the existing Alerts (Meldungen, data problems such as broken quote feeds) with a per-type push switch, or a separate Notifications entry. Not started.
 - **Savings Plans Overview:** Visualize and track PP native `client.getPlans()` (Sparpläne).
 - **AI Auto-Classification:** Lightweight workflow to suggest and apply taxonomy classifications for unassigned securities.
 - **Optional Decoupled Broker Modules:** Strictly opt-in, decoupled broker sync/execution adapters (configured externally via user tokens), keeping Folio core 100% broker-agnostic.

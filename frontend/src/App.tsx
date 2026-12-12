@@ -26,7 +26,7 @@ import { useFilesQuery } from '@/hooks/useQueries';
 import { AccountsPage } from '@/pages/AccountsPage';
 import { ActivityPage } from '@/pages/ActivityPage';
 import { NoticesPage } from '@/pages/NoticesPage';
-import { QuoteSourcesPage } from '@/pages/QuoteSourcesPage';
+import { SettingsPage } from '@/pages/SettingsPage';
 import { DevComponentsPage } from '@/pages/DevComponentsPage';
 import { DividendsPage } from '@/pages/DividendsPage';
 import { HoldingsPage } from '@/pages/HoldingsPage';
@@ -36,7 +36,7 @@ import { TaxonomiesPage } from '@/pages/TaxonomiesPage';
 import { TradesPage } from '@/pages/TradesPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
 import { WatchlistsPage } from '@/pages/WatchlistsPage';
-import { securityPath } from '@/lib/routes';
+import { securityPath, settingsPath } from '@/lib/routes';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -140,7 +140,8 @@ function FolioRoutes() {
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="/notices" element={<NoticesPage />} />
-          <Route path="/quote-sources" element={<QuoteSourcesPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/quote-sources" element={<Navigate to={settingsPath('quote-sources')} replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </RouteErrorBoundary>

@@ -5,10 +5,10 @@ import {
   Coins,
   Eye,
   History,
-  KeyRound,
   Landmark,
   LayoutDashboard,
   PieChart,
+  Settings,
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,23 +23,36 @@ export interface NavRoute {
   icon: LucideIcon;
   /** Match only the exact path (otherwise sub-paths keep this entry active). */
   end?: boolean;
-  /** `system` entries (notices, setup) sit apart at the bottom of the navigation. */
-  group?: 'main' | 'system';
+  /** Navigation section: the headed sections on top, `footer` in the pinned area at the bottom. */
+  section: NavSection | 'footer';
 }
 
+/** Headed sidebar sections, in display order. */
+export const NAV_SECTIONS = ['portfolio', 'analysis'] as const;
+export type NavSection = (typeof NAV_SECTIONS)[number];
+
 export const NAV_ROUTES: readonly NavRoute[] = [
-  { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true },
-  { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true },
-  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
-  { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark },
-  { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye },
-  { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp },
-  { to: '/dividends', labelKey: 'nav.dividends', icon: Coins },
-  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart },
-  { to: '/activity', labelKey: 'nav.activity', icon: History },
-  { to: '/notices', labelKey: 'nav.notices', icon: Bell, group: 'system' },
-  { to: '/quote-sources', labelKey: 'nav.quoteSources', icon: KeyRound, group: 'system' },
+  { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true, section: 'portfolio' },
+  { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true, section: 'portfolio' },
+  { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight, section: 'portfolio' },
+  { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark, section: 'portfolio' },
+  { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye, section: 'portfolio' },
+  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
+  { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
+  { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
+  { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
+  { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
+  { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
 ];
+
+/** Settings tabs; `?tab=` selects one. */
+export const SETTINGS_TABS = ['general', 'quote-sources', 'rules'] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+/** The only place that knows the settings URL. */
+export function settingsPath(tab?: SettingsTab): string {
+  return tab && tab !== 'general' ? `/settings?tab=${tab}` : '/settings';
+}
 
 /** Path of the notices view; its nav entry carries the open-notices badge. */
 export const NOTICES_PATH = '/notices';
