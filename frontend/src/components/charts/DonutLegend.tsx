@@ -14,10 +14,14 @@ export interface DonutLegendItem extends DonutSliceInput {
 
 const LONG_PRESS_MS = 200;
 const MOVE_CANCEL_PX = 8;
+/** Distance from the list's top/bottom edge where scrubbing starts to scroll it. */
+const EDGE_PX = 32;
+const MAX_SPEED = 14;
 
 /**
  * Legend of a `DonutChart`, linked through `activeId`: hovering a row (or long-press scrubbing up and
- * down the list on touch screens, which then doesn't scroll the page) emphasizes its slice, and the
+ * down the list on touch screens, which then doesn't scroll the page; near or past the list's edge it
+ * scrolls on by itself) emphasizes its slice, and the
  * slice under the pointer highlights its row.
  */
 export function DonutLegend<T extends DonutLegendItem>({
@@ -65,9 +69,32 @@ export function DonutLegend<T extends DonutLegendItem>({
     let scrubbing = false;
     let startX = 0;
     let startY = 0;
+    let fingerX = 0;
+    let fingerY = 0;
+    let frame = 0;
 
-    const idAt = (x: number, y: number) =>
-      (document.elementFromPoint(x, y)?.closest('[data-slice-id]') as HTMLElement | null)?.dataset.sliceId ?? null;
+    // The row at the finger, clamped into the list so dragging past its edge picks the edge row.
+    const pick = () => {
+      const rect = list.getBoundingClientRect();
+      const y = Math.min(Math.max(fingerY, rect.top + 4), rect.bottom - 4);
+      const x = Math.min(Math.max(fingerX, rect.left + 4), rect.right - 4);
+      const id =
+        (document.elementFromPoint(x, y)?.closest('[data-slice-id]') as HTMLElement | null)?.dataset.sliceId ?? null;
+      if (id) onActiveChangeRef.current(id);
+    };
+    // Near or past the top/bottom edge the list keeps scrolling while scrubbing, faster the further out.
+    const autoScroll = () => {
+      frame = 0;
+      if (!scrubbing) return;
+      const rect = list.getBoundingClientRect();
+      const depth =
+        fingerY > rect.bottom - EDGE_PX ? fingerY - (rect.bottom - EDGE_PX) : fingerY < rect.top + EDGE_PX ? fingerY - (rect.top + EDGE_PX) : 0;
+      if (depth === 0) return;
+      const before = list.scrollTop;
+      list.scrollTop += Math.max(-MAX_SPEED, Math.min(MAX_SPEED, depth * 0.25));
+      if (list.scrollTop !== before) pick();
+      frame = requestAnimationFrame(autoScroll);
+    };
     const clearTimer = () => {
       if (timer !== null) clearTimeout(timer);
       timer = null;
@@ -75,29 +102,33 @@ export function DonutLegend<T extends DonutLegendItem>({
     const onStart = (e: TouchEvent) => {
       clearTimer();
       if (e.touches.length !== 1) return;
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
+      startX = fingerX = e.touches[0].clientX;
+      startY = fingerY = e.touches[0].clientY;
       timer = setTimeout(() => {
         scrubbing = true;
         navigator.vibrate?.(10);
-        onActiveChangeRef.current(idAt(startX, startY));
+        pick();
       }, LONG_PRESS_MS);
     };
     const onMove = (e: TouchEvent) => {
       const touch = e.touches[0];
       if (!touch) return;
+      fingerX = touch.clientX;
+      fingerY = touch.clientY;
       if (!scrubbing) {
-        if (Math.abs(touch.clientX - startX) > MOVE_CANCEL_PX || Math.abs(touch.clientY - startY) > MOVE_CANCEL_PX) {
+        if (Math.abs(fingerX - startX) > MOVE_CANCEL_PX || Math.abs(fingerY - startY) > MOVE_CANCEL_PX) {
           clearTimer();
         }
         return;
       }
       e.preventDefault();
-      const id = idAt(touch.clientX, touch.clientY);
-      if (id) onActiveChangeRef.current(id);
+      pick();
+      if (!frame) frame = requestAnimationFrame(autoScroll);
     };
     const onEnd = () => {
       clearTimer();
+      cancelAnimationFrame(frame);
+      frame = 0;
       if (!scrubbing) return;
       scrubbing = false;
       suppressNextClick('touch');
@@ -109,6 +140,7 @@ export function DonutLegend<T extends DonutLegendItem>({
     list.addEventListener('touchcancel', onEnd, { passive: true });
     return () => {
       clearTimer();
+      cancelAnimationFrame(frame);
       list.removeEventListener('touchstart', onStart);
       list.removeEventListener('touchmove', onMove);
       list.removeEventListener('touchend', onEnd);
