@@ -1,0 +1,38 @@
+name: Docs
+
+# Feature Map guard (see AGENTS.md section 5). Separate from CI so that editing a
+# PR title (e.g. adding [no-docs]) re-runs only this check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+
+      - name: Feature map and docs coverage
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --name-only "$BASE...$HEAD" > /tmp/changed.txt
+            ARGS="--changed /tmp/changed.txt"
+            case "$TITLE" in *"[no-docs]"*) ARGS="$ARGS --skip" ;; esac
+          fi
+          node .agents/skills/verify-folio/scripts/check-feature-map.mjs $ARGS

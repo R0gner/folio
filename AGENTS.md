@@ -107,6 +107,7 @@ Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a l
   3. `Driving it with <harness>`
   4. `Gotchas`
 - **Prove changes live:** Whenever you add or change a user-facing feature, update its feature map entry and prove the real user path end-to-end (backend + frontend + observable side effects) against a disposable fixture directory.
+- **The `Docs` check enforces it:** `.agents/skills/verify-folio/scripts/check-feature-map.mjs` (CI workflow `docs.yml`) fails when a feature file breaks the 4-section contract or the index, when a nav route in `lib/routes.ts` is not named in any feature file, or when a PR changes pages, routes, layout/domain components without touching the Feature Map, or API routes/operations without touching `docs/api-contract.md`. Only a PR that changes nothing user-visible may opt out with `[no-docs]` in its title. A PR is not mergeable while `Docs` is red.
 - **Never weaken a check to make it pass.** If a feature or fixture lacks a precondition, report the failure honestly and document it under `Gotchas`.
 - **Periodic gardening:** After development sessions, run `.agents/skills/maintain-verification/SKILL.md` to audit source vs. feature map drift and verify every mapped feature live.
 - **Formal verification target:** Once `PersistenceService` (ReadWriteLock + File-Watcher Auto-Reload + Optimistic `mtime`/Hash Guard + Atomic Save) is implemented, create a dedicated formal verification skill (e.g., TLA+ / property-based concurrency check) guarding against lost updates and corrupted saves.

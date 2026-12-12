@@ -207,6 +207,16 @@ application {
     mainClass.set("dev.folio.FolioApplication")
 }
 
+// Downloads every Maven dependency without compiling, so the Docker build can cache
+// them in a layer that only changes with the build files.
+val resolveDependencies by tasks.registering {
+    group = "build setup"
+    description = "Resolves the compile and runtime classpaths (Docker layer caching)."
+    dependsOn(downloadPpLibs)
+    val classpaths = listOf(configurations.compileClasspath, configurations.runtimeClasspath)
+    doLast { classpaths.forEach { it.get().resolve() } }
+}
+
 tasks.compileJava {
     dependsOn(downloadPpLibs)
     options.encoding = "UTF-8"

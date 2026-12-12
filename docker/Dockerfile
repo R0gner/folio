@@ -27,8 +27,9 @@ COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts backen
 COPY backend/gradle ./gradle
 RUN chmod +x gradlew
 
-# Cached layer: download, SHA-256 verify, extract & signature-strip PP-Core JARs
-RUN ./gradlew --no-daemon downloadPpLibs && rm -rf build/pp-cache
+# Cached layer (changes only with the build files): PP-Core JARs (download, SHA-256
+# verify, extract, strip signatures) plus every Maven dependency, in one Gradle run.
+RUN ./gradlew --no-daemon resolveDependencies && rm -rf build/pp-cache
 
 # Copy backend source and assemble installDist (bin/folio-backend + lib/*.jar)
 COPY backend/src ./src
