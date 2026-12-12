@@ -289,13 +289,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
             aria-expanded={!collapsed}
             title={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
-            className="absolute left-4 top-3"
+            className="absolute right-4 top-3"
           >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
+            {/* Rides the sidebar's right edge; the icon fades in after the morph so it never crosses the gliding brand. */}
+            <span
+              key={collapsed ? 'open' : 'close'}
+              className="animate-[folio-fade-in_150ms_ease-out_220ms_both] motion-reduce:animate-none"
+            >
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </span>
           </Button>
         </div>
 
@@ -336,11 +338,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Desktop brand: one fixed element that glides between the sidebar's top row (expanded)
-          and the start of the header bar (collapsed), so the logo never disappears. */}
+      {/* Desktop brand: one fixed element that glides between the start of the sidebar's top row
+          (expanded, collapse button at the row's right end) and the start of the header bar
+          (collapsed, the expand button then fills the narrow sidebar row), so the logo never disappears. */}
       <NavLink
         to="/"
-        style={{ transform: `translateX(${collapsed ? '5.5rem' : '3.5rem'})` }}
+        style={{ transform: `translateX(${collapsed ? '5.5rem' : '1.25rem'})` }}
         className={cn(
           'hidden md:flex fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',
           SIDEBAR_MOTION,

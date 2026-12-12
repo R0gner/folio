@@ -37,16 +37,16 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight, section: 'portfolio' },
   { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark, section: 'portfolio' },
   { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye, section: 'portfolio' },
+  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
-  { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
 ];
 
 /** Settings tabs; `?tab=` selects one. */
-export const SETTINGS_TABS = ['general', 'quote-sources'] as const;
+export const SETTINGS_TABS = ['general', 'quote-sources', 'rules'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 /** The only place that knows the settings URL. */

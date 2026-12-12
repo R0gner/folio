@@ -15,7 +15,7 @@
     "dividends": "Dividends",
     "taxonomies": "Allocation",
     "transactions": "Transactions",
-    "activity": "Activity log",
+    "activity": "Log",
     "watchlists": "Watchlist",
     "notices": "Alerts",
     "settings": "Settings"
@@ -290,8 +290,8 @@
     "duplicateSkippedHint": "Already booked, will be skipped"
   },
   "activity": {
-    "title": "Activity log & Backups",
-    "tabAudit": "Activity log",
+    "title": "Log",
+    "tabAudit": "Activity",
     "tabBackups": "Backups",
     "tabRules": "Rules",
     "readOnlyBanner": "Read-only mode is active. Imports and backup restores are disabled.",
@@ -639,6 +639,7 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "reporting": "Reports",
-    "currencyHint": "Default for every view. Base currency of the file: {{base}}"
+    "currencyHint": "Default for every view. Base currency of the file: {{base}}",
+    "tabRules": "Rules"
   }
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { KeyRound, Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import { FileCode2, KeyRound, Moon, SlidersHorizontal, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -10,13 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { SETTINGS_TABS, type SettingsTab } from '@/lib/routes';
+import { AccountingRulesSettings } from '@/components/domain/AccountingRulesSettings';
 import { QuoteSourcesSettings } from '@/components/domain/QuoteSourcesSettings';
 
 function isSettingsTab(value: string | null): value is SettingsTab {
   return SETTINGS_TABS.includes(value as SettingsTab);
 }
 
-/** App settings: appearance, default reporting currency and the quote sources (`?tab=`). */
+/** App settings: appearance, default reporting currency, quote sources and accounting rules (`?tab=`). */
 export function SettingsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -37,12 +38,15 @@ export function SettingsPage() {
             tabs={[
               { value: 'general', label: t('settings.tabGeneral'), icon: SlidersHorizontal },
               { value: 'quote-sources', label: t('settings.tabQuoteSources'), icon: KeyRound },
+              { value: 'rules', label: t('settings.tabRules'), icon: FileCode2 },
             ]}
           />
         }
       />
       <TabPanel index={SETTINGS_TABS.indexOf(tab)}>
-        {tab === 'general' ? <GeneralSettings /> : <QuoteSourcesSettings />}
+        {tab === 'general' && <GeneralSettings />}
+        {tab === 'quote-sources' && <QuoteSourcesSettings />}
+        {tab === 'rules' && <AccountingRulesSettings />}
       </TabPanel>
     </Page>
   );

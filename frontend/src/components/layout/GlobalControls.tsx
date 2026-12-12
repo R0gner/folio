@@ -94,7 +94,7 @@ export function FilterControls() {
 export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
   const { t } = useTranslation();
   const { authMode, logout } = useAuth();
-  const { selectedFileId, locale, setLocale } = usePortfolio();
+  const { selectedFileId } = usePortfolio();
   const healthQuery = useHealthQuery();
   const refreshMutation = useRefreshQuotesMutation();
 
@@ -103,41 +103,6 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
 
   return (
     <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
-      {/* Language Toggle (EN / DE) */}
-      <div className={cn(isMobile ? 'flex items-center justify-between' : 'flex items-center')}>
-        {isMobile && (
-          <span className="text-xs font-medium text-fg-muted">{t('controls.language')}</span>
-        )}
-        <div
-          role="group"
-          aria-label={t('controls.language')}
-          className="inline-flex rounded-lg border border-border bg-surface p-0.5"
-        >
-          <button
-            type="button"
-            onClick={() => setLocale('en')}
-            aria-pressed={locale === 'en'}
-            className={cn(
-              'px-2.5 py-1.5 md:px-2 md:py-1 text-xs font-medium rounded-md transition-colors cursor-pointer',
-              locale === 'en' ? 'bg-accent/15 text-accent' : 'text-fg-muted hover:text-fg',
-            )}
-          >
-            EN
-          </button>
-          <button
-            type="button"
-            onClick={() => setLocale('de')}
-            aria-pressed={locale === 'de'}
-            className={cn(
-              'px-2.5 py-1.5 md:px-2 md:py-1 text-xs font-medium rounded-md transition-colors cursor-pointer',
-              locale === 'de' ? 'bg-accent/15 text-accent' : 'text-fg-muted hover:text-fg',
-            )}
-          >
-            DE
-          </button>
-        </div>
-      </div>
-
       {/* Import PDF / CSV (hidden cleanly in Demo Mode or Read-Only mode) */}
       {!isReadOnly && onOpenImport && (
         <Button

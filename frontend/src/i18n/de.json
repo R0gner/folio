@@ -290,8 +290,8 @@
     "duplicateSkippedHint": "Bereits vorhanden, wird übersprungen"
   },
   "activity": {
-    "title": "Protokoll & Backups",
-    "tabAudit": "Protokoll",
+    "title": "Protokoll",
+    "tabAudit": "Aktivitäten",
     "tabBackups": "Backups",
     "tabRules": "Regeln",
     "readOnlyBanner": "Schreibschutz ist aktiv. Importe und Backup-Wiederherstellungen sind deaktiviert.",
@@ -639,6 +639,7 @@
     "themeLight": "Hell",
     "themeDark": "Dunkel",
     "reporting": "Berichte",
-    "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}"
+    "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}",
+    "tabRules": "Regeln"
   }
 }
