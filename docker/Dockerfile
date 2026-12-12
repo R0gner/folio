@@ -29,7 +29,9 @@ RUN chmod +x gradlew
 
 # Cached layer (changes only with the build files): PP-Core JARs (download, SHA-256
 # verify, extract, strip signatures) plus every Maven dependency, in one Gradle run.
-RUN ./gradlew --no-daemon resolveDependencies && rm -rf build/pp-cache
+# Maven Central answers 429 when several CI builds resolve at once: retry with backoff.
+RUN for wait in 0 20 40; do sleep $wait; ./gradlew --no-daemon resolveDependencies && break; \
+      [ $wait = 40 ] && exit 1; done; rm -rf build/pp-cache
 
 # Copy backend source and assemble installDist (bin/folio-backend + lib/*.jar)
 COPY backend/src ./src
