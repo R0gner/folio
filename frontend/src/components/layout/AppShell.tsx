@@ -196,6 +196,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   // stays empty too, otherwise it would flash a title and fade it out again on every open.
   const largeTitleShown = isDetailSubView && largeTitleInView !== false;
   const compactDetailTitle = isDetailSubView && largeTitleInView === false ? detailTitle : null;
+  // The bar text only changes while it is visible: a title arriving while the bar fades out (the
+  // detail name replacing "Bestände") would otherwise blink through the fade.
+  const [barTitle, setBarTitle] = useState(mobileTitle);
+  if (!largeTitleShown && barTitle !== mobileTitle) setBarTitle(mobileTitle);
 
   const handleBack = useBack();
 
@@ -400,7 +404,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 largeTitleShown && 'opacity-0 translate-y-1',
               )}
             >
-              {mobileTitle}
+              {barTitle}
             </h1>
             {IS_DEMO_MODE && !isDetailSubView && (
               <Badge variant="accent" className="text-[10px] px-1.5 py-0 shrink-0">
