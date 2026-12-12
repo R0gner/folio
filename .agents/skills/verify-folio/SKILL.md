@@ -66,9 +66,10 @@ Every user-facing feature has a maintained recipe in `.agents/skills/verify-foli
 
 Core harness commands:
 - **Navigate & set viewport:** `$CTRL browser open / --viewport 1440x900` (or `375x812` for Mobile). Viewport is persisted in `state.json` across subsequent commands.
-- **Click by ARIA role & accessible name:** `$CTRL browser click --role button --name "Max"`
+- **Click by ARIA role & accessible name:** `$CTRL browser click --role button --name "Max"` (roles: `button`, `link`, `tab`, `combobox`, `textbox`, `row`, `switch`, `radio`, `option`, `treeitem`, `checkbox`)
+- **Pick from a select (Radix or native):** `$CTRL browser select --name "Accounts & depots" --option "Brokerage Account"` opens the combobox and picks the option in one step (a separate `click` on the trigger closes again when the next command attaches).
 - **Fill an input by label/placeholder:** `$CTRL browser fill --placeholder "Search" --value "iShares"`
-- **Audit page health:** `$CTRL browser audit` — returns JSON with `errors` (console/page errors), `horizontalOverflow` (`scrollWidth > innerWidth + 1`), `canvasCount`, `brokenCanvasCount`, `themeClass`, and active `heading`.
+- **Audit page health:** `$CTRL browser audit` — returns JSON with `errors` (console/page errors), `horizontalOverflow` (`scrollWidth > innerWidth + 1`), `canvasCount`, `brokenCanvasCount`, `themeClass`, and the first visible `h1`/`h2` as `heading`.
 - **Automated UI Quality Audit (`audit-ui`, Tarn-inspired):** `$CTRL audit-ui` (or `$CTRL browser audit-ui --min-touch 44`) — runs automated checks for horizontal overflow with culprit detection, zero broken canvases, console/runtime errors, tooltip z-index vs. drawer/bottom-nav non-overlap, mobile tap-target sizes (`>= 44x44px`), and alpha-composited WCAG AA text contrast (`>= 4.5:1` normal / `>= 3.0:1` large) in both Dark & Light modes.
 - **Call REST API:** `$CTRL api GET /api/v1/files/sample/overview?currency=USD` (supports `--token <tok>`, `--cookie <c>`, `--body <json>`).
 
@@ -106,4 +107,4 @@ Cleanup sends `SIGTERM` (and `SIGKILL` fallback) **only** to the exact `folioPid
 
 ## Helpers
 
-- `.agents/skills/verify-folio/scripts/control-folio.mjs` (executable): zero-dependency Node 22 CLI implementing `launch`, `doctor`, `api`, `browser` (`start`, `open`, `click`, `fill`, `snapshot`, `screenshot`, `audit`, `eval`), and `cleanup`. Invoke directly (`./.agents/skills/verify-folio/scripts/control-folio.mjs <cmd>`).
+- `.agents/skills/verify-folio/scripts/control-folio.mjs` (executable): zero-dependency Node 22 CLI implementing `launch`, `doctor`, `api`, `browser` (`start`, `open`, `click`, `select`, `fill`, `snapshot`, `screenshot`, `audit`, `eval`), and `cleanup`. Invoke directly (`./.agents/skills/verify-folio/scripts/control-folio.mjs <cmd>`).

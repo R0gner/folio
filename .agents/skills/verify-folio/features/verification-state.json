@@ -1,6 +1,6 @@
 {
   "_doc": "Nightly gardening state, see ../../maintain-verification/SKILL.md (Nightly mode). sources: paths whose changes make a feature due; verified: last nightly verification (UTC date + main commit). lastRun: main commit the last nightly run looked at.",
-  "lastRun": null,
+  "lastRun": "9fb612f142168721e226474f742ea92a74894460",
   "features": {
     "accounts-and-depots": {
       "sources": [
@@ -9,7 +9,10 @@
         "frontend/src/components/domain/LedgerPanel.tsx",
         "backend/src/main/java/dev/folio/core/report/AccountReports.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-12",
+        "commit": "9fb612f142168721e226474f742ea92a74894460"
+      }
     },
     "agent-write-api": {
       "sources": [
@@ -18,7 +21,10 @@
         "backend/src/main/java/dev/folio/api/WriteRoutes.java",
         "backend/src/main/java/dev/folio/api/mcp/"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-12",
+        "commit": "9fb612f142168721e226474f742ea92a74894460"
+      }
     },
     "dashboard-overview": {
       "sources": [
@@ -31,7 +37,10 @@
         "backend/src/main/java/dev/folio/core/report/OverviewReports.java",
         "backend/src/main/java/dev/folio/core/report/PerformanceReports.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-12",
+        "commit": "9fb612f142168721e226474f742ea92a74894460"
+      }
     },
     "depot-and-file-filtering": {
       "sources": [
@@ -40,7 +49,10 @@
         "frontend/src/components/domain/CategoryFilter.tsx",
         "backend/src/main/java/dev/folio/core/report/ReportScope.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-12",
+        "commit": "9fb612f142168721e226474f742ea92a74894460"
+      }
     },
     "dividends-and-taxonomies": {
       "sources": [

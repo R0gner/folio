@@ -6,16 +6,17 @@ Global controls let a user scope all KPIs, charts, holdings, dividends, and tran
 
 - `filter-by-depot` scopes Overview, Holdings, Performance, Dividends, and Transactions to one depot UUID via PP `PortfolioClientFilter`.
 - `filter-by-account` scopes views to a single cash account UUID via PP `AccountClientFilter`.
-- `filter-by-category` narrows every view to the securities (and cash accounts) of the selected taxonomy categories (OR within a taxonomy, AND across taxonomies, partial weights multiplied), applied with "Übernehmen" in the picker; combinable with a depot/account (`?filter=<depotUuid>,<taxonomyId>:<categoryId>`).
+- `filter-by-category` narrows every view to the securities (and cash accounts) of the selected taxonomy categories (OR within a taxonomy, AND across taxonomies, partial weights multiplied), picked in a sheet and applied with `Apply` (`Reset` clears the draft); combinable with a depot/account (`?filter=<depotUuid>,<taxonomyId>:<categoryId>`).
 - `currency-conversion` converts all monetary figures on the backend using PP FX rates.
 - `multi-file-switcher` renders a file selector in the header only when `files.length > 1`.
+- `filter-persistence` keeps the chosen file across reloads (`localStorage` `folio.fileId`); depot/account and category filters are session state and reset to all on reload and on file switch.
 
 ## How to get to it (user POV)
 
-- Desktop: use the `Accounts & depots`, `Category` (only when the file has taxonomies; opens a sheet with a collapsible taxonomy tree and search, the path to the current choice expanded), and (when >1 file exists) file switcher controls in the top header.
-- Mobile (`375x812`): tap `Filters` in the top bar. The sheet lists the filters (file when >1, Accounts & depots, Category) with their current value and a bottom `Reset` (depot + category). Each row opens a level in the same sheet: `Back` top left discards, `Reset` resets the draft, `Apply` applies and returns. No nested sheets or popups.
+- Desktop: use the `Accounts & depots` select (placeholder `All Accounts & Depots`), `Category` (only when the file has taxonomies; opens a `Category` sheet with a collapsible taxonomy tree, `Search category`, `Reset` and `Apply`, the path to the current choice expanded), and (when >1 file exists) the `Portfolio file` select in the top header.
+- Mobile (`375x812`): tap `Filters` in the top bar (named `Filters (active)` while a filter is set). The sheet lists the filters (file when >1, Accounts & depots, Category) with their current value and a bottom `Reset` (depot + category). Each row opens a level in the same sheet: `Back` top left discards, `Reset` resets the draft, `Apply` applies and returns. No nested sheets or popups.
 - Reporting currency: Settings → General → Reports.
-- API: pass `?filter=<uuid>`, `?currency=USD`, or target `/api/v1/files/{id}/*`.
+- API: pass `?filter=<uuid>`, `?filter=<taxonomyId>:<categoryId>`, `?currency=USD`, or target `/api/v1/files/{id}/*`.
 
 ## Driving it with control-folio
 
@@ -26,13 +27,17 @@ Preconditions:
 - **List depots and accounts.** Run `$CTRL api GET /api/v1/files/sample/accounts`. Returns HTTP `200` with `portfolios` (2 depots in `sample.xml`) and `accounts` (4 cash accounts).
 - **Filter Overview by depot UUID.** Copy the first depot UUID from `/accounts` and run `$CTRL api GET "/api/v1/files/sample/overview?filter=<depotUuid>"`. Returns HTTP `200` with `filter: "<depotUuid>"` and `kpis.totalValue` strictly less than the unfiltered portfolio total (`12163.4` vs `16308.78` EUR).
 - **Filter Overview by cash account UUID.** Copy the first account UUID and run `$CTRL api GET "/api/v1/files/sample/overview?filter=<accountUuid>"`. Returns HTTP `200` with `kpis.totalValue` matching that account's balance (`593.87` EUR).
-- **Filter by category.** Create a taxonomy with a category and assign one held security (`taxonomy.create`, `category.create`, `taxonomy.assign` via `POST /changes` on a disposable copy), then run `$CTRL api GET "/api/v1/files/sample/holdings?filter=<taxonomyId>:<categoryId>"`. Returns HTTP `200` with only that security; `?filter=<depotUuid>,<taxonomyId>:<categoryId>` combines both, two categories of one taxonomy return both securities, categories of two taxonomies only the intersection.
+- **Filter by category.** `sample.xml` ships PP taxonomies (`assetclasses` = Anlagekategorien, `regions`, ...; ids from `GET /api/v1/files/sample/taxonomies`). Run `$CTRL api GET "/api/v1/files/sample/holdings?filter=assetclasses:COMMODITY"`: HTTP `200` with only `iShares Diversified Commodity Swap UCITS ETF`. `assetclasses:COMMODITY,assetclasses:DEBT` returns both securities (OR), `assetclasses:EQUITY,regions:R20` only the intersection (AND), `<depotUuid>,assetclasses:COMMODITY` combines depot and category.
+- **Invalid filters.** `?filter=<depot1>,<depot2>` returns HTTP `400` (`At most one depot or account per filter`); `?filter=assetallocation:$unassigned$` returns HTTP `400` (`Unknown category`).
 - **Switch reporting currency to USD.** Run `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`. Returns HTTP `200` with `currency: "USD"` and converted `kpis.totalValue` (`17672.19`).
-- **Verify multi-file switcher visibility.** Launch with `$CTRL launch --run-id multi --multi-file`, run `$CTRL api GET /api/v1/files` (returns `files.length === 2`), open `/` at `1440x900`, and capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/multi-file.aria.txt"`. Confirm the file switcher control is present in the header when 2 files exist and absent when only 1 file exists.
+- **Verify multi-file switcher visibility.** Launch with `$CTRL launch --run-id multi --multi-file`, run `$CTRL api GET /api/v1/files` (returns `files.length === 2`), open `/` at `1440x900`, and capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/multi-file.aria.txt"`. Confirm the `Portfolio file` combobox is present in the header when 2 files exist (ids `sample`, `second-portfolio`) and absent when only 1 file exists.
+- **Desktop filters in the UI.** `$CTRL browser select --name "Accounts & depots" --option "Brokerage Account"`: Total Value becomes `€12,163.40` and the overview request carries `filter=<depotUuid>`. `$CTRL browser click --role button --name "Category"`, `--name "Expand Anlagekategorien"`, `--name "Rohstoffe"`, `--name "Apply"`: the trigger reads `Rohstoffe`, requests carry `filter=assetclasses%3ACOMMODITY`. `$CTRL browser select --name "Portfolio file" --option "second-portfolio.xml"`, then reopen `/`: the file stays, depot and category are back to all.
+- **Mobile filter sheet.** At `375x812` click `Filters`: the `Filters` dialog lists `Portfolio file …`, `Accounts & depots …`, `Category …` and `Reset`. Click the `Accounts & depots` row, then `Brokerage Account` (radio) and `Apply`: the trigger becomes `Filters (active)`.
 
 ## Gotchas
 
 - Category filtering treats buys/sells of the category's securities as transfers in/out (PP semantics), so TTWROR is the pure performance of those securities. The `$unassigned$` pseudo category is not filterable. Category figures exclude taxes (PP strips them) and account-level fees/interest, so the category gains do not add up to the unfiltered gain.
 
+- Header selects are Radix selects: open and pick them with `$CTRL browser select` in one step; a plain `click` on the trigger opens a list that closes again when the next command attaches.
 - The File Switcher is intentionally hidden when `FOLIO_DATA_DIR` contains only one portfolio file. Always use `--multi-file` when verifying multi-file switching.
 - Currency conversion uses PP Core's embedded FX tables; if a custom currency pair lacks historical FX quotes in a fixture, PP falls back to the nearest available rate.

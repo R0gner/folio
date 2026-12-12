@@ -10,6 +10,7 @@
  *   browser start [--state FILE] [--cdp-port PORT]
  *   browser open <PATH> [--state FILE] [--viewport WxH] [--wait-ms MS]
  *   browser click [--role ROLE] [--name NAME] [--text TEXT] [--state FILE]
+ *   browser select --name COMBOBOX --option TEXT [--state FILE]   (opens a Radix select and picks an option in one step)
  *   browser fill [--role ROLE] [--name NAME] [--placeholder PH] --value VAL [--state FILE]
  *   browser snapshot --aria --path OUT [--state FILE]
  *   browser screenshot --path OUT [--full-page] [--state FILE]
@@ -479,6 +480,11 @@ async function cmdBrowser(positional, flags) {
           combobox: 'select, [role="combobox"]',
           textbox: 'input, textarea, [role="textbox"]',
           row: 'tr, [role="row"]',
+          switch: '[role="switch"]',
+          radio: 'input[type="radio"], [role="radio"]',
+          option: 'option, [role="option"]',
+          treeitem: '[role="treeitem"]',
+          checkbox: 'input[type="checkbox"], [role="checkbox"]',
         }[role] || '*';
         const candidates = [...document.querySelectorAll(roleSelector)].filter((el) => {
           const r = el.getBoundingClientRect();
@@ -497,6 +503,61 @@ async function cmdBrowser(positional, flags) {
         target.scrollIntoView({ block: 'center', inline: 'center' });
         target.click();
         return { ok: true, matched: getAccName(target), tag: target.tagName };
+      })()`);
+      if (!result.ok) {
+        console.error(JSON.stringify(result, null, 2));
+        process.exit(1);
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
+
+    if (sub === 'select') {
+      // Radix selects close when a new CDP session attaches, so opening and
+      // picking must happen inside one evaluation.
+      const name = flags.name || '';
+      const option = flags.option || '';
+      if (!name || !option) throw new Error('Usage: browser select --name <combobox> --option <text>');
+      const result = await cdp.evalJs(`(async () => {
+        const name = ${JSON.stringify(name)}.toLowerCase();
+        const option = ${JSON.stringify(option)}.toLowerCase();
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        const accName = (el) => (el.getAttribute('aria-label') || el.textContent || '').replace(/\\s+/g, ' ').trim();
+        const boxes = [...document.querySelectorAll('select, [role="combobox"]')].filter(visible);
+        const box = boxes.find((el) => accName(el).toLowerCase() === name)
+          || boxes.find((el) => accName(el).toLowerCase().includes(name));
+        if (!box) return { ok: false, error: 'Combobox not found', sample: boxes.map(accName) };
+        if (box.tagName === 'SELECT') {
+          const opt = [...box.options].find((o) => o.text.trim().toLowerCase() === option)
+            || [...box.options].find((o) => o.text.toLowerCase().includes(option));
+          if (!opt) return { ok: false, error: 'Option not found', options: [...box.options].map((o) => o.text) };
+          box.value = opt.value;
+          box.dispatchEvent(new Event('change', { bubbles: true }));
+          return { ok: true, combobox: accName(box), selected: opt.text.trim() };
+        }
+        box.scrollIntoView({ block: 'center' });
+        let opts = [];
+        // A select that just closed ignores the next click for a moment; retry.
+        for (let attempt = 0; attempt < 4 && opts.length === 0; attempt++) {
+          if (attempt > 0) await sleep(400);
+          box.click();
+          for (let i = 0; i < 10 && opts.length === 0; i++) {
+            await sleep(100);
+            opts = [...document.querySelectorAll('[role="option"]')];
+          }
+        }
+        const text = (el) => el.textContent.replace(/\\s+/g, ' ').trim();
+        const opt = opts.find((el) => text(el).toLowerCase() === option)
+          || opts.find((el) => text(el).toLowerCase().includes(option));
+        if (!opt) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          return { ok: false, error: 'Option not found', options: opts.map(text) };
+        }
+        opt.click();
+        await sleep(300);
+        return { ok: true, combobox: accName(box), selected: text(opt), value: text(box) };
       })()`);
       if (!result.ok) {
         console.error(JSON.stringify(result, null, 2));
@@ -601,7 +662,7 @@ async function cmdBrowser(positional, flags) {
           brokenCanvasCount: brokenCanvases.length,
           canvases,
           errors: window.__folioVerifyErrors || [],
-          heading: document.querySelector('h1, h2')?.textContent?.trim() || null,
+          heading: [...document.querySelectorAll('h1, h2')].find((h) => h.getClientRects().length > 0)?.textContent?.trim() || null,
         };
       })()`);
       console.log(JSON.stringify(report, null, 2));
