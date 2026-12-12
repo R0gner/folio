@@ -1,0 +1,35 @@
+# Settings
+
+`/settings` (nav `Settings` / `Einstellungen` in the pinned sidebar footer) holds everything that configures the app instead of showing the portfolio. Three page tabs, selected via `?tab=`: `General` (default), `Quote sources` (`quote-sources`) and `Rules` (`rules`).
+
+## Sub-features
+
+- `settings-general-appearance`: theme (`Light` / `Dark` segmented control, label `Theme`) and language (`Deutsch` / `English`, label `Language`). Both are device preferences (localStorage) and apply at once.
+- `settings-general-reporting`: default reporting currency (`Reporting currency` select, hint names the file's base currency); every view converts into it on the backend.
+- `settings-quote-sources`: PP account login and API keys, see [`quote-sources-and-notices.md`](quote-sources-and-notices.md).
+- `settings-rules`: the accounting rules Markdown (`<dataDir>/accounting-rules.md`, read by agents via MCP resource `folio://accounting-rules`) with `Preview | Edit`, save and copy. Read-only in Demo Mode / `FOLIO_READ_ONLY=true`.
+
+## How to get to it (user POV)
+
+- Desktop sidebar or mobile drawer, pinned footer: `Settings`.
+- Direct links: `/settings`, `/settings?tab=quote-sources`, `/settings?tab=rules`; `/quote-sources` redirects to the quote sources tab.
+- API: `GET|PUT /api/v1/files/{id}/accounting-rules` (rules); theme, language and currency are client-side only.
+
+## Driving it with control-folio
+
+Preconditions:
+
+- Folio is launched against a disposable copy of `fixtures/` via `control-folio launch`, `control-folio doctor` reports `ok: true`, and headless Chrome runs via `control-folio browser start`.
+
+- **Open Settings.** `$CTRL browser open /settings --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Settings"`, `errors` is `[]`, tabs `General`, `Quote sources`, `Rules` are present.
+- **Theme.** `$CTRL browser click --role button --name "Light"` (segmented control option, `aria-pressed`), then `$CTRL browser audit`: `themeClass` is `"light"`. Switch back with `"Dark"`.
+- **Language.** `$CTRL browser click --role button --name "Deutsch"`, then `audit`: `heading` is `"Einstellungen"`. Switch back with `"English"`.
+- **Currency.** Choose `USD` in the `Reporting currency` select, open `/`: the Overview totals are in USD (compare `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`).
+- **Rules.** Open `/settings?tab=rules`, switch to `Edit`, change the text, save; `$CTRL api GET /api/v1/files/sample/accounting-rules` returns the new text.
+- **Mobile.** Repeat `open` + `audit` at `375x812`: `horizontalOverflow` is `false`, tabs fill the width and swipe.
+- **Proof.** `$CTRL browser screenshot --path "$EVIDENCE_DIR/settings-<tab>.png"` per tab.
+
+## Gotchas
+
+- Segmented control options are buttons with `aria-pressed` inside a `group` named after the setting; if a name is ambiguous, check the ARIA snapshot (`$CTRL browser snapshot --aria`).
+- Theme, language and currency persist per device in localStorage; a fresh headless profile always starts with the defaults.

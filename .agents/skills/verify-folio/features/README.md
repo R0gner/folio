@@ -2,7 +2,7 @@
 
 This directory is the maintained source of truth for verifying all user-facing behavior of **Folio**. Every coding agent that adds or changes a user-facing feature must add or update the corresponding feature file here and prove it live.
 
-> **Status:** Live-proven for `v0.1` via [`../SKILL.md`](../SKILL.md) and [`../scripts/control-folio.mjs`](../scripts/control-folio.mjs). Update the relevant feature file and re-prove live whenever a user-facing behavior changes.
+> **Status:** Maintained since `v0.1`, last brought up to date for `v0.2.8`. Proven via [`../SKILL.md`](../SKILL.md) and [`../scripts/control-folio.mjs`](../scripts/control-folio.mjs). Update the relevant feature file and re-prove live whenever a user-facing behavior changes.
 
 ## Baseline Preconditions
 
@@ -40,16 +40,17 @@ Keep implementation details out of the map. Document only user paths, stable han
 
 ## Features
 
-- [`dashboard-overview.md`](dashboard-overview.md) — Portfolio KPIs, performance chart, timeframe pills, allocation donut, theme & locale toggles.
-- [`depot-and-file-filtering.md`](depot-and-file-filtering.md) — Global depot/account filter (`ClientFilter`), reporting currency switcher, and multi-file switcher.
+- [`dashboard-overview.md`](dashboard-overview.md) — Portfolio KPIs, performance chart, timeframe pills incl. custom reporting periods, allocation donut, app shell navigation and PWA.
+- [`depot-and-file-filtering.md`](depot-and-file-filtering.md) — Global depot/account and category filter, reporting currency, and multi-file switcher.
 - [`holdings-and-instrument-detail.md`](holdings-and-instrument-detail.md) — Sortable/searchable holdings table (Desktop), card list (Mobile), and single-instrument detail view.
 - [`accounts-and-depots.md`](accounts-and-depots.md) — Read-only list of cash accounts (balance) and depots (value), with per-item statement: running-balance bookings or current positions.
 - [`watchlists.md`](watchlists.md) — PP watchlists: list with prices, create/rename/delete, add securities, star on the security page.
 - [`first-start.md`](first-start.md) — empty data folder: welcome screen to import a PP file or create a new portfolio.
-- [`quote-sources-and-notices.md`](quote-sources-and-notices.md) — PP account login, API keys (typed, uploaded or mounted desktop prefs), persistent notices with nav badge.
+- [`quote-sources-and-notices.md`](quote-sources-and-notices.md) — PP account login, API keys (typed, uploaded or mounted desktop prefs), Alerts (warnings + errors) with nav badge.
+- [`settings.md`](settings.md) — Settings page: theme, language, default currency, quote sources and accounting rules.
 - [`trades.md`](trades.md) — Native FIFO-matched open & closed trades (`TradeCollector`), KPIs, status filters, sorting, and per-security Trades table.
 - [`dividends-and-taxonomies.md`](dividends-and-taxonomies.md) — Monthly/annual dividend breakdown and taxonomy Donut/Treemap allocation views.
 - [`transactions-feed.md`](transactions-feed.md) — Searchable, type-filterable, paginated transaction history across accounts and depots.
 - [`agent-write-api.md`](agent-write-api.md) — Operation catalog and atomic changesets over REST (`/changes`) and MCP (`folio_apply_changes`), one backup per batch.
-- [`mcp-and-import.md`](mcp-and-import.md) — Streamable HTTP MCP server (`/mcp`), safe atomic Write & Reconciliation API, PDF/CSV import modal, and `/activity` (Audit Log, Backups + Restore, Accounting Rules).
+- [`mcp-and-import.md`](mcp-and-import.md) — Streamable HTTP MCP server (`/mcp`), safe atomic Write & Reconciliation API, PDF/CSV import modal with per-file progress, and `/activity` (Log: activity entries with their operations, Backups + Restore).
 - [`eod-quote-update-and-reload.md`](eod-quote-update-and-reload.md) — EoD quote refresh, atomic save, external file-watcher auto-reload, and password/Bearer auth.

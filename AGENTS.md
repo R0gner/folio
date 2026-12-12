@@ -8,11 +8,13 @@ Folio is built primarily by coding agents. **Architectural cleanliness is Priori
 folio/
 ├── backend/       # Java 21 + Javalin 6 + Gradle (Kotlin DSL) wrapping Portfolio Performance Core
 ├── frontend/      # React 19 + TypeScript + Vite + Tailwind v4 + shadcn/ui + Apache ECharts (PWA)
+│   └── scripts/   # check gate, perf budget, GitHub Pages demo export
 ├── docker/        # Multi-stage Dockerfile (amd64 + arm64), docker-compose.yml (ghcr.io image) + .build.yml override
-├── docs/          # Architecture decisions (ADRs), design docs, API docs
+├── docs/          # ADRs, architecture, roadmap, API contract, PP coverage, README images
 ├── fixtures/      # Sanitized sample portfolio files for local dev & automated verification
 └── .agents/skills/
     ├── verify-folio/            # Live verification skill + maintained Feature Map
+    ├── verify-folio-persistence/ # Model checker for the save protocol (runs in CI)
     └── maintain-verification/   # Periodic gardening & drift-audit skill
 ```
 
