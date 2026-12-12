@@ -83,10 +83,20 @@ export function EChart({
     };
   }, [chartId]);
 
+  // Draw after the browser has painted the page around the chart: a long price history takes a few
+  // hundred ms on a phone, and inside React's commit it held back the header and lists as well.
   useEffect(() => {
-    const chart = instanceRef.current;
-    if (!chart || chart.isDisposed()) return;
-    chart.setOption(option, { notMerge: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => {
+        const chart = instanceRef.current;
+        if (chart && !chart.isDisposed()) chart.setOption(option, { notMerge: true });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [option]);
 
   // Capture-phase 200ms long-press touch-scrubbing:

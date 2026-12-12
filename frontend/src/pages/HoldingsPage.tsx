@@ -15,7 +15,7 @@ import { ListHeader } from '@/components/ui/ListHeader';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useHoldingsQuery } from '@/hooks/useQueries';
+import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { formatCurrency, formatPercent, formatShares } from '@/lib/format';
@@ -59,6 +59,7 @@ export function HoldingsPage() {
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
   const openSecurity = useOpenSecurity();
+  const prefetchSecurity = usePrefetchSecurity();
 
   const [viewMode, setViewMode] = usePersistentState<HoldingsViewMode>('folio.holdings.view', 'list', {
     isValid: isOneOf(VIEW_MODES),
@@ -255,6 +256,7 @@ export function HoldingsPage() {
                   sort={sort}
                   rowType="object"
                   onRowClick={(row) => openSecurity(row.securityUuid)}
+                  prefetchRow={(row) => prefetchSecurity(row.securityUuid)}
                   getRowAriaLabel={(row) => row.name}
                   emptyTitle={t('holdings.empty')}
                 />

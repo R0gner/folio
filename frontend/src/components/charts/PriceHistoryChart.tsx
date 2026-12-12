@@ -172,23 +172,14 @@ export function PriceHistoryChart({
         data: values,
         showSymbol: false,
         smooth: 0.15,
+        // Years of daily closes are several points per pixel; draw a shape-preserving subset.
+        sampling: 'lttb',
         lineStyle: { width: 2, color: lineColor },
         itemStyle: { color: dotColor },
         areaStyle: { origin: baseline, color: areaColor },
         z: 2,
       },
-      {
-        name: '__baseline__',
-        type: 'line',
-        data: dates.map(() => baseline),
-        silent: true,
-        showSymbol: false,
-        animation: false,
-        tooltip: { show: false },
-        lineStyle: { type: 'dashed', color: tokens.borderColor, width: 1 },
-        itemStyle: { color: tokens.borderColor },
-        z: 1,
-      },
+
     ];
 
     if (buyPointsMap.size > 0) {
@@ -204,6 +195,9 @@ export function PriceHistoryChart({
           borderWidth: 2,
         },
         silent: true,
+        // Traders: thousands of markers are drawn as one batch instead of one element each.
+        large: true,
+        largeThreshold: 300,
         z: 5,
       });
     }
@@ -222,6 +216,9 @@ export function PriceHistoryChart({
           borderWidth: 2,
         },
         silent: true,
+        // Traders: thousands of markers are drawn as one batch instead of one element each.
+        large: true,
+        largeThreshold: 300,
         z: 5,
       });
     }

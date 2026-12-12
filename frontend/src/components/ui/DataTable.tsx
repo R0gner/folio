@@ -24,6 +24,8 @@ export interface DataTableProps<T> {
   /** Rows without a target stay static. */
   isRowClickable?: (row: T) => boolean;
   getRowAriaLabel?: (row: T) => string;
+  /** Fires on press, before the click (prefetching the row's target). */
+  onRowPointerDown?: (row: T) => void;
   rowRole?: 'link' | 'button';
   /** Extra classes per row, e.g. to mute rows that will be skipped. */
   getRowClassName?: (row: T) => string | undefined;
@@ -48,6 +50,7 @@ export function DataTable<T>({
   onRowClick,
   isRowClickable,
   getRowAriaLabel,
+  onRowPointerDown,
   rowRole = 'link',
   getRowClassName,
   compact = false,
@@ -114,6 +117,7 @@ export function DataTable<T>({
               <tr
                 key={getRowKey(row)}
                 onClick={clickable ? () => onRowClick?.(row) : undefined}
+                onPointerDown={clickable && onRowPointerDown ? () => onRowPointerDown(row) : undefined}
                 onKeyDown={
                   clickable
                     ? (e) => {
