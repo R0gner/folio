@@ -1,0 +1,173 @@
+# Folio v0.2.10 field coverage of the PP 0.91 data model.
+# Baseline: raw/3-core.md section 2 (user-relevant fields). Coverage: raw/5-folio.md section 3.
+# read = readable via REST/MCP DTO; write = writable via Folio operations (core/ops), UI or API.
+meta: {pp_version: "0.91.0", folio_version: "0.2.10", generated: "2026-12-12"}
+entities:
+  Security:
+    - {field: name, read: true, write: true}
+    - {field: currencyCode, read: true, write: true}
+    - {field: targetCurrencyCode, read: true, write: true}
+    - {field: note, read: true, write: true}
+    - {field: isin, read: true, write: true}
+    - {field: tickerSymbol, read: true, write: true}
+    - {field: wkn, read: true, write: true}
+    - {field: calendar, read: true, write: true}
+    - {field: feed, read: true, write: true}
+    - {field: feedURL, read: true, write: true}
+    - {field: latestFeed, read: true, write: true}
+    - {field: latestFeedURL, read: true, write: true}
+    - {field: isRetired, read: true, write: true}
+    - {field: attributes, read: true, write: true, note: "LimitPrice-, Logo-, Bookmark-Typen nur lesbar"}
+    - {field: events, read: true, write: true, note: "nur STOCK_SPLIT/NOTE anlegen; DIVIDEND_PAYMENT nur löschen"}
+    - {field: properties, read: false, write: false, note: "Feed-Parameter (z. B. JSON-Pfade) nicht exponiert"}
+  SecurityPrice:
+    - {field: date, read: true, write: true}
+    - {field: value, read: true, write: true, note: "nur Schlusskurs"}
+  LatestSecurityPrice:
+    - {field: date, read: true, write: false}
+    - {field: value, read: true, write: false}
+    - {field: high, read: false, write: false}
+    - {field: low, read: false, write: false}
+    - {field: volume, read: false, write: false}
+  SecurityEvent:
+    - {field: date, read: true, write: true}
+    - {field: type, read: true, write: true, note: "write nur STOCK_SPLIT, NOTE"}
+    - {field: details, read: true, write: true}
+    - {field: source, read: false, write: false}
+    - {field: paymentDate, read: false, write: false, note: "DividendEvent"}
+    - {field: amount, read: false, write: false, note: "DividendEvent"}
+  SecurityProperty:
+    - {field: type, read: false, write: false}
+    - {field: name, read: false, write: false}
+    - {field: value, read: false, write: false}
+  Account:
+    - {field: name, read: true, write: true}
+    - {field: currencyCode, read: true, write: true, note: "nur ohne Buchungen änderbar"}
+    - {field: note, read: true, write: true}
+    - {field: isRetired, read: true, write: true}
+    - {field: attributes, read: true, write: true}
+    - {field: transactions, read: true, write: true}
+  Portfolio:
+    - {field: name, read: true, write: true}
+    - {field: note, read: true, write: true}
+    - {field: isRetired, read: true, write: true}
+    - {field: referenceAccount, read: true, write: true}
+    - {field: attributes, read: true, write: true}
+    - {field: transactions, read: true, write: true}
+  AccountTransaction:
+    - {field: type, read: true, write: true}
+    - {field: dateTime, read: true, write: true}
+    - {field: currencyCode, read: true, write: true}
+    - {field: amount, read: true, write: true}
+    - {field: security, read: true, write: true}
+    - {field: shares, read: true, write: true}
+    - {field: note, read: true, write: true, note: "externalId wird als [ref:…] in note gespeichert"}
+    - {field: source, read: false, write: false, note: "Importquelle (Dateiname) nicht exponiert"}
+    - {field: units, read: true, write: true, note: "nur Summen fees/taxes + fxRate, keine Einzel-Units"}
+    - {field: exDate, read: false, write: false}
+  PortfolioTransaction:
+    - {field: type, read: true, write: true}
+    - {field: dateTime, read: true, write: true}
+    - {field: currencyCode, read: true, write: true}
+    - {field: amount, read: true, write: true}
+    - {field: security, read: true, write: true}
+    - {field: shares, read: true, write: true}
+    - {field: note, read: true, write: true}
+    - {field: source, read: false, write: false}
+    - {field: units, read: true, write: true, note: "nur Summen fees/taxes + fxRate"}
+  Transaction.Unit:
+    - {field: type, read: false, write: false, note: "nur aggregiert"}
+    - {field: amount, read: true, write: true, note: "als Summe fees/taxes"}
+    - {field: forex, read: false, write: false, note: "GROSS_VALUE-Forex nicht lesbar"}
+    - {field: exchangeRate, read: true, write: true, note: "als fxRate"}
+  BuySellEntry:
+    - {field: portfolio, read: true, write: true}
+    - {field: portfolioTransaction, read: true, write: true}
+    - {field: account, read: true, write: true}
+    - {field: accountTransaction, read: true, write: true, note: "crossTransactionUuid"}
+  AccountTransferEntry:
+    - {field: accountFrom, read: true, write: true}
+    - {field: transactionFrom, read: true, write: true}
+    - {field: accountTo, read: true, write: true}
+    - {field: transactionTo, read: true, write: true}
+  PortfolioTransferEntry:
+    - {field: portfolioFrom, read: true, write: true}
+    - {field: transactionFrom, read: true, write: true}
+    - {field: portfolioTo, read: true, write: true}
+    - {field: transactionTo, read: true, write: true}
+  InvestmentPlan:
+    - {field: name, read: true, write: true}
+    - {field: note, read: true, write: true}
+    - {field: type, read: true, write: true, note: "nur bei Anlage"}
+    - {field: security, read: true, write: true}
+    - {field: portfolio, read: true, write: true}
+    - {field: account, read: true, write: true}
+    - {field: attributes, read: true, write: true}
+    - {field: autoGenerate, read: true, write: true, note: "Flag ohne Wirkung (keine Auto-Ausführung)"}
+    - {field: start, read: true, write: true}
+    - {field: interval, read: true, write: true, note: "intervalMonths/intervalWeeks"}
+    - {field: amount, read: true, write: true}
+    - {field: fees, read: true, write: true}
+    - {field: taxes, read: true, write: true}
+    - {field: transactions, read: false, write: false, note: "nur Anzahl"}
+  Watchlist:
+    - {field: name, read: true, write: true}
+    - {field: securities, read: true, write: true}
+  Taxonomy:
+    - {field: name, read: true, write: true}
+    - {field: source, read: false, write: true, note: "Vorlage nur bei Anlage"}
+    - {field: dimensions, read: false, write: false}
+    - {field: root, read: true, write: true}
+  Classification:
+    - {field: name, read: true, write: true}
+    - {field: description, read: false, write: true, note: "note nur in Op-Ergebnis, nicht im Lese-DTO"}
+    - {field: color, read: true, write: true}
+    - {field: parent, read: true, write: true}
+    - {field: children, read: true, write: true}
+    - {field: assignments, read: true, write: true}
+    - {field: weight, read: true, write: true, note: "targetWeight"}
+    - {field: rank, read: false, write: true, note: "position"}
+  Assignment:
+    - {field: investmentVehicle, read: true, write: true}
+    - {field: weight, read: true, write: true}
+    - {field: rank, read: false, write: false}
+  AttributeType:
+    - {field: name, read: true, write: true}
+    - {field: columnLabel, read: true, write: true}
+    - {field: source, read: false, write: false}
+    - {field: target, read: true, write: true}
+    - {field: type, read: true, write: true, note: "kind; LimitPrice/Image/Bookmark nicht anlegbar"}
+    - {field: converterClass, read: true, write: true, note: "über kind abgebildet"}
+    - {field: properties, read: false, write: false}
+  Attributes:
+    - {field: values, read: true, write: true}
+  LimitPrice:
+    - {field: operator, read: true, write: false}
+    - {field: value, read: true, write: false}
+  Dashboard:
+    - {field: name, read: false, write: false}
+    - {field: configuration, read: false, write: false}
+    - {field: columns, read: false, write: false}
+  Dashboard.Column:
+    - {field: weight, read: false, write: false}
+    - {field: widgets, read: false, write: false}
+  Dashboard.Widget:
+    - {field: type, read: false, write: false}
+    - {field: label, read: false, write: false}
+    - {field: configuration, read: false, write: false}
+  ClientSettings:
+    - {field: bookmarks, read: false, write: false}
+    - {field: attributeTypes, read: true, write: true}
+    - {field: configurationSets, read: true, write: true, note: "nur reporting-periods"}
+  Bookmark:
+    - {field: label, read: false, write: false}
+    - {field: pattern, read: false, write: false}
+  ConfigurationSet:
+    - {field: reporting-periods, read: true, write: true}
+    - {field: client-filter-definitions, read: false, write: false}
+    - {field: client-filter-selection, read: false, write: false}
+    - {field: view-configurations, read: false, write: false, note: "Spalten-/Diagrammeinstellungen der UI"}
+  Client:
+    - {field: baseCurrency, read: true, write: true, note: "nur ohne Buchungen änderbar"}
+    - {field: properties, read: false, write: false, note: "u. a. risk-free-rate, security-name-config"}
+    - {field: saveFlags/password, read: true, write: false, note: "Passwort nur via Env, Format bleibt erhalten"}

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PP-Kompatibilitätsmatrix</title>
+<meta name="claude:search" content="Kompatibilitätsmatrix, die zeigt, wie viele Funktionen der Desktop-App Portfolio Performance die Web-App Folio bereits abdeckt. Oben stehen Abdeckungsquote und Verlauf je Release als Liniendiagramm, darunter Balken je Bereich und eine filterbare Tabelle mit rund 180 Funktionen und Status für Anzeigen, Bearbeiten und API. Ähnlich einem Feature-Vergleich oder Paritäts-Tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6670,#9aa5af);--line:light-dark(#e3e7eb,#262d34);--soft:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--yi:#101418;--done:light-dark(#1f7a4d,#4fc488);--part:light-dark(#a86a00,#f0b43c);--open:light-dark(#b9c1c8,#4a545e);--slate:light-dark(#3d4a56,#a9b6c2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.9em;background:var(--soft);padding:0 4px;border-radius:3px}html{scroll-padding-top:72px}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 80px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:8px 0 12px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:24px;line-height:1.15;margin:56px 0 6px;font-weight:800}
+.lede{color:var(--mute);max-width:68ch;margin:0}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px;max-width:75ch}
+nav.scroll{display:flex;gap:18px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;white-space:nowrap}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600}nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:5}}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px;margin-top:24px;align-items:stretch}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.key{background:var(--y);color:var(--yi);padding:24px;border-radius:4px;display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.key .big{font-size:clamp(64px,10vw,104px);font-weight:800;line-height:.95;letter-spacing:-.04em}
+.key .lab{font-weight:700;font-size:17px}
+.key .w{font-size:15px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:4px}
+.fig b{display:block;font-size:28px;line-height:1.1;font-weight:800}.fig span{font-size:13px}
+.chart{border:1px solid var(--line);border-radius:4px;padding:16px 16px 8px}
+.chart h3{margin:0;font-size:15px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:4px 0 0}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+svg text{font:12px Manrope,system-ui,sans-serif;fill:var(--mute)}
+#hist{width:100%;height:300px;display:block}
+.areas{display:grid;gap:6px;margin-top:12px}
+.ar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;font-size:14px;cursor:pointer;padding:4px 0;border-radius:3px}
+.ar:hover{background:var(--soft)}
+.bar{height:14px;background:var(--soft);border-radius:2px;display:flex;overflow:hidden}
+.bar i{display:block;height:100%}
+.ar b{text-align:end;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.ar{grid-template-columns:minmax(0,1fr) 3.5em}.ar .bar{grid-column:1/-1;order:3}}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.ctrl input,.ctrl select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.ctrl input{flex:1 1 220px}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.count{font-size:14px;color:var(--mute);margin:0 0 6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:start;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td.id{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap;font-size:13px}
+.fn{font-weight:700}.fd{color:var(--mute);font-size:13px}
+tr.grp td{background:var(--soft);font-weight:800;font-size:15px;padding-top:14px}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;white-space:nowrap}
+.st::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.st.done{--c:var(--done)}.st.partial{--c:var(--part)}.st.open{--c:var(--open)}.st.na{--c:transparent;color:var(--mute);font-weight:400}.st.na::before{border:1px dashed var(--mute)}
+.nt{font-size:12px;color:var(--mute);display:block;line-height:1.35;margin-top:2px}
+.ver{font-size:12px;color:var(--mute);font-weight:400}
+.wt{letter-spacing:2px;color:var(--ink);white-space:nowrap}.wt s{text-decoration:none;color:var(--open)}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--mute);margin-left:6px;white-space:nowrap}
+.lg{font-size:13px;font-weight:700}.lg.client{color:light-dark(#b3261e,#ff8a80)}
+ol.q{padding-left:1.4em;max-width:80ch}ol.q li{margin:0 0 10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px 28px}
+.ent{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ent .bar{height:8px;margin:4px 0}
+.ent small{color:var(--mute);font-size:12px;display:block}
+.meth{max-width:75ch;font-size:15px}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:96px;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:88px;margin-inline-start:-96px;letter-spacing:0;font-weight:400;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty,.stack td.nax{display:none}.stack tr.grp{display:block}.stack tr.grp td{padding-inline-start:8px}.stack tr.grp td::before{content:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<p class="sub" style="margin:0">Entwurf zur Durchsicht · Portfolio Performance 0.91.0 gegen Folio 0.2.10 · Stand 12.12.2026</p>
+<h1 id="headline">Folio deckt ein Drittel von Portfolio Performance ab</h1>
+<p class="lede" id="lede"></p>
+<nav class="scroll"><a href="#verlauf">Verlauf</a><a href="#bereiche">Bereiche</a><a href="#matrix">Matrix</a><a href="#fragen">Fragen an dich</a><a href="#datenmodell">Datenmodell</a><a href="#methode">Methode</a></nav>
+
+<section class="hero" id="verlauf">
+ <div class="key">
+  <div><div class="lab">PP-Parität</div><div class="big" id="kpi"></div><div class="w" id="kpiw"></div></div>
+  <div class="figs" id="figs"></div>
+ </div>
+ <div class="chart">
+  <h3>Abdeckung je Release</h3>
+  <div class="legend"><span><i style="background:var(--ink)"></i>Parität (Anzeigen + Bearbeiten)</span><span><i style="background:#c9a100"></i>gewichtet</span><span><i style="background:var(--open)"></i>inkl. API</span></div>
+  <svg id="hist" role="img" aria-label="Liniendiagramm der Abdeckung je Folio-Release"></svg>
+ </div>
+</section>
+
+<h2 id="bereiche">Stärken liegen bei Auswertungen, Lücken beim Bearbeiten</h2>
+<p class="sub">Parität je Bereich (Anzeigen und Bearbeiten gemittelt). Tippen filtert die Matrix.</p>
+<div class="areas" id="areas"></div>
+
+<h2 id="matrix">Matrix</h2>
+<p class="sub">Status je Aspekt: <span class="st done">fertig</span> · <span class="st partial">teilweise</span> · <span class="st open">offen</span> · <span class="st na">entfällt</span>. Gewicht ●●● = Alltag, ●○○ = Nische. Logik „Client“ heißt: steckt nur im Desktop-Client, Folio muss es nachbauen.</p>
+<div class="ctrl">
+ <input id="q" type="search" placeholder="Suchen (Name, ID, Notiz)" aria-label="Suchen">
+ <select id="fa" aria-label="Bereich"><option value="">Alle Bereiche</option></select>
+ <select id="fs" aria-label="Status">
+  <option value="">Jeder Status</option><option value="gap">Lücke (Anzeigen oder Bearbeiten nicht fertig)</option><option value="done">Komplett fertig</option><option value="view-open">Anzeigen offen</option><option value="edit-open">Bearbeiten offen</option><option value="apionly">Nur über API bearbeitbar</option>
+ </select>
+ <select id="fw" aria-label="Gewicht"><option value="">Jedes Gewicht</option><option value="3">●●● Alltag</option><option value="2">●●○ häufig</option><option value="1">●○○ Nische</option></select>
+ <select id="fl" aria-label="Logik"><option value="">Core und Client</option><option value="core">Core</option><option value="mixed">Gemischt</option><option value="client">Client (Nachbau)</option></select>
+</div>
+<p class="count" id="cnt"></p>
+<table class="stack" id="tbl"><thead><tr><th>ID</th><th>Feature</th><th>Gewicht</th><th>Logik</th><th>Anzeigen</th><th>Bearbeiten</th><th>API/MCP</th><th>PP seit</th></tr></thead><tbody></tbody></table>
+
+<h2 id="fragen">Zehn Schnittfragen an dich</h2>
+<p class="sub">Jeweils mit Empfehlung. Antwort gern einfach mit Nummer.</p>
+<ol class="q" id="qs"></ol>
+<details><summary>Zeilen mit unsicherem Folio-Status</summary><ul id="uns"></ul></details>
+
+<h2 id="datenmodell">Datenmodell: zweite Kennzahl</h2>
+<p class="sub" id="dmsub"></p>
+<div class="cols" id="ents"></div>
+
+<h2 id="methode">So wird gerechnet</h2>
+<div class="meth">
+<p>Jedes Feature zählt gleich. Pro Feature werden die zutreffenden Aspekte <b>Anzeigen</b> und <b>Bearbeiten in der Oberfläche</b> gemittelt: fertig = 1, teilweise = ½, offen = 0, „entfällt“ zählt nicht. Die Parität ist der Mittelwert über alle Features. „Gewichtet“ multipliziert jedes Feature mit seinem Gewicht 1–3. „Inkl. API“ wertet Bearbeiten über REST/MCP statt über die Oberfläche: das zeigt, was Agents schon können.</p>
+<p>„Nicht geplant“ ist noch nirgends gesetzt. Sobald du Zeilen so markierst, fallen sie aus dem Nenner. Der Verlauf ist aus den Tags v0.1.0 bis v0.2.10 zurückgerechnet; Releases ohne neue Features ändern die Zahl nicht.</p>
+<p>Quellen: PP-Handbuch (portfolio-help), PP-Quellcode (Client und Core), PP-Release-Notes und Forum, Folio-Repo mit Feature-Map und Release-Notes. Die Rohdaten liegen als <code>matrix.yaml</code> neben dieser Seite im Repo-Branch.</p>
+</div>
+</main>
+<script>
+{
+const D = __DATA__;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>');
+const pct = x => x.toLocaleString('de-DE',{maximumFractionDigits:0}) + ' %';
+const P = {done:1, partial:.5, open:0};
+const last = D.hist[D.hist.length-1];
+const AN = Object.fromEntries(D.areas.map(a => [a.id, a.name]));
+
+$('#kpi').textContent = pct(last.ui);
+$('#kpiw').textContent = 'gewichtet nach Alltagsrelevanz: ' + pct(last.ui_w);
+const nF = D.feats.length, nDone = D.feats.filter(f => ['view','edit'].every(a => f[a].s==='done' || f[a].s==='n/a')).length;
+$('#figs').innerHTML = [[pct(last.view),'Anzeigen'],[pct(last.edit),'Bearbeiten in der UI'],[pct(last.api),'inkl. API/MCP'],[nDone+' / '+nF,'Features komplett']].map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
+$('#lede').textContent = `${nF} Funktionen der Desktop-App in ${D.areas.length} Bereichen. Anzeigen steht bei ${pct(last.view)}, Bearbeiten in der Oberfläche erst bei ${pct(last.edit)}: Das meiste lässt sich heute nur über API und MCP ändern. Der große Sprung kam mit 0.2.8.`;
+
+// chart
+const svg = $('#hist');
+const draw = () => {
+ const W = svg.clientWidth, H = svg.clientHeight, L = 34, R = 12, T = 14, B = 46;
+ const n = D.hist.length, max = Math.max(60, Math.ceil(Math.max(...D.hist.map(h=>h.api_w))/10)*10);
+ const x = i => L + i*(W-L-R)/(n-1), y = v => T + (1 - v/max)*(H-T-B);
+ let g = '';
+ for (let v=0; v<=max; v+=20) g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const line = (k,c,w) => `<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" points="${D.hist.map((h,i)=>x(i)+','+y(h[k])).join(' ')}"/>`;
+ g += line('api','var(--open)',2) + line('ui_w','#c9a100',2) + line('ui','var(--ink)',3);
+ const step = W < 520 ? 3 : 1;
+ D.hist.forEach((h,i) => {
+  const ch = i===0 || h.ui !== D.hist[i-1].ui;
+  g += `<circle cx="${x(i)}" cy="${y(h.ui)}" r="${ch?5:3}" fill="${ch?'var(--ink)':'var(--bg)'}" stroke="var(--ink)" stroke-width="2"><title>v${h.v}: ${pct(h.ui)} (gewichtet ${pct(h.ui_w)}, inkl. API ${pct(h.api)})</title></circle>`;
+  if (i % step === 0 || i === n-1) g += `<text x="${x(i)}" y="${H-B+18}" text-anchor="end" transform="rotate(-40 ${x(i)} ${H-B+18})">${h.v}</text>`;
+ });
+ g += `<text x="${x(n-1)-8}" y="${y(last.ui)+18}" text-anchor="end" style="fill:var(--ink);font-weight:800;font-size:14px">${pct(last.ui)}</text>`;
+ svg.innerHTML = g;
+};
+const ro = new ResizeObserver(draw); ro.observe(svg);
+
+// areas
+const fscore = f => { const s = ['view','edit'].filter(a => f[a].s !== 'n/a').map(a => P[f[a].s] ?? 0); return s.length ? s.reduce((a,b)=>a+b,0)/s.length : null; };
+const aStats = D.areas.map(a => {
+ const fs = D.feats.filter(f => f.area === a.id), sc = fs.map(fscore).filter(v => v !== null);
+ let d=0,p=0; fs.forEach(f => ['view','edit'].forEach(k => { if (f[k].s==='done') d++; if (f[k].s==='partial') p++; }));
+ const asp = fs.reduce((t,f)=>t+['view','edit'].filter(k=>f[k].s!=='n/a').length,0);
+ return {...a, n: fs.length, s: sc.reduce((x,y)=>x+y,0)/sc.length*100, d: d/asp*100, p: p/asp*100};
+}).sort((a,b)=>b.s-a.s);
+$('#areas').innerHTML = aStats.map(a => `<div class="ar" data-a="${esc(a.id)}" role="button" tabindex="0"><span>${esc(a.name)} <span class="ver">${a.n}</span></span><div class="bar"><i style="width:${a.d}%;background:var(--done)"></i><i style="width:${a.p}%;background:var(--part)"></i></div><b>${pct(a.s)}</b></div>`).join('');
+const pick = id => { $('#fa').value = id; render(); $('#matrix').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); };
+$('#areas').addEventListener('click', e => { const r = e.target.closest('.ar'); if (r) pick(r.dataset.a); });
+$('#areas').addEventListener('keydown', e => { const r = e.target.closest('.ar'); if (r && (e.key==='Enter'||e.key===' ')) { e.preventDefault(); pick(r.dataset.a); } });
+
+// table
+$('#fa').innerHTML += D.areas.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+const LBL = {done:'fertig', partial:'teilweise', open:'offen', 'n/a':'entfällt'};
+const st = a => `<span class="st ${a.s==='n/a'?'na':esc(a.s)}">${LBL[a.s]||esc(a.s)}${a.v?` <span class="ver">${esc(a.v)}</span>`:''}</span>${a.n?`<span class="nt">${esc(a.n)}</span>`:''}`;
+const LOG = {core:'Core', mixed:'Gemischt', client:'Client'};
+const keep = (f, q, a, s, w, l) => {
+ if (a && f.area !== a) return false;
+ if (w && String(f.weight) !== w) return false;
+ if (l && f.logic !== l) return false;
+ const ok = k => f[k].s === 'done' || f[k].s === 'n/a';
+ if (s === 'gap' && ok('view') && ok('edit')) return false;
+ if (s === 'done' && !(ok('view') && ok('edit'))) return false;
+ if (s === 'view-open' && f.view.s !== 'open') return false;
+ if (s === 'edit-open' && f.edit.s !== 'open') return false;
+ if (s === 'apionly' && !(f.api.s === 'done' && f.edit.s !== 'done')) return false;
+ if (q) { const t = [f.id,f.name,f.desc,f.view.n,f.edit.n,f.api.n].join(' ').toLowerCase(); if (!q.split(/\s+/).every(w => t.includes(w))) return false; }
+ return true;
+};
+const render = () => {
+ const q = $('#q').value.trim().toLowerCase(), a = $('#fa').value, s = $('#fs').value, w = $('#fw').value, l = $('#fl').value;
+ const rows = D.feats.filter(f => keep(f,q,a,s,w,l));
+ let html = '', cur = '';
+ for (const f of rows) {
+  if (f.area !== cur) { cur = f.area; html += `<tr class="grp"><td colspan="8">${esc(AN[cur])}</td></tr>`; }
+  html += `<tr><td class="id">${esc(f.id)}</td><td><span class="fn">${esc(f.name)}</span>${f.desktop_only?'<span class="tag">nur Desktop</span>':''}<span class="nt">${esc(f.desc)}</span></td><td class="wt" aria-label="Gewicht ${f.weight}">${'●'.repeat(f.weight)}<s>${'●'.repeat(3-f.weight)}</s></td><td><span class="lg ${esc(f.logic)}">${LOG[f.logic]||esc(f.logic)}</span></td>${['view','edit','api'].map(k=>`<td${f[k].s==='n/a'?' class="nax"':''}>${st(f[k])}</td>`).join('')}<td class="ver">${esc(f.pp_since)}</td></tr>`;
+ }
+ $('#tbl tbody').innerHTML = html || '<tr><td colspan="8">Keine Treffer.</td></tr>';
+ $('#cnt').textContent = `${rows.length} von ${D.feats.length} Features`;
+ try { sessionStorage.setItem('ppm', JSON.stringify({q:$('#q').value,a,s,w,l})); } catch(e) {}
+};
+try { const v = JSON.parse(sessionStorage.getItem('ppm')||'null'); if (v) { $('#q').value=v.q||''; $('#fa').value=v.a||''; $('#fs').value=v.s||''; $('#fw').value=v.w||''; $('#fl').value=v.l||''; } } catch(e) {}
+['#q','#fa','#fs','#fw','#fl'].forEach(id => $(id).addEventListener('input', render));
+render();
+
+$('#qs').innerHTML = D.qs.map(q => `<li>${md(q)}</li>`).join('');
+$('#uns').innerHTML = D.unsure.map(q => `<li>${md(q)}</li>`).join('');
+
+const R = D.ents.reduce((a,e)=>a+e.r,0), Wr = D.ents.reduce((a,e)=>a+e.w,0), N = D.ents.reduce((a,e)=>a+e.n,0);
+$('#dmsub').textContent = `Folio liest ${R} von ${N} nutzerrelevanten Feldern des PP-Datenmodells (${pct(R/N*100)}) und kann ${Wr} schreiben (${pct(Wr/N*100)}), über REST/MCP. Grün = schreibbar, gelb = nur lesbar. Getrennt von der Parität gezählt.`;
+$('#ents').innerHTML = D.ents.map(e => `<div class="ent"><b>${esc(e.e)}</b> <span class="ver">${e.r}/${e.n} lesbar · ${e.w}/${e.n} schreibbar</span><div class="bar"><i style="width:${e.w/e.n*100}%;background:var(--done)"></i><i style="width:${Math.max(0,e.r-e.w)/e.n*100}%;background:var(--part)"></i></div>${e.miss.length?`<small>fehlt: ${esc(e.miss.join(', '))}</small>`:''}</div>`).join('');
+}
+</script>
+</body>
+</html>
