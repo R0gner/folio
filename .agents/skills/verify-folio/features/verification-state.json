@@ -1,0 +1,138 @@
+{
+  "_doc": "Nightly gardening state, see ../../maintain-verification/SKILL.md (Nightly mode). sources: paths whose changes make a feature due; verified: last nightly verification (UTC date + main commit). lastRun: main commit the last nightly run looked at.",
+  "lastRun": null,
+  "features": {
+    "accounts-and-depots": {
+      "sources": [
+        "frontend/src/pages/AccountsPage.tsx",
+        "frontend/src/components/domain/AccountsList.tsx",
+        "frontend/src/components/domain/LedgerPanel.tsx",
+        "backend/src/main/java/dev/folio/core/report/AccountReports.java"
+      ],
+      "verified": null
+    },
+    "agent-write-api": {
+      "sources": [
+        "backend/src/main/java/dev/folio/core/ops/",
+        "backend/src/main/java/dev/folio/service/MutationExecutor.java",
+        "backend/src/main/java/dev/folio/api/WriteRoutes.java",
+        "backend/src/main/java/dev/folio/api/mcp/"
+      ],
+      "verified": null
+    },
+    "dashboard-overview": {
+      "sources": [
+        "frontend/src/pages/OverviewPage.tsx",
+        "frontend/src/components/charts/",
+        "frontend/src/components/domain/TimeframeBar.tsx",
+        "frontend/src/components/domain/PeriodPicker.tsx",
+        "frontend/src/components/layout/AppShell.tsx",
+        "frontend/src/lib/routes.ts",
+        "backend/src/main/java/dev/folio/core/report/OverviewReports.java",
+        "backend/src/main/java/dev/folio/core/report/PerformanceReports.java"
+      ],
+      "verified": null
+    },
+    "depot-and-file-filtering": {
+      "sources": [
+        "frontend/src/components/layout/GlobalControls.tsx",
+        "frontend/src/components/layout/MobileFilterSheet.tsx",
+        "frontend/src/components/domain/CategoryFilter.tsx",
+        "backend/src/main/java/dev/folio/core/report/ReportScope.java"
+      ],
+      "verified": null
+    },
+    "dividends-and-taxonomies": {
+      "sources": [
+        "frontend/src/pages/DividendsPage.tsx",
+        "frontend/src/pages/TaxonomiesPage.tsx",
+        "frontend/src/components/domain/DrilldownDonut.tsx",
+        "backend/src/main/java/dev/folio/core/report/DividendReports.java",
+        "backend/src/main/java/dev/folio/core/report/TaxonomyReports.java"
+      ],
+      "verified": null
+    },
+    "eod-quote-update-and-reload": {
+      "sources": [
+        "backend/src/main/java/dev/folio/service/QuoteUpdateService.java",
+        "backend/src/main/java/dev/folio/service/PersistenceService.java",
+        "backend/src/main/java/dev/folio/service/PortfolioRegistry.java",
+        "backend/src/main/java/dev/folio/service/ExchangeRateService.java",
+        "backend/src/main/java/dev/folio/api/AuthMiddleware.java",
+        "frontend/src/components/layout/LoginScreen.tsx"
+      ],
+      "verified": null
+    },
+    "first-start": {
+      "sources": [
+        "frontend/src/components/layout/WelcomeScreen.tsx"
+      ],
+      "verified": null
+    },
+    "holdings-and-instrument-detail": {
+      "sources": [
+        "frontend/src/pages/HoldingsPage.tsx",
+        "frontend/src/pages/InstrumentDetailPage.tsx",
+        "backend/src/main/java/dev/folio/core/report/HoldingsReports.java",
+        "backend/src/main/java/dev/folio/core/report/InstrumentReports.java"
+      ],
+      "verified": null
+    },
+    "mcp-and-import": {
+      "sources": [
+        "frontend/src/pages/ActivityPage.tsx",
+        "frontend/src/components/domain/ImportModal.tsx",
+        "backend/src/main/java/dev/folio/core/PortfolioImportAdapter.java",
+        "backend/src/main/java/dev/folio/service/ImportService.java",
+        "backend/src/main/java/dev/folio/service/AuditLogService.java",
+        "backend/src/main/java/dev/folio/api/mcp/"
+      ],
+      "verified": null
+    },
+    "quote-sources-and-notices": {
+      "sources": [
+        "frontend/src/pages/NoticesPage.tsx",
+        "frontend/src/components/domain/QuoteSourcesSettings.tsx",
+        "backend/src/main/java/dev/folio/service/QuoteSourceService.java",
+        "backend/src/main/java/dev/folio/service/NoticeService.java",
+        "backend/src/main/java/dev/folio/service/ErrorLogService.java",
+        "backend/src/main/java/dev/folio/api/QuoteSourceRoutes.java"
+      ],
+      "verified": null
+    },
+    "settings": {
+      "sources": [
+        "frontend/src/pages/SettingsPage.tsx",
+        "frontend/src/components/domain/AccountingRulesSettings.tsx",
+        "backend/src/main/java/dev/folio/service/AccountingRulesService.java"
+      ],
+      "verified": {
+        "date": "2026-12-12",
+        "commit": "29ff55629fe83064ed5d9e5a895efb1728ed6141"
+      }
+    },
+    "trades": {
+      "sources": [
+        "frontend/src/pages/TradesPage.tsx",
+        "frontend/src/components/domain/TradesTable.tsx",
+        "backend/src/main/java/dev/folio/core/report/TradeReports.java"
+      ],
+      "verified": null
+    },
+    "transactions-feed": {
+      "sources": [
+        "frontend/src/pages/TransactionsPage.tsx",
+        "frontend/src/components/domain/BookingSheet.tsx",
+        "backend/src/main/java/dev/folio/core/report/TransactionReports.java"
+      ],
+      "verified": null
+    },
+    "watchlists": {
+      "sources": [
+        "frontend/src/pages/WatchlistsPage.tsx",
+        "frontend/src/components/domain/WatchlistButton.tsx"
+      ],
+      "verified": null
+    }
+  }
+}
