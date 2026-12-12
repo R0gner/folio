@@ -34,5 +34,6 @@ Preconditions:
 ## Gotchas
 
 - `fixtures/sample.xml` contains dividend payments from 2019–2024; filtering by a date range outside that span legitimately returns zero bars.
+- Negative positions (loan or overdrawn accounts) count like in PP desktop: their category (or `Unassigned`) shows a negative value and weight in red, other categories can exceed 100 %, all add up to 100 % of the net total. The ring draws only positive entries; a small warning line (`Negative Werte nicht im Ring`) appears above the legend when the current level has negative entries.
 - Target weights are not shown on the Allocation page (PP defaults every category to 100 %, so they only mean something in rebalancing).
 - Taxonomy target weights in `sample.xml` (`Anlagekategorien`) are defined at the root/category level in Portfolio Performance; actual weights sum to 100%.

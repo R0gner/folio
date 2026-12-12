@@ -65,7 +65,7 @@ public final class TaxonomyReports {
             for (Classification child : taxonomy.getRoot().getChildren()) {
                 topNodes.add(buildCategoryNode(child, positionsByVehicle, totalValue, colorIdx));
             }
-            if (unassigned > 0.0 && unassignedCat != null) {
+            if (unassigned != 0.0 && unassignedCat != null) {
                 List<TaxonomyLeafItem> unItems = toLeafItems(unassignedCat, totalValue);
                 List<TaxonomyPositionItem> unPositions = toPositionItems(unassignedCat, totalValue);
                 topNodes.add(new TaxonomyCategoryNode(
@@ -240,11 +240,12 @@ public final class TaxonomyReports {
         for (Classification.Assignment assignment : cls.getAssignments()) {
             AssetPosition basePos = positionsByVehicle.get(assignment.getInvestmentVehicle());
             if (basePos == null) continue;
+            // Negative positions (loans, overdrawn accounts) count like in PP's TaxonomyModel, so the
+            // category weights add up to 100 % of the net total.
             double baseVal = PpNumberUtil.money(basePos.getValuation());
-            if (baseVal <= 0.0) continue;
             double fraction = (double) assignment.getWeight() / Classification.ONE_HUNDRED_PERCENT;
             double allocatedVal = baseVal * fraction;
-            if (allocatedVal <= 0.0) continue;
+            if (allocatedVal == 0.0) continue;
             String uuid = basePos.getInvestmentVehicle().getUUID();
             directValuesByUuid.merge(uuid, allocatedVal, Double::sum);
             posRefByUuid.putIfAbsent(uuid, basePos);
@@ -292,7 +293,7 @@ public final class TaxonomyReports {
         List<TaxonomyLeafItem> items = new ArrayList<>();
         for (AssetPosition pos : cat.getPositions()) {
             double val = PpNumberUtil.money(pos.getValuation());
-            if (val <= 0.0) continue;
+            if (val == 0.0) continue;
             items.add(leafItem(pos, val, totalValue));
         }
         items.sort(Comparator.comparingDouble(TaxonomyLeafItem::value).reversed());
@@ -303,7 +304,7 @@ public final class TaxonomyReports {
         List<TaxonomyPositionItem> positions = new ArrayList<>();
         for (AssetPosition pos : cat.getPositions()) {
             double val = PpNumberUtil.money(pos.getValuation());
-            if (val <= 0.0) continue;
+            if (val == 0.0) continue;
             positions.add(positionItem(pos, val, totalValue));
         }
         positions.sort(Comparator.comparingDouble(TaxonomyPositionItem::marketValue).reversed());

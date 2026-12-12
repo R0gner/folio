@@ -532,7 +532,8 @@
     "categories_one": "{{count}} Kategorie",
     "categories_other": "{{count}} Kategorien",
     "positions_one": "{{count}} Position",
-    "positions_other": "{{count}} Positionen"
+    "positions_other": "{{count}} Positionen",
+    "negativeNotInChart": "Negative Werte nicht im Ring"
   },
   "notices": {
     "title": "Meldungen",

@@ -183,7 +183,7 @@ export function DonutLegend<T extends DonutLegendItem>({
               <span className="tabular-nums text-fg-muted hidden sm:inline">
                 {formatCurrency(item.value, currency, locale)}
               </span>
-              <span className="tabular-nums text-fg font-semibold w-12 text-right">
+              <span className={cn('tabular-nums font-semibold w-14 text-right', item.weight < 0 ? 'text-negative' : 'text-fg')}>
                 {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
               </span>
               {item.clickable ? (

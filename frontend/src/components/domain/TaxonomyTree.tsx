@@ -28,7 +28,7 @@ export function TaxonomyTree({ taxonomy, currency }: { taxonomy: TaxonomyDetail;
     nodes.map((cat, idx) => {
       const hasChildren = cat.children.length > 0;
       const isOpen = expanded.has(cat.id);
-      const held = cat.actualValue > 0;
+      const held = cat.actualValue !== 0;
       return (
         <li key={cat.id} role="treeitem" aria-expanded={hasChildren ? isOpen : undefined}>
           <button
@@ -51,7 +51,7 @@ export function TaxonomyTree({ taxonomy, currency }: { taxonomy: TaxonomyDetail;
             <span className={cn('flex-1 min-w-0 truncate', held ? 'text-fg' : 'text-fg-subtle', depth === 0 && 'font-medium')}>
               {cat.name}
             </span>
-            <span className={cn('shrink-0 tabular-nums text-xs w-14 text-right', held ? 'text-fg font-medium' : 'text-fg-subtle')}>
+            <span className={cn('shrink-0 tabular-nums text-xs w-14 text-right', !held ? 'text-fg-subtle' : cat.actualValue < 0 ? 'text-negative font-medium' : 'text-fg font-medium')}>
               {held ? formatPercent(cat.actualWeight, locale, { isRatio: true, fractionDigits: 1 }) : '—'}
             </span>
           </button>
