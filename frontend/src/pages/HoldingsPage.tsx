@@ -3,7 +3,7 @@ import { ChevronRight, List, PieChart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { HoldingItem, HoldingsResponse } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
-import { CHART_PALETTE } from '@/components/charts/EChart';
+import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';

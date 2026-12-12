@@ -3,7 +3,8 @@ import type { EChartsCoreOption } from 'echarts';
 import type { TaxonomyCategory } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCurrency, formatPercent } from '@/lib/format';
-import { CHART_PALETTE, EChart, getChartThemeTokens } from './EChart';
+import { EChart } from './EChart';
+import { CHART_PALETTE, getChartThemeTokens } from './chartTheme';
 
 interface TreemapNode {
   name: string;

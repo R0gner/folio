@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
-import { CHART_PALETTE } from '@/components/charts/EChart';
+import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { persistentStore } from '@/hooks/usePersistentState';

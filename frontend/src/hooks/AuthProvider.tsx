@@ -1,29 +1,10 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, setUnauthorizedHandler, type UnauthorizedReason } from '@/api/client';
+import { AuthContext } from '@/hooks/useAuth';
 
 const PROXY_RELOAD_STORAGE_KEY = 'folio.proxyAuthReloadTs';
 const PROXY_RELOAD_COOLDOWN_MS = 15_000;
-
-interface AuthContextValue {
-  authMode: 'none' | 'password';
-  authenticated: boolean;
-  isChecking: boolean;
-  proxyAuthExpired: boolean;
-  login: (password: string) => Promise<void>;
-  logout: () => Promise<void>;
-  retryExternalAuth: () => void;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 function readReloadTimestamp(): number | null {
   try {
@@ -155,8 +136,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
-  return ctx;
-}

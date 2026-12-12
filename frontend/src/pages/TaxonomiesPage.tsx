@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory } from '@/api/types';
-import { CHART_PALETTE } from '@/components/charts/EChart';
+import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { TaxonomyHistoryChart } from '@/components/charts/TaxonomyHistoryChart';
 import { TreemapChart } from '@/components/charts/TreemapChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';

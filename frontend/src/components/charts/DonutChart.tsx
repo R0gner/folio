@@ -3,7 +3,8 @@ import type { EChartsCoreOption } from 'echarts';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatPercent } from '@/lib/format';
-import { CHART_PALETTE, EChart, getChartThemeTokens } from './EChart';
+import { EChart } from './EChart';
+import { CHART_PALETTE, getChartThemeTokens } from './chartTheme';
 
 export interface DonutSliceInput {
   id: string;

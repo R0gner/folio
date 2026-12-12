@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Minimize2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { dismissAllChartTooltips } from '@/components/charts/EChart';
+import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Button } from '@/components/ui/Button';
 

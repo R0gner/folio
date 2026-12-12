@@ -3,7 +3,8 @@ import type { EChartsCoreOption } from 'echarts';
 import type { TaxonomyHistorySeries } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
-import { CHART_PALETTE, EChart, getChartThemeTokens, topPinnedTooltipPosition } from './EChart';
+import { EChart } from './EChart';
+import { CHART_PALETTE, getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
 interface TaxonomyHistoryChartProps {
   dates: string[];

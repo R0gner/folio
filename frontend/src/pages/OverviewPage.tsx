@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DonutChart } from '@/components/charts/DonutChart';
-import { CHART_PALETTE } from '@/components/charts/EChart';
+import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';

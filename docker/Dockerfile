@@ -5,7 +5,7 @@
 # -----------------------------------------------------------------------------
 # Build stages run on the build host's platform: their output (static files,
 # JARs) is architecture-independent, so multi-arch builds need no emulation.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-builder
 
 WORKDIR /frontend
 
