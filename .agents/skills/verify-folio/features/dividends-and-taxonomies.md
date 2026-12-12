@@ -1,13 +1,14 @@
 # Dividends and Taxonomies
 
-Dividends displays total dividends, taxes paid, net earnings, a monthly/annual ECharts bar chart, and a per-security breakdown table (aggregate rows: a tap opens the security page with the `Dividends` tab selected and scrolled into view; `/dividends/:uuid` redirects there). Taxonomies displays a selector over all Portfolio Performance taxonomies with a Donut/Treemap chart toggle and actual-vs-target category breakdown.
+Dividends displays total dividends, taxes paid, net earnings, a monthly/annual ECharts bar chart, and a per-security breakdown table (aggregate rows: a tap opens the security page with the `Dividends` tab selected and scrolled into view; `/dividends/:uuid` redirects there). Taxonomies displays a selector over all Portfolio Performance taxonomies with a Donut/Over Time/Treemap chart toggle; the donut is the focus (full-width card) and an optional category tree can be shown next to it.
 
 ## Sub-features
 
 - `dividends-summary-and-chart` shows KPI cards (`Total Dividends`, `Taxes Paid`, `Net Earnings`), sticky timeframe bar (`from`/`to`), inline legend (`Dividends`/`Interest`), and switches between `Monthly` and `Annual` bar chart views.
 - `dividends-security-breakdown` renders a compact single-line sortable table (`Security`, `Payments`, `Last Payment`, `Gross`) with purple active sort arrows on Desktop (`hidden md:block`) and full-row click targets on Mobile; clicking the Security Name opens `/securities/:uuid`, while clicking the row drills into `/dividends/:uuid` (in-place sortable payments sub-table on Desktop, full-screen sub-view with sticky `← <Security Name>` on Mobile).
 - `taxonomies-selector-and-charts` shares the selected smart-default taxonomy with Overview, switches between all defined taxonomies (5 in `sample.xml`), toggles between `Donut`, `Over Time` (Stacked Area Chart via `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`), and `Treemap` visualizations, and supports multi-level Donut drill-down (category -> sub-categories -> individual assigned `positions` with breadcrumb & Back navigation).
-- `taxonomies-category-table` shows each category's value, actual weight, and target weight.
+- `taxonomies-donut-labels` (desktop >= 1024 px): the donut shows persistent outside labels (name + actual weight) with leader lines; slices under ~4° and labels that would still collide keep the tooltip only. The ring is rotated so the longest run of thin slices (< 5 %) sits at 9 o'clock. The drill-down legend below lists every entry in two columns (top to bottom), scrollable. Phones keep the unlabeled ring + one-column legend.
+- `taxonomies-category-tree` is hidden by default; the `Kategorien`/`Categories` icon button (aria-pressed, persisted in localStorage `folio.taxonomies.tree`) shows a browse-only collapsible tree of every category (actual weight, dimmed when not held, `Nicht zugeordnet` value at the end). Desktop: right column, exactly as tall as the chart card, scrolls inside. Phones: below the chart, max 60vh.
 
 ## How to get to it (user POV)
 
@@ -32,4 +33,5 @@ Preconditions:
 ## Gotchas
 
 - `fixtures/sample.xml` contains dividend payments from 2019–2024; filtering by a date range outside that span legitimately returns zero bars.
+- Target weights are not shown on the Allocation page (PP defaults every category to 100 %, so they only mean something in rebalancing).
 - Taxonomy target weights in `sample.xml` (`Anlagekategorien`) are defined at the root/category level in Portfolio Performance; actual weights sum to 100%.
