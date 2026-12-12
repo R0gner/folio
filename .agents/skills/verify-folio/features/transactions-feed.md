@@ -12,7 +12,7 @@ The Transactions view provides a searchable, type-filterable, paginated feed of 
 
 ## How to get to it (user POV)
 
-- Choose `Transactions` in the desktop sidebar or mobile bottom nav (route `/transactions`).
+- Choose `Transactions` (German UI: `Buchungen`, as in PP's German UI; code, API and MCP keep `transaction`) in the desktop sidebar or mobile bottom nav (route `/transactions`).
 - API: `GET /api/v1/files/{id}/transactions?limit=50&offset=0&type=...&search=...`.
 
 ## Driving it with control-folio

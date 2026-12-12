@@ -83,6 +83,22 @@ class HttpApiAndAuthTest {
                 // Instrument detail
                 JsonNode inst = getJson(http, base + "/api/v1/files/sample/instruments/" + secUuid, 200);
                 assertEquals(secUuid, inst.get("security").get("uuid").asText());
+                // Trade markers sit at PP's gross price per share (fees/taxes excluded), in the quote currency.
+                int checkedBuys = 0;
+                for (JsonNode h : holdings.get("holdings")) {
+                    JsonNode detail = getJson(
+                        http, base + "/api/v1/files/sample/instruments/" + h.get("securityUuid").asText(), 200);
+                    String secCurrency = detail.get("security").get("currency").asText();
+                    for (JsonNode tx : detail.get("transactions")) {
+                        if (!"BUY".equals(tx.get("type").asText()) || !secCurrency.equals(tx.get("currency").asText())) {
+                            continue;
+                        }
+                        double gross = tx.get("amount").asDouble() - tx.get("fees").asDouble() - tx.get("taxes").asDouble();
+                        assertEquals(gross / tx.get("shares").asDouble(), tx.get("grossPricePerShare").asDouble(), 0.01);
+                        checkedBuys++;
+                    }
+                }
+                assertTrue(checkedBuys > 0);
 
                 // Dividends
                 JsonNode divs = getJson(http, base + "/api/v1/files/sample/dividends", 200);

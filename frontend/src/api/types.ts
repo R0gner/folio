@@ -316,6 +316,8 @@ export interface InstrumentTransaction {
   currency: string;
   shares: number | null;
   price: number | null;
+  /** Execution price per share (fees/taxes excluded) in the security's quote currency; trades only. */
+  grossPricePerShare: number | null;
   fees: number;
   taxes: number;
   portfolioName: string | null;

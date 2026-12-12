@@ -323,6 +323,7 @@ public final class CoreModels {
         String currency,
         double shares,
         Double price,
+        Double grossPricePerShare,
         double fees,
         double taxes,
         String portfolioName,
