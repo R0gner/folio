@@ -9,6 +9,7 @@ import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { persistentStore } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 
 const isStringArray = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === 'string');
@@ -63,6 +64,8 @@ interface DrilldownDonutProps {
   /** Extra classes for the legend list (e.g. its max height). */
   legendClassName?: string;
   legendColumns?: 1 | 2;
+  /** Fill the parent's height (flex column): the chart keeps its size, the legend takes the rest and scrolls. */
+  fill?: boolean;
 }
 
 export function DrilldownDonut({
@@ -76,6 +79,7 @@ export function DrilldownDonut({
   radius,
   legendClassName = 'max-h-[220px]',
   legendColumns = 1,
+  fill = false,
 }: DrilldownDonutProps) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -257,12 +261,12 @@ export function DrilldownDonut({
         {headerRight && <div className="shrink-0">{headerRight}</div>}
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      <CardContent className={fill ? 'flex-1 min-h-0 flex flex-col gap-3 pb-0 md:pb-0' : 'space-y-3'}>
         <DonutChart
           slices={entries}
           currency={currency}
           ariaLabel={ariaTitle}
-          className={chartClassName}
+          className={cn(chartClassName, fill && 'shrink-0')}
           centerValue={formatCurrency(currentTotal, currency, locale)}
           centerLabel={currentLabel}
           centerNote={entryCountLabel}
