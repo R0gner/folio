@@ -30,15 +30,19 @@ Preconditions:
 - Folio is launched against a disposable copy of `fixtures/` via `control-folio launch` and `control-folio doctor` reports `ok: true` with `readOnly: false`.
 
 - **List operations.** `$CTRL api GET /api/v1/operations` returns HTTP `200` and every `operations[].inputSchema.type === "object"`.
-- **Atomic changeset with a ref.** Read a depot UUID from `$CTRL api GET /api/v1/files/sample/accounts`, then `$CTRL api POST /api/v1/files/sample/changes --body '{"changes":[{"op":"instrument.create","ref":"$etf","input":{"name":"Verify ETF"}},{"op":"transactions.create","input":{"transactions":[{"type":"BUY","date":"2026-03-02","amount":100,"shares":1,"securityUuid":"$etf","portfolioUuid":"<depot>","externalId":"verify-1"}]}}]}'`. Expect `200`, non-null `backupId`, `results[0].uuid` equal to the security in `GET /holdings`, and `GET /backups` grown by exactly 1. `GET /audit?limit=1` shows `action: CHANGESET_APPLIED` with both operation names.
+- **Atomic changeset with a ref.** Read a depot UUID from `$CTRL api GET /api/v1/files/sample/accounts`, then `$CTRL api POST /api/v1/files/sample/changes --body '{"changes":[{"op":"instrument.create","ref":"$etf","input":{"name":"Verify ETF"}},{"op":"transactions.create","input":{"transactions":[{"type":"BUY","date":"2026-03-02","amount":100,"shares":1,"securityUuid":"$etf","portfolioUuid":"<depot>","externalId":"verify-1"}]}}]}'`. Expect `200`, non-null `backupId`, `results[0].uuid` equal to the security in `GET /holdings`, and `GET /backups` grown by exactly 1. `GET /audit?limit=1` shows `action: CHANGESET_APPLIED`, `source: "api"` and both operation names.
 - **Rollback on failure.** Repeat with `portfolioUuid: "nope"` and a new ISIN: expect `422` with `detail` starting `changes[1] (transactions.create):`, unchanged instrument count and backup count.
 - **No-op commit.** Send a `DEPOSIT` with a fixed `externalId` twice: the second response has `changed: false` and `backupId: null`.
 - **Accounts and depots.** `{"changes":[{"op":"account.create","ref":"$cash","input":{"name":"Verify Cash"}},{"op":"depot.create","input":{"name":"Verify Depot","referenceAccountUuid":"$cash"}}]}` returns `200`; `GET /accounts` lists both with the depot's `referenceAccountUuid` equal to the new account. Repeating it returns `409`.
-- **Securities.** One changeset with `instrument.create` (`ref: "$s"`), `instrument.setPrices` and `instrument.addEvent` (`STOCK_SPLIT`) returns `200`; `GET /instruments/<uuid>` shows the prices and `events`. `instrument.delete` on a held security returns `422`.
-- **MCP.** `tools/call` `folio_apply_changes` with `{"fileId":"sample","changes":[...]}` returns the same response shape; the audit entry has `source: "mcp"`.
+- **Dry run.** The accounts/depots changeset with `?dryRun=true` returns `200` with `dryRun: true`, `backupId: null` and preview UUIDs; `GET /backups` and `GET /audit` are unchanged.
+- **Strict input.** `account.create` with an extra field (`"bogus":1`) returns `422` (`Unrecognized field "bogus"`).
+- **Securities.** One changeset with `instrument.create` (`ref: "$s"`), `instrument.setPrices` (`{"uuid":"$s","prices":[{"date":"2026-01-02","close":10}]}`) and `instrument.addEvent` (`{"uuid":"$s","date":"2026-01-05","type":"STOCK_SPLIT","details":"2:1"}`) returns `200`; `GET /instruments/<uuid>` shows the prices and `events`. `instrument.delete` on a held security returns `422`.
+- **MCP.** `$CTRL api POST /mcp --body '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` lists 35 tools incl. `folio_describe_operations` and `folio_apply_changes` (no `initialize` needed). `tools/call` `folio_apply_changes` with `{"fileId":"sample","changes":[...]}` returns the changeset response as JSON text in `result.content[0].text` (`isError: false`); the audit entry has `source: "mcp"`.
 
 ## Gotchas
 
 - Never drive writes against a real portfolio directory; use a `control-folio launch` data dir.
+- Only a changeset with more than one change is audited as `CHANGESET_APPLIED`; a single change keeps its operation's own action (e.g. `ACCOUNT_CREATED`).
+- MCP tool failures come back as `isError: true` with text `Error executing <tool>: ...`, not as HTTP `422`.
 - A ref can only be bound by a change that yields exactly one UUID (`transactions.create` with several items yields none).
 - `$`-prefixed text in other fields (e.g. a note "$5") is only replaced if it equals a ref defined earlier in the same changeset.

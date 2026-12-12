@@ -26,10 +26,10 @@ Preconditions:
 - Headless Chrome is running via `control-folio browser start`.
 
 - **Open on desktop.** Run `$CTRL browser open /accounts --viewport 1440x900` and `$CTRL browser audit`. URL becomes `/accounts/{first active account uuid}`, `heading` is `"Accounts & Depots"`, `horizontalOverflow` is `false`, `errors` is `[]`.
-- **Open a depot.** Click the button named `Open <depot name>`. A `Positions` card and a `Bookings` card render; position values sum to the depot value.
-- **Mobile 375x812.** Run `$CTRL browser open /accounts --viewport 375x812`, click `Open <account name>`, then the header `Back` button. Statement and list are separate screens, `horizontalOverflow` is `false`.
+- **Open a depot.** Click the button named `Open Brokerage Account`. A `Positions` card and a `Bookings` card render; position values sum to the depot value (`12163.4`, ledger `positions[].marketValue` vs. `balanceInReportingCurrency`).
+- **Mobile 375x812.** Run `$CTRL browser open /accounts --viewport 375x812`, click `Open Deposit Account` (`heading` becomes `"Deposit Account"`), then the header `Back` button (`heading` back to `"Accounts & Depots"`). Statement and list are separate screens, `horizontalOverflow` is `false`.
 - **API consistency.** Run `$CTRL api GET "/api/v1/files/sample/accounts/<accountUuid>/ledger?limit=5"`. HTTP `200`, `kind: "ACCOUNT"`, `balance` equals the account's `balance` from `/accounts`, `entries[0].balance === balance`.
-- **Toggle active.** On a disposable copy, click the switch named `Active` in the statement header. The `Inactive` badge appears, the item disappears from the list under `Active` after leaving it, `GET /accounts` shows `retired: true`, and `/activity` lists `ACCOUNT_UPDATED`. Toggle back.
+- **Toggle active.** On a disposable copy, run `$CTRL browser click --role switch --name "Active"` in the statement header. The `Inactive` badge appears, the item disappears from the list under `Active` after leaving it (back under `All`), `GET /accounts` shows `retired: true`, and `GET /audit?limit=1` shows `ACCOUNT_UPDATED` (source `web-ui`, with a `backupId`). Toggle back.
 - **Unknown item.** `$CTRL api GET "/api/v1/files/sample/accounts/nope/ledger"` returns HTTP `404`.
 - **Proof.** Capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/accounts.aria.txt"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/accounts.png"`.
 
@@ -38,3 +38,5 @@ Preconditions:
 - The view ignores the global depot filter on purpose; it always shows every item.
 - Bookings dated in the future are included, so the newest running balance can differ from the as-of balance in that case.
 - A retired item opened by URL stays visible in the list even when `Active` is selected.
+- `sample.xml` has no retired account or depot; retire one with the switch first to see `Active | All` filtering.
+- Use `--role switch` for the toggle: a plain `--name "Active"` button click hits the `Active | All` segmented control first.
