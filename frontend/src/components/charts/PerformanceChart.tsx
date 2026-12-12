@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { EChartsCoreOption } from 'echarts';
+import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
