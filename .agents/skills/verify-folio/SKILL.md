@@ -72,10 +72,11 @@ Core harness commands:
 - **Automated UI Quality Audit (`audit-ui`, Tarn-inspired):** `$CTRL audit-ui` (or `$CTRL browser audit-ui --min-touch 44`) — runs automated checks for horizontal overflow with culprit detection, zero broken canvases, console/runtime errors, tooltip z-index vs. drawer/bottom-nav non-overlap, mobile tap-target sizes (`>= 44x44px`), and alpha-composited WCAG AA text contrast (`>= 4.5:1` normal / `>= 3.0:1` large) in both Dark & Light modes.
 - **Call REST API:** `$CTRL api GET /api/v1/files/sample/overview?currency=USD` (supports `--token <tok>`, `--cookie <c>`, `--body <json>`).
 
-Real stable handles in Folio v0.1:
-- Desktop sidebar nav links: `"Overview"`, `"Holdings"`, `"Dividends"`, `"Allocation"`, `"Transactions"`.
-- Global header controls (Desktop) / `"Filters"` drawer (Mobile): `"Depot / Account filter"`, `"Reporting currency"`, `"EN"`, `"DE"`, `"Light mode"` / `"Dark mode"`, `"Refresh EoD quotes"`.
-- Overview chart controls: `"Return (%)"`, `"Value"`, `"1M"`, `"3M"`, `"YTD"`, `"1Y"`, `"3Y"`, `"5Y"`, `"Max"`.
+Stable handles (see `frontend/src/lib/routes.ts` and `frontend/src/i18n/en.json` when in doubt):
+- Sidebar group `Portfolio`: `"Overview"`, `"Holdings"`, `"Transactions"`, `"Accounts & Depots"`, `"Watchlist"`. Group `Analysis`: `"Allocation"`, `"Dividends"`, `"Trades"`. Pinned footer: `"Alerts"`, `"Log"`, `"Settings"`.
+- Top bar (Desktop): `"Accounts & depots"` filter, `"Category"` filter (only with taxonomies), file switcher (only with >1 file), `"Import"`, `"Refresh EoD quotes"`. Mobile: `"Filters"` opens the filter sheet.
+- Settings (`/settings`): tabs `"General"` (theme, language, reporting currency), `"Quote sources"`, `"Rules"`.
+- Overview chart controls: `"Return (%)"`, `"Value"`, `"1M"`, `"YTD"`, `"1Y"`, `"3Y"`, `"5Y"`, `"Max"`, `"Custom period"`.
 
 ## Evidence
 

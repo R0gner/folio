@@ -65,7 +65,7 @@ jobs:
             fi
             sleep 0.5
           done
-          node scripts/export-demo-data.mjs \
+          node frontend/scripts/export-demo-data.mjs \
             --url http://127.0.0.1:18080 \
             --out frontend/public/demo-api
 

@@ -33,7 +33,7 @@ This document tracks what has shipped in **Folio** and what is planned across up
 
 See the full design and phased delivery specification in **[docs/v0.3-plan.md](v0.3-plan.md)**:
 
-- **`v0.3.0` — Navigation & Information Architecture Cleanup:** Split sidebar into `PORTFOLIO` (read-only analysis) and `MANAGE` (`Import`, `Data`, `System`), promote PDF/CSV import to full-page `/manage/import`, move `/activity` → `/manage/system` with Quote Engine status, and add non-blocking EoD staleness refresh.
+- **`v0.3.0` — Navigation & Information Architecture Cleanup:** Partly shipped in `v0.2.8`: sidebar groups `Portfolio` / `Analysis` with a pinned footer (`Alerts`, `Log`, `Settings`), quote sources and accounting rules in Settings. Still open: where the management pages (`Data`) go in that navigation, full-page import, non-blocking EoD staleness refresh.
 - **`v0.3.1` — Securities, Quote Feeds & Taxonomy Assignment (`/manage/data/securities`):** Filterable securities table, Security Drawer/Editor with live `POST /instruments/{uuid}/test-quote` feed check, retire flag, and taxonomy assignment.
   - **Complete imports like PP desktop:** after a PDF/CSV import, list the securities it created and offer a quote source for each (suggestion/search, PP's own quote service as default), then fetch their prices right away, so an import never leaves securities without prices. Builds on the per-security quote source management above.
 - **`v0.3.2` — Depots, Cash Accounts & File Management (`/manage/data/accounts`, `/manage/data/files`):** `POST`/`PATCH /portfolios` and `/accounts`, `.portfolio` export (`GET /files/{id}/download`). File management page for every portfolio file in the data folder: create a new one and import a PP file (same flows as the first-start welcome screen, shipped in `v0.2`), remove a file or switch its tracking off so it leaves the analysis views. The analysis views keep only a slim file switcher in the top bar, shown only when more than one file is tracked; no desktop-style tab bar.
@@ -41,11 +41,10 @@ See the full design and phased delivery specification in **[docs/v0.3-plan.md](v
 
 ---
 
-## `v0.4` — On-Demand Intraday Quotes (SSE), Taxonomy Filtering & Saved Filters
+## `v0.4` — On-Demand Intraday Quotes (SSE) & Saved Filters
 
 - **On-Demand Intraday Quotes Engine (SSE):** Zero idle polling — intraday/near-time quotes (`Security.latest`) are fetched only while an active browser session is connected, kept strictly in memory (never written into `.portfolio` XML), and streamed via Server-Sent Events (`/api/v1/files/{id}/quotes/stream`).
-- **Taxonomy & Category Filtering:** Filter all analysis views by any taxonomy category (e.g. `Wertpapierart` → Equity / ETF / Crypto) using PP's native `ClientClassificationFilter`.
-- **Saved Filters & Reporting Periods:** Read and expose PP's native saved `CLIENT_FILTER_DEFINITIONS` and custom `REPORTING_PERIODS`.
+- **Saved Filters:** Read and expose PP's native saved `CLIENT_FILTER_DEFINITIONS` (category filter and custom reporting periods shipped in `v0.2.8`).
 - **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.
 
 ---
@@ -66,11 +65,11 @@ Before implementing `v0.5`, Folio will explicitly decide between three dashboard
 
 ---
 
-## `v0.6+` — Watchlists, Alerts, Savings Plans & Optional Broker Modules
+## `v0.6+` — Price Alerts, Savings Plans & Optional Broker Modules
 
-- **Watchlists & Price Alerts:** Read and manage PP native `client.getWatchlists()` with configurable price/drawdown alert notifications (Webhook / Pushover / Telegram).
+- **Price Alerts:** Watchlists shipped in `v0.2.8`; add configurable price/drawdown alert notifications (Webhook / Pushover / Telegram).
 - **Push notifications (Web Push for the installed PWA):** price alerts and "your agent processed something" (e.g. an import or booking done via MCP). Lives in the pinned sidebar footer next to Alerts and Settings. Open question: one inbox together with the existing Alerts (Meldungen, data problems such as broken quote feeds) with a per-type push switch, or a separate Notifications entry. Not started.
-- **Savings Plans Overview:** Visualize and track PP native `client.getPlans()` (Sparpläne).
+- **Savings Plans Overview:** Visualize and track PP native `client.getPlans()` (Sparpläne) in the web UI (already writable via REST/MCP since `v0.2.8`).
 - **AI Auto-Classification:** Lightweight workflow to suggest and apply taxonomy classifications for unassigned securities.
 - **Optional Decoupled Broker Modules:** Strictly opt-in, decoupled broker sync/execution adapters (configured externally via user tokens), keeping Folio core 100% broker-agnostic.
 

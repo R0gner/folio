@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Exports static JSON snapshots from a running Folio v0.1 backend for GitHub Pages Demo Mode.
+ * Exports static JSON snapshots from a running Folio backend for GitHub Pages Demo Mode.
  * Zero external dependencies (Node 22 built-in fetch & fs).
  *
  * Usage:
- *   node scripts/export-demo-data.mjs --url http://127.0.0.1:8080 --out frontend/public/demo-api
+ *   node frontend/scripts/export-demo-data.mjs --url http://127.0.0.1:8080 --out frontend/public/demo-api
  */
 
 import fs from 'node:fs';

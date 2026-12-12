@@ -12,20 +12,21 @@
 
 Folio keeps **100% native compatibility** with your existing `.portfolio` and `.xml` files and delegates **all financial math** to the unmodified Portfolio Performance core — while giving you a modern, installable PWA for Desktop & Mobile, a single-container homelab footprint (~120–150 MiB RAM), and an agent-ready REST/MCP architecture.
 
-## What's in v0.2 (Safe Write API, MCP Server & PDF/CSV Import)
+## What's in v0.2
 
-- **Native Streamable HTTP MCP Server (`POST /mcp`):** JSON-RPC 2.0 MCP endpoint with **35 read/write/safety tools**, accounting-rules resources (`folio://accounting-rules`, `folio://files/{id}/accounting-rules`), and a built-in `folio-broker-sync` prompt embedding your accounting rules and mandatory `dryRun` → commit → `reconcile` → rollback-on-discrepancy workflow for AI agents (OpenClaw, Claude, etc.).
-- **Safe Write REST API & Broker Reconciliation:** Atomic all-or-nothing `POST /transactions` (`?dryRun=true`, `skipDuplicates`, portable `[ref:<externalId>]` idempotency inside `transaction.note`), `DELETE /transactions/{uuid}`, `GET /search/securities`, `POST/PATCH /instruments`, and `POST /reconcile` (holdings + cash balance verification).
-- **PDF & CSV Import (`POST /import/pdf`, `POST /import/csv` + Web UI):** Drag-and-drop multi-PDF and CSV import powered by Portfolio Performance's 100+ native bank extractors (`PDFImportAssistant` + `CSVImporter`), with mandatory `dryRun=true` preview before committing.
-- **Activity, Pre-Write Snapshot Backups & Accounting Rules (`/activity`):** Automatic fsynced Pre-Write Snapshot Backup before every structural mutation, 1-click safe restore (with pre-restore safety snapshot), append-only JSONL Audit Log, and customizable `/data/accounting-rules.md`.
-- **Formally Verified Persistence Protocol:** Exhaustive zero-dependency BFS model checker (`.agents/skills/verify-folio-persistence/`) verifying 5 safety invariants across 89,059 reachable states in CI.
+- **Agent write access over REST and MCP:** every change to a portfolio file is an operation in one catalog (accounts, depots, securities, prices, transactions, taxonomies, watchlists, savings plans, custom attributes, files), applied as an atomic changeset (`POST /api/v1/files/{id}/changes`, MCP `folio_apply_changes`, `dryRun` preview). The native Streamable HTTP MCP server (`POST /mcp`) offers **35 tools**, accounting-rules resources and the `folio-broker-sync` prompt (`dryRun` → commit → `reconcile` → rollback) for AI agents.
+- **PDF & CSV import:** drag-and-drop or Android share target, powered by Portfolio Performance's 100+ bank extractors, with a preview, per-file progress, duplicate marking and depot preselection before anything is booked.
+- **Quote sources:** sign in with your Portfolio Performance account for PP's quote service, add API keys (EODHD, Alpha Vantage, Finnhub, ...) or import them from the desktop `.prefs` file; ECB exchange rates included.
+- **Alerts and Log:** missing quote sources, expired logins and backend errors show up under *Alerts* with a badge; *Log* lists every change with its operations, and a backup before each write allows a one-tap restore.
+- **Safe persistence:** atomic writes with `mtime`/hash guard next to PP desktop, tiered backup retention, and a BFS model checker (`.agents/skills/verify-folio-persistence/`) that verifies the save protocol in CI.
 
-## Core Views (v0.1+)
+## Views
 
-- **Overview & Hero Performance:** Cohesive Hero module combining Total Value, symmetrical 2×2/4-col period KPIs (Total Gain, TTWROR, IRR, Cash), interactive ECharts performance line (`Value` & `Return %` with green/red period-baseline fill, subtle inflow/outflow cashflow bars, compact currency Y-axis, 200ms hold-to-scrub on mobile, and Desktop in-content / Mobile fullscreen expand), plus smart-default Allocation Donut and Top Holdings.
-- **Holdings (`List | Donut` & Sort) & Trades (`/trades`):** Clean segmented `List | Donut` view over open positions with centered Donut totals, plus native PP `TradeCollector` matched FIFO Trades view (`All | Open | Closed`, win rate, P&L, IRR) and Security Detail (`Transactions | Trades | Dividends` tabs + `▲ Buy` / `▼ Sell` chart markers).
-- **Dividends & Taxonomies:** Monthly/Annual stacked bar chart with per-security dividend drill-down (`/dividends/:uuid`), zero-jump inline Drill-Down Donut (`Root › Category`), **Over Time** stacked area chart, and non-roaming **Treemap**.
-- **Infinite-Scroll Transactions & Homelab Safety:** Sortable `useInfiniteQuery` feed, collapsible Desktop & Mobile slide-out sidebar, multi-file auto-discovery, `WatchService` reload, EoD quote updater, `AUTH_MODE=none|password` + Bearer tokens, `FOLIO_READ_ONLY` gate, Linear Dark & Notion Light themes, EN + DE i18n, and auto-updating PWA.
+- **Overview:** total value, period KPIs (gain, TTWROR, IRR, cash), performance chart (`Value` / `Return %`, timeframes plus PP's custom reporting periods), allocation donut and top holdings.
+- **Holdings, Transactions, Accounts & Depots, Watchlist:** positions as list or donut, infinite-scroll bookings, cash accounts with running balance and depots with positions, PP watchlists with prices. One security page shows position, chart with buy/sell markers, bookings, trades and dividends.
+- **Allocation, Dividends, Trades:** taxonomy donut / over time / treemap, monthly and annual dividends, FIFO-matched open and closed trades.
+- **Global filter:** account or depot and taxonomy categories (multi-select), applied to every view; reporting currency in *Settings*.
+- **Settings:** theme, language, currency, quote sources and accounting rules. Dark and light theme, English and German, installable PWA, multiple portfolio files, first start without a file.
 
 ## Quickstart (Docker)
 

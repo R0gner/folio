@@ -1,6 +1,6 @@
 # Depot, Currency, and Multi-File Filtering
 
-Global controls let a user scope all KPIs, charts, holdings, dividends, and transactions to a single depot or cash account (`ClientFilter`) and/or one taxonomy category (`ClientClassificationFilter`), switch the reporting currency (EUR/USD/CHF/GBP), and switch portfolio files when more than one file is present in `FOLIO_DATA_DIR`.
+Global controls let a user scope all KPIs, charts, holdings, dividends, and transactions to a single depot or cash account (`ClientFilter`) and/or one taxonomy category (`ClientClassificationFilter`), set the reporting currency (default in Settings → General, any currency PP can convert), and switch portfolio files when more than one file is present in `FOLIO_DATA_DIR`.
 
 ## Sub-features
 
@@ -12,8 +12,9 @@ Global controls let a user scope all KPIs, charts, holdings, dividends, and tran
 
 ## How to get to it (user POV)
 
-- Desktop: use the `Accounts & depots`, `Category` (only when the file has taxonomies; opens a sheet with a collapsible taxonomy tree and search, the path to the current choice expanded), `Reporting currency`, and (when >1 file exists) file switcher controls in the top header.
-- Mobile (`375x812`): tap `Filters` in the top bar. The sheet lists the filters (file when >1, Accounts & depots, Category, Reporting currency) with their current value and a bottom `Reset` (depot + category). Each row opens a level in the same sheet: `Back` top left discards, `Reset` resets the draft, `Apply` applies and returns. No nested sheets or popups.
+- Desktop: use the `Accounts & depots`, `Category` (only when the file has taxonomies; opens a sheet with a collapsible taxonomy tree and search, the path to the current choice expanded), and (when >1 file exists) file switcher controls in the top header.
+- Mobile (`375x812`): tap `Filters` in the top bar. The sheet lists the filters (file when >1, Accounts & depots, Category) with their current value and a bottom `Reset` (depot + category). Each row opens a level in the same sheet: `Back` top left discards, `Reset` resets the draft, `Apply` applies and returns. No nested sheets or popups.
+- Reporting currency: Settings → General → Reports.
 - API: pass `?filter=<uuid>`, `?currency=USD`, or target `/api/v1/files/{id}/*`.
 
 ## Driving it with control-folio
