@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -107,22 +108,40 @@ export function useHoldingsQuery(includeZero = false) {
   });
 }
 
-export function useInstrumentDetailQuery(uuid: string | undefined) {
+function useInstrumentDetailOptions() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
-  return useQuery({
-    queryKey: ['instrument', selectedFileId, uuid, filter, currency, dateRange.from, dateRange.to],
-    queryFn: () =>
-      api.getInstrumentDetail(selectedFileId!, uuid!, {
-        filter,
-        from: dateRange.from,
-        to: dateRange.to,
-        currency,
-      }),
-    enabled: Boolean(selectedFileId && uuid) && authenticated,
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  });
+  return (uuid: string | undefined) =>
+    queryOptions({
+      queryKey: ['instrument', selectedFileId, uuid, filter, currency, dateRange.from, dateRange.to],
+      queryFn: () =>
+        api.getInstrumentDetail(selectedFileId!, uuid!, {
+          filter,
+          from: dateRange.from,
+          to: dateRange.to,
+          currency,
+        }),
+      enabled: Boolean(selectedFileId && uuid) && authenticated,
+      staleTime: 60_000,
+    });
+}
+
+export function useInstrumentDetailQuery(uuid: string | undefined) {
+  const options = useInstrumentDetailOptions();
+  return useQuery({ ...options(uuid), placeholderData: keepPreviousData });
+}
+
+/**
+ * Starts loading a security page when a row is pressed (touch) or hovered (mouse), so the request
+ * runs during the ~100 ms before the click lands instead of after it. Cached for the page's staleTime.
+ */
+export function usePrefetchSecurity(): (uuid: string) => void {
+  const queryClient = useQueryClient();
+  const options = useInstrumentDetailOptions();
+  return (uuid) => {
+    const opts = options(uuid);
+    if (opts.enabled) void queryClient.prefetchQuery(opts);
+  };
 }
 
 export function useDividendsQuery(overrideRange?: { from?: string; to?: string }) {

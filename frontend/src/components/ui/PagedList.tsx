@@ -1,5 +1,6 @@
-import { useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
@@ -24,13 +25,15 @@ export interface MobileRow {
 export type RowType = 'object' | 'aggregate' | 'event' | 'display';
 
 type RowBehaviour<T> =
-  | { rowType: 'display'; onRowClick?: never; isRowClickable?: never; getRowAriaLabel?: never }
+  | { rowType: 'display'; onRowClick?: never; isRowClickable?: never; getRowAriaLabel?: never; prefetchRow?: never }
   | {
       rowType: Exclude<RowType, 'display'>;
       onRowClick: (row: T) => void;
       /** Rows without a target stay static (default: every row is clickable). */
       isRowClickable?: (row: T) => boolean;
       getRowAriaLabel: (row: T) => string;
+      /** Starts loading the row's target on press, before the click lands (e.g. `usePrefetchSecurity`). */
+      prefetchRow?: (row: T) => void;
     };
 
 export type PagedListProps<T> = RowBehaviour<T> & {
@@ -55,6 +58,15 @@ export type PagedListProps<T> = RowBehaviour<T> & {
    */
   removable?: { onRemove: (row: T) => void; label: (row: T) => string };
 };
+
+/**
+ * Client-side lists render this many rows first and reveal more through the same sentinel as
+ * server paging. A trader's security page can hold thousands of bookings; rendering them all
+ * blocked the page for seconds on a phone.
+ */
+const RENDER_STEP = 50;
+/** Revealed rows per history entry and list, so Back restores the scroll position into a long list. */
+const revealedRows = new Map<string, number>();
 
 const activate = (e: KeyboardEvent, run: () => void) => {
   if (e.key === 'Enter' || e.key === ' ') {
@@ -85,6 +97,18 @@ export function PagedList<T>(props: PagedListProps<T>) {
     className,
     removable,
   } = props;
+  const windowKey = `${useLocation().key}:${useId()}`;
+  const [limit, setLimit] = useState(() => revealedRows.get(windowKey) ?? RENDER_STEP);
+  // New identity per step: the sentinel re-observes and keeps revealing while it is still in view.
+  const revealMore = useCallback(() => {
+    const next = limit + RENDER_STEP * 2;
+    revealedRows.set(windowKey, next);
+    setLimit(next);
+  }, [limit, windowKey]);
+  const windowed = !pagination && rows.length > limit;
+  const shown = windowed ? rows.slice(0, limit) : rows;
+  const footer: InfiniteScrollSentinelProps | undefined =
+    pagination ?? (windowed ? { hasNextPage: true, isFetchingNextPage: false, fetchNextPage: revealMore } : undefined);
   if (rows.length === 0) {
     return emptyTitle ? <EmptyState title={emptyTitle} /> : null;
   }
@@ -93,6 +117,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
   const onRowClick = behaviour?.onRowClick;
   const isRowClickable = behaviour?.isRowClickable;
   const getRowAriaLabel = behaviour?.getRowAriaLabel;
+  const prefetchRow = behaviour?.prefetchRow;
   // Events open a sheet in place (button); objects and aggregates navigate (link).
   const rowRole = props.rowType === 'event' ? 'button' : 'link';
   const clickable = (row: T) => Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
@@ -101,7 +126,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
     <div className={className}>
       {(desktop || !renderMobileRow) && (
         <DataTable
-          data={rows as T[]}
+          data={shown as T[]}
           columns={removable ? [...columns, removeColumn(removable)] : columns}
           getRowKey={getRowKey}
           sortBy={sort?.sortBy}
@@ -110,6 +135,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
           onRowClick={onRowClick}
           isRowClickable={isRowClickable}
           getRowAriaLabel={getRowAriaLabel}
+          onRowPointerDown={prefetchRow}
           rowRole={rowRole}
           getRowClassName={getRowClassName}
           compact={compact}
@@ -121,7 +147,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
         <ul
           className={cn('md:hidden divide-y divide-border', borderedTop && 'border-t border-border')}
         >
-          {rows.map((row) => {
+          {shown.map((row) => {
             const { main, aside } = renderMobileRow(row);
             const isClickable = clickable(row);
             const rowProps: ComponentProps<'li'> = {
@@ -129,6 +155,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
               tabIndex: isClickable ? 0 : undefined,
               'aria-label': isClickable ? getRowAriaLabel?.(row) : undefined,
               onClick: isClickable ? () => onRowClick?.(row) : undefined,
+              onPointerDown: isClickable && prefetchRow ? () => prefetchRow(row) : undefined,
               onKeyDown: isClickable ? (e) => activate(e, () => onRowClick?.(row)) : undefined,
               className: cn(
                 'flex items-center justify-between gap-2 min-h-[52px] px-3.5 py-2.5',
@@ -159,7 +186,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
         </ul>
       )}
 
-      {pagination && <InfiniteScrollSentinel {...pagination} />}
+      {footer && <InfiniteScrollSentinel {...footer} />}
     </div>
   );
 }
