@@ -27,8 +27,11 @@ COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts backen
 COPY backend/gradle ./gradle
 RUN chmod +x gradlew
 
-# Cached layer: download, SHA-256 verify, extract & signature-strip PP-Core JARs
-RUN ./gradlew --no-daemon downloadPpLibs && rm -rf build/pp-cache
+# Cached layer (changes only with the build files): PP-Core JARs (download, SHA-256
+# verify, extract, strip signatures) plus every Maven dependency, in one Gradle run.
+# Maven Central answers 429 when several CI builds resolve at once: retry with backoff.
+RUN for wait in 0 20 40; do sleep $wait; ./gradlew --no-daemon resolveDependencies && break; \
+      [ $wait = 40 ] && exit 1; done; rm -rf build/pp-cache
 
 # Copy backend source and assemble installDist (bin/folio-backend + lib/*.jar)
 COPY backend/src ./src
