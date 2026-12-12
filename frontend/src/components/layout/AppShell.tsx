@@ -274,14 +274,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       style={{ '--folio-sidebar-width': collapsed ? '4rem' : '14rem' } as CSSProperties}
-      className="min-h-screen flex bg-bg text-fg"
+      className="min-h-dvh flex bg-bg text-fg"
     >
       {/* Desktop Collapsible Sidebar (>= 768px). Nothing is swapped on toggle: the width animates,
           icons keep a fixed 64px column and labels fade, so collapse/expand is one continuous morph. */}
       <aside
         aria-label="Primary navigation"
         className={cn(
-          'hidden md:flex flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-screen transition-[width]',
+          'hidden md:flex flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-dvh transition-[width]',
           SIDEBAR_MOTION,
           collapsed ? 'w-16' : 'w-56',
         )}

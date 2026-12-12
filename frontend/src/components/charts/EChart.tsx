@@ -11,6 +11,23 @@ interface EChartProps {
   touchScrub?: boolean;
   /** Optional click handler for interactive charts (e.g. Donut drill-down). */
   onChartClick?: (params: unknown) => void;
+  /** Mouse hover over a data item of series 0 (`null` when the pointer leaves it). */
+  onItemHover?: (dataIndex: number | null) => void;
+  /** Data item of series 0 to keep emphasized (e.g. the legend row under the pointer). */
+  highlightIndex?: number | null;
+  /**
+   * Replaces the built-in touch scrub tooltip: receives the finger position (chart-relative px) while
+   * scrubbing and `null` when it ends. A short tap that never turned into a scrub goes to `onTouchTap`.
+   */
+  onTouchScrub?: (point: ChartPoint | null) => void;
+  onTouchTap?: (point: ChartPoint) => void;
+}
+
+export interface ChartPoint {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 const LONG_PRESS_MS = 200;
@@ -22,15 +39,26 @@ export function EChart({
   ariaLabel,
   touchScrub = true,
   onChartClick,
+  onItemHover,
+  highlightIndex,
+  onTouchScrub,
+  onTouchTap,
 }: EChartProps) {
   const chartId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<ECharts | null>(null);
   const onChartClickRef = useRef(onChartClick);
+  const onItemHoverRef = useRef(onItemHover);
+  const onTouchScrubRef = useRef(onTouchScrub);
+  const onTouchTapRef = useRef(onTouchTap);
+  const customScrub = Boolean(onTouchScrub);
 
   useEffect(() => {
     onChartClickRef.current = onChartClick;
-  }, [onChartClick]);
+    onItemHoverRef.current = onItemHover;
+    onTouchScrubRef.current = onTouchScrub;
+    onTouchTapRef.current = onTouchTap;
+  }, [onChartClick, onItemHover, onTouchScrub, onTouchTap]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -55,6 +83,11 @@ export function EChart({
     chart.on('click', (params: unknown) => {
       onChartClickRef.current?.(params);
     });
+    chart.on('mouseover', (params: unknown) => {
+      const p = params as { seriesIndex?: number; dataIndex?: number };
+      if (p.seriesIndex === 0 && typeof p.dataIndex === 'number') onItemHoverRef.current?.(p.dataIndex);
+    });
+    chart.on('mouseout', () => onItemHoverRef.current?.(null));
 
     const handleMouseLeave = () => {
       hideTipAndCrosshair();
@@ -83,6 +116,13 @@ export function EChart({
     };
   }, [chartId]);
 
+  const highlightRef = useRef(highlightIndex);
+  useEffect(() => {
+    highlightRef.current = highlightIndex;
+    const chart = instanceRef.current;
+    if (chart && !chart.isDisposed()) applyHighlight(chart, highlightIndex);
+  }, [highlightIndex]);
+
   // Draw after the browser has painted the page around the chart: a long price history takes a few
   // hundred ms on a phone, and inside React's commit it held back the header and lists as well.
   useEffect(() => {
@@ -90,7 +130,9 @@ export function EChart({
     const frame = requestAnimationFrame(() => {
       timer = setTimeout(() => {
         const chart = instanceRef.current;
-        if (chart && !chart.isDisposed()) chart.setOption(option, { notMerge: true });
+        if (!chart || chart.isDisposed()) return;
+        chart.setOption(option, { notMerge: true });
+        applyHighlight(chart, highlightRef.current);
       });
     });
     return () => {
@@ -112,6 +154,7 @@ export function EChart({
     let scrubbing = false;
     let startX = 0;
     let startY = 0;
+    let moved = false;
 
     const clearTimer = () => {
       if (timer !== null) {
@@ -120,7 +163,16 @@ export function EChart({
       }
     };
 
+    const toPoint = (clientX: number, clientY: number): ChartPoint => {
+      const rect = el.getBoundingClientRect();
+      return { x: clientX - rect.left, y: clientY - rect.top, width: rect.width, height: rect.height };
+    };
+
     const hideAll = () => {
+      if (customScrub) {
+        onTouchScrubRef.current?.(null);
+        return;
+      }
       const chart = instanceRef.current;
       if (chart && !chart.isDisposed()) {
         chart.dispatchAction({ type: 'hideTip' });
@@ -129,6 +181,10 @@ export function EChart({
     };
 
     const showTipAtCoords = (clientX: number, clientY: number) => {
+      if (customScrub) {
+        onTouchScrubRef.current?.(toPoint(clientX, clientY));
+        return;
+      }
       const chart = instanceRef.current;
       if (!chart || chart.isDisposed()) return;
       dismissAllChartTooltips(chartId);
@@ -154,6 +210,7 @@ export function EChart({
       startX = touch.clientX;
       startY = touch.clientY;
       scrubbing = false;
+      moved = false;
       clearTimer();
 
       timer = setTimeout(() => {
@@ -173,6 +230,7 @@ export function EChart({
         const dx = Math.abs(touch.clientX - startX);
         const dy = Math.abs(touch.clientY - startY);
         if (dx > MOVE_CANCEL_PX || dy > MOVE_CANCEL_PX) {
+          moved = true;
           clearTimer();
         }
         return;
@@ -183,7 +241,9 @@ export function EChart({
 
     const endScrub = (e: TouchEvent) => {
       e.stopPropagation();
+      const wasTap = !scrubbing && !moved && e.type === 'touchend';
       clearTimer();
+      if (wasTap) onTouchTapRef.current?.(toPoint(startX, startY));
       scrubbing = false;
       hideAll();
     };
@@ -206,7 +266,7 @@ export function EChart({
       el.removeEventListener('touchend', endScrub, { capture: true });
       el.removeEventListener('touchcancel', endScrub, { capture: true });
     };
-  }, [touchScrub, chartId]);
+  }, [touchScrub, chartId, customScrub]);
 
   return (
     <div
@@ -219,4 +279,10 @@ export function EChart({
       )}
     />
   );
+}
+
+function applyHighlight(chart: ECharts, index: number | null | undefined) {
+  if (index === undefined) return;
+  chart.dispatchAction({ type: 'downplay', seriesIndex: 0 });
+  if (index !== null && index >= 0) chart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: index });
 }

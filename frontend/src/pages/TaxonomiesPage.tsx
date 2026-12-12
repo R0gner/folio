@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ListTree } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { TaxonomyHistoryChart } from '@/components/charts/TaxonomyHistoryChart';
@@ -9,6 +9,7 @@ import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
+import { BottomSheet } from '@/components/ui/Dialog';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -23,7 +24,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useFillViewport } from '@/hooks/useFillViewport';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
@@ -47,6 +49,12 @@ export function TaxonomiesPage() {
   const [showTree, setShowTree] = usePersistentState('folio.taxonomies.tree', false, { storage: 'local' });
   // Persistent slice labels need the width of a desktop card; phones keep the legend below the ring.
   const wide = useMediaQuery('(min-width: 1024px)');
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const treePanel = isDesktop && showTree;
+  const [treeSheetOpen, setTreeSheetOpen] = useState(false);
+  // Phones: the donut view fills the screen and only its legend scrolls (no scroll inside a scrolling page).
+  const fillRef = useRef<HTMLDivElement | null>(null);
+  const fillHeight = useFillViewport(fillRef, !isDesktop && viewMode === 'donut' && Boolean(activeTaxonomy));
 
   return (
     <Page>
@@ -81,12 +89,12 @@ export function TaxonomiesPage() {
                 ]}
               />
               <Button
-                variant={showTree ? 'secondary' : 'ghost'}
+                variant={isDesktop && showTree ? 'secondary' : 'ghost'}
                 size="icon"
-                aria-pressed={showTree}
+                aria-pressed={isDesktop ? showTree : undefined}
                 aria-label={t('taxonomies.categories')}
                 title={t('taxonomies.categories')}
-                onClick={() => setShowTree(!showTree)}
+                onClick={() => (isDesktop ? setShowTree(!showTree) : setTreeSheetOpen(true))}
               >
                 <ListTree className="h-4 w-4" />
               </Button>
@@ -103,8 +111,16 @@ export function TaxonomiesPage() {
       >
         {() =>
           activeTaxonomy && (
-            <div className={cn('grid grid-cols-1 gap-0 md:gap-5', showTree && 'lg:grid-cols-[minmax(0,1fr)_360px]')}>
-              <PageSection className="overflow-visible">
+            <div
+              ref={fillRef}
+              style={{ height: fillHeight }}
+              className={cn(
+                'grid grid-cols-1 gap-0 md:gap-5',
+                treePanel && 'lg:grid-cols-[minmax(0,1fr)_360px]',
+                fillHeight !== undefined && 'grid-rows-[minmax(0,1fr)]',
+              )}
+            >
+              <PageSection className={cn('overflow-visible', fillHeight !== undefined && 'flex flex-col')}>
                 {viewMode === 'donut' ? (
                   <DrilldownDonut
                     taxonomy={activeTaxonomy}
@@ -114,7 +130,9 @@ export function TaxonomiesPage() {
                     maxLegendItems={Infinity}
                     labels={wide}
                     radius={wide ? ['46%', '72%'] : undefined}
-                    legendClassName="lg:max-h-[264px] lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-[repeat(var(--legend-rows),auto)] lg:gap-x-10 lg:divide-y-0"
+                    legendClassName={fillHeight !== undefined ? 'flex-1 min-h-0' : 'max-h-[220px] lg:max-h-[264px]'}
+                    legendColumns={2}
+                    fill={fillHeight !== undefined}
                   />
                 ) : (
                   <>
@@ -165,7 +183,7 @@ export function TaxonomiesPage() {
                 )}
               </PageSection>
 
-              {showTree && (
+              {treePanel && (
                 <PageSection title={t('taxonomies.categories')} className="lg:flex lg:flex-col">
                   <div className="relative lg:flex-1">
                     <div className="max-h-[60vh] overflow-y-auto px-2 pb-3 lg:max-h-none lg:absolute lg:inset-0">
@@ -178,6 +196,11 @@ export function TaxonomiesPage() {
           )
         }
       </QueryState>
+      {!isDesktop && activeTaxonomy && (
+        <BottomSheet open={treeSheetOpen} onOpenChange={setTreeSheetOpen} title={t('taxonomies.categories')} tall>
+          <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} currency={activeCurrency} />
+        </BottomSheet>
+      )}
     </Page>
   );
 }
