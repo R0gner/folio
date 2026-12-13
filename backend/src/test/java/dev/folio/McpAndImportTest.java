@@ -391,7 +391,7 @@ class McpAndImportTest {
     }
 
     @Test
-    void pdfImportOfSeveralDocumentsCreatesANewSecurityOnlyOnce() throws Exception {
+    void pdfImportOfAnIdenticalDocumentTwiceBooksItOnceAndCreatesTheSecurityOnce() throws Exception {
         try (RunningApp app = startApp(false)) {
             HttpClient http = HttpClient.newHttpClient();
             byte[] pdf = renderPdf(SCALABLE_BUY, false);
@@ -399,7 +399,18 @@ class McpAndImportTest {
                 http, app.baseUrl() + "/api/v1/files/sample/import/pdf?dryRun=false&skipDuplicates=false",
                 "files", "application/pdf", java.util.Map.of("kauf-1.pdf", pdf, "kauf-2.pdf", pdf));
             assertEquals(201, res.statusCode(), res.body());
-            assertEquals(2, JSON.readTree(res.body()).get("importedCount").asInt(), res.body());
+            // The second, byte-identical document is the same booking: marked and skipped even without skipDuplicates.
+            JsonNode json = JSON.readTree(res.body());
+            assertEquals(1, json.get("importedCount").asInt(), res.body());
+            assertEquals(1, json.get("skippedDuplicates").asInt(), res.body());
+            JsonNode items = json.get("items");
+            assertEquals(2, items.size(), res.body());
+            JsonNode first = items.get(0).get("duplicate").asBoolean() ? items.get(1) : items.get(0);
+            JsonNode copy = items.get(0).get("duplicate").asBoolean() ? items.get(0) : items.get(1);
+            assertFalse(first.get("duplicate").asBoolean(), res.body());
+            assertTrue(first.get("sameDocumentAs").isNull(), res.body());
+            assertTrue(copy.get("duplicate").asBoolean(), res.body());
+            assertEquals(first.get("filename").asText(), copy.get("sameDocumentAs").asText(), res.body());
 
             HttpResponse<String> instruments = http.send(
                 HttpRequest.newBuilder(URI.create(app.baseUrl() + "/api/v1/files/sample/instruments?limit=500")).GET().build(),

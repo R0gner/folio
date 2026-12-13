@@ -51,6 +51,10 @@ export interface AccountsSummary {
   asOf: IsoDate;
   cashTotal: number;
   securitiesTotal: number;
+  /** cashTotal over active (not retired) accounts only */
+  activeCashTotal: number;
+  /** securitiesTotal over active (not retired) depots only */
+  activeSecuritiesTotal: number;
   portfolios: PortfolioItem[];
   accounts: AccountItem[];
 }
@@ -545,6 +549,8 @@ export interface ImportedItemPreview {
   currency: string;
   duplicate: boolean;
   duplicateReason: string | null;
+  /** Earlier file of the same batch with byte-identical content; such items are never booked */
+  sameDocumentAs: string | null;
   warnings: string[];
 }
 

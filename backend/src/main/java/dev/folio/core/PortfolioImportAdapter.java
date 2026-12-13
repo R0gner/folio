@@ -10,11 +10,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -112,11 +115,18 @@ public class PortfolioImportAdapter {
                 .toList();
             LOG.info("PDF import: extracted {} file(s) in {} ms", total, (System.nanoTime() - started) / 1_000_000);
 
+            // A byte-identical copy of an earlier document in the same batch (picked twice under two names)
+            // is the same booking for sure: its items are marked and never booked.
+            Map<String, String> firstByContent = new HashMap<>();
             List<ImportedFileSummary> fileSummaries = new ArrayList<>();
             List<ExtractedRecord> allItems = new ArrayList<>();
-            for (FileExtraction file : perFile) {
+            for (int i = 0; i < total; i++) {
+                FileExtraction file = perFile.get(i);
+                String sameAs = firstByContent.putIfAbsent(sha256(uploads.get(i).bytes()), names.get(i));
                 fileSummaries.add(file.summary());
-                allItems.addAll(file.records());
+                for (ExtractedRecord rec : file.records()) {
+                    allItems.add(sameAs != null ? rec.withSameDocumentAs(sameAs) : rec);
+                }
             }
             shareNewSecurities(client, allItems);
             return evaluateAndApply(client, allItems, fileSummaries, portfolioUuid, accountUuid, dryRun, skipDuplicates);
@@ -377,7 +387,24 @@ public class PortfolioImportAdapter {
         }
     }
 
-    private record ExtractedRecord(String filename, Extractor.Item item) {}
+    /** {@code sameDocumentAs}: the earlier file of the batch with identical content, or null. */
+    private record ExtractedRecord(String filename, Extractor.Item item, String sameDocumentAs) {
+        ExtractedRecord(String filename, Extractor.Item item) {
+            this(filename, item, null);
+        }
+
+        ExtractedRecord withSameDocumentAs(String earlier) {
+            return new ExtractedRecord(filename, item, earlier);
+        }
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /**
      * Every document runs its own PDFImportAssistant, and each one creates its own Security object for
@@ -490,17 +517,20 @@ public class PortfolioImportAdapter {
                 }
             }
 
+            String sameDocumentAs = rec.sameDocumentAs();
             ImportAction.Status dupStatus = item.apply(dupDetector, context);
-            boolean isDup = dupStatus != null && dupStatus.getCode() == ImportAction.Status.Code.WARNING;
-            String dupReason = isDup ? dupStatus.getMessage() : null;
+            boolean isDup = sameDocumentAs != null
+                || (dupStatus != null && dupStatus.getCode() == ImportAction.Status.Code.WARNING);
+            String dupReason = sameDocumentAs != null ? "Same document as " + sameDocumentAs
+                : isDup ? dupStatus.getMessage() : null;
 
-            if (isDup && skipDuplicates) {
+            if (sameDocumentAs != null || (isDup && skipDuplicates)) {
                 skippedDuplicates++;
             } else if (!item.isFailure()) {
                 toInsertTransactions.add(item);
             }
 
-            previews.add(toPreview(idx++, rec.filename(), item, isDup, dupReason, warnings));
+            previews.add(toPreview(idx++, rec.filename(), item, isDup, dupReason, sameDocumentAs, warnings));
         }
 
         int importedCount = 0;
@@ -525,7 +555,8 @@ public class PortfolioImportAdapter {
     }
 
     private static ImportedItemPreview toPreview(int index, String filename, Extractor.Item item,
-                                                 boolean duplicate, String dupReason, List<String> warnings) {
+                                                 boolean duplicate, String dupReason, String sameDocumentAs,
+                                                 List<String> warnings) {
         Annotated subject = item.getSubject();
         Security sec = item.getSecurity();
         String type = resolveTypeName(subject, item.getTypeInformation());
@@ -563,6 +594,7 @@ public class PortfolioImportAdapter {
             currency,
             duplicate,
             dupReason,
+            sameDocumentAs,
             warnings
         );
     }

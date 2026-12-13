@@ -27,6 +27,8 @@ Launch a disposable Folio on generated scenarios (instead of copying this folder
 .agents/skills/verify-folio/scripts/control-folio.mjs launch --scenario multi-currency,retired [--seed 7]
 ```
 
+`./verify e2e` (E2E smoke) uses the same launch with `multi-currency`; nightly CI runs it on every preset but `large`/`huge`.
+
 | Preset | What it covers | XML size | Generation |
 |---|---|---|---|
 | `empty` | no accounts, depots or securities | 6 KB | < 0.1 s |

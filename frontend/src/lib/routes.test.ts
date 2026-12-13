@@ -1,0 +1,37 @@
+import { describe, expect, test } from 'vitest';
+import { NAV_ROUTES, resolveRoute, securityPath, settingsPath } from '@/lib/routes';
+
+describe('resolveRoute', () => {
+  test('every nav entry resolves to itself', () => {
+    for (const r of NAV_ROUTES) {
+      expect(resolveRoute(r.to)).toEqual({ isDetail: false, navRoot: r.to, titleKey: r.labelKey, sharedEntity: false });
+    }
+  });
+  test('sub-paths of a nav entry keep it active, "/" matches only itself', () => {
+    expect(resolveRoute('/transactions/abc').navRoot).toBe('/transactions');
+    expect(resolveRoute('/unknown').navRoot).toBe('/');
+    expect(resolveRoute('/unknown').titleKey).toBe('app.name');
+    expect(resolveRoute('/holdingsx').navRoot).toBe('/');
+  });
+  test('detail views name their parent', () => {
+    expect(resolveRoute('/accounts/u1')).toEqual({ isDetail: true, navRoot: '/accounts', titleKey: 'nav.accounts', sharedEntity: false });
+    expect(resolveRoute('/securities/u1')).toMatchObject({ isDetail: true, navRoot: '/holdings', sharedEntity: true });
+    expect(resolveRoute('/holdings/u1').isDetail).toBe(true);
+    expect(resolveRoute('/securities/').isDetail).toBe(false);
+  });
+  test('a shared entity follows the list it was opened from', () => {
+    expect(resolveRoute('/securities/u1', { fromTab: '/watchlists' }).navRoot).toBe('/watchlists');
+    expect(resolveRoute('/securities/u1', { fromTab: '/nope' }).navRoot).toBe('/holdings');
+    expect(resolveRoute('/securities/u1', null).navRoot).toBe('/holdings');
+    // Only shared entities follow fromTab.
+    expect(resolveRoute('/accounts/u1', { fromTab: '/watchlists' }).navRoot).toBe('/accounts');
+  });
+});
+
+test('path builders', () => {
+  expect(settingsPath()).toBe('/settings');
+  expect(settingsPath('general')).toBe('/settings');
+  expect(settingsPath('rules')).toBe('/settings?tab=rules');
+  expect(securityPath('u1')).toBe('/securities/u1');
+  expect(securityPath('u1', 'dividends')).toBe('/securities/u1?tab=dividends');
+});

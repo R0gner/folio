@@ -303,7 +303,8 @@
     "removeFile": "{{name}} entfernen",
     "unsupportedFile": "Nur PDF- und CSV-Dateien werden unterstützt.",
     "mixedBanksError": "Die Dateien stammen von verschiedenen Banken. Bitte pro Bank getrennt importieren.",
-    "duplicateSkippedHint": "Bereits vorhanden, wird übersprungen"
+    "duplicateSkippedHint": "Bereits vorhanden, wird übersprungen",
+    "sameDocumentAs": "Gleiches Dokument wie {{name}}"
   },
   "activity": {
     "title": "Protokoll",

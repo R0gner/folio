@@ -2,6 +2,7 @@ package dev.folio.service;
 
 import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
+import dev.folio.core.Invariants;
 import dev.folio.core.JsonInputErrors;
 import dev.folio.core.JsonInputs;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -192,6 +193,7 @@ public class MutationExecutor {
             Instant prevMtime = managed.loadedMtime();
             String prevSha = managed.loadedSha256();
             String backupId = persistence.createPreWriteSnapshot(managed);
+            Set<String> violationsBefore = Invariants.ENABLED ? Invariants.check(managed.client()) : Set.of();
             Run committed;
             try {
                 committed = run(managed.client(), changes, false, src);
@@ -201,6 +203,7 @@ public class MutationExecutor {
                     persistence.discardSnapshotIfUnchanged(managed, backupId);
                     return response(fileId, false, managed.revision(), null, committed);
                 }
+                if (Invariants.ENABLED) requireInvariants(violationsBefore, managed.client());
                 persistence.saveAtomically(managed, false);
             } catch (IOException | RuntimeException e) {
                 rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
@@ -211,6 +214,14 @@ public class MutationExecutor {
             audit(fileId, changes, committed, backupId, src);
             return response(fileId, false, managed.revision(), backupId, committed);
         });
+    }
+
+    /** Dev/test guard: a write must not leave orphans or broken cross entries behind (rolled back otherwise). */
+    private static void requireInvariants(Set<String> before, Client client) {
+        List<String> broken = Invariants.introduced(before, client);
+        if (!broken.isEmpty()) {
+            throw new IllegalStateException("Write broke model invariants: " + String.join("; ", broken));
+        }
     }
 
     public void requireWritable() {

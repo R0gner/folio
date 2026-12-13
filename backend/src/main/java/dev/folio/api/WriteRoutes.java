@@ -85,7 +85,6 @@ public class WriteRoutes {
 
         api.post("/api/v1/files", FileSummary.class, ctx -> {
             CreateFileRequest req = parseBody(ctx, CreateFileRequest.class);
-            if (req == null) throw new InvalidQueryException("Request body is required.");
             ctx.status(201);
             return writeService.createFile(req.name(), req.baseCurrency(), req.format(),
                 req.source() != null ? req.source() : "api");
@@ -241,12 +240,23 @@ public class WriteRoutes {
         }
     }
 
+    /** Parses the multipart body (Javalin keeps the parts for later form fields); a malformed one is a 400. */
     private static List<dev.folio.core.model.ImportModels.UploadedFile> extractUploads(Context ctx) throws Exception {
         List<io.javalin.http.UploadedFile> raw = new ArrayList<>();
-        raw.addAll(ctx.uploadedFiles("files"));
-        raw.addAll(ctx.uploadedFiles("file"));
-        if (raw.isEmpty()) {
-            raw.addAll(ctx.uploadedFiles());
+        try {
+            raw.addAll(ctx.uploadedFiles("files"));
+            raw.addAll(ctx.uploadedFiles("file"));
+            if (raw.isEmpty()) {
+                raw.addAll(ctx.uploadedFiles());
+            }
+        } catch (Exception e) {
+            // Jetty's parse errors: an IOException (undeclared through Kotlin; the test-time ApiRouter guard wraps
+            // it once more) or an IllegalStateException.
+            Throwable cause = e instanceof java.lang.reflect.UndeclaredThrowableException u ? u.getCause() : e;
+            if (cause instanceof java.io.IOException || cause instanceof IllegalStateException) {
+                throw new InvalidQueryException("Malformed multipart/form-data body.");
+            }
+            throw e;
         }
         List<dev.folio.core.model.ImportModels.UploadedFile> out = new ArrayList<>(raw.size());
         for (io.javalin.http.UploadedFile uf : raw) {
@@ -336,13 +346,16 @@ public class WriteRoutes {
         return s != null && s.isTextual() ? s.asText() : null;
     }
 
-    /** Jackson and body-size errors propagate to the central mapping in {@link ProblemDetail#of}. */
+    /**
+     * Jackson and body-size errors propagate to the central mapping in {@link ProblemDetail#of}. An empty body or a
+     * literal {@code null} is rejected first: Javalin answers {@code null} with a NullPointerException (a 500).
+     */
     private static <T> T parseBody(Context ctx, Class<T> clazz) {
-        T body = ctx.bodyAsClass(clazz);
-        if (body == null) {
-            throw new InvalidQueryException("Request body must not be empty.");
+        String raw = ctx.body().strip();
+        if (raw.isEmpty() || raw.equals("null")) {
+            throw new InvalidQueryException("Request body must be a JSON object.");
         }
-        return body;
+        return ctx.bodyAsClass(clazz);
     }
 
     private static Boolean parseOptionalBoolean(Context ctx, String param) {

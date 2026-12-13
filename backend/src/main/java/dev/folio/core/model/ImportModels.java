@@ -39,6 +39,8 @@ public final class ImportModels {
         String currency,
         boolean duplicate,
         @Nullable String duplicateReason,
+        @Doc("Earlier file of the same batch with byte-identical content; such items are never booked")
+        @Nullable String sameDocumentAs,
         List<String> warnings
     ) {}
 

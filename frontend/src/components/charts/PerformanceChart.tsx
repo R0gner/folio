@@ -1,11 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { IsoDate, PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
+import type { ECharts } from './echartsCore';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
+
+const MAX_CASHFLOW_LINES = 6;
 
 interface PerformanceChartProps {
   series: PerformanceSeriesPoint[];
@@ -67,6 +70,7 @@ export function PerformanceChart({
 }: PerformanceChartProps) {
   const { theme, locale } = usePortfolio();
   const { t } = useTranslation();
+  const chartRef = useRef<ECharts | null>(null);
 
   const option = useMemo<EChartsCoreOption>(() => {
     const tokens = getChartThemeTokens(theme);
@@ -97,18 +101,41 @@ export function PerformanceChart({
 
     const investedData = series.map((p) => p.investedCapital);
 
-    const cashflowByDate = new Map<string, PerformanceCashflow>();
+    // Cashflow days by series index (a day without a series point goes to the next point).
+    const cashflowsAt = new Map<number, PerformanceCashflow[]>();
     let maxAbsCashflow = 0;
     if (mode === 'value' && cashflows && cashflows.length > 0) {
-      for (const cf of cashflows) {
-        if (cf.netAmount !== 0) {
-          cashflowByDate.set(cf.date, cf);
-          const abs = Math.abs(cf.netAmount);
-          if (abs > maxAbsCashflow) maxAbsCashflow = abs;
-        }
+      const sorted = cashflows.filter((cf) => cf.netAmount !== 0).sort((a, b) => a.date.localeCompare(b.date));
+      let i = 0;
+      for (const cf of sorted) {
+        while (i < dates.length && dates[i] < cf.date) i++;
+        if (i >= dates.length) break;
+        const list = cashflowsAt.get(i);
+        if (list) list.push(cf);
+        else cashflowsAt.set(i, [cf]);
+      }
+      for (const list of cashflowsAt.values()) {
+        const abs = Math.abs(list.reduce((sum, cf) => sum + cf.netAmount, 0));
+        if (abs > maxAbsCashflow) maxAbsCashflow = abs;
       }
     }
     const hasCashflowBars = mode === 'value' && maxAbsCashflow > 0;
+
+    // On long periods several days share one pixel and the pointer never lands on most of them, so a
+    // tooltip also lists the cashflows of the days less than a pixel before it.
+    const cashflowsUpTo = (idx: number): PerformanceCashflow[] => {
+      let reach = 0;
+      const chart = chartRef.current;
+      if (chart && !chart.isDisposed() && dates.length > 1) {
+        const first = chart.convertToPixel({ xAxisIndex: 0 }, 0) as number;
+        const last = chart.convertToPixel({ xAxisIndex: 0 }, dates.length - 1) as number;
+        const pxPerPoint = (last - first) / (dates.length - 1);
+        if (pxPerPoint > 0) reach = Math.ceil(1 / pxPerPoint) - 1;
+      }
+      const found: PerformanceCashflow[] = [];
+      for (let i = Math.max(0, idx - reach); i <= idx; i++) found.push(...(cashflowsAt.get(i) ?? []));
+      return found;
+    };
 
     const chartSeries: Record<string, unknown>[] = [
       {
@@ -160,17 +187,21 @@ export function PerformanceChart({
           type: 'bar',
           yAxisIndex: 1,
           barMaxWidth: 8,
+          // Thousands of days on a phone are a fraction of a pixel each; keep every bar visible.
+          barMinWidth: 3,
           silent: true,
           tooltip: { show: false },
           z: 1,
-          data: dates.map((d) => {
-            const cf = cashflowByDate.get(d);
-            if (!cf) return null;
+          data: dates.map((_, i) => {
+            const list = cashflowsAt.get(i);
+            if (!list) return null;
+            const net = list.reduce((sum, cf) => sum + cf.netAmount, 0);
+            if (net === 0) return null;
             return {
-              value: Math.abs(cf.netAmount),
+              value: Math.abs(net),
               itemStyle: {
                 color:
-                  cf.netAmount > 0
+                  net > 0
                     ? 'rgba(148,163,184,0.38)'
                     : 'rgba(248,113,113,0.35)',
                 borderRadius: [2, 2, 0, 0],
@@ -254,21 +285,24 @@ export function PerformanceChart({
 
           let cashflowHtml = '';
           if (hasCashflowBars) {
-            const cf = cashflowByDate.get(pt.date);
-            if (cf) {
-              const cfLines =
-                cf.items && cf.items.length > 0
+            const found = cashflowsUpTo(idx);
+            if (found.length > 0) {
+              const lineStyle = `font-size:11px;color:${tokens.mutedColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
+              const cfLines = found.flatMap((cf) => {
+                // Days other than the hovered one carry their date.
+                const day = cf.date === pt.date ? '' : `${formatDate(cf.date, locale, 'short')} · `;
+                return cf.items && cf.items.length > 0
                   ? cf.items.slice(0, 2).map((item) => {
                       const typeLabel = t(`transactions.types.${item.type}`, {
                         defaultValue: item.type,
                       });
                       const amt = formatCurrency(item.amount, currency, locale, { signed: true });
-                      return `<div style="font-size:11px;color:${tokens.mutedColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${typeLabel} ${amt}</div>`;
+                      return `<div style="${lineStyle}">${day}${typeLabel} ${amt}</div>`;
                     })
-                  : [
-                      `<div style="font-size:11px;color:${tokens.mutedColor}">${formatCurrency(cf.netAmount, currency, locale, { signed: true })}</div>`,
-                    ];
-              cashflowHtml = `<div style="border-top:1px solid ${tokens.borderColor};margin-top:4px;padding-top:4px">${cfLines.join('')}</div>`;
+                  : [`<div style="${lineStyle}">${day}${formatCurrency(cf.netAmount, currency, locale, { signed: true })}</div>`];
+              });
+              const shown = cfLines.length > MAX_CASHFLOW_LINES ? [...cfLines.slice(0, MAX_CASHFLOW_LINES - 1), `<div style="${lineStyle}">…</div>`] : cfLines;
+              cashflowHtml = `<div style="border-top:1px solid ${tokens.borderColor};margin-top:4px;padding-top:4px">${shown.join('')}</div>`;
             }
           }
 
@@ -307,6 +341,7 @@ export function PerformanceChart({
       className={className}
       ariaLabel={t('overview.performanceChart')}
       touchScrub
+      chartRef={chartRef}
     />
   );
 }
