@@ -439,6 +439,7 @@ function HoldingsDonut({
   );
 
   const [activeId, setActiveId] = useState<string | null>(null);
+  const hasNegative = data.holdings.some((h) => h.marketValue < 0) || data.cashValue < 0;
   const legendItems = useMemo(() => slices.map((s) => ({ ...s, clickable: s.id !== OTHER_SLICE_ID && s.id !== CASH_SLICE_ID })), [slices]);
 
   if (slices.length === 0) {
@@ -448,7 +449,7 @@ function HoldingsDonut({
   return (
     <CardContent className="pt-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 space-y-2">
           <DonutChart
             slices={slices}
             currency={currency}
@@ -459,6 +460,12 @@ function HoldingsDonut({
             activeId={activeId}
             onActiveChange={setActiveId}
           />
+          {hasNegative && (
+            <p className="flex items-center justify-center gap-1 text-[11px] text-warning">
+              <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+              {t('donut.negativeNotInChart')}
+            </p>
+          )}
         </div>
         <div className="lg:col-span-6">
           <DonutLegend
