@@ -96,6 +96,7 @@
     "performanceChart": "Performance",
     "performanceModePercent": "Return (%)",
     "performanceModeValue": "Value",
+    "shareChart": "Share chart (coming soon)",
     "expandChart": "Fullscreen chart",
     "closeFullscreen": "Close fullscreen",
     "allocationChart": "Top Allocation",

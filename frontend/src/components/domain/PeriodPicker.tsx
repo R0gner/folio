@@ -37,7 +37,14 @@ function emptyDraft(): PeriodDraft {
  * Last pill of the timeframe bar: picks one of the file's custom reporting periods (the list PP desktop
  * keeps in the file) and adds or removes periods there.
  */
-export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
+export function PeriodPicker({
+  pillClassName,
+  pillClass,
+}: {
+  pillClassName: string;
+  /** Look of the trigger by state; replaces the pill variants when given (timeframe bar styles). */
+  pillClass?: (active: boolean) => string;
+}) {
   const { t } = useTranslation();
   const { timeframe, setTimeframe, reportingPeriods, locale } = usePortfolio();
   const mutation = useReportingPeriodMutation();
@@ -74,11 +81,15 @@ export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
     });
   };
 
+  // The removed row shows a spinner until the file is saved and the list reloaded (about a second).
+  const [removing, setRemoving] = useState<string | null>(null);
   const remove = (p: ReportingPeriod) => {
+    setRemoving(p.code);
     mutation.mutate([{ op: 'reportingPeriod.remove', input: { code: p.code } }], {
       onSuccess: () => {
         if (p.code === activeCode) setTimeframe('MAX');
       },
+      onSettled: () => setRemoving(null),
     });
   };
 
@@ -130,12 +141,12 @@ export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
       footer={footer}
       trigger={
         <Button
-          variant={active ? 'pillActive' : 'pill'}
-          size="sm"
+          variant={pillClass ? 'ghost' : active ? 'pillActive' : 'pill'}
+          size="pill"
           aria-pressed={Boolean(active)}
           aria-label={active ? periodLabel(active, t, locale) : t('timeframes.custom')}
           title={active ? periodLabel(active, t, locale) : t('timeframes.custom')}
-          className={cn(pillClassName, 'min-w-0')}
+          className={cn(pillClassName, 'min-w-0', pillClass?.(Boolean(active)))}
         >
           {active ? (
             <span className="truncate">{periodShortLabel(active, t)}</span>
@@ -215,31 +226,48 @@ export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
         </div>
       ) : (
         <>
-          <ul className="-mx-5" role="listbox" aria-label={t('periods.title')}>
+          <ul className="-mx-5" role={view === 'edit' ? undefined : 'listbox'} aria-label={t('periods.title')}>
             {reportingPeriods.map((p) => {
               const label = periodLabel(p, t, locale);
               const selected = p.code === activeCode;
               return (
                 <li key={p.code}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    aria-label={view === 'edit' ? t('periods.remove', { label }) : label}
-                    disabled={view === 'edit' && mutation.isPending}
-                    onClick={() => (view === 'edit' ? remove(p) : choose(p))}
-                    className={cn(
-                      'w-full flex items-center justify-between min-h-[52px] px-5 text-left text-base cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
-                      selected && view === 'list' ? 'bg-accent/10 font-semibold text-fg' : 'text-fg hover:bg-surface-hover',
-                    )}
-                  >
-                    {label}
-                    {view === 'edit' ? (
-                      <Trash2 className="h-5 w-5 text-negative" aria-hidden="true" />
-                    ) : (
-                      selected && <Check className="h-5 w-5 text-accent" aria-hidden="true" />
-                    )}
-                  </button>
+                  {view === 'edit' ? (
+                    <div
+                      className={cn(
+                        'flex items-center justify-between min-h-[52px] pl-5 pr-3 text-base text-fg',
+                        removing === p.code && 'opacity-60',
+                      )}
+                    >
+                      {label}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        busy={removing === p.code}
+                        disabled={mutation.isPending && removing !== p.code}
+                        aria-label={t('periods.remove', { label })}
+                        onClick={() => remove(p)}
+                        className="text-negative hover:text-negative"
+                      >
+                        <Trash2 className="h-5 w-5" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      aria-label={label}
+                      onClick={() => choose(p)}
+                      className={cn(
+                        'w-full flex items-center justify-between min-h-[52px] px-5 text-left text-base cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
+                        selected ? 'bg-accent/10 font-semibold text-fg' : 'text-fg hover:bg-surface-hover',
+                      )}
+                    >
+                      {label}
+                      {selected && <Check className="h-5 w-5 text-accent" aria-hidden="true" />}
+                    </button>
+                  )}
                 </li>
               );
             })}

@@ -7,13 +7,15 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
-import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
+import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
+import { aboveLineTooltipPosition, baselineVisualMap, getChartThemeTokens } from './chartTheme';
 import { createEventSnap } from './eventSnap';
 
 /** Mouse reach (px) around a cashflow bar: bars are 1-8 px wide, too thin to hit exactly. */
 const BAR_HIT_PX = 4;
 const BAR_MIN_HIT_HEIGHT_PX = 16;
 const MAX_BAR_LINES = 12;
+const GRID_TOP_PX = 10;
 
 interface PerformanceChartProps {
   series: PerformanceSeriesPoint[];
@@ -23,48 +25,6 @@ interface PerformanceChartProps {
   className?: string;
 }
 
-function buildBaselineGradient(
-  data: (number | null)[],
-  baseline: number,
-  positiveColor: string,
-  negativeColor: string,
-  areaOpacity?: number,
-): string | Record<string, unknown> {
-  // A null point (no return on that day) is a gap in the line, not a value.
-  const values = data.filter((v): v is number => v !== null);
-  if (values.length === 0) return positiveColor;
-  let min = values[0];
-  let max = values[0];
-  for (const v of values) {
-    if (v < min) min = v;
-    if (v > max) max = v;
-  }
-  const hasAbove = max >= baseline;
-  const hasBelow = min < baseline;
-  const pos = areaOpacity !== undefined ? `${positiveColor}${Math.round(areaOpacity * 255).toString(16).padStart(2, '0')}` : positiveColor;
-  const neg = areaOpacity !== undefined ? `${negativeColor}${Math.round(areaOpacity * 255).toString(16).padStart(2, '0')}` : negativeColor;
-
-  if (!hasBelow) return pos;
-  if (!hasAbove) return neg;
-
-  const span = max - min;
-  if (span <= 0) return pos;
-  const stop = Math.max(0.001, Math.min(0.999, (max - baseline) / span));
-
-  return {
-    type: 'linear',
-    x: 0,
-    y: 0,
-    x2: 0,
-    y2: 1,
-    colorStops: [
-      { offset: 0, color: pos },
-      { offset: stop, color: pos },
-      { offset: stop, color: neg },
-      { offset: 1, color: neg },
-    ],
-  };
-}
 
 export function PerformanceChart({
   series,
@@ -118,19 +78,6 @@ export function PerformanceChart({
     const baseline =
       mode === 'percent' ? 0 : series.length > 0 ? series[0].totalValue : 0;
 
-    const lineColor = buildBaselineGradient(
-      primaryData,
-      baseline,
-      tokens.positive,
-      tokens.negative,
-    );
-    const areaColor = buildBaselineGradient(
-      primaryData,
-      baseline,
-      tokens.positive,
-      tokens.negative,
-      0.14,
-    );
     const lastVal = (primaryData.length > 0 ? primaryData[primaryData.length - 1] : null) ?? baseline;
     const dotColor = lastVal >= baseline ? tokens.positive : tokens.negative;
 
@@ -187,9 +134,9 @@ export function PerformanceChart({
         data: primaryData,
         showSymbol: false,
         smooth: 0.15,
-        lineStyle: { width: 2, color: lineColor },
+        lineStyle: { width: 2 },
         itemStyle: { color: dotColor },
-        areaStyle: { origin: baseline, color: areaColor },
+        areaStyle: { origin: baseline, opacity: 0.14 },
         z: 3,
       },
       {
@@ -282,16 +229,30 @@ export function PerformanceChart({
       });
     }
 
+    // Highest point any line reaches: the tooltip's bottom edge sits halfway between it and the
+    // top of the plot, so the line and its dot stay visible while scrubbing.
+    let lineMax = baseline;
+    for (const v of primaryData) if (v != null && v > lineMax) lineMax = v;
+    if (mode === 'value') for (const v of investedData) if (v != null && v > lineMax) lineMax = v;
+
+    const axisLabels = timeAxisLabels(dates, locale, estimatedAxisWidth());
+
     const option: EChartsCoreOption = {
       animationDuration: 250,
-      grid: { top: 10, right: 24, bottom: 24, left: 10, containLabel: true },
+      visualMap: baselineVisualMap(baseline, tokens.positive, tokens.negative),
+      // No point morphing on a new period (it criss-crosses); EChart fades the new chart in instead.
+      animationDurationUpdate: 0,
+      grid: { top: GRID_TOP_PX, right: 8, bottom: 6, left: 10, containLabel: true },
       tooltip: {
         trigger: 'axis',
         triggerOn: 'mousemove',
-        confine: true,
-        position: topPinnedTooltipPosition,
+        confine: false,
+        appendTo: 'body',
+        // No easing: the tooltip stays centred over the finger instead of trailing behind it.
+        transitionDuration: 0,
+        position: aboveLineTooltipPosition(chartRef, lineMax, GRID_TOP_PX),
         extraCssText:
-          'z-index: 10; pointer-events: none; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.22); max-width: 280px;',
+          'z-index: 45; pointer-events: none; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.22); max-width: 280px;',
         axisPointer: {
           type: 'line',
           lineStyle: { type: 'dashed', color: tokens.mutedColor, width: 1 },
@@ -364,9 +325,9 @@ export function PerformanceChart({
           fontSize: 10,
           margin: 10,
           hideOverlap: true,
-          alignMinLabel: 'left',
-          alignMaxLabel: 'right',
-          formatter: (val: IsoDate) => formatDate(val, locale, 'short'),
+          // Calendar-aligned labels (weeks, months or years by range), none at the very edges.
+          interval: (index: number) => axisLabels.interval(index),
+          formatter: (val: IsoDate) => axisLabels.formatter(val),
         },
       },
       yAxis: yAxes,
@@ -386,6 +347,7 @@ export function PerformanceChart({
       ariaLabel={t('overview.performanceChart')}
       touchScrub
       chartRef={chartRef}
+      fadeOnChange
     />
   );
 }

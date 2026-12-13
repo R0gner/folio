@@ -29,6 +29,9 @@ const buttonVariants = cva(
         lg: 'h-10 px-4 tap:h-11 tap:min-w-11',
         icon: 'h-9 w-9 p-0 tap:h-11 tap:w-11',
         iconSm: 'h-8 w-8 p-0 tap:h-11 tap:w-11',
+        // Pills in a row (timeframes): small to look at, a 44 px tall hit area on touch through an
+        // invisible extension above and below.
+        pill: 'h-7 px-2.5 text-xs relative tap:h-8 tap:after:absolute tap:after:inset-x-0 tap:after:-inset-y-1.5 tap:after:content-[""]',
       },
     },
     defaultVariants: {

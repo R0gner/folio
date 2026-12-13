@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Coins, Maximize2, TrendingUp, TriangleAlert } from 'lucide-react';
+import { ArrowLeftRight, Coins, Maximize2, Minimize2, Share2, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   TRADE_SORT_FIELDS,
@@ -8,14 +8,15 @@ import {
   type TradeSortField,
   type TradeStatusFilter,
 } from '@/api/types';
-import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
-import { BUY_MARKER_COLOR, PriceHistoryChart, SELL_MARKER_COLOR } from '@/components/charts/PriceHistoryChart';
+import { FullscreenCard } from '@/components/charts/FullscreenCard';
+import { PriceHistoryChart } from '@/components/charts/PriceHistoryChart';
 import { buildPriceAxis } from '@/components/charts/priceAxis';
+import { createPriceScrubStore } from '@/components/charts/priceScrub';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
-import { PriceChange } from '@/components/domain/PriceChange';
+import { PriceHeadline, ScrubTradeLines } from '@/components/domain/PriceScrubReadout';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { WatchlistButton } from '@/components/domain/WatchlistButton';
 import { TradesTable } from '@/components/domain/TradesTable';
@@ -24,12 +25,12 @@ import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { PageTabs } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
-import { EmptyState, ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
+import { ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -70,6 +71,8 @@ export function InstrumentDetailPage() {
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [scrubStore] = useState(createPriceScrubStore);
+  const [modalScrubStore] = useState(createPriceScrubStore);
   const [searchParams] = useSearchParams();
   const requestedTab = SECURITY_TABS.find((tab) => tab === searchParams.get('tab'));
   const [activeTab, setActiveTab] = useState<SecurityTab>(requestedTab ?? 'transactions');
@@ -101,14 +104,7 @@ export function InstrumentDetailPage() {
   const pos = data?.position;
   const isInitialLoading = !data && detailQuery.isPending;
 
-  const { hasChart, hasVisibleBuys, hasVisibleSells } = useMemo(() => {
-    const axis = buildPriceAxis(data?.prices ?? [], data?.transactions ?? []);
-    return {
-      hasChart: axis.dates.length > 0,
-      hasVisibleBuys: axis.trades.some((tr) => tr.kind === 'buy'),
-      hasVisibleSells: axis.trades.some((tr) => tr.kind === 'sell'),
-    };
-  }, [data]);
+  const hasChart = useMemo(() => buildPriceAxis(data?.prices ?? [], data?.transactions ?? []).dates.length > 0, [data]);
 
   const transactions = useSortedRows(data?.transactions, txSort, TX_COMPARATORS, BY_DATE_DESC);
   const dividendTxs = useMemo(() => (data?.transactions ?? []).filter((tx) => tx.type === 'DIVIDENDS'), [data]);
@@ -255,69 +251,122 @@ export function InstrumentDetailPage() {
   const hasPosition = Boolean(pos && pos.shares !== 0);
   const hasHistory = (data?.transactions.length ?? 0) > 0 || (tradesQuery.data?.trades.length ?? 0) > 0;
   const shownGain = pos && pos.shares === 0 && pos.realizedGain !== 0 ? pos.realizedGain : pos?.unrealizedGain;
-  const markerLegend =
-    hasVisibleBuys || hasVisibleSells ? (
-      <div className="flex items-center gap-3 text-xs text-fg-muted">
-        {hasVisibleBuys && (
-          <span className="inline-flex items-center gap-1">
-            <span style={{ color: BUY_MARKER_COLOR }} aria-hidden="true">
-              ▲
-            </span>
-            {t('instrument.buyMarker')}
-          </span>
-        )}
-        {hasVisibleSells && (
-          <span className="inline-flex items-center gap-1">
-            <span style={{ color: SELL_MARKER_COLOR }} aria-hidden="true">
-              ▼
-            </span>
-            {t('instrument.sellMarker')}
-          </span>
-        )}
-      </div>
-    ) : undefined;
 
-  return (
-    <Page>
-      <PageHeader
-        variant="detail"
-        loading={!sec}
-        title={sec?.name ?? ''}
-        actions={
-          sec && (
-            <div className="text-right">
-              <div className="text-xl md:text-2xl font-bold tabular-nums text-fg">
-                {formatPrice(sec.latestPrice, sec.currency, locale)}
-              </div>
-              <PriceChange pct={sec.changePct} previousDate={sec.previousPriceDate} className="text-xs justify-end" />
+  // Header and chart are one card: a one-line title row (name | short id, star), then
+  // the price row tied to the chart: price with change and date on the left; on the right the chart
+  // buttons, which make room for the scrubbed day's trades while scrubbing.
+  const shortId = sec?.ticker ?? sec?.wkn ?? null;
+  // One card (title row, price row, chart, timeframe bar), shown on the page and, the same, full screen.
+  const chartActions = (full: boolean) => (
+    // Icons centred on the change/date line like the trade lines (the buttons are taller than the line).
+    <div className="flex items-center -mr-2 -mb-2 tap:-mb-3">
+      <Button variant="ghost" size="icon" disabled aria-label={t('overview.shareChart')} title={t('overview.shareChart')}>
+        <Share2 className="h-4 w-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setFullscreenOpen(!full)}
+        aria-label={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
+        title={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
+      >
+        {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+      </Button>
+    </div>
+  );
+  const fadeClass = `transition-opacity duration-150 ${detailQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'}`;
+  const idActions = sec && (
+    <div className="flex items-center gap-1 text-xs text-fg-muted" title={sec.isin ?? undefined}>
+      {shortId && <Badge>{shortId}</Badge>}
+      <WatchlistButton securityUuid={sec.uuid} />
+    </div>
+  );
+  const cardBody = (full: boolean) => {
+    const store = full ? modalScrubStore : scrubStore;
+    return (
+      <>
+        <div className="flex min-h-16 items-end justify-between gap-3 px-4 pt-2 md:px-5">
+          {sec && (
+            <PriceHeadline
+              store={store}
+              prices={data?.prices ?? []}
+              latestPrice={sec.latestPrice}
+              latestPriceDate={sec.latestPriceDate}
+              currency={sec.currency}
+              layout="hero"
+              className="shrink-0"
+            >
               {sec.latestPrice === null && (
                 <Badge variant="warning" className="mt-1">
                   {t('holdings.noQuote')}
                 </Badge>
               )}
-              {sec.latestPriceDate && (
-                <div className="text-[11px] text-fg-muted">{formatDate(sec.latestPriceDate, locale)}</div>
-              )}
-            </div>
-          )
-        }
-        subtitle={
-          sec && (
-            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
-              {sec.ticker && <Badge>{sec.ticker}</Badge>}
-              {pos && pos.shares < 0 && (
-                <Badge variant="negative">
-                  <TriangleAlert className="h-3 w-3" aria-hidden="true" />
-                  {t('holdings.negativeShares')}
-                </Badge>
-              )}
-              {sec.isin && <span>{sec.isin}</span>}
-              {sec.wkn && <span className="hidden sm:inline">· {sec.wkn}</span>}
-              <WatchlistButton securityUuid={sec.uuid} />
-            </div>
-          )
-        }
-      />
+            </PriceHeadline>
+          )}
+          <ScrubTradeLines
+            store={store}
+            idle={chartActions(full)}
+            fixedHeight={false}
+            currency={sec?.currency ?? null}
+            // Bottom edge on the change/date line (its 20 px line box vs. the 16 px trade lines).
+            className="min-w-0 pb-0.5"
+          />
+        </div>
+        <CardContent className={cn('px-1 pb-2 pt-1 md:px-4 md:pb-3', full && 'flex-1 min-h-0 flex flex-col', fadeClass)}>
+          <QueryState
+            query={detailQuery}
+            loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
+            isEmpty={() => !hasChart}
+            emptyTitle={t('instrument.noPrices')}
+          >
+            {(d) => (
+              <PriceHistoryChart
+                prices={d.prices}
+                transactions={d.transactions}
+                currency={d.security.currency}
+                securityName={d.security.name}
+                className={full ? 'flex-1 min-h-0 w-full' : 'h-[240px] sm:h-[290px]'}
+                scrubStore={store}
+              />
+            )}
+          </QueryState>
+          <div className="px-1.5 flex justify-center md:justify-start">
+            <TimeframeBar className="w-full md:w-auto" />
+          </div>
+        </CardContent>
+      </>
+    );
+  };
+
+  return (
+    <Page>
+      <PageSection className="overflow-visible">
+        <PageHeader
+          variant="detail"
+          loading={!sec}
+          title={sec?.name ?? ''}
+          className="border-b-0 px-4 pt-3.5 pb-0 md:px-5 md:pt-3"
+          actions={idActions}
+          subtitle={
+            pos &&
+            pos.shares < 0 && (
+              <Badge variant="negative" className="mt-1">
+                <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+                {t('holdings.negativeShares')}
+              </Badge>
+            )
+          }
+        />
+        {cardBody(false)}
+        <FullscreenCard open={fullscreenOpen} onOpenChange={setFullscreenOpen} label={sec?.name ?? t('instrument.priceHistory')}>
+          {/* Same title row as the page header (plain text here: the page keeps its one h1). */}
+          <div className="flex items-start justify-between gap-3 px-4 pt-3.5 md:px-5 md:pt-3">
+            <div className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words">{sec?.name}</div>
+            <div className="shrink-0">{idActions}</div>
+          </div>
+          {cardBody(true)}
+        </FullscreenCard>
+      </PageSection>
 
       {(isInitialLoading || hasPosition) && (
         <section
@@ -362,68 +411,6 @@ export function InstrumentDetailPage() {
           />
         </section>
       )}
-
-      {/* Price history with buy/sell markers, fullscreen modal and inline timeframe pills */}
-      <PageSection className="overflow-visible">
-        <CardHeader>
-          <CardTitle>{t('instrument.priceHistory')}</CardTitle>
-          <div className="flex items-center gap-2.5">
-            {markerLegend}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setFullscreenOpen(true)}
-              aria-label={t('overview.expandChart')}
-              title={t('overview.expandChart')}
-            >
-              <Maximize2 className="h-4 w-4" />
-            </Button>
-            <ExpandableChartModal
-              open={fullscreenOpen}
-              onOpenChange={setFullscreenOpen}
-              title={sec?.name ?? t('instrument.priceHistory')}
-              rightControls={markerLegend}
-            >
-              {data && hasChart ? (
-                <PriceHistoryChart
-                  prices={data.prices}
-                  transactions={data.transactions}
-                  currency={data.security.currency}
-                  securityName={data.security.name}
-                  className="h-full w-full min-h-0"
-                />
-              ) : (
-                <EmptyState title={t('instrument.noPrices')} />
-              )}
-            </ExpandableChartModal>
-          </div>
-        </CardHeader>
-        <CardContent
-          className={`px-1 pb-2 md:px-4 md:pb-4 transition-opacity duration-150 ${
-            detailQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'
-          }`}
-        >
-          <QueryState
-            query={detailQuery}
-            loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
-            isEmpty={() => !hasChart}
-            emptyTitle={t('instrument.noPrices')}
-          >
-            {(d) => (
-              <PriceHistoryChart
-                prices={d.prices}
-                transactions={d.transactions}
-                currency={d.security.currency}
-                securityName={d.security.name}
-                className="h-[240px] sm:h-[290px]"
-              />
-            )}
-          </QueryState>
-          <div className="px-1.5 pt-2.5 mt-1 border-t border-border/60 flex justify-center md:justify-start">
-            <TimeframeBar className="w-full md:w-auto" />
-          </div>
-        </CardContent>
-      </PageSection>
 
       {/* Unified activity card: Transactions (N) | Trades (M) | Dividends (K) */}
       {(isInitialLoading || hasHistory) && (

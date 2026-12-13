@@ -7,13 +7,15 @@ import {
   Banknote,
   ChevronRight,
   Maximize2,
+  Minimize2,
   Percent,
   TrendingUp,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/cn';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
-import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
+import { FullscreenCard } from '@/components/charts/FullscreenCard';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
 import { KpiCard } from '@/components/domain/KpiCard';
@@ -115,6 +117,58 @@ export function OverviewPage() {
       </Page>
     );
   }
+
+  const performanceCard = (full: boolean) => (
+    <>
+      <div className="flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-1 md:px-5 md:pt-3.5">
+        <SegmentedControl
+          value={chartMode}
+          onValueChange={setChartMode}
+          ariaLabel={t('overview.performanceChart')}
+          options={[
+            { value: 'value', label: t('overview.performanceModeValue') },
+            { value: 'percent', label: t('overview.performanceModePercent') },
+          ]}
+        />
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setFullscreenOpen(!full)}
+          aria-label={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
+          title={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
+        >
+          {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+        </Button>
+      </div>
+      <div
+        className={cn(
+          'px-1 md:px-4 transition-opacity duration-150',
+          full && 'flex-1 min-h-0 flex flex-col',
+          performanceQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100',
+        )}
+      >
+        {performanceInitialLoading ? (
+          <div className="px-2.5 py-2 md:px-0">
+            <Skeleton className="h-[240px] w-full" />
+          </div>
+        ) : performanceQuery.data && performanceQuery.data.series.length > 0 ? (
+          <PerformanceChart
+            series={performanceQuery.data.series}
+            cashflows={performanceQuery.data.cashflows}
+            mode={chartMode}
+            currency={performanceQuery.data.currency}
+            className={full ? 'flex-1 min-h-0 w-full' : 'h-[235px] sm:h-[290px]'}
+          />
+        ) : (
+          <EmptyState title={t('overview.noData')} />
+        )}
+      </div>
+      {/* Timeframe pills belong to the chart: no divider, close under the axis */}
+      <div className="px-2.5 pb-2 md:px-5 md:pb-3 flex justify-center md:justify-start">
+        <TimeframeBar className="w-full md:w-auto" />
+      </div>
+    </>
+  );
 
   return (
     <Page className="space-y-3">
@@ -226,85 +280,11 @@ export function OverviewPage() {
           />
         </div>
 
-        {/* Performance Chart Header + Canvas + Inline Timeframe Pills */}
-        <div className="flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-1 md:px-5 md:pt-3.5">
-          <SegmentedControl
-            value={chartMode}
-            onValueChange={setChartMode}
-            ariaLabel={t('overview.performanceChart')}
-            options={[
-              { value: 'value', label: t('overview.performanceModeValue') },
-              { value: 'percent', label: t('overview.performanceModePercent') },
-            ]}
-          />
-
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setFullscreenOpen(true)}
-            aria-label={t('overview.expandChart')}
-            title={t('overview.expandChart')}
-          >
-            <Maximize2 className="h-4 w-4" />
-          </Button>
-
-          <ExpandableChartModal
-            open={fullscreenOpen}
-            onOpenChange={setFullscreenOpen}
-            title={t('overview.performanceChart')}
-            rightControls={
-              <SegmentedControl
-                value={chartMode}
-                onValueChange={setChartMode}
-                ariaLabel={t('overview.performanceChart')}
-                size="sm"
-                options={[
-                  { value: 'value', label: t('overview.performanceModeValue') },
-                  { value: 'percent', label: t('overview.performanceModePercent') },
-                ]}
-              />
-            }
-          >
-            {performanceQuery.data && performanceQuery.data.series.length > 0 ? (
-              <PerformanceChart
-                series={performanceQuery.data.series}
-                cashflows={performanceQuery.data.cashflows}
-                mode={chartMode}
-                currency={performanceQuery.data.currency}
-                className="h-full w-full min-h-0"
-              />
-            ) : (
-              <EmptyState title={t('overview.noData')} />
-            )}
-          </ExpandableChartModal>
-        </div>
-
-        <div
-          className={`px-1 md:px-4 transition-opacity duration-150 ${
-            performanceQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'
-          }`}
-        >
-          {performanceInitialLoading ? (
-            <div className="px-2.5 py-2 md:px-0">
-              <Skeleton className="h-[240px] w-full" />
-            </div>
-          ) : performanceQuery.data && performanceQuery.data.series.length > 0 ? (
-            <PerformanceChart
-              series={performanceQuery.data.series}
-              cashflows={performanceQuery.data.cashflows}
-              mode={chartMode}
-              currency={performanceQuery.data.currency}
-              className="h-[235px] sm:h-[290px]"
-            />
-          ) : (
-            <EmptyState title={t('overview.noData')} />
-          )}
-        </div>
-
-        {/* Inline Timeframe Pills directly below the Performance Chart */}
-        <div className="px-2.5 py-2 md:px-5 md:py-3 border-t border-border/60 flex justify-center md:justify-start">
-          <TimeframeBar className="w-full md:w-auto" />
-        </div>
+        {/* Chart card (switch, chart, timeframe bar): on the page and, the same, full screen. */}
+        {performanceCard(false)}
+        <FullscreenCard open={fullscreenOpen} onOpenChange={setFullscreenOpen} label={t('overview.performanceChart')}>
+          {performanceCard(true)}
+        </FullscreenCard>
       </section>
 
       {/* Secondary Modules (Clearly separated below Hero): Allocation Donut + Top Holdings */}

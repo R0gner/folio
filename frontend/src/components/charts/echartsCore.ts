@@ -6,6 +6,7 @@ import {
   AxisPointerComponent,
   GridComponent,
   TooltipComponent,
+  VisualMapPiecewiseComponent,
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 
@@ -18,6 +19,7 @@ echarts.use([
   AxisPointerComponent,
   GridComponent,
   TooltipComponent,
+  VisualMapPiecewiseComponent,
   CanvasRenderer,
 ]);
 

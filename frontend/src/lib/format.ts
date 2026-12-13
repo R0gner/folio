@@ -213,6 +213,8 @@ export function formatPercentAxis(value: number | null | undefined, locale: Supp
 export function formatShares(
   value: number | null | undefined,
   locale: SupportedLocale,
+  /** Fewer decimals for compact previews (e.g. 2); PP's 8 by default. */
+  maxDecimals = 8,
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
@@ -220,7 +222,7 @@ export function formatShares(
   return numberFormat(resolveIntlLocale(locale), {
     minimumFractionDigits: 0,
     // PP stores shares with 8 decimals (Values.Share) and shows all of them.
-    maximumFractionDigits: 8,
+    maximumFractionDigits: maxDecimals,
   }).format(value);
 }
 
@@ -253,7 +255,7 @@ export function formatDurationDays(
 export function formatDate(
   isoDate: IsoDate | null | undefined,
   locale: SupportedLocale,
-  style: 'short' | 'medium' | 'monthYear' = 'medium',
+  style: 'short' | 'medium' | 'mediumShortYear' | 'monthYear' = 'medium',
 ): string {
   if (!isoDate) return '—';
   const parsed = parseIsoDate(isoDate);
@@ -272,11 +274,32 @@ export function formatDate(
       year: '2-digit',
     }).format(parsed);
   }
+  if (style === 'mediumShortYear') {
+    return dateFormat(intlLocale, {
+      day: 'numeric',
+      month: 'short',
+      year: '2-digit',
+    }).format(parsed);
+  }
   return dateFormat(intlLocale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   }).format(parsed);
+}
+
+/**
+ * Compact time-axis label: `day` "1.3." / "3/1", `month` "Jun 26" (three letters, no dot), `year` "2026".
+ */
+export function formatAxisDate(isoDate: IsoDate, locale: SupportedLocale, unit: 'day' | 'month' | 'year'): string {
+  const parsed = parseIsoDate(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  const intlLocale = resolveIntlLocale(locale);
+  if (unit === 'year') return String(parsed.getFullYear());
+  if (unit === 'day') return dateFormat(intlLocale, { day: 'numeric', month: 'numeric' }).format(parsed);
+  const month = dateFormat(intlLocale, { month: 'short' }).format(parsed).replace('.', '').slice(0, 3);
+  const year = dateFormat(intlLocale, { year: '2-digit' }).format(parsed);
+  return `${month} ${year}`;
 }
 
 /** Date + time of an event (audit log, backups). */

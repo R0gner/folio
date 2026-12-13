@@ -7,7 +7,7 @@ interface EChartProps {
   option: EChartsCoreOption;
   className?: string;
   ariaLabel: string;
-  /** Enable capture-phase 200ms long-press touch-scrubbing (default true). */
+  /** Enable capture-phase 100ms long-press touch-scrubbing (default true). */
   touchScrub?: boolean;
   /** Optional click handler for interactive charts (e.g. Donut drill-down). */
   onChartClick?: (params: unknown) => void;
@@ -23,8 +23,12 @@ interface EChartProps {
   onTouchTap?: (point: ChartPoint) => void;
   /** Receives the chart instance while it is mounted (e.g. for pixel math in a tooltip formatter). */
   chartRef?: RefObject<ECharts | null>;
-  /** Moves the pointer's x (chart px) while hovering or scrubbing, e.g. onto a nearby booking day. */
-  snapX?: (x: number) => number;
+  /**
+   * A new option (another period, mode or filter) replaces the chart at once and fades it in briefly,
+   * the same for every change. ECharts' own update animation moves points by index, which criss-crosses
+   * when a period change brings other days; use with `animationDurationUpdate: 0`.
+   */
+  fadeOnChange?: boolean;
 }
 
 export interface ChartPoint {
@@ -34,10 +38,18 @@ export interface ChartPoint {
   height: number;
 }
 
-const LONG_PRESS_MS = 200;
+const LONG_PRESS_MS = 100;
 const MOVE_CANCEL_PX = 8;
 const COMPAT_MOUSE_MS = 800;
 const COMPAT_MOUSE_EVENTS = ['mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const;
+const FADE_MS = 180;
+
+/** The first grid's plot area in chart pixels (ECharts has no public getter; this reads its model). */
+function plotRect(chart: ECharts): { x: number; y: number; width: number; height: number } | null {
+  const model = (chart as unknown as { getModel?: () => { getComponent: (type: string, i: number) => unknown } }).getModel?.();
+  const grid = model?.getComponent('grid', 0) as { coordinateSystem?: { getRect: () => { x: number; y: number; width: number; height: number } } } | undefined;
+  return grid?.coordinateSystem?.getRect() ?? null;
+}
 
 export function EChart({
   option,
@@ -50,16 +62,16 @@ export function EChart({
   onTouchScrub,
   onTouchTap,
   chartRef,
-  snapX,
+  fadeOnChange = false,
 }: EChartProps) {
   const chartId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<ECharts | null>(null);
+  const drawnRef = useRef(false);
   const onChartClickRef = useRef(onChartClick);
   const onItemHoverRef = useRef(onItemHover);
   const onTouchScrubRef = useRef(onTouchScrub);
   const onTouchTapRef = useRef(onTouchTap);
-  const snapXRef = useRef(snapX);
   const customScrub = Boolean(onTouchScrub);
 
   useEffect(() => {
@@ -67,8 +79,7 @@ export function EChart({
     onItemHoverRef.current = onItemHover;
     onTouchScrubRef.current = onTouchScrub;
     onTouchTapRef.current = onTouchTap;
-    snapXRef.current = snapX;
-  }, [onChartClick, onItemHover, onTouchScrub, onTouchTap, snapX]);
+  }, [onChartClick, onItemHover, onTouchScrub, onTouchTap]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -105,16 +116,6 @@ export function EChart({
     };
     el.addEventListener('mouseleave', handleMouseLeave);
 
-    // With a magnet the mouse pointer is placed by hand, so ECharts never sees the raw position.
-    const handleSnappedMouseMove = (e: MouseEvent) => {
-      const snap = snapXRef.current;
-      if (!snap || chart.isDisposed()) return;
-      e.stopPropagation();
-      const rect = el.getBoundingClientRect();
-      dismissAllChartTooltips(chartId);
-      chart.dispatchAction({ type: 'showTip', x: snap(e.clientX - rect.left), y: e.clientY - rect.top });
-    };
-    el.addEventListener('mousemove', handleSnappedMouseMove, { capture: true });
 
     const handleResize = () => {
       if (!chart.isDisposed()) {
@@ -130,7 +131,6 @@ export function EChart({
     return () => {
       unregisterChartTooltip(chartId);
       el.removeEventListener('mouseleave', handleMouseLeave);
-      el.removeEventListener('mousemove', handleSnappedMouseMove, { capture: true });
       observer.disconnect();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
@@ -156,6 +156,11 @@ export function EChart({
         const chart = instanceRef.current;
         if (!chart || chart.isDisposed()) return;
         chart.setOption(option, { notMerge: true });
+        const firstDraw = !drawnRef.current;
+        drawnRef.current = true;
+        if (fadeOnChange && !firstDraw && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          chart.getDom().animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' });
+        }
         applyHighlight(chart, highlightRef.current);
       });
     });
@@ -163,11 +168,11 @@ export function EChart({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [option]);
+  }, [option, fadeOnChange]);
 
-  // Capture-phase 200ms long-press touch-scrubbing:
+  // Capture-phase 100ms long-press touch-scrubbing:
   // Blocks zrender from seeing raw touch/touch-pointer events so vertical swipes scroll
-  // smoothly with ZERO tooltip/crosshair; 200ms stationary hold activates scrubbing;
+  // smoothly with ZERO tooltip/crosshair; 100ms stationary hold activates scrubbing;
   // releasing the finger immediately hides BOTH tooltip AND vertical crosshair.
   useEffect(() => {
     if (!touchScrub) return;
@@ -212,10 +217,12 @@ export function EChart({
       const chart = instanceRef.current;
       if (!chart || chart.isDisposed()) return;
       dismissAllChartTooltips(chartId);
+      // Once scrubbing, the finger may leave the chart (above, below, sideways) and keep scrubbing: the
+      // point is pinned into the plot area, since ECharts hides the tooltip and crosshair outside it.
       const rect = el.getBoundingClientRect();
-      const rawX = Math.max(0, Math.min(rect.width, clientX - rect.left));
-      const x = snapXRef.current ? snapXRef.current(rawX) : rawX;
-      const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
+      const plot = plotRect(chart) ?? { x: 0, y: 0, width: rect.width, height: rect.height };
+      const x = Math.max(plot.x, Math.min(plot.x + plot.width, clientX - rect.left));
+      const y = plot.y + plot.height / 2;
       chart.dispatchAction({ type: 'showTip', x, y });
     };
 

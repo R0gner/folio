@@ -2,19 +2,14 @@ import type { RefObject } from 'react';
 import { clusterEvents, nearestCluster, type EventCluster } from '@/lib/chartEvents';
 import type { ECharts } from './echartsCore';
 
-/** How far (px) a scrubbing pointer is pulled onto a booking day. */
-const MAGNET_PX = 12;
-
 export interface EventSnap {
-  /** Pointer x (chart px) moved onto the nearest booking spot within reach; unchanged otherwise. */
-  snapX: (x: number) => number;
   /** The booking spot that axis index `idx` belongs to (what the tooltip summarizes). */
   clusterAt: (idx: number) => EventCluster | null;
   /** The booking spot nearest to pointer x (chart px), when at most `maxPx` away. */
   clusterNearX: (x: number, maxPx: number) => EventCluster | null;
 }
 
-/** Magnet for a category time axis with `count` points and bookings at the sorted, distinct `indices`. */
+/** Booking spots for a category time axis with `count` points and bookings at the sorted, distinct `indices`. */
 export function createEventSnap(chartRef: RefObject<ECharts | null>, count: number, indices: readonly number[]): EventSnap {
   let cached: { step: number; clusters: EventCluster[] } | null = null;
 
@@ -30,12 +25,6 @@ export function createEventSnap(chartRef: RefObject<ECharts | null>, count: numb
   };
 
   return {
-    snapX: (x) => {
-      const g = geometry();
-      if (!g) return x;
-      const c = nearestCluster(g.clusters, (x - g.first) / g.step, MAGNET_PX / g.step);
-      return c ? g.first + c.to * g.step : x;
-    },
     clusterNearX: (x, maxPx) => {
       const g = geometry();
       return g ? nearestCluster(g.clusters, (x - g.first) / g.step, maxPx / g.step) : null;
