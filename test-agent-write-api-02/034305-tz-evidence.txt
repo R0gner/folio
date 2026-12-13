@@ -1,0 +1,5 @@
+Playwright, same Folio instance (sample + P5 + leap/NY bookings), /transactions, en-US, 1440x900:
+timezone Pacific/Kiritimati : ["Feb 29, 2028 Deposit", "Dec 31, 2026 Deposit", "Dec 01, 2026 Interest", "Aug 01, 2026 Deposit", "Feb 01, 2026 Deposit"]
+timezone UTC                : same as Kiritimati
+timezone America/Los_Angeles: ["Feb 28, 2028 Deposit", "Dec 30, 2026 Deposit", "Nov 30, 2026 Interest", "Jul 31, 2026 Deposit", "Jan 31, 2026 Deposit"]
+REST (GET /api/v1/files/sample/transactions): date "2028-02-29", "2026-12-31", "2026-12-01", "2026-08-01", "2026-02-01"
