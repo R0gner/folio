@@ -99,7 +99,7 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 
 - Every path under `/api/` answers with a problem body, whatever the `Accept` header: unknown routes are `404` (`not-found`), a request target Jetty cannot parse (e.g. `%zz`, `%00`) is `400`, a body over the server's 1 MB request limit is `413` (`code: request-too-large`). The web UI's SPA fallback serves `index.html` only for other paths; a missing `/assets/*` file is a plain `404`.
 - Not-found errors for entities carry a code: `file-not-found` (`file`), `account-not-found`, `instrument-not-found`, `transaction-not-found` (`uuid`), `taxonomy-not-found` (`id`), `backup-not-found`, `watchlist-not-found`.
-- JSON body errors: malformed JSON or an empty body is `400`; well-formed JSON with a wrong value, type or unknown field is `422`, with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
+- JSON body errors: malformed JSON, an empty body or a literal `null` is `400`, as is a malformed `multipart/form-data` upload; well-formed JSON with a wrong value, type or unknown field is `422`, with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
 - Unexpected `500`s carry `code: internal-error` (or `storage-failed` when the data folder could not be read or written) and a generic `detail`; the raw exception goes to the server log and the notices' `errorLog`.
 
 Standard problem types:

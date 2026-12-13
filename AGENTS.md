@@ -120,7 +120,7 @@ Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a l
 
 ## 6. Rules and What Enforces Them
 
-Prefer a check over a sentence: a rule nothing enforces gets skipped. When an agent is corrected for a rule, fix the mistake and look it up here. If its enforcement says "none" and it has now been broken twice, add a check in the same change, at the highest level that works: architecture or types first, then a lint or convention rule whose message names the fix, then a test; prose last. Remove a row once its mistake can no longer be written. Bug fixes name the check that would have caught them (PR template). `./verify` runs every check below that CI runs.
+Prefer a check over a sentence: a rule nothing enforces gets skipped. When an agent is corrected for a rule, fix the mistake and look it up here. If its enforcement says "none" and it has now been broken twice, add a check in the same change, at the highest level that works: architecture or types first, then a lint or convention rule whose message names the fix, then a test; prose last. Remove a row once its mistake can no longer be written. Bug fixes name the check that would have caught them (PR template). `./verify` runs every check below that CI runs; `./verify backend-deep` runs the nightly ones. Per-PR checks stay fast: a slow or long-running variant goes into a nightly workflow behind `-Pdeep`.
 
 | Rule | Enforced by |
 |---|---|
@@ -144,4 +144,9 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
 | Java DTOs are records | `ArchitectureTest.apiDtosAreRecords`, `dtoRecordsOnlyNestRecords` — CI `Backend` |
 | TS API types match the Java DTOs | `frontend/src/api/generated.ts` and `docs/openapi.json` are generated from the routes (`ApiRouter`) and records (`cd backend && ./gradlew openApi`); `OpenApiContractTest` fails when either is stale; while tests run, `ApiRouter` fails a response with `null` in a non-`@Nullable` field and a handler reading an undeclared parameter — CI `Backend` |
+| Writes keep the file consistent: on disk = in memory = PP reload, cash and share balances add up, a rejected write changes nothing, restoring a write's snapshot undoes it | `WritePropertiesTest` (jqwik: random op sequences on a fixture, fixed seed, 50 tries) — CI `Backend`; 2000 tries, fresh seed — `nightly-backend.yml` |
+| A write never adds orphan references or broken cross entries | `core/Invariants`, checked by `MutationExecutor` after every commit when `-Dfolio.invariants=true` (tests, fuzzing; off in production) — CI `Backend` |
+| Reported numbers never change silently; the API shows what PP core computes | `GoldenReportsTest`: golden files in `backend/src/test/resources/golden/` (regenerate with `./gradlew test -PupdateGolden`, review the diff) and a pp-ref differential check against PP's own snapshot/performance index — CI `Backend` |
+| No 5xx for any request the OpenAPI document allows | Schemathesis, `backend/scripts/api-fuzz.sh` on fixture data — `nightly-backend.yml` (report only) |
+| Tests catch injected bugs in the write core | PIT `./gradlew pitest` — `nightly-backend.yml` (report artifact; not a gate yet) |
 | English in code, docs and commits | none (review) |
