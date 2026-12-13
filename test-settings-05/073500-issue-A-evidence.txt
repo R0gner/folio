@@ -1,0 +1,7 @@
+REST GET /api/v1/files/sample/holdings?currency=USD (controls added to a fresh fixtures/sample.xml; same price 123456789.12, same shares 1234567.891234, same USD depot)
+
+name                         buy date    costBasis        averagePurchasePrice   unrealizedGain
+Var 1999-06 Control          1999-06-15  152415787800000  123456789.118057       0
+Pre2000 Control              1999-12-31  152415787800000  123456789.118057       0
+Var 2000-01-01 Control       2000-01-01  1000000000       810.000007             152414787800000
+Post2000 Control             2000-01-03  1000000000       810.000007             152414787800000
