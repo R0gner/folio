@@ -121,16 +121,17 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
       {
         id: 'security',
         header: t('transactions.security'),
-        cellClassName: 'max-w-[280px]',
+        fill: true,
         cell: (p) => (
           <>
             <div className="font-medium text-fg truncate">{p.name}</div>
-            {p.isin && <div className="text-[11px] text-fg-subtle">{p.isin}</div>}
+            {p.isin && <div className="text-[11px] text-fg-subtle truncate">{p.isin}</div>}
           </>
         ),
       },
       {
         id: 'shares',
+        secondary: true,
         header: t('holdings.shares'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
@@ -138,6 +139,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
       },
       {
         id: 'price',
+        secondary: true,
         header: t('holdings.price'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
@@ -237,14 +239,16 @@ function EntriesList({
       },
       {
         id: 'details',
+        secondary: true,
         header: t('accounts.details'),
-        cellClassName: 'max-w-[260px]',
+        fill: true,
         cell: (e) => <EntryDetails entry={e} />,
       },
     ];
     if (!isAccount) {
       cols.push({
         id: 'shares',
+        secondary: true,
         header: t('transactions.shares'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',

@@ -35,6 +35,7 @@ Preconditions:
 
 ## Gotchas
 
+- Below `xl` (1280 px) the statement hides Details (and Shares on depots) and the depot positions hide Shares and Price, so Amount, Balance, Market Value and Weight stay in view; the booking sheet and the security page show the hidden values.
 - The view ignores the global depot filter on purpose; it always shows every item.
 - Bookings dated in the future are included, so the newest running balance can differ from the as-of balance in that case. With an explicit `asOf` (API/MCP only) the entries stop at that day and the depot positions are as of that day.
 - Notes show without Folio's `[ref:…]` marker; the API returns it separately as `externalId`.

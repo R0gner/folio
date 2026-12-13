@@ -20,14 +20,15 @@ const buttonVariants = cva(
         pillActive:
           'rounded-full text-xs font-medium bg-accent/15 text-accent border border-accent/30',
       },
-      // Phones (below md) get 44 px tap targets; desktop keeps the compact sizes. The `max-md:` classes
-      // also win over a caller's plain `h-*`, so a page cannot shrink a phone target by accident.
+      // Touch input gets 44 px tap targets (`tap:` = phones below md or `pointer: coarse`); mouse desktop keeps
+      // the compact sizes. The `tap:` classes also win over a caller's plain `h-*`, so a page cannot shrink a
+      // touch target by accident.
       size: {
-        default: 'h-9 px-3.5 py-2 max-md:h-11',
-        sm: 'h-8 px-2.5 text-xs max-md:h-11',
-        lg: 'h-10 px-4 max-md:h-11',
-        icon: 'h-9 w-9 p-0 max-md:h-11 max-md:w-11',
-        iconSm: 'h-8 w-8 p-0 max-md:h-11 max-md:w-11',
+        default: 'h-9 px-3.5 py-2 tap:h-11 tap:min-w-11',
+        sm: 'h-8 px-2.5 text-xs tap:h-11 tap:min-w-11',
+        lg: 'h-10 px-4 tap:h-11 tap:min-w-11',
+        icon: 'h-9 w-9 p-0 tap:h-11 tap:w-11',
+        iconSm: 'h-8 w-8 p-0 tap:h-11 tap:w-11',
       },
     },
     defaultVariants: {

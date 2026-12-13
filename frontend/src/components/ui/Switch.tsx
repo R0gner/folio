@@ -26,7 +26,7 @@ export function Switch({ checked, onCheckedChange, label, disabled = false, clas
       aria-disabled={disabled || undefined}
       onClick={() => !disabled && acceptPress() && onCheckedChange(!checked)}
       className={cn(
-        'inline-flex items-center gap-2 rounded-md text-xs font-medium text-fg-muted cursor-pointer min-h-8 max-md:min-h-11 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        'inline-flex items-center gap-2 rounded-md text-xs font-medium text-fg-muted cursor-pointer min-h-8 tap:min-h-11 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
         className,
       )}
     >

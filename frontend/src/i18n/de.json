@@ -538,6 +538,7 @@
   "list": {
     "search": "Suchen",
     "closeSearch": "Suche schließen",
+    "clearSearch": "Suche löschen",
     "sort": "Sortieren",
     "filter": "Filter",
     "filterActive": "Liste filtern ({{count}} aktiv)",
@@ -733,7 +734,7 @@
     "prefs-invalid": "Das ist keine Einstellungsdatei von Portfolio Performance.",
     "prefs-too-large": "Die Datei ist zu groß für eine Einstellungsdatei.",
     "pp-login-no-code": "In der eingefügten Adresse steht kein Login-Code (…/success?code=…&state=…).",
-    "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden. ({{reason}})",
+    "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden.",
     "pp-login-unavailable": "Der PP-Login ist in dieser Version nicht verfügbar.",
     "credentials-not-saved": "Die Zugangsdaten konnten nicht gespeichert werden.",
     "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der API-Key prüfen lässt.",

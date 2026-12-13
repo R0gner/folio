@@ -215,7 +215,7 @@ function removeColumn<T>(removable: NonNullable<PagedListProps<T>['removable']>)
           removable.onRemove(row);
         }}
         onKeyDown={(e) => e.stopPropagation()}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fg-subtle opacity-0 group-hover/row:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100 hover:text-negative hover:bg-negative-bg transition-[opacity,color] cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        className="inline-flex h-8 w-8 tap:h-11 tap:w-11 items-center justify-center rounded-md text-fg-subtle opacity-0 group-hover/row:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100 hover:text-negative hover:bg-negative-bg transition-[opacity,color] cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
       </button>

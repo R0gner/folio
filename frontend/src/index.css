@@ -1,5 +1,19 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+/* Dark mode is screen only: printing always uses the light tokens (dark text on white paper). */
+@custom-variant dark {
+  @media screen {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+}
+/* Touch input: phones (below md) and touch screens at any width (tablets, touch laptops). Shared
+   primitives give their controls 44 px tap targets with it (`tap:h-11`); mouse desktop stays compact. */
+@custom-variant tap {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
+}
 
 @theme {
   --color-bg: var(--folio-bg);
@@ -49,25 +63,27 @@
 }
 
 /* Linear-inspired Dark Mode */
-.dark {
-  --folio-bg: #0b0c0f;
-  --folio-surface: #12141a;
-  --folio-surface-hover: #191c24;
-  --folio-surface-subtle: #15171e;
-  --folio-border: #222631;
-  --folio-border-strong: #313647;
-  --folio-fg: #f3f4f6;
-  --folio-fg-muted: #8b91a0;
-  --folio-fg-subtle: #7d8495;
-  --folio-accent: #818cf8;
-  --folio-accent-fg: #0b0c0f;
-  --folio-positive: #34d399;
-  --folio-positive-bg: rgba(52, 211, 153, 0.12);
-  --folio-negative: #f87171;
-  --folio-negative-bg: rgba(248, 113, 113, 0.12);
-  --folio-warning: #fbbf24;
-  --folio-warning-bg: rgba(251, 191, 36, 0.12);
-  color-scheme: dark;
+@media screen {
+  .dark {
+    --folio-bg: #0b0c0f;
+    --folio-surface: #12141a;
+    --folio-surface-hover: #191c24;
+    --folio-surface-subtle: #15171e;
+    --folio-border: #222631;
+    --folio-border-strong: #313647;
+    --folio-fg: #f3f4f6;
+    --folio-fg-muted: #8b91a0;
+    --folio-fg-subtle: #7d8495;
+    --folio-accent: #818cf8;
+    --folio-accent-fg: #0b0c0f;
+    --folio-positive: #34d399;
+    --folio-positive-bg: rgba(52, 211, 153, 0.12);
+    --folio-negative: #f87171;
+    --folio-negative-bg: rgba(248, 113, 113, 0.12);
+    --folio-warning: #fbbf24;
+    --folio-warning-bg: rgba(251, 191, 36, 0.12);
+    color-scheme: dark;
+  }
 }
 
 html,
@@ -244,5 +260,16 @@ html body[data-scroll-locked] {
 @media (prefers-reduced-motion: reduce) {
   .folio-snackbar {
     animation: none;
+  }
+}
+
+/* Print ("Print" / "Save as PDF"): the page content only, full width, light. Sidebar and top bar carry
+   `print:hidden`; buttons go too (column heads stay), and tables print every row without inner scroll. */
+@media print {
+  button:not(th button) {
+    display: none !important;
+  }
+  .folio-table-scroll {
+    overflow: visible !important;
   }
 }

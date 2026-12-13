@@ -35,6 +35,7 @@ Preconditions:
 
 ## Gotchas
 
+- Below `xl` (1280 px) the per-security breakdown hides Last payment (the security's Dividends tab lists every payment, newest first), so the Gross column stays in view; the name truncates.
 - The category tree (`role=tree`) is one Tab stop: Up/Down/Home/End move between visible rows, Right expands or enters a category, Left collapses or goes to the parent, Enter/Space toggle; leaf categories are focusable too.
 - `fixtures/sample.xml` contains dividend payments from 2019–2024; filtering by a date range outside that span legitimately returns zero bars.
 - Negative positions (loan or overdrawn accounts) count like in PP desktop: their category (or `Unassigned`) shows a negative value and weight in red, other categories can exceed 100 %, all add up to 100 % of the net total. The ring draws only positive entries (hovering a negative legend row shows its value and weight in the center); a small warning line (`Negative values not in the ring` / `Negative Werte nicht im Ring`) appears above the legend when the current level has negative entries.

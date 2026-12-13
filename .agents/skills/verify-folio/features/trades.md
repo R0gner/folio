@@ -8,7 +8,7 @@ The Trades view displays Portfolio Performance's native FIFO-matched open and cl
 - `trades-filter-and-sort` filters by status (`All`, `Open`, `Closed`), text search, and global depot/currency filters, and sorts deterministically via `sortBy` / `sortDir` (purple `text-accent` active sort arrows on Desktop, compact sort bar on Mobile), persisted in `sessionStorage`.
 - `trades-navigation-and-scroll` opens a trade detail sheet (every field) on a row tap (Desktop and Mobile, event row); its `Zum Wertpapier` / `To security` button opens `/securities/:uuid` and Back restores `/trades` + exact scroll position.
 - `security-detail-trades` renders matched FIFO trades for a single security directly above `Instrument Transactions` on `/securities/:uuid`.
-- `list-header` (shared): a `ListHeader` row above the list shows the count ("3 von 12" while searching/filtering); the search icon turns it into a field with ✕, the sort label (e.g. "Marktwert ↓") opens a sort sheet on phones (tap the active field again to flip), and the sliders icon opens a filter sheet (chips, "Zurücksetzen"/"Fertig"; side panel on desktop) where the list has filters.
+- `list-header` (shared): a `ListHeader` row above the list shows the count ("3 von 12" while searching/filtering); on phones the search icon turns the row into a field with ✕, from `md` the search field sits inline next to filter and view switch (✕ `Clear search`, Esc clears), so a search and a filter combine and the filter's active dot stays visible; the sort label (e.g. "Marktwert ↓") opens a sort sheet on phones (tap the active field again to flip), and the sliders icon opens a filter sheet (chips, "Zurücksetzen"/"Fertig"; side panel on desktop) where the list has filters.
 
 ## How to get to it (user POV)
 
@@ -32,6 +32,7 @@ Preconditions:
 
 ## Gotchas
 
+- Below `xl` (1280 px) the trades table hides Start, End, Duration, Shares and Entry Value (all in the trade sheet), so Exit / Current, P&L and IRR stay in view; the security column truncates. With the sidebar expanded at 768 px IRR can still sit behind the inner scroll, marked by a soft shadow on the right edge.
 - A trade's `id` is built from the security, depot, dates and the UUIDs of its first (and, when closed, last) booking, so it survives a restart of the same file.
 - `TradeCollector` warnings (e.g. negative share balances in malformed external files) are returned in the `warnings` array rather than failing the request.
 - In `fixtures/sample.xml`, `Bitcoin` is the primary security with closed FIFO trades; ETFs in `sample.xml` have open trades only.
