@@ -1,0 +1,11 @@
+# GBP 2022-03-03 tx amountInReportingCurrency + Amazon costBasis, observed on fresh launches of default sample.xml
+# (poll of GET /api/v1/files/sample/transactions and /holdings right after health=ok)
+     11 06:56:05.541 tx-GBP-2022-03-03=[2752.32] amazon-costBasis=[2469.55]
+     59 06:56:06.079 tx-GBP-2022-03-03=[2416.25] amazon-costBasis=[2528.58]
+
+# ECB pb write time and folio.log line from the same launch:
+# folio.log ECB lines:
+5:Status INFO: name.abuchen.portfolio.money.impl.ECBUpdater code=0 ECB: updating exchange rates https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml
+18:[folio-fx-rates] INFO dev.folio.service.ExchangeRateService - ECB exchange rates updated in 1194 ms (/tmp/folio-verify-test-agent-write-api-06-18147-j/data/e
+# exchange-rates pb mtime:
+-rw-rw-r-- 1 pete pete 3538523 06:56:06.077196657 ecb_exchange_rates.pb
