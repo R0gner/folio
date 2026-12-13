@@ -1,0 +1,2 @@
+[JettyServerThreadPool-Virtual-712] INFO dev.folio.service.QuoteSourceService - Key check COINGECKO: 401 Unauthorized --> https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=EUR&days=365&interval=daily
+[JettyServerThreadPool-Virtual-717] INFO dev.folio.service.QuoteSourceService - Key check COINGECKO: 401 Unauthorized --> https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=EUR&days=365&interval=daily
