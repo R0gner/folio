@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { clusterEvents, nearestCluster, type EventCluster } from '@/lib/chartEvents';
+import { clusterEvents, nearestCluster, pixelColumnSpan, type EventCluster } from '@/lib/chartEvents';
 import type { ECharts } from './echartsCore';
 
 /** How far (px) a scrubbing pointer is pulled onto a booking day. */
@@ -39,5 +39,16 @@ export function createEventSnap(chartRef: RefObject<ECharts | null>, count: numb
       if (g) return nearestCluster(g.clusters, idx, 0);
       return indices.includes(idx) ? { from: idx, to: idx } : null;
     },
+  };
+}
+
+/** Pixel columns of a category time axis with `count` points: which indices the pointer covers at once. */
+export function createPixelColumns(chartRef: RefObject<ECharts | null>, count: number): (idx: number) => EventCluster {
+  return (idx) => {
+    const chart = chartRef.current;
+    if (!chart || chart.isDisposed() || count < 2) return { from: idx, to: idx };
+    const first = chart.convertToPixel({ xAxisIndex: 0 }, 0) as number;
+    const last = chart.convertToPixel({ xAxisIndex: 0 }, count - 1) as number;
+    return pixelColumnSpan(idx, first, (last - first) / (count - 1), count);
   };
 }
