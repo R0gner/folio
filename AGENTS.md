@@ -11,7 +11,7 @@ folio/
 │   └── scripts/   # check gate, perf budget, GitHub Pages demo export
 ├── docker/        # Multi-stage Dockerfile (amd64 + arm64), docker-compose.yml (ghcr.io image) + .build.yml override
 ├── docs/          # ADRs, architecture, roadmap, API contract, PP compatibility matrix (pp-compat/), README images
-├── fixtures/      # Sanitized sample portfolio files for local dev & automated verification
+├── fixtures/      # Sample portfolio + README of the folio-fixtures scenario generator (backend dev.folio.fixtures)
 └── .agents/skills/
     ├── verify-folio/            # Live verification skill + maintained Feature Map
     ├── verify-folio-persistence/ # Model checker for the save protocol (runs in CI)

@@ -5,6 +5,7 @@
  *
  * Subcommands:
  *   launch [--run-id ID] [--port PORT] [--auth-mode none|password] [--password PW] [--api-tokens TOK] [--multi-file]
+ *          [--scenario PRESET[,PRESET...]] [--seed N]   (folio-fixtures presets instead of copying fixtures/)
  *   doctor [--state FILE]
  *   api <METHOD> <PATH> [--state FILE] [--token TOK] [--body JSON]
  *   browser start [--state FILE] [--cdp-port PORT]
@@ -21,7 +22,7 @@
  *   cleanup [--state FILE]
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -122,13 +123,7 @@ async function waitForHttp(url, timeoutMs = 15000) {
   throw new Error(`Timed out waiting for ${url}`);
 }
 
-async function cmdLaunch(flags) {
-  const runId = flags['run-id'] || `${Date.now()}-${process.pid}`;
-  const port = flags.port ? Number(flags.port) : await getFreePort();
-  const runDir = path.join(os.tmpdir(), `folio-verify-${runId}`);
-  const dataDir = path.join(runDir, 'data');
-  fs.mkdirSync(dataDir, { recursive: true });
-
+function copyFixtures(dataDir, multiFile) {
   const fixturesDir = path.join(REPO_ROOT, 'fixtures');
   const fixtureFiles = fs
     .readdirSync(fixturesDir)
@@ -139,10 +134,34 @@ async function cmdLaunch(flags) {
   for (const f of fixtureFiles) {
     fs.copyFileSync(path.join(fixturesDir, f), path.join(dataDir, f));
   }
-  if (flags['multi-file']) {
-    const src = path.join(fixturesDir, fixtureFiles[0]);
-    fs.copyFileSync(src, path.join(dataDir, 'second-portfolio.xml'));
+  if (multiFile) {
+    fs.copyFileSync(path.join(fixturesDir, fixtureFiles[0]), path.join(dataDir, 'second-portfolio.xml'));
   }
+}
+
+/** Writes the named folio-fixtures presets (comma-separated) into the data dir, one <preset>.xml each. */
+function generateScenarios(scenarios, dataDir, seed) {
+  const bin = path.join(REPO_ROOT, 'backend/build/install/folio-backend/bin/folio-fixtures');
+  if (!fs.existsSync(bin)) {
+    throw new Error(`folio-fixtures not found at ${bin}. Run \`./gradlew installDist\` in backend/ first.`);
+  }
+  const args = [scenarios, '--out-dir', dataDir];
+  if (seed !== undefined) args.push('--seed', String(seed));
+  const javaHome = findJavaHome();
+  const env = javaHome ? { ...process.env, JAVA_HOME: javaHome } : process.env;
+  const res = spawnSync(bin, args, { env, encoding: 'utf8' });
+  if (res.status !== 0) {
+    throw new Error(`folio-fixtures failed (${res.status}):\n${res.stderr}${res.stdout}`);
+  }
+  process.stderr.write(res.stdout);
+}
+
+async function cmdLaunch(flags) {
+  const runId = flags['run-id'] || `${Date.now()}-${process.pid}`;
+  const port = flags.port ? Number(flags.port) : await getFreePort();
+  const runDir = path.join(os.tmpdir(), `folio-verify-${runId}`);
+  const dataDir = path.join(runDir, 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
 
   const backendBin = path.join(
     REPO_ROOT,
@@ -153,6 +172,14 @@ async function cmdLaunch(flags) {
       `Backend distribution not found at ${backendBin}. Run \`./gradlew installDist\` in backend/ first.`,
     );
   }
+
+  if (flags.scenario) {
+    if (flags['multi-file']) throw new Error('--scenario and --multi-file exclude each other (list two presets instead)');
+    generateScenarios(String(flags.scenario), dataDir, flags.seed);
+  } else {
+    copyFixtures(dataDir, Boolean(flags['multi-file']));
+  }
+
   const staticDir = path.join(REPO_ROOT, 'frontend/dist');
   const logFile = path.join(runDir, 'folio.log');
   const logFd = fs.openSync(logFile, 'a');
