@@ -20,6 +20,10 @@ max_tasks = 0               # attempts started
 # Optional cap per limit group (see [roles] below): keeps part of a subscription free for other work.
 # [budget.groups.claude]
 # max_tokens = 40_000_000
+# Or stop on the provider's own usage figure from a monitor you already run (prints e.g. "67"):
+# usage_command = "/path/to/print-weekly-usage-percent"
+# max_usage_percent = 85
+# usage_cache_seconds = 120
 
 [rate_limit]
 # A non-zero exit whose stderr tail (or last output lines) matches is a rate limit: the task goes back to

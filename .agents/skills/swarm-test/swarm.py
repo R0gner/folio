@@ -54,6 +54,9 @@ DEFAULTS = {
         "max_tasks": 0,  # attempts started in this run
         # Per limit group (see limit_group): {"claude": {"max_tokens": N}} stops new tasks of that group only,
         # e.g. to keep part of a subscription for other work. Weighted like max_tokens.
+        # A group can also stop on the provider's own usage figure: {"usage_command": "...", "max_usage_percent": 85}
+        # runs the command (cached usage_cache_seconds) and stops new tasks of the group once the number it
+        # prints is at or above the limit. No number (error, stale source) also stops (fail closed).
         "groups": {},
     },
     "rate_limit": {
@@ -287,10 +290,38 @@ def group_block(st: Store, cfg: dict, group: str) -> tuple[str | None, str]:
     until = float(st.meta(f"backoff_until:{group}", 0) or 0)
     if until > now_ts():
         return "backoff", f"{group}: rate limit, paused until {iso(until)}"
-    cap = (cfg["budget"]["groups"].get(group) or {}).get("max_tokens", 0)
+    gcfg = cfg["budget"]["groups"].get(group) or {}
+    cap = gcfg.get("max_tokens", 0)
     if cap and tokens_used(st, cfg, group) >= cap:
         return "budget", f"{group}: token budget used up"
+    limit = gcfg.get("max_usage_percent")
+    if limit and gcfg.get("usage_command"):
+        used = usage_percent(gcfg["usage_command"], float(gcfg.get("usage_cache_seconds", 120)))
+        if used is None:
+            return "budget", f"{group}: usage unknown (usage_command printed no number), stopped to be safe"
+        if used >= float(limit):
+            return "budget", f"{group}: usage {used:g} % >= {limit} %"
     return None, ""
+
+
+_USAGE_CACHE: dict[str, tuple[float, float | None]] = {}
+
+
+def usage_percent(command: str, cache_seconds: float = 120) -> float | None:
+    """The usage figure (percent) a configured command prints, e.g. a subscription's weekly use from a local
+    monitor. Cached, so a rate-limited source is not asked on every claim. None when it prints no number."""
+    hit = _USAGE_CACHE.get(command)
+    if hit and now_ts() - hit[0] < cache_seconds:
+        return hit[1]
+    value = None
+    try:
+        out = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30)
+        m = re.search(r"-?\d+(?:\.\d+)?", out.stdout) if out.returncode == 0 else None
+        value = float(m.group(0)) if m else None
+    except (OSError, subprocess.SubprocessError):
+        value = None
+    _USAGE_CACHE[command] = (now_ts(), value)
+    return value
 
 
 _MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
