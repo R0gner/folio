@@ -1,0 +1,82 @@
+- id: WP-05
+  view: {status: n/a, since: null, note: null}
+  edit: {status: open, since: null, note: kein Anlegen von Wertpapieren in der Web-UI}
+  api:
+    status: partial
+    since: 0.2.0
+    note: Suche + instrument.create mit Feed COINGECKO/Ticker; Coin-ID-Property nicht setzbar
+  evidence: "core/ops/InstrumentOps.java:41-54 (CreateInput ohne Properties); PortfolioWriteAdapter.java:585 verwirft Coin-ID des CoinGeckoSearchProvider; Lauf: instrument.create {feed:COINGECKO,ticker:BTC} ok, Abruf versucht api.coingecko.com (hier 403 Proxy); v0.2.0 CreateInstrumentRequest hat feed/ticker; frontend ohne instrument.create"
+  changed: true
+- id: WP-06
+  view: {status: n/a, since: null, note: null}
+  edit: {status: open, since: null, note: kein Anlegen von Wertpapieren in der Web-UI}
+  api:
+    status: partial
+    since: 0.2.0
+    note: generisch über instrument.create (Feed EUROSTATHICP, Ticker=Region); keine Regionsliste, Währung nicht leer setzbar
+  evidence: "Lauf: instrument.create {feed:EUROSTATHICP,ticker:DE} ok, Abruf baut Eurostat-URL geo=DE; PP NewDomainElementHandler.java:218-224 setzt Währung null + Kalender first-of-the-month; Folio AccountOps.currency():188 erzwingt Basiswährung; calendar/latestFeed erst ab 0.2.8 setzbar"
+  changed: true
+- id: WP-09
+  view:
+    status: open
+    since: null
+    note: Status nirgends angezeigt; nur Watchlist-Auswahl blendet inaktive aus
+  edit: {status: open, since: null, note: kein Schalter für Wertpapiere (nur Konten/Depots)}
+  api: {status: done, since: 0.2.0, note: instrument.update retired}
+  evidence: "frontend: retired nur in pages/WatchlistsPage.tsx:354 (Filter) und LedgerPanel/AccountsList (Konten); HoldingItem.retired ungenutzt; v0.2.0 PatchInstrumentRequest.retired (PortfolioWriteAdapter:548); Kursabruf überspringt retired (PortfolioClientAdapter.java:94)"
+  changed: true
+- id: WAT-02
+  view: {status: n/a, since: null, note: null}
+  edit:
+    status: done
+    since: 0.2.8
+    note: inkl. Stern auf Detailseite; Reihenfolge der Listen nicht änderbar
+  api:
+    status: done
+    since: 0.2.8
+    note: watchlist.*; Eintragsreihenfolge per securityUuids, Listenreihenfolge nicht
+  evidence: "pages/WatchlistsPage.tsx:283-304,382 (create/rename/delete/add), :150 remove; WatchlistButton.tsx; WatchlistOps.java:52-93 ohne move; PP Navigation.java:439-450 swapWatchlist (hoch/runter); v0.2.7 ohne watchlist.*"
+  changed: true
+- id: KUR-05
+  view:
+    status: partial
+    since: 0.2.8
+    note: Fehler als Hinweise/Warnungen; keine Statusliste je Wertpapier
+  edit: {status: n/a, since: null, note: null}
+  api: {status: n/a, since: null, note: null}
+  evidence: "pages/NoticesPage.tsx:26-38 (missing key/login, quote-refresh-failed, discontinued je Quelle mit betroffenen Wertpapieren + 'Abruf stoppen'); keine Übersicht aller Wertpapiere mit Quelle/letztem Abruf wie PP SecurityPriceUpdateView; quote-refresh-failed erst ab v0.2.8"
+  changed: false
+- id: KUR-09
+  view: {status: done, since: 0.1.0, note: Abruf über PP-Core-Feeds}
+  edit: {status: n/a, since: null, note: null}
+  api: {status: n/a, since: null, note: null}
+  evidence: "Lauf (installDist, 0.2.10): test-feed YAHOO/KRAKEN/BINANCE/BITFINEX/ECBSDW/EUROSTATHICP/COINGECKO rufen echte Provider-URLs auf (nur Sandbox-Proxy 403), keine Klassen-/SWT-Fehler; Feeds per ServiceLoader, jsoup/json-path/httpclient5 seit v0.1.0 in build.gradle.kts; QuoteSourceCatalog blockt nur Schlüssel-Quellen; Hinweis: separater latestFeed wird nicht abgerufen"
+  changed: false
+- id: KUR-10
+  view: {status: done, since: 0.2.8, note: Abruf mit hinterlegten Schlüsseln}
+  edit: {status: done, since: 0.2.8, note: Schlüssel unter Einstellungen; Import aus Desktop-.prefs}
+  api: {status: done, since: 0.2.8, note: /quote-sources/*}
+  evidence: "core/QuoteSourceCatalog.java:58-105 deckt alle Keys aus PP Preference2EnvAddon ab; vor v0.2.8 kein setApiKey/API_KEY im Code, PP-Feeds lesen kein env/System-Property -> Schlüssel-Feeds ohne Key (nur CoinGecko-Free-Tier lief); FOLIO_PP_PREFS_FILE und QuoteSourceRoutes ab v0.2.8"
+  changed: false
+- id: KUR-11
+  view: {status: done, since: 0.1.0, note: Abruf bestehender Konfigurationen}
+  edit: {status: open, since: null, note: keine Feed-Einstellungen in der Web-UI}
+  api:
+    status: partial
+    since: 0.2.0
+    note: feedUrl setzbar (HTML-Tabelle komplett); JSON-Pfade/Feed-Properties nicht
+  evidence: "Lauf mit lokalem HTTP-Server: GENERIC_HTML_TABLE via instrument.create+fetchQuotes -> 3 Kurse; GENERIC-JSON mit Properties in Datei -> instrument.refreshQuotes 2 Kurse; ohne Properties Fehler 'Missing property for path'; kein SecurityProperty-Zugriff in backend/src/main; test-feed ab v0.2.8"
+  changed: true
+- id: KUR-15
+  view:
+    status: partial
+    since: 0.1.0
+    note: 1M–MAX/YTD/eigene Zeiträume, Kauf/Verkauf-Marker, Vollbild; keine Log-Skala/%-Achse/Haltedauer/10J
+    history:
+    - {version: 0.1.0, status: partial, note: Schlusskurslinie mit Zeitraum-Leiste}
+    - {version: 0.1.1, status: partial, note: Kauf/Verkauf-Marker}
+    - {version: 0.1.2, status: partial, note: Vollbild}
+  edit: {status: n/a, since: null, note: null}
+  api: {status: n/a, since: null, note: null}
+  evidence: "components/charts/PriceHistoryChart.tsx:171-208 (line + 2 scatter), yAxis type value ohne log (:320), keine zweite %-Achse; TimeframeBar.tsx:12 ['1M','YTD','1Y','3Y','5Y','MAX'] + PeriodPicker; PP SecuritiesChart.java:163-173,249-289 (2M/6M/2Y/10Y/Haltedauer, SCALING_LOG, SHOW_PERCENTAGE_AXIS, Dividenden, Einstand, Indikatoren)"
+  changed: true

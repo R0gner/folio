@@ -61,7 +61,7 @@ tr.grp td{background:var(--soft);font-weight:800;font-size:15px;padding-top:14px
 .wt{letter-spacing:2px;color:var(--ink);white-space:nowrap}.wt s{text-decoration:none;color:var(--open)}
 .tag{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--mute);margin-left:6px;white-space:nowrap}
 .lg{font-size:13px;font-weight:700}.lg.client{color:light-dark(#b3261e,#ff8a80)}
-ol.q{padding-left:1.4em;max-width:80ch}ol.q li{margin:0 0 10px}
+.q{padding-left:1.4em;max-width:80ch}.q li{margin:0 0 12px}
 .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px 28px}
 .ent{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
 .ent .bar{height:8px;margin:4px 0}
@@ -74,7 +74,7 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:700;mi
 </head>
 <body>
 <main>
-<p class="sub" style="margin:0">Entwurf zur Durchsicht · Portfolio Performance 0.91.0 gegen Folio 0.2.10 · Stand 12.12.2026</p>
+<p class="sub" style="margin:0">Entwurf 2 zur Durchsicht · Portfolio Performance 0.91.0 gegen Folio 0.2.10 · Stand 13.12.2026</p>
 <h1 id="headline">Folio deckt ein Drittel von Portfolio Performance ab</h1>
 <p class="lede" id="lede"></p>
 <nav class="scroll"><a href="#verlauf">Verlauf</a><a href="#bereiche">Bereiche</a><a href="#matrix">Matrix</a><a href="#fragen">Fragen an dich</a><a href="#datenmodell">Datenmodell</a><a href="#methode">Methode</a></nav>
@@ -109,10 +109,12 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:700;mi
 <p class="count" id="cnt"></p>
 <table class="stack" id="tbl"><thead><tr><th>ID</th><th>Feature</th><th>Gewicht</th><th>Logik</th><th>Anzeigen</th><th>Bearbeiten</th><th>API/MCP</th><th>PP seit</th></tr></thead><tbody></tbody></table>
 
-<h2 id="fragen">Zehn Schnittfragen an dich</h2>
-<p class="sub">Jeweils mit Empfehlung. Antwort gern einfach mit Nummer.</p>
+<h2 id="fragen">Zwei Fragen an dich</h2>
+<p class="sub">Antwort gern mit Nummer.</p>
 <ol class="q" id="qs"></ol>
-<details><summary>Zeilen mit unsicherem Folio-Status</summary><ul id="uns"></ul></details>
+<h2 id="umgesetzt" style="margin-top:36px">Aus deiner Rückmeldung umgesetzt</h2>
+<ul class="q" id="done"></ul>
+<p class="sub">Alle früher unsicheren Zeilen und alle 34 Alltags-Features sind jetzt am Folio-Code nachgeprüft (53 Zeilen).</p>
 
 <h2 id="datenmodell">Datenmodell: zweite Kennzahl</h2>
 <p class="sub" id="dmsub"></p>
@@ -138,9 +140,10 @@ const AN = Object.fromEntries(D.areas.map(a => [a.id, a.name]));
 
 $('#kpi').textContent = pct(last.ui);
 $('#kpiw').textContent = 'gewichtet nach Alltagsrelevanz: ' + pct(last.ui_w);
-const nF = D.feats.length, nDone = D.feats.filter(f => ['view','edit'].every(a => f[a].s==='done' || f[a].s==='n/a')).length;
+const allNa = f => ['view','edit','api'].every(k => f[k].s==='n/a');
+const live = D.feats.filter(f => !allNa(f)), nF = live.length, nNa = D.feats.length - nF, nDone = live.filter(f => ['view','edit'].every(a => f[a].s==='done' || f[a].s==='n/a')).length;
 $('#figs').innerHTML = [[pct(last.view),'Anzeigen'],[pct(last.edit),'Bearbeiten in der UI'],[pct(last.api),'inkl. API/MCP'],[nDone+' / '+nF,'Features komplett']].map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
-$('#lede').textContent = `${nF} Funktionen der Desktop-App in ${D.areas.length} Bereichen. Anzeigen steht bei ${pct(last.view)}, Bearbeiten in der Oberfläche erst bei ${pct(last.edit)}: Das meiste lässt sich heute nur über API und MCP ändern. Der große Sprung kam mit 0.2.8.`;
+$('#lede').textContent = `${nF} Funktionen der Desktop-App in ${D.areas.length} Bereichen (${nNa} weitere entfallen im Web). Anzeigen steht bei ${pct(last.view)}, Bearbeiten in der Oberfläche erst bei ${pct(last.edit)}: Das meiste lässt sich heute nur über API und MCP ändern. Der große Sprung kam mit 0.2.8.`;
 
 // chart
 const svg = $('#hist');
@@ -200,7 +203,7 @@ const render = () => {
  let html = '', cur = '';
  for (const f of rows) {
   if (f.area !== cur) { cur = f.area; html += `<tr class="grp"><td colspan="8">${esc(AN[cur])}</td></tr>`; }
-  html += `<tr><td class="id">${esc(f.id)}</td><td><span class="fn">${esc(f.name)}</span>${f.desktop_only?'<span class="tag">nur Desktop</span>':''}<span class="nt">${esc(f.desc)}</span></td><td class="wt" aria-label="Gewicht ${f.weight}">${'●'.repeat(f.weight)}<s>${'●'.repeat(3-f.weight)}</s></td><td><span class="lg ${esc(f.logic)}">${LOG[f.logic]||esc(f.logic)}</span></td>${['view','edit','api'].map(k=>`<td${f[k].s==='n/a'?' class="nax"':''}>${st(f[k])}</td>`).join('')}<td class="ver">${esc(f.pp_since)}</td></tr>`;
+  html += `<tr><td class="id">${esc(f.id)}</td><td><span class="fn">${esc(f.name)}</span>${['view','edit','api'].every(k=>f[k].s==='n/a')?'<span class="tag">entfällt</span>':''}<span class="nt">${esc(f.desc)}</span></td><td class="wt" aria-label="Gewicht ${f.weight}">${'●'.repeat(f.weight)}<s>${'●'.repeat(3-f.weight)}</s></td><td><span class="lg ${esc(f.logic)}">${LOG[f.logic]||esc(f.logic)}</span></td>${['view','edit','api'].map(k=>`<td${f[k].s==='n/a'?' class="nax"':''}>${st(f[k])}</td>`).join('')}<td class="ver">${esc(f.pp_since)}</td></tr>`;
  }
  $('#tbl tbody').innerHTML = html || '<tr><td colspan="8">Keine Treffer.</td></tr>';
  $('#cnt').textContent = `${rows.length} von ${D.feats.length} Features`;
@@ -211,7 +214,7 @@ try { const v = JSON.parse(sessionStorage.getItem('ppm')||'null'); if (v) { $('#
 render();
 
 $('#qs').innerHTML = D.qs.map(q => `<li>${md(q)}</li>`).join('');
-$('#uns').innerHTML = D.unsure.map(q => `<li>${md(q)}</li>`).join('');
+$('#done').innerHTML = D.done.map(q => `<li>${md(q)}</li>`).join('');
 
 const R = D.ents.reduce((a,e)=>a+e.r,0), Wr = D.ents.reduce((a,e)=>a+e.w,0), N = D.ents.reduce((a,e)=>a+e.n,0);
 $('#dmsub').textContent = `Folio liest ${R} von ${N} nutzerrelevanten Feldern des PP-Datenmodells (${pct(R/N*100)}) und kann ${Wr} schreiben (${pct(Wr/N*100)}), über REST/MCP. Grün = schreibbar, gelb = nur lesbar. Getrennt von der Parität gezählt.`;

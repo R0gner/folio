@@ -1,0 +1,91 @@
+- id: KLA-02
+  view:
+    status: partial
+    since: 0.1.0
+    note: Treemap nach Wert, Färbung nur nach Kategorie (Kategoriefarbe/Palette); keine TTWROR-Färbung wie in PP
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  evidence: "frontend/src/components/charts/TreemapChart.tsx:36 (color = cat.color || CHART_PALETTE); kein Performance-Feld im TreemapNode; PP TreeMapViewer.java:196 COLORING_STRATEGY_TTWROR; Treemap-Modus in v0.1.0 TaxonomiesPage.tsx:56"
+  changed: true
+- id: KLA-03
+  view:
+    status: partial
+    since: 0.1.0
+    note: gestapeltes Flächendiagramm nur absolut (Währung); keine %-Ansicht/Umschaltung wie PP StackedChartViewer
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  evidence: "TaxonomyHistoryChart.tsx:74/102 (formatCurrency/formatCompactAxis, stack 'allocation'); TaxonomiesPage.tsx:33 VIEW_MODES nur donut/history/treemap; CoreModels.java:450 TaxonomyHistoryCategory nur values; Chart in v0.1.0 vorhanden"
+  changed: false
+- id: KLA-05
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: taxonomy.create (leer/PP-Vorlage), taxonomy.update (umbenennen), taxonomy.delete; kein Kopieren (PP Taxonomy.copy) und keine Reihenfolge der Klassifizierungen (PP swapTaxonomy); Kategorien-Reihenfolge nur via category.update
+  evidence: "backend/.../core/ops/TaxonomyOps.java:110/133/145 (nur create/update/delete, seit v0.2.8 identisch); PP Navigation.java:594-631 Copy/MoveUp/MoveDown; Web-UI ruft keine taxonomy.*-Ops auf (nur Audit-Labels in i18n)"
+  changed: false
+- id: FIL-10
+  view:
+    status: partial
+    since: 0.1.0
+    note: Umrechnung in allen Ansichten nutzt Wertpapiere mit Zielwährung (PP SecurityBasedExchangeRateProvider via ExchangeRateProviderFactory(client)); Zielwährung/Wechselkursliste werden nicht angezeigt
+  edit:
+    status: open
+    since: null
+    note: keine UI für Zielwährung
+  api:
+    status: done
+    since: 0.2.8
+    note: instrument.create/update targetCurrency; wirkt in Umrechnung (PP-Provider)
+  history:
+    view:
+    - {version: 0.1.0, note: Konverter mit ExchangeRateProviderFactory(client) inkl. Security-Provider}
+  evidence: "core/ClientViews.java:43 new CurrencyConverterImpl(new ExchangeRateProviderFactory(client)); PP META-INF/services ExchangeRateProvider listet SecurityBasedExchangeRateProvider, Folio entfernt nur Signaturen (build.gradle.kts:99); v0.1.0 PortfolioClientAdapter.java:100 gleich; InstrumentOps.java:45/62/138/174 targetCurrency; kein targetCurrency in frontend/*.tsx. Nicht live ausgeführt."
+  changed: true
+- id: ANS-03
+  view:
+    status: partial
+    since: 0.1.0
+    note: Tooltips mit Achsenzeiger (gestrichelte Linie), Vollbild; kein Zoom (nur Zeitraumwahl), kein Messwerkzeug, keine Legendenkonfiguration/Serien ausblenden
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  history:
+    view:
+    - {version: 0.1.0, note: Tooltips/Achsenzeiger}
+    - {version: 0.1.3, note: Vollbild (ExpandableChartModal)}
+  evidence: "components/charts/echartsCore.ts registriert nur AxisPointer/Grid/Tooltip (kein DataZoom/Legend/Brush); PerformanceChart.tsx:223 axisPointer type line; ExpandableChartModal.tsx erst ab v0.1.3"
+  changed: false
+- id: ANS-05
+  view:
+    status: partial
+    since: 0.1.0
+    note: nur Hell/Dunkel-Umschalter (Standard dunkel); kein System-Theme, keine Schriftgröße (nur Browser-Zoom); PP bietet automatisch + Schriftgröße
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  history:
+    view:
+    - {version: 0.1.0, note: Theme-Toggle in GlobalControls}
+    - {version: 0.2.8, note: Theme-Auswahl in SettingsPage}
+  evidence: "hooks/PortfolioProvider.tsx:21-28 (nur 'dark'|'light', Default dark, kein prefers-color-scheme), :97 toggleTheme; SettingsPage.tsx:84-85; PP ThemePreferencePage.java:51/71 AUTOMATIC_THEME + fontSizeCombo"
+  changed: true
