@@ -18,6 +18,9 @@ public enum ErrorCode {
     FILE_ENCRYPTED("file-encrypted"),
     FILE_TOO_LARGE("file-too-large"),
     ACCOUNT_NOT_FOUND("account-not-found"),
+    INSTRUMENT_NOT_FOUND("instrument-not-found"),
+    TAXONOMY_NOT_FOUND("taxonomy-not-found"),
+    TRANSACTION_NOT_FOUND("transaction-not-found"),
     BACKUP_NOT_FOUND("backup-not-found"),
     WATCHLIST_EXISTS("watchlist-exists"),
     WATCHLIST_NOT_FOUND("watchlist-not-found"),
@@ -36,7 +39,10 @@ public enum ErrorCode {
     PP_LOGIN_FAILED("pp-login-failed"),
     PP_LOGIN_UNAVAILABLE("pp-login-unavailable"),
     CREDENTIALS_NOT_SAVED("credentials-not-saved"),
-    QUOTE_CHECK_NO_SECURITY("quote-check-no-security");
+    QUOTE_CHECK_NO_SECURITY("quote-check-no-security"),
+    REQUEST_TOO_LARGE("request-too-large"),
+    STORAGE_FAILED("storage-failed"),
+    INTERNAL_ERROR("internal-error");
 
     private final String id;
 

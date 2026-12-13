@@ -394,7 +394,8 @@ public final class InstrumentOps {
     public static Security require(Client client, String uuid) {
         String id = Inputs.required(uuid, "uuid");
         return client.getSecurities().stream().filter(s -> id.equals(s.getUUID())).findFirst()
-            .orElseThrow(() -> new CoreNotFoundException("No instrument with uuid '" + id + "' found."));
+            .orElseThrow(() -> new CoreNotFoundException(ErrorCode.INSTRUMENT_NOT_FOUND, java.util.Map.of("uuid", id),
+                "No instrument with uuid '" + id + "' found."));
     }
 
     private static void requireUniqueIsin(Client client, String isin, Security self) {

@@ -8,7 +8,7 @@ import {
   useNavigationType,
   useParams,
 } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { RouteErrorBoundary } from '@/components/domain/RouteErrorBoundary';
@@ -40,7 +40,16 @@ import { TransactionsPage } from '@/pages/TransactionsPage';
 import { WatchlistsPage } from '@/pages/WatchlistsPage';
 import { securityPath, settingsPath } from '@/lib/routes';
 
-const queryClient = new QueryClient({
+const queryClient: QueryClient = new QueryClient({
+  // A rejected read (400) usually means the global filter names an account or depot that was deleted
+  // elsewhere: refresh the list so useStaleScopeReset can fall back to "All".
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      if (error instanceof ApiError && error.status === 400 && query.queryKey[0] !== 'accounts') {
+        void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      }
+    },
+  }),
   defaultOptions: {
     queries: {
       retry: (failureCount, error) =>

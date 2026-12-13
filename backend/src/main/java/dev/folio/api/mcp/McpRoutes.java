@@ -1,9 +1,11 @@
 package dev.folio.api.mcp;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.folio.core.JsonInputErrors;
 import dev.folio.core.model.ChangeModels.ChangeRequest;
 import dev.folio.core.model.ChangeModels.ChangesetRequest;
 import dev.folio.core.model.ChangeModels.OperationInfo;
@@ -91,7 +93,8 @@ public class McpRoutes {
         try {
             root = mapper.readTree(ctx.body());
         } catch (Exception e) {
-            writeJsonRpcError(ctx, null, -32700, "Parse error: " + e.getMessage());
+            writeJsonRpcError(ctx, null, -32700, "Parse error: "
+                + (e instanceof JsonProcessingException j ? JsonInputErrors.describe(j) : e.getMessage()));
             return;
         }
         if (root == null || !root.isObject() || !"2.0".equals(root.path("jsonrpc").asText())) {
@@ -103,8 +106,8 @@ public class McpRoutes {
         String method = root.path("method").asText("");
         JsonNode params = root.path("params");
 
-        // JSON-RPC notification (no id)
-        if (method.startsWith("notifications/") || id == null || id.isNull()) {
+        // JSON-RPC notification: no "id" member at all ("id": null is a request and gets an answer)
+        if (method.startsWith("notifications/") || id == null) {
             ctx.status(202).result("");
             return;
         }
@@ -151,7 +154,6 @@ public class McpRoutes {
     private Map<String, Object> handleToolCall(JsonNode params) {
         String name = params != null ? params.path("name").asText("") : "";
         JsonNode args = params != null && params.has("arguments") ? params.get("arguments") : mapper.createObjectNode();
-
         try {
             Object payload = dispatchTool(name, args);
             String jsonText = mapper.writeValueAsString(payload);
@@ -159,8 +161,12 @@ public class McpRoutes {
                 "content", List.of(Map.of("type", "text", "text", jsonText)),
                 "isError", false
             );
+        } catch (UnknownToolException e) {
+            // An unknown tool is a protocol error (-32602 via handlePost), not a failed tool run.
+            throw new IllegalArgumentException(e.getMessage());
         } catch (Exception e) {
-            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            String msg = e instanceof JsonProcessingException j ? JsonInputErrors.describe(j)
+                : e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             return Map.of(
                 "content", List.of(Map.of("type", "text", "text", "Error executing " + name + ": " + msg)),
                 "isError", true
@@ -218,7 +224,7 @@ public class McpRoutes {
                 reqStr(args, "fileId"), optInt(args, "limit", 50), optInt(args, "offset", 0));
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
             case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
-                reqStr(args, "fileId"), rawStr(args, "content"), optStr(args, "scope", "file"), "mcp");
+                reqStr(args, "fileId"), reqText(args, "content"), optStr(args, "scope", "file"), "mcp");
             case "folio_create_instrument" -> writeService.createInstrument(reqStr(args, "fileId"),
                 mapper.treeToValue(args, InstrumentOps.CreateInput.class), optStr(args, "source", "mcp"));
             case "folio_update_instrument" -> writeService.patchInstrument(reqStr(args, "fileId"),
@@ -261,7 +267,7 @@ public class McpRoutes {
             }
             case "folio_restore_backup" -> writeService.restoreBackup(
                 reqStr(args, "fileId"), reqStr(args, "backupId"), optStr(args, "source", "mcp"));
-            default -> throw new IllegalArgumentException("Unknown tool: " + name);
+            default -> throw new UnknownToolException(name.isEmpty() ? "Missing tool name" : "Unknown tool: " + name);
         };
     }
 
@@ -621,9 +627,9 @@ public class McpRoutes {
         return val;
     }
 
-    /** A required text argument kept byte for byte (Markdown content); only the blank check ignores whitespace. */
-    private static String rawStr(JsonNode args, String field) {
-        if (args == null || !args.has(field) || args.get(field).isNull() || args.get(field).asText().isBlank()) {
+    /** A required text argument as sent (not trimmed; empty is left to the operation's own check). */
+    private static String reqText(JsonNode args, String field) {
+        if (args == null || !args.has(field) || args.get(field).isNull()) {
             throw new IllegalArgumentException("Missing required argument '" + field + "'");
         }
         return args.get(field).asText();
@@ -661,6 +667,10 @@ public class McpRoutes {
             .map(String::trim).filter(x -> !x.isEmpty())
             .map(x -> x.toUpperCase(Locale.ROOT))
             .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private static final class UnknownToolException extends RuntimeException {
+        UnknownToolException(String msg) { super(msg); }
     }
 
     private static final class MethodNotFoundException extends RuntimeException {

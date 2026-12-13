@@ -53,6 +53,24 @@ export class ApiError extends Error {
   }
 }
 
+/** The request never reached Folio (server down, offline). */
+export class NetworkError extends Error {
+  constructor() {
+    super('Folio is not reachable');
+    this.name = 'NetworkError';
+  }
+}
+
+/** `fetch` whose connection failures become a {@link NetworkError}; aborts stay aborts. */
+async function apiFetch(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`/api/v1${path}`, init);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new NetworkError();
+  }
+}
+
 export type UnauthorizedReason = 'folio' | 'external';
 type UnauthorizedHandler = (reason: UnauthorizedReason) => void;
 let onUnauthorizedHandler: UnauthorizedHandler | null = null;
@@ -101,7 +119,7 @@ async function requestImportStream(
   body: FormData,
   onFile: (progress: ImportFileProgress) => void,
 ): Promise<ImportResponse> {
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await apiFetch(path, {
     method: 'POST',
     credentials: 'include',
     headers: { Accept: 'application/x-ndjson' },
@@ -133,7 +151,7 @@ async function requestImportStream(
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await apiFetch(path, {
     credentials: 'include',
     headers: {
       Accept: 'application/json',

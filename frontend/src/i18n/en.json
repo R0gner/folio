@@ -48,6 +48,7 @@
     "categoryFilter": "Category",
     "allCategories": "All categories",
     "searchCategory": "Search category",
+    "noCategoryMatch": "No category matches your search.",
     "expand": "Expand {{name}}",
     "collapse": "Collapse {{name}}",
     "filtersActive": "Filters (active)",
@@ -105,6 +106,7 @@
     "gain": "Gain / Loss",
     "weight": "Weight",
     "empty": "No holdings match your filter.",
+    "none": "No holdings yet.",
     "allocationChart": "Positions Allocation",
     "other": "Other",
     "closedBadge": "Closed",
@@ -118,6 +120,7 @@
   "instrument": {
     "backToHoldings": "Back to Holdings",
     "priceHistory": "Price History",
+    "noPrices": "No prices in this period.",
     "buyMarker": "Buy",
     "sellMarker": "Sell",
     "positionSummary": "Position Summary",
@@ -185,6 +188,7 @@
     "fees": "Fees",
     "taxes": "Taxes",
     "empty": "No transactions match your filter.",
+    "none": "No transactions yet.",
     "types": {
       "BUY": "Buy",
       "SELL": "Sell",
@@ -230,6 +234,7 @@
     "daysShort": "d",
     "yearsShort": "y",
     "empty": "No trades match your filter.",
+    "none": "No trades yet.",
     "count_one": "{{count}} trade",
     "count_other": "{{count}} trades"
   },
@@ -253,6 +258,8 @@
     "selectFiles": "Add files",
     "targetDepot": "Target Depot",
     "targetAccount": "Target Cash Account",
+    "noActiveDepot": "No active depot",
+    "noActiveAccount": "No active cash account",
     "csvPreset": "CSV Preset",
     "presetAuto": "Auto-detect",
     "presetScalable": "Scalable Capital",
@@ -721,7 +728,14 @@
     "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with.",
     "file-invalid": "This is not a Portfolio Performance file (.portfolio or .xml).",
     "file-encrypted": "“{{name}}” is password protected. Save it without a password in Portfolio Performance, or set FOLIO_FILE_PASSWORDS on the server.",
-    "file-too-large": "The file is larger than {{mb}} MB."
+    "file-too-large": "The file is larger than {{mb}} MB.",
+    "instrument-not-found": "This security does not exist (anymore).",
+    "taxonomy-not-found": "This classification does not exist (anymore).",
+    "transaction-not-found": "This booking does not exist (anymore).",
+    "request-too-large": "The request is too large for the server.",
+    "storage-failed": "Folio could not write to its data folder. Check its permissions and free space.",
+    "internal-error": "Unexpected server error. Details are listed under Alerts.",
+    "unreachable": "Folio is not reachable. Check the connection to the server and try again."
   },
   "welcome": {
     "title": "Welcome to Folio",

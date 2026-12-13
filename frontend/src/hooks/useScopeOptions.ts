@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery } from '@/hooks/useQueries';
 
@@ -23,6 +23,21 @@ export function useScopeOptions() {
     const accounts: ScopeOption[] = (accountsData?.accounts ?? [])
       .filter((a) => !a.retired)
       .map((a) => ({ value: a.uuid, label: `${a.name} (${a.currency})` }));
-    return { currencies: Array.from(set), portfolios, accounts };
+    return { currencies: Array.from(set), portfolios, accounts, loaded: Boolean(accountsData) };
   }, [selectedFile, accountsData]);
+}
+
+/**
+ * Falls back to "All" when the depot/account filter points at an item the file no longer offers
+ * (retired or deleted), as a reload does; otherwise the scope stays applied with a blank label.
+ */
+export function useStaleScopeReset() {
+  const { depotFilter, setDepotFilter } = usePortfolio();
+  const { portfolios, accounts, loaded } = useScopeOptions();
+  useEffect(() => {
+    if (!loaded || depotFilter === 'all') return;
+    if (!portfolios.some((o) => o.value === depotFilter) && !accounts.some((o) => o.value === depotFilter)) {
+      setDepotFilter('all');
+    }
+  }, [loaded, depotFilter, portfolios, accounts, setDepotFilter]);
 }

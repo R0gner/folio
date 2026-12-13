@@ -25,7 +25,7 @@ function trend(value: number | null | undefined, threshold = 0): 'positive' | 'n
 
 export function TradesPage() {
   const { t } = useTranslation();
-  const { currency, locale } = usePortfolio();
+  const { currency, locale, filter } = usePortfolio();
 
   const [status, setStatus] = usePersistentState<TradeStatusFilter>('folio.trades.status', 'all', {
     isValid: isOneOf(STATUS_FILTERS),
@@ -129,7 +129,7 @@ export function TradesPage() {
               currency={activeCurrency}
               sort={sort}
               borderedTop={false}
-              emptyTitle={t('trades.empty')}
+              emptyTitle={t(search.trim() || status !== 'all' || filter !== 'all' ? 'trades.empty' : 'trades.none')}
             />
           )}
         </QueryState>

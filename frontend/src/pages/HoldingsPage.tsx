@@ -58,7 +58,7 @@ const GAIN_TEXT = { positive: 'text-positive', negative: 'text-negative', defaul
 
 export function HoldingsPage() {
   const { t } = useTranslation();
-  const { currency, locale } = usePortfolio();
+  const { currency, locale, filter } = usePortfolio();
   const openSecurity = useOpenSecurity();
   const prefetchSecurity = usePrefetchSecurity();
 
@@ -226,7 +226,12 @@ export function HoldingsPage() {
             {viewMode === 'donut' ? (
               <>
                 <ListHeader summary={t('holdings.count', { count: holdings.holdings.length })} views={viewSwitch} />
-                <HoldingsDonut data={holdings} currency={activeCurrency} onOpen={openSecurity} />
+                <HoldingsDonut
+                  data={holdings}
+                  currency={activeCurrency}
+                  onOpen={openSecurity}
+                  emptyTitle={t(filter !== 'all' ? 'holdings.empty' : 'holdings.none')}
+                />
               </>
             ) : (
               <>
@@ -259,7 +264,7 @@ export function HoldingsPage() {
                   onRowClick={(row) => openSecurity(row.securityUuid)}
                   prefetchRow={(row) => prefetchSecurity(row.securityUuid)}
                   getRowAriaLabel={(row) => row.name}
-                  emptyTitle={t('holdings.empty')}
+                  emptyTitle={t(search.trim() || filter !== 'all' ? 'holdings.empty' : 'holdings.none')}
                 />
               </>
             )}
@@ -275,10 +280,12 @@ function HoldingsDonut({
   data,
   currency,
   onOpen,
+  emptyTitle,
 }: {
   data: HoldingsResponse;
   currency: string;
   onOpen: (uuid: string) => void;
+  emptyTitle: string;
 }) {
   const { t } = useTranslation();
 
@@ -315,7 +322,7 @@ function HoldingsDonut({
   const legendItems = useMemo(() => slices.map((s) => ({ ...s, clickable: s.id !== OTHER_SLICE_ID })), [slices]);
 
   if (slices.length === 0) {
-    return <EmptyState title={t('holdings.empty')} />;
+    return <EmptyState title={emptyTitle} />;
   }
 
   return (

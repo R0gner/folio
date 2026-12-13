@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
@@ -22,6 +23,7 @@ public class CalculationService {
     private record CacheKey(
         String fileId,
         long revision,
+        long generation,
         String operation,
         String filter,
         LocalDate from,
@@ -33,6 +35,8 @@ public class CalculationService {
     private final PortfolioRegistry registry;
     private final PortfolioClientAdapter adapter;
     private final Cache<CacheKey, Object> cache;
+    /** Bumped by {@link #invalidateAll()}, so a calculation still running across it is never served. */
+    private final AtomicLong generation = new AtomicLong();
 
     public CalculationService(PortfolioRegistry registry, PortfolioClientAdapter adapter) {
         this.registry = registry;
@@ -75,8 +79,8 @@ public class CalculationService {
                                                 LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "instrument", filter, from, to, currency, securityUuid,
             managed -> adapter.computeInstrumentDetail(fileId, managed.client(), securityUuid, filter, from, to, currency)
-                .orElseThrow(() -> new PortfolioNotFoundException(
-                    "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
+                .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.INSTRUMENT_NOT_FOUND,
+                    java.util.Map.of("uuid", securityUuid), "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
     }
 
     public InstrumentsListReport getInstruments(String fileId, boolean includeRetired) {
@@ -119,8 +123,8 @@ public class CalculationService {
                                                     LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "taxonomy-history", filter, from, to, currency, taxonomyId,
             managed -> adapter.computeTaxonomyHistory(fileId, managed.client(), taxonomyId, filter, from, to, currency)
-                .orElseThrow(() -> new PortfolioNotFoundException(
-                    "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.")));
+                .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND,
+                    java.util.Map.of("id", taxonomyId), "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.")));
     }
 
     public TransactionsPage getTransactions(String fileId, String filter, LocalDate from, LocalDate to,
@@ -149,7 +153,7 @@ public class CalculationService {
     private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to,
                                 String currency, String extra, java.util.function.Function<ManagedPortfolio, T> compute) {
         ManagedPortfolio managed = registry.require(fileId);
-        CacheKey key = new CacheKey(fileId, managed.revision(), op, filter, from, to, currency, extra);
+        CacheKey key = new CacheKey(fileId, managed.revision(), generation.get(), op, filter, from, to, currency, extra);
         Object existing = cache.getIfPresent(key);
         if (existing != null) {
             return (T) existing;
@@ -161,11 +165,12 @@ public class CalculationService {
                 throw new InvalidQueryException(e.getMessage());
             }
         });
-        cache.put(new CacheKey(fileId, managed.revision(), op, filter, from, to, currency, extra), computed);
+        cache.put(key, computed);
         return computed;
     }
 
     public void invalidateAll() {
+        generation.incrementAndGet();
         cache.invalidateAll();
     }
 }

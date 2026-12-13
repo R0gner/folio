@@ -38,3 +38,4 @@ Preconditions:
 
 - `fixtures/sample.xml` contains historical prices and transactions primarily from 2013–2024, so `1Y` and shorter show a flat `0.00%` line. The default timeframe is `Max` (unless `folio.timeframe` in `localStorage` says otherwise); use it to verify the multi-year curve and non-zero TTWROR/IRR.
 - On Mobile (`375x812`), the depot and category filters live in the `Filters` sheet; theme, language and currency are only in Settings.
+- Only client routes get the SPA shell: unknown `/api/*` paths are `404` problem+json and missing `/assets/*` files a plain `404`, whatever the `Accept` header. A request Jetty cannot parse (`%zz`) is a `400` problem+json, also in the browser. With the server down, query errors read `errors.unreachable` (`Folio is not reachable…`) instead of `Failed to fetch`.

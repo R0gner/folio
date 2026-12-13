@@ -27,7 +27,7 @@ const selectTransactions = (page: TransactionsResponse) => page.transactions;
 
 export function TransactionsPage() {
   const { t } = useTranslation();
-  const { currency, locale } = usePortfolio();
+  const { currency, locale, filter } = usePortfolio();
   const sheet = useRowSheet<Booking>();
   const [search, setSearch] = usePersistentState('folio.transactions.search', '', { isValid: isString });
   const [selectedTypes, setSelectedTypes] = usePersistentState<string[]>('folio.transactions.types', [], {
@@ -200,7 +200,9 @@ export function TransactionsPage() {
               }
               getRowAriaLabel={(tx) => `${tx.securityName ?? tx.type} ${formatDate(tx.date, locale)}`}
               pagination={pagination}
-              emptyTitle={t('transactions.empty')}
+              emptyTitle={t(
+                search.trim() || selectedTypes.length > 0 || filter !== 'all' ? 'transactions.empty' : 'transactions.none',
+              )}
             />
           )}
         </QueryState>
