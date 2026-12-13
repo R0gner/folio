@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { clusterEvents, nearestCluster, pixelColumnSpan, type EventCluster } from '@/lib/chartEvents';
+import { clusterEvents, nearestCluster, type EventCluster } from '@/lib/chartEvents';
 import type { ECharts } from './echartsCore';
 
 /** How far (px) a scrubbing pointer is pulled onto a booking day. */
@@ -10,6 +10,8 @@ export interface EventSnap {
   snapX: (x: number) => number;
   /** The booking spot that axis index `idx` belongs to (what the tooltip summarizes). */
   clusterAt: (idx: number) => EventCluster | null;
+  /** The booking spot nearest to pointer x (chart px), when at most `maxPx` away. */
+  clusterNearX: (x: number, maxPx: number) => EventCluster | null;
 }
 
 /** Magnet for a category time axis with `count` points and bookings at the sorted, distinct `indices`. */
@@ -34,6 +36,10 @@ export function createEventSnap(chartRef: RefObject<ECharts | null>, count: numb
       const c = nearestCluster(g.clusters, (x - g.first) / g.step, MAGNET_PX / g.step);
       return c ? g.first + c.to * g.step : x;
     },
+    clusterNearX: (x, maxPx) => {
+      const g = geometry();
+      return g ? nearestCluster(g.clusters, (x - g.first) / g.step, maxPx / g.step) : null;
+    },
     clusterAt: (idx) => {
       const g = geometry();
       if (g) return nearestCluster(g.clusters, idx, 0);
@@ -42,13 +48,3 @@ export function createEventSnap(chartRef: RefObject<ECharts | null>, count: numb
   };
 }
 
-/** Pixel columns of a category time axis with `count` points: which indices the pointer covers at once. */
-export function createPixelColumns(chartRef: RefObject<ECharts | null>, count: number): (idx: number) => EventCluster {
-  return (idx) => {
-    const chart = chartRef.current;
-    if (!chart || chart.isDisposed() || count < 2) return { from: idx, to: idx };
-    const first = chart.convertToPixel({ xAxisIndex: 0 }, 0) as number;
-    const last = chart.convertToPixel({ xAxisIndex: 0 }, count - 1) as number;
-    return pixelColumnSpan(idx, first, (last - first) / (count - 1), count);
-  };
-}
