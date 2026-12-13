@@ -1,24 +1,32 @@
 # First start (no portfolio file)
 
-When `FOLIO_DATA_DIR` holds no `*.portfolio` / `*.xml`, the web UI shows a full-screen welcome instead of the app shell (`components/layout/WelcomeScreen.tsx`). The backend starts normally: `GET /files` is empty, every file route answers `404 file-not-found`, MCP `folio_list_files` is empty.
+When `FOLIO_DATA_DIR` holds no `*.portfolio` / `*.xml`, the web UI shows a full-screen welcome instead of the app shell (`components/layout/WelcomeScreen.tsx`). The backend starts normally: `GET /files` is empty, every file route answers `404`, MCP `folio_list_files` is empty.
 
 ## Sub-features
 
-- `first-start-import` drops (or chooses) a Portfolio Performance file onto the drop zone: `POST /api/v1/files/import` copies it into the data folder, then the app opens it. Errors (not a PP file, encrypted, name taken, read-only) show inline under the drop zone.
-- `first-start-create` "Neues Portfolio anlegen": name, base currency, optional depot and cash account (prefilled `Depot` / `Verrechnungskonto`, empty skips them). `POST /api/v1/files`, then one changeset `account.create` + `depot.create` with the account as reference account; the app opens the new file.
-- `first-start-folder` a file put into the data folder by hand appears without reload (file watcher; the files query refetches on the next focus/stale cycle).
+- `first-start-import` drops (or chooses via `Choose file`) a Portfolio Performance file (`.portfolio` / `.xml`, first file only) onto the `Import a Portfolio Performance file` zone: `POST /api/v1/files/import` copies it into the data folder (name sanitised, e.g. `My Depot (2).xml` -> `My Depot 2.xml`), then the app opens it. Errors (not a PP file, encrypted, name taken, read-only, too large) show inline in the drop-zone card.
+- `first-start-create` `Start a new portfolio`: `Name`, `Base currency` (12 currencies, default EUR), optional `Depot` and `Cash account` (prefilled with the localized defaults, e.g. `Depot` / `Cash account` in English, `Depot` / `Verrechnungskonto` in German; empty skips them), `Create` (disabled while the name is blank). `POST /api/v1/files` creates `<Name>.portfolio`, then one changeset `account.create` + `depot.create` with the account as reference account; the app opens the new file.
+- `first-start-folder` a file put into the data folder by hand is listed by `GET /files` right away (file watcher); the open welcome screen switches on the next files refetch (window focus after the 60 s stale time, or reload). Footer hint: `Files placed in the data directory appear automatically.`
 
 ## How to get to it (user POV)
 
-- Start Folio with an empty data directory and open it in the browser.
+- Start Folio with an empty data directory and open it in the browser (in password mode the login screen comes first).
+- API: `GET /api/v1/files`, `POST /api/v1/files/import` (multipart), `POST /api/v1/files`.
 
 ## Driving it with control-folio
 
-- Start a disposable container with an empty data dir (`docker run -p 127.0.0.1:8811:8080 -v /tmp/folio-verify-$RUN_ID:/data folio:<tag>`), open `/` at `375x812`: heading `Willkommen bei Folio`, drop zone `Portfolio-Performance-Datei importieren`, form `Neues Portfolio anlegen`.
-- Import: set `fixtures/sample.xml` on the hidden file input; the overview of `sample` appears, `/activity` lists `FILE_IMPORTED`, the file is in the data dir.
-- Create: in a second empty dir, submit the form with defaults; the overview of `portfolio` appears, `GET /files/portfolio/accounts` lists `Verrechnungskonto` and `Depot` (reference account set).
+Preconditions:
+
+- `control-folio launch` always copies the fixtures, so empty the disposable data dir of the running instance: `$CTRL launch --run-id fs1`, then `rm -f /tmp/folio-verify-fs1/data/*.xml /tmp/folio-verify-fs1/data/*.portfolio` and wait ~1.5 s (the watcher drops the file). Use `--state /tmp/folio-verify-fs1/state.json` on every command.
+
+- **Empty state.** `$CTRL api GET /api/v1/files` -> `files: []`; `$CTRL api GET /api/v1/files/sample/overview` -> `404`. `$CTRL browser start`, `$CTRL browser open / --viewport 375x812`, `$CTRL browser snapshot --aria`: heading `Welcome to Folio`, button `Choose file`, heading `Start a new portfolio`, textboxes `Name`, `Depot`, `Cash account`, combobox `Base currency`, button `Create` (English browser locale).
+- **Create.** `$CTRL browser click --role button --name "Create"` with the defaults -> heading `Overview`; the data dir holds `Portfolio.portfolio`; `$CTRL api GET /api/v1/files/portfolio/accounts` lists depot `Depot` with `referenceAccountUuid` = the uuid of account `Cash account`.
+- **Import.** Empty the data dir again (`rm -f .../data/*.portfolio`), reopen `/`. The harness has no file-upload command, so feed the hidden input through `browser eval`: build `window.__b` from `base64 -w0 fixtures/sample.xml` in chunks of ~100 kB (one eval each; a single eval hits the shell's argument limit), then `new File([bytes], 'sample.xml')`, assign it to `input[type=file]` via `DataTransfer` and dispatch `change`. Heading becomes `Overview`, `sample.xml` is in the data dir, and `/activity` lists `Imported sample.xml (4 accounts, 2 depots, 15 securities)` from `web-ui`.
+- **Cleanup.** `$CTRL cleanup --state /tmp/folio-verify-fs1/state.json`.
 
 ## Gotchas
 
 - Encrypted files are not taken without their password in `FOLIO_FILE_PASSWORDS` (Folio never stores file passwords itself); the error says how to proceed.
 - Once one file exists, the welcome screen is gone; adding a second file from the UI is not offered yet (API/MCP only).
+- Create is two calls (create file, then changeset): if the changeset fails, the empty file already exists.
+- A failing `GET /files` shows an error in the app shell, not the welcome screen.
