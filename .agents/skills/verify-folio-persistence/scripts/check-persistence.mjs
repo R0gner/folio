@@ -6,8 +6,9 @@
 //   PersistenceService.saveAtomically / createPreWriteSnapshot / restoreBackup / verifyOptimisticGuard
 //   MutationExecutor.execute (commit of every changeset; the preview on a copy only reads the file)
 //   MutationExecutor.rollbackFromSnapshotOrPoison (rollback on failed write)
-//   QuoteUpdateService.refreshFile (non-structural save)
+//   QuoteUpdateService.refreshFile (non-structural save) / rollbackFromDiskOrPoison
 //   PortfolioRegistry.loadOrReloadFile / watcher debounce task / removeFile
+// A file read is one atomic step; two reads of the same file (hash, then parse) are two steps.
 // interleaved with a concurrent external editor (PP Desktop), a Folio process crash, and an IO failure.
 //
 // Usage:
@@ -30,8 +31,10 @@ const FLAGS = {
   hashFromTmp:       'the new loaded fingerprint (mtime+SHA) is computed from the fsynced .tmp BEFORE the move, not re-read from the target after it',
   fsyncSnapshot:     'the pre-write snapshot is fsynced before the atomic replace of the live file',
   restoreCopyFirst:  'restoreBackup copies the backup into its .tmp before taking (and pruning for) the pre-restore snapshot',
-  reloadHashFirst:   'rollback reload hashes and parses the same bytes (fingerprint can never be newer than the parsed Client)',
-  rollbackFallback:  'if the rollback reload fails, the pre-mutation Client is restored from the pre-write snapshot or the portfolio is unregistered (never keep the mutated Client)',
+  reloadHashFirst:   'reloads (watcher, quote rollback) hash the file before parsing it (fingerprint can never be newer than the parsed Client)',
+  parseMatchesHash:  'reloads (watcher, quote rollback) hash the file again after parsing it and drop the parse when the SHA changed (the parse may be newer than the fingerprint)',
+  snapshotIsLoaded:  'createPreWriteSnapshot refuses (409) when the copied snapshot is not exactly the loaded content, so a write rollback from it restores the loaded state',
+  rollbackFallback:  'if a rollback cannot load a clean Client (snapshot or file unreadable), the portfolio is poisoned (503) instead of serving the mutated Client',
   quoteRollback:     'QuoteUpdateService.refreshFile rolls back the in-memory Client when its save fails',
   watcherLocked:     'the watcher computes the disk fingerprint and parses the file under the write lock, from the same bytes',
 };
@@ -42,7 +45,8 @@ const CODE = Object.fromEntries(Object.keys(FLAGS).map((k) => [k, true]));
 // The v0.2.0 working tree as first audited (findings #1-#8 of board post #156).
 const PRE_AUDIT = {
   guard: true, guardAtMove: false, missingIsConflict: false, fsyncTmp: true, hashFromTmp: false,
-  fsyncSnapshot: false, restoreCopyFirst: false, reloadHashFirst: false, rollbackFallback: false,
+  fsyncSnapshot: false, restoreCopyFirst: false, reloadHashFirst: false, parseMatchesHash: false, snapshotIsLoaded: false,
+  rollbackFallback: false,
   quoteRollback: false, watcherLocked: false,
 };
 
@@ -218,6 +222,12 @@ function successors(s, F) {
       case 'snapFsync':
       case 'rSnapFsync': {
         const restore = f.pc === 'rSnapFsync';
+        if (F.snapshotIsLoaded && f.snapTok !== s.mem.loaded) {
+          step('Folio', `createPreWriteSnapshot: the copy holds ${tokName(s, f.snapTok)}, not the loaded content -> deletes it, 409, nothing mutated`, (n) => {
+            n.snaps.pop(); failNoMutation('409')(n);
+          });
+          break;
+        }
         step('Folio', 'createPreWriteSnapshot: fsyncs the snapshot and prunes to FOLIO_WRITE_BACKUP_KEEP', (n) => {
           n.snaps[n.snaps.length - 1].dur = true;
           prune(n);
@@ -227,7 +237,7 @@ function successors(s, F) {
       }
       // ----- WRITE: mutate live Client, then saveAtomically(managed, false) -----
       case 'mutate':
-        step('Folio', 'PortfolioWriteAdapter.applyTransactionBatch(dryRun=false) mutates the live Client', (n) => {
+        step('Folio', 'MutationExecutor.run applies the operations to the live Client', (n) => {
           n.mem.dirty = true; n.f.prevLoaded = n.mem.loaded; n.f.pc = 'saveGuard';
         });
         break;
@@ -294,46 +304,71 @@ function successors(s, F) {
         });
         break;
       case 'fail': {
-        // finally { deleteIfExists(tmp) } then catch -> reloadClientSafely (WRITE) / nothing (QUOTE pre-audit)
-        const rollback = f.op === 'QUOTE' ? F.quoteRollback : true;
-        if (!rollback) {
+        // finally { deleteIfExists(tmp) }, then WRITE: rollbackFromSnapshotOrPoison, QUOTE: rollbackFromDiskOrPoison
+        if (f.op === 'WRITE') {
+          if (s.toks[f.snapTok].kind === 'ok') {
+            step('Folio', `rollbackFromSnapshotOrPoison: parses snapshot ${tokName(s, f.snapTok)}, rollbackState(fingerprint=${tokName(s, f.prevLoaded)}); write lock released`, (n) => {
+              n.mem.base = n.f.snapTok; n.mem.loaded = n.f.prevLoaded; n.mem.dirty = false; n.tmp = null; release(n);
+            });
+          } else {
+            rollbackFailure(s, F, step, `rollbackFromSnapshotOrPoison: parse of snapshot ${tokName(s, f.snapTok)} fails`);
+          }
+        } else if (!F.quoteRollback) {
           step('Folio', 'refreshFile propagates the save error; write lock released WITHOUT rolling back the Client', (n) => {
             n.tmp = null; release(n);
           });
         } else if (F.reloadHashFirst) {
-          step('Folio', 'reloadClientSafely: reads the target bytes once, hashes and parses them', (n) => {
-            n.tmp = null; n.f.pc = 'rbAtomic';
+          step('Folio', `rollbackFromDiskOrPoison: reads mtime+SHA of the target (${tokName(s, s.disk)})`, (n) => {
+            n.tmp = null;
+            if (n.toks[n.disk].kind === 'missing') { n.f.pc = 'rbGone'; return; }
+            n.f.fp = n.disk; n.f.pc = 'rbParse';
           });
         } else {
-          step('Folio', 'reloadClientSafely: adapter.load(target) re-parses the live file', (n) => {
+          step('Folio', 'rollbackFromDiskOrPoison: adapter.load(target) re-parses the live file', (n) => {
             n.tmp = null; n.f.pc = 'rbLoad';
           });
         }
         break;
       }
+      case 'rbGone':
+        rollbackFailure(s, F, step, 'rollbackFromDiskOrPoison: the target is missing');
+        break;
+      case 'rbParse':
+        if (s.toks[s.disk].kind === 'ok' && F.parseMatchesHash) {
+          step('Folio', `rollbackFromDiskOrPoison: adapter.load parses ${tokName(s, s.disk)}`, (n) => {
+            n.f.parsed = n.disk; n.f.pc = 'rbRehash';
+          });
+        } else if (s.toks[s.disk].kind === 'ok') {
+          step('Folio', `rollbackFromDiskOrPoison: adapter.load parses ${tokName(s, s.disk)}; rollbackState(fingerprint=${tokName(s, f.fp)}); write lock released`, (n) => {
+            n.mem.base = n.disk; n.mem.loaded = n.f.fp; n.mem.dirty = false; release(n);
+          });
+        } else {
+          rollbackFailure(s, F, step, `rollbackFromDiskOrPoison: parse of ${tokName(s, s.disk)} fails`);
+        }
+        break;
       case 'rbLoad':
         if (s.toks[s.disk].kind === 'ok') {
-          step('Folio', `reloadClientSafely: parse succeeds (${tokName(s, s.disk)})`, (n) => { n.f.rbTok = n.disk; n.f.pc = 'rbHash'; });
+          step('Folio', `rollbackFromDiskOrPoison: parse succeeds (${tokName(s, s.disk)})`, (n) => { n.f.rbTok = n.disk; n.f.pc = 'rbHash'; });
         } else {
-          rollbackFailure(s, F, step, f, `reloadClientSafely: parse of ${tokName(s, s.disk)} fails`);
+          rollbackFailure(s, F, step, `rollbackFromDiskOrPoison: parse of ${tokName(s, s.disk)} fails`);
         }
         break;
       case 'rbHash':
         if (s.toks[s.disk].kind === 'missing') {
-          rollbackFailure(s, F, step, f, 'reloadClientSafely: getLastModifiedTime fails (file missing)');
+          rollbackFailure(s, F, step, 'rollbackFromDiskOrPoison: getLastModifiedTime fails (file missing)');
         } else {
-          step('Folio', `reloadClientSafely: reads mtime+SHA (${tokName(s, s.disk)}) and calls updateState; write lock released`, (n) => {
+          step('Folio', `rollbackFromDiskOrPoison: reads mtime+SHA (${tokName(s, s.disk)}) and calls rollbackState; write lock released`, (n) => {
             n.mem.base = n.f.rbTok; n.mem.loaded = n.disk; n.mem.dirty = false; release(n);
           });
         }
         break;
-      case 'rbAtomic':
-        if (s.toks[s.disk].kind === 'ok') {
-          step('Folio', `reloadClientSafely: updateState(${tokName(s, s.disk)}); write lock released`, (n) => {
-            n.mem.base = n.disk; n.mem.loaded = n.disk; n.mem.dirty = false; release(n);
+      case 'rbRehash':
+        if (s.disk === f.fp) {
+          step('Folio', `rollbackFromDiskOrPoison: SHA unchanged after parsing; rollbackState(fingerprint=${tokName(s, f.fp)}); write lock released`, (n) => {
+            n.mem.base = n.f.parsed; n.mem.loaded = n.f.fp; n.mem.dirty = false; release(n);
           });
         } else {
-          rollbackFailure(s, F, step, f, `reloadClientSafely: parse of ${tokName(s, s.disk)} fails`);
+          rollbackFailure(s, F, step, `rollbackFromDiskOrPoison: the file changed while parsing (now ${tokName(s, s.disk)})`);
         }
         break;
       // ----- RESTORE -----
@@ -430,6 +465,26 @@ function successors(s, F) {
       } else {
         step('Watcher', `adapter.load(target) fails on ${tokName(s, s.disk)} (logged); lock released`, (n) => { n.w = null; n.lock = null; });
       }
+    } else if (w.pc === 'wParse') {
+      if (s.toks[s.disk].kind === 'ok' && F.parseMatchesHash) {
+        step('Watcher', `adapter.load parses ${tokName(s, s.disk)}`, (n) => { n.w = { pc: 'wRehash', fp: n.w.fp, parsed: n.disk }; });
+      } else if (s.toks[s.disk].kind === 'ok') {
+        step('Watcher', `adapter.load parses ${tokName(s, s.disk)}; updateState(fingerprint=${tokName(s, w.fp)}); lock released`, (n) => {
+          n.mem = { reg: true, base: n.disk, loaded: n.w.fp, dirty: false };
+          n.w = null; n.lock = null;
+        });
+      } else {
+        step('Watcher', `adapter.load fails on ${tokName(s, s.disk)} (logged); lock released`, (n) => { n.w = null; n.lock = null; });
+      }
+    } else if (w.pc === 'wHashAfter') {
+      if (s.toks[s.disk].kind === 'missing') {
+        step('Watcher', 'reading mtime fails (file missing, logged); lock released', (n) => { n.w = null; n.lock = null; });
+      } else {
+        step('Watcher', `reads mtime+SHA after parsing (${tokName(s, s.disk)}); updateState; lock released`, (n) => {
+          n.mem = { reg: true, base: n.w.parsed, loaded: n.disk, dirty: false };
+          n.w = null; n.lock = null;
+        });
+      }
     } else if (w.pc === 'wRead') {
       const t = s.toks[s.disk];
       if (t.kind === 'missing') {
@@ -437,14 +492,22 @@ function successors(s, F) {
           n.mem.reg = false; n.mem.dirty = false; n.w = null; n.lock = null;
         });
       } else if (s.mem.reg && s.disk === s.mem.loaded) {
-        step('Watcher', 'SHA of the bytes equals loaded fingerprint -> own save, skip; lock released', (n) => { n.w = null; n.lock = null; });
+        step('Watcher', 'SHA of the bytes equals loaded fingerprint -> own save, adoptMtime, skip; lock released', (n) => { n.w = null; n.lock = null; });
+      } else if (F.reloadHashFirst) {
+        step('Watcher', `reads mtime+SHA (${tokName(s, s.disk)})`, (n) => { n.w = { pc: 'wParse', fp: n.disk }; });
       } else if (t.kind === 'ok') {
-        step('Watcher', `parses the same bytes it hashed (${tokName(s, s.disk)}) -> updateState; lock released`, (n) => {
-          n.mem = { reg: true, base: n.disk, loaded: n.disk, dirty: false };
+        step('Watcher', `adapter.load parses ${tokName(s, s.disk)} before hashing`, (n) => { n.w = { pc: 'wHashAfter', parsed: n.disk }; });
+      } else {
+        step('Watcher', `parse fails on ${tokName(s, s.disk)} (logged; next event retries); lock released`, (n) => { n.w = null; n.lock = null; });
+      }
+    } else if (w.pc === 'wRehash') {
+      if (s.disk === w.fp) {
+        step('Watcher', `SHA unchanged after parsing; updateState(fingerprint=${tokName(s, w.fp)}); lock released`, (n) => {
+          n.mem = { reg: true, base: n.w.parsed, loaded: n.w.fp, dirty: false };
           n.w = null; n.lock = null;
         });
       } else {
-        step('Watcher', `parse fails on ${tokName(s, s.disk)} (logged; next event retries); lock released`, (n) => { n.w = null; n.lock = null; });
+        step('Watcher', `the file changed while parsing (now ${tokName(s, s.disk)}) -> keeps the old state, its own event reloads; lock released`, (n) => { n.w = null; n.lock = null; });
       }
     }
   }
@@ -499,25 +562,18 @@ function successors(s, F) {
   return out;
 }
 
-function rollbackFailure(s, F, step, f, text) {
+// Poisoning is modeled as unregistering: no request is served until a reload (updateState) clears it.
+function rollbackFailure(s, F, step, text) {
   if (!F.rollbackFallback) {
     step('Folio', `${text}; exception swallowed, live Client keeps the mutation; write lock released`, (n) => {
       n.tmp = null; n.f = null; n.lock = null;
     });
     return;
   }
-  const snap = s.snaps.find((x) => x.tok === f.prevLoaded);
-  if (f.op !== 'QUOTE' && snap && s.toks[snap.tok].kind === 'ok') {
-    step('Folio', `${text}; restores the pre-mutation Client from snapshot ${snap.id} (fingerprint ${tokName(s, f.prevLoaded)}); write lock released`, (n) => {
-      n.mem.base = n.f.prevLoaded; n.mem.loaded = n.f.prevLoaded; n.mem.dirty = false;
-      n.tmp = null; n.f = null; n.lock = null;
-    });
-  } else {
-    step('Folio', `${text}; unregisters the portfolio (503) instead of serving the mutated Client; write lock released`, (n) => {
-      n.mem.reg = false; n.mem.dirty = false;
-      n.tmp = null; n.f = null; n.lock = null;
-    });
-  }
+  step('Folio', `${text}; poisons the portfolio (503) instead of serving the mutated Client; write lock released`, (n) => {
+    n.mem.reg = false; n.mem.dirty = false;
+    n.tmp = null; n.f = null; n.lock = null;
+  });
 }
 
 // State invariants (checked on every reachable state). Transition invariants (I1, I2, I4, I5) throw in successors().

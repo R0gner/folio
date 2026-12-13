@@ -3,6 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { DividendByMonth, DividendByYear } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { monthStart } from '@/lib/dates';
 import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
@@ -30,7 +31,7 @@ export function DividendBarChart({
 
     const labels =
       mode === 'monthly'
-        ? byMonth.map((m) => formatDate(`${m.yearMonth}-01`, locale, 'monthYear'))
+        ? byMonth.map((m) => formatDate(monthStart(m.yearMonth), locale, 'monthYear'))
         : byYear.map((y) => String(y.year));
 
     const dividendSeries =

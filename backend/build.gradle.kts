@@ -1,3 +1,4 @@
+import net.ltgt.gradle.errorprone.errorprone
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URI
@@ -9,6 +10,7 @@ import java.util.zip.ZipOutputStream
 plugins {
     java
     application
+    id("net.ltgt.errorprone") version "5.2.0"
 }
 
 group = "dev.folio"
@@ -193,6 +195,8 @@ val downloadPpLibs by tasks.registering {
 dependencies {
     implementation(fileTree(ppLibsDir) { include("*.jar") })
 
+    errorprone("com.google.errorprone:error_prone_core:2.53.0")
+
     implementation("io.javalin:javalin:6.7.0")
     implementation("com.github.ben-manes.caffeine:caffeine:3.3.1")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
@@ -200,6 +204,7 @@ dependencies {
     implementation("org.slf4j:slf4j-simple:2.0.20")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -213,13 +218,32 @@ val resolveDependencies by tasks.registering {
     group = "build setup"
     description = "Resolves the compile and runtime classpaths (Docker layer caching)."
     dependsOn(downloadPpLibs)
-    val classpaths = listOf(configurations.compileClasspath, configurations.runtimeClasspath)
+    val classpaths = listOf(configurations.compileClasspath, configurations.runtimeClasspath, configurations.annotationProcessor)
     doLast { classpaths.forEach { it.get().resolve() } }
 }
 
 tasks.compileJava {
     dependsOn(downloadPpLibs)
     options.encoding = "UTF-8"
+    // Error Prone: its default ERROR checks plus a few high-signal ones for money math, I/O and
+    // locales. Warnings stay off so the log shows only what fails the build. NullAway is a follow-up.
+    options.errorprone {
+        disableAllWarnings.set(true)
+        error(
+            "BigDecimalEquals",
+            "DefaultCharset",
+            "IntLongMath",
+            "LongDoubleConversion",
+            "MissingCasesInEnumSwitch",
+            "NarrowCalculation",
+            "StringCaseLocaleUsage",
+        )
+    }
+}
+
+// Tests stay unchecked: they are not shipped and the check costs compile time.
+tasks.compileTestJava {
+    options.errorprone.enabled.set(false)
 }
 
 tasks.test {

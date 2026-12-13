@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
-import type { PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
+import type { IsoDate, PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
@@ -291,7 +291,7 @@ export function PerformanceChart({
           hideOverlap: true,
           alignMinLabel: 'left',
           alignMaxLabel: 'right',
-          formatter: (val: string) => formatDate(val, locale, 'short'),
+          formatter: (val: IsoDate) => formatDate(val, locale, 'short'),
         },
       },
       yAxis: yAxes,

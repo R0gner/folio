@@ -29,7 +29,7 @@ interface ControlLayoutProps {
 }
 
 /** Desktop header filters; phones get the same choices as levels of `MobileFilterSheet`. */
-export function FilterControls() {
+function FilterControls() {
   const { t } = useTranslation();
   const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter } = usePortfolio();
   const { portfolios, accounts } = useScopeOptions();

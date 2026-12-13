@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -72,7 +73,7 @@ public class NoticeService {
                 (expired ? "quote-source-expired:" : "quote-source-missing:") + s.id(),
                 expired ? "quote-source-expired" : "quote-source-missing",
                 "warning",
-                count, s.id(), s.name(), s.kind().name().toLowerCase(), "quote-sources",
+                count, s.id(), s.name(), s.kind().name().toLowerCase(Locale.ROOT), "quote-sources",
                 expired
                     ? s.name() + " login expired: " + securities(count) + verb(count, " gets", " get")
                         + " no prices. Sign in again under Quote sources."

@@ -33,6 +33,7 @@ import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { asIsoDate } from '@/lib/dates';
 
 const SAMPLE_TX_TYPES = [
   'BUY',
@@ -53,9 +54,9 @@ const SAMPLE_TX_TYPES = [
 ];
 
 const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
-  { date: '2026-01-01', totalValue: 10000, investedCapital: 10000, accumulatedReturn: 0, delta: 0, netTransfer: 0 },
+  { date: asIsoDate('2026-01-01'), totalValue: 10000, investedCapital: 10000, accumulatedReturn: 0, delta: 0, netTransfer: 0 },
   {
-    date: '2026-03-01',
+    date: asIsoDate('2026-03-01'),
     totalValue: 10850,
     investedCapital: 10200,
     accumulatedReturn: 0.064,
@@ -63,7 +64,7 @@ const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
     netTransfer: 200,
   },
   {
-    date: '2026-06-01',
+    date: asIsoDate('2026-06-01'),
     totalValue: 11400,
     investedCapital: 10400,
     accumulatedReturn: 0.098,
@@ -71,7 +72,7 @@ const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
     netTransfer: 200,
   },
   {
-    date: '2026-09-01',
+    date: asIsoDate('2026-09-01'),
     totalValue: 12150,
     investedCapital: 10600,
     accumulatedReturn: 0.148,
@@ -79,7 +80,7 @@ const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
     netTransfer: 200,
   },
   {
-    date: '2026-12-01',
+    date: asIsoDate('2026-12-01'),
     totalValue: 12900,
     investedCapital: 10800,
     accumulatedReturn: 0.194,

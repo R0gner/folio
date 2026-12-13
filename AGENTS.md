@@ -47,11 +47,13 @@ Dependencies flow strictly **downward**:
 3. `hooks/` — TanStack Query hooks and shared UI state (selected file, depot filter, timeframe, currency).
 4. `api/` — Typed HTTP client and OpenAPI-aligned TypeScript types.
 
+`lib/` (pure helpers: formatting, dates, routes) and `i18n/` serve every layer and import no UI layer. Cross-folder imports use `@/`; ESLint `no-restricted-imports` enforces the direction.
+
 **Non-negotiable frontend invariants:**
-- **Zero financial calculation in TypeScript.** Display values computed by the backend. Only format numbers/dates via `Intl.NumberFormat` / `Intl.DateTimeFormat` according to the active locale.
+- **Zero financial calculation in TypeScript.** Display values computed by the backend. Only format numbers/dates via `Intl.NumberFormat` / `Intl.DateTimeFormat` according to the active locale. API date-only fields are `IsoDate` (a calendar day, not an instant); strings become `Date`s only in `lib/dates.ts`.
 - **Strict TypeScript:** `strict: true`, no `any`, no `@ts-ignore`.
 - **Theme & Accessibility:** Every component must work cleanly in both Dark Mode (Linear-style charcoal) and Light Mode (Notion-style warm light), use `tabular-nums` for financial figures, and expose stable accessible roles/names (`aria-label`, semantic HTML) so verification harnesses never rely on brittle CSS selectors.
-- **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`.
+- **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`. ESLint flags literal JSX text and text props; a non-language string (URL example, endonym) carries `// eslint-disable-next-line no-restricted-syntax -- <reason>`.
 - **Mobile-first responsiveness:** Every view must be usable on a 375px mobile viewport as well as desktop.
 - **Paged lists load automatically:** Every paginated list uses `useInfiniteQuery` → `usePagedRows` → `<PagedList pagination>`, whose `InfiniteScrollSentinel` fetches the next page in the background before the user reaches the end. Never add a "Load more" button or numbered paging. Client-side lists (no `pagination`) render their first 50 rows and reveal more through the same sentinel, so a list of thousands of rows never blocks a page; rows that open a security page pass `prefetchRow` (`usePrefetchSecurity`) so the request starts on press. Construct `Intl` formatters only through `lib/format.ts` (it caches them; charts format thousands of labels).
 - **Pages follow the Page Standard (section 3).** `npm run check` enforces it.
@@ -60,7 +62,7 @@ Dependencies flow strictly **downward**:
 
 ## 3. Page Standard (frontend)
 
-Every route is built from the same parts, so a new page is mostly configuration. `npm run check` (in `frontend/`) enforces the rules marked ✓; fix the code, don't weaken a rule. A justified one-off exception carries `// folio-allow <rule-id>: <reason>` on or above the line.
+Every route is built from the same parts, so a new page is mostly configuration. `npm run check` (in `frontend/`) enforces the rules marked ✓; fix the code, don't weaken a rule. A justified one-off exception carries `// folio-allow <rule-id>: <reason>` on or above the line (ESLint rules: `// eslint-disable-next-line <rule> -- <reason>`).
 
 1. **Route** — add the nav entry or detail pattern to `lib/routes.ts` (`NAV_ROUTES`, `DETAIL_ROUTES`). AppShell, back navigation (`useBack`) and nav highlighting read it; never add route regexes elsewhere.
 2. **Skeleton** ✓ — `<Page>` → exactly one `<PageHeader>` → content blocks as `<PageSection>` (full-bleed on mobile, card on desktop). No page-level padding/border/bleed classes, no raw `<h1>`.
@@ -85,7 +87,7 @@ Every route is built from the same parts, so a new page is mostly configuration.
 
 14. **List header** — search, sort and filter of a list live in one `<ListHeader>` row directly above the `PagedList` (inside its `PageSection`, outside its `QueryState` so typing never remounts it): count on the left (`"3 von 12"` while filtered); the page's key figure goes large in `PageHeader figure=`, not repeated in the list header or chart center, then small actions, each optional, in a fixed order: sort label, search, filter, view switch (rightmost, so it never moves). Search is an icon that turns the row into a field with ✕. Sort shows the active field with its arrow ("Marktwert ↓") and opens a sheet; tapping the active field flips the direction (desktop sorts via the column heads). Filter is an icon (dot when active) that opens a sheet of `FilterGroup` chips with "Zurücksetzen"/"Fertig". No sort/filter dropdowns or search fields in the page header, no separate direction button. Dropdowns that remain (`Select`) swallow the click after an outside tap that closed them (`suppressNextClick`).
 
-**The check gate:** run `npm run check` after every change (type check with the TypeScript 7 native compiler, cached ESLint and the convention rules in parallel, under 1 s warm). `npm run build` is for deploys only. Add a convention rule only when a pattern has actually been copied wrongly at least twice, and keep each rule a single cheap text match.
+**The check gate:** run `npm run check` after every change (type check with the TypeScript 7 native compiler, cached ESLint incl. the date, UI-text and layer rules, the convention rules, locale parity and `knip` in parallel, ~1.3 s warm). knip fails on an unused file, export or dependency: delete it rather than ignore it. `npm run build` is for deploys only. Add a convention rule only when a pattern has actually been copied wrongly at least twice, and keep each rule a single cheap text match.
 
 **Interaction budget:** `npm run perf -- --url <running Folio>` (separate from the check gate, ~30 s, read-only) opens sheets, a security page and a page tab on a phone viewport at 4x CPU throttling and fails when a median exceeds its budget (sheet ≤ 250 ms). Run it after changes to lists, sheets, tabs or shared state, against a disposable instance with realistic data. Re-render traps it catches: state for one row's sheet in the list's owner (use `useRowSheet`), rendering both list layouts, unstable props on long lists.
 
@@ -121,17 +123,21 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Rule | Enforced by |
 |---|---|
 | Strict TypeScript, no `any`, no `@ts-ignore` | `tsc` strict, ESLint (`no-explicit-any`, `ban-ts-comment`) — CI `Frontend` |
+| Frontend layers import only downward (pages → components → hooks → api; lib for all) | ESLint `no-restricted-imports` per folder — CI `Frontend` |
 | Page Standard rules marked ✓ (skeleton, data states, lists, entity links, page state, spinners, row hit areas, titles) | `frontend/scripts/check-conventions.mjs` — CI `Frontend` |
 | Every UI string exists in every locale with the same placeholders | `frontend/scripts/check-i18n.mjs` — CI `Frontend` |
+| High-signal Java bug patterns (BigDecimal equals, locale-less case mapping, narrowing math, ...) | Error Prone in `compileJava` — CI `Backend` |
 | Visible error codes are translated | `QuoteSourcesTest.everyErrorCodeIsTranslated` — CI `Backend` |
 | Atomic, guarded saves; snapshot before every write; restore keeps its source | `check-persistence.mjs` (+ `--self-test`) — CI `Frontend`; `PersistenceAndConcurrencyTest` |
 | Feature Map and API contract follow user-facing changes | `check-feature-map.mjs` — CI `Docs` (not required) |
+| No hard-coded user-visible strings, translated `aria-label`s | ESLint `no-restricted-syntax` on JSX text and text props/keys (`aria-label`, `title`, `label`, `placeholder`, ...) in `pages/` and `components/` — CI `Frontend` |
+| Date-only values (`LocalDate`) are calendar days, never parsed with `new Date()` | `IsoDate` brand in `api/types.ts` (`formatDate` takes only `IsoDate`); ESLint `no-restricted-syntax`: `new Date(x)`/`Date.parse` only in `lib/dates.ts` — CI `Frontend` |
+| No dead files, exports or dependencies ("Subtract before adding") | `knip` (`frontend/knip.jsonc`) in `npm run check` — CI `Frontend` |
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
-| All portfolio writes go through `MutationExecutor`; `api/` holds no business logic | none (planned: ArchUnit) |
-| No hard-coded user-visible strings, translated `aria-label`s | none (planned: lint rule) |
-| Date-only values are never parsed with `new Date()` | none (planned: lint rule + date type) |
+| All portfolio writes go through `MutationExecutor` (save primitives only from the modeled paths); layering `api` → `service` → `core`; `api/` never touches PP types (no `Client` mutation) | `ArchitectureTest` (ArchUnit) — CI `Backend` |
 | `Intl` formatters only via `lib/format.ts` | none |
 | Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
-| Java DTOs are records; TS API types match them | none (planned: generated from Java) |
+| Java DTOs are records | `ArchitectureTest.apiDtosAreRecords`, `dtoRecordsOnlyNestRecords` — CI `Backend` |
+| TS API types match the Java DTOs | none (planned: generated from Java) |
 | English in code, docs and commits | none (review) |

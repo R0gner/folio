@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHealthQuery, useReportingPeriodMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
+import { isIsoDate } from '@/lib/dates';
 import {
   PERIOD_FORM_TYPES,
   periodCode,
@@ -24,7 +25,7 @@ import {
 function isPeriod(value: unknown): value is ReportingPeriod {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v.code === 'string' && typeof v.from === 'string' && typeof v.to === 'string';
+  return typeof v.code === 'string' && isIsoDate(v.from) && isIsoDate(v.to);
 }
 
 function emptyDraft(): PeriodDraft {
