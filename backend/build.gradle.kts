@@ -231,3 +231,24 @@ tasks.test {
 tasks.named<CreateStartScripts>("startScripts") {
     applicationName = "folio-backend"
 }
+
+// folio-fixtures: second start script in the same distribution (bin/folio-fixtures), generating the PP test
+// scenarios of fixtures/README.md. `./gradlew fixtures --args="--list"` runs it without installDist.
+val fixturesStartScripts by tasks.registering(CreateStartScripts::class) {
+    applicationName = "folio-fixtures"
+    mainClass.set("dev.folio.fixtures.FixturesCli")
+    classpath = tasks.named<CreateStartScripts>("startScripts").get().classpath
+    outputDir = layout.buildDirectory.dir("fixtures-scripts").get().asFile
+}
+
+distributions.named("main") {
+    contents { from(fixturesStartScripts) { into("bin") } }
+}
+
+tasks.register<JavaExec>("fixtures") {
+    group = "application"
+    description = "Generates PP test scenario files (folio-fixtures); pass arguments with --args."
+    mainClass.set("dev.folio.fixtures.FixturesCli")
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = rootProject.projectDir.resolve("..")
+}
