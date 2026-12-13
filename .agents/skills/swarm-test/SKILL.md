@@ -80,9 +80,12 @@ each other; `limit_group` in a role overrides it. An agent that exits non-zero w
 tail / last output lines) is released **without counting an attempt** and only its group pauses: until the reset
 time the CLI printed (epoch, ISO time, "retry after N", "resets 5pm (Area/City)", "resets Jan 18, 9am") plus
 `reset_margin_seconds`, else for an escalating backoff (300 s, 900 s, 1800 s, 3600 s). Then the group resumes on
-its own, so a 5-hour or weekly window is used to the end. Provider quotas cannot be read ahead, so the runner does
-not stop "at 95 %"; to keep part of a subscription free, give the group its own cap
-(`[budget.groups.<group>] max_tokens`). `status` shows tokens and pauses per group. Crashes, timeouts and runs without a result count an attempt;
+its own, so a 5-hour or weekly window is used to the end. Provider quotas cannot be read ahead by the runner; to
+keep part of a subscription free, give the group its own cap (`[budget.groups.<group>] max_tokens`), or, where you
+already have a monitor of the provider's usage figure, a usage gate: `usage_command` (any shell command that prints
+the used percent, e.g. reading a local cache or dashboard sensor; never let it poll a rate-limited provider endpoint
+itself) with `max_usage_percent` stops new tasks of that group at the limit. The value is cached
+`usage_cache_seconds` (default 120); no number counts as a stop. `status` shows tokens and pauses per group. Crashes, timeouts and runs without a result count an attempt;
 after `max_attempts` the task is **failed**, which the runner exit code (1) and `report` show separately from done.
 
 **Leases**: a claim carries a token, the runner heartbeats it, and every write (`heartbeat`, `done`, `fail`,

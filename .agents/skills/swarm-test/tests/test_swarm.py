@@ -148,6 +148,23 @@ class QueueTest(Base):
         self.assertEqual((res["task"], res["reason"]), (None, "budget"))
         self.assertIn("claude", res["detail"])
 
+
+    def test_usage_command_stops_its_group_at_the_limit(self):
+        self.cfg["roles"] = {"planner": {"command": "claude -p"}, "tester": {"command": "opencode run"}}
+        self.cfg["budget"]["groups"] = {"claude": {"usage_command": "echo 84.5", "max_usage_percent": 85}}
+        swarm._USAGE_CACHE.clear()
+        swarm.add_task(self.st, "planner", "f", "p", "s")
+        self.assertIsNotNone(self.claim()["task"])
+        self.cfg["budget"]["groups"]["claude"]["usage_command"] = "echo 85"
+        swarm.add_task(self.st, "planner", "f", "p2", "s", priority=1)
+        res = self.claim()
+        self.assertEqual((res["task"], res["reason"]), (None, "budget"))
+        self.assertIn("85", res["detail"])
+        # no number (error, stale source) stops too
+        self.cfg["budget"]["groups"]["claude"]["usage_command"] = "false"
+        self.assertEqual(swarm.group_block(self.st, self.cfg, "claude")[0], "budget")
+        # other groups are not affected
+        self.assertEqual(swarm.group_block(self.st, self.cfg, "opencode"), (None, ""))
     def test_parse_reset(self):
         now = 1_800_000_000.0  # fixed clock
         self.assertEqual(swarm.parse_reset("Claude AI usage limit reached|1800003600", now), 1800003600)
