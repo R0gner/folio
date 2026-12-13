@@ -1,0 +1,172 @@
+package dev.folio;
+
+import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.PortfolioImportAdapter;
+import dev.folio.service.AccountingRulesService;
+import dev.folio.service.AuditLogService;
+import dev.folio.service.ErrorLogService;
+import dev.folio.service.MutationExecutor;
+import dev.folio.service.PersistenceService;
+import dev.folio.service.QuoteSourceService;
+import dev.folio.service.QuoteUpdateService;
+import dev.folio.service.RotatingLogFile;
+import dev.folio.service.WriteService;
+import java.io.FileOutputStream;
+import java.nio.file.Files;
+import java.util.Set;
+import name.abuchen.portfolio.model.ClientFactory;
+import org.junit.jupiter.api.Test;
+
+/**
+ * AGENTS.md section 2 backend rules as bytecode checks. A failure names the rule; fix the code, never widen an
+ * allowlist without the reason next to it.
+ */
+class ArchitectureTest {
+
+    private static final JavaClasses MAIN = new ClassFileImporter()
+        .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+        .importPackages("dev.folio");
+
+    @Test
+    void layersDependOnlyDownward() {
+        layeredArchitecture().consideringOnlyDependenciesInLayers()
+            .layer("api").definedBy("dev.folio.api..")
+            .layer("service").definedBy("dev.folio.service..")
+            .layer("core").definedBy("dev.folio.core..")
+            .whereLayer("api").mayNotBeAccessedByAnyLayer()
+            .whereLayer("service").mayOnlyBeAccessedByLayers("api")
+            .whereLayer("core").mayOnlyBeAccessedByLayers("api", "service")
+            .check(MAIN);
+    }
+
+    @Test
+    void onlyApiKnowsJavalin() {
+        noClasses().that().resideInAnyPackage("dev.folio.service..", "dev.folio.core..")
+            .should().dependOnClassesThat().resideInAnyPackage("io.javalin..", "org.eclipse.jetty..")
+            .check(MAIN);
+    }
+
+    /**
+     * api/ never touches Portfolio Performance types, so it cannot mutate a {@code Client} (or read one outside a
+     * lock): everything PP goes through service/ and core/. Stricter than "no mutating calls", and needs no list of
+     * mutators.
+     */
+    @Test
+    void apiHasNoPortfolioPerformanceTypes() {
+        noClasses().that().resideInAPackage("dev.folio.api..")
+            .should().dependOnClassesThat().resideInAPackage("name.abuchen.portfolio..")
+            .check(MAIN);
+    }
+
+    /** Save primitives of the persistence protocol: who may call each (see verify-folio-persistence Coverage Record). */
+    @Test
+    void savePrimitivesOnlyFromTheModeledWritePaths() {
+        onlyCalledFrom(PersistenceService.class, Set.of("saveAtomically"),
+            MutationExecutor.class, QuoteUpdateService.class).check(MAIN);
+        onlyCalledFrom(PersistenceService.class, Set.of("createPreWriteSnapshot", "discardSnapshotIfUnchanged"),
+            MutationExecutor.class).check(MAIN);
+        onlyCalledFrom(PersistenceService.class, Set.of("restoreBackup"), WriteService.class).check(MAIN);
+        onlyCalledFrom(PortfolioClientAdapter.class, Set.of("save"), PersistenceService.class).check(MAIN);
+        // createFile: a brand-new file via temp file + non-replacing rename, never an existing one
+        onlyCalledFrom(PortfolioClientAdapter.class, Set.of("saveNew"), WriteService.class).check(MAIN);
+        onlyCalledFrom(ClientFactory.class, Set.of("save", "saveAs"), PortfolioClientAdapter.class).check(MAIN);
+    }
+
+    /** Raw file writes stay in the classes below, so no new code path can replace a portfolio file unguarded. */
+    @Test
+    void rawFileWritesOnlyInKnownClasses() {
+        DescribedPredicate<JavaClass> allowed = belongToAnyOf(
+            PersistenceService.class, // the save protocol itself
+            MutationExecutor.class, // preview copy in a fresh temp directory
+            WriteService.class, // createFile: new file only, non-replacing rename
+            PortfolioImportAdapter.class, // uploaded import documents in temp files
+            AuditLogService.class, ErrorLogService.class, RotatingLogFile.class, // Folio's own logs
+            // Settings files beside the portfolios, written outside MutationExecutor by design (#317)
+            AccountingRulesService.class, QuoteSourceService.class);
+        Set<String> writes = Set.of("write", "writeString", "move", "copy", "newOutputStream", "newBufferedWriter");
+        noClasses().that(not(allowed))
+            .should().callMethodWhere(describe("a file write on java.nio.file.Files",
+                (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(Files.class)
+                    && writes.contains(call.getName())))
+            .orShould().callConstructor(FileOutputStream.class, java.io.File.class, boolean.class)
+            .orShould().callConstructor(FileOutputStream.class, String.class)
+            .orShould().callConstructor(FileOutputStream.class, java.io.File.class)
+            .check(MAIN);
+    }
+
+    /** API DTOs are records: the core/model holders and every member type declared in api/ (except exceptions). */
+    @Test
+    void apiDtosAreRecords() {
+        DescribedPredicate<JavaClass> recordOrEnum = describe("a record or enum", c -> c.isRecord() || c.isEnum());
+        classes().that().resideInAPackage("dev.folio.core.model..").and().areMemberClasses()
+            .should(be(recordOrEnum)).check(MAIN);
+        classes().that().resideInAPackage("dev.folio.api..").and().areMemberClasses()
+            .and().areNotAssignableTo(Throwable.class)
+            .and().areNotAssignableTo(org.eclipse.jetty.server.Handler.class)
+            .should(be(recordOrEnum)).check(MAIN);
+    }
+
+    /** Whatever a DTO record carries (fields, generic arguments) that is a Folio type is itself a record or enum. */
+    @Test
+    void dtoRecordsOnlyNestRecords() {
+        classes().that().resideInAnyPackage("dev.folio.core.model..", "dev.folio.api..").and(isRecord())
+            .should(new ArchCondition<>("only carry Folio types that are records or enums") {
+                @Override
+                public void check(JavaClass dto, ConditionEvents events) {
+                    for (JavaField field : dto.getFields()) {
+                        if (field.getModifiers().contains(JavaModifier.STATIC)) continue;
+                        for (JavaClass type : field.getType().getAllInvolvedRawTypes()) {
+                            JavaClass base = type.isArray() ? type.getBaseComponentType() : type;
+                            if (resideInAPackage("dev.folio..").test(base) && !base.isRecord() && !base.isEnum()) {
+                                events.add(SimpleConditionEvent.violated(dto,
+                                    dto.getName() + "." + field.getName() + " carries " + base.getName()
+                                        + ", which is not a record"));
+                            }
+                        }
+                    }
+                }
+            }).check(MAIN);
+    }
+
+    private static ArchRule onlyCalledFrom(Class<?> owner, Set<String> methods, Class<?>... callers) {
+        return noClasses().that(not(belongToAnyOf(callers)).and(not(belongToAnyOf(owner))))
+            .should().callMethodWhere(describe(owner.getSimpleName() + "." + methods,
+                (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(owner) && methods.contains(call.getName())))
+            .because("only the paths modeled by check-persistence.mjs may write a portfolio file");
+    }
+
+    private static DescribedPredicate<JavaClass> isRecord() {
+        return describe("are records", JavaClass::isRecord);
+    }
+
+    private static ArchCondition<JavaClass> be(DescribedPredicate<JavaClass> predicate) {
+        return new ArchCondition<>("be " + predicate.getDescription()) {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                if (!predicate.test(item)) {
+                    events.add(SimpleConditionEvent.violated(item, item.getName() + " should be " + predicate.getDescription()));
+                }
+            }
+        };
+    }
+}

@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -96,7 +97,7 @@ public record FolioConfig(
         int port = parseInt(System.getenv("FOLIO_PORT"), 8080);
         Path dataDir = Path.of(envOrDefault("FOLIO_DATA_DIR", "./data")).toAbsolutePath().normalize();
         Path staticDir = resolveStaticDir(System.getenv("FOLIO_STATIC_DIR"));
-        String authMode = envOrDefault("AUTH_MODE", "none").toLowerCase();
+        String authMode = envOrDefault("AUTH_MODE", "none").toLowerCase(Locale.ROOT);
         String password = System.getenv("FOLIO_PASSWORD");
         Set<String> apiTokens = parseCsvSet(System.getenv("FOLIO_API_TOKENS"));
         Map<String, char[]> filePasswords = parseFilePasswords(System.getenv("FOLIO_FILE_PASSWORDS"));

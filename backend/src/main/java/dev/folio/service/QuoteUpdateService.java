@@ -164,8 +164,12 @@ public class QuoteUpdateService implements AutoCloseable {
                 Instant diskMtime = Files.getLastModifiedTime(managed.path()).toInstant();
                 String diskSha = PersistenceService.computeSha256(managed.path());
                 Client fresh = adapter.load(managed.path(), managed.password());
-                managed.rollbackState(fresh, diskMtime, diskSha);
-                return;
+                // Changed while parsing: the parse may not match diskSha, so poison; the change's own
+                // watch event reloads the file and clears it.
+                if (PersistenceService.computeSha256(managed.path()).equals(diskSha)) {
+                    managed.rollbackState(fresh, diskMtime, diskSha);
+                    return;
+                }
             }
         } catch (Exception rollbackErr) {
             log.error("Failed to rollback '{}' after quote refresh error: {}", managed.fileId(), rollbackErr.getMessage());

@@ -155,6 +155,14 @@ public class PersistenceService {
 
         Path snapshotFile = backupDir.resolve(backupId);
         Files.copy(target, snapshotFile, StandardCopyOption.COPY_ATTRIBUTES);
+        // An external save between the guard and the copy would make the snapshot (the rollback source)
+        // differ from the loaded state.
+        if (!computeSha256(snapshotFile).equals(managed.loadedSha256())) {
+            Files.deleteIfExists(snapshotFile);
+            throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
+                "External modification detected for '" + managed.fileId()
+                    + "' while taking the pre-write snapshot. Refusing to overwrite.");
+        }
         // Fix #5: Ensure snapshot file and backup directory are durable before returning
         fsyncFile(snapshotFile);
         fsyncDirectory(backupDir);
