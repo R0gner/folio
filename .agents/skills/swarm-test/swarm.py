@@ -875,10 +875,14 @@ def is_rate_limited(cfg: dict, rc: int, stdout_path: str, stderr_path: str) -> b
     return any(re.search(p, text, re.I) for p in cfg["rate_limit"]["patterns"])
 
 
+FINISH_GRACE_SECONDS = 120
+
+
 class Running:
     def __init__(self, task, proc, attempt_id, workdir, started, last_hb):
         self.task, self.proc, self.attempt_id, self.workdir = task, proc, attempt_id, workdir
         self.started, self.last_hb, self.killed = started, last_hb, None
+        self.finished_at = None  # when the agent marked its own task done/failed (it is still exiting)
 
 
 def agent_env(st: Store, cfg: dict, t: dict, workdir: str) -> dict:
@@ -1040,13 +1044,24 @@ def cmd_run(a, st: Store):
                         r.killed = "timeout"
                         kill_group(r.proc)
                         rc = r.proc.wait()
+                    elif r.finished_at is not None:
+                        # The agent marked its task done/failed itself and is still printing its final output
+                        # (the usage line comes last): let it exit, stop it only after a grace period.
+                        if now_ts() - r.finished_at > FINISH_GRACE_SECONDS:
+                            log(f"{tid}: agent still running {FINISH_GRACE_SECONDS}s after finishing its task, stopping it")
+                            kill_group(r.proc)
+                            rc = r.proc.wait()
                     elif now_ts() - r.last_hb >= hb_s:
                         r.last_hb = now_ts()
                         if not heartbeat(st, cfg, tid, r.task["claim_token"]):
-                            log(f"{tid}: claim lost, stopping its agent")
-                            r.killed = "lost"
-                            kill_group(r.proc)
-                            rc = r.proc.wait()
+                            cur = st.task(tid)
+                            if cur and cur["status"] in ("done", "failed"):
+                                r.finished_at = now_ts()
+                            else:
+                                log(f"{tid}: claim lost, stopping its agent")
+                                r.killed = "lost"
+                                kill_group(r.proc)
+                                rc = r.proc.wait()
                 if rc is not None:
                     outcome = end_agent(st, cfg, r, rc)
                     log(f"end {tid} ({r.task['role']}) rc={rc} outcome={outcome} status={st.task(tid)['status']}")

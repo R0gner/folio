@@ -422,7 +422,8 @@ max_tokens = 10_000_000
             os.makedirs(feats)
             for name in ("holdings.md", "README.md"):
                 open(os.path.join(feats, name), "w").close()
-            env = {"SWARM_GH": os.path.join(home, "no-gh"), "FAKE_RATE_LIMIT_ONCE": "1", "FAKE_CRASH": "t-holdings-03"}
+            env = {"SWARM_GH": os.path.join(home, "no-gh"), "FAKE_RATE_LIMIT_ONCE": "1", "FAKE_CRASH": "t-holdings-03",
+                   "FAKE_LINGER": "0.6"}
             rc, outp, _ = run_cli(home, "init", "--config", cfg, "--run-id", "fake-1", "--plan-features", feats, env=env)
             self.assertEqual(json.loads(outp)["planner_tasks"], ["p-holdings-01"])
             rc, _, _ = run_cli(home, "add", "--feature", "holdings", "--title", "crashes", "--spec", "s", "--id", "t-holdings-03")
@@ -438,6 +439,10 @@ max_tokens = 10_000_000
             self.assertEqual(tasks["r-holdings-01"]["status"], "done")
             self.assertEqual(st.one("SELECT COUNT(*) FROM findings WHERE verdict='verified'"), 2)
             self.assertGreater(swarm.tokens_used(st, swarm.load_config(cfg)), 0)
+            # Agents that mark their task done and then print their usage are not killed before the usage line.
+            for role in ("planner", "reviewer"):
+                self.assertGreater(st.one("SELECT MIN(a.tokens_in) FROM attempts a JOIN tasks t ON t.id=a.task_id"
+                                          " WHERE t.role=?", (role,)), 0, role)
             rc, report, _ = run_cli(home, "report")
             self.assertIn("1 FAILED", report)
             self.assertIn("API golden test on the overview total", report)
