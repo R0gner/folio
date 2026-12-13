@@ -1,0 +1,25 @@
+20:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=2)
+22:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=3)
+24:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=4)
+26:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=5)
+27:[folio-watch-debounce] ERROR dev.folio.service.PortfolioRegistry - Failed to load portfolio file /tmp/folio-verify-test-eod-quote-update-and-reload-02-22811/data/sample.xml: Invalid XML Format: 
+48:[folio-watch-debounce] ERROR dev.folio.service.PortfolioRegistry - Failed to load portfolio file /tmp/folio-verify-test-eod-quote-update-and-reload-02-22811/data/sample.xml: Invalid XML Format: 
+70:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=6)
+71:[folio-watch-debounce] ERROR dev.folio.service.PortfolioRegistry - Failed to load portfolio file /tmp/folio-verify-test-eod-quote-update-and-reload-02-22811/data/sample.xml: Invalid XML Format: 
+73:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=7)
+74:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Unregistered removed portfolio 'sample'
+77:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Unregistered removed portfolio 'sample'
+81:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=2)
+84:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Unregistered removed portfolio 'second'
+85:[folio-watch-debounce] ERROR dev.folio.service.PortfolioRegistry - Failed to load portfolio file /tmp/folio-verify-test-eod-quote-update-and-reload-02-22811/data/bad.xml: Invalid XML Format: 
+88:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Unregistered removed portfolio 'second'
+94:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=4)
+112:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=9)
+118:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=11)
+120:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=12)
+124:[folio-watch-debounce] ERROR dev.folio.service.PortfolioRegistry - Failed to load portfolio file /tmp/folio-verify-test-eod-quote-update-and-reload-02-22811/data/binq.portfolio: Invalid XML Format: 
+129:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'binq' after external change (revision=2)
+155:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=18)
+157:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=19)
+159:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=20)
+165:[folio-watch-debounce] INFO dev.folio.service.PortfolioRegistry - Reloaded portfolio 'sample' after external change (revision=22)
