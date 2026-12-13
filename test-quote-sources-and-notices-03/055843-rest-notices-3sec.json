@@ -1,0 +1,24 @@
+{
+  "status": 200,
+  "contentType": "application/json",
+  "setCookie": null,
+  "body": {
+    "notices": [
+      {
+        "id": "quote-source-missing:PP",
+        "kind": "quote-source-missing",
+        "severity": "warning",
+        "count": 3,
+        "sourceId": "PP",
+        "sourceName": "Portfolio Performance",
+        "detail": "account",
+        "action": "quote-sources",
+        "message": "3 securities use Portfolio Performance without a login. Add it under Quote sources or import the Portfolio Performance preferences.",
+        "items": []
+      }
+    ],
+    "errorLog": [],
+    "warnings": 1,
+    "errors": 0
+  }
+}
