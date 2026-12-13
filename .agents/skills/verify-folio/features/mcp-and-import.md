@@ -48,3 +48,4 @@ Preconditions:
 - The Log lists refetch on tab switch and window focus, so writes by agents or another tab show up without a reload.
 - Writes that change nothing (same name, already retired, a quote download without new quotes) return `changed: false` and leave no audit entry, backup or revision bump. A failed save removes its pre-write snapshot again (rolled back, nothing replaced).
 - Restore entries read "Backup restored · <backupId>" (translated); entries written before this change still show the English backend summary.
+- A double activation of Restore backup sends one restore request (`Button` repeat guard).

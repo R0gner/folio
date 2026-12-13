@@ -2,6 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Loader2 } from 'lucide-react';
+import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { cn } from '@/lib/cn';
 
 const buttonVariants = cva(
@@ -43,12 +44,15 @@ export interface ButtonProps
    * icon (or is added before the label), the button ignores presses and is announced as busy and
    * disabled. It stays focusable (`aria-disabled`, not `disabled`): a disabled button drops keyboard
    * focus to the page. Every button that starts something async uses this instead of a hand-rolled spinner.
+   * Passing `busy` (even `false`) also drops a repeat press right after the first one (double click, a
+   * second Enter): it would land before `busy` is rendered and start the action twice.
    */
   busy?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, busy = false, disabled, onClick, children, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, busy, disabled, onClick, children, ...props }, ref) => {
+    const acceptPress = useRepeatGuard();
     if (asChild) {
       return (
         <Slot className={cn(buttonVariants({ variant, size, className }))} ref={ref} onClick={onClick} {...props}>
@@ -66,8 +70,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled}
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
-        // Also cancels a form submit (click or Enter in a field) while busy.
-        onClick={busy ? (e) => e.preventDefault() : onClick}
+        // preventDefault also cancels a form submit (click or Enter in a field).
+        onClick={(e) => {
+          if (busy || (busy !== undefined && !acceptPress())) e.preventDefault();
+          else onClick?.(e);
+        }}
         {...props}
       >
         {busy && (

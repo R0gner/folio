@@ -6,6 +6,7 @@ import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/comp
 import { EmptyState } from '@/components/ui/QueryState';
 import type { SortState } from '@/hooks/useSort';
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { cn } from '@/lib/cn';
 
 export interface MobileRow {
@@ -95,8 +96,10 @@ export function PagedList<T>(props: PagedListProps<T>) {
     compact = false,
     borderedTop = false,
     className,
-    removable,
+    removable: removableProp,
   } = props;
+  // One action per press: a double click must not open a row twice or remove the row that slid up.
+  const acceptPress = useRepeatGuard();
   const windowKey = `${useLocation().key}:${useId()}`;
   const [limit, setLimit] = useState(() => revealedRows.get(windowKey) ?? RENDER_STEP);
   // New identity per step: the sentinel re-observes and keeps revealing while it is still in view.
@@ -114,7 +117,12 @@ export function PagedList<T>(props: PagedListProps<T>) {
   }
 
   const behaviour = props.rowType === 'display' ? null : props;
-  const onRowClick = behaviour?.onRowClick;
+  const rowClick = behaviour?.onRowClick;
+  const onRowClick = rowClick && ((row: T) => acceptPress() && rowClick(row));
+  const removable = removableProp && {
+    ...removableProp,
+    onRemove: (row: T) => acceptPress() && removableProp.onRemove(row),
+  };
   const isRowClickable = behaviour?.isRowClickable;
   const getRowAriaLabel = behaviour?.getRowAriaLabel;
   const prefetchRow = behaviour?.prefetchRow;

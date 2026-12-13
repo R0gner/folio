@@ -32,3 +32,4 @@ Preconditions:
 
 - Never test with real API keys in screenshots.
 - Never run the PP login against a real account in automated checks; the login can only be driven up to the authorize URL.
+- A double click on Save or Check in the key dialog sends one request; Enter in a key field submits through Save and shares its repeat guard.

@@ -10,6 +10,7 @@ import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { persistentStore } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 
@@ -186,8 +187,11 @@ export function DrilldownDonut({
     [entries, maxLegendItems],
   );
 
+  // A double click or tap drills one level: its second press would hit the row or slice of the next level.
+  const acceptPress = useRepeatGuard();
   const handleActivateEntry = useCallback(
     (entry: DrilldownEntry) => {
+      if (!acceptPress()) return;
       setActiveId(null);
       if (entry.entryKind === 'category' && entry.canDrill) {
         setPath([...trail.map((c) => c.id), entry.id]);
@@ -199,7 +203,7 @@ export function DrilldownDonut({
         openSecurity(entry.positionUuid);
       }
     },
-    [openSecurity, setPath, trail],
+    [acceptPress, openSecurity, setPath, trail],
   );
 
   const handleSelectSlice = useCallback(

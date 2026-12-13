@@ -42,6 +42,8 @@ public class WriteService {
     private final MutationExecutor executor;
     private final OperationCatalog catalog;
     private final PortfolioClientAdapter readAdapter;
+    /** Serializes the last name check and move of new files (create, import). */
+    private final Object newFileLock = new Object();
 
     private static final java.util.regex.Pattern FILE_NAME =
         java.util.regex.Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} _.-]{0,79}$");
@@ -169,9 +171,15 @@ public class WriteService {
         java.nio.file.Path dir = registry.dataDir();
         java.nio.file.Path target = dir.resolve(stem + "." + fmt).normalize();
         if (!dir.equals(target.getParent())) throw new ValidationException("Invalid file name.");
-        // Case-insensitive, so names stay distinct on every file system and as file ids.
-        String wanted = stem.toLowerCase(java.util.Locale.ROOT);
-        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(dir)) {
+        requireNoClash(target);
+        return target;
+    }
+
+    /** Case- and format-insensitive, so names stay distinct on every file system and as file ids. */
+    private static void requireNoClash(java.nio.file.Path target) throws IOException {
+        String n0 = target.getFileName().toString();
+        String wanted = n0.substring(0, n0.lastIndexOf('.')).toLowerCase(java.util.Locale.ROOT);
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(target.getParent())) {
             java.util.Optional<java.nio.file.Path> clash = files
                 .filter(p -> {
                     String n = p.getFileName().toString();
@@ -181,15 +189,20 @@ public class WriteService {
                 .findFirst();
             if (clash.isPresent()) throw fileExists(clash.get());
         }
-        return target;
     }
 
-    private static void moveIntoPlace(java.nio.file.Path tmp, java.nio.file.Path target) throws IOException {
-        try {
-            // A plain rename fails instead of replacing when the target appeared meanwhile.
-            java.nio.file.Files.move(tmp, target);
-        } catch (java.nio.file.FileAlreadyExistsException e) {
-            throw fileExists(target);
+    /**
+     * Checks the name again and moves the finished file in, as one step: parallel creates of one name
+     * (a double click, two agents) all pass the early check while their files are being written.
+     */
+    private void moveIntoPlace(java.nio.file.Path tmp, java.nio.file.Path target) throws IOException {
+        synchronized (newFileLock) {
+            requireNoClash(target);
+            try {
+                java.nio.file.Files.move(tmp, target);
+            } catch (java.nio.file.FileAlreadyExistsException e) {
+                throw fileExists(target);
+            }
         }
     }
 

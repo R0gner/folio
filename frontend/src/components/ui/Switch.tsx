@@ -1,3 +1,4 @@
+import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { cn } from '@/lib/cn';
 
 export interface SwitchProps {
@@ -9,15 +10,19 @@ export interface SwitchProps {
   className?: string;
 }
 
-/** Canonical on/off toggle (`role="switch"`) for boolean settings. */
+/**
+ * Canonical on/off toggle (`role="switch"`) for boolean settings. A double click toggles once: its second
+ * click would land before the new `checked` is rendered and send the same value again.
+ */
 export function Switch({ checked, onCheckedChange, label, disabled = false, className }: SwitchProps) {
+  const acceptPress = useRepeatGuard();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
+      onClick={() => acceptPress() && onCheckedChange(!checked)}
       className={cn(
         'inline-flex items-center gap-2 rounded-md text-xs font-medium text-fg-muted cursor-pointer min-h-[32px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
         className,

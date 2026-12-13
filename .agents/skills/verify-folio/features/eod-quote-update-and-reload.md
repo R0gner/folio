@@ -39,3 +39,4 @@ Preconditions:
 - `browser fill --name "Password"` does not find the login field (it has a `<label>`, no `aria-label`); use `--placeholder "Enter password"`.
 - In the cloud container all quote/ECB hosts are blocked: expect `updatedSecurities: 0`, `failedSecurities: 15`, `saved: false`, and the button still ends on `Quotes updated`.
 - Never edit, `touch` or `quotes/refresh` against the repository's `fixtures/` directory directly — always run against the disposable copy created by `control-folio launch` in `/tmp/folio-verify-*`.
+- Repeated clicks on Refresh EoD quotes send one request: a `Button` with `busy` drops a repeat press within 500 ms, before `busy` is rendered, and ignores presses while busy.
