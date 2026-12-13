@@ -1,0 +1,2 @@
+{"fileId":"sample","dryRun":true,"revision":73,"backupId":null,"changed":true,"results":[{"index":0,"op":"transactions.create","ref":null,"uuid":"a16533c7-4981-497c-8afe-1d35af200769","changed":true,"result":{"dryRun":false,"created":[{"index":0,"uuid":"a16533c7-4981-497c-8afe-1d35af200769","type":"DEPOSIT","date":"2026-03-08","amount":44.44,"currency":"EUR","externalId":"c7-2"}],"skippedDuplicates":[],"warnings":[]}}],"warnings":[]}
+200
