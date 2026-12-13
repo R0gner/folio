@@ -1,0 +1,3977 @@
+# Portfolio Performance compatibility matrix: one row per user-facing PP desktop feature.
+# Source of the public page https://r0gner.github.io/folio/compat/ (built by frontend/scripts/build-compat-page.mjs).
+# Schema and update rules: README.md in this folder. Content is German (audience: PP community).
+meta:
+  pp_version: 0.91.0
+areas:
+- id: DAT
+  name: Datei & Speichern
+  order: 1
+- id: WP
+  name: Wertpapiere (Stammdaten)
+  order: 2
+- id: KUR
+  name: Kurse & Kursquellen
+  order: 3
+- id: KON
+  name: Konten & Depots
+  order: 4
+- id: BUC
+  name: Buchungen
+  order: 5
+- id: IMP
+  name: Import & Export
+  order: 6
+- id: SPA
+  name: Sparpläne
+  order: 7
+- id: WAT
+  name: Watchlists
+  order: 8
+- id: KLA
+  name: Klassifizierungen & Rebalancing
+  order: 9
+- id: VER
+  name: Vermögensaufstellung
+  order: 10
+- id: PER
+  name: Performance & Rendite
+  order: 11
+- id: RIS
+  name: Risiko-Kennzahlen
+  order: 12
+- id: ERT
+  name: Erträge (Dividenden & Zinsen)
+  order: 13
+- id: TRA
+  name: Trades & Gewinne
+  order: 14
+- id: DSH
+  name: Dashboard
+  order: 15
+- id: FIL
+  name: Filter, Zeiträume & Währungen
+  order: 16
+- id: BEN
+  name: Benchmarks & Vergleich
+  order: 17
+- id: ANS
+  name: Ansicht & Personalisierung
+  order: 18
+- id: EIN
+  name: Einstellungen & System
+  order: 19
+features:
+- id: DAT-01
+  area: DAT
+  name: Portfoliodatei öffnen (XML/binär)
+  desc: Bestehende PP-Datei laden, Formatversion wird automatisch migriert.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Auto-Discovery im Datenverzeichnis; Upload einer PP-Datei seit 0.2.8 (nur Erststart)
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: alle Lese-Endpunkte je fileId; Upload per POST /files/import seit 0.2.8
+  sources:
+  - 'handbuch: en/reference/index.md'
+  - 'client: OpenFileHandler'
+  - 'core: ClientFactory'
+  - 'folio: GET /files, PortfolioRegistry'
+- id: DAT-02
+  area: DAT
+  name: Mehrere Dateien verwalten
+  desc: Mehrere Portfolios parallel offen halten, wechseln, schließen; zuletzt verwendete Dateien.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Dateiumschalter ab 2 Dateien; keine Tabs/Nebeneinander, Schließen/Entfernen fehlt (geplant v0.3.2)
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: alle Dateien parallel per fileId adressierbar
+  sources:
+  - 'handbuch: en/how-to/user-interface.md'
+  - 'client: PortfolioPart, CloseFileHandler'
+  - 'folio: header file selector'
+- id: DAT-03
+  area: DAT
+  name: Neue Portfoliodatei (Assistent)
+  desc: Neue Datei mit Basiswährung, Depot/Referenzkonto, Konten und Klassifizierungs-Vorlagen anlegen.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: partial
+    since: 0.2.8
+    note: nur beim Erststart (Basiswährung, erstes Konto+Depot); keine Vorlagen-/Wertpapierauswahl
+  api:
+    status: done
+    since: 0.2.8
+    note: POST /files, folio_create_file, file.update
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: NewClientWizard'
+  - 'folio: first-start.md'
+- id: DAT-04
+  area: DAT
+  name: Speichern
+  desc: Änderungen in die Datei schreiben, kompatibel zu PP Desktop.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: done
+    since: 0.1.0
+    note: implizit bei jeder Änderung, atomar mit mtime/Hash-Schutz und Hot-Reload
+  api:
+    status: done
+    since: 0.2.0
+  sources:
+  - 'handbuch: en/reference/file/save.md'
+  - 'client: SaveFileHandler'
+  - 'folio: PersistenceService'
+- id: DAT-05
+  area: DAT
+  name: Speichern unter / Dateiformat wählen
+  desc: Datei als XML, XML mit IDs, komprimiertes XML oder binär speichern.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+    note: speichert immer im bestehenden Format
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/file/save.md'
+  - 'client: SaveAsFileHandler'
+  - 'core: SaveFlag'
+- id: DAT-06
+  area: DAT
+  name: Passwortgeschützte Datei (AES)
+  desc: Verschlüsselte Dateien öffnen und mit Passwort speichern.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Öffnen nur mit Passwort aus FOLIO_FILE_PASSWORDS (Env), kein Passwortdialog
+  edit:
+    status: open
+    since: null
+    note: Verschlüsseln/Passwort ändern nicht möglich
+  api:
+    status: partial
+    since: 0.1.0
+    note: verschlüsselte Dateien lesbar nur mit Passwort aus FOLIO_FILE_PASSWORDS; kein Verschlüsseln
+  sources:
+  - 'handbuch: en/reference/file/save.md'
+  - 'client: PasswordDialog'
+  - 'core: ClientFactory.Decryptor'
+  - 'folio: FOLIO_FILE_PASSWORDS'
+- id: DAT-07
+  area: DAT
+  name: Backups
+  desc: Sicherungskopie vor dem Überschreiben anlegen und wiederherstellen.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.1
+    note: Log > Backups; eigener Mechanismus, kann mehr als PP
+  edit:
+    status: done
+    since: 0.2.1
+    note: eigener Mechanismus (Snapshots + 1-Klick-Restore), mehr als PP
+  api:
+    status: done
+    since: 0.2.0
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: BackupMode'
+  - 'folio: /backups, folio_restore_backup'
+- id: DAT-08
+  area: DAT
+  name: Automatisches Speichern (Intervall)
+  desc: Datei periodisch automatisch speichern.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+    note: 'entfällt: Folio speichert jede Änderung sofort'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: AutoSaveJob'
+- id: DAT-09
+  area: DAT
+  name: Konsistenzprüfung und Datei-Werkzeuge
+  desc: Datei auf Fehler prüfen, Quick-Fixes anwenden, Quelle-Attribut wiederherstellen.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/index.md (nur Menü)'
+  - 'client: ConsistencyChecksJob, RestoreSourceAttributeHandler'
+  - 'core: checks/* (17 Prüfungen)'
+- id: DAT-10
+  area: DAT
+  name: Beispieldatei
+  desc: Mitgeliefertes Demo-Portfolio (Kommer) zum Ausprobieren.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: öffentliche Live-Demo mit der Kommer-Beispieldatei
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'client: OpenSampleHandler, parts/kommer.xml'
+  - 'folio: Live-Demo (GitHub Pages)'
+- id: WP-01
+  area: WP
+  name: Liste aller Wertpapiere
+  desc: Tabelle aller Wertpapiere inkl. nicht gehaltener und inaktiver, mit Suche und Sortierung.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: nur Bestände und Watchlists; GET /instruments seit 0.2.2; Liste geplant v0.3.1
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.2
+    note: GET /instruments liefert alle Wertpapiere inkl. inaktiver
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: SecurityListView'
+  - 'folio: GET /instruments'
+- id: WP-02
+  area: WP
+  name: Wertpapierfilter
+  desc: Filter nach aktiv/inaktiv, Bestand 0/≠0, nur Wertpapiere/Wechselkurse, Limit überschritten.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.2.2
+    note: nur includeRetired; Bestand über /holdings, kein Limit-Filter
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: SecurityListView, ClientSecurityFilter'
+- id: WP-03
+  area: WP
+  name: Wertpapier per Online-Suche anlegen
+  desc: Instrument nach Name/ISIN/Ticker suchen, Börse wählen, Kursvorschau, übernehmen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.0
+    note: Suche + instrument.create; keine Börsenliste (markets), Feed-Properties des Treffers (PP/CoinGecko) gehen verloren; Kursvorschau erst 0.2.8 (test-feed)
+  sources:
+  - 'handbuch: en/getting-started/adding-securities.md'
+  - 'client: SearchSecurityWizard'
+  - 'core: SecuritySearchProvider (8)'
+  - 'folio: folio_search_securities'
+- id: WP-04
+  area: WP
+  name: Wertpapier manuell anlegen
+  desc: Leeres Wertpapier ohne Suche anlegen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.0
+    note: POST /instruments, ab 0.2.8 instrument.create
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: EditSecurityDialog'
+  - 'folio: instrument.create'
+- id: WP-05
+  area: WP
+  name: Kryptowährung anlegen
+  desc: Coin aus CoinGecko-Liste als Wertpapier anlegen.
+  logic: core
+  weight: 2
+  pp_since: 0.59.5
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+    note: kein Anlegen von Wertpapieren in der Web-UI
+  api:
+    status: partial
+    since: 0.2.0
+    note: Suche + instrument.create mit Feed COINGECKO/Ticker; Coin-ID-Property nicht setzbar
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: NewDomainElementHandler'
+  - 'core: CoinGeckoQuoteFeed'
+- id: WP-06
+  area: WP
+  name: Verbraucherpreisindex (HICP) anlegen
+  desc: Länderspezifischen Eurostat-HICP als Wertpapier anlegen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+    note: kein Anlegen von Wertpapieren in der Web-UI
+  api:
+    status: partial
+    since: 0.2.0
+    note: generisch über instrument.create (Feed EUROSTATHICP, Ticker=Region); keine Regionsliste, Währung nicht leer setzbar
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'core: EurostatHICPQuoteFeed'
+- id: WP-07
+  area: WP
+  name: Wertpapier-Detailansicht
+  desc: Detailseite mit Kurs, Position, Buchungen, Trades und Dividenden eines Wertpapiers.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.6
+    note: Tabs Buchungen/Trades/Dividenden; Ereignisse, Kurstabelle, Datenqualität fehlen (eigene Zeilen)
+    history:
+    - v: 0.1.0
+      status: partial
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.3
+    note: GET /instruments/{uuid} mit Position, Kursen, Buchungen; Trades per /trades?security
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: views/panes/*'
+  - 'folio: InstrumentDetailPage'
+- id: WP-08
+  area: WP
+  name: Stammdaten bearbeiten
+  desc: Name, ISIN, WKN, Ticker, Währung, Handelskalender, Notiz eines Wertpapiers ändern.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Name/ISIN/WKN/Ticker sichtbar; Notiz, Kalender, Zielwährung nicht
+  edit:
+    status: open
+    since: null
+    note: kein Wertpapier-Editor
+  api:
+    status: done
+    since: 0.2.8
+    note: Lesen per GET /instruments (Kalender/Zielwährung ab 0.2.8), Schreiben per instrument.update
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: SecurityMasterDataPage'
+  - 'core: TradeCalendarManager'
+  - 'folio: PATCH /instruments, instrument.update'
+- id: WP-09
+  area: WP
+  name: Wertpapier aktiv/inaktiv setzen
+  desc: Inaktive Wertpapiere ausblenden und von Kursupdates ausnehmen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: Status nirgends angezeigt; nur Watchlist-Auswahl blendet inaktive aus
+  edit:
+    status: open
+    since: null
+    note: kein Schalter für Wertpapiere (nur Konten/Depots)
+  api:
+    status: done
+    since: 0.2.0
+    note: retired lesbar (GET /instruments/{uuid}), setzbar per instrument.update
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: SecuritiesTable'
+  - 'folio: instrument.update retired'
+- id: WP-10
+  area: WP
+  name: Wertpapier löschen
+  desc: Wertpapier ohne Buchungen löschen.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: nur ohne Buchungen und Sparpläne
+  sources:
+  - 'handbuch: en/reference/view/securities/context-menu.md'
+  - 'client: SecuritiesTable'
+  - 'folio: instrument.delete'
+- id: WP-11
+  area: WP
+  name: Benutzerdefinierte Attribute
+  desc: Eigene Felder für Wertpapiere, Konten, Depots und Sparpläne definieren und befüllen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: Typen anlegen/ändern und Werte setzen; Limit-, Logo- und Bookmark-Typen nur lesbar
+  sources:
+  - 'handbuch: en/reference/view/general-data/settings.md'
+  - 'client: AttributeListTab, AttributesPage'
+  - 'core: AttributeType'
+  - 'folio: attributeType.*, attributes.set'
+- id: WP-12
+  area: WP
+  name: Limitkurs
+  desc: Limit-Attribut (> / < Kurs) mit Färbung, Abstand und Filter 'Limit überschritten'.
+  logic: core
+  weight: 1
+  pp_since: '0.56'
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: Limitwerte über GET /attributes nur als Text lesbar, nicht schreibbar, keine Auswertung
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: AttributeSettingsPane'
+  - 'core: LimitPrice'
+- id: WP-13
+  area: WP
+  name: Logo
+  desc: Logo für Wertpapiere, Konten, Depots, Sparpläne hinterlegen und anzeigen.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: Logo-Attribut über GET /attributes lesbar, nicht schreibbar
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: LogoManager'
+  - 'core: ImageManager (SWT)'
+- id: WP-14
+  area: WP
+  name: Ereignisse (Notizen) am Wertpapier
+  desc: Datierte Notizen anlegen, bearbeiten und im Kursdiagramm anzeigen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: events im DTO seit 0.2.8, nicht dargestellt
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: instrument.addEvent/deleteEvent (NOTE)
+  sources:
+  - 'handbuch: en/reference/view/securities/context-menu.md'
+  - 'client: CustomEventWizard, SecurityEventsPane'
+  - 'folio: instrument.addEvent'
+- id: WP-15
+  area: WP
+  name: Bookmarks (im Browser öffnen)
+  desc: URL-Vorlagen mit Platzhaltern (ISIN, Ticker …) verwalten und für Wertpapiere öffnen.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+    note: Settings.getBookmarks nicht exponiert
+  sources:
+  - 'handbuch: en/reference/view/general-data/settings.md'
+  - 'client: BookmarksListTab, BookmarkMenu'
+  - 'core: Bookmark'
+- id: WP-16
+  area: WP
+  name: Kurskennzahl-Spalten
+  desc: Spalten Δ Vortag, Δ Zeitraum, Abstand ATH/SMA, Kursspanne, letzte Buchung.
+  logic: mixed
+  weight: 1
+  pp_since: '0.58'
+  view:
+    status: partial
+    since: 0.2.8
+    note: nur Tagesänderung (Detailseite, Watchlist)
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: nur changePct/previousPriceDate; kein ATH, SMA, Kursspanne
+  sources:
+  - 'handbuch: en/concepts/portfolio-performance-terminology.md'
+  - 'client: views/columns/*'
+  - 'core: AllTimeHigh'
+- id: WP-17
+  area: WP
+  name: Wertpapier duplizieren / in andere Datei kopieren
+  desc: Wertpapier kopieren oder mit Kursen in ein anderes Portfolio übernehmen.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/how-to/copy-securities.md'
+  - 'client: SecurityDragListener'
+- id: KUR-01
+  area: KUR
+  name: Historische Kurse aktualisieren
+  desc: Kursdownload für alle Wertpapiere auf Knopfdruck.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Button 'EoD-Kurse aktualisieren'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: POST /quotes/refresh; ab 0.2.8 einzeln per instrument.refreshQuotes
+  sources:
+  - 'handbuch: en/reference/online.md'
+  - 'client: UpdateQuotesHandler, UpdatePricesJob'
+  - 'folio: PortfolioClientAdapter.refreshQuotes'
+- id: KUR-02
+  area: KUR
+  name: Aktueller Kurs (Latest-Feed)
+  desc: Separate Quelle für aktuellen/Intraday-Kurs mit Tageshoch/-tief und Volumen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: latestFeed wird gespeichert, aber nie abgerufen (SSE geplant v0.4)
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.2
+    note: latestFeed lesbar (0.2.2) und setzbar (0.2.8), ohne Wirkung
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: LatestQuoteProviderPage'
+  - 'folio: instrument.update latestFeed'
+- id: KUR-03
+  area: KUR
+  name: Kursaktualisierung für Teilmengen
+  desc: Nur aktive, gehaltene, ausgewählte Wertpapiere oder eine Watchlist aktualisieren.
+  logic: mixed
+  weight: 1
+  pp_since: '0.71'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: nur einzelnes Wertpapier
+  sources:
+  - 'handbuch: en/reference/online.md'
+  - 'client: WatchlistPriceUpdateMenuContribution'
+  - 'folio: instrument.refreshQuotes'
+- id: KUR-04
+  area: KUR
+  name: Automatische Kursaktualisierung
+  desc: Kurse beim Öffnen und periodisch (aktuell 30 min, historisch 6 h) aktualisieren, Modus wählbar.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: nur nächtlicher EoD-Lauf, nicht konfigurierbar
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+    note: Zeitplan weder lesbar noch konfigurierbar
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: PeriodicUpdatePricesJob'
+  - 'folio: nightly scheduler'
+- id: KUR-05
+  area: KUR
+  name: Status der Kursaktualisierung
+  desc: 'Übersicht je Wertpapier: letzter Kurs, Status, Quelle, Fehler.'
+  logic: client
+  weight: 2
+  pp_since: '0.78'
+  view:
+    status: partial
+    since: 0.2.8
+    note: Fehler als Hinweise/Warnungen; keine Statusliste je Wertpapier
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: Abruffehler je Feed/Wertpapier in /notices, letzter Kurs je Wertpapier in /instruments; keine Statusliste
+  sources:
+  - 'handbuch: en/reference/view/general-data/price-update-status.md'
+  - 'client: SecurityPriceUpdateView'
+  - 'folio: NoticesPage'
+- id: KUR-06
+  area: KUR
+  name: Kursquelle je Wertpapier konfigurieren
+  desc: Anbieter, Ticker/Börse, URL wählen und mit Vorschau testen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.2.8
+    note: 'nur indirekt: Quelle in Hinweisen bei Abruffehlern, Anzahl Wertpapiere je Quelle in Einstellungen; nicht am Wertpapier'
+  edit:
+    status: partial
+    since: 0.2.8
+    note: nur 'Kursabruf stoppen' (→ manuell) aus Hinweisen
+  api:
+    status: partial
+    since: 0.2.0
+    note: feed/feedUrl/ticker (0.2.0), latestFeed + test-feed (0.2.8); keine Feed-Properties (JSON-Pfade, CoinGecko-ID u.a.)
+  sources:
+  - 'handbuch: en/how-to/downloading-historical-prices/index.md'
+  - 'client: HistoricalQuoteProviderPage'
+  - 'folio: POST /instruments/test-feed'
+- id: KUR-07
+  area: KUR
+  name: Kurslieferanten automatisch suchen
+  desc: Passende Kursquelle für ein oder mehrere Wertpapiere vorschlagen.
+  logic: mixed
+  weight: 2
+  pp_since: '0.65'
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'client: FindQuoteProviderDialog'
+- id: KUR-08
+  area: KUR
+  name: 'Kursquelle: PP-Kursdienst'
+  desc: Eingebauter PP-Anbieter mit PP-ID-Login (Abo).
+  logic: core
+  weight: 3
+  pp_since: '0.76'
+  view:
+    status: done
+    since: 0.2.8
+    note: Kurse werden abgerufen
+  edit:
+    status: done
+    since: 0.2.8
+    note: Login unter Einstellungen > Kursquellen
+  api:
+    status: done
+    since: 0.2.8
+    note: /quote-sources/*
+  sources:
+  - 'handbuch: en/how-to/downloading-historical-prices/portfolioperformance.md'
+  - 'client: PPIDPreferencePage'
+  - 'folio: QuoteSourcesSettings'
+- id: KUR-09
+  area: KUR
+  name: 'Kursquelle: Yahoo und weitere schlüssellose Anbieter'
+  desc: Yahoo Finance, Krypto-Börsen, EZB, Eurostat, Indien-Fonds ohne API-Key.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Abruf über PP-Core-Feeds
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: POST /quotes/refresh nutzt dieselben PP-Feeds; Feed je Wertpapier lesbar
+  sources:
+  - 'handbuch: en/how-to/downloading-historical-prices/yahoo-finance.md'
+  - 'core: online/impl/*'
+  - 'folio: QuoteFeed.getHistoricalQuotes'
+- id: KUR-10
+  area: KUR
+  name: 'Kursquelle: Anbieter mit API-Key'
+  desc: Alpha Vantage, EODHD, Finnhub, Twelve Data, CoinGecko, Leeway u. a. mit Schlüssel.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.8
+    note: Abruf mit hinterlegten Schlüsseln
+  edit:
+    status: done
+    since: 0.2.8
+    note: Schlüssel unter Einstellungen; Import aus Desktop-.prefs
+  api:
+    status: done
+    since: 0.2.8
+    note: /quote-sources/*
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: *PreferencePage'
+  - 'folio: QuoteSourcesSettings'
+- id: KUR-11
+  area: KUR
+  name: 'Kursquelle: JSON/HTML-Tabelle (Web-Scraper)'
+  desc: Beliebige Webquelle per URL, JSONPath oder HTML-Tabelle, URL-Makros.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Abruf bestehender Konfigurationen
+  edit:
+    status: open
+    since: null
+    note: keine Feed-Einstellungen in der Web-UI
+  api:
+    status: partial
+    since: 0.2.0
+    note: feedUrl setzbar (HTML-Tabelle komplett); JSON-Pfade/Feed-Properties nicht
+  sources:
+  - 'handbuch: en/how-to/downloading-historical-prices/json.md, table-website.md'
+  - 'core: GenericJSONQuoteFeed, HTMLTableQuoteFeed'
+  - 'folio: instrument.update feedUrl'
+- id: KUR-12
+  area: KUR
+  name: Kurstabelle ansehen und bearbeiten
+  desc: 'Historische Kurse als Tabelle: anlegen, ändern, löschen, runden.'
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: nur Kursdiagramm
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: Kurse lesbar per GET /instruments/{uuid}?from&to, schreibbar per setPrices/deletePrices (nur Schlusskurs)
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: HistoricalPricesPane, SecurityPriceDialog'
+  - 'folio: instrument.setPrices'
+- id: KUR-13
+  area: KUR
+  name: Kurse importieren oder erzeugen
+  desc: Kurshistorie aus CSV, eingefügter HTML-Tabelle oder aus Buchungskursen übernehmen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: nur strukturiert über instrument.setPrices, kein CSV-Parser
+  sources:
+  - 'handbuch: en/reference/file/import/csv-import.md'
+  - 'client: ImportQuotesWizard'
+  - 'core: CSVSecurityPriceExtractor'
+- id: KUR-14
+  area: KUR
+  name: Datenqualität der Kurse
+  desc: 'Vollständigkeit der Kurshistorie: erwartete, vorhandene, fehlende Kurstage.'
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: API liefert nur priceCount
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.2.2
+    note: nur priceCount und latestPriceDate, keine fehlenden Kurstage
+  sources:
+  - 'handbuch: en/concepts/portfolio-performance-terminology.md'
+  - 'client: HistoricalPricesDataQualityPane'
+  - 'core: QuoteQualityMetrics'
+- id: KUR-15
+  area: KUR
+  name: Kursdiagramm des Wertpapiers
+  desc: Kursverlauf mit Zeiträumen (1M…10J, YTD, Haltedauer), Log-Skala, %-Achse.
+  logic: client
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Zeiträume und Vollbild (0.1.2); keine Log-Skala/%-Achse, nur Schlusskurs
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Kursreihe (Schlusskurse) für beliebigen Zeitraum
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: SecuritiesChart'
+  - 'folio: PriceHistoryChart'
+- id: KUR-16
+  area: KUR
+  name: Markierungen im Kursdiagramm
+  desc: Käufe/Verkäufe, Dividenden, Ereignisse, Bestand, Einstandslinie, Limits.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.1
+    note: nur Kauf/Verkauf-Marker (ab 0.2.10 zum Ausführungskurs)
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Buchungen (ab 0.2.10 mit Ausführungskurs) und Ereignisse (0.2.8); kein Bestands-/Einstandsverlauf
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: SecuritiesChart, SharesHeldChartSeries'
+- id: KUR-17
+  area: KUR
+  name: Technische Indikatoren
+  desc: SMA, EMA, Bollinger-Bänder, MACD im Kursdiagramm.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Indikatoren
+  sources:
+  - 'handbuch: en/reference/view/securities/all-securities.md'
+  - 'client: SimpleMovingAverage, BollingerBands, MovingAverageConvergenceDivergence'
+- id: KON-01
+  area: KON
+  name: Konten- und Depotübersicht
+  desc: Verrechnungskonten mit Saldo und Depots mit Wert und Referenzkonto, inkl. Summen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.7
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Konten mit Saldo, Depots mit Wert und Referenzkonto, Summen
+  sources:
+  - 'handbuch: en/reference/view/accounts/deposit-account.md, security-account.md'
+  - 'client: AccountListView, PortfolioListView'
+  - 'folio: AccountsPage'
+- id: KON-02
+  area: KON
+  name: Konto/Depot anlegen
+  desc: Neues Verrechnungskonto oder Depot mit Referenzkonto anlegen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: partial
+    since: 0.2.8
+    note: nur beim Erststart (erstes Konto + Depot)
+  api:
+    status: done
+    since: 0.2.8
+    note: account.create, depot.create
+  sources:
+  - 'handbuch: en/reference/view/accounts/index.md'
+  - 'client: AccountListView'
+  - 'folio: AccountOps'
+- id: KON-03
+  area: KON
+  name: Konto/Depot bearbeiten
+  desc: Name, Währung, Referenzkonto und Notiz ändern.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.7
+    note: Konto-/Depotdetail zeigt Name, Währung, Referenzkonto (Depot) und Notiz; Depotliste zeigt Referenzkonto
+  edit:
+    status: open
+    since: null
+    note: Nur Aktiv/Inaktiv-Schalter (retired); Name, Währung, Referenzkonto, Notiz nicht im UI änderbar
+  api:
+    status: done
+    since: 0.2.8
+    note: Lesen per /accounts und /ledger (Notiz ab 0.2.7), Schreiben per account.update/depot.update
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/view/accounts/index.md'
+  - 'client: AccountListView, PortfolioListView'
+  - 'folio: account.update, depot.update'
+- id: KON-04
+  area: KON
+  name: Konto/Depot aktiv/inaktiv
+  desc: Konten/Depots deaktivieren und ausblenden.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.7
+    note: Filter Aktiv/Alle
+  edit:
+    status: done
+    since: 0.2.7
+  api:
+    status: done
+    since: 0.2.7
+    note: retired lesbar (GET /accounts), setzbar per PATCH
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/view/accounts/deposit-account.md'
+  - 'client: AccountContextMenu'
+  - 'folio: PATCH /accounts/{uuid}'
+- id: KON-05
+  area: KON
+  name: Konto/Depot löschen
+  desc: Konto oder Depot ohne Buchungen löschen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: nur ohne Buchungen
+  sources:
+  - 'handbuch: en/reference/view/accounts/deposit-account.md'
+  - 'folio: account.delete'
+- id: KON-06
+  area: KON
+  name: Kontoumsätze mit laufendem Saldo
+  desc: Buchungen eines Kontos mit Saldo nach jeder Buchung.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.7
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.7
+    note: GET /accounts/{uuid}/ledger mit laufendem Saldo; vorher nur Buchungen per /transactions?filter
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/view/accounts/deposit-account.md'
+  - 'client: AccountTransactionsPane'
+  - 'folio: LedgerPanel, GET /accounts/{uuid}/ledger'
+- id: KON-07
+  area: KON
+  name: Kontosaldenverlauf (Diagramm)
+  desc: Saldo eines Kontos über die Zeit.
+  logic: mixed
+  weight: 2
+  pp_since: '0.72'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: GET /performance?filter=<Konto> liefert Saldenverlauf (series.totalValue)
+  sources:
+  - 'handbuch: en/reference/view/accounts/deposit-account.md'
+  - 'client: AccountBalancePane'
+- id: KON-08
+  area: KON
+  name: Depotauszug (Bestand und Umsätze)
+  desc: Positionen und Buchungen eines Depots.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.7
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Bestand per /holdings?filter=<Depot>, Umsätze per /transactions; ab 0.2.7 /ledger
+  sources:
+  - 'handbuch: en/reference/view/accounts/security-account.md'
+  - 'client: PortfolioHoldingsPane, TransactionsPane'
+  - 'folio: LedgerPosition'
+- id: KON-09
+  area: KON
+  name: Depot-Wertverlauf (Diagramm)
+  desc: Marktwert vs. investiertes Kapital eines Depots über die Zeit.
+  logic: mixed
+  weight: 2
+  pp_since: '0.69'
+  view:
+    status: partial
+    since: 0.1.0
+    note: über globalen Depotfilter im Übersichtsdiagramm; nicht im Depotauszug
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: GET /performance?filter=<Depot> mit totalValue und investedCapital
+  sources:
+  - 'handbuch: en/reference/view/accounts/security-account.md'
+  - 'client: PortfolioBalancePane'
+- id: KON-10
+  area: KON
+  name: Saldodifferenzen finden
+  desc: Erwartete Salden eingeben, PP schlägt fehlerhafte Buchungen vor.
+  logic: mixed
+  weight: 1
+  pp_since: '0.69'
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+    note: Folio-eigener Broker-Abgleich (/reconcile) ist anders gelagert
+  sources:
+  - 'handbuch: en/reference/view/accounts/deposit-account.md'
+  - 'client: TroubleshootBalanceDiscrepancyDialog'
+  - 'core: BalanceCollector'
+- id: BUC-01
+  area: BUC
+  name: Alle Buchungen (Journal)
+  desc: Liste aller Konto- und Depotbuchungen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Endlos-Liste, Sortierung 0.1.2, Detail-Sheet 0.2.8
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: alle Buchungen paginiert
+  sources:
+  - 'handbuch: en/reference/view/accounts/all-transactions.md'
+  - 'client: AllTransactionsView'
+  - 'folio: TransactionsPage, GET /transactions'
+- id: BUC-02
+  area: BUC
+  name: Buchungssuche und Typfilter
+  desc: Volltextsuche und Filter nach Buchungstyp und Konto.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Suche + Typfilter; Zinsbelastung, Gebühren-/Steuererstattung fehlen im Filter
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: search, type (alle PP-Typen), filter=Konto/Depot
+  sources:
+  - 'handbuch: en/reference/view/accounts/all-transactions.md'
+  - 'client: TransactionFilterCriteria'
+- id: BUC-03
+  area: BUC
+  name: Wertpapierkauf/-verkauf erfassen
+  desc: Kauf/Verkauf mit Stück, Kurs, Gebühren, Steuern, Uhrzeit, Notiz.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+  edit:
+    status: open
+    since: null
+    note: nur via API
+  api:
+    status: done
+    since: 0.2.8
+    note: lesbar per GET /transactions seit 0.1.0; Schreiben je ein Gebühren-/Steuerbetrag, Uhrzeit ab 0.2.8
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/transaction/buy-sell.md'
+  - 'client: SecurityTransactionDialog, BuySellModel'
+  - 'folio: transactions.create'
+- id: BUC-04
+  area: BUC
+  name: Einlieferung/Auslieferung erfassen
+  desc: Stücke ohne Geldfluss ein- oder ausbuchen.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.0
+    note: lesbar per GET /transactions, anlegbar per POST /transactions
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/transaction/delivery.md'
+  - 'client: SecurityDeliveryModel'
+  - 'folio: transactions.create DELIVERY_*'
+- id: BUC-05
+  area: BUC
+  name: Einlage/Entnahme erfassen
+  desc: Ein- und Auszahlungen auf einem Verrechnungskonto.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.0
+    note: lesbar per GET /transactions, anlegbar per POST /transactions
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/transaction/deposit-withdrawal.md'
+  - 'client: AccountTransactionDialog'
+  - 'folio: transactions.create DEPOSIT/REMOVAL'
+- id: BUC-06
+  area: BUC
+  name: Dividende erfassen
+  desc: Dividende je Stück oder brutto, Stück aus Bestand vorbelegt, Ex-Tag.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: lesbar per /transactions und /dividends; Schreiben ohne Ex-Tag und Bestandsvorbelegung
+  sources:
+  - 'handbuch: en/reference/transaction/dividend.md'
+  - 'client: AccountTransactionModel'
+  - 'folio: transactions.create DIVIDENDS'
+- id: BUC-07
+  area: BUC
+  name: Zinsen/Zinsbelastung erfassen
+  desc: Zinsertrag oder Zinsbelastung auf einem Konto, mit Steuer.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Zinsen/Zinsbelastung in Listen mit Badge sichtbar; Zinsbelastung fehlt im Typfilter
+  edit:
+    status: open
+    since: null
+    note: Kein Buchungsdialog im UI
+  api:
+    status: done
+    since: 0.2.0
+    note: INTEREST/INTEREST_CHARGE lesbar per /transactions, anlegbar seit 0.2.0
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/transaction/interest.md'
+  - 'client: AccountTransactionDialog'
+  - 'folio: transactions.create INTEREST*'
+- id: BUC-08
+  area: BUC
+  name: Gebühren/Steuern und Erstattungen erfassen
+  desc: Einzelne Gebühr, Steuer oder deren Erstattung, optional mit Wertpapier.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Gebühren/Steuern/Erstattungen sichtbar; Erstattungen (FEES_REFUND, TAX_REFUND) fehlen im Typfilter
+  edit:
+    status: open
+    since: null
+    note: Kein Buchungsdialog im UI
+  api:
+    status: partial
+    since: 0.1.0
+    note: 'lesbar per /transactions; Schreiben: FEE_REFUND abgelehnt, Fremdwährungs-Wertpapier scheitert'
+  sources:
+  - 'handbuch: en/reference/transaction/fees-taxes.md'
+  - 'client: AccountTransactionDialog'
+  - 'folio: transactions.create FEES/TAXES*'
+- id: BUC-09
+  area: BUC
+  name: Umbuchung zwischen Konten
+  desc: Geld zwischen Konten übertragen, auch in Fremdwährung.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Gegenkonto ab 0.2.8
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.0
+    note: TRANSFER lesbar (Gegenkonto ab 0.2.8) und anlegbar
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/transaction/transfer.md'
+  - 'client: AccountTransferDialog'
+  - 'folio: transactions.create TRANSFER'
+- id: BUC-10
+  area: BUC
+  name: Depotwechsel (Wertpapierumbuchung)
+  desc: Stücke zwischen Depots übertragen.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: lesbar per /transactions, SECURITY_TRANSFER anlegbar ab 0.2.8
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/transaction/transfer.md'
+  - 'client: SecurityTransferDialog'
+  - 'folio: transactions.create SECURITY_TRANSFER'
+- id: BUC-11
+  area: BUC
+  name: Fremdwährungsbuchungen
+  desc: Wechselkurs (EZB vorbelegt) und Bruttobetrag in Fremdwährung in Buchungen.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.2.8
+    note: fxRate im Detail; kein Forex-Bruttobetrag
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.0
+    note: nur fxRate, keine Forex-Units
+  sources:
+  - 'handbuch: en/reference/transaction/buy-sell.md'
+  - 'client: AbstractSecurityTransactionModel'
+  - 'folio: CreateTransactionItem.fxRate'
+- id: BUC-12
+  area: BUC
+  name: Buchung bearbeiten
+  desc: Bestehende Buchung ändern.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: transaction.update, erzeugt neue UUID
+  sources:
+  - 'handbuch: en/reference/transaction/index.md'
+  - 'client: TransactionContextMenu'
+  - 'folio: transaction.update'
+- id: BUC-13
+  area: BUC
+  name: Buchung löschen
+  desc: Buchung inkl. gekoppelter Gegenbuchung löschen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.0
+  sources:
+  - 'handbuch: en/how-to/shortcuts.md'
+  - 'client: TransactionContextMenu'
+  - 'folio: DELETE /transactions/{uuid}'
+- id: BUC-14
+  area: BUC
+  name: Buchung duplizieren
+  desc: Buchung als Vorlage kopieren (Strg+D).
+  logic: core
+  weight: 1
+  pp_since: '0.73'
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/how-to/shortcuts.md'
+  - 'client: MenuDuplicateTransaction'
+- id: BUC-15
+  area: BUC
+  name: Buchungstyp umwandeln/umkehren
+  desc: Kauf↔Einlieferung, Kauf↔Verkauf, Umbuchung→Einlage/Entnahme, Entnahme zu Dividende erzeugen.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'client: views/actions/Convert*, Revert*, CreateRemovalForDividendAction'
+- id: BUC-16
+  area: BUC
+  name: Notiz und Quelle an Buchung
+  desc: Notiz und Importquelle (Dateiname) je Buchung anzeigen und bearbeiten.
+  logic: core
+  weight: 2
+  pp_since: '0.56'
+  view:
+    status: partial
+    since: 0.1.0
+    note: Notiz in Buchungsliste (ab 0.1.0), Kontoauszug (0.2.7) und Buchungsdetail (0.2.8); PP-Quelle (Dateiname) wird nicht gezeigt
+  edit:
+    status: open
+    since: null
+    note: Kein Bearbeiten von Buchungen im UI
+  api:
+    status: partial
+    since: 0.1.0
+    note: Notiz lesbar (0.1.0) und schreibbar; PP-Quelle weder lesbar noch erhalten
+  sources:
+  - 'handbuch: en/reference/view/accounts/all-transactions.md'
+  - 'client: TransactionsViewer'
+  - 'folio: TransactionItem.note'
+- id: BUC-17
+  area: BUC
+  name: Plausibilitätswarnungen
+  desc: Warnungen bei Buchung ohne Bestand oder nahe einem Split.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'client: WarningMessages, StockSplitWarning'
+- id: BUC-18
+  area: BUC
+  name: Aktiensplit-Assistent
+  desc: Split erfassen und Buchungen sowie Kurshistorie anpassen.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: Split-Ereignis wird nur erfasst, Bestände/Kurse nicht angepasst
+  sources:
+  - 'handbuch: en/how-to/recording-stock-split.md'
+  - 'client: StockSplitWizard, StockSplitModel'
+  - 'folio: instrument.addEvent STOCK_SPLIT'
+- id: BUC-19
+  area: BUC
+  name: Kapitalmaßnahmen abbilden
+  desc: Spin-off, Fusion, Wahldividende, Insolvenz; PP hat dafür keine eigene Funktion, sondern dokumentierte Abläufe aus normalen Buchungen (Ein-/Auslieferung, Einlage).
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+    note: Ergebnis erscheint in den normalen Buchungen
+  edit:
+    status: open
+    since: null
+    note: hängt an der Buchungserfassung in der UI
+  api:
+    status: done
+    since: 0.2.0
+    note: über die passenden Buchungstypen
+  sources:
+  - 'handbuch: en/how-to/corporate-actions/*'
+  - 'client: keine eigene Maske'
+- id: IMP-01
+  area: IMP
+  name: PDF-Import von Bankbelegen
+  desc: Belege von >140 Banken/Brokern importieren, mehrere Dateien auf einmal.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.7
+    note: Vorschau; 0.2.1-0.2.6 scheiterte jeder echte PDF-Import (OSGi-NPE)
+  edit:
+    status: partial
+    since: 0.2.7
+    note: Drag & Drop, Depot/Konto vorgewählt; keine Einzelauswahl/-bearbeitung der Positionen, eine Bank und ein Ziel je Lauf
+  api:
+    status: done
+    since: 0.2.7
+    note: POST /import/pdf, import.pdf; vorher (0.2.1) nur Stub-PDFs, echte PDFs 500
+  sources:
+  - 'handbuch: en/reference/file/import/pdf-import.md'
+  - 'client: ImportPDFHandler, ImportExtractedItemsWizard'
+  - 'core: datatransfer/pdf/* (145)'
+  - 'folio: ImportModal'
+- id: IMP-02
+  area: IMP
+  name: Import-Prüfung und Optionen
+  desc: Einträge einzeln abwählen, Wertpapier zuordnen, Kauf als Einlieferung, Entnahme für Dividende.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: partial
+    since: 0.2.1
+    note: Vorschau, ein Zieldepot/-konto für den ganzen Import, Schalter Duplikate überspringen, ab 0.2.7 Datei entfernen; keine Einzelauswahl von Einträgen, keine Optionen (Einlieferung, Entnahme für Dividende),
+      keine Wertpapierzuordnung
+  api:
+    status: partial
+    since: 0.2.1
+    note: dryRun, skipDuplicates, portfolioUuid/accountUuid (MCP import.pdf/csv ab 0.2.8); keine Einzelauswahl/Optionen
+  sources:
+  - 'handbuch: en/reference/file/import/pdf-import.md'
+  - 'client: ReviewExtractedItemsPage, ImportController'
+- id: IMP-03
+  area: IMP
+  name: Neue Wertpapiere beim Import
+  desc: Unbekannte Wertpapiere anlegen und Kursquelle vorschlagen.
+  logic: mixed
+  weight: 2
+  pp_since: '0.65'
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: partial
+    since: 0.2.1
+    note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); keine Kursquellen-Vorschlag, keine manuelle Zuordnung zu bestehenden, Vorschau markiert neue nicht
+  api:
+    status: partial
+    since: 0.2.1
+    note: Wie UI; keine Kursquelle für neue Wertpapiere
+  sources:
+  - 'handbuch: en/reference/file/import/pdf-import.md'
+  - 'client: SelectSecurityPage'
+  - 'folio: PortfolioImportAdapter.shareNewSecurities'
+- id: IMP-04
+  area: IMP
+  name: Duplikaterkennung
+  desc: Bereits vorhandene Buchungen beim Import erkennen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: done
+    since: 0.2.1
+  api:
+    status: done
+    since: 0.2.0
+    note: skipDuplicates, externalId
+  sources:
+  - 'client: DetectDuplicatesAction'
+  - 'core: actions/DetectDuplicatesAction'
+  - 'folio: skipDuplicates'
+- id: IMP-05
+  area: IMP
+  name: CSV-Import Buchungen (Spaltenzuordnung, Vorlagen)
+  desc: Konto-/Depotumsätze aus CSV mit Spalten-Mapping, eingebauten und eigenen Vorlagen.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: partial
+    since: 0.2.1
+    note: nur Presets (auto/generisch/Scalable, PP-Vorlagen per Name), kein Mapping-Assistent, keine eigenen Vorlagen
+  api:
+    status: partial
+    since: 0.2.1
+    note: gleiche Presets
+  sources:
+  - 'handbuch: en/reference/file/import/csv-import.md'
+  - 'client: CSVImportWizard'
+  - 'core: CSVImporter'
+  - 'folio: PortfolioImportAdapter'
+- id: IMP-06
+  area: IMP
+  name: CSV-Import Wertpapiere, Depotbestand, Kurse
+  desc: Stammdaten, Anfangsbestand oder Kurshistorie aus CSV anlegen.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/file/import/csv-import.md'
+  - 'core: CSVImporter (5 Typen)'
+- id: IMP-07
+  area: IMP
+  name: Broker-Import Trade Republic / XTB (CSV)
+  desc: Spezialimporte der Trade-Republic- und XTB-Exporte.
+  logic: core
+  weight: 2
+  pp_since: 0.83.1
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: done
+    since: 0.2.1
+    note: Preset traderepublic/xtb, auch automatisch erkannt
+  api:
+    status: done
+    since: 0.2.1
+  sources:
+  - 'client: ImportTradeRepublicHandler, ImportXTBHandler'
+  - 'core: TradeRepublicCSVExtractor, XTBCSVExtractor'
+  - 'folio: PortfolioImportAdapter'
+- id: IMP-08
+  area: IMP
+  name: Interactive Brokers Flex-Query
+  desc: IB-Activity-Flex-XML importieren.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/file/import/ibflex-import.md'
+  - 'core: IBFlexStatementExtractor'
+- id: IMP-09
+  area: IMP
+  name: XML-Dokumente importieren (experimentell)
+  desc: PP-XML in die offene Datei übernehmen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/index.md'
+  - 'client: Application.e4xmi'
+- id: IMP-10
+  area: IMP
+  name: Klassifizierung importieren/exportieren (JSON)
+  desc: Klassifizierungen inkl. Zuordnungen als JSON austauschen.
+  logic: core
+  weight: 2
+  pp_since: '0.78'
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/file/export.md'
+  - 'client: ImportTaxonomiesHandler'
+  - 'core: TaxonomyJSONImporter/Exporter'
+- id: IMP-11
+  area: IMP
+  name: 'Unerkannte PDFs: Debug-Text und manuelle Erfassung'
+  desc: PDF-Text extrahieren/anonymisieren, Importer anfragen, Buchung neben PDF erfassen.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/how-to/requesting-new-importer.md'
+  - 'client: CreateTextFromPDFHandler, ManualTransactionEntryPage'
+- id: IMP-12
+  area: IMP
+  name: CSV-Export (Umsätze, Wertpapiere, Kurse)
+  desc: Konto-/Depotumsätze, Stammdaten, Kurse (auch als Matrix), VINIS-Format exportieren.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/file/export.md'
+  - 'client: ExportWizard'
+  - 'core: CSVExporter, VINISExporter'
+- id: IMP-13
+  area: IMP
+  name: Tabellen- und Diagrammdaten exportieren
+  desc: Jede Tabelle als CSV/JSON, Diagrammreihen als CSV, Diagramm als Bild.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: alle Berichte als JSON; kein CSV, kein Diagrammbild
+  sources:
+  - 'handbuch: en/reference/view/accounts/all-transactions.md'
+  - 'client: TableViewerCSVExporter, TimelineChartCSVExporter'
+- id: IMP-14
+  area: IMP
+  name: Datei exportieren/herunterladen (PP-XML)
+  desc: Gesamte Datei als PP-XML exportieren bzw. herunterladen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: kein Download-Button
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: GET /files/{id}/download, nur im Originalformat
+  sources:
+  - 'handbuch: en/reference/file/export.md'
+  - 'client: ExportHandler'
+  - 'folio: WriteRoutes /download'
+- id: IMP-15
+  area: IMP
+  name: Upload zu DivvyDiary / myDividends24
+  desc: Depot an externe Dividendendienste übertragen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'client: UploadToDivvyDiaryHandler, UploadToMyDividends24Handler'
+  - 'core: DivvyDiaryUploader'
+- id: SPA-01
+  area: SPA
+  name: Sparplanliste
+  desc: Sparpläne mit Intervall, Betrag, letzter/nächster Ausführung.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: GET /plans seit 0.2.8; UI geplant v0.6+
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: Pläne mit Intervall, Beträgen, letzter/nächster Ausführung
+  sources:
+  - 'handbuch: en/reference/view/accounts/investment-plans.md'
+  - 'client: InvestmentPlanListView'
+  - 'folio: folio_list_plans'
+- id: SPA-02
+  area: SPA
+  name: Sparplan anlegen/bearbeiten/löschen
+  desc: Kauf/Einlieferung, Einlage, Entnahme, Zinsen; monatlich oder wöchentlich.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: Typ nachträglich nicht änderbar
+  sources:
+  - 'handbuch: en/reference/view/accounts/investment-plans.md'
+  - 'client: InvestmentPlanDialog'
+  - 'folio: plan.create/update/delete'
+- id: SPA-03
+  area: SPA
+  name: Buchungen aus Sparplan erzeugen
+  desc: Fällige Ausführungen manuell buchen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: plan.execute
+  sources:
+  - 'handbuch: en/reference/view/accounts/investment-plans.md'
+  - 'core: InvestmentPlan.generateTransactions'
+  - 'folio: plan.execute'
+- id: SPA-04
+  area: SPA
+  name: Automatische Sparplan-Ausführung
+  desc: Fällige Buchungen beim Öffnen automatisch erzeugen.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: autoGenerate-Flag wird gespeichert, aber nie ausgeführt
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'client: CreateInvestmentPlanTxJob'
+  - 'folio: PlanOps'
+- id: SPA-05
+  area: SPA
+  name: Generierte Sparplan-Buchungen anzeigen
+  desc: Liste der aus einem Plan erzeugten Buchungen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: API liefert nur die Anzahl
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: nur transactionCount je Plan, keine Buchungsliste
+  sources:
+  - 'handbuch: en/reference/view/accounts/investment-plans.md'
+  - 'client: InvestmentPlanListView'
+- id: WAT-01
+  area: WAT
+  name: Watchlists anzeigen
+  desc: Wertpapierlisten mit Kurs, Datum, Tagesänderung.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.8
+    note: keine konfigurierbaren Spalten
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: Einträge mit Kurs, Datum, Tagesänderung
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: SecurityListView(Watchlist)'
+  - 'folio: WatchlistsPage'
+- id: WAT-02
+  area: WAT
+  name: Watchlists verwalten
+  desc: Anlegen, umbenennen, löschen und Wertpapiere hinzufügen/entfernen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: done
+    since: 0.2.8
+    note: inkl. Stern auf Detailseite; Reihenfolge der Listen nicht änderbar
+  api:
+    status: done
+    since: 0.2.8
+    note: watchlist.*; Eintragsreihenfolge per securityUuids, Listenreihenfolge nicht
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'client: Navigation.createWatchlistItem'
+  - 'folio: WatchlistButton'
+- id: WAT-03
+  area: WAT
+  name: Kurse einer Watchlist aktualisieren
+  desc: Kursupdate nur für eine Watchlist.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/online.md'
+  - 'client: WatchlistPriceUpdateMenuContribution'
+- id: KLA-01
+  area: KLA
+  name: Klassifizierung als Kreis/Donut mit Drill-down
+  desc: Aufteilung nach Kategorien als Kreis- oder Donutdiagramm.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Beschriftungen/Legende 0.2.10
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Kategorien mit Wert und Anteil, Drill-down über children/positions
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
+  - 'client: PieChartViewer, DonutViewer'
+  - 'folio: TaxonomiesPage'
+- id: KLA-02
+  area: KLA
+  name: Klassifizierung als Treemap
+  desc: Rechteckdarstellung nach Wert, Färbung nach Kategorie oder TTWROR.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Treemap nach Wert, Färbung nur nach Kategorie (Kategoriefarbe/Palette); keine TTWROR-Färbung wie in PP
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Werte je Kategorie/Position; TTWROR je Wertpapier über /holdings
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
+  - 'client: TreeMapViewer'
+  - 'folio: TaxonomiesPage treemap'
+- id: KLA-03
+  area: KLA
+  name: Klassifizierung im Zeitverlauf
+  desc: Gestapelte Flächendiagramme (in % und absolut).
+  logic: mixed
+  weight: 2
+  pp_since: '0.68'
+  view:
+    status: partial
+    since: 0.1.0
+    note: gestapeltes Flächendiagramm nur absolut (Währung); keine %-Ansicht/Umschaltung wie PP StackedChartViewer
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Kategoriewerte im Zeitverlauf (absolut, % ableitbar)
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
+  - 'client: StackedChartViewer, StackedChartActualValueViewer'
+  - 'folio: GET /taxonomies/history'
+- id: KLA-04
+  area: KLA
+  name: Kategorienbaum mit Ist-Werten
+  desc: Baumansicht mit Ist-Wert, Ist-% und nicht klassifiziertem Anteil, Suche, Filter.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.10
+    note: nur Lesen
+    history:
+    - v: 0.1.0
+      status: partial
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Baum mit Ist-Wert, Ist-% und unassignedValue
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
+  - 'client: DefinitionViewer'
+  - 'folio: TaxonomyTree'
+- id: KLA-05
+  area: KLA
+  name: Klassifizierungen anlegen und verwalten
+  desc: Klassifizierung leer oder aus Vorlage anlegen, umbenennen, kopieren, löschen, sortieren.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: taxonomy.create (leer/PP-Vorlage), taxonomy.update (umbenennen), taxonomy.delete; kein Kopieren (PP Taxonomy.copy) und keine Reihenfolge der Klassifizierungen (PP swapTaxonomy); Kategorien-Reihenfolge
+      nur via category.update
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/managing-taxonomies.md'
+  - 'core: TaxonomyTemplate'
+  - 'folio: taxonomy.create/update/delete'
+- id: KLA-06
+  area: KLA
+  name: Kategorien bearbeiten
+  desc: Kategorien anlegen, umbenennen, färben, verschieben, sortieren.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: category.*
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/managing-taxonomies.md'
+  - 'client: DefinitionViewer'
+  - 'folio: TaxonomyOps'
+- id: KLA-07
+  area: KLA
+  name: Wertpapiere und Konten zuordnen
+  desc: Zuordnung zu Kategorien mit Teilgewichtung (bis 100 %).
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Zuordnungen nur als Positionen im Donut-Drilldown (nur gehaltene); Zuordnungsgewicht nicht sichtbar; Baum (0.2.10) zeigt nur Kategorien
+  edit:
+    status: open
+    since: null
+    note: kein Drag & Drop/Dialog
+  api:
+    status: partial
+    since: 0.1.0
+    note: Schreiben per taxonomy.assign (0.2.8); Lesen ohne Zuordnungsgewicht, nicht gehaltene nur als Pfad in /instruments
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/managing-taxonomies.md'
+  - 'client: SecurityTaxonomyPage, TaxonomyNodeTransfer'
+  - 'folio: PUT /instruments/{uuid}/taxonomies, taxonomy.assign'
+- id: KLA-08
+  area: KLA
+  name: Rebalancing
+  desc: Sollgewichte je Kategorie, Abweichung und Umschichtungsbetrag/-stück.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: targetWeight im DTO, keine Ansicht (geplant)
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: targetWeight und actualWeight lesbar, Soll setzbar (0.2.8); keine Umschichtungsbeträge
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md, en/getting-started/rebalancing.md'
+  - 'client: ReBalancingViewer, TaxonomyModel'
+  - 'core: Rebalancer'
+- id: KLA-09
+  area: KLA
+  name: Rebalancing mit Anlagebetrag
+  desc: Zusätzlichen Betrag zum Zukauf/Abbau auf Positionen verteilen.
+  logic: mixed
+  weight: 2
+  pp_since: '0.86'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Verteilung eines Anlagebetrags
+  sources:
+  - 'client: TaxonomyModel.rebalance'
+  - 'core: Rebalancer'
+- id: KLA-10
+  area: KLA
+  name: Erwartete Rendite je Kategorie
+  desc: Erwartete Rendite pro Kategorie, über den Baum aggregiert.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
+  - 'client: ExpectedReturnsAttachedModel'
+- id: VER-01
+  area: VER
+  name: Vermögensaufstellung
+  desc: Bestände und Kontostände zum Stichtag mit Stück, Kurs, Marktwert, Anteil, Summen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Wertpapierbestände mit Einstand/Gewinn/Anteil; Kasse nicht in der Liste, geschlossene Positionen ausgeblendet
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Bestände inkl. Kasse und geschlossener Positionen zum Stichtag
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/index.md'
+  - 'client: StatementOfAssetsView'
+  - 'core: ClientSnapshot'
+  - 'folio: HoldingsPage, GET /holdings'
+- id: VER-02
+  area: VER
+  name: Zeitmaschine (Stichtag)
+  desc: Vermögensaufstellung zu einem beliebigen vergangenen Datum.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: API asOf seit 0.1.0; UI zeigt immer heute
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: GET /holdings?asOf=… liefert Zeitmaschine
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/index.md'
+  - 'client: TimeMachineDropDown'
+  - 'folio: GET /holdings?asOf'
+- id: VER-03
+  area: VER
+  name: Gruppierung nach Klassifizierung
+  desc: Vermögensaufstellung als nach Kategorien gruppierte Tabelle.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: nur Donut je Klassifizierung, keine gruppierte Tabelle
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Positionen je Kategorie mit Wert und Anteil zum Stichtag
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/index.md'
+  - 'core: GroupByTaxonomy'
+- id: VER-04
+  area: VER
+  name: Zusätzliche Kennzahl-Spalten
+  desc: Devisen, Kursspanne, ATH, SMA, Periodenperformance (TTWROR, IZF) und Dividenden als Spalten.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: feste Spalten; API liefert ttwror/irr je Bestand
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: ttwror, irr, Dividenden je Bestand; kein ATH, SMA, Kursspanne, Devisen
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/index.md'
+  - 'client: StatementOfAssetsViewer, ReportingPeriodColumnOptions'
+- id: VER-05
+  area: VER
+  name: Vermögensdiagramm
+  desc: Vermögen über Zeit mit Einzahlungen, investiertem Kapital, Delta, Erträgen, Gebühren, Steuern.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Wert + investiertes Kapital (0.1.0), Zu-/Abfluss-Balken (0.1.6); keine Delta-/Ertrags-/Gebühren-/Steuer-Reihen
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Wert, investiertes Kapital, Delta, Zu-/Abflüsse (cashflows 0.1.6); keine Ertrags-/Gebühren-/Steuerreihen
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/statement-chart.md'
+  - 'client: StatementOfAssetsHistoryView'
+  - 'folio: PerformanceChart'
+- id: VER-06
+  area: VER
+  name: Bestandsdiagramm
+  desc: Kreis/Donut der Positionen des Portfolios oder eines Kontos.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Donut in Beständen und Übersicht
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Positionen mit weight
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/holdings.md'
+  - 'client: HoldingsPieChartView'
+  - 'folio: HoldingsPage'
+- id: PER-01
+  area: PER
+  name: Performance-Kennzahlen (TTWROR, IZF, absolut)
+  desc: TTWROR kumuliert und p.a., IZF, absolute Performance, Delta.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: TTWROR kum./p.a., IZF, abs. Performance, Max-DD; Delta (Wertänderung) fehlt
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: TTWROR kum./p.a., IZF, absolute Performance
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/index.md'
+  - 'core: PerformanceIndex, IRR'
+  - 'folio: OverviewKpis'
+- id: PER-02
+  area: PER
+  name: Tagesveränderung
+  desc: Veränderung des Portfolios zum Vortag (absolut, %).
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: dayChange und dayChangePct
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/index.md'
+  - 'folio: OverviewPage dayChange'
+- id: PER-03
+  area: PER
+  name: Performance-Berechnung (Herleitung)
+  desc: Wasserfall Anfangswert → Kursgewinne, Erträge, Gebühren, Steuern, Währungsgewinne → Endwert.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: keine Herleitung in der UI (nur abs. Performance + Dividenden als KPI); Komponenten nur per API /overview
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Komponenten (Kursgewinne, Dividenden, Zinsen, Gebühren, Steuern) als KPIs; keine Währungsgewinne, keine Herleitung
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/calculation.md'
+  - 'client: PerformanceView'
+  - 'core: ClientPerformanceSnapshot'
+- id: PER-04
+  area: PER
+  name: Berechnungsdetails je Kategorie
+  desc: Tabellen zu Anfangs-/Endbestand, Erträgen, Gebühren, Steuern je Position.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Berechnungsdetails je Position
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/calculation.md'
+  - 'client: CalculationLineItemPane'
+- id: PER-05
+  area: PER
+  name: Performance vor Steuern
+  desc: Steuern als neutrale Transfers behandeln.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: kein Modus vor Steuern
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/calculation.md'
+  - 'core: WithoutTaxesFilter'
+- id: PER-06
+  area: PER
+  name: Kostenmethode FIFO / gleitender Durchschnitt
+  desc: Einstand und Gewinne wahlweise nach FIFO oder gleitendem Durchschnitt.
+  logic: core
+  weight: 2
+  pp_since: '0.75'
+  view:
+    status: open
+    since: null
+    note: FIFO fest
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: FIFO fest, kein Parameter für gleitenden Durchschnitt
+  sources:
+  - 'handbuch: en/concepts/cost-methodology.md'
+  - 'core: CostMethod, CapitalGainsCalculationMovingAverage'
+- id: PER-07
+  area: PER
+  name: Performance-Diagramm
+  desc: Kumulierte TTWROR über die Zeit.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: eine Reihe (Portfolio/Filter); Vergleiche siehe BEN
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: tägliche accumulatedReturn-Reihe
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
+  - 'client: PerformanceChartView'
+  - 'folio: PerformanceChart'
+- id: PER-08
+  area: PER
+  name: Periodische Renditebalken
+  desc: Tages-, Wochen-, Monats-, Quartals-, Jahresrenditen als Balken.
+  logic: mixed
+  weight: 1
+  pp_since: '0.79'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine periodischen Renditen
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
+  - 'core: Aggregation'
+- id: PER-09
+  area: PER
+  name: Wertpapier-Performance (Tabelle)
+  desc: Je Wertpapier TTWROR, IZF, Gewinne, Dividenden, Gebühren, Steuern, inkl. verkaufter.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Detailseite zeigt Gewinn/Einstand/Dividenden; keine Tabelle, API liefert ttwror/irr
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: ttwror, irr, Gewinne, Dividenden je Wertpapier inkl. geschlossener; keine Gebühren/Steuern je Wertpapier
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/securities.md'
+  - 'client: SecuritiesPerformanceView'
+  - 'core: LazySecurityPerformanceSnapshot'
+- id: RIS-01
+  area: RIS
+  name: Maximaler Drawdown
+  desc: Max. Drawdown mit Dauer und längster Erholungszeit.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: nur MDD % in der Übersicht; Dauer/Erholung fehlen
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: maxDrawdown mit Von/Bis; keine Erholungszeit
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/index.md'
+  - 'core: Risk.Drawdown'
+  - 'folio: OverviewPage DD'
+- id: RIS-02
+  area: RIS
+  name: Volatilität und Semivolatilität
+  desc: Annualisierte Standardabweichung und Downside-Volatilität.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: API liefert volatility seit 0.1.0
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: volatility; keine Semivolatilität
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/index.md'
+  - 'core: Risk.Volatility'
+- id: RIS-03
+  area: RIS
+  name: Sharpe Ratio
+  desc: Sharpe Ratio mit konfigurierbarem risikofreiem Zins.
+  logic: mixed
+  weight: 1
+  pp_since: '0.69'
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+    note: risikofreier Zins (Client-Property)
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: WidgetFactory.SHARPE_RATIO, EditClientPropertiesDialog'
+- id: RIS-04
+  area: RIS
+  name: Aktueller Drawdown und Drawdown-Diagramm
+  desc: Abstand zum Hoch und Underwater-Chart.
+  logic: mixed
+  weight: 1
+  pp_since: '0.70'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: kein aktueller Drawdown, keine Drawdown-Reihe
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: DrawdownChartWidget'
+- id: RIS-05
+  area: RIS
+  name: Rendite/Volatilität-Diagramm
+  desc: Streudiagramm Rendite gegen Volatilität.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Volatilität je Position
+  sources:
+  - 'handbuch: en/reference/index.md'
+  - 'client: ReturnsVolatilityChartView'
+- id: RIS-06
+  area: RIS
+  name: Risiko-Kennzahlen je Wertpapier
+  desc: MDD, Dauer, Volatilität, Semivolatilität pro Wertpapier.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Risikokennzahlen je Wertpapier
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/securities.md'
+  - 'core: LazySecurityPerformanceSnapshot'
+- id: RIS-07
+  area: RIS
+  name: Allzeithoch und Abstand zum ATH
+  desc: ATH des Portfolios bzw. eines Wertpapiers und Abstand dazu.
+  logic: mixed
+  weight: 1
+  pp_since: 0.59.1
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: kein ATH
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'core: AllTimeHigh'
+- id: ERT-01
+  area: ERT
+  name: Erträge-Diagramme (Monat/Quartal/Jahr)
+  desc: Dividenden/Zinsen als Balken je Monat, Quartal, Jahr, mit kumulierter Linie und Jahresvergleich.
+  logic: client
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Monats- und Jahresbalken; keine Quartale, kumulierte Linie, Jahresvergleich
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: byMonth/byYear; keine Quartale
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/payments.md'
+  - 'client: PaymentsPerMonthChartBuilder'
+  - 'folio: DividendsPage'
+- id: ERT-02
+  area: ERT
+  name: Erträge-Matrix Wertpapier × Zeitraum
+  desc: Tabelle Wertpapier × Monat/Quartal/Jahr mit Summen und Durchschnitt.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: nur Summen je Wertpapier
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: bySecurity nur Summen; Matrix nur aus payments ableitbar
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/payments.md'
+  - 'client: PaymentsPerMonthMatrixTab'
+- id: ERT-03
+  area: ERT
+  name: Zahlungsarten und Optionen
+  desc: Modi Dividenden, Zinsen, Steuern, Gebühren, geschlossene Trades, Sparleistung; brutto/netto, Startjahr.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Dividenden+Zinsen mit Steuern/netto; keine weiteren Modi, kein Umschalter
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Dividenden, Zinsen, Steuern, netto; keine Gebühren, Sparleistung, Trade-Modus
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/payments.md'
+  - 'client: PaymentsViewModel.Mode'
+- id: ERT-04
+  area: ERT
+  name: Zahlungskalender (Jahresübersicht)
+  desc: Jahr × Monat-Raster mit Anzahl und Betrag.
+  logic: client
+  weight: 2
+  pp_since: '0.64'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Beträge je Monat; Anzahl nur aus payments ableitbar
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/payments.md'
+  - 'client: PaymentsYearlyOverviewTab'
+- id: ERT-05
+  area: ERT
+  name: Zahlungen je Wertpapier
+  desc: Ertragsbuchungen eines Wertpapiers bzw. der gewählten Zahlungsart.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.6
+    note: Drill-down und Dividenden-Tab
+    history:
+    - v: 0.1.2
+      status: partial
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: payments je Wertpapier bzw. /transactions?securityUuid&type
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/payments.md'
+  - 'client: TransactionsTab'
+  - 'folio: SecurityDividends'
+- id: ERT-06
+  area: ERT
+  name: Dividendenkennzahlen
+  desc: Dividendenrendite (Div %, Div %/Jahr), Periodizität, letzte Zahlung je Wertpapier.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: paymentsCount, lastPaymentDate; keine Dividendenrendite, Periodizität
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/securities.md'
+  - 'core: DividendCalculation'
+- id: ERT-07
+  area: ERT
+  name: Anstehende Dividenden (DivvyDiary)
+  desc: Dividendenankündigungen laden, Ex-Datum nachtragen, kommende Zahlungen anzeigen.
+  logic: mixed
+  weight: 2
+  pp_since: 0.81.5
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+  api:
+    status: partial
+    since: 0.2.8
+    note: Ereignisse inkl. DIVIDEND_PAYMENT lesbar, nur löschbar; kein Abruf
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: UpdateDividendsJob, BackfillExDatesHandler, DividendListWidget'
+  - 'core: DivvyDiaryDividendFeed'
+- id: ERT-08
+  area: ERT
+  name: Erträge nach Konto
+  desc: Dividenden, Zinsen, Gebühren, Steuern je Konto.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Dividenden/Zinsen/Steuern per filter=<Konto>; keine Gebühren
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/calculation.md'
+  - 'core: GroupEarningsByAccount'
+- id: TRA-01
+  area: TRA
+  name: Trades-Liste
+  desc: Offene/geschlossene Trades mit Ein-/Ausstieg, G/V, Haltedauer, IZF, Rendite.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.3
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.3
+    note: offene/geschlossene Trades mit G/V, Haltedauer, IZF, Rendite
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/trades.md'
+  - 'client: TradeDetailsView'
+  - 'core: TradeCollector'
+  - 'folio: TradesPage'
+- id: TRA-02
+  area: TRA
+  name: Trade-Filter und Suche
+  desc: Filter offen/geschlossen, Gewinn/Verlust, Suche.
+  logic: mixed
+  weight: 1
+  pp_since: 0.51.2
+  view:
+    status: partial
+    since: 0.1.3
+    note: offen/geschlossen + Suche; kein Gewinn/Verlust-Filter
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.3
+    note: status offen/geschlossen, Sortierung; keine Suche, kein Gewinn/Verlust-Filter
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/trades.md'
+  - 'client: TradeDetailsView'
+- id: TRA-03
+  area: TRA
+  name: Trade-Gruppierung
+  desc: Zusammengefasst, je Lot oder nach Klassifizierung.
+  logic: core
+  weight: 1
+  pp_since: '0.87'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Gruppierung
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/trades.md'
+  - 'core: TradeGrouping, TradesGroupedByTaxonomy'
+- id: TRA-04
+  area: TRA
+  name: Trades je Wertpapier
+  desc: Trades eines Wertpapiers in dessen Detailansicht.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.3
+    note: Summe G/V ab 0.1.4
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.3
+    note: Trades eines Wertpapiers
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/trades.md'
+  - 'client: TradesPane'
+  - 'folio: InstrumentDetailPage'
+- id: TRA-05
+  area: TRA
+  name: Realisierte/unrealisierte Gewinne
+  desc: Kursgewinne FIFO/gleitender Ø mit Währungsanteil.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Kennzahl in Übersicht/Trades, nur FIFO, kein Währungsanteil
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: realisiert/unrealisiert nach FIFO; kein Währungsanteil, kein gleitender Durchschnitt
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/calculation.md'
+  - 'core: CapitalGainsCalculation'
+- id: TRA-06
+  area: TRA
+  name: Trade-Varianten (Wertpapierwährung, ohne Steuern/Gebühren)
+  desc: Trade-Kennzahlen in Wertpapierwährung oder ohne Steuern und Gebühren.
+  logic: core
+  weight: 1
+  pp_since: 0.77.2
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Varianten
+  sources:
+  - 'client: TradeDetailsView'
+  - 'core: Trade'
+- id: TRA-07
+  area: TRA
+  name: Trade-Statistik
+  desc: Anzahl Trades mit Gewinn/Verlust, mittlere Haltedauer, Turnover-Rate.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.3
+    note: Anzahl, Gewinnquote, mittlere Haltedauer; keine Turnover-Rate
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.3
+    note: Anzahl, Gewinner/Verlierer, Quote, Haltedauer; keine Turnover-Rate
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: WidgetFactory.TRADES_*'
+- id: DSH-01
+  area: DSH
+  name: Dashboards anlegen und konfigurieren
+  desc: Mehrere Dashboards (auch aus Vorlage), Spalten-Layout, Widgets hinzufügen/verschieben, Zeitraum für alle.
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: noch nicht begonnen; feste Übersichtsseite zählt nicht
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+    note: PP-Dashboards aus der Datei werden nicht gelesen
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: DashboardView, WidgetFactory'
+  - 'core: Dashboard'
+- id: DSH-02
+  area: DSH
+  name: Kennzahl-Widgets Vermögen
+  desc: Gesamtsumme, Delta, investiertes Kapital, performanceneutrale Bewegungen, ATH.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: konfigurierbare Dashboards noch nicht begonnen; feste Übersichtsseite zählt nicht
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: WidgetFactory (Vermögensaufstellung)'
+- id: DSH-03
+  area: DSH
+  name: Kennzahl-Widgets Performance/Risiko
+  desc: TTWROR, IZF, kompakte Berechnung, MDD, Volatilität, Sharpe.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: konfigurierbare Dashboards noch nicht begonnen; feste Übersichtsseite zählt nicht
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: WidgetFactory (Performance, Risiko)'
+- id: DSH-04
+  area: DSH
+  name: Chart-Widgets
+  desc: Vermögens-, Performance-, Bestands-, Klassifizierungs-, Rebalancing-, Drawdown-Diagramm, abgeleitete Reihen.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: konfigurierbare Dashboards noch nicht begonnen; feste Übersichtsseite zählt nicht
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: ChartWidget, TaxonomyChartWidget, RebalancingChartWidget'
+- id: DSH-05
+  area: DSH
+  name: Heatmaps
+  desc: Monats-/Jahresrenditen, Erträge, Investitionen, Steuern, Gebühren als Heatmap, Überrendite.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: PerformanceHeatmapWidget, EarningsHeatmapWidget, CostHeatmapWidget'
+- id: DSH-06
+  area: DSH
+  name: Erträge-Widgets
+  desc: Erträge je Monat/Quartal/Jahr, nach Klassifizierung, Ertragsliste.
+  logic: client
+  weight: 2
+  pp_since: '0.63'
+  view:
+    status: open
+    since: null
+    note: Inhalte teils auf Erträge-Seite (ERT)
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: EarningsChartWidget, EarningsByTaxonomyChartWidget'
+- id: DSH-07
+  area: DSH
+  name: Trades-Widgets
+  desc: Anzahl Trades, G/V, Haltedauer, Turnover, Handelsaktivität.
+  logic: mixed
+  weight: 1
+  pp_since: '0.59'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: ActivityWidget, WidgetFactory.TRADES_*'
+- id: DSH-08
+  area: DSH
+  name: Listen- und Text-Widgets
+  desc: Limit überschritten, Termin erreicht, Ereignisse, letzter Kurs, Wechselkurs, Überschrift, Notiz, Website.
+  logic: mixed
+  weight: 1
+  pp_since: '0.56'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: LimitExceededWidget, FollowUpWidget, EventListWidget'
+- id: DSH-09
+  area: DSH
+  name: Spezial-Widgets
+  desc: FIRE-Rechner, Verhältnis, Top Contributors/Performer, Steuer-/Gebührenquote, Sparleistung.
+  logic: mixed
+  weight: 1
+  pp_since: '0.83'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/dashboard.md'
+  - 'client: FIREWidget, RatioWidget, TopContributorsWidget, PortfolioTaxOrFeeRateWidget'
+- id: FIL-01
+  area: FIL
+  name: Berichtszeitraum wählen
+  desc: Auswertungszeitraum für alle Berichte über Dropdown wählen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.8
+    note: Presets 1M…Max seit 0.1.0, eigene Zeiträume seit 0.2.8
+    history:
+    - v: 0.1.0
+      status: partial
+  edit:
+    status: done
+    since: 0.2.8
+    note: eigene Zeiträume anlegen/löschen im PeriodPicker, in Datei gespeichert
+  api:
+    status: done
+    since: 0.2.8
+    note: reportingPeriod.add/remove, reportingPeriods.set
+  sources:
+  - 'handbuch: en/concepts/reporting-period.md'
+  - 'client: ReportingPeriodDropDown'
+  - 'folio: TimeframeBar, PeriodPicker'
+- id: FIL-02
+  area: FIL
+  name: Eigene Berichtszeiträume definieren
+  desc: Zeiträume (letzte X Jahre, von–bis, Jahr X, YTD …) anlegen, löschen, sortieren; in Datei gespeichert.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.8
+  edit:
+    status: done
+    since: 0.2.8
+    note: Sortierung nur via API
+  api:
+    status: done
+    since: 0.2.8
+    note: reportingPeriod.*
+  sources:
+  - 'handbuch: en/concepts/reporting-period.md'
+  - 'client: EditReportingPeriodsDialog'
+  - 'core: ReportingPeriod'
+  - 'folio: ReportingPeriodOps'
+- id: FIL-03
+  area: FIL
+  name: Konten-/Depotfilter
+  desc: Berichte auf einzelne Depots/Konten oder Kombinationen einschränken.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: max. ein Depot oder ein Konto, keine Kombinationen
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: filter=<Depot|Konto>, nur ein Depot/Konto je Filter
+  sources:
+  - 'handbuch: en/reference/view/accounts/grouped-accounts.md'
+  - 'client: ClientFilterDropDown'
+  - 'core: PortfolioClientFilter'
+  - 'folio: ?filter='
+- id: FIL-04
+  area: FIL
+  name: Gespeicherte Filter (Kontengruppen)
+  desc: Benannte Kombinationen aus Konten/Depots mit Eigentumsanteil verwalten.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: CLIENT_FILTER_DEFINITIONS nicht gelesen (geplant v0.4)
+  edit:
+    status: open
+    since: null
+  api:
+    status: open
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/accounts/grouped-accounts.md'
+  - 'client: GroupedAccountsListView, EditClientFilterDialog'
+- id: FIL-05
+  area: FIL
+  name: Filter nach Klassifizierung
+  desc: Berichte auf Kategorien einer Klassifizierung einschränken.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.8
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: filter=<taxonomyId>:<categoryId>, kombinierbar
+  sources:
+  - 'client: dataseries CLASSIFICATION'
+  - 'core: ClientClassificationFilter'
+  - 'folio: ?filter=<tax>:<cat>'
+- id: FIL-06
+  area: FIL
+  name: Berichtswährung umschalten
+  desc: Auswertungen in einer anderen Währung anzeigen.
+  logic: core
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.1.0
+    note: Geräteeinstellung, seit 0.2.8 unter Einstellungen
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: currency-Parameter aller Berichte
+  sources:
+  - 'handbuch: en/reference/file/currency.md'
+  - 'client: SelectReportingCurrencyHandler'
+  - 'folio: ?currency='
+- id: FIL-07
+  area: FIL
+  name: Basiswährung der Datei ändern
+  desc: Basiswährung des Portfolios festlegen bzw. ändern.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: open
+    since: null
+    note: nur bei Neuanlage
+  api:
+    status: partial
+    since: 0.1.0
+    note: baseCurrency lesbar (GET /files), änderbar nur ohne Buchungen (0.2.8)
+  sources:
+  - 'handbuch: en/reference/file/currency.md'
+  - 'core: Client.baseCurrency'
+  - 'folio: FileOps'
+- id: FIL-08
+  area: FIL
+  name: Umrechnung mit EZB-Wechselkursen
+  desc: Fremdwährungen tagesgenau mit EZB-Referenzkursen umrechnen.
+  logic: core
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.8
+    note: vor 0.2.8 nur feste Kurse von 2015
+    history:
+    - v: 0.1.0
+      status: partial
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: alle Berichte rechnen mit EZB-Kursen
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'handbuch: en/reference/view/general-data/currencies.md'
+  - 'core: ECBExchangeRateProvider'
+  - 'folio: ExchangeRateService'
+- id: FIL-09
+  area: FIL
+  name: Wechselkurse und Währungsrechner
+  desc: Wechselkurse mit Verlauf anzeigen, Betrag zu einem Datum umrechnen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: keine Wechselkurse/Umrechnung
+  sources:
+  - 'handbuch: en/reference/view/general-data/currencies.md'
+  - 'client: ExchangeRatesListTab'
+- id: FIL-10
+  area: FIL
+  name: Eigene Wechselkurse
+  desc: Wertpapier mit Zielwährung als Wechselkursquelle (z. B. EURVND=X).
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: Umrechnung in allen Ansichten nutzt Wertpapiere mit Zielwährung (PP SecurityBasedExchangeRateProvider via ExchangeRateProviderFactory(client)); Zielwährung/Wechselkursliste werden nicht angezeigt
+  edit:
+    status: open
+    since: null
+    note: keine UI für Zielwährung
+  api:
+    status: done
+    since: 0.2.8
+    note: instrument.create/update targetCurrency; wirkt in Umrechnung (PP-Provider)
+  sources:
+  - 'handbuch: de/how-to/waehrungen.md'
+  - 'core: SecurityBasedExchangeRateProvider'
+- id: BEN-01
+  area: BEN
+  name: Benchmark im Performance-Diagramm
+  desc: Beliebiges Wertpapier/Index als Vergleichsreihe (Buy-and-Hold).
+  logic: mixed
+  weight: 3
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: geplant v0.4
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Kursreihe eines Wertpapiers lesbar, keine Benchmark-Reihe
+  sources:
+  - 'handbuch: en/how-to/benchmarking.md'
+  - 'client: DataSeries SECURITY_BENCHMARK'
+  - 'core: PerformanceIndex.forSecurity'
+- id: BEN-02
+  area: BEN
+  name: Inflationsvergleich (HICP)
+  desc: Verbraucherpreisindex als Vergleichsreihe.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: HICP-Kursreihe lesbar, kein Inflationsvergleich
+  sources:
+  - 'handbuch: en/reference/file/new.md'
+  - 'core: EurostatHICPQuoteFeed'
+- id: BEN-03
+  area: BEN
+  name: Vergleichsreihen Konten/Depots/Wertpapiere/Kategorien
+  desc: Mehrere Reihen je Konto, Depot, Filter, Kategorie, auch abgeleitet oder vor Steuern.
+  logic: mixed
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: partial
+    since: 0.1.0
+    note: Reihen je Depot/Konto (0.1.0) und Kategorie (0.2.8) per filter; keine abgeleiteten/vor Steuern
+  sources:
+  - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
+  - 'client: PerformanceChartSeriesBuilder, DerivedDataSeries'
+- id: BEN-04
+  area: BEN
+  name: Mehrere Wertpapiere im Kursdiagramm
+  desc: Kursverläufe mehrerer Wertpapiere vergleichen.
+  logic: client
+  weight: 1
+  pp_since: '0.77'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.1.0
+    note: Kursreihen je Wertpapier abrufbar
+  sources:
+  - 'client: SecuritiesChart (Mehrfachauswahl)'
+- id: ANS-01
+  area: ANS
+  name: Spaltenkonfiguration
+  desc: Spalten ein-/ausblenden, umbenennen, sortieren, Summenzeile.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.2
+    note: Sortierung, gespeichert im Browser; keine Spaltenwahl
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/how-to/user-interface.md'
+  - 'client: ShowHideColumnHelper'
+- id: ANS-02
+  area: ANS
+  name: Gespeicherte Tabellen- und Diagrammansichten
+  desc: Benannte Spaltenlayouts und Datenreihen-Sets je Ansicht.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: PP-Ansichtskonfigurationen werden nicht gelesen
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/statement-chart.md'
+  - 'client: ConfigurationStore, DataSeriesConfigurator'
+- id: ANS-03
+  area: ANS
+  name: Diagramm-Werkzeuge
+  desc: Fadenkreuz, Messwerkzeug, Zoom, Legende (Farbe, Linie/Fläche, ausblenden).
+  logic: client
+  weight: 1
+  pp_since: 0.64.2
+  view:
+    status: partial
+    since: 0.1.0
+    note: Tooltips mit Achsenzeiger (gestrichelte Linie), Vollbild; kein Zoom (nur Zeitraumwahl), kein Messwerkzeug, keine Legendenkonfiguration/Serien ausblenden
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/reports/statement/statement-chart.md'
+  - 'client: ChartToolsManager, CrosshairTool'
+- id: ANS-04
+  area: ANS
+  name: Diskreter Modus
+  desc: Geldbeträge maskieren.
+  logic: client
+  weight: 2
+  pp_since: 0.58.5
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/view/options.md'
+  - 'client: ActivateDiscreetModeHandler'
+- id: ANS-05
+  area: ANS
+  name: Theme hell/dunkel
+  desc: Helles, dunkles oder System-Theme, Schriftgröße.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: nur Hell/Dunkel-Umschalter (Standard dunkel); kein System-Theme, keine Schriftgröße (nur Browser-Zoom); PP bietet automatisch + Schriftgröße
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: ThemePreferencePage'
+  - 'folio: SettingsPage'
+- id: ANS-06
+  area: ANS
+  name: Farbschema Gewinn/Verlust
+  desc: Grün/Rot, Blau/Orange, Asien (Rot = Gewinn).
+  logic: client
+  weight: 1
+  pp_since: '0.82'
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: ValueColorScheme'
+- id: ANS-07
+  area: ANS
+  name: Sprache und Zahlenformat
+  desc: UI-Sprache, Gebietsschema für Datums-/Zahlenformat.
+  logic: client
+  weight: 2
+  pp_since: vor 2021
+  view:
+    status: partial
+    since: 0.1.0
+    note: 'nur DE/EN (PP: 18+ Sprachen)'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: LanguagePreferencePage'
+  - 'folio: SettingsPage'
+- id: ANS-08
+  area: ANS
+  name: Darstellungsoptionen
+  desc: Nachkommastellen, Währungscode, 'p.a.', ISIN/Ticker im Wertpapiernamen, Mengennotierung.
+  logic: mixed
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: FormattingPreferencePage, PresentationPreferencePage'
+  - 'core: SecurityNameConfig'
+- id: ANS-09
+  area: ANS
+  name: Befehlspalette und Tastenkürzel
+  desc: Schnellzugriff (Strg+G) und Kürzel für häufige Aktionen.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/how-to/shortcuts.md'
+  - 'client: CommandPalettePopup'
+- id: ANS-10
+  area: ANS
+  name: Erklär-Tooltips zu Kennzahlen
+  desc: Info-Symbole, die erklären, wie eine Kennzahl berechnet wird (z. B. TTWROR, IZF, Kaufkraft).
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+    note: 'Inspirationsquelle: welche Erklärungen PP zeigt, prüfen'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'client: util/InfoToolTip'
+- id: EIN-01
+  area: EIN
+  name: Handelskalender ansehen
+  desc: Feiertage der Börsenkalender je Jahr anzeigen.
+  logic: core
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: open
+    since: null
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: open
+    since: null
+    note: Kalender nicht abrufbar
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: CalendarPreferencePage'
+  - 'core: TradeCalendarManager'
+- id: EIN-02
+  area: EIN
+  name: Fehlerprotokoll
+  desc: Fehlerprotokoll anzeigen und speichern.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: done
+    since: 0.2.8
+    note: Log-Seite mit Fehlern, rotierende Logdatei
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.8
+    note: errorLog in GET /notices, als erledigt markierbar
+  sources:
+  - 'handbuch: en/reference/help/trouble-shooting.md'
+  - 'client: ExceptionView'
+  - 'folio: Log page'
+- id: EIN-03
+  area: EIN
+  name: Programmierschnittstelle (REST-API/MCP)
+  desc: PP hat seit 0.89 eine lokale REST-API mit 16 MCP-Tools; Folio bietet dasselbe über das Netz.
+  logic: core
+  weight: 1
+  pp_since: '0.89'
+  view:
+    status: done
+    since: 0.1.0
+    note: Folio-API liest alles, was die PP-API liest (Dateien, Wertpapiere, Konten, Bestände, Performance, Trades)
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: done
+    since: 0.2.0
+    note: Lesen seit 0.1.0; Folio schreibt fast das ganze Modell; fehlt gleitender Durchschnitt
+    history:
+    - v: 0.1.0
+      status: partial
+  sources:
+  - 'client: RestApiPreferencePage'
+  - 'core: name.abuchen.portfolio.rest'
+  - 'folio: MCP-Server'
+- id: EIN-04
+  area: EIN
+  name: Proxy-Einstellungen
+  desc: HTTP-Proxy für Downloads.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+    note: 'entfällt: Proxy ist Serverkonfiguration'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: ProxyPreferencePage'
+- id: EIN-05
+  area: EIN
+  name: Update-Prüfung
+  desc: Programm-Updates prüfen und installieren.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+    note: 'entfällt: Updates über das Docker-Image'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/check-updates.md'
+  - 'client: update/*'
+- id: EIN-06
+  area: EIN
+  name: Desktop-Integration
+  desc: Dateiverknüpfung, Drag & Drop aufs Fenster, Flatpak-Portal, SWT-Chart-Bibliothek, GUI zurücksetzen.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+    note: 'entfällt: Web-Pendant ist Upload/Drop im Import'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/preferences.md'
+  - 'client: OSXStartupAddon, ImportFromFileDropAdapter, FlatpakDocumentPortal'
+- id: EIN-07
+  area: EIN
+  name: Willkommensseite und Hilfe-Links
+  desc: Startseite mit Aktionen, Handbuch-, Forum- und Über-Dialog.
+  logic: client
+  weight: 1
+  pp_since: vor 2021
+  view:
+    status: n/a
+    since: null
+    note: 'entfällt: Desktop-Startseite'
+  edit:
+    status: n/a
+    since: null
+  api:
+    status: n/a
+    since: null
+  sources:
+  - 'handbuch: en/reference/help/welcome.md, about.md'
+  - 'client: WelcomePart, AboutDialog'
