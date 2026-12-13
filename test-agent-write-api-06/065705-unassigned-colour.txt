@@ -1,0 +1,9 @@
+# overview allocation slice '$unassigned$' (Without classification): colour seen per server process
+# same file content in all rows; only the process differs
+run A: live after round-1 writes            #80a7ab
+run B: fresh load of round-1 file           #88aab6 (same value on 3 calls)
+run B: live after round-2 writes (before restart) #8bbebd
+run C: fresh load of round-2 file           #878d8c (same value on repeat calls)
+run D: fresh load of round-2 file           #ded7e6
+run F: fresh load of round-1 file           #d89ecc
+run E/G/J: fresh load of unmodified fixture  no unassigned slice
