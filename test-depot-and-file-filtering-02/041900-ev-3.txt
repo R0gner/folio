@@ -1,0 +1,3 @@
+control-folio audit-ui (desktop 1440x900, dark, /holdings, Brokerage selected)
+contrast ratio 3.11 need 4.5 text "Portfolio" sel span fontSize 11
+contrast ratio 3.11 need 4.5 text "Analysis" sel span fontSize 11
