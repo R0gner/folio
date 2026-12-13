@@ -1,0 +1,10 @@
+Synthetic 4000-transaction file (60 instruments, 4000 transactions, 697 trades), Folio 0.2.10.
+Pre-restart GET /api/v1/files/sample/trades vs post-restart (data dir copied, relaunched with --fixtures):
+- trades count: 697 / 697
+- trade ids that differ: 124 (only the trailing occurrence counter changes)
+  pre : 1248364c-...:07c59d95-...:2023-05-16:2025-01-31:8
+  post: 1248364c-...:07c59d95-...:2023-05-16:2025-01-31:8   (same)
+  pre : 1248364c-4db5-4d0c-9663-799f6218f60f:07c59d95-4694-477e-8b90-805312c5ee69:2023-05-16:open:11
+  post: 1248364c-4db5-4d0c-9663-799f6218f60f:07c59d95-4694-477e-8b90-805312c5ee69:2023-05-16:open:12
+- all other trade fields (summary, status, P&L, dates, amounts): identical
+Same check on the untouched fixtures/sample.xml (13 trades): 0 ids differ.
