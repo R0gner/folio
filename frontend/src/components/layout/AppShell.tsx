@@ -280,9 +280,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       style={{ '--folio-sidebar-width': collapsed ? '4rem' : '14rem' } as CSSProperties}
       className="min-h-dvh flex bg-bg text-fg"
     >
+      {/* Bypass block (WCAG 2.4.1): the first Tab stop, visible only while focused. */}
+      <a
+        href="#folio-main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('folio-main')?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-fg focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent/60"
+      >
+        {t('controls.skipToContent')}
+      </a>
       {/* Desktop brand: one fixed element that glides between the start of the sidebar's top row
           (expanded, collapse button at the row's right end) and the start of the header bar
-          (collapsed, the expand button then fills the narrow sidebar row), so the logo never disappears. First in the DOM so it is also the first Tab stop. */}
+          (collapsed, the expand button then fills the narrow sidebar row), so the logo never disappears. First in the DOM after the skip link, so it is also the first navigation Tab stop. */}
       <NavLink
         to="/"
         style={{ transform: `translateX(${collapsed ? '5.5rem' : '1.25rem'})` }}
@@ -488,7 +499,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop (no bottom nav padding!) */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-6 md:px-6 md:py-6 md:pb-8 min-w-0">
+        <main id="folio-main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-6 md:px-6 md:py-6 md:pb-8 min-w-0">
           {children}
         </main>
       </div>

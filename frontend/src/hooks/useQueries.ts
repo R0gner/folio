@@ -6,22 +6,64 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
-import type { Change, CsvImportPreset, ImportFileProgress, PortfolioFileSummary, TradeSortField, TradeStatusFilter } from '@/api/types';
+import type {
+  Change,
+  CsvImportPreset,
+  ImportFileProgress,
+  OverviewResponse,
+  PortfolioFileSummary,
+  TaxonomiesResponse,
+  TaxonomyHistoryResponse,
+  TradeSortField,
+  TradeStatusFilter,
+} from '@/api/types';
+import { localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
 
 const LIST_STALE_TIME = 5 * 60_000;
 const LIST_GC_TIME = 10 * 60_000;
+const FILES_POLL_INTERVAL = 15_000;
 
+/**
+ * The file list with each file's `revision`. Polled lightly and refetched on focus, so a file that
+ * appears in the data folder opens and writes from elsewhere reach this tab (see `useRevisionSync`).
+ */
 export function useFilesQuery() {
   const { authenticated, isChecking } = useAuth();
   return useQuery({
     queryKey: ['files'],
     queryFn: () => api.getFiles(),
     enabled: authenticated && !isChecking,
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: IS_DEMO_MODE ? false : FILES_POLL_INTERVAL,
   });
+}
+
+/**
+ * Marks a file's cached read models stale once its revision moves, so writes from another tab, the
+ * REST/MCP API or an external edit picked up by the file watcher show without a reload: active
+ * queries refetch now, the rest on their next mount. Own writes trigger it too, which costs only
+ * a cache hit on the backend (reports are cached per revision).
+ */
+export function useRevisionSync(files: PortfolioFileSummary[] | undefined) {
+  const queryClient = useQueryClient();
+  const seen = useRef<Map<string, number> | null>(null);
+  useEffect(() => {
+    if (!files) return;
+    const previous = seen.current;
+    seen.current = new Map(files.map((f) => [f.id, f.revision]));
+    if (!previous) return;
+    const changed = new Set(
+      files.filter((f) => previous.has(f.id) && previous.get(f.id) !== f.revision).map((f) => f.id),
+    );
+    if (changed.size === 0) return;
+    void queryClient.invalidateQueries({ predicate: (q) => changed.has(q.queryKey[1] as string) });
+  }, [files, queryClient]);
 }
 
 export function useAccountsQuery() {
@@ -57,7 +99,10 @@ export function useInfiniteLedgerQuery(uuid: string | undefined, pageSize = 50) 
 export function useOverviewQuery() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const { t } = useTranslation();
+  const select = useCallback((data: OverviewResponse) => localizeOverview(data, t), [t]);
   return useQuery({
+    select,
     queryKey: ['overview', selectedFileId, filter, currency, dateRange.from, dateRange.to],
     queryFn: () =>
       api.getOverview(selectedFileId!, {
@@ -90,14 +135,16 @@ export function usePerformanceQuery() {
   });
 }
 
-export function useHoldingsQuery(includeZero = false) {
+/** `to`: value the holdings as of that day (default today). */
+export function useHoldingsQuery(includeZero = false, to?: string) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['holdings', selectedFileId, filter, currency, includeZero],
+    queryKey: ['holdings', selectedFileId, filter, currency, includeZero, to],
     queryFn: () =>
       api.getHoldings(selectedFileId!, {
         filter,
+        to,
         currency,
         includeZero,
       }),
@@ -164,16 +211,21 @@ export function useDividendsQuery(overrideRange?: { from?: string; to?: string }
   });
 }
 
-export function useTaxonomiesQuery() {
+/** `to`: value the categories as of that day (default today). */
+export function useTaxonomiesQuery(to?: string) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
+  const { t } = useTranslation();
+  const select = useCallback((data: TaxonomiesResponse) => localizeTaxonomies(data, t), [t]);
   return useQuery({
-    queryKey: ['taxonomies', selectedFileId, filter, currency],
+    queryKey: ['taxonomies', selectedFileId, filter, currency, to],
     queryFn: () =>
       api.getTaxonomies(selectedFileId!, {
         filter,
+        to,
         currency,
       }),
+    select,
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -195,7 +247,10 @@ export function useTaxonomyTreeQuery() {
 export function useTaxonomyHistoryQuery(taxonomyId: string | null | undefined) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const { t } = useTranslation();
+  const select = useCallback((data: TaxonomyHistoryResponse) => localizeTaxonomyHistory(data, t), [t]);
   return useQuery({
+    select,
     queryKey: [
       'taxonomy-history',
       selectedFileId,
@@ -447,6 +502,8 @@ function useChangesMutation(queryKey: string) {
       await queryClient.invalidateQueries({ queryKey: ['backups'] });
       await queryClient.invalidateQueries({ queryKey: ['audit'] });
     },
+    // A rejected write usually means the list changed elsewhere (e.g. deleted in another tab).
+    onError: () => queryClient.invalidateQueries({ queryKey: [queryKey] }),
   });
 }
 

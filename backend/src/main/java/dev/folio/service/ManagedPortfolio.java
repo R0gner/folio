@@ -70,6 +70,11 @@ public final class ManagedPortfolio {
         this.poisonedReason = null;
     }
 
+    /** The file on disk got a new mtime but holds the loaded content. Must only be called while holding the write lock. */
+    public void adoptMtime(Instant diskMtime) {
+        this.loadedMtime = diskMtime;
+    }
+
     /** Must only be called while holding the write lock. */
     public void markSaved(Instant newMtime, String newSha256) {
         this.loadedMtime = newMtime;

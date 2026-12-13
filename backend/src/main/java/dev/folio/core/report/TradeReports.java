@@ -57,15 +57,12 @@ public final class TradeReports {
         for (Security security : targetSecurities) {
             try {
                 List<Trade> collected = collector.collect(security);
-                int idx = 0;
                 for (Trade trade : collected) {
                     boolean closed = trade.isClosed();
                     if ("open".equals(normalizedStatus) && closed) {
-                        idx++;
                         continue;
                     }
                     if ("closed".equals(normalizedStatus) && !closed) {
-                        idx++;
                         continue;
                     }
 
@@ -74,8 +71,12 @@ public final class TradeReports {
                     Portfolio portfolio = trade.getPortfolio();
                     String portfolioUuid = portfolio != null ? portfolio.getUUID() : "none";
                     String portfolioName = portfolio != null ? portfolio.getName() : null;
+                    // Keyed by the trade's own first and last booking: PP's trade order for bookings at the
+                    // same time is not stable across loads, so a running index would change after a restart.
                     String id = security.getUUID() + ":" + portfolioUuid + ":" + entryDate + ":"
-                        + (exitDate != null ? exitDate : "open") + ":" + idx;
+                        + (exitDate != null ? exitDate : "open") + ":"
+                        + trade.getTransactions().get(0).getTransaction().getUUID()
+                        + (closed ? ":" + trade.getLastTransaction().getTransaction().getUUID() : "");
 
                     items.add(new TradeItem(
                         id,
@@ -95,7 +96,6 @@ public final class TradeReports {
                         PpNumberUtil.rate(trade.getIRR()),
                         currency
                     ));
-                    idx++;
                 }
             } catch (TradeCollectorException e) {
                 warnings.add(security.getName() + ": " + e.getReason().name());

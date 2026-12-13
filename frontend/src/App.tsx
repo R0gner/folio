@@ -24,7 +24,7 @@ import { AuthProvider } from '@/hooks/AuthProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { PortfolioProvider } from '@/hooks/PortfolioProvider';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useFilesQuery } from '@/hooks/useQueries';
+import { useFilesQuery, useRevisionSync } from '@/hooks/useQueries';
 import { AccountsPage } from '@/pages/AccountsPage';
 import { ActivityPage } from '@/pages/ActivityPage';
 import { NoticesPage } from '@/pages/NoticesPage';
@@ -73,6 +73,7 @@ function FolioRoutes() {
   const { authMode, authenticated, isChecking, proxyAuthExpired, retryExternalAuth } = useAuth();
   const { setFiles } = usePortfolio();
   const filesQuery = useFilesQuery();
+  useRevisionSync(filesQuery.data?.files);
 
   useEffect(() => {
     if (navigationType === 'PUSH') {

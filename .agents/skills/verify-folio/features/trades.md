@@ -32,5 +32,6 @@ Preconditions:
 
 ## Gotchas
 
+- A trade's `id` is built from the security, depot, dates and the UUIDs of its first (and, when closed, last) booking, so it survives a restart of the same file.
 - `TradeCollector` warnings (e.g. negative share balances in malformed external files) are returned in the `warnings` array rather than failing the request.
 - In `fixtures/sample.xml`, `Bitcoin` is the primary security with closed FIFO trades; ETFs in `sample.xml` have open trades only.

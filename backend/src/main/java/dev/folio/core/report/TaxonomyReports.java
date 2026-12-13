@@ -36,6 +36,17 @@ public final class TaxonomyReports {
 
     private static final int MAX_HISTORY_POINTS = 140;
 
+    // Ties broken by name and uuid: PP's unassigned bucket comes from a hash map, so equal values would
+    // otherwise come out in a different order after a restart.
+    private static final Comparator<TaxonomyLeafItem> LEAF_ORDER =
+        Comparator.comparingDouble(TaxonomyLeafItem::value).reversed()
+            .thenComparing(TaxonomyLeafItem::name, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(TaxonomyLeafItem::uuid);
+    private static final Comparator<TaxonomyPositionItem> POSITION_ORDER =
+        Comparator.comparingDouble(TaxonomyPositionItem::marketValue).reversed()
+            .thenComparing(TaxonomyPositionItem::name, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(TaxonomyPositionItem::uuid);
+
     private TaxonomyReports() {}
 
     public static TaxonomiesReport taxonomies(String fileId, Client rawClient, String filter,
@@ -262,8 +273,8 @@ public final class TaxonomyReports {
             items.add(leafItem(pos, val, totalValue));
             positions.add(positionItem(pos, val, totalValue));
         }
-        items.sort(Comparator.comparingDouble(TaxonomyLeafItem::value).reversed());
-        positions.sort(Comparator.comparingDouble(TaxonomyPositionItem::marketValue).reversed());
+        items.sort(LEAF_ORDER);
+        positions.sort(POSITION_ORDER);
 
         double childrenValue = children.stream().mapToDouble(TaxonomyCategoryNode::actualValue).sum();
         double actualValue = directValue + childrenValue;
@@ -296,7 +307,7 @@ public final class TaxonomyReports {
             if (val == 0.0) continue;
             items.add(leafItem(pos, val, totalValue));
         }
-        items.sort(Comparator.comparingDouble(TaxonomyLeafItem::value).reversed());
+        items.sort(LEAF_ORDER);
         return items;
     }
 
@@ -307,7 +318,7 @@ public final class TaxonomyReports {
             if (val == 0.0) continue;
             positions.add(positionItem(pos, val, totalValue));
         }
-        positions.sort(Comparator.comparingDouble(TaxonomyPositionItem::marketValue).reversed());
+        positions.sort(POSITION_ORDER);
         return positions;
     }
 

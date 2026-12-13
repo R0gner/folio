@@ -52,7 +52,11 @@ public final class PerformanceReports {
         double netTransfersSum = 0.0;
         for (int i = 0; i < dates.length; i++) {
             double transfer = PpNumberUtil.amount(transfers[i]);
-            netTransfersSum += transfer;
+            // PP values the first day's flows into the start value (totals[0]); counting them again
+            // would break endValue - startValue - netTransfers == absoluteGain.
+            if (i > 0) {
+                netTransfersSum += transfer;
+            }
             if (transfers[i] != 0L) {
                 nonZeroTransferByDate.put(dates[i], round2(transfer));
             }

@@ -119,7 +119,7 @@ function SectionHeader({
         >
           {topRow(true)}
         </div>
-        <div className={cn('sticky top-12 md:top-14 z-20 bg-surface md:bg-bg', children && 'md:mb-3!')}>{tabs}</div>
+        <div className={cn('folio-sticky-tabs sticky top-12 md:top-14 z-20 bg-surface md:bg-bg', children && 'md:mb-3!')}>{tabs}</div>
         {children && (
           <div className="px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
             {children}

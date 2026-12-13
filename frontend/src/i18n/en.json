@@ -23,6 +23,7 @@
     "mobile": "Mobile navigation"
   },
   "controls": {
+    "skipToContent": "Skip to content",
     "allDepots": "All Accounts & Depots",
     "portfolioFile": "Portfolio file",
     "depotFilter": "Accounts & depots",
@@ -129,7 +130,8 @@
     "buyMarker": "Buy",
     "sellMarker": "Sell",
     "positionSummary": "Position Summary",
-    "shares": "Shares",
+    "shareCount_one": "{{shares}} Share",
+    "shareCount_other": "{{shares}} Shares",
     "marketValue": "Market Value",
     "costBasis": "Cost Basis",
     "averagePrice": "Avg. Purchase Price",

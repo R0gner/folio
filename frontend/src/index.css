@@ -96,6 +96,21 @@ body {
 html {
   scrollbar-gutter: stable;
 }
+
+/* Keyboard focus and scrollIntoView stop below the sticky top bar (h-12 / md:h-14) and, on pages
+   with page tabs, below the tab bar sticking under it, so a focused control is never hidden. */
+html {
+  --folio-sticky-top: 3rem;
+  scroll-padding-top: calc(var(--folio-sticky-top) + 0.5rem);
+}
+@media (min-width: 48rem) {
+  html {
+    --folio-sticky-top: 3.5rem;
+  }
+}
+html:has(.folio-sticky-tabs) {
+  scroll-padding-top: calc(var(--folio-sticky-top) + 2.75rem + 0.5rem);
+}
 html:has(> body[data-scroll-locked]),
 html.folio-scroll-locked {
   overflow-y: hidden;
