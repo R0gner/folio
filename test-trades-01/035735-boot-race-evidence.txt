@@ -1,0 +1,14 @@
+## Evidence: early responses after launch differ from steady state (sample.xml, unmodified)
+Instance A (3 launches reproduced):
+  launch -> first GET /api/v1/files/sample/trades (immediately): totalProfitLoss -1256.59, averageReturnPct 0.15184621
+  after ~3 s:                                                 totalProfitLoss -1313.72, averageReturnPct 0.15097123
+  2nd launch: 3 immediate calls -> -1256.59 x3; after sleep 3 -> -1313.72
+  3rd launch: immediate -1256.59; after 3 s -1313.72
+
+Diff of the single trade that changes (early vs steady):
+  Amazon.com Inc. (USD security, Brokerage Account, OPEN 20 sh, bought 2022-04-27):
+  early:  entryValue 2469.55  exitValue 1282.76  profitLoss -1186.79  returnPct -0.48056933  irr -0.13184549
+  steady: entryValue 2528.58  exitValue 1284.66  profitLoss -1243.92  returnPct -0.4919441   irr -0.13598475
+
+folio.log startup order: 'Folio v0.2.10 started' ... then '[folio-fx-rates] ECB exchange rates updated in 1103 ms'
+(the ECB rate load is asynchronous; the first trade requests were served before it completed, as far as the log shows)
