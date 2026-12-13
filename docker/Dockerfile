@@ -35,7 +35,7 @@ RUN for wait in 0 20 40; do sleep $wait; ./gradlew --no-daemon resolveDependenci
 
 # Copy backend source and assemble installDist (bin/folio-backend + lib/*.jar)
 COPY backend/src ./src
-RUN ./gradlew --no-daemon installDist -x test
+RUN ./gradlew --no-daemon installDist -x test -PskipErrorProne
 
 # -----------------------------------------------------------------------------
 # Stage 3: Minimal Non-Root Runtime Image (linux/amd64 + linux/arm64)
