@@ -7,7 +7,7 @@ import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPer
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
-import { createEventSnap } from './eventSnap';
+import { createPixelColumns } from './eventSnap';
 
 interface PerformanceChartProps {
   series: PerformanceSeriesPoint[];
@@ -71,7 +71,7 @@ export function PerformanceChart({
   const { t } = useTranslation();
   const chartRef = useRef<ECharts | null>(null);
 
-  const { option, snapX } = useMemo(() => {
+  const option = useMemo(() => {
     const tokens = getChartThemeTokens(theme);
     const dates = series.map((p) => p.date);
     const primaryData =
@@ -120,8 +120,8 @@ export function PerformanceChart({
     }
     const hasCashflowBars = mode === 'value' && maxAbsCashflow > 0;
 
-    // Bookings closer than a pixel are one spot; the pointer snaps onto spots near it.
-    const snap = createEventSnap(chartRef, dates.length, [...cashflowsAt.keys()].sort((a, b) => a - b));
+    // On long periods several days share a pixel column; the tooltip sums the cashflows of the pointer's column.
+    const columnAt = createPixelColumns(chartRef, dates.length);
 
     const chartSeries: Record<string, unknown>[] = [
       {
@@ -173,8 +173,6 @@ export function PerformanceChart({
           type: 'bar',
           yAxisIndex: 1,
           barMaxWidth: 8,
-          // Thousands of days on a phone are a fraction of a pixel each; keep every bar visible.
-          barMinWidth: 3,
           silent: true,
           tooltip: { show: false },
           z: 1,
@@ -272,7 +270,7 @@ export function PerformanceChart({
           // Always two lines, empty ones kept, so the tooltip keeps its size while scrubbing.
           let cashflowHtml = '';
           if (hasCashflowBars) {
-            const spot = snap.clusterAt(idx);
+            const spot = columnAt(idx);
             const sums = { in: { count: 0, amount: 0 }, out: { count: 0, amount: 0 } };
             if (spot) {
               for (let i = spot.from; i <= spot.to; i++) {
@@ -328,7 +326,7 @@ export function PerformanceChart({
       yAxis: yAxes,
       series: chartSeries,
     };
-    return { option, snapX: hasCashflowBars ? snap.snapX : undefined };
+    return option;
   }, [series, cashflows, mode, currency, theme, locale, t]);
 
   return (
@@ -338,7 +336,6 @@ export function PerformanceChart({
       ariaLabel={t('overview.performanceChart')}
       touchScrub
       chartRef={chartRef}
-      snapX={snapX}
     />
   );
 }
