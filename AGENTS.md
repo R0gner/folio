@@ -99,6 +99,7 @@ Every route is built from the same parts, so a new page is mostly configuration.
 - **No copy-paste drift:** Extract shared helpers once a pattern repeats across 2+ files.
 - **Test behavior, not implementation:** Backend tests verify real Portfolio Performance calculations against `fixtures/` and HTTP/concurrency contracts. Avoid brittle mock-heavy tests.
 - **Keep comments minimal and high-signal:** Explain *why* (workarounds, concurrency ordering, PP core quirks), never *what* the code already says.
+- **Public repo, no private details:** Never write private infrastructure (hostnames, domains, IPs, ports, home paths, servers, deployment setups) or personal references ("X approved", someone's preferences) into files, commits or PR text. Say "the maintainer" and "your instance"; examples use placeholders like `<server>` or `/path/to/folio`.
 - **Record non-trivial decisions:** Add a short ADR in `docs/adr/` whenever changing an architectural invariant, API contract, or persistence rule.
 
 ## 5. Verification & Feature Map Contract
@@ -113,7 +114,7 @@ Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a l
 - **Prove changes live:** Whenever you add or change a user-facing feature, update its feature map entry and prove the real user path end-to-end (backend + frontend + observable side effects) against a disposable fixture directory.
 - **The `Docs` check enforces it:** `.agents/skills/verify-folio/scripts/check-feature-map.mjs` (CI workflow `docs.yml`) fails when a feature file breaks the 4-section contract or the index, when a nav route in `lib/routes.ts` is not named in any feature file, or when a PR changes pages, routes, layout/domain components without touching the Feature Map, or API routes/operations without touching `docs/api-contract.md`. Only a PR that changes nothing user-visible may opt out with `[no-docs]` in its title. A PR is not mergeable while `Docs` is red.
 - **PP compatibility matrix:** `docs/pp-compat/matrix.yaml` is the single source for "how much of Portfolio Performance works in Folio" (public page `/folio/compat/`, built in `pages.yml`). A PR that adds or changes a capability PP desktop also has updates the matching row: status per aspect (`view`/`edit` = web UI, `api` = usable via REST/MCP) and `since` = the version it will ship in. Folio-only features belong in `docs/roadmap.md`, not here. Rules in [docs/pp-compat/README.md](docs/pp-compat/README.md). Never state a second parity number elsewhere.
-- **Releases:** release notes format and the release checklist live in [.agents/skills/release/SKILL.md](.agents/skills/release/SKILL.md). A GitHub release is only created after the owner has tested and approved the build.
+- **Releases:** release notes format and the release checklist live in [.agents/skills/release/SKILL.md](.agents/skills/release/SKILL.md). A GitHub release is only created after the maintainer has tested and approved the build.
 - **README images per minor release:** `node frontend/scripts/screenshots.mjs --url <disposable instance>` regenerates `docs/images/` (desktop + phone shots and the hero collage) from the sample portfolio; see the script header.
 - **Never weaken a check to make it pass.** If a feature or fixture lacks a precondition, report the failure honestly and document it under `Gotchas`.
 - **Periodic gardening:** After development sessions, run `.agents/skills/maintain-verification/SKILL.md` to audit source vs. feature map drift and verify every mapped feature live.
@@ -151,3 +152,4 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | No 5xx for any request the OpenAPI document allows | Schemathesis, `backend/scripts/api-fuzz.sh` on fixture data — `nightly-backend.yml` (report only) |
 | Tests catch injected bugs in the write core | PIT `./gradlew pitest` — `nightly-backend.yml` (report artifact; not a gate yet) |
 | English in code, docs and commits | none (review) |
+| No private infrastructure or personal references in files, commits, PRs | none (review) |
