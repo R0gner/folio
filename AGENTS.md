@@ -99,7 +99,7 @@ Every route is built from the same parts, so a new page is mostly configuration.
 - **No copy-paste drift:** Extract shared helpers once a pattern repeats across 2+ files.
 - **Test behavior, not implementation:** Backend tests verify real Portfolio Performance calculations against `fixtures/` and HTTP/concurrency contracts. Avoid brittle mock-heavy tests.
 - **Keep comments minimal and high-signal:** Explain *why* (workarounds, concurrency ordering, PP core quirks), never *what* the code already says.
-- **Public repo, no private details:** Never write private infrastructure (hostnames, domains, IPs, ports, home paths, servers, deployment setups) or personal references ("X approved", someone's preferences) into files, commits or PR text. Say "the maintainer" and "your instance"; examples use placeholders like `<server>` or `/path/to/folio`.
+- **Public, deployment-independent content only:** The repo, its commits and PRs contain only public project information that holds for every installation; nothing about any specific local setup, deployment or person. Examples use placeholders like `<server>`.
 - **Record non-trivial decisions:** Add a short ADR in `docs/adr/` whenever changing an architectural invariant, API contract, or persistence rule.
 
 ## 5. Verification & Feature Map Contract
@@ -152,4 +152,4 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | No 5xx for any request the OpenAPI document allows | Schemathesis, `backend/scripts/api-fuzz.sh` on fixture data — `nightly-backend.yml` (report only) |
 | Tests catch injected bugs in the write core | PIT `./gradlew pitest` — `nightly-backend.yml` (report artifact; not a gate yet) |
 | English in code, docs and commits | none (review) |
-| No private infrastructure or personal references in files, commits, PRs | none (review) |
+| Only public, deployment-independent content in files, commits, PRs | none (review) |
