@@ -81,12 +81,20 @@ class FileOpsTest {
             assertCode(TestApp.postMultipart(app.http, url, "file", "notes.xml", "application/xml",
                 "hello".getBytes()), 422, "file-invalid");
             assertCode(TestApp.postMultipart(app.http, url, "file", "export.csv", "text/csv", sample), 422, "file-invalid");
+            HttpResponse<String> truncated = TestApp.postMultipart(app.http, url, "file", "truncated.xml", "application/xml",
+                java.util.Arrays.copyOf(sample, 3000));
+            assertCode(truncated, 422, "file-invalid");
+            assertEquals("Not a readable Portfolio Performance file.",
+                TestApp.JSON.readTree(truncated.body()).get("detail").asText(), "no PP parser dump in the detail");
 
             Path encrypted = Files.createTempFile("folio-encrypted", ".portfolio");
             Client client = ClientFactory.load(TestApp.sampleFixture().toFile(), null, new NullProgressMonitor());
             new PortfolioClientAdapter().save(client, encrypted, "secret".toCharArray());
-            assertCode(TestApp.postMultipart(app.http, url, "file", "Locked.portfolio", "application/octet-stream",
-                Files.readAllBytes(encrypted)), 422, "file-encrypted");
+            HttpResponse<String> locked = TestApp.postMultipart(app.http, url, "file", "Locked <copy>.portfolio",
+                "application/octet-stream", Files.readAllBytes(encrypted));
+            assertCode(locked, 422, "file-encrypted");
+            assertEquals("Locked <copy>.portfolio", TestApp.JSON.readTree(locked.body()).at("/params/name").asText(),
+                "the message names the file the user picked");
             Files.delete(encrypted);
 
             try (var left = Files.list(tempDir)) {

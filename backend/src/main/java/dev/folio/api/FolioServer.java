@@ -17,6 +17,9 @@ import dev.folio.service.ServiceExceptions.ForbiddenOriginException;
 import dev.folio.service.WriteService;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
+import io.javalin.http.HttpResponseException;
+import io.javalin.http.NotFoundResponse;
+import io.javalin.router.exception.HttpResponseExceptionMapper;
 import io.javalin.http.staticfiles.Location;
 import io.javalin.json.JavalinJackson;
 import java.net.URI;
@@ -68,6 +71,8 @@ public class FolioServer implements AutoCloseable {
             javalinConfig.useVirtualThreads = true;
             javalinConfig.showJavalinBanner = false;
             javalinConfig.jsonMapper(new JavalinJackson(mapper, false));
+            // Requests Jetty rejects before routing (e.g. a malformed %-escape) get a problem body too.
+            javalinConfig.jetty.modifyServer(server -> server.setErrorHandler(new BadMessageProblemHandler()));
 
             // Fix #9: Explicit CORS allowlist via FOLIO_CORS_ORIGINS (never blindly reflect any origin with credentials)
             Set<String> allowedOrigins = config.corsOrigins() != null ? config.corsOrigins() : Set.of();
@@ -99,10 +104,16 @@ public class FolioServer implements AutoCloseable {
                     sf.directory = staticDir.toString();
                     sf.location = Location.EXTERNAL;
                     sf.headers = java.util.Map.of("Cache-Control", "no-cache, no-store, must-revalidate");
+                    sf.mimeTypes.add("application/manifest+json", "webmanifest");
                 });
                 Path indexHtml = staticDir.resolve("index.html");
                 if (Files.exists(indexHtml)) {
-                    javalinConfig.spaRoot.addFile("/", indexHtml.toString(), Location.EXTERNAL);
+                    // Client routes get the app shell; unknown API paths and missing build files stay a 404
+                    // (problem+json for /api), so clients never parse HTML they did not ask for.
+                    javalinConfig.spaRoot.addHandler("/", ctx -> {
+                        if (isServerPath(ctx.path())) throw new NotFoundResponse();
+                        ctx.html(Files.readString(indexHtml));
+                    });
                 }
                 log.info("Serving static SPA assets from {}", staticDir);
             }
@@ -115,7 +126,7 @@ public class FolioServer implements AutoCloseable {
                 return;
             }
             if (path.startsWith("/assets/")) {
-                ctx.header("Cache-Control", "public, max-age=31536000, immutable");
+                if (ctx.status().getCode() < 400) ctx.header("Cache-Control", "public, max-age=31536000, immutable");
             } else if ("/".equals(path) || "/index.html".equals(path) || "/sw.js".equals(path)
                     || "/manifest.webmanifest".equals(path) || !path.contains(".")) {
                 ctx.header("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -157,13 +168,47 @@ public class FolioServer implements AutoCloseable {
             ProblemDetail.write(ctx, problem);
         });
 
+        app.exception(HttpResponseException.class, (e, ctx) -> {
+            if (isApiPath(ctx.path()) && e.getStatus() >= 400) {
+                ProblemDetail.write(ctx, ProblemDetail.of(ctx.path(), e));
+            } else {
+                HttpResponseExceptionMapper.INSTANCE.handle(e, ctx);
+            }
+        });
+
         app.error(404, ctx -> {
             // Keep problem bodies already written by exception handlers (e.g. unknown uuid).
-            if (ctx.path().startsWith("/api/") && !String.valueOf(ctx.res().getContentType()).startsWith(ProblemDetail.CONTENT_TYPE)) {
+            if (isApiPath(ctx.path()) && !String.valueOf(ctx.res().getContentType()).startsWith(ProblemDetail.CONTENT_TYPE)) {
                 ProblemDetail.write(ctx, 404, "not-found", "Endpoint not found",
                     "No API route matches " + ctx.path());
             }
         });
+    }
+
+    private static boolean isApiPath(String path) {
+        return path.startsWith("/api/") || "/api".equals(path);
+    }
+
+    /** Paths the server owns: never answered with the SPA shell. */
+    private static boolean isServerPath(String path) {
+        return isApiPath(path) || path.startsWith("/assets/") || "/mcp".equals(path);
+    }
+
+    /** Jetty's answer to requests it cannot parse, as problem+json instead of its HTML page. */
+    private static final class BadMessageProblemHandler extends org.eclipse.jetty.server.handler.ErrorHandler {
+        private static final ObjectMapper PROBLEM_JSON = new ObjectMapper();
+
+        @Override
+        public java.nio.ByteBuffer badMessageError(int status, String reason, org.eclipse.jetty.http.HttpFields.Mutable fields) {
+            fields.put(org.eclipse.jetty.http.HttpHeader.CONTENT_TYPE, ProblemDetail.CONTENT_TYPE);
+            String detail = "The request could not be parsed" + (reason == null ? "." : ": " + reason + ".");
+            try {
+                return java.nio.ByteBuffer.wrap(PROBLEM_JSON.writeValueAsBytes(new ProblemDetail(
+                    "https://folio.local/problems/bad-request", "Invalid request", status, detail, null, null, null)));
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                return super.badMessageError(status, reason, fields);
+            }
+        }
     }
 
     private static void enforceSameOrAllowedOrigin(Context ctx, Set<String> allowedOrigins) {

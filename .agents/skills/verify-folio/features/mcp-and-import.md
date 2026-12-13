@@ -40,6 +40,7 @@ Preconditions:
 - Android only rebuilds the share sheet entry when the WebAPK is reinstalled or its manifest refreshes (up to ~1 day). Without an active service worker, the backend answers `POST /share-target` with `303 ./?shared=error`.
 - With every depot (or cash account) retired, the import dialog's target select is disabled and reads `No active depot` / `No active cash account`.
 - When `FOLIO_READ_ONLY=true` or `VITE_DEMO_MODE=true`, the `Import` button is hidden, `Restore` is disabled, and mutating REST/MCP calls return HTTP `403 read-only`.
+- MCP: `"id": null` is answered like any request (only a missing `id` is a notification); an unknown or missing tool name is JSON-RPC error `-32602`, not `isError`.
 - CSV extractors (Trade Republic, XTB) run through `runExtractor` (own `SecurityCache` + post-processing, like PP desktop). PP's `Extractor.extract(List, List)` is a test helper that only knows PDF/IB Flex extractors and answers "can't evaluate client" for everything else.
 - PP guesses a CSV date column's format from its first value with lenient `SimpleDateFormat`s (`15.06.2026` → `yyyy.MM.dd` → 0020-12-13, `2025-02-29` → 2025-03-01). Folio picks the first of PP's date formats that parses every value of the column strictly and parses strictly, so an impossible date is a line error in `files[].errors`. Amount format (decimal comma vs. point) is still PP's guess from the server locale.
 - A CSV row shorter than the header makes PP's `CSVImporter` throw while mapping columns; Folio reports it as a file error, not a 500.

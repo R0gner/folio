@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, isPermanentError } from '@/lib/errors';
 
 export function ErrorBanner({ message, onRetry }: { message?: string; onRetry?: () => void }) {
   const { t } = useTranslation();
@@ -70,7 +70,10 @@ export interface QueryLike<T> {
   refetch: () => unknown;
 }
 
-/** Error banner with retry for a failed query. Prefer `QueryState`; use this for pages that render progressively. */
+/**
+ * Error banner for a failed query, with retry unless the server rejected the request itself (e.g. 404).
+ * Prefer `QueryState`; use this for pages that render progressively.
+ */
 export function QueryError({
   query,
   className = 'p-3.5 md:p-0',
@@ -82,7 +85,10 @@ export function QueryError({
 }) {
   return (
     <div className={className}>
-      <ErrorBanner message={errorMessage(query.error)} onRetry={onRetry ?? (() => void query.refetch())} />
+      <ErrorBanner
+        message={errorMessage(query.error)}
+        onRetry={isPermanentError(query.error) ? undefined : (onRetry ?? (() => void query.refetch()))}
+      />
     </div>
   );
 }

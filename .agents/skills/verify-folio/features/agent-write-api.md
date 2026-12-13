@@ -46,3 +46,4 @@ Preconditions:
 - MCP tool failures come back as `isError: true` with text `Error executing <tool>: ...`, not as HTTP `422`.
 - A ref can only be bound by a change that yields exactly one UUID (`transactions.create` with several items yields none).
 - `$`-prefixed text in other fields (e.g. a note "$5") is only replaced if it equals a ref defined earlier in the same changeset.
+- Body errors name the JSON path, never Java types: malformed JSON is `400`, a wrong value/type/unknown field is `422` on every write route (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`). A ref used before the change that defines it is a `422` saying so, not a `404`.

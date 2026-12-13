@@ -338,7 +338,7 @@ public class PortfolioWriteAdapter {
             }
             if (forex && (item.fxRate() == null || item.fxRate() <= 0)) {
                 throw new CoreValidationException("TRANSFER between " + fromAcc.getCurrencyCode() + " and "
-                    + toAcc.getCurrencyCode() + " requires fxRate (" + toAcc.getCurrencyCode() + " per "
+                    + toAcc.getCurrencyCode() + " requires fxRate > 0 (" + toAcc.getCurrencyCode() + " per "
                     + fromAcc.getCurrencyCode() + ")");
             }
             if (!forex && item.fxRate() != null && item.fxRate() > 0 && item.fxRate() != 1.0) {
@@ -455,7 +455,7 @@ public class PortfolioWriteAdapter {
         if (sec != null && sec.getCurrencyCode() != null && !sec.getCurrencyCode().equalsIgnoreCase(currency)) {
             if (fxRate == null || fxRate <= 0) {
                 throw new CoreValidationException("Security currency " + sec.getCurrencyCode() + " differs from "
-                    + currency + ": requires fxRate (" + currency + " per " + sec.getCurrencyCode() + ")");
+                    + currency + ": requires fxRate > 0 (" + currency + " per " + sec.getCurrencyCode() + ")");
             }
             BigDecimal rate = BigDecimal.valueOf(fxRate);
             Money gross = tx.getGrossValue();
@@ -562,7 +562,8 @@ public class PortfolioWriteAdapter {
                 if (uuid.equals(t.getUUID())) return new TransactionPair<>(a, t);
             }
         }
-        throw new CoreNotFoundException("No transaction with uuid '" + uuid + "' found.");
+        throw new CoreNotFoundException(ErrorCode.TRANSACTION_NOT_FOUND, Map.of("uuid", uuid),
+            "No transaction with uuid '" + uuid + "' found.");
     }
 
     public boolean deleteTransaction(Client client, String uuid) {
@@ -623,7 +624,8 @@ public class PortfolioWriteAdapter {
         Security sec = client.getSecurities().stream()
             .filter(s -> securityUuid.equals(s.getUUID()))
             .findFirst()
-            .orElseThrow(() -> new CoreNotFoundException("No instrument with uuid '" + securityUuid + "' found."));
+            .orElseThrow(() -> new CoreNotFoundException(ErrorCode.INSTRUMENT_NOT_FOUND,
+                Map.of("uuid", securityUuid), "No instrument with uuid '" + securityUuid + "' found."));
 
         record ResolvedAssignment(Taxonomy taxonomy, Classification category, String path, int weight) {}
         List<ResolvedAssignment> resolved = new ArrayList<>();
@@ -640,7 +642,8 @@ public class PortfolioWriteAdapter {
             }
             Taxonomy tax = client.getTaxonomy(in.taxonomyId().trim());
             if (tax == null) {
-                throw new CoreNotFoundException("No taxonomy with id '" + in.taxonomyId().trim() + "' found.");
+                throw new CoreNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND,
+                    Map.of("id", in.taxonomyId().trim()), "No taxonomy with id '" + in.taxonomyId().trim() + "' found.");
             }
             String catId = in.categoryId().trim();
             String[] pathOut = new String[1];
