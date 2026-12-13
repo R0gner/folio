@@ -34,7 +34,7 @@ Preconditions:
 
 ## Gotchas
 
-- Timeframe pills are `1M`, `YTD`, `1Y`, `3Y`, `5Y`, `Max` plus a 7th pill (calendar icon, `aria-label` "Custom period") that opens the file's custom reporting periods (`GET /reporting-periods`, PP's `reporting-periods` settings shared with PP desktop): pick one, add one (`reportingPeriod.add`) or remove via `Edit`. The choice persists per device (`localStorage` `folio.timeframe`); a custom period passes PP's interval start (the day before) as `from`.
+- Timeframe pills are `1M`, `YTD`, `1Y`, `3Y`, `5Y`, `Max` plus a 7th pill (calendar icon, `aria-label` "Custom period") that opens the file's custom reporting periods (`GET /reporting-periods`, PP's `reporting-periods` settings shared with PP desktop): pick one, add one (`reportingPeriod.add`) or remove via `Edit`. The choice persists per device (`localStorage` `folio.timeframe`); a custom period passes PP's interval start (the day before) as `from`. A selected period removed elsewhere (another tab, an agent) falls back to `Max` once the period list refetches (see `ui-revision-sync`).
 
 - `fixtures/sample.xml` contains historical prices and transactions primarily from 2013–2024, so `1Y` and shorter show a flat `0.00%` line. The default timeframe is `Max` (unless `folio.timeframe` in `localStorage` says otherwise); use it to verify the multi-year curve and non-zero TTWROR/IRR.
 - On Mobile (`375x812`), the depot and category filters live in the `Filters` sheet; theme, language and currency are only in Settings.
