@@ -1,0 +1,9 @@
+GET /api/v1/files/sample/reporting-periods (after reportingPeriod.add F2024-06-03_2024-06-05 and Y2024):
+  F2024-06-03_2024-06-05 from=2024-06-03 to=2024-06-05 params={from:2024-06-03,to:2024-06-05}
+  Y2024                  from=2023-12-31 to=2024-12-31 params={year:2024}
+GET /performance?from=2024-06-02&to=2024-06-05: startValue 15897.01 endValue 15902.83 ttwror 0.00036611 absoluteGain 5.82
+GET /performance?from=2024-06-03&to=2024-06-05: startValue 15903.70 endValue 15902.83 ttwror -0.0000547 absoluteGain -0.87
+
+edge-basic, F2024-02-29_2024-03-01:
+  UI (from=2024-02-29): Total Gain +200.00, TTWROR +9.30%, Dividends 0.00
+  REST from=2024-02-28: absoluteGain 150, ttwror 0.06818182, dividends 50
