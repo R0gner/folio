@@ -1,0 +1,4 @@
+# POST /api/v1/files name variants
+{"name":"rt2.portfolio"}  -> id rt2-portfolio, name "rt2.portfolio.portfolio"
+{"name":"rt3"}            -> id rt3, name "rt3.portfolio"
+{"name":"rt4.xml"}         -> id rt4-xml, name "rt4.xml.portfolio"
