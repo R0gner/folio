@@ -398,6 +398,7 @@ public class WriteService {
         return accountingRules.getRules(fileId, lang);
     }
 
+    /** {@code expectedVersion}: see {@link AccountingRulesService#saveRules}; null = no check (last write wins). */
     public AccountingRulesService.AccountingRulesResponse saveAccountingRules(
             String fileId, String content, String scope, String expectedVersion, String source) throws IOException {
         requireWritable();

@@ -228,7 +228,7 @@ function StepNumber({ n, done }: { n: number; done: boolean }) {
 
 function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState<QuoteSource | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const rows = useMemo(
     () =>
       data.sources
@@ -236,6 +236,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
         .sort((a, b) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || b.securities - a.securities),
     [data],
   );
+  const editing = rows.find((s) => s.id === editingId);
   const configured = rows.filter((s) => s.keys.some((k) => k.set)).length;
 
   const statusText = useCallback(
@@ -287,7 +288,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
         columns={columns}
         getRowKey={(s) => s.id}
         rowType="event"
-        onRowClick={setEditing}
+        onRowClick={(s) => setEditingId(s.id)}
         getRowAriaLabel={(s) => s.name}
         compact
         borderedTop
@@ -309,7 +310,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
             ) : undefined,
         })}
       />
-      {editing && <KeyDialog source={editing} onClose={() => setEditing(null)} />}
+      {editing && <KeyDialog source={editing} onClose={() => setEditingId(null)} />}
     </PageSection>
   );
 }
@@ -317,8 +318,19 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
 function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => void }) {
   const { t } = useTranslation();
   const [values, setValues] = useState<Record<string, string>>({});
-  const save = useQuoteSourceMutation((keys: Record<string, string>) => api.setQuoteSourceKeys(source.id, keys));
-  const clear = useQuoteSourceMutation(() => api.clearQuoteSourceKeys(source.id));
+  // The keys' version the dialog was opened with: a change made elsewhere since is a conflict (409 keys-changed), not overwritten.
+  const [base, setBase] = useState(source.version);
+  const sourcesQuery = useQuoteSourcesQuery();
+  const save = useQuoteSourceMutation((keys: Record<string, string>) => api.setQuoteSourceKeys(source.id, keys, base));
+  const clear = useQuoteSourceMutation(() => api.clearQuoteSourceKeys(source.id, base));
+  const reload = () => {
+    save.reset();
+    clear.reset();
+    void sourcesQuery.refetch().then(({ data }) => {
+      const fresh = data?.sources.find((s) => s.id === source.id);
+      if (fresh) setBase(fresh.version);
+    });
+  };
   const check = useQuoteSourceMutation(() => api.checkQuoteSourceKey(source.id));
   const writeLock = useWriteLockReason();
   const { locale } = usePortfolio();
@@ -433,8 +445,8 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
           </a>
         )}
       </form>
-      <MutationError mutation={save} />
-      <MutationError mutation={clear} />
+      <MutationError mutation={save} onReload={reload} />
+      <MutationError mutation={clear} onReload={reload} />
       <MutationError mutation={check} />
     </ModalDialog>
   );

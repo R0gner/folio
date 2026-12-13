@@ -835,17 +835,21 @@ export const api = {
         })
       : request<QuoteSourcesStatus>('/quote-sources'),
 
-  setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>) =>
+  /** `expectedVersion`: the source's `version` the dialog opened with; a newer one answers 409 keys-changed. */
+  setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>, expectedVersion?: string) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
       method: 'PUT',
-      body: JSON.stringify({ keys } satisfies KeysRequest),
+      body: JSON.stringify({ keys, expectedVersion } satisfies KeysRequest),
     }),
 
   checkQuoteSourceKey: (sourceId: string) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/check`, { method: 'POST' }),
 
-  clearQuoteSourceKeys: (sourceId: string) =>
-    request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, { method: 'DELETE' }),
+  clearQuoteSourceKeys: (sourceId: string, expectedVersion?: string) =>
+    request<QuoteSourcesStatus>(
+      `/quote-sources/${encodeURIComponent(sourceId)}/keys${expectedVersion ? `?expectedVersion=${encodeURIComponent(expectedVersion)}` : ''}`,
+      { method: 'DELETE' },
+    ),
 
   importPpPrefs: (file: File) => {
     const fd = new FormData();

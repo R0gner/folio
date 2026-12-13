@@ -22,6 +22,7 @@ model() {
   echo "== persistence model"
   node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs --self-test
   node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs
+  node .agents/skills/verify-folio-persistence/scripts/check-settings.mjs --self-test
 }
 swarm() {
   echo "== swarm tooling"

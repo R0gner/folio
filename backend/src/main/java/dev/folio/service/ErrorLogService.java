@@ -9,7 +9,6 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -96,10 +95,7 @@ public class ErrorLogService {
 
     private void save() {
         try {
-            Files.createDirectories(file.getParent());
-            Path tmp = file.resolveSibling("errors.json.tmp");
-            mapper.writerWithDefaultPrettyPrinter().writeValue(tmp.toFile(), entries.values());
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            SettingsStore.writeAtomically(file, mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(entries.values()), false);
         } catch (IOException e) {
             log.warn("Could not save error log {}: {}", file, e.getMessage());
         }

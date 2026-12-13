@@ -58,6 +58,7 @@ public record ProblemDetail(
             return new ProblemDetail(TYPE_PREFIX + "bad-request", "Invalid request", 400, e.getMessage(), instance, null, null);
         }
         if (e instanceof DuplicateConflictException) return coded(instance, 409, "conflict", "Duplicate resource", e);
+        if (e instanceof RevisionConflictException) return coded(instance, 409, "conflict", "Revision conflict", e);
         if (e instanceof OptimisticLockConflictException) return coded(instance, 409, "conflict", "File modified externally", e);
         if (CodedException.codeOf(e) != null) return coded(instance, 500, "internal-error", "Internal server error", e);
         // Unexpected errors keep their raw message (server paths, Java internals) in the log and the

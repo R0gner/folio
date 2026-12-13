@@ -30,6 +30,7 @@ public enum ErrorCode {
     PERIOD_NOT_LISTED("period-not-listed"),
     RULES_EMPTY("rules-empty"),
     RULES_CHANGED("rules-changed"),
+    KEYS_CHANGED("keys-changed"),
     INSTRUMENT_CURRENCY_LOCKED("instrument-currency-locked"),
     INSTRUMENT_HAS_TRANSACTIONS("instrument-has-transactions"),
     INSTRUMENT_IN_PLAN("instrument-in-plan"),

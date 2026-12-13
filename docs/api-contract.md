@@ -109,7 +109,7 @@ Standard problem types:
 - `unauthorized` (401)
 - `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints, including quote-source keys, the PP preferences import and the PP login/logout)
 - `not-found` (404)
-- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN)
+- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or codes `rules-changed` / `keys-changed`: a settings write whose `expectedVersion` is no longer current, see "Settings versions")
 - `unprocessable-entity` (422 — batch transaction validation error; atomic abort with zero mutation)
 - `internal-error` (500)
 
@@ -809,15 +809,24 @@ Response (`200 OK`):
 ```
 `skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, and ones whose quote source has no API key / PP login in Folio (those also in `missingCredentials`; they are not sent to the provider and appear in the notices). Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
 
+### Settings versions
+Settings stored beside the portfolios carry a `version` (opaque string) on every read: accounting rules
+(`GET /files/{id}/accounting-rules`, a hash of the rules in effect, `default` for the starter template) and each
+quote source's keys (`GET /quote-sources`, `sources[].version`, a counter per source). A write may send it back as
+`expectedVersion`; when the setting changed since (another tab, an agent, for rules also an edit on disk), the write
+changes nothing and answers `409` with `code: "rules-changed"` or `"keys-changed"` and `params.version` = the current
+version. Without `expectedVersion` a write replaces whatever is stored (as before). Every settings write is all or
+nothing and replaces its file atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE`).
+
 ### Quote sources (credentials, instance-wide)
 PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir>/quote-sources/state.json` (API keys) and `<dataDir>/quote-sources/pp-token` (PP refresh token, PP's own format), both mode `600`. Keys are never returned, only a masked `hint` (`••••1234`).
 
 | Method & path | Body | Result |
 |---|---|---|
-| `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
-| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."}}` (empty value removes) | status; all or nothing: an unknown key name answers `422 quote-source-unknown` and changes no key |
+| `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl,lastCheck,version}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
+| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."},"expectedVersion":"3"}` (empty value removes; `expectedVersion` optional, the source's `version` from `GET`) | status; all or nothing: an unknown key name answers `422 quote-source-unknown` and changes no key; a stale `expectedVersion` answers `409 keys-changed`; `403 read-only` under `FOLIO_READ_ONLY` |
 | `POST /api/v1/quote-sources/{id}/check` | | status; tries the stored key with one historical fetch for a security on that source (nothing saved) and stores `lastCheck {at, ok, security, error}`. Also runs after every key change/import. A rejected key raises a `quote-key-rejected` notice |
-| `DELETE /api/v1/quote-sources/{id}/keys` | | status |
+| `DELETE /api/v1/quote-sources/{id}/keys` | optional query `?expectedVersion=<version>` | status; stale version `409 keys-changed`; `403 read-only` under `FOLIO_READ_ONLY` |
 | `POST /api/v1/quote-sources/import-prefs` | multipart `file` or raw body: desktop `name.abuchen.portfolio.ui.prefs` | `{imported:[sourceId], keys:n}`; `422` when it holds no known key |
 | `POST /api/v1/quote-sources/pp/login` | | `{authorizeUrl}`: open in the browser |
 | `POST /api/v1/quote-sources/pp/login/complete` | `{"redirectUrl":"http://localhost:49968/success?code=...&state=..."}` | status; only `code`/`state` are forwarded to PP's callback server inside Folio |
@@ -1128,10 +1137,10 @@ Response (`200 OK`):
   "version": "default"
 }
 ```
-*Note:* `markdown` mirrors `content` for backward compatibility. `version` identifies the active rules (a hash of the saved text, `default` for the starter template in any language).
+*Note:* `markdown` mirrors `content` for backward compatibility. `version` identifies the rules in effect for the file (a hash of the file or global document, so an edit of the `.md` on disk changes it too; `default` for the starter template in any language).
 
 ### `PUT /api/v1/files/{id}/accounting-rules`
-Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other). Optional `expectedVersion` (the `version` the edit started from): when the file's active rules have another version by now, the save is refused with `409 rules-changed` (the web UI then offers "reload" / "save anyway"); without it the last write wins. MCP `folio_save_accounting_rules` takes the same optional `expectedVersion`. Respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
+Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other). Optional `expectedVersion` (the `version` the edit started from): when the file's active rules have another version by now, nothing is saved and the answer is `409 rules-changed` with `params.version` = the current version (the web UI then offers "reload" / "save anyway"); without it the last write wins. MCP `folio_save_accounting_rules` takes the same optional `expectedVersion`. Respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
 Request:
 ```json
 {

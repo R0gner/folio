@@ -1,38 +1,38 @@
 package dev.folio.service;
 
 import dev.folio.core.ErrorCode;
+import dev.folio.core.model.Nullable;
+import dev.folio.core.ops.Doc;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.IOException;
-import java.nio.channels.FileChannel;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * Reads and atomically saves per-file or global accounting rules markdown for AI agents & users,
+ * Reads and saves (through {@link SettingsStore}) per-file or global accounting rules markdown for AI agents & users,
  * falling back to a neutral, commented 10-category Portfolio Performance starter template.
  */
 public class AccountingRulesService {
 
-    /** @param version hash of the active rules; send it back as {@code expectedVersion} to detect a concurrent save */
     public record AccountingRulesResponse(
         String fileId,
         boolean custom,
         String source,
         String content,
         String markdown,
+        @Doc("Hash of the rules in effect for this file (`default` while the starter template applies); send it "
+            + "back as `expectedVersion` when saving, so a save based on rules that changed in the meantime is refused "
+            + "(409 rules-changed) instead of overwriting them.")
         String version
     ) {}
 
-    /** @param expectedVersion optional: the {@code version} the edit started from; 409 rules-changed when it moved on */
     public record SaveAccountingRulesRequest(
         String content,
         String scope,
-        @dev.folio.core.model.Nullable String expectedVersion
+        @Doc("Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing "
+            + "is saved (409 rules-changed). Omitted = last write wins.")
+        @Nullable String expectedVersion
     ) {}
 
     /** Version of the starter template (any language): no rules saved yet. */
@@ -189,80 +189,60 @@ public class AccountingRulesService {
     }
 
     public AccountingRulesResponse getRules(String fileId, String lang) throws IOException {
-        Path fileSpecific = dataDir.resolve(fileId + ".accounting.md");
-        if (Files.isRegularFile(fileSpecific)) {
-            String text = Files.readString(fileSpecific, StandardCharsets.UTF_8);
-            return new AccountingRulesResponse(fileId, true, "file", text, text, version(text));
-        }
-        Path globalRules = dataDir.resolve("accounting-rules.md");
-        if (Files.isRegularFile(globalRules)) {
-            String text = Files.readString(globalRules, StandardCharsets.UTF_8);
-            return new AccountingRulesResponse(fileId, true, "global", text, text, version(text));
+        Effective rules = effective(fileId);
+        if (rules.source() != null) {
+            return new AccountingRulesResponse(fileId, true, rules.source(), rules.content(), rules.content(), rules.version());
         }
         boolean isGerman = lang != null && lang.trim().toLowerCase(Locale.ROOT).startsWith("de");
         String template = isGerman ? STARTER_TEMPLATE_DE : STARTER_TEMPLATE_EN;
-        return new AccountingRulesResponse(fileId, false, "default", template, template, DEFAULT_VERSION);
-    }
-
-    private static String version(String text) {
-        return PersistenceService.sha256(text.getBytes(StandardCharsets.UTF_8)).substring(0, 16);
-    }
-
-    /** Serialized: concurrent saves (a double-click, two tabs) would otherwise share the sibling .tmp file. */
-    public AccountingRulesResponse saveRules(String fileId, String content, String scope) throws IOException {
-        return saveRules(fileId, content, scope, null);
+        return new AccountingRulesResponse(fileId, false, "default", template, template, rules.version());
     }
 
     /**
-     * @param expectedVersion the {@code version} of the rules the edit started from, or null for last-write-wins
-     *                        (#317); compared with the active rules of {@code fileId} under the same lock as the save
+     * Saves the rules of one file ({@code scope} file) or of all files without their own ({@code global}).
+     * {@code expectedVersion} is the {@code version} of the rules the edit started from (as read for {@code fileId});
+     * when the rules in effect for the file changed since, nothing is saved (409 rules-changed, #317).
+     * Serialized, because the check reads both documents the file's rules may come from.
      */
     public synchronized AccountingRulesResponse saveRules(String fileId, String content, String scope,
-                                                          String expectedVersion) throws IOException {
+                                                          @Nullable String expectedVersion) throws IOException {
         if (content == null || content.isBlank()) {
             throw new ValidationException(ErrorCode.RULES_EMPTY, java.util.Map.of(), "Accounting rules 'content' must not be empty.");
         }
-        if (expectedVersion != null && !expectedVersion.isBlank()) {
-            String current = getRules(fileId).version();
-            if (!current.equals(expectedVersion.trim())) {
-                throw new ServiceExceptions.OptimisticLockConflictException(ErrorCode.RULES_CHANGED,
-                    java.util.Map.of("file", fileId), "Accounting rules of '" + fileId + "' changed since version "
-                        + expectedVersion.trim() + " (now " + current + "). Reload them, or save without expectedVersion "
-                        + "to overwrite.");
-            }
-        }
         String normScope = (scope == null || scope.isBlank()) ? "file" : scope.trim().toLowerCase(Locale.ROOT);
-        Path target;
+        SettingsStore<String> target;
         if ("file".equals(normScope)) {
-            target = dataDir.resolve(fileId + ".accounting.md");
+            target = fileRules(fileId);
         } else if ("global".equals(normScope)) {
-            target = dataDir.resolve("accounting-rules.md");
+            target = globalRules();
         } else {
             throw new ValidationException("Invalid scope '" + scope + "'. Expected 'file' or 'global'.");
         }
+        String current = effective(fileId).version();
+        SettingsStore.requireRevision(expectedVersion == null ? null : expectedVersion.trim(), current,
+            ErrorCode.RULES_CHANGED, Map.of("file", fileId, "version", current),
+            "Accounting rules of '" + fileId + "' changed since version " + expectedVersion + " (now " + current
+                + "). Reload them, or save without expectedVersion to overwrite.");
+        target.update(null, old -> content);
+        return new AccountingRulesResponse(fileId, true, normScope, content, content, effective(fileId).version());
+    }
 
-        Files.createDirectories(dataDir);
-        Path tmp = target.resolveSibling("." + target.getFileName().toString() + ".tmp");
-        try {
-            Files.writeString(tmp, content, StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-            try (FileChannel ch = FileChannel.open(tmp, StandardOpenOption.WRITE)) {
-                ch.force(true);
-            }
-            try {
-                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            try (FileChannel dirCh = FileChannel.open(dataDir, StandardOpenOption.READ)) {
-                dirCh.force(true);
-            } catch (IOException ignored) {
-                // Best-effort directory fsync
-            }
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
+    /** The rules document in effect for a file: its own, else the global one, else none (source null). */
+    private record Effective(@Nullable String source, String content, String version) {}
 
-        return new AccountingRulesResponse(fileId, true, normScope, content, content, version(content));
+    private Effective effective(String fileId) throws IOException {
+        SettingsStore.Versioned<String> own = fileRules(fileId).read();
+        if (own.exists()) return new Effective("file", own.value(), own.revision());
+        SettingsStore.Versioned<String> global = globalRules().read();
+        if (global.exists()) return new Effective("global", global.value(), global.revision());
+        return new Effective(null, "", DEFAULT_VERSION);
+    }
+
+    private SettingsStore<String> fileRules(String fileId) {
+        return SettingsStore.text(dataDir.resolve(fileId + ".accounting.md"), "accounting rules", ErrorCode.RULES_CHANGED);
+    }
+
+    private SettingsStore<String> globalRules() {
+        return SettingsStore.text(dataDir.resolve("accounting-rules.md"), "accounting rules", ErrorCode.RULES_CHANGED);
     }
 }

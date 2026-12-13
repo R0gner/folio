@@ -3,6 +3,7 @@ package dev.folio.service;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -15,11 +16,8 @@ import dev.folio.core.ops.Doc;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -36,6 +34,7 @@ import java.util.TreeMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import name.abuchen.portfolio.oauth.AuthenticationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,7 +60,11 @@ public class QuoteSourceService implements AutoCloseable {
 
     public record SourceStatus(String id, String name, @Doc(allowed = {"account", "api_key"}) String kind,
                                boolean required, boolean ready, List<KeyState> keys, int securities,
-                               @Nullable String helpUrl, @Nullable KeyCheck lastCheck) {}
+                               @Nullable String helpUrl, @Nullable KeyCheck lastCheck,
+                               @Doc("Version of this source's keys (a counter); send it back as `expectedVersion` "
+                                   + "when changing them, so a change made elsewhere in the meantime is not "
+                                   + "overwritten (409 keys-changed).")
+                               String version) {}
 
     public record AccountStatus(boolean loggedIn, boolean expired, @Nullable String email, @Nullable String plan,
                                 @Nullable Instant lastCheckAt, @Nullable String lastCheckResult) {}
@@ -74,7 +77,8 @@ public class QuoteSourceService implements AutoCloseable {
 
     public record LoginStart(String authorizeUrl) {}
 
-    /** Persistent state (no secrets besides the keys map). */
+    /** Persistent state (no secrets besides the keys map). Unknown fields (a newer Folio) are ignored, not fatal. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     static final class State {
         public Map<String, String> keys = new TreeMap<>();
         public String prefsFileSha256;
@@ -84,24 +88,63 @@ public class QuoteSourceService implements AutoCloseable {
         public String ppLastCheckResult;
         public Map<String, List<QuoteFailure>> lastRefreshFailures = new HashMap<>();
         public Map<String, KeyCheck> keyChecks = new HashMap<>();
+        /** Bumped on every change of a source's keys; the API's {@code version} the key forms send back. */
+        public Map<String, Long> keyRevisions = new TreeMap<>();
+
+        /** Missing maps (older or hand-edited files) as empty ones. */
+        State normalized() {
+            if (keys == null) keys = new TreeMap<>();
+            if (lastRefreshFailures == null) lastRefreshFailures = new HashMap<>();
+            if (keyChecks == null) keyChecks = new HashMap<>();
+            if (keyRevisions == null) keyRevisions = new TreeMap<>();
+            return this;
+        }
+
+        String revision(String sourceId) {
+            return String.valueOf(keyRevisions.getOrDefault(sourceId, 0L));
+        }
+
+        void bump(String sourceId) {
+            keyRevisions.merge(sourceId, 1L, Long::sum);
+        }
     }
 
     private final Path dir;
-    private final Path stateFile;
+    private final SettingsStore<State> store;
     private final Path prefsFile;
     private final PortfolioRegistry registry;
     private final ObjectMapper mapper = new ObjectMapper()
         .registerModule(new JavaTimeModule())
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-    private final Object lock = new Object();
-    private State state = new State();
+    /** Last saved state; replaced, never changed, so readers need no lock (changes go through {@link #update}). */
+    private volatile State state = new State();
     private PpAccount pp;
     private ScheduledExecutorService scheduler;
     private volatile PpAccount.Identity identity;
 
     public QuoteSourceService(Path dataDir, Path prefsFile, PortfolioRegistry registry) {
         this.dir = dataDir.resolve("quote-sources");
-        this.stateFile = dir.resolve("state.json");
+        this.store = SettingsStore.of(dir.resolve("state.json"), "quote source keys", new SettingsStore.Codec<>() {
+            @Override
+            public State decode(byte[] bytes) {
+                try {
+                    return mapper.readValue(bytes, State.class).normalized();
+                } catch (IOException e) {
+                    log.warn("Could not read quote source state: {}", e.getMessage());
+                    return new State();
+                }
+            }
+
+            @Override
+            public byte[] encode(State value) throws IOException {
+                return mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(value);
+            }
+
+            @Override
+            public State empty() {
+                return new State();
+            }
+        }, true, ErrorCode.KEYS_CHANGED);
         this.prefsFile = prefsFile != null ? prefsFile : dataDir.resolve(PREFS_FILE_NAME);
         this.registry = registry;
     }
@@ -110,23 +153,15 @@ public class QuoteSourceService implements AutoCloseable {
     public void start(boolean scheduleChecks) {
         try {
             Files.createDirectories(dir);
-            if (Files.isRegularFile(stateFile)) {
-                state = mapper.readValue(stateFile.toFile(), State.class);
-                if (state.keys == null) state.keys = new TreeMap<>();
-                if (state.lastRefreshFailures == null) state.lastRefreshFailures = new HashMap<>();
-                if (state.keyChecks == null) state.keyChecks = new HashMap<>();
-            }
+            state = store.read().value();
         } catch (IOException e) {
-            log.warn("Could not read quote source state {}: {}", stateFile, e.getMessage());
+            log.warn("Could not read quote source state: {}", e.getMessage());
         }
         state.keys.forEach(QuoteSourceCatalog::apply);
         importPrefsFileIfChanged();
         try {
             pp = new PpAccount(dir.resolve("pp-token"));
-            if (pp.isLoggedIn() && !state.ppLoginKnown) {
-                state.ppLoginKnown = true;
-                saveQuietly();
-            }
+            if (pp.isLoggedIn() && !state.ppLoginKnown) updateQuietly(s -> s.ppLoginKnown = true);
         } catch (IOException e) {
             log.warn("{}", e.getMessage());
         }
@@ -145,18 +180,18 @@ public class QuoteSourceService implements AutoCloseable {
     public QuoteSourcesStatus status() {
         Map<String, Integer> usage = usageCounts();
         List<SourceStatus> sources = new ArrayList<>();
-        synchronized (lock) {
-            for (Source s : QuoteSourceCatalog.sources()) {
-                List<KeyState> keys = s.keys().stream().map(k -> {
-                    String v = state.keys.get(k);
-                    return new KeyState(k, v != null, v == null ? null : hint(v));
-                }).toList();
-                sources.add(new SourceStatus(s.id(), s.name(), s.kind().name().toLowerCase(Locale.ROOT), s.required(),
-                    isReady(s), keys, usage.getOrDefault(s.id(), 0), s.helpUrl(), state.keyChecks.get(s.id())));
-            }
+        State st = state;
+        for (Source s : QuoteSourceCatalog.sources()) {
+            List<KeyState> keys = s.keys().stream().map(k -> {
+                String v = st.keys.get(k);
+                return new KeyState(k, v != null, v == null ? null : hint(v));
+            }).toList();
+            sources.add(new SourceStatus(s.id(), s.name(), s.kind().name().toLowerCase(Locale.ROOT), s.required(),
+                isReady(s, st), keys, usage.getOrDefault(s.id(), 0), s.helpUrl(), st.keyChecks.get(s.id()),
+                st.revision(s.id())));
         }
-        return new QuoteSourcesStatus(sources, accountStatus(),
-            new PrefsFileStatus(prefsFile.toString(), Files.isRegularFile(prefsFile), state.prefsImportedAt));
+        return new QuoteSourcesStatus(sources, accountStatus(st),
+            new PrefsFileStatus(prefsFile.toString(), Files.isRegularFile(prefsFile), st.prefsImportedAt));
     }
 
     /** Whether quotes of this feed can be fetched now (false only for a required source without credentials). */
@@ -165,11 +200,13 @@ public class QuoteSourceService implements AutoCloseable {
     }
 
     public boolean isReady(Source s) {
+        return isReady(s, state);
+    }
+
+    private boolean isReady(Source s, State st) {
         if (s.kind() == Kind.ACCOUNT) return pp != null && pp.isLoggedIn();
         if (!s.required()) return true;
-        synchronized (lock) {
-            return s.keys().stream().anyMatch(state.keys::containsKey);
-        }
+        return s.keys().stream().anyMatch(st.keys::containsKey);
     }
 
     public boolean ppLoginExpired() {
@@ -214,9 +251,7 @@ public class QuoteSourceService implements AutoCloseable {
     }
 
     public Map<String, List<QuoteFailure>> lastRefreshFailures() {
-        synchronized (lock) {
-            return Map.copyOf(state.lastRefreshFailures);
-        }
+        return Map.copyOf(state.lastRefreshFailures);
     }
 
     /**
@@ -239,18 +274,21 @@ public class QuoteSourceService implements AutoCloseable {
 
     /** Called after every quote refresh of a file; replaces that file's failures. */
     public void recordRefresh(String fileId, List<QuoteFailure> failures) {
-        synchronized (lock) {
-            if (failures == null || failures.isEmpty()) state.lastRefreshFailures.remove(fileId);
-            else state.lastRefreshFailures.put(fileId, failures.stream()
+        updateQuietly(s -> {
+            if (failures == null || failures.isEmpty()) s.lastRefreshFailures.remove(fileId);
+            else s.lastRefreshFailures.put(fileId, failures.stream()
                 .map(f -> new QuoteFailure(f.securityUuid(), f.securityName(), f.feedId(), maskKeys(f.message())))
                 .toList());
-        }
-        saveQuietly();
+        });
     }
 
     // ---- API keys -------------------------------------------------------------------------------
 
-    public QuoteSourcesStatus setKeys(String sourceId, Map<String, String> values) {
+    /**
+     * Sets keys of one source, all or none. {@code expectedVersion} is the source's version the form was
+     * opened with ({@link SourceStatus#version}); null skips the check.
+     */
+    public QuoteSourcesStatus setKeys(String sourceId, Map<String, String> values, @Nullable String expectedVersion) {
         Source source = QuoteSourceCatalog.byId(sourceId)
             .filter(s -> s.kind() == Kind.API_KEY)
             .orElseThrow(() -> new ValidationException(ErrorCode.QUOTE_SOURCE_UNKNOWN, Map.of("id", String.valueOf(sourceId)),
@@ -263,32 +301,28 @@ public class QuoteSourceService implements AutoCloseable {
                     source.name() + " has no key " + key);
             }
         }
-        synchronized (lock) {
-            for (Map.Entry<String, String> e : values.entrySet()) {
-                String v = e.getValue() == null ? "" : e.getValue().trim();
-                if (v.isEmpty()) state.keys.remove(e.getKey());
-                else state.keys.put(e.getKey(), v);
-                QuoteSourceCatalog.apply(e.getKey(), v);
-            }
-            state.keyChecks.remove(source.id());
-            save();
-        }
+        update(source.id(), expectedVersion, s -> {
+            values.forEach((key, value) -> {
+                String v = value == null ? "" : value.trim();
+                if (v.isEmpty()) s.keys.remove(key);
+                else s.keys.put(key, v);
+            });
+            s.keyChecks.remove(source.id());
+            s.bump(source.id());
+        }, values.keySet());
         checkKeysQuietly(List.of(source));
         return status();
     }
 
-    public QuoteSourcesStatus clearKeys(String sourceId) {
+    public QuoteSourcesStatus clearKeys(String sourceId, @Nullable String expectedVersion) {
         Source source = QuoteSourceCatalog.byId(sourceId)
             .orElseThrow(() -> new ValidationException(ErrorCode.QUOTE_SOURCE_UNKNOWN, Map.of("id", String.valueOf(sourceId)),
                 "Unknown quote source: " + sourceId));
-        synchronized (lock) {
-            for (String k : source.keys()) {
-                state.keys.remove(k);
-                QuoteSourceCatalog.apply(k, null);
-            }
-            state.keyChecks.remove(source.id());
-            save();
-        }
+        update(source.id(), expectedVersion, s -> {
+            source.keys().forEach(s.keys::remove);
+            s.keyChecks.remove(source.id());
+            s.bump(source.id());
+        }, source.keys());
         return status();
     }
 
@@ -300,14 +334,6 @@ public class QuoteSourceService implements AutoCloseable {
                 + PREFS_FILE_NAME + " (in the workspace under .metadata/.plugins/org.eclipse.core.runtime/.settings/).");
         }
         List<String> sources = new ArrayList<>();
-        synchronized (lock) {
-            found.forEach((k, v) -> {
-                state.keys.put(k, v);
-                QuoteSourceCatalog.apply(k, v);
-            });
-            state.prefsImportedAt = Instant.now();
-            save();
-        }
         List<Source> touched = new ArrayList<>();
         for (Source s : QuoteSourceCatalog.sources()) {
             if (s.keys().stream().anyMatch(found::containsKey)) {
@@ -315,9 +341,14 @@ public class QuoteSourceService implements AutoCloseable {
                 touched.add(s);
             }
         }
-        synchronized (lock) {
-            touched.forEach(s -> state.keyChecks.remove(s.id()));
-        }
+        update(null, null, s -> {
+            s.keys.putAll(found);
+            s.prefsImportedAt = Instant.now();
+            touched.forEach(t -> {
+                s.keyChecks.remove(t.id());
+                s.bump(t.id());
+            });
+        }, found.keySet());
         log.info("Imported {} API key(s) from PP preferences ({})", found.size(), sources);
         checkKeysQuietly(touched);
         return new ImportResult(sources, found.size());
@@ -342,11 +373,8 @@ public class QuoteSourceService implements AutoCloseable {
     /** After a key change: test it right away where a security uses the source. */
     private void checkKeysQuietly(List<Source> sources) {
         for (Source s : sources) {
-            boolean hasKey;
-            synchronized (lock) {
-                hasKey = s.keys().stream().anyMatch(state.keys::containsKey);
-            }
-            if (!hasKey) continue;
+            State st = state;
+            if (s.keys().stream().noneMatch(st.keys::containsKey)) continue;
             try {
                 runCheck(s);
             } catch (RuntimeException e) {
@@ -370,24 +398,19 @@ public class QuoteSourceService implements AutoCloseable {
         if (sample == null) return false;
         // The fetch only reads the security's feed settings; it runs outside the file lock.
         QuoteSourceCatalog.FeedTest test = QuoteSourceCatalog.testFetch(sample);
-        synchronized (lock) {
-            state.keyChecks.put(source.id(),
-                new KeyCheck(Instant.now(), test.error() == null, test.securityName(), maskKeys(test.error())));
-            save();
-        }
+        KeyCheck check = new KeyCheck(Instant.now(), test.error() == null, test.securityName(), maskKeys(test.error()));
+        update(null, null, s -> s.keyChecks.put(source.id(), check), Set.of());
         log.info("Key check {}: {}", source.id(), test.error() == null ? "ok" : test.error());
         return true;
     }
 
     /** Sources whose last key check failed (for the notices). */
     public Map<String, KeyCheck> failedKeyChecks() {
-        synchronized (lock) {
-            Map<String, KeyCheck> failed = new HashMap<>();
-            state.keyChecks.forEach((id, c) -> {
-                if (!c.ok()) failed.put(id, c);
-            });
-            return failed;
-        }
+        Map<String, KeyCheck> failed = new HashMap<>();
+        state.keyChecks.forEach((id, c) -> {
+            if (!c.ok()) failed.put(id, c);
+        });
+        return failed;
     }
 
     static Map<String, String> parsePrefs(byte[] content) {
@@ -413,15 +436,14 @@ public class QuoteSourceService implements AutoCloseable {
             String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
             if (sha.equals(state.prefsFileSha256)) return;
             Map<String, String> found = parsePrefs(content);
-            synchronized (lock) {
-                found.forEach((k, v) -> {
-                    state.keys.put(k, v);
-                    QuoteSourceCatalog.apply(k, v);
-                });
-                state.prefsFileSha256 = sha;
-                if (!found.isEmpty()) state.prefsImportedAt = Instant.now();
-                save();
-            }
+            update(null, null, s -> {
+                s.keys.putAll(found);
+                s.prefsFileSha256 = sha;
+                if (!found.isEmpty()) s.prefsImportedAt = Instant.now();
+                QuoteSourceCatalog.sources().stream()
+                    .filter(src -> src.keys().stream().anyMatch(found::containsKey))
+                    .forEach(src -> s.bump(src.id()));
+            }, found.keySet());
             log.info("Imported {} API key(s) from {}", found.size(), prefsFile);
         } catch (Exception e) {
             log.warn("Could not import PP preferences from {}: {}", prefsFile, e.getMessage());
@@ -453,33 +475,31 @@ public class QuoteSourceService implements AutoCloseable {
         } catch (CodedException e) {
             throw new ValidationException(e.code(), e.params(), e.getMessage());
         }
-        synchronized (lock) {
-            state.ppLoginKnown = true;
-            state.ppLastCheckAt = Instant.now();
-            state.ppLastCheckResult = PpAccount.CheckResult.OK.name();
-            save();
-        }
+        update(null, null, s -> {
+            s.ppLoginKnown = true;
+            s.ppLastCheckAt = Instant.now();
+            s.ppLastCheckResult = PpAccount.CheckResult.OK.name();
+        }, Set.of());
         return status();
     }
 
     public QuoteSourcesStatus logoutPp() {
         requirePp().logout();
         identity = null;
-        synchronized (lock) {
-            state.ppLoginKnown = false;
-            state.ppLastCheckResult = null;
-            save();
-        }
+        update(null, null, s -> {
+            s.ppLoginKnown = false;
+            s.ppLastCheckResult = null;
+        }, Set.of());
         return status();
     }
 
     public QuoteSourcesStatus checkPpLogin() {
         PpAccount.CheckResult result = requirePp().check();
-        synchronized (lock) {
-            state.ppLastCheckAt = Instant.now();
-            state.ppLastCheckResult = result.name();
-            save();
-        }
+        Instant now = Instant.now();
+        update(null, null, s -> {
+            s.ppLastCheckAt = now;
+            s.ppLastCheckResult = result.name();
+        }, Set.of());
         if (result == PpAccount.CheckResult.EXPIRED) log.warn("PP account login expired; sign in again in Folio.");
         return status();
     }
@@ -493,7 +513,7 @@ public class QuoteSourceService implements AutoCloseable {
         }
     }
 
-    private AccountStatus accountStatus() {
+    private AccountStatus accountStatus(State st) {
         if (pp == null) return new AccountStatus(false, false, null, null, null, "UNAVAILABLE");
         boolean loggedIn = pp.isLoggedIn();
         PpAccount.Identity id = identity;
@@ -502,7 +522,7 @@ public class QuoteSourceService implements AutoCloseable {
             identity = id;
         }
         return new AccountStatus(loggedIn, ppLoginExpired(), loggedIn && id != null ? id.email() : null,
-            loggedIn && id != null ? id.plan() : null, state.ppLastCheckAt, state.ppLastCheckResult);
+            loggedIn && id != null ? id.plan() : null, st.ppLastCheckAt, st.ppLastCheckResult);
     }
 
     private PpAccount requirePp() {
@@ -523,41 +543,45 @@ public class QuoteSourceService implements AutoCloseable {
         return QuoteSourceCatalog.hint(value);
     }
 
-    private void saveQuietly() {
-        synchronized (lock) {
-            try {
-                save();
-            } catch (RuntimeException e) {
-                log.warn("Could not save quote source state: {}", e.getMessage());
-            }
-        }
-    }
-
-    private void save() {
+    /**
+     * Applies {@code change} to a fresh copy of the stored state and saves it ({@link SettingsStore}): when the
+     * change throws or the save fails, neither the state nor PP core's keys change. With a {@code sourceId}, the
+     * change is refused (409 keys-changed) when that source's keys moved past {@code expectedVersion}. {@code keys} are handed
+     * to PP core after the save, in save order.
+     */
+    private void update(@Nullable String sourceId, @Nullable String expectedVersion, Consumer<State> change,
+                        java.util.Collection<String> keys) {
         try {
-            Files.createDirectories(dir);
-            Path tmp = dir.resolve("state.json.tmp");
-            Files.write(tmp, mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(state));
-            try {
-                Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"));
-            } catch (UnsupportedOperationException ignored) {
-                // non-POSIX file system
-            }
-            try {
-                Files.move(tmp, stateFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp, stateFile, StandardCopyOption.REPLACE_EXISTING);
-            }
+            store.update(null, s -> {
+                if (sourceId != null) {
+                    String current = s.revision(sourceId);
+                    SettingsStore.requireRevision(expectedVersion, current, ErrorCode.KEYS_CHANGED,
+                        Map.of("source", sourceId, "version", current),
+                        "The keys of " + sourceId + " changed since version " + expectedVersion + " (now " + current
+                            + "). Read them again (GET /quote-sources), or send no expectedVersion to overwrite.");
+                }
+                change.accept(s);
+                return s;
+            }, committed -> {
+                state = committed;
+                keys.forEach(k -> QuoteSourceCatalog.apply(k, committed.keys.get(k)));
+            });
         } catch (IOException e) {
             throw new CodedException(ErrorCode.CREDENTIALS_NOT_SAVED, Map.of(),
                 "Could not save quote source credentials: " + e.getMessage(), e);
         }
     }
 
-    Optional<String> storedKey(String key) {
-        synchronized (lock) {
-            return Optional.ofNullable(state.keys.get(key));
+    private void updateQuietly(Consumer<State> change) {
+        try {
+            update(null, null, change, Set.of());
+        } catch (RuntimeException e) {
+            log.warn("Could not save quote source state: {}", e.getMessage());
         }
+    }
+
+    Optional<String> storedKey(String key) {
+        return Optional.ofNullable(state.keys.get(key));
     }
 
     @Override

@@ -42,6 +42,7 @@ export interface AccountingRulesResponse {
   source: string;
   content: string;
   markdown: string;
+  /** Hash of the rules in effect for this file (`default` while the starter template applies); send it back as `expectedVersion` when saving, so a save based on rules that changed in the meantime is refused (409 rules-changed) instead of overwriting them. */
   version: string;
 }
 
@@ -649,6 +650,8 @@ export interface KeyState {
 
 export interface KeysRequest {
   keys?: Record<string, string>;
+  /** Optional: the source's `version` the change is based on (from GET /quote-sources); a newer one answers 409 keys-changed. Omitted = last write wins. */
+  expectedVersion?: string;
 }
 
 export interface LedgerEntry {
@@ -974,6 +977,7 @@ export interface RestoreResult {
 export interface SaveAccountingRulesRequest {
   content?: string;
   scope?: string;
+  /** Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing is saved (409 rules-changed). Omitted = last write wins. */
   expectedVersion?: string;
 }
 
@@ -1051,6 +1055,8 @@ export interface SourceStatus {
   securities: number;
   helpUrl: string | null;
   lastCheck: KeyCheck | null;
+  /** Version of this source's keys (a counter); send it back as `expectedVersion` when changing them, so a change made elsewhere in the meantime is not overwritten (409 keys-changed). */
+  version: string;
 }
 
 export interface TaxonomiesReport {

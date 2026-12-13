@@ -3627,6 +3627,14 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "expectedVersion",
+            "in" : "query",
+            "description" : "Optional: the source's version the removal is based on; a newer one answers 409 keys-changed",
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "responses" : {
@@ -3639,6 +3647,9 @@
                 }
               }
             }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthorized"
@@ -3848,7 +3859,8 @@
             "type" : "string"
           },
           "version" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Hash of the rules in effect for this file (`default` while the starter template applies); send it back as `expectedVersion` when saving, so a save based on rules that changed in the meantime is refused (409 rules-changed) instead of overwriting them."
           }
         },
         "required" : [
@@ -6190,6 +6202,10 @@
             "additionalProperties" : {
               "type" : "string"
             }
+          },
+          "expectedVersion" : {
+            "type" : "string",
+            "description" : "Optional: the source's `version` the change is based on (from GET /quote-sources); a newer one answers 409 keys-changed. Omitted = last write wins."
           }
         }
       },
@@ -7566,7 +7582,8 @@
             "type" : "string"
           },
           "expectedVersion" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing is saved (409 rules-changed). Omitted = last write wins."
           }
         }
       },
@@ -7927,6 +7944,10 @@
                 "type" : "null"
               }
             ]
+          },
+          "version" : {
+            "type" : "string",
+            "description" : "Version of this source's keys (a counter); send it back as `expectedVersion` when changing them, so a change made elsewhere in the meantime is not overwritten (409 keys-changed)."
           }
         },
         "required" : [
@@ -7938,7 +7959,8 @@
           "keys",
           "securities",
           "helpUrl",
-          "lastCheck"
+          "lastCheck",
+          "version"
         ]
       },
       "TaxonomiesReport" : {
@@ -8940,7 +8962,7 @@
         }
       },
       "Conflict" : {
-        "description" : "Duplicate, or the file was changed outside Folio since it was loaded",
+        "description" : "Duplicate, the file was changed outside Folio since it was loaded, or settings changed since the version the request is based on (codes rules-changed, keys-changed)",
         "content" : {
           "application/problem+json" : {
             "schema" : {

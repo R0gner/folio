@@ -476,6 +476,7 @@
     "loading": "Wird geladen…",
     "error": "Etwas ist schiefgelaufen",
     "retry": "Erneut versuchen",
+    "reload": "Neu laden",
     "loadingMore": "Weitere werden geladen…",
     "close": "Schließen",
     "copy": "Kopieren"
@@ -731,6 +732,7 @@
     "read-only": "Folio läuft im Nur-Lesen-Modus, Änderungen sind gesperrt.",
     "file-not-found": "Die Portfolio-Datei „{{file}}“ gibt es nicht (mehr).",
     "file-changed": "Die Datei „{{file}}“ wurde außerhalb von Folio geändert. Folio lädt sie neu, bitte versuche es dann noch einmal.",
+    "keys-changed": "Die Schlüssel wurden inzwischen an anderer Stelle geändert.",
     "file-missing": "Die Datei „{{file}}“ ist nicht mehr da (gelöscht oder umbenannt). Folio schreibt nichts.",
     "file-unreadable": "Die Datei „{{file}}“ auf der Festplatte ist nicht lesbar. Folio zeigt den zuletzt geladenen Stand; repariere sie oder stelle ein Backup wieder her.",
     "file-unavailable": "Die Datei „{{file}}“ ist nach einem Fehler vorübergehend nicht verfügbar.",

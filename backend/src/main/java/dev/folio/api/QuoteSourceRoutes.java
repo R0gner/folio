@@ -1,6 +1,8 @@
 package dev.folio.api;
 
 import dev.folio.core.ErrorCode;
+import dev.folio.core.model.Nullable;
+import dev.folio.core.ops.Doc;
 import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.ServiceExceptions.ReadOnlyException;
@@ -20,7 +22,11 @@ import java.util.Map;
 /** Quote source credentials (API keys, PP account) and the notices derived from them. */
 public class QuoteSourceRoutes {
 
-    public record KeysRequest(Map<String, String> keys) {}
+    public record KeysRequest(
+        Map<String, String> keys,
+        @Doc("Optional: the source's `version` the change is based on (from GET /quote-sources); a newer one "
+            + "answers 409 keys-changed. Omitted = last write wins.")
+        @Nullable String expectedVersion) {}
 
     public record LoginCompleteRequest(String redirectUrl) {}
 
@@ -75,7 +81,8 @@ public class QuoteSourceRoutes {
         api.put("/api/v1/quote-sources/{id}/keys", QuoteSourcesStatus.class, ctx -> {
             requireWritable();
             KeysRequest body = ctx.bodyAsClass(KeysRequest.class);
-            return quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys());
+            return quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys(),
+                body == null ? null : body.expectedVersion());
         }).body(KeysRequest.class);
 
         api.post("/api/v1/quote-sources/{id}/check", QuoteSourcesStatus.class,
@@ -83,8 +90,9 @@ public class QuoteSourceRoutes {
 
         api.delete("/api/v1/quote-sources/{id}/keys", QuoteSourcesStatus.class, ctx -> {
             requireWritable();
-            return quoteSources.clearKeys(ctx.pathParam("id"));
-        });
+            return quoteSources.clearKeys(ctx.pathParam("id"), ctx.queryParam("expectedVersion"));
+        }).query(ApiParam.string("expectedVersion",
+            "Optional: the source's version the removal is based on; a newer one answers 409 keys-changed"));
 
         api.post("/api/v1/quote-sources/import-prefs", ImportResult.class, ctx -> {
             requireWritable();
