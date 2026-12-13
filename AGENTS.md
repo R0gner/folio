@@ -136,7 +136,7 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Date-only values (`LocalDate`) are calendar days, never parsed with `new Date()` | `IsoDate` brand in `api/types.ts` (`formatDate` takes only `IsoDate`); ESLint `no-restricted-syntax`: `new Date(x)`/`Date.parse` only in `lib/dates.ts` — CI `Frontend` |
 | No dead files, exports or dependencies ("Subtract before adding") | `knip` (`frontend/knip.jsonc`) in `npm run check` — CI `Frontend` |
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
-| Every route renders on phone + desktop, light + dark, without console errors, exceptions, failed API calls or new serious/critical axe violations | `frontend/scripts/e2e-smoke.mjs` (`./verify e2e`) — CI `Docker image` (one scenario, against the built image), workflow `Nightly frontend` (all scenarios) |
+| Every route renders on phone + desktop, light + dark, without console errors, exceptions, failed API calls or new serious/critical axe violations | `frontend/scripts/e2e-smoke.mjs` (`./verify e2e`) — CI `Docker image` on pushes to main (one scenario, against the built image), workflow `Nightly frontend` (all scenarios) |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
 | All portfolio writes go through `MutationExecutor` (save primitives only from the modeled paths); layering `api` → `service` → `core`; `api/` never touches PP types (no `Client` mutation) | `ArchitectureTest` (ArchUnit) — CI `Backend` |
 | `lib/` helpers keep calendar days, month ends and locale formats right in every time zone | `src/lib/*.test.ts` (Vitest, Berlin / Los Angeles / Kiritimati) in `npm run check` — CI `Frontend` |

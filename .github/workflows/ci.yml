@@ -165,6 +165,7 @@ jobs:
           curl -fsS http://127.0.0.1:18080/ | grep -qi "<!doctype html"
 
       - name: Set up Node.js 24
+        if: github.event_name == 'push'
         uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -173,7 +174,9 @@ jobs:
 
       # Every route x phone/desktop x light/dark against the built image: console errors, failed API
       # calls, axe-core serious/critical beyond scripts/e2e-axe-allowlist.json. All scenarios run nightly.
+      # Only on pushes to main (~60 s): PRs stay fast; a regression shows up right after the merge.
       - name: E2E smoke
+        if: github.event_name == 'push'
         working-directory: frontend
         env:
           CHROME_BIN: /usr/bin/google-chrome
