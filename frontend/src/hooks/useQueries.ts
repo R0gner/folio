@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { IS_DEMO_MODE, api } from '@/api/client';
+import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
 import type { Change, CsvImportPreset, ImportFileProgress, PortfolioFileSummary, TradeSortField, TradeStatusFilter } from '@/api/types';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
@@ -308,7 +308,7 @@ export function useRefreshQuotesMutation() {
   return useMutation({
     mutationFn: () => {
       if (!selectedFileId) throw new Error('No file selected');
-      return api.refreshQuotes(selectedFileId);
+      return failWhenOffline((signal) => api.refreshQuotes(selectedFileId, signal));
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries();

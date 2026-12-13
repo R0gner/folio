@@ -59,7 +59,9 @@ public class NoticeService {
 
     public NoticeList list() {
         List<Notice> notices = new ArrayList<>();
-        Map<String, Integer> usage = quoteSources.usageCounts();
+        Map<String, List<QuoteSourceService.UsedBy>> usedBy = quoteSources.usage();
+        Map<String, Integer> usage = new LinkedHashMap<>();
+        usedBy.forEach((id, list) -> usage.put(id, list.size()));
 
         for (Source s : QuoteSourceCatalog.sources()) {
             int count = usage.getOrDefault(s.id(), 0);
@@ -72,9 +74,12 @@ public class NoticeService {
                 "warning",
                 count, s.id(), s.name(), s.kind().name().toLowerCase(), "quote-sources",
                 expired
-                    ? s.name() + " login expired: " + securities(count) + " get no prices. Sign in again under Quote sources."
-                    : securities(count) + " use " + s.name() + " without " + what
-                        + ". Add it under Quote sources or import the Portfolio Performance preferences.", List.of()));
+                    ? s.name() + " login expired: " + securities(count) + verb(count, " gets", " get")
+                        + " no prices. Sign in again under Quote sources."
+                    : securities(count) + verb(count, " uses ", " use ") + s.name() + " without " + what
+                        + ". Add it under Quote sources or import the Portfolio Performance preferences.",
+                usedBy.get(s.id()).stream().limit(MAX_ITEMS)
+                    .map(u -> new NoticeItem(u.securityName(), null, u.fileId(), u.securityUuid())).toList()));
         }
 
         // A stored key the provider rejected in its last check.
@@ -85,7 +90,7 @@ public class NoticeService {
             if (s == null || !quoteSources.isReady(s)) return;
             notices.add(new Notice("quote-key-rejected:" + id, "quote-key-rejected", "warning", count, id, s.name(),
                 check.error(), "quote-sources",
-                s.name() + " rejected the API key (" + check.error() + "): " + securities(count) + " get no prices.",
+                s.name() + " rejected the API key (" + check.error() + "): " + securities(count) + verb(count, " gets", " get") + " no prices.",
                 List.of()));
         });
 
@@ -114,7 +119,7 @@ public class NoticeService {
             if (QuoteSourceCatalog.DISCONTINUED_PORTFOLIO_REPORT.equals(feedId)) {
                 notices.add(new Notice("quote-feed-discontinued:" + feedId, "quote-feed-discontinued", "warning", count,
                     feedId, name, sample, null,
-                    securities(count) + " still use the discontinued Portfolio Report feed; switch them to the "
+                    securities(count) + verb(count, " still uses", " still use") + " the discontinued Portfolio Report feed; switch them to the "
                         + "Portfolio Performance quote service (feed PP) or another feed.", items));
                 return;
             }
@@ -136,5 +141,9 @@ public class NoticeService {
 
     private static String securities(int count) {
         return count == 1 ? "1 security" : count + " securities";
+    }
+
+    private static String verb(int count, String singular, String plural) {
+        return count == 1 ? singular : plural;
     }
 }

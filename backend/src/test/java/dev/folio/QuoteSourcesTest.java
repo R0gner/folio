@@ -44,6 +44,11 @@ class QuoteSourcesTest {
             assertEquals("warning", pp.get("severity").asText());
             assertEquals(1, pp.get("count").asInt());
             assertEquals("quote-sources", pp.get("action").asText());
+            assertTrue(pp.get("message").asText().startsWith("1 security uses Portfolio Performance"), pp.toString());
+            // the notice names the security that needs the login
+            assertEquals(1, pp.get("items").size(), pp.toString());
+            assertEquals("sample", pp.get("items").get(0).get("fileId").asText());
+            assertFalse(pp.get("items").get(0).get("name").asText().isBlank());
 
             JsonNode status = app.get("/api/v1/quote-sources");
             JsonNode ppSource = source(status, "PP");
@@ -106,6 +111,39 @@ class QuoteSourcesTest {
             assertEquals("mounted-9999", eodKey());
             assertTrue(app.get("/api/v1/quote-sources").get("prefsFile").get("present").asBoolean());
         }
+    }
+
+    @Test
+    void aRejectedKeyRequestChangesNothing() throws Exception {
+        try (TestApp app = TestApp.start(dataDir)) {
+            app.json("PUT", "/api/v1/quote-sources/EODHISTORICALDATA/keys",
+                "{\"keys\":{\"EOD_HISTORICAL_DATA_API_KEY\":\"first-1234\"}}", 200);
+            JsonNode rejected = app.json("PUT", "/api/v1/quote-sources/EODHISTORICALDATA/keys",
+                "{\"keys\":{\"EOD_HISTORICAL_DATA_API_KEY\":\"second-9999\",\"FOO\":\"x\"}}", 422);
+            assertEquals("quote-source-unknown", rejected.get("code").asText());
+
+            assertEquals("first-1234", eodKey());
+            JsonNode eod = source(app.get("/api/v1/quote-sources"), "EODHISTORICALDATA");
+            assertEquals("••••1234", eod.get("keys").get(0).get("hint").asText());
+            app.json("PUT", "/api/v1/quote-sources/TWELVEDATA/keys", "{\"keys\":{\"TWELVEDATA_API_KEY\":\"td-0000\"}}", 200);
+            assertFalse(Files.readString(dataDir.resolve("quote-sources").resolve("state.json")).contains("second-9999"));
+        }
+    }
+
+    @Test
+    void providerErrorsNeverCarryAStoredKey() {
+        // EODHD echoes the request URL with ?api_token=...; the log, notices and refresh errors use this.
+        dev.folio.core.QuoteSourceCatalog.apply("EOD_HISTORICAL_DATA_API_KEY", "SECRET-abcd1234");
+        try {
+            String masked = dev.folio.core.QuoteSourceCatalog.redact(
+                "401 Unauthorized --> https://eodhistoricaldata.com/api/eod/X?api_token=SECRET-abcd1234&fmt=json");
+            assertFalse(masked.contains("SECRET-abcd1234"), masked);
+            assertTrue(masked.contains("api_token=••••1234"), masked);
+        } finally {
+            dev.folio.core.QuoteSourceCatalog.apply("EOD_HISTORICAL_DATA_API_KEY", null);
+        }
+        assertEquals("api_token=SECRET-abcd1234",
+            dev.folio.core.QuoteSourceCatalog.redact("api_token=SECRET-abcd1234"), "a cleared key is no longer known");
     }
 
     @Test
