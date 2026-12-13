@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.folio.api.mcp.McpRoutes;
+import dev.folio.core.JsonInputs;
 import dev.folio.core.CodedException;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.CalculationService;
@@ -61,9 +62,9 @@ public class FolioServer implements AutoCloseable {
                        WriteService writeService, ImportService importService,
                        AccountingRulesService accountingRules, QuoteSourceService quoteSources,
                        NoticeService notices) {
-        ObjectMapper mapper = new ObjectMapper()
+        ObjectMapper mapper = JsonInputs.applyTo(new ObjectMapper()
             .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS));
 
         Path staticDir = config.staticDir();
 

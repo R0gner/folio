@@ -8,6 +8,7 @@ import dev.folio.service.ImportService;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import dev.folio.core.JsonInputErrors;
+import dev.folio.core.JsonInputs;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import dev.folio.service.WriteService;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -284,9 +285,9 @@ public class WriteRoutes {
         throw new InvalidQueryException("Invalid boolean for '" + name + "': " + raw);
     }
 
-    private static final ObjectMapper LENIENT = new ObjectMapper()
+    private static final ObjectMapper LENIENT = JsonInputs.applyTo(new ObjectMapper()
         .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
-        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES));
 
     /** Reads a resource-style body into an operation input; 'source'/'dryRun' are envelope fields. */
     private static <T> T bodyAs(JsonNode body, Class<T> type) {

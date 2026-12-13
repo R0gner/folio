@@ -71,6 +71,25 @@ async function apiFetch(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
+/**
+ * Runs a request that fails with a {@link NetworkError} when the browser is or goes offline,
+ * instead of waiting on a connection that may never answer.
+ */
+export async function failWhenOffline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) throw new NetworkError();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  window.addEventListener('offline', abort);
+  try {
+    return await run(controller.signal);
+  } catch (e) {
+    if (controller.signal.aborted) throw new NetworkError();
+    throw e;
+  } finally {
+    window.removeEventListener('offline', abort);
+  }
+}
+
 export type UnauthorizedReason = 'folio' | 'external';
 type UnauthorizedHandler = (reason: UnauthorizedReason) => void;
 let onUnauthorizedHandler: UnauthorizedHandler | null = null;
@@ -628,7 +647,7 @@ export const api = {
     );
   },
 
-  refreshQuotes: (fileId: string) =>
+  refreshQuotes: (fileId: string, signal?: AbortSignal) =>
     IS_DEMO_MODE
       ? Promise.resolve<QuoteRefreshResponse>({
           fileId,
@@ -643,6 +662,7 @@ export const api = {
         })
       : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh`, {
           method: 'POST',
+          signal,
         }),
 
   getBackups: (fileId: string) =>

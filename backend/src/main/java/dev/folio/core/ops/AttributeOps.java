@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.JsonInputs;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -243,7 +244,7 @@ public final class AttributeOps {
         switch (kind) {
             case TEXT -> {
                 if (!node.isTextual()) throw new CoreValidationException(at + " must be a string.");
-                return trimToNull(node.asText());
+                return trimToNull(JsonInputs.requireStorable(node.asText(), at));
             }
             case BOOLEAN -> {
                 if (!node.isBoolean()) throw new CoreValidationException(at + " must be true or false.");

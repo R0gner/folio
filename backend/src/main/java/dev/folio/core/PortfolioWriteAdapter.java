@@ -209,12 +209,13 @@ public class PortfolioWriteAdapter {
             CheckCurrenciesAction checkCurrencies,
             CheckSecurityRelatedValuesAction checkSecurityValues) {
 
-        long scaledAmount = Values.Amount.factorize(item.amount());
+        long scaledAmount = PpNumberUtil.factorize(Values.Amount, item.amount(), "amount");
+        long scaledShares = item.shares() == null ? 0 : PpNumberUtil.factorize(Values.Share, item.shares(), "shares");
         String extId = trimToNull(item.externalId());
 
         if ("BUY".equals(typeStr) || "SELL".equals(typeStr)) {
-            if (item.amount() <= 0) throw new CoreValidationException(typeStr + " requires amount > 0");
-            if (item.shares() == null || item.shares() <= 0) throw new CoreValidationException(typeStr + " requires shares > 0");
+            if (scaledAmount <= 0) throw new CoreValidationException(typeStr + " requires amount > 0");
+            if (scaledShares <= 0) throw new CoreValidationException(typeStr + " requires shares > 0");
             Security sec = requireEntity(securities, item.securityUuid(), "securityUuid");
             Portfolio portfolio = requireEntity(portfolios, item.portfolioUuid(), "portfolioUuid");
             Account account = item.accountUuid() != null && !item.accountUuid().isBlank()
@@ -228,7 +229,7 @@ public class PortfolioWriteAdapter {
             entry.setDate(dateTime);
             entry.setType(PortfolioTransaction.Type.valueOf(typeStr));
             entry.setSecurity(sec);
-            entry.setShares(Values.Share.factorize(item.shares()));
+            entry.setShares(scaledShares);
             entry.setMonetaryAmount(Money.of(currency, scaledAmount));
             entry.setNote(note);
             entry.setSource(source);
@@ -252,7 +253,7 @@ public class PortfolioWriteAdapter {
         }
 
         if ("DELIVERY_INBOUND".equals(typeStr) || "DELIVERY_OUTBOUND".equals(typeStr)) {
-            if (item.shares() == null || item.shares() <= 0) throw new CoreValidationException(typeStr + " requires shares > 0");
+            if (scaledShares <= 0) throw new CoreValidationException(typeStr + " requires shares > 0");
             Security sec = requireEntity(securities, item.securityUuid(), "securityUuid");
             Portfolio portfolio = requireEntity(portfolios, item.portfolioUuid(), "portfolioUuid");
 
@@ -260,7 +261,7 @@ public class PortfolioWriteAdapter {
             tx.setDateTime(dateTime);
             tx.setType(PortfolioTransaction.Type.valueOf(typeStr));
             tx.setSecurity(sec);
-            tx.setShares(Values.Share.factorize(item.shares()));
+            tx.setShares(scaledShares);
             tx.setMonetaryAmount(Money.of(currency, scaledAmount));
             tx.setNote(note);
             tx.setSource(source);
@@ -284,7 +285,7 @@ public class PortfolioWriteAdapter {
         }
 
         if ("SECURITY_TRANSFER".equals(typeStr)) {
-            if (item.shares() == null || item.shares() <= 0) throw new CoreValidationException("SECURITY_TRANSFER requires shares > 0");
+            if (scaledShares <= 0) throw new CoreValidationException("SECURITY_TRANSFER requires shares > 0");
             if ((item.fees() != null && item.fees() > 0) || (item.taxes() != null && item.taxes() > 0)
                     || (item.fxRate() != null && item.fxRate() > 0)) {
                 throw new CoreValidationException("SECURITY_TRANSFER does not support fees, taxes, or fxRate");
@@ -300,7 +301,7 @@ public class PortfolioWriteAdapter {
             PortfolioTransferEntry entry = new PortfolioTransferEntry(fromP, toP);
             entry.setDate(dateTime);
             entry.setSecurity(sec);
-            entry.setShares(Values.Share.factorize(item.shares()));
+            entry.setShares(scaledShares);
             entry.setCurrencyCode(txCurrency);
             entry.setAmount(scaledAmount);
             entry.setNote(note);
@@ -318,7 +319,7 @@ public class PortfolioWriteAdapter {
         }
 
         if ("TRANSFER".equals(typeStr)) {
-            if (item.amount() <= 0) throw new CoreValidationException("TRANSFER requires amount > 0");
+            if (scaledAmount <= 0) throw new CoreValidationException("TRANSFER requires amount > 0");
             // Fix #12: Reject unsupported fees/taxes on TRANSFER instead of silently ignoring
             if ((item.fees() != null && item.fees() > 0) || (item.taxes() != null && item.taxes() > 0)) {
                 throw new CoreValidationException("TRANSFER does not support fees or taxes");
@@ -382,25 +383,35 @@ public class PortfolioWriteAdapter {
         try {
             accType = AccountTransaction.Type.valueOf(typeStr);
         } catch (IllegalArgumentException e) {
-            throw new CoreValidationException("Unsupported transaction type: " + typeStr);
+            throw new CoreValidationException("Unsupported transaction type: " + typeStr + ". Supported: "
+                + String.join(", ", SUPPORTED_TYPES) + ".");
         }
         if (accType == AccountTransaction.Type.BUY || accType == AccountTransaction.Type.SELL
                 || accType == AccountTransaction.Type.TRANSFER_IN || accType == AccountTransaction.Type.TRANSFER_OUT) {
             throw new CoreValidationException("Use BUY/SELL or TRANSFER instead of " + typeStr);
         }
-        if (item.amount() <= 0) {
+        if (scaledAmount <= 0) {
             throw new CoreValidationException(typeStr + " requires amount > 0");
         }
         Account account = requireEntity(accounts, item.accountUuid(), "accountUuid");
+        if (item.portfolioUuid() != null && !item.portfolioUuid().isBlank()) {
+            requireEntity(portfolios, item.portfolioUuid(), "portfolioUuid");
+        }
         Security sec = (item.securityUuid() != null && !item.securityUuid().isBlank())
             ? requireEntity(securities, item.securityUuid(), "securityUuid")
             : null;
         if (accType == AccountTransaction.Type.DIVIDENDS && sec == null) {
             throw new CoreValidationException("DIVIDENDS requires securityUuid");
         }
-        // Fix #12: Allow FEE/TAX units only on DIVIDENDS and INTEREST (prevents PP double-counting on FEES/TAXES/DEPOSIT/etc.)
-        boolean allowUnits = accType == AccountTransaction.Type.DIVIDENDS || accType == AccountTransaction.Type.INTEREST;
-        if (!allowUnits && ((item.fees() != null && item.fees() > 0) || (item.taxes() != null && item.taxes() > 0))) {
+        // Units as PP's CheckValidTypesAction allows them: taxes on DIVIDENDS and INTEREST, fees on DIVIDENDS only
+        // (a FEE/TAX unit on FEES, TAXES, DEPOSIT etc. would be counted twice).
+        boolean allowFees = accType == AccountTransaction.Type.DIVIDENDS;
+        boolean allowTaxes = allowFees || accType == AccountTransaction.Type.INTEREST;
+        if (!allowFees && item.fees() != null && item.fees() > 0) {
+            throw new CoreValidationException(typeStr + " does not support fees"
+                + (allowTaxes ? " (only taxes)" : " or taxes units"));
+        }
+        if (!allowTaxes && item.taxes() != null && item.taxes() > 0) {
             throw new CoreValidationException(typeStr + " does not support fees or taxes units");
         }
 
@@ -409,15 +420,15 @@ public class PortfolioWriteAdapter {
         tx.setType(accType);
         tx.setMonetaryAmount(Money.of(currency, scaledAmount));
         tx.setSecurity(sec);
-        if (item.shares() != null && item.shares() > 0) {
-            tx.setShares(Values.Share.factorize(item.shares()));
+        if (scaledShares > 0) {
+            tx.setShares(scaledShares);
         }
         tx.setNote(note);
         tx.setSource(source);
 
         // Every account transaction with a security needs the forex unit when the currencies differ (PP's
         // CheckCurrenciesAction), not only dividends: fees, taxes and refunds on a USD security in a EUR account too.
-        attachUnits(tx, currency, allowUnits ? item.fees() : null, allowUnits ? item.taxes() : null, item.fxRate(), sec);
+        attachUnits(tx, currency, allowFees ? item.fees() : null, allowTaxes ? item.taxes() : null, item.fxRate(), sec);
 
         checkStatus(checkDate.process(tx, account));
         checkStatus(checkTypes.process(tx, account));
@@ -440,13 +451,13 @@ public class PortfolioWriteAdapter {
         if (fees != null && fees > 0) {
             tx.addUnit(new Transaction.Unit(
                 Transaction.Unit.Type.FEE,
-                Money.of(currency, Values.Amount.factorize(fees))
+                Money.of(currency, PpNumberUtil.factorize(Values.Amount, fees, "fees"))
             ));
         }
         if (taxes != null && taxes > 0) {
             tx.addUnit(new Transaction.Unit(
                 Transaction.Unit.Type.TAX,
-                Money.of(currency, Values.Amount.factorize(taxes))
+                Money.of(currency, PpNumberUtil.factorize(Values.Amount, taxes, "taxes"))
             ));
         }
         if (sec != null && sec.getCurrencyCode() != null && !sec.getCurrencyCode().equalsIgnoreCase(currency)) {
@@ -467,6 +478,10 @@ public class PortfolioWriteAdapter {
             ));
         }
     }
+
+    private static final List<String> SUPPORTED_TYPES = List.of("BUY", "SELL", "DELIVERY_INBOUND",
+        "DELIVERY_OUTBOUND", "DEPOSIT", "REMOVAL", "DIVIDENDS", "INTEREST", "INTEREST_CHARGE", "TAXES", "TAX_REFUND",
+        "FEES", "FEES_REFUND", "TRANSFER", "SECURITY_TRANSFER");
 
     /** PP core names the enum FEES_REFUND; FEE_REFUND (singular, like TAX_REFUND) is accepted as an alias. */
     private static String canonicalType(String type) {
@@ -505,12 +520,8 @@ public class PortfolioWriteAdapter {
         }
         if (cross instanceof AccountTransferEntry e) {
             AccountTransaction src = e.getSourceTransaction();
-            AccountTransaction tgt = e.getTargetTransaction();
-            Double fx = src.getCurrencyCode().equals(tgt.getCurrencyCode()) ? null
-                : BigDecimal.valueOf(tgt.getAmount()).divide(BigDecimal.valueOf(src.getAmount()), 10, RoundingMode.HALF_UP)
-                    .doubleValue();
             return new CreateTransactionItem("TRANSFER", dt.toLocalDate(), time, money(src), src.getCurrencyCode(),
-                null, null, null, fx, null, null, null, null, e.getSourceAccount().getUUID(),
+                null, null, null, PpNumberUtil.transferFxRate(e), null, null, null, null, e.getSourceAccount().getUUID(),
                 e.getTargetAccount().getUUID(), noteAndRef[1], noteAndRef[0]);
         }
         if (tx instanceof PortfolioTransaction pt) {

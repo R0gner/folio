@@ -139,7 +139,8 @@ Lists all discovered `.portfolio` and `.xml` files in `FOLIO_DATA_DIR`.
 ### `POST /api/v1/files`
 Creates a new, empty file in `FOLIO_DATA_DIR` and loads it. Body: `name` (file name without extension,
 1-80 letters/digits/space/`_`/`-`/`.`), optional `baseCurrency` (default `EUR`), `format` (`portfolio` =
-PP compressed binary, default; or `xml`), `source`. Never overwrites: a file with the same name
+PP compressed binary, default; or `xml`), `source`. A name ending in `.portfolio` or `.xml` is taken
+without the extension, which then sets the format (`422` if it contradicts `format`). Never overwrites: a file with the same name
 (case-insensitive) answers `409`. Returns `201` with the file summary as in `GET /files` (its `id` is
 the new file id). Audited as `FILE_CREATED`. MCP: `folio_create_file`. Build the file up with
 `POST /files/{id}/changes`; `file.update` can still change the base currency while it has no transactions.
@@ -200,11 +201,12 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
 ### `GET /api/v1/files/{id}/accounts/{uuid}/ledger`
 Query params: `asOf`, `currency`, `limit` (1–1000, default 100), `offset`.
 
-Read-only statement of one cash account or depot, as Portfolio Performance's account/depot views show it. Independent of the global `filter`. Unknown UUID → `404`. Entries are newest first. MCP: `folio_get_ledger`.
+Read-only statement of one cash account or depot, as Portfolio Performance's account/depot views show it. Independent of the global `filter`. Unknown UUID → `404`. Entries are newest first; with `asOf` only the bookings up to and including that day (so the newest entry's `balance` equals `balance`). MCP: `folio_get_ledger`.
 
 - `kind: "ACCOUNT"`: `balance` in the account `currency` (plus `balanceInReportingCurrency`); each entry's `amount` is signed (inflow positive, per PP's credit/debit type) and `balance` is the running account balance after that booking. `positions` is empty.
-- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the current content (shares, latest price, `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
+- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the content as of `asOf` (default today: shares, price, `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
 - `counterpartyName` / `counterpartyUuid` name the other side of a cross entry (the depot of a buy, the other account of a transfer).
+- `note` is the user's note; `externalId` the `[ref:…]` marker stored with it (as in the transactions list).
 
 ```json
 {
@@ -217,7 +219,7 @@ Read-only statement of one cash account or depot, as Portfolio Performance's acc
     { "uuid": "...", "date": "2026-12-03", "dateTime": "2026-12-03T18:00Z", "type": "BUY",
       "amount": -1010.0, "currency": "EUR", "balance": 3420.15, "shares": 10.0, "fees": 1.0, "taxes": 0.0,
       "securityUuid": "...", "securityName": "Example AG", "counterpartyUuid": "8c5d0b4f-...",
-      "counterpartyName": "Depot", "note": null }
+      "counterpartyName": "Depot", "note": null, "externalId": null }
   ]
 }
 ```
@@ -654,6 +656,8 @@ Query params:
 - `offset`: integer (default `0`)
 
 Returns transactions sorted across the full filtered result set before pagination (with `dateTime` descending + `uuid` as deterministic tie-breakers).
+
+A depot or account `filter` lists the real bookings like PP desktop's "All transactions" view: those whose depot/account or whose other side (the cash account of a buy, the other account of a transfer) is the filtered one, with the same `uuid`, `type` and fields as in the unfiltered list. (PP's filtered client, which Overview, Holdings and the other calculations use, turns bookings that cross the filter boundary into synthetic deliveries/deposits; the list does not show those.) Only a filter with categories lists PP's filtered, weighted copies.
 ```json
 {
   "fileId": "sample",
@@ -693,10 +697,13 @@ Returns transactions sorted across the full filtered result set before paginatio
   ]
 }
 ```
-`externalId` is the `[ref:…]` part of the note. `crossTransactionUuid` / `counterpartyUuid` /
-`counterpartyName` describe the other side of a coupled entry (cash side of a buy, other account of a
-transfer, other depot of a security transfer). Both uuids can be passed to `transaction.update` and
-`transaction.delete`. Buys and sells are listed once (depot side).
+`note` is the user's note; `externalId` is the `[ref:…]` marker stored with it in the PP note (not part of `note`).
+`crossTransactionUuid` / `counterpartyUuid` / `counterpartyName` describe the other side of a coupled entry
+(cash side of a buy, other account of a transfer, other depot of a security transfer). Both uuids can be
+passed to `transaction.update` and `transaction.delete`. Buys and sells are listed once (depot side, with
+`accountUuid` = the cash account they were booked on); transfers are listed once, as their `TRANSFER_OUT`
+leg, like PP's `Client.getAllTransactions()`. `fxRate` of a cash transfer between currencies is in the write
+convention (target currency per 1 unit of source currency); for every other type it is the `GROSS_VALUE` rate.
 
 ---
 
@@ -775,7 +782,7 @@ Response (`200 OK`):
   "missingCredentials": 0
 }
 ```
-Securities whose quote source has no API key / PP login in Folio are skipped (counted in `skippedSecurities` and `missingCredentials`) instead of calling the provider; they appear in the notices.
+`skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, and ones whose quote source has no API key / PP login in Folio (those also in `missingCredentials`; they are not sent to the provider and appear in the notices). Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
 
 ### Quote sources (credentials, instance-wide)
 PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir>/quote-sources/state.json` (API keys) and `<dataDir>/quote-sources/pp-token` (PP refresh token, PP's own format), both mode `600`. Keys are never returned, only a masked `hint` (`••••1234`).
@@ -783,7 +790,7 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 | Method & path | Body | Result |
 |---|---|---|
 | `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
-| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."}}` (empty value removes) | status |
+| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."}}` (empty value removes) | status; all or nothing: an unknown key name answers `422 quote-source-unknown` and changes no key |
 | `POST /api/v1/quote-sources/{id}/check` | | status; tries the stored key with one historical fetch for a security on that source (nothing saved) and stores `lastCheck {at, ok, security, error}`. Also runs after every key change/import. A rejected key raises a `quote-key-rejected` notice |
 | `DELETE /api/v1/quote-sources/{id}/keys` | | status |
 | `POST /api/v1/quote-sources/import-prefs` | multipart `file` or raw body: desktop `name.abuchen.portfolio.ui.prefs` | `{imported:[sourceId], keys:n}`; `422` when it holds no known key |
@@ -793,7 +800,7 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 | `POST /api/v1/quote-sources/pp/logout` | | status |
 
 ### `GET /api/v1/notices` (UI: "Meldungen" / Alerts)
-Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail}]}`. Kinds: `quote-source-missing` (`detail` = `account`|`api_key`), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
+Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
 
 - `POST /api/v1/notices/errors/{id}/resolve` marks one error done; `POST /api/v1/notices/errors/resolve` all. Both return the list.
 
@@ -852,7 +859,9 @@ Request:
 Supported `type` values:
 - Coupled portfolio+cash: `BUY`, `SELL` (`BuySellEntry`)
 - Portfolio-only: `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` (`PortfolioTransaction`)
-- Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEES_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — `fees`/`taxes` units are allowed on `DIVIDENDS` and `INTEREST` only). `FEES_REFUND` is PP core's name and what reads return; `FEE_REFUND` is accepted as an alias.
+- Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEES_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — as in PP, `taxes` units are allowed on `DIVIDENDS` and `INTEREST`, `fees` units on `DIVIDENDS` only). `FEES_REFUND` is PP core's name and what reads return; `FEE_REFUND` is accepted as an alias. Type names are case-insensitive; an unknown type is `422` listing the supported ones.
+- Every given reference (`portfolioUuid`, `accountUuid`, `securityUuid`, ...) must exist, also where the type does not use it (`422 Unknown portfolioUuid`).
+- `amount`, `fees`, `taxes` are stored with 2 decimals, `shares` with 8: a non-zero value that rounds to 0 there, or one too large for PP to store, is `422` instead of being changed.
 - Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; no `fees`/`taxes`). `amount`/`currency` are in the source account's currency. Between accounts of different currencies `fxRate` is required (target currency per 1 unit of source currency; target amount = `amount × fxRate`).
 - Depot transfer: `SECURITY_TRANSFER` (`PortfolioTransferEntry` with `portfolioUuid` -> `toPortfolioUuid`, `securityUuid`, `shares`, `amount` = value moved)
 
@@ -1211,7 +1220,9 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 Content-Type: `multipart/form-data`
 - Form file field: `file` (single `.csv` file; also accepts `files`)
 - Query or form params:
-  - `preset`: optional (`auto` [default], `traderepublic`, `xtb`, `scalable`, `generic`)
+  - `preset`: optional (`auto` [default], `traderepublic`, `xtb`, `generic`, or a PP built-in CSV
+    configuration matched by a part of its label, e.g. `scalable`, `comdirect`); an unknown preset is `422`
+    and the message lists the valid ones
   - `dryRun`: boolean (default `true`)
   - `portfolioUuid`: optional target depot UUID
   - `accountUuid`: optional target cash account UUID
@@ -1282,6 +1293,9 @@ Response `200`:
   in the audit entry's `changes[].fields`. A dry run cannot know what a quote download returns, so
   `instrument.refreshQuotes` (and `fetchQuotes`) preview as `changed: true`; the commit then reports
   `changed: false` and writes nothing when no new quotes arrived.
+- Inputs are strict JSON: booleans must be `true`/`false` (not `1`/`0`), and text must not contain control
+  characters other than tab and line breaks (XML 1.0 cannot store them, so an `.xml` file would break);
+  both are `422` naming the field. This holds for every write route and MCP tool.
 - Errors: `422` invalid input (multi-change messages start with `changes[i] (op): `; a `$ref` used
   before the change that defines it is `ref '$x' is used before the change that defines it.`), `404` unknown
   entity, `409` duplicate or external file modification, `403` read-only, `503` poisoned file.
@@ -1303,8 +1317,8 @@ Response `200`:
 | `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |
 | `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |
 | `instrument.refreshQuotes` | `uuid` (download historical quotes from the security's feed now) |
-| `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` |
-| `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` |
+| `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` (a split needs the ratio new:old shares, e.g. `2:1`) |
+| `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` (needed only when events with different details match; of identical events one is deleted) |
 | `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |
 | `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
 | `transaction.update` | `uuid` (either side of a coupled entry) + any field of a create item; omitted fields keep their value. Re-booked with full validation, gets a **new** uuid (`result.previousUuid`, `result.uuid`) |
@@ -1312,7 +1326,7 @@ Response `200`:
 | `taxonomy.create` | `name` (unique), optional `template` (PP template id: `assetclasses`, `industry-gics`, `industry-gics-1st-level`, `industry-simple`, `kommer`, `regions`, `regions-msci`, `security-type`); result lists all categories with ids |
 | `taxonomy.update` | `id`, `name` |
 | `taxonomy.delete` | `id` (tree and assignments) |
-| `category.create` | `taxonomyId`, `parentId` (omitted = top level), `name` (unique among siblings), `color` (`#RRGGBB`), `note`, `weight` (target within parent, 0..10000), `position` |
+| `category.create` | `taxonomyId`, `parentId` (omitted = top level), `name` (unique among siblings), `color` (`#RRGGBB`), `note`, `weight` (target within parent, 0..10000; default what the siblings leave of 10000, as in PP), `position` |
 | `category.update` | `taxonomyId`, `id` + any of `name`, `color`, `note`, `weight`, `parentId` (move; taxonomy id = top level), `position` |
 | `category.delete` | `taxonomyId`, `id` (sub-categories go with it; their securities/accounts become unassigned) |
 | `taxonomy.assign` | `taxonomyId`, `assignments[]` (`uuid` of a security or cash account, `categories[]` of `categoryId` + `weight` 1..10000, default 10000). Replaces that security's/account's categories in this taxonomy; empty list unassigns |

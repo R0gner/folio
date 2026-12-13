@@ -22,7 +22,7 @@ export function TimeframeBar({ className, layout = 'grid' }: TimeframeBarProps) 
   const { t } = useTranslation();
   const { timeframe, setTimeframe } = usePortfolio();
   const pillClassName =
-    layout === 'grid' ? 'h-9 md:h-7 px-1 md:px-2.5 text-center justify-center' : 'h-7 px-2 shrink-0';
+    layout === 'grid' ? 'h-7 px-1 md:px-2.5 text-center justify-center' : 'h-7 px-2 shrink-0';
 
   return (
     <div

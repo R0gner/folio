@@ -12,11 +12,15 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Handles AUTH_MODE=none|password and optional Bearer API tokens.
  */
 public class AuthMiddleware {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthMiddleware.class);
 
     private static final String SESSION_COOKIE = "folio_session";
     private static final long SESSION_TTL_SECONDS = 7L * 24 * 3600;
@@ -41,6 +45,9 @@ public class AuthMiddleware {
         this.authMode = config.authMode() != null ? config.authMode() : "none";
         this.password = config.password();
         this.apiTokens = config.apiTokens() != null ? config.apiTokens() : Set.of();
+        if ("password".equalsIgnoreCase(authMode) && (password == null || password.isBlank())) {
+            log.warn("AUTH_MODE=password but FOLIO_PASSWORD is not set: nobody can sign in.");
+        }
     }
 
     public void register(Javalin app) {

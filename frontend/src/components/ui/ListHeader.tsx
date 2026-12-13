@@ -35,7 +35,7 @@ export interface ListHeaderProps<F extends string> {
 }
 
 const ICON_BUTTON =
-  'relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent';
+  'relative inline-flex h-10 w-10 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent';
 
 /**
  * The one header above a list (AGENTS.md "List header"): count on the left, then small actions —
@@ -73,7 +73,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
               onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
               placeholder={search.placeholder}
               aria-label={search.placeholder}
-              className="pl-9 h-10 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden"
+              className="pl-9 h-11 md:h-10 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
           <span className="px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap">{summary}</span>
@@ -89,7 +89,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
               type="button"
               onClick={() => setSortOpen(true)}
               aria-label={`${t('list.sort')}: ${activeSort.label}`}
-              className="md:hidden inline-flex items-center gap-1 h-10 px-2 rounded-lg text-sm font-medium text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="md:hidden inline-flex items-center gap-1 h-11 px-2 rounded-lg text-sm font-medium text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <span className="truncate max-w-[140px]">{activeSort.label}</span>
               {sort.state.sortDir === 'desc' ? (
@@ -150,7 +150,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
                     title={opt.label}
                     onClick={() => views.onChange(opt.value)}
                     className={cn(
-                      'inline-flex h-9 w-9 items-center justify-center rounded-md cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                      'inline-flex h-9 w-9 max-md:h-11 max-md:w-11 items-center justify-center rounded-md cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                       active ? 'bg-accent/20 text-accent' : 'text-fg-muted hover:text-fg',
                     )}
                   >
@@ -260,7 +260,7 @@ export function FilterGroup<T extends string>({
               aria-pressed={active}
               onClick={() => toggle(chip.value)}
               className={cn(
-                'inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg border text-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                'inline-flex items-center gap-1.5 h-10 max-md:h-11 px-3.5 rounded-lg border text-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                 active
                   ? 'border-accent bg-accent/15 text-accent font-medium'
                   : 'border-border text-fg hover:bg-surface-hover',

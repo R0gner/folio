@@ -21,6 +21,7 @@ import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.snapshot.AccountSnapshot;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
+import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
 import name.abuchen.portfolio.util.Interval;
@@ -115,7 +116,8 @@ public final class HoldingsReports {
                 continue;
             }
             cashAccounts.add(new CashHoldingItem(
-                as.getAccount().getUUID(),
+                // a filtered client wraps accounts in read-only copies with fresh uuids
+                ReadOnlyAccount.unwrap(as.getAccount()).getUUID(),
                 as.getAccount().getName(),
                 as.getAccount().getCurrencyCode(),
                 round2(nativeBal),

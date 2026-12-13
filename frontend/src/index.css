@@ -23,6 +23,9 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+/* Text tokens (fg-muted, fg-subtle, positive, negative) keep WCAG AA 4.5:1 on bg, surface and
+   surface-hover in both themes: they carry 11-12 px secondary text. */
+
 /* Notion-inspired Light Mode */
 :root {
   --folio-bg: #fbfbfa;
@@ -33,12 +36,12 @@
   --folio-border-strong: #d3d2cc;
   --folio-fg: #1f1f1d;
   --folio-fg-muted: #686762;
-  --folio-fg-subtle: #96958f;
+  --folio-fg-subtle: #71706a;
   --folio-accent: #4f46e5;
   --folio-accent-fg: #ffffff;
-  --folio-positive: #059669;
+  --folio-positive: #047857;
   --folio-positive-bg: rgba(5, 150, 105, 0.1);
-  --folio-negative: #dc2626;
+  --folio-negative: #cc2222;
   --folio-negative-bg: rgba(220, 38, 38, 0.1);
   --folio-warning: #d97706;
   --folio-warning-bg: rgba(217, 119, 6, 0.12);
@@ -55,7 +58,7 @@
   --folio-border-strong: #313647;
   --folio-fg: #f3f4f6;
   --folio-fg-muted: #8b91a0;
-  --folio-fg-subtle: #5e6473;
+  --folio-fg-subtle: #7d8495;
   --folio-accent: #818cf8;
   --folio-accent-fg: #0b0c0f;
   --folio-positive: #34d399;

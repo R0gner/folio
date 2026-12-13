@@ -96,14 +96,14 @@ public final class InstrumentOps {
         @Doc(value = "Event type. STOCK_SPLIT only records the split; it does not adjust shares or prices.",
             required = true, allowed = {"STOCK_SPLIT", "NOTE"})
         String type,
-        @Doc("Details, e.g. '2:1' for a split or the note text.") String details
+        @Doc("Details: the ratio new:old shares for a split (e.g. '2:1'), or the note text.") String details
     ) {}
 
     public record DeleteEventInput(
         @Doc(value = "Security UUID.", required = true) String uuid,
         @Doc(value = "Event date.", required = true) LocalDate date,
         @Doc(value = "Event type.", required = true, allowed = {"STOCK_SPLIT", "NOTE", "DIVIDEND_PAYMENT"}) String type,
-        @Doc("Details; required when several events share date and type.") String details
+        @Doc("Details; required when several events with different details share date and type.") String details
     ) {}
 
     public record ClassifyInput(
@@ -278,7 +278,11 @@ public final class InstrumentOps {
                     if (type == SecurityEvent.Type.DIVIDEND_PAYMENT) {
                         throw new CoreValidationException("Events of type " + type.name() + " come from quote feeds.");
                     }
-                    SecurityEvent event = new SecurityEvent(Inputs.required(in.date(), "date"), type, trimToNull(in.details()));
+                    String details = trimToNull(in.details());
+                    if (type == SecurityEvent.Type.STOCK_SPLIT && !isSplitRatio(details)) {
+                        throw new CoreValidationException("STOCK_SPLIT details must be the ratio new:old shares, e.g. '2:1'.");
+                    }
+                    SecurityEvent event = new SecurityEvent(Inputs.required(in.date(), "date"), type, details);
                     sec.addEvent(event);
                     return OpOutcome.changed(sec.getUUID(), eventState(sec, event),
                         "Added " + type.name() + " event on " + in.date() + " to '" + sec.getName() + "'").on(sec.getName());
@@ -297,8 +301,10 @@ public final class InstrumentOps {
                         throw new CoreNotFoundException("No " + type.name() + " event on " + in.date()
                             + " for '" + sec.getName() + "'.");
                     }
-                    if (matches.size() > 1) {
-                        throw new CoreValidationException(matches.size() + " events match; pass 'details' to pick one.");
+                    // Identical events are interchangeable, so deleting one of them is unambiguous.
+                    if (matches.stream().map(SecurityEvent::getDetails).distinct().count() > 1) {
+                        throw new CoreValidationException(matches.size() + " events with different details match; "
+                            + "pass 'details' to pick one.");
                     }
                     sec.removeEvent(matches.get(0));
                     return OpOutcome.changed(sec.getUUID(), eventState(sec, matches.get(0)),
@@ -423,6 +429,16 @@ public final class InstrumentOps {
             throw new CoreValidationException("Unknown currency '" + raw + "'.");
         }
         return code;
+    }
+
+    private static final java.util.regex.Pattern SPLIT_RATIO =
+        java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?):(\\d+(?:\\.\\d+)?)");
+
+    /** PP's stock split wizard records "new:old" shares, e.g. "2:1" or "3:2"; both sides must be positive. */
+    private static boolean isSplitRatio(String details) {
+        java.util.regex.Matcher m = details == null ? null : SPLIT_RATIO.matcher(details);
+        return m != null && m.matches() && new java.math.BigDecimal(m.group(1)).signum() > 0
+            && new java.math.BigDecimal(m.group(2)).signum() > 0;
     }
 
     private static SecurityEvent.Type eventType(String raw) {

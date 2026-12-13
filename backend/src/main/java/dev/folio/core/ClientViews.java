@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.function.Predicate;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
@@ -134,17 +135,46 @@ public final class ClientViews {
     }
 
     private static Client scope(Client client, String uuid) {
+        return ownerFilter(client, uuid).filter(client);
+    }
+
+    private static PortfolioClientFilter ownerFilter(Client client, String uuid) {
         for (Portfolio portfolio : client.getPortfolios()) {
             if (uuid.equals(portfolio.getUUID())) {
-                return new PortfolioClientFilter(portfolio).filter(client);
+                return new PortfolioClientFilter(portfolio);
             }
         }
         for (Account account : client.getAccounts()) {
             if (uuid.equals(account.getUUID())) {
-                return new PortfolioClientFilter(List.of(), List.of(account)).filter(client);
+                return new PortfolioClientFilter(List.of(), List.of(account));
             }
         }
         throw new IllegalArgumentException("Unknown filter UUID: " + uuid);
+    }
+
+    /**
+     * Which real transactions a list of bookings shows for a depot/account-only filter, the rule of PP
+     * desktop's "All transactions" view: the owner or the other side of a coupled entry is in the filter.
+     * PP's filtered client is for calculations; it rewrites bookings that cross the filter boundary into
+     * synthetic ones (a buy paid from an outside account becomes a delivery, with new uuids on every call).
+     * Returns null for a filter with categories, which only the filtered client can express.
+     */
+    public static Predicate<TransactionPair<?>> listingFilter(Client client, String filter) {
+        String normalized = normalizeFilter(filter);
+        if ("all".equalsIgnoreCase(normalized)) return pair -> true;
+        if (normalized.contains(":")) return null;
+        PortfolioClientFilter owners = null;
+        for (String raw : normalized.split(",")) {
+            String id = raw.trim();
+            if (id.isEmpty() || "all".equalsIgnoreCase(id)) continue;
+            if (owners != null) throw new IllegalArgumentException("At most one depot or account per filter: " + filter);
+            owners = ownerFilter(client, id);
+        }
+        if (owners == null) return pair -> true;
+        PortfolioClientFilter selected = owners;
+        return pair -> selected.hasElement(pair.getOwner())
+            || (pair.getTransaction().getCrossEntry() != null
+                && selected.hasElement(pair.getTransaction().getCrossEntry().getCrossOwner(pair.getTransaction())));
     }
 
     public static LocalDate earliestTransactionDate(Client client) {

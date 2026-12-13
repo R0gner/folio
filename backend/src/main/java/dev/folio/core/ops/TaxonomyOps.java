@@ -52,7 +52,7 @@ public final class TaxonomyOps {
         @Doc(value = "Name, unique among its siblings.", required = true) String name,
         @Doc("Colour as #RRGGBB. Defaults to the parent's colour, or a generated one on the top level.") String color,
         @Doc("Free-text note.") String note,
-        @Doc("Target weight within the parent for rebalancing, 0..10000 (10000 = 100%). Default 0.") Integer weight,
+        @Doc("Target weight within the parent for rebalancing, 0..10000 (10000 = 100%). Default: what the sibling categories leave of 10000, as in PP.") Integer weight,
         @Doc("0-based position among its siblings. Default: last.") Integer position
     ) {}
 
@@ -164,7 +164,9 @@ public final class TaxonomyOps {
                         : generatedColor(parent.getChildren().size());
                     Classification category = new Classification(parent, UUID.randomUUID().toString(), name, color);
                     category.setNote(trimToNull(in.note()));
-                    category.setWeight(in.weight() != null ? weight(in.weight(), 0) : 0);
+                    // PP desktop gives a new category what its siblings leave of 100% (TaxonomyNode#addChild).
+                    category.setWeight(in.weight() != null ? weight(in.weight(), 0)
+                        : Math.max(0, Classification.ONE_HUNDRED_PERCENT - parent.getChildrenWeight()));
                     parent.addChild(category);
                     place(parent, category, in.position());
                     CategoryState s = new CategoryState(taxonomy.getId(), info(taxonomy, category));

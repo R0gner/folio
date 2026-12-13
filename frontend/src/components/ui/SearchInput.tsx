@@ -10,7 +10,7 @@ interface SearchInputProps {
   className?: string;
 }
 
-/** List filter field with leading search icon (44px tall on touch, compact on desktop). */
+/** List filter field with leading search icon (44px tall on phones, compact on desktop). */
 export function SearchInput({ value, onValueChange, label, className }: SearchInputProps) {
   return (
     <div className={cn('relative', className)}>
@@ -21,7 +21,7 @@ export function SearchInput({ value, onValueChange, label, className }: SearchIn
         onChange={(e) => onValueChange(e.target.value)}
         placeholder={label}
         aria-label={label}
-        className="pl-9 h-10 md:h-9"
+        className="pl-9"
       />
     </div>
   );

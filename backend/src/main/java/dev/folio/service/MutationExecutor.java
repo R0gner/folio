@@ -3,6 +3,7 @@ package dev.folio.service;
 import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.JsonInputErrors;
+import dev.folio.core.JsonInputs;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -83,10 +84,10 @@ public class MutationExecutor {
     private final CalculationService calculations;
     private final AuditLogService auditLog;
     private final OperationCatalog catalog;
-    private final ObjectMapper strict = new ObjectMapper()
+    private final ObjectMapper strict = JsonInputs.applyTo(new ObjectMapper()
         .registerModule(new JavaTimeModule())
         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-        .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
+        .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES));
 
     public MutationExecutor(FolioConfig config, PortfolioRegistry registry, PortfolioClientAdapter readAdapter,
                             PersistenceService persistence, CalculationService calculations,

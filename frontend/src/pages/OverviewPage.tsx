@@ -241,7 +241,6 @@ export function OverviewPage() {
             onClick={() => setFullscreenOpen(true)}
             aria-label={t('overview.expandChart')}
             title={t('overview.expandChart')}
-            className="h-9 w-9"
           >
             <Maximize2 className="h-4 w-4" />
           </Button>

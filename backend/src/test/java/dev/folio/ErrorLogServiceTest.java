@@ -42,4 +42,18 @@ class ErrorLogServiceTest {
         reloaded.resolve(null);
         assertTrue(reloaded.open().isEmpty());
     }
+
+    @Test
+    void skipsDamagedEntriesOfAHandEditedFile() throws Exception {
+        java.nio.file.Files.createDirectories(dataDir.resolve("logs"));
+        ErrorLogService first = new ErrorLogService(dataDir);
+        first.record("Quote fetch (feed PP)", boom());
+        String valid = java.nio.file.Files.readString(dataDir.resolve("logs").resolve("errors.json")).trim();
+        java.nio.file.Files.writeString(dataDir.resolve("logs").resolve("errors.json"),
+            "[{\"id\":\"z\"}," + valid.substring(1));
+
+        ErrorLogService log = new ErrorLogService(dataDir);
+        assertEquals(1, log.open().size());
+        assertNotNull(log.open().get(0).type());
+    }
 }
