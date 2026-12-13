@@ -1,11 +1,13 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCompactAxis, formatCurrency, formatDate, formatPrice, formatShares } from '@/lib/format';
+import { formatCompactAxis, formatDate, formatPrice, formatShares } from '@/lib/format';
 import { EChart } from './EChart';
+import type { ECharts } from './echartsCore';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
+import { createEventSnap } from './eventSnap';
 import { buildPriceAxis } from './priceAxis';
 
 export const BUY_MARKER_COLOR = '#38bdf8'; // sky-cyan (high contrast against green & red)
@@ -76,19 +78,23 @@ export function PriceHistoryChart({
 }: PriceHistoryChartProps) {
   const { theme, locale } = usePortfolio();
   const { t } = useTranslation();
+  const chartRef = useRef<ECharts | null>(null);
 
-  const option = useMemo<EChartsCoreOption>(() => {
+  const { option, snapX } = useMemo(() => {
     const tokens = getChartThemeTokens(theme);
     const surfaceBg = theme === 'dark' ? '#12141a' : '#ffffff';
-    const { dates, closes, days: dayList, trades: mappedTrades } = buildPriceAxis(prices, transactions);
+    const { dates, closes, trades: mappedTrades } = buildPriceAxis(prices, transactions);
     const values = prices.map((p) => p.close);
     const baseline = values.length > 0 ? values[0] : 0;
 
-    const firstDay = dayList.length > 0 ? dayList[0] : 0;
-    const lastDay = dayList.length > 0 ? dayList[dayList.length - 1] : 0;
-    const spanDays = Math.max(1, lastDay - firstDay);
-    // Snap tolerance for mobile scrubbing: ~1.5% of visible range, clamped to [1, 10] days
-    const snapDays = Math.max(1, Math.min(10, Math.round(spanDays * 0.015)));
+    // Trade days closer than a pixel are one spot; the pointer snaps onto spots near it.
+    const tradesAt = new Map<number, typeof mappedTrades>();
+    for (const tr of mappedTrades) {
+      const list = tradesAt.get(tr.priceIndex);
+      if (list) list.push(tr);
+      else tradesAt.set(tr.priceIndex, [tr]);
+    }
+    const snap = createEventSnap(chartRef, dates.length, [...tradesAt.keys()].sort((x, y) => x - y));
 
     // Markers sit at the execution price (the value axis scales to include them). Same-day trades at
     // the same price collapse into one point so they stay crisp.
@@ -169,7 +175,7 @@ export function PriceHistoryChart({
       });
     }
 
-    return {
+    const option: EChartsCoreOption = {
       animationDuration: 250,
       grid: { top: 10, right: 24, bottom: 24, left: 10, containLabel: true },
       tooltip: {
@@ -196,48 +202,38 @@ export function PriceHistoryChart({
           if (!date) return '';
           const close = closes[idx];
 
-          // Find closest Buy/Sell trade(s) within snap tolerance for effortless mobile scrubbing
+          // A buy line and a sell line, kept empty without trades, so the tooltip keeps its size while scrubbing.
           let tradeHtml = '';
           if (mappedTrades.length > 0) {
-            const hoveredDay = dayList[idx];
-            let bestDiff = Infinity;
-            let closestDate = '';
-            for (const tr of mappedTrades) {
-              const diff = Math.abs(tr.day - hoveredDay);
-              if (diff <= snapDays && diff < bestDiff) {
-                bestDiff = diff;
-                closestDate = tr.priceDate;
+            const spot = snap.clusterAt(idx);
+            const spotTrades: typeof mappedTrades = [];
+            if (spot) for (let i = spot.from; i <= spot.to; i++) spotTrades.push(...(tradesAt.get(i) ?? []));
+            const row = (kind: 'buy' | 'sell') => {
+              const list = spotTrades.filter((tr) => tr.kind === kind);
+              if (list.length === 0) return '<div>&nbsp;</div>';
+              let detail: string;
+              if (list.length === 1) {
+                const tx = list[0].tx;
+                const price = tx.grossPricePerShare
+                  ? formatPrice(tx.grossPricePerShare, currency, locale)
+                  : tx.price && tx.price > 0
+                    ? formatPrice(tx.price, tx.currency, locale)
+                    : '';
+                const shares = tx.shares && tx.shares > 0 ? formatShares(tx.shares, locale) : '';
+                detail = shares && price ? `${shares} × ${price}` : shares || price;
+              } else {
+                const total = list.reduce((sum, tr) => sum + (tr.tx.shares ?? 0), 0);
+                detail = total > 0 ? t('instrument.shareCount', { count: total, shares: formatShares(total, locale) }) : '';
               }
-            }
-            if (closestDate) {
-              const matched = mappedTrades
-                .filter((tr) => tr.priceDate === closestDate)
-                .slice(0, 2);
-              const lines = matched
-                .map((tr) => {
-                  const isBuy = tr.kind === 'buy';
-                  const icon = isBuy ? '▲' : '▼';
-                  const color = isBuy ? BUY_MARKER_COLOR : SELL_MARKER_COLOR;
-                  const label = isBuy ? t('instrument.buyMarker') : t('instrument.sellMarker');
-                  const sharesPart =
-                    tr.tx.shares && tr.tx.shares > 0
-                      ? t('instrument.shareCount', { count: tr.tx.shares, shares: formatShares(tr.tx.shares, locale) })
-                      : '';
-                  const pricePart = tr.tx.grossPricePerShare
-                    ? `@ ${formatPrice(tr.tx.grossPricePerShare, currency, locale)}`
-                    : tr.tx.price && tr.tx.price > 0
-                      ? `@ ${formatPrice(tr.tx.price, tr.tx.currency, locale)}`
-                      : '';
-                  const amtPart = `(${formatCurrency(tr.tx.amount, tr.tx.currency, locale)})`;
-                  const detail = [sharesPart, pricePart, amtPart].filter(Boolean).join(' ');
-                  return `<div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-                    <span style="color:${color};font-weight:700">${icon} ${label}</span>
-                    <span style="color:${tokens.mutedColor}"> · ${detail}</span>
-                  </div>`;
-                })
-                .join('');
-              tradeHtml = `<div style="border-top:1px solid ${tokens.borderColor};margin-top:4px;padding-top:4px">${lines}</div>`;
-            }
+              const isBuy = kind === 'buy';
+              return `<div style="display:flex;justify-content:space-between;gap:12px;white-space:nowrap">
+                <span style="color:${isBuy ? BUY_MARKER_COLOR : SELL_MARKER_COLOR};font-weight:700">${isBuy ? '▲' : '▼'} ${t(isBuy ? 'instrument.buyCount' : 'instrument.sellCount', { count: list.length })}</span>
+                <span style="color:${tokens.mutedColor}">${detail}</span>
+              </div>`;
+            };
+            const onlySells = spotTrades.length > 0 && spotTrades.every((tr) => tr.kind === 'sell');
+            const rows = onlySells ? row('sell') + row('buy') : row('buy') + row('sell');
+            tradeHtml = `<div style="border-top:1px solid ${tokens.borderColor};margin-top:4px;padding-top:4px;font-size:11px;visibility:${spotTrades.length > 0 ? 'visible' : 'hidden'}">${rows}</div>`;
           }
 
           // Past the quotes the day has only its trades.
@@ -280,6 +276,7 @@ export function PriceHistoryChart({
       },
       series: chartSeries,
     };
+    return { option, snapX: tradesAt.size > 0 ? snap.snapX : undefined };
   }, [prices, transactions, currency, securityName, theme, locale, t]);
 
   return (
@@ -288,6 +285,8 @@ export function PriceHistoryChart({
       className={className}
       ariaLabel={`${securityName} ${t('instrument.priceHistory')}`}
       touchScrub
+      chartRef={chartRef}
+      snapX={snapX}
     />
   );
 }

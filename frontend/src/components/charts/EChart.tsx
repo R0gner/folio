@@ -23,6 +23,8 @@ interface EChartProps {
   onTouchTap?: (point: ChartPoint) => void;
   /** Receives the chart instance while it is mounted (e.g. for pixel math in a tooltip formatter). */
   chartRef?: RefObject<ECharts | null>;
+  /** Moves the pointer's x (chart px) while hovering or scrubbing, e.g. onto a nearby booking day. */
+  snapX?: (x: number) => number;
 }
 
 export interface ChartPoint {
@@ -48,6 +50,7 @@ export function EChart({
   onTouchScrub,
   onTouchTap,
   chartRef,
+  snapX,
 }: EChartProps) {
   const chartId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -56,6 +59,7 @@ export function EChart({
   const onItemHoverRef = useRef(onItemHover);
   const onTouchScrubRef = useRef(onTouchScrub);
   const onTouchTapRef = useRef(onTouchTap);
+  const snapXRef = useRef(snapX);
   const customScrub = Boolean(onTouchScrub);
 
   useEffect(() => {
@@ -63,7 +67,8 @@ export function EChart({
     onItemHoverRef.current = onItemHover;
     onTouchScrubRef.current = onTouchScrub;
     onTouchTapRef.current = onTouchTap;
-  }, [onChartClick, onItemHover, onTouchScrub, onTouchTap]);
+    snapXRef.current = snapX;
+  }, [onChartClick, onItemHover, onTouchScrub, onTouchTap, snapX]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -100,6 +105,17 @@ export function EChart({
     };
     el.addEventListener('mouseleave', handleMouseLeave);
 
+    // With a magnet the mouse pointer is placed by hand, so ECharts never sees the raw position.
+    const handleSnappedMouseMove = (e: MouseEvent) => {
+      const snap = snapXRef.current;
+      if (!snap || chart.isDisposed()) return;
+      e.stopPropagation();
+      const rect = el.getBoundingClientRect();
+      dismissAllChartTooltips(chartId);
+      chart.dispatchAction({ type: 'showTip', x: snap(e.clientX - rect.left), y: e.clientY - rect.top });
+    };
+    el.addEventListener('mousemove', handleSnappedMouseMove, { capture: true });
+
     const handleResize = () => {
       if (!chart.isDisposed()) {
         chart.resize();
@@ -114,6 +130,7 @@ export function EChart({
     return () => {
       unregisterChartTooltip(chartId);
       el.removeEventListener('mouseleave', handleMouseLeave);
+      el.removeEventListener('mousemove', handleSnappedMouseMove, { capture: true });
       observer.disconnect();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
@@ -196,7 +213,8 @@ export function EChart({
       if (!chart || chart.isDisposed()) return;
       dismissAllChartTooltips(chartId);
       const rect = el.getBoundingClientRect();
-      const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      const rawX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      const x = snapXRef.current ? snapXRef.current(rawX) : rawX;
       const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
       chart.dispatchAction({ type: 'showTip', x, y });
     };
