@@ -1,0 +1,8 @@
+Forward $ref (used before defined), POST /api/v1/files/sample/changes:
+{"changes":[{"op":"account.update","input":{"uuid":"$y","note":"x"}},{"op":"account.create","ref":"$y","input":{"name":"QA Late","currency":"EUR"}}]}
+-> HTTP 404 "changes[0] (account.update): No cash account with uuid '$y'."
+
+Empty content, MCP folio_save_accounting_rules {"fileId":"sample","content":""}
+-> isError "Missing required argument 'content'"
+Same via REST PUT /api/v1/files/sample/accounting-rules {"content":""}
+-> HTTP 422 code rules-empty "Accounting rules 'content' must not be empty."
