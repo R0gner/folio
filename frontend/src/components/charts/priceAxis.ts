@@ -10,14 +10,12 @@ interface MappedTrade {
   priceDate: IsoDate;
   /** Marker height: the execution price, or the close where the booking has none (e.g. delivery at 0). */
   markerY: number;
-  day: number;
 }
 
 /** Time axis of the price chart with its closes (`null` where the axis runs past the quotes) and trade markers. */
 interface PriceAxis {
   dates: IsoDate[];
   closes: (number | null)[];
-  days: number[];
   trades: MappedTrade[];
 }
 
@@ -53,7 +51,6 @@ export function buildPriceAxis(prices: PricePoint[], transactions: InstrumentTra
   const tail = [...after].sort();
   const dates = [...head, ...prices.map((p) => p.date), ...tail];
   const closes = [...head.map(() => null), ...prices.map((p) => p.close), ...tail.map(() => null)];
-  const days = dates.map(isoDateDayNumber);
   const indexOf = new Map(dates.map((d, i) => [d, i]));
 
   const trades: MappedTrade[] = [];
@@ -67,10 +64,9 @@ export function buildPriceAxis(prices: PricePoint[], transactions: InstrumentTra
       priceIndex: idx,
       priceDate: dates[idx],
       markerY: tx.grossPricePerShare ?? closes[idx] ?? 0,
-      day: days[idx],
     });
   }
-  return { dates, closes, days, trades };
+  return { dates, closes, trades };
 }
 
 function findNearestPriceIndex(dayList: number[], target: number): number {

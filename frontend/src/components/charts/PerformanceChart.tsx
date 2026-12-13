@@ -7,8 +7,7 @@ import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPer
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
-
-const MAX_CASHFLOW_LINES = 6;
+import { createEventSnap } from './eventSnap';
 
 interface PerformanceChartProps {
   series: PerformanceSeriesPoint[];
@@ -72,7 +71,7 @@ export function PerformanceChart({
   const { t } = useTranslation();
   const chartRef = useRef<ECharts | null>(null);
 
-  const option = useMemo<EChartsCoreOption>(() => {
+  const { option, snapX } = useMemo(() => {
     const tokens = getChartThemeTokens(theme);
     const dates = series.map((p) => p.date);
     const primaryData =
@@ -121,21 +120,8 @@ export function PerformanceChart({
     }
     const hasCashflowBars = mode === 'value' && maxAbsCashflow > 0;
 
-    // On long periods several days share one pixel and the pointer never lands on most of them, so a
-    // tooltip also lists the cashflows of the days less than a pixel before it.
-    const cashflowsUpTo = (idx: number): PerformanceCashflow[] => {
-      let reach = 0;
-      const chart = chartRef.current;
-      if (chart && !chart.isDisposed() && dates.length > 1) {
-        const first = chart.convertToPixel({ xAxisIndex: 0 }, 0) as number;
-        const last = chart.convertToPixel({ xAxisIndex: 0 }, dates.length - 1) as number;
-        const pxPerPoint = (last - first) / (dates.length - 1);
-        if (pxPerPoint > 0) reach = Math.ceil(1 / pxPerPoint) - 1;
-      }
-      const found: PerformanceCashflow[] = [];
-      for (let i = Math.max(0, idx - reach); i <= idx; i++) found.push(...(cashflowsAt.get(i) ?? []));
-      return found;
-    };
+    // Bookings closer than a pixel are one spot; the pointer snaps onto spots near it.
+    const snap = createEventSnap(chartRef, dates.length, [...cashflowsAt.keys()].sort((a, b) => a - b));
 
     const chartSeries: Record<string, unknown>[] = [
       {
@@ -243,7 +229,7 @@ export function PerformanceChart({
       });
     }
 
-    return {
+    const option: EChartsCoreOption = {
       animationDuration: 250,
       grid: { top: 10, right: 24, bottom: 24, left: 10, containLabel: true },
       tooltip: {
@@ -283,27 +269,36 @@ export function PerformanceChart({
           const val = formatCurrency(pt.totalValue, currency, locale);
           const inv = formatCurrency(pt.investedCapital, currency, locale);
 
+          // Always two lines, empty ones kept, so the tooltip keeps its size while scrubbing.
           let cashflowHtml = '';
           if (hasCashflowBars) {
-            const found = cashflowsUpTo(idx);
-            if (found.length > 0) {
-              const lineStyle = `font-size:11px;color:${tokens.mutedColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
-              const cfLines = found.flatMap((cf) => {
-                // Days other than the hovered one carry their date.
-                const day = cf.date === pt.date ? '' : `${formatDate(cf.date, locale, 'short')} · `;
-                return cf.items && cf.items.length > 0
-                  ? cf.items.slice(0, 2).map((item) => {
-                      const typeLabel = t(`transactions.types.${item.type}`, {
-                        defaultValue: item.type,
-                      });
-                      const amt = formatCurrency(item.amount, currency, locale, { signed: true });
-                      return `<div style="${lineStyle}">${day}${typeLabel} ${amt}</div>`;
-                    })
-                  : [`<div style="${lineStyle}">${day}${formatCurrency(cf.netAmount, currency, locale, { signed: true })}</div>`];
-              });
-              const shown = cfLines.length > MAX_CASHFLOW_LINES ? [...cfLines.slice(0, MAX_CASHFLOW_LINES - 1), `<div style="${lineStyle}">…</div>`] : cfLines;
-              cashflowHtml = `<div style="border-top:1px solid ${tokens.borderColor};margin-top:4px;padding-top:4px">${shown.join('')}</div>`;
+            const spot = snap.clusterAt(idx);
+            const sums = { in: { count: 0, amount: 0 }, out: { count: 0, amount: 0 } };
+            if (spot) {
+              for (let i = spot.from; i <= spot.to; i++) {
+                for (const cf of cashflowsAt.get(i) ?? []) {
+                  const amounts = cf.items && cf.items.length > 0 ? cf.items.map((item) => item.amount) : [cf.netAmount];
+                  for (const amount of amounts) {
+                    if (amount === 0) continue;
+                    const side = amount > 0 ? sums.in : sums.out;
+                    side.count++;
+                    side.amount += amount;
+                  }
+                }
+              }
             }
+            const row = (label: string, amount: string) =>
+              `<div style="display:flex;justify-content:space-between;gap:12px;font-size:11px;color:${tokens.mutedColor};white-space:nowrap">${label}<span>${amount}</span></div>`;
+            const line = (side: { count: number; amount: number }, key: string) =>
+              side.count > 0
+                ? row(t(key, { count: side.count }), formatCurrency(side.amount, currency, locale, { signed: true }))
+                : row('&nbsp;', '');
+            const empty = sums.in.count === 0 && sums.out.count === 0;
+            cashflowHtml = `<div style="border-top:1px solid ${tokens.borderColor};margin-top:4px;padding-top:4px;visibility:${empty ? 'hidden' : 'visible'}">${
+              sums.in.count === 0 && sums.out.count > 0
+                ? line(sums.out, 'overview.cashflowOut') + line(sums.in, 'overview.cashflowIn')
+                : line(sums.in, 'overview.cashflowIn') + line(sums.out, 'overview.cashflowOut')
+            }</div>`;
           }
 
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
@@ -333,6 +328,7 @@ export function PerformanceChart({
       yAxis: yAxes,
       series: chartSeries,
     };
+    return { option, snapX: hasCashflowBars ? snap.snapX : undefined };
   }, [series, cashflows, mode, currency, theme, locale, t]);
 
   return (
@@ -342,6 +338,7 @@ export function PerformanceChart({
       ariaLabel={t('overview.performanceChart')}
       touchScrub
       chartRef={chartRef}
+      snapX={snapX}
     />
   );
 }
