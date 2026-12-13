@@ -93,6 +93,29 @@ class PersistenceAndConcurrencyTest {
     }
 
     @Test
+    void revertedExternalEditDoesNotBlockLaterWrites() throws Exception {
+        Path file = copySampleTo(tempDir, "revert.xml");
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, false, 7);
+        PortfolioRegistry registry = new PortfolioRegistry(tempDir, adapter, Map.of());
+        registry.scanDirectory();
+        long revBefore = registry.require("revert").revision();
+
+        // An external edit reverted before its reload ran: same bytes as loaded, newer mtime.
+        Files.writeString(file, Files.readString(file));
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5_000));
+        registry.loadOrReloadFile(file);
+
+        assertEquals(revBefore, registry.require("revert").revision(), "Unchanged content must not reload");
+        registry.writeLocked("revert", managed -> {
+            persistence.saveAtomically(managed);
+            return null;
+        });
+        assertEquals(revBefore + 1, registry.require("revert").revision());
+        registry.close();
+    }
+
+    @Test
     void fileWatcherAutoReloadsExternalChanges() throws Exception {
         Path file = copySampleTo(tempDir, "watched.xml");
         PortfolioClientAdapter adapter = new PortfolioClientAdapter();

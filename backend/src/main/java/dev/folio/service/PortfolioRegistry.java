@@ -183,8 +183,11 @@ public class PortfolioRegistry implements AutoCloseable {
                         Instant diskMtime = Files.getLastModifiedTime(normalized).toInstant();
                         String diskSha = PersistenceService.computeSha256(normalized);
 
-                        // Skip reload if this was our own atomic save
+                        // Same content as loaded (our own atomic save, a touch, or an edit reverted before
+                        // its reload ran): nothing to reload, but adopt the new mtime so the optimistic
+                        // guard does not refuse every later write.
                         if (diskSha.equals(managed.loadedSha256())) {
+                            managed.adoptMtime(diskMtime);
                             return;
                         }
                         Client reloaded = adapter.load(normalized, managed.password());

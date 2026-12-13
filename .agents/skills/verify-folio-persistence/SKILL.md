@@ -54,7 +54,7 @@ Useful options:
 | `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup` (all other writes to existing files delegate to `MutationExecutor`; `createFile` only creates a new file via temp file + non-replacing rename, so it never touches an existing one and is outside the model) | `restoreCopyFirst` |
 | `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `rollbackFallback` |
 | `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked` | `watcherLocked`, `rollbackFallback` (poisoned 503 gate) |
-| `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `poison`, `isPoisoned` | `I3` state tracking & poisoning |
+| `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `adoptMtime` (same SHA, new mtime: the model's fingerprint is the content token, so it is a no-op there), `poison`, `isPoisoned` | `I3` state tracking & poisoning |
 
 Check whether a change touches covered code:
 ```bash
