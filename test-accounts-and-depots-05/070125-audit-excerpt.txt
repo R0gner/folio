@@ -1,0 +1,5 @@
+GET /api/v1/files/sample/audit?limit=3 (fixtures/sample.xml, Brokerage Account toggled in the web UI)
+
+{"action":"ACCOUNT_UPDATED","source":"web-ui","summary":"Updated depot 'Brokerage Account' (dc6fac85-6c6e-47f1-a968-2b5b84d90997), inactive"}   <- switch off (retire)
+{"action":"ACCOUNT_UPDATED","source":"web-ui","summary":"Updated depot 'Brokerage Account' (dc6fac85-6c6e-47f1-a968-2b5b84d90997)"}              <- switch on (activate)
+{"action":"ACCOUNT_UPDATED","source":"api","summary":"Updated cash account 'Foreign Currency Accounts GBP' (db94317b-26ed-4a8b-bf6c-2f535a217138), inactive"}  <- API PATCH retired:true
