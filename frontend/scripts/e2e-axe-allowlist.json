@@ -20,6 +20,7 @@
     "/notices",
     "/securities/:uuid",
     "/securities/:uuid?tab=dividends",
+    "/settings?tab=quote-sources",
     "/trades",
     "/transactions"
   ],
