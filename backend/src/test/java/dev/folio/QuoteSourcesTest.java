@@ -58,6 +58,21 @@ class QuoteSourcesTest {
     }
 
     @Test
+    void ppLoginCheckIsNotMistakenForAnApiKeySource() throws Exception {
+        // Regression: POST /quote-sources/pp/check was matched by /{id}/check and answered
+        // "quote-source-unknown" for id "pp", so the Check button on the PP account card always failed.
+        try (TestApp app = TestApp.start(dataDir)) {
+            JsonNode status = app.json("POST", "/api/v1/quote-sources/pp/check", null, 200);
+            JsonNode account = status.get("ppAccount");
+            assertEquals("NOT_LOGGED_IN", account.get("lastCheckResult").asText(), status.toString());
+            assertFalse(account.get("lastCheckAt").isNull());
+
+            // API key sources still use the parameterized route.
+            app.json("POST", "/api/v1/quote-sources/NOPE/check", null, 422);
+        }
+    }
+
+    @Test
     void prefsUploadAndMountedPrefsFileHandKeysToPpCore() throws Exception {
         try (TestApp app = TestApp.start(dataDir)) {
             // an unrelated file is rejected with a code the UI translates

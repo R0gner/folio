@@ -35,6 +35,19 @@ public class QuoteSourceRoutes {
 
         app.get("/api/v1/quote-sources", ctx -> ctx.json(quoteSources.status()));
 
+        // The fixed /pp/... routes must come before /{id}/...: Javalin matches in registration order,
+        // so /{id}/check would otherwise take /pp/check as an API key source named "pp".
+        app.post("/api/v1/quote-sources/pp/login", ctx -> ctx.json(quoteSources.startPpLogin()));
+
+        app.post("/api/v1/quote-sources/pp/login/complete", ctx -> {
+            LoginCompleteRequest body = ctx.bodyAsClass(LoginCompleteRequest.class);
+            ctx.json(quoteSources.completePpLogin(body == null ? null : body.redirectUrl()));
+        });
+
+        app.post("/api/v1/quote-sources/pp/logout", ctx -> ctx.json(quoteSources.logoutPp()));
+
+        app.post("/api/v1/quote-sources/pp/check", ctx -> ctx.json(quoteSources.checkPpLogin()));
+
         app.put("/api/v1/quote-sources/{id}/keys", ctx -> {
             KeysRequest body = ctx.bodyAsClass(KeysRequest.class);
             ctx.json(quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys()));
@@ -58,16 +71,6 @@ public class QuoteSourceRoutes {
             ctx.json(quoteSources.importPrefs(content));
         });
 
-        app.post("/api/v1/quote-sources/pp/login", ctx -> ctx.json(quoteSources.startPpLogin()));
-
-        app.post("/api/v1/quote-sources/pp/login/complete", ctx -> {
-            LoginCompleteRequest body = ctx.bodyAsClass(LoginCompleteRequest.class);
-            ctx.json(quoteSources.completePpLogin(body == null ? null : body.redirectUrl()));
-        });
-
-        app.post("/api/v1/quote-sources/pp/logout", ctx -> ctx.json(quoteSources.logoutPp()));
-
-        app.post("/api/v1/quote-sources/pp/check", ctx -> ctx.json(quoteSources.checkPpLogin()));
     }
 
     private static byte[] readLimited(InputStream in) throws IOException {
