@@ -1,0 +1,257 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:45513/transactions",
+  "themeClass": "light",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 30,
+  "undersizedTouchCount": 0,
+  "contrastIssueCount": 58,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Portfolio",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Analysis",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:future]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Taxes: €13.25",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:retdep]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Ünïcödé 日本語 emoji 🚀 <script>ale",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:deplong]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "TF note very long note text very",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:buyusd]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Fees: $4.00",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "TF fx transfer [ref:tf:xfer1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:depusd]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:st1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:dout1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:din1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:taxr1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:tax1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:feer1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "TF account fee [ref:tf:fee1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:intc1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:int1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Taxes: €0.30",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:rem1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:div1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Fees: €0.10",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Taxes: €0.02",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:sell1]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Fees: €2.00",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "[ref:tf:leap]",
+      "sel": "div",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Fees: €1.50",
+      "sel": "div",
+      "fontSize": 11
+    }
+  ]
+}
