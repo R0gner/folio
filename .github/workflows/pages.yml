@@ -21,6 +21,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Release tags date the points of the PP compatibility chart.
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -78,6 +81,7 @@ jobs:
           npm ci
           npm run build
           test -f dist/404.html
+          node scripts/build-compat-page.mjs --out dist/compat
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PP-Kompatibilitätsmatrix</title>
+<title>Folio · Kompatibilität mit Portfolio Performance</title>
 <meta name="claude:search" content="Kompatibilitätsmatrix, die zeigt, wie viele Funktionen der Desktop-App Portfolio Performance die Web-App Folio bereits abdeckt. Oben stehen Abdeckungsquote und Verlauf je Release als Liniendiagramm, darunter Balken je Bereich und eine filterbare Tabelle mit rund 180 Funktionen und Status für Anzeigen, Bearbeiten und API. Ähnlich einem Feature-Vergleich oder Paritäts-Tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -74,10 +74,10 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:700;mi
 </head>
 <body>
 <main>
-<p class="sub" style="margin:0">Entwurf 2 zur Durchsicht · Portfolio Performance 0.91.0 gegen Folio 0.2.10 · Stand 13.12.2026</p>
-<h1 id="headline">Folio deckt ein Drittel von Portfolio Performance ab</h1>
+<p class="sub" style="margin:0" id="stand"></p>
+<h1 id="headline">Wie viel von Portfolio Performance kann Folio?</h1>
 <p class="lede" id="lede"></p>
-<nav class="scroll"><a href="#verlauf">Verlauf</a><a href="#bereiche">Bereiche</a><a href="#matrix">Matrix</a><a href="#fragen">Fragen an dich</a><a href="#datenmodell">Datenmodell</a><a href="#methode">Methode</a></nav>
+<nav class="scroll"><a href="#verlauf">Verlauf</a><a href="#bereiche">Bereiche</a><a href="#matrix">Matrix</a><a href="#datenmodell">Datenmodell</a><a href="#methode">Methode</a><a href="../">Live-Demo</a><a href="https://github.com/R0gner/folio">GitHub</a></nav>
 
 <section class="hero" id="verlauf">
  <div class="key">
@@ -86,7 +86,7 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:700;mi
  </div>
  <div class="chart">
   <h3>Abdeckung je Release</h3>
-  <div class="legend"><span><i style="background:var(--ink)"></i>Parität (Anzeigen + Bearbeiten)</span><span><i style="background:#c9a100"></i>gewichtet</span><span><i style="background:var(--open)"></i>inkl. API</span></div>
+  <div class="legend"><span><i style="background:var(--ink)"></i>Parität (Anzeigen + Bearbeiten)</span><span><i style="background:#c9a100"></i>gewichtet</span><span><i style="background:var(--open)"></i>per API/MCP</span></div>
   <svg id="hist" role="img" aria-label="Liniendiagramm der Abdeckung je Folio-Release"></svg>
  </div>
 </section>
@@ -109,22 +109,15 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:700;mi
 <p class="count" id="cnt"></p>
 <table class="stack" id="tbl"><thead><tr><th>ID</th><th>Feature</th><th>Gewicht</th><th>Logik</th><th>Anzeigen</th><th>Bearbeiten</th><th>API/MCP</th><th>PP seit</th></tr></thead><tbody></tbody></table>
 
-<h2 id="fragen">Zwei Fragen an dich</h2>
-<p class="sub">Antwort gern mit Nummer.</p>
-<ol class="q" id="qs"></ol>
-<h2 id="umgesetzt" style="margin-top:36px">Aus deiner Rückmeldung umgesetzt</h2>
-<ul class="q" id="done"></ul>
-<p class="sub">Alle früher unsicheren Zeilen und alle 34 Alltags-Features sind jetzt am Folio-Code nachgeprüft (53 Zeilen).</p>
-
 <h2 id="datenmodell">Datenmodell: zweite Kennzahl</h2>
 <p class="sub" id="dmsub"></p>
 <div class="cols" id="ents"></div>
 
 <h2 id="methode">So wird gerechnet</h2>
 <div class="meth">
-<p>Jedes Feature zählt gleich. Pro Feature werden die zutreffenden Aspekte <b>Anzeigen</b> und <b>Bearbeiten in der Oberfläche</b> gemittelt: fertig = 1, teilweise = ½, offen = 0, „entfällt“ zählt nicht. Die Parität ist der Mittelwert über alle Features. „Gewichtet“ multipliziert jedes Feature mit seinem Gewicht 1–3. „Inkl. API“ wertet Bearbeiten über REST/MCP statt über die Oberfläche: das zeigt, was Agents schon können.</p>
-<p>„Nicht geplant“ ist noch nirgends gesetzt. Sobald du Zeilen so markierst, fallen sie aus dem Nenner. Der Verlauf ist aus den Tags v0.1.0 bis v0.2.10 zurückgerechnet; Releases ohne neue Features ändern die Zahl nicht.</p>
-<p>Quellen: PP-Handbuch (portfolio-help), PP-Quellcode (Client und Core), PP-Release-Notes und Forum, Folio-Repo mit Feature-Map und Release-Notes. Die Rohdaten liegen als <code>matrix.yaml</code> neben dieser Seite im Repo-Branch.</p>
+<p>Jedes Feature zählt gleich. Pro Feature werden die zutreffenden Aspekte <b>Anzeigen</b> und <b>Bearbeiten in der Oberfläche</b> gemittelt: fertig = 1, teilweise = ½, offen = 0, „entfällt“ zählt nicht. Die Parität ist der Mittelwert über alle Features. „Gewichtet“ multipliziert jedes Feature mit seinem Gewicht 1–3. „Per API/MCP“ zählt, was über Folios REST-API und MCP-Server nutzbar ist, lesend und schreibend: das zeigt, was Agents und Skripte schon können.</p>
+<p>Funktionen, die es nur in der Desktop-App braucht (etwa Update-Prüfung), „entfallen“ und zählen nicht mit, ebenso Zeilen, die als „nicht geplant“ markiert sind. Jeder Punkt im Verlauf ist ein Folio-Release; Releases ohne neue Funktionen ändern die Zahl nicht.</p>
+<p>Quellen: PP-Handbuch (portfolio-help), PP-Quellcode (Client und Core), PP-Release-Notes und Forum, Folio-Code. Gewichte aus Forum-Signalen und der PP-Nutzerumfrage 2023. Die Daten liegen als <a href="https://github.com/R0gner/folio/blob/main/docs/pp-compat/matrix.yaml"><code>matrix.yaml</code></a> im Repo.</p>
 </div>
 </main>
 <script>
@@ -140,17 +133,19 @@ const AN = Object.fromEntries(D.areas.map(a => [a.id, a.name]));
 
 $('#kpi').textContent = pct(last.ui);
 $('#kpiw').textContent = 'gewichtet nach Alltagsrelevanz: ' + pct(last.ui_w);
-const allNa = f => ['view','edit','api'].every(k => f[k].s==='n/a');
+const allNa = f => !f.planned || ['view','edit','api'].every(k => f[k].s==='n/a');
 const live = D.feats.filter(f => !allNa(f)), nF = live.length, nNa = D.feats.length - nF, nDone = live.filter(f => ['view','edit'].every(a => f[a].s==='done' || f[a].s==='n/a')).length;
-$('#figs').innerHTML = [[pct(last.view),'Anzeigen'],[pct(last.edit),'Bearbeiten in der UI'],[pct(last.api),'inkl. API/MCP'],[nDone+' / '+nF,'Features komplett']].map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
-$('#lede').textContent = `${nF} Funktionen der Desktop-App in ${D.areas.length} Bereichen (${nNa} weitere entfallen im Web). Anzeigen steht bei ${pct(last.view)}, Bearbeiten in der Oberfläche erst bei ${pct(last.edit)}: Das meiste lässt sich heute nur über API und MCP ändern. Der große Sprung kam mit 0.2.8.`;
+$('#figs').innerHTML = [[pct(last.view),'Anzeigen'],[pct(last.edit),'Bearbeiten in der UI'],[pct(last.api),'per API/MCP'],[nDone+' / '+nF,'Features komplett']].map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
+$('#lede').textContent = `${nF} Funktionen der Desktop-App in ${D.areas.length} Bereichen (${nNa} weitere entfallen im Web). Anzeigen steht bei ${pct(last.view)}, Bearbeiten in der Oberfläche erst bei ${pct(last.edit)}: Über API und MCP sind ${pct(last.api)} nutzbar.`;
+$('#stand').textContent = `Portfolio Performance ${D.pp} gegen Folio ${D.folio ? 'v'+D.folio : 'main'}`;
+$('#headline').textContent = `Folio deckt ${pct(last.ui)} von Portfolio Performance ab`;
 
 // chart
 const svg = $('#hist');
 const draw = () => {
  const W = svg.clientWidth, H = svg.clientHeight, L = 34, R = 12, T = 14, B = 46;
- const n = D.hist.length, max = Math.max(60, Math.ceil(Math.max(...D.hist.map(h=>h.api_w))/10)*10);
- const x = i => L + i*(W-L-R)/(n-1), y = v => T + (1 - v/max)*(H-T-B);
+ const n = D.hist.length, max = Math.max(60, Math.ceil(Math.max(...D.hist.map(h=>Math.max(h.api,h.ui_w)))/10)*10);
+ const x = i => L + (n > 1 ? i*(W-L-R)/(n-1) : (W-L-R)/2), y = v => T + (1 - v/max)*(H-T-B);
  let g = '';
  for (let v=0; v<=max; v+=20) g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
  const line = (k,c,w) => `<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" points="${D.hist.map((h,i)=>x(i)+','+y(h[k])).join(' ')}"/>`;
@@ -158,8 +153,8 @@ const draw = () => {
  const step = W < 520 ? 3 : 1;
  D.hist.forEach((h,i) => {
   const ch = i===0 || h.ui !== D.hist[i-1].ui;
-  g += `<circle cx="${x(i)}" cy="${y(h.ui)}" r="${ch?5:3}" fill="${ch?'var(--ink)':'var(--bg)'}" stroke="var(--ink)" stroke-width="2"><title>v${h.v}: ${pct(h.ui)} (gewichtet ${pct(h.ui_w)}, inkl. API ${pct(h.api)})</title></circle>`;
-  if (i % step === 0 || i === n-1) g += `<text x="${x(i)}" y="${H-B+18}" text-anchor="end" transform="rotate(-40 ${x(i)} ${H-B+18})">${h.v}</text>`;
+  g += `<circle cx="${x(i)}" cy="${y(h.ui)}" r="${ch?5:3}" fill="${ch?'var(--ink)':'var(--bg)'}" stroke="var(--ink)" stroke-width="2"><title>${h.date?'v'+esc(h.v)+' ('+esc(h.date)+')':'main, noch nicht veröffentlicht'}: ${pct(h.ui)} (gewichtet ${pct(h.ui_w)}, per API/MCP ${pct(h.api)})</title></circle>`;
+  if (i % step === 0 || i === n-1) g += `<text x="${x(i)}" y="${H-B+18}" text-anchor="end" transform="rotate(-40 ${x(i)} ${H-B+18})">${esc(h.v)}</text>`;
  });
  g += `<text x="${x(n-1)-8}" y="${y(last.ui)+18}" text-anchor="end" style="fill:var(--ink);font-weight:800;font-size:14px">${pct(last.ui)}</text>`;
  svg.innerHTML = g;
@@ -182,7 +177,7 @@ $('#areas').addEventListener('keydown', e => { const r = e.target.closest('.ar')
 // table
 $('#fa').innerHTML += D.areas.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
 const LBL = {done:'fertig', partial:'teilweise', open:'offen', 'n/a':'entfällt'};
-const st = a => `<span class="st ${a.s==='n/a'?'na':esc(a.s)}">${LBL[a.s]||esc(a.s)}${a.v?` <span class="ver">${esc(a.v)}</span>`:''}</span>${a.n?`<span class="nt">${esc(a.n)}</span>`:''}`;
+const st = a => `<span class="st ${a.s==='n/a'?'na':esc(a.s)}">${LBL[a.s]||esc(a.s)}${a.v?` <span class="ver">${esc(a.v)}${D.released.includes(a.v)?'':' (in Arbeit)'}</span>`:''}</span>${a.n?`<span class="nt">${esc(a.n)}</span>`:''}`;
 const LOG = {core:'Core', mixed:'Gemischt', client:'Client'};
 const keep = (f, q, a, s, w, l) => {
  if (a && f.area !== a) return false;
@@ -203,7 +198,7 @@ const render = () => {
  let html = '', cur = '';
  for (const f of rows) {
   if (f.area !== cur) { cur = f.area; html += `<tr class="grp"><td colspan="8">${esc(AN[cur])}</td></tr>`; }
-  html += `<tr><td class="id">${esc(f.id)}</td><td><span class="fn">${esc(f.name)}</span>${['view','edit','api'].every(k=>f[k].s==='n/a')?'<span class="tag">entfällt</span>':''}<span class="nt">${esc(f.desc)}</span></td><td class="wt" aria-label="Gewicht ${f.weight}">${'●'.repeat(f.weight)}<s>${'●'.repeat(3-f.weight)}</s></td><td><span class="lg ${esc(f.logic)}">${LOG[f.logic]||esc(f.logic)}</span></td>${['view','edit','api'].map(k=>`<td${f[k].s==='n/a'?' class="nax"':''}>${st(f[k])}</td>`).join('')}<td class="ver">${esc(f.pp_since)}</td></tr>`;
+  html += `<tr><td class="id">${esc(f.id)}</td><td><span class="fn">${esc(f.name)}</span>${!f.planned?'<span class="tag">nicht geplant</span>':['view','edit','api'].every(k=>f[k].s==='n/a')?'<span class="tag">entfällt</span>':''}<span class="nt">${esc(f.desc)}</span></td><td class="wt" aria-label="Gewicht ${f.weight}">${'●'.repeat(f.weight)}<s>${'●'.repeat(3-f.weight)}</s></td><td><span class="lg ${esc(f.logic)}">${LOG[f.logic]||esc(f.logic)}</span></td>${['view','edit','api'].map(k=>`<td${f[k].s==='n/a'?' class="nax"':''}>${st(f[k])}</td>`).join('')}<td class="ver">${esc(f.pp_since)}</td></tr>`;
  }
  $('#tbl tbody').innerHTML = html || '<tr><td colspan="8">Keine Treffer.</td></tr>';
  $('#cnt').textContent = `${rows.length} von ${D.feats.length} Features`;
@@ -213,8 +208,6 @@ try { const v = JSON.parse(sessionStorage.getItem('ppm')||'null'); if (v) { $('#
 ['#q','#fa','#fs','#fw','#fl'].forEach(id => $(id).addEventListener('input', render));
 render();
 
-$('#qs').innerHTML = D.qs.map(q => `<li>${md(q)}</li>`).join('');
-$('#done').innerHTML = D.done.map(q => `<li>${md(q)}</li>`).join('');
 
 const R = D.ents.reduce((a,e)=>a+e.r,0), Wr = D.ents.reduce((a,e)=>a+e.w,0), N = D.ents.reduce((a,e)=>a+e.n,0);
 $('#dmsub').textContent = `Folio liest ${R} von ${N} nutzerrelevanten Feldern des PP-Datenmodells (${pct(R/N*100)}) und kann ${Wr} schreiben (${pct(Wr/N*100)}), über REST/MCP. Grün = schreibbar, gelb = nur lesbar. Getrennt von der Parität gezählt.`;

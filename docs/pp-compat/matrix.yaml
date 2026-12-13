@@ -1,7 +1,8 @@
+# Portfolio Performance compatibility matrix: one row per user-facing PP desktop feature.
+# Source of the public page https://r0gner.github.io/folio/compat/ (built by frontend/scripts/build-compat-page.mjs).
+# Schema and update rules: README.md in this folder. Content is German (audience: PP community).
 meta:
   pp_version: 0.91.0
-  folio_version: 0.2.10
-  generated: '2026-12-12'
 areas:
 - id: DAT
   name: Datei & Speichern
@@ -76,14 +77,14 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: alle Lese-Endpunkte je fileId; Upload per POST /files/import seit 0.2.8
   sources:
   - 'handbuch: en/reference/index.md'
   - 'client: OpenFileHandler'
   - 'core: ClientFactory'
   - 'folio: GET /files, PortfolioRegistry'
-  verified: '2026-12-13'
 - id: DAT-02
   area: DAT
   name: Mehrere Dateien verwalten
@@ -99,8 +100,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: alle Dateien parallel per fileId adressierbar
   sources:
   - 'handbuch: en/how-to/user-interface.md'
   - 'client: PortfolioPart, CloseFileHandler'
@@ -148,7 +150,6 @@ features:
   - 'handbuch: en/reference/file/save.md'
   - 'client: SaveFileHandler'
   - 'folio: PersistenceService'
-  verified: '2026-12-13'
 - id: DAT-05
   area: DAT
   name: Speichern unter / Dateiformat wählen
@@ -186,8 +187,9 @@ features:
     since: null
     note: Verschlüsseln/Passwort ändern nicht möglich
   api:
-    status: open
-    since: null
+    status: partial
+    since: 0.1.0
+    note: verschlüsselte Dateien lesbar nur mit Passwort aus FOLIO_FILE_PASSWORDS; kein Verschlüsseln
   sources:
   - 'handbuch: en/reference/file/save.md'
   - 'client: PasswordDialog'
@@ -290,8 +292,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.2.2
+    note: GET /instruments liefert alle Wertpapiere inkl. inaktiver
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: SecurityListView'
@@ -310,8 +313,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.2.2
+    note: nur includeRetired; Bestand über /holdings, kein Limit-Filter
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: SecurityListView, ClientSecurityFilter'
@@ -337,7 +341,6 @@ features:
   - 'client: SearchSecurityWizard'
   - 'core: SecuritySearchProvider (8)'
   - 'folio: folio_search_securities'
-  verified: '2026-12-13'
 - id: WP-04
   area: WP
   name: Wertpapier manuell anlegen
@@ -381,7 +384,6 @@ features:
   - 'handbuch: en/reference/file/new.md'
   - 'client: NewDomainElementHandler'
   - 'core: CoinGeckoQuoteFeed'
-  verified: '2026-12-13'
 - id: WP-06
   area: WP
   name: Verbraucherpreisindex (HICP) anlegen
@@ -403,7 +405,6 @@ features:
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'core: EurostatHICPQuoteFeed'
-  verified: '2026-12-13'
 - id: WP-07
   area: WP
   name: Wertpapier-Detailansicht
@@ -422,13 +423,16 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.3
+    note: GET /instruments/{uuid} mit Position, Kursen, Buchungen; Trades per /trades?security
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: views/panes/*'
   - 'folio: InstrumentDetailPage'
-  verified: '2026-12-13'
 - id: WP-08
   area: WP
   name: Stammdaten bearbeiten
@@ -447,9 +451,9 @@ features:
   api:
     status: done
     since: 0.2.8
-    note: instrument.update inkl. targetCurrency, calendar
+    note: Lesen per GET /instruments (Kalender/Zielwährung ab 0.2.8), Schreiben per instrument.update
     history:
-    - v: 0.2.0
+    - v: 0.1.0
       status: partial
   sources:
   - 'handbuch: en/reference/file/new.md'
@@ -474,12 +478,14 @@ features:
   api:
     status: done
     since: 0.2.0
-    note: instrument.update retired
+    note: retired lesbar (GET /instruments/{uuid}), setzbar per instrument.update
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: SecuritiesTable'
   - 'folio: instrument.update retired'
-  verified: '2026-12-13'
 - id: WP-10
   area: WP
   name: Wertpapier löschen
@@ -537,9 +543,9 @@ features:
     status: open
     since: null
   api:
-    status: open
-    since: null
-    note: LimitPrice-Werte nur lesbar
+    status: partial
+    since: 0.2.8
+    note: Limitwerte über GET /attributes nur als Text lesbar, nicht schreibbar, keine Auswertung
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: AttributeSettingsPane'
@@ -558,9 +564,9 @@ features:
     status: open
     since: null
   api:
-    status: open
-    since: null
-    note: Logo-Attribut nur lesbar
+    status: partial
+    since: 0.2.8
+    note: Logo-Attribut über GET /attributes lesbar, nicht schreibbar
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: LogoManager'
@@ -623,8 +629,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.2.8
+    note: nur changePct/previousPriceDate; kein ATH, SMA, Kursspanne
   sources:
   - 'handbuch: en/concepts/portfolio-performance-terminology.md'
   - 'client: views/columns/*'
@@ -670,7 +677,6 @@ features:
   - 'handbuch: en/reference/online.md'
   - 'client: UpdateQuotesHandler, UpdatePricesJob'
   - 'folio: PortfolioClientAdapter.refreshQuotes'
-  verified: '2026-12-13'
 - id: KUR-02
   area: KUR
   name: Aktueller Kurs (Latest-Feed)
@@ -687,8 +693,8 @@ features:
     since: null
   api:
     status: partial
-    since: 0.2.8
-    note: latestFeed/latestFeedUrl konfigurierbar, ohne Wirkung
+    since: 0.2.2
+    note: latestFeed lesbar (0.2.2) und setzbar (0.2.8), ohne Wirkung
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: LatestQuoteProviderPage'
@@ -729,8 +735,9 @@ features:
     status: open
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: Zeitplan weder lesbar noch konfigurierbar
   sources:
   - 'handbuch: en/reference/help/preferences.md'
   - 'client: PeriodicUpdatePricesJob'
@@ -750,13 +757,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.2.8
+    note: Abruffehler je Feed/Wertpapier in /notices, letzter Kurs je Wertpapier in /instruments; keine Statusliste
   sources:
   - 'handbuch: en/reference/view/general-data/price-update-status.md'
   - 'client: SecurityPriceUpdateView'
   - 'folio: NoticesPage'
-  verified: '2026-12-13'
 - id: KUR-06
   area: KUR
   name: Kursquelle je Wertpapier konfigurieren
@@ -780,7 +787,6 @@ features:
   - 'handbuch: en/how-to/downloading-historical-prices/index.md'
   - 'client: HistoricalQuoteProviderPage'
   - 'folio: POST /instruments/test-feed'
-  verified: '2026-12-13'
 - id: KUR-07
   area: KUR
   name: Kurslieferanten automatisch suchen
@@ -822,7 +828,6 @@ features:
   - 'handbuch: en/how-to/downloading-historical-prices/portfolioperformance.md'
   - 'client: PPIDPreferencePage'
   - 'folio: QuoteSourcesSettings'
-  verified: '2026-12-13'
 - id: KUR-09
   area: KUR
   name: 'Kursquelle: Yahoo und weitere schlüssellose Anbieter'
@@ -838,13 +843,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: POST /quotes/refresh nutzt dieselben PP-Feeds; Feed je Wertpapier lesbar
   sources:
   - 'handbuch: en/how-to/downloading-historical-prices/yahoo-finance.md'
   - 'core: online/impl/*'
   - 'folio: QuoteFeed.getHistoricalQuotes'
-  verified: '2026-12-13'
 - id: KUR-10
   area: KUR
   name: 'Kursquelle: Anbieter mit API-Key'
@@ -868,7 +873,6 @@ features:
   - 'handbuch: en/reference/help/preferences.md'
   - 'client: *PreferencePage'
   - 'folio: QuoteSourcesSettings'
-  verified: '2026-12-13'
 - id: KUR-11
   area: KUR
   name: 'Kursquelle: JSON/HTML-Tabelle (Web-Scraper)'
@@ -892,7 +896,6 @@ features:
   - 'handbuch: en/how-to/downloading-historical-prices/json.md, table-website.md'
   - 'core: GenericJSONQuoteFeed, HTMLTableQuoteFeed'
   - 'folio: instrument.update feedUrl'
-  verified: '2026-12-13'
 - id: KUR-12
   area: KUR
   name: Kurstabelle ansehen und bearbeiten
@@ -910,7 +913,10 @@ features:
   api:
     status: done
     since: 0.2.8
-    note: instrument.setPrices/deletePrices (nur Schlusskurs)
+    note: Kurse lesbar per GET /instruments/{uuid}?from&to, schreibbar per setPrices/deletePrices (nur Schlusskurs)
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: HistoricalPricesPane, SecurityPriceDialog'
@@ -951,8 +957,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.2.2
+    note: nur priceCount und latestPriceDate, keine fehlenden Kurstage
   sources:
   - 'handbuch: en/concepts/portfolio-performance-terminology.md'
   - 'client: HistoricalPricesDataQualityPane'
@@ -972,13 +979,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Kursreihe (Schlusskurse) für beliebigen Zeitraum
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: SecuritiesChart'
   - 'folio: PriceHistoryChart'
-  verified: '2026-12-13'
 - id: KUR-16
   area: KUR
   name: Markierungen im Kursdiagramm
@@ -994,8 +1001,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Buchungen (ab 0.2.10 mit Ausführungskurs) und Ereignisse (0.2.8); kein Bestands-/Einstandsverlauf
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: SecuritiesChart, SharesHeldChartSeries'
@@ -1013,8 +1021,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Indikatoren
   sources:
   - 'handbuch: en/reference/view/securities/all-securities.md'
   - 'client: SimpleMovingAverage, BollingerBands, MovingAverageConvergenceDivergence'
@@ -1032,13 +1041,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Konten mit Saldo, Depots mit Wert und Referenzkonto, Summen
   sources:
   - 'handbuch: en/reference/view/accounts/deposit-account.md, security-account.md'
   - 'client: AccountListView, PortfolioListView'
   - 'folio: AccountsPage'
-  verified: '2026-12-13'
 - id: KON-02
   area: KON
   name: Konto/Depot anlegen
@@ -1061,7 +1070,6 @@ features:
   - 'handbuch: en/reference/view/accounts/index.md'
   - 'client: AccountListView'
   - 'folio: AccountOps'
-  verified: '2026-12-13'
 - id: KON-03
   area: KON
   name: Konto/Depot bearbeiten
@@ -1080,12 +1088,14 @@ features:
   api:
     status: done
     since: 0.2.8
-    note: account.update/depot.update; Währung nur ohne Buchungen (wie PP); 0.2.7 PATCH nur retired
+    note: Lesen per /accounts und /ledger (Notiz ab 0.2.7), Schreiben per account.update/depot.update
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/accounts/index.md'
   - 'client: AccountListView, PortfolioListView'
   - 'folio: account.update, depot.update'
-  verified: '2026-12-13'
 - id: KON-04
   area: KON
   name: Konto/Depot aktiv/inaktiv
@@ -1103,6 +1113,10 @@ features:
   api:
     status: done
     since: 0.2.7
+    note: retired lesbar (GET /accounts), setzbar per PATCH
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/accounts/deposit-account.md'
   - 'client: AccountContextMenu'
@@ -1141,13 +1155,16 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.2.7
+    note: GET /accounts/{uuid}/ledger mit laufendem Saldo; vorher nur Buchungen per /transactions?filter
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/accounts/deposit-account.md'
   - 'client: AccountTransactionsPane'
   - 'folio: LedgerPanel, GET /accounts/{uuid}/ledger'
-  verified: '2026-12-13'
 - id: KON-07
   area: KON
   name: Kontosaldenverlauf (Diagramm)
@@ -1162,8 +1179,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: GET /performance?filter=<Konto> liefert Saldenverlauf (series.totalValue)
   sources:
   - 'handbuch: en/reference/view/accounts/deposit-account.md'
   - 'client: AccountBalancePane'
@@ -1181,13 +1199,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Bestand per /holdings?filter=<Depot>, Umsätze per /transactions; ab 0.2.7 /ledger
   sources:
   - 'handbuch: en/reference/view/accounts/security-account.md'
   - 'client: PortfolioHoldingsPane, TransactionsPane'
   - 'folio: LedgerPosition'
-  verified: '2026-12-13'
 - id: KON-09
   area: KON
   name: Depot-Wertverlauf (Diagramm)
@@ -1203,8 +1221,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: GET /performance?filter=<Depot> mit totalValue und investedCapital
   sources:
   - 'handbuch: en/reference/view/accounts/security-account.md'
   - 'client: PortfolioBalancePane'
@@ -1244,13 +1263,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: alle Buchungen paginiert
   sources:
   - 'handbuch: en/reference/view/accounts/all-transactions.md'
   - 'client: AllTransactionsView'
   - 'folio: TransactionsPage, GET /transactions'
-  verified: '2026-12-13'
 - id: BUC-02
   area: BUC
   name: Buchungssuche und Typfilter
@@ -1266,8 +1285,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: search, type (alle PP-Typen), filter=Konto/Depot
   sources:
   - 'handbuch: en/reference/view/accounts/all-transactions.md'
   - 'client: TransactionFilterCriteria'
@@ -1288,15 +1308,14 @@ features:
   api:
     status: done
     since: 0.2.8
-    note: je ein Gebühren-/Steuerbetrag, fxRate; Uhrzeit erst ab 0.2.8
+    note: lesbar per GET /transactions seit 0.1.0; Schreiben je ein Gebühren-/Steuerbetrag, Uhrzeit ab 0.2.8
     history:
-    - v: 0.2.0
+    - v: 0.1.0
       status: partial
   sources:
   - 'handbuch: en/reference/transaction/buy-sell.md'
   - 'client: SecurityTransactionDialog, BuySellModel'
   - 'folio: transactions.create'
-  verified: '2026-12-13'
 - id: BUC-04
   area: BUC
   name: Einlieferung/Auslieferung erfassen
@@ -1313,11 +1332,14 @@ features:
   api:
     status: done
     since: 0.2.0
+    note: lesbar per GET /transactions, anlegbar per POST /transactions
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/transaction/delivery.md'
   - 'client: SecurityDeliveryModel'
   - 'folio: transactions.create DELIVERY_*'
-  verified: '2026-12-13'
 - id: BUC-05
   area: BUC
   name: Einlage/Entnahme erfassen
@@ -1334,11 +1356,14 @@ features:
   api:
     status: done
     since: 0.2.0
+    note: lesbar per GET /transactions, anlegbar per POST /transactions
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/transaction/deposit-withdrawal.md'
   - 'client: AccountTransactionDialog'
   - 'folio: transactions.create DEPOSIT/REMOVAL'
-  verified: '2026-12-13'
 - id: BUC-06
   area: BUC
   name: Dividende erfassen
@@ -1354,13 +1379,12 @@ features:
     since: null
   api:
     status: partial
-    since: 0.2.0
-    note: kein Ex-Tag, keine Bestandsvorbelegung
+    since: 0.1.0
+    note: lesbar per /transactions und /dividends; Schreiben ohne Ex-Tag und Bestandsvorbelegung
   sources:
   - 'handbuch: en/reference/transaction/dividend.md'
   - 'client: AccountTransactionModel'
   - 'folio: transactions.create DIVIDENDS'
-  verified: '2026-12-13'
 - id: BUC-07
   area: BUC
   name: Zinsen/Zinsbelastung erfassen
@@ -1379,12 +1403,14 @@ features:
   api:
     status: done
     since: 0.2.0
-    note: INTEREST (mit Steuer/Gebühr) und INTEREST_CHARGE seit 0.2.0 per POST /transactions; Zinsbelastung ohne Steuer wie in PP
+    note: INTEREST/INTEREST_CHARGE lesbar per /transactions, anlegbar seit 0.2.0
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/transaction/interest.md'
   - 'client: AccountTransactionDialog'
   - 'folio: transactions.create INTEREST*'
-  verified: '2026-12-13'
 - id: BUC-08
   area: BUC
   name: Gebühren/Steuern und Erstattungen erfassen
@@ -1402,14 +1428,12 @@ features:
     note: Kein Buchungsdialog im UI
   api:
     status: partial
-    since: 0.2.0
-    note: FEES/TAXES/TAX_REFUND mit Wertpapier ok; dokumentiertes FEE_REFUND wird abgelehnt (nur PP-Name FEES_REFUND geht, steht nicht im MCP-Enum); Wertpapier in Fremdwährung scheitert (kein Wechselkurs
-      für Gebühr/Steuer)
+    since: 0.1.0
+    note: 'lesbar per /transactions; Schreiben: FEE_REFUND abgelehnt, Fremdwährungs-Wertpapier scheitert'
   sources:
   - 'handbuch: en/reference/transaction/fees-taxes.md'
   - 'client: AccountTransactionDialog'
   - 'folio: transactions.create FEES/TAXES*'
-  verified: '2026-12-13'
 - id: BUC-09
   area: BUC
   name: Umbuchung zwischen Konten
@@ -1427,7 +1451,10 @@ features:
   api:
     status: done
     since: 0.2.0
-    note: TRANSFER
+    note: TRANSFER lesbar (Gegenkonto ab 0.2.8) und anlegbar
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/transaction/transfer.md'
   - 'client: AccountTransferDialog'
@@ -1448,7 +1475,10 @@ features:
   api:
     status: done
     since: 0.2.8
-    note: SECURITY_TRANSFER
+    note: lesbar per /transactions, SECURITY_TRANSFER anlegbar ab 0.2.8
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/transaction/transfer.md'
   - 'client: SecurityTransferDialog'
@@ -1496,7 +1526,6 @@ features:
   - 'handbuch: en/reference/transaction/index.md'
   - 'client: TransactionContextMenu'
   - 'folio: transaction.update'
-  verified: '2026-12-13'
 - id: BUC-13
   area: BUC
   name: Buchung löschen
@@ -1517,7 +1546,6 @@ features:
   - 'handbuch: en/how-to/shortcuts.md'
   - 'client: TransactionContextMenu'
   - 'folio: DELETE /transactions/{uuid}'
-  verified: '2026-12-13'
 - id: BUC-14
   area: BUC
   name: Buchung duplizieren
@@ -1572,14 +1600,12 @@ features:
     note: Kein Bearbeiten von Buchungen im UI
   api:
     status: partial
-    since: 0.2.0
-    note: Notiz beim Anlegen (0.2.0) und per transaction.update (0.2.8); PP-Quelle wird nur pauschal mit Aufrufer-Label (z.B. folio-api) beschrieben, nicht lesbar; update überschreibt Quelle und vergibt
-      neue UUID
+    since: 0.1.0
+    note: Notiz lesbar (0.1.0) und schreibbar; PP-Quelle weder lesbar noch erhalten
   sources:
   - 'handbuch: en/reference/view/accounts/all-transactions.md'
   - 'client: TransactionsViewer'
   - 'folio: TransactionItem.note'
-  verified: '2026-12-13'
 - id: BUC-17
   area: BUC
   name: Plausibilitätswarnungen
@@ -1665,7 +1691,6 @@ features:
   - 'client: ImportPDFHandler, ImportExtractedItemsWizard'
   - 'core: datatransfer/pdf/* (145)'
   - 'folio: ImportModal'
-  verified: '2026-12-13'
 - id: IMP-02
   area: IMP
   name: Import-Prüfung und Optionen
@@ -1688,7 +1713,6 @@ features:
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: ReviewExtractedItemsPage, ImportController'
-  verified: '2026-12-13'
 - id: IMP-03
   area: IMP
   name: Neue Wertpapiere beim Import
@@ -1711,7 +1735,6 @@ features:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: SelectSecurityPage'
   - 'folio: PortfolioImportAdapter.shareNewSecurities'
-  verified: '2026-12-13'
 - id: IMP-04
   area: IMP
   name: Duplikaterkennung
@@ -1907,8 +1930,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: alle Berichte als JSON; kein CSV, kein Diagrammbild
   sources:
   - 'handbuch: en/reference/view/accounts/all-transactions.md'
   - 'client: TableViewerCSVExporter, TimelineChartCSVExporter'
@@ -1968,8 +1992,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.2.8
+    note: Pläne mit Intervall, Beträgen, letzter/nächster Ausführung
   sources:
   - 'handbuch: en/reference/view/accounts/investment-plans.md'
   - 'client: InvestmentPlanListView'
@@ -2051,8 +2076,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.2.8
+    note: nur transactionCount je Plan, keine Buchungsliste
   sources:
   - 'handbuch: en/reference/view/accounts/investment-plans.md'
   - 'client: InvestmentPlanListView'
@@ -2071,8 +2097,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.2.8
+    note: Einträge mit Kurs, Datum, Tagesänderung
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: SecurityListView(Watchlist)'
@@ -2099,7 +2126,6 @@ features:
   - 'handbuch: en/reference/file/new.md'
   - 'client: Navigation.createWatchlistItem'
   - 'folio: WatchlistButton'
-  verified: '2026-12-13'
 - id: WAT-03
   area: WAT
   name: Kurse einer Watchlist aktualisieren
@@ -2134,13 +2160,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Kategorien mit Wert und Anteil, Drill-down über children/positions
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
   - 'client: PieChartViewer, DonutViewer'
   - 'folio: TaxonomiesPage'
-  verified: '2026-12-13'
 - id: KLA-02
   area: KLA
   name: Klassifizierung als Treemap
@@ -2156,13 +2182,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Werte je Kategorie/Position; TTWROR je Wertpapier über /holdings
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
   - 'client: TreeMapViewer'
   - 'folio: TaxonomiesPage treemap'
-  verified: '2026-12-13'
 - id: KLA-03
   area: KLA
   name: Klassifizierung im Zeitverlauf
@@ -2178,13 +2204,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Kategoriewerte im Zeitverlauf (absolut, % ableitbar)
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
   - 'client: StackedChartViewer, StackedChartActualValueViewer'
   - 'folio: GET /taxonomies/history'
-  verified: '2026-12-13'
 - id: KLA-04
   area: KLA
   name: Kategorienbaum mit Ist-Werten
@@ -2203,8 +2229,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Baum mit Ist-Wert, Ist-% und unassignedValue
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
   - 'client: DefinitionViewer'
@@ -2231,7 +2258,6 @@ features:
   - 'handbuch: en/reference/view/taxonomies/managing-taxonomies.md'
   - 'core: TaxonomyTemplate'
   - 'folio: taxonomy.create/update/delete'
-  verified: '2026-12-13'
 - id: KLA-06
   area: KLA
   name: Kategorien bearbeiten
@@ -2269,17 +2295,13 @@ features:
     since: null
     note: kein Drag & Drop/Dialog
   api:
-    status: done
-    since: 0.2.8
-    note: taxonomy.assign für Wertpapiere und Konten
-    history:
-    - v: 0.2.3
-      status: partial
+    status: partial
+    since: 0.1.0
+    note: Schreiben per taxonomy.assign (0.2.8); Lesen ohne Zuordnungsgewicht, nicht gehaltene nur als Pfad in /instruments
   sources:
   - 'handbuch: en/reference/view/taxonomies/managing-taxonomies.md'
   - 'client: SecurityTaxonomyPage, TaxonomyNodeTransfer'
   - 'folio: PUT /instruments/{uuid}/taxonomies, taxonomy.assign'
-  verified: '2026-12-13'
 - id: KLA-08
   area: KLA
   name: Rebalancing
@@ -2296,8 +2318,8 @@ features:
     since: null
   api:
     status: partial
-    since: 0.2.8
-    note: Sollgewicht setzbar (category weight), keine Delta-Berechnung
+    since: 0.1.0
+    note: targetWeight und actualWeight lesbar, Soll setzbar (0.2.8); keine Umschichtungsbeträge
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md, en/getting-started/rebalancing.md'
   - 'client: ReBalancingViewer, TaxonomyModel'
@@ -2316,8 +2338,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Verteilung eines Anlagebetrags
   sources:
   - 'client: TaxonomyModel.rebalance'
   - 'core: Rebalancer'
@@ -2355,14 +2378,14 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Bestände inkl. Kasse und geschlossener Positionen zum Stichtag
   sources:
   - 'handbuch: en/reference/view/reports/statement/index.md'
   - 'client: StatementOfAssetsView'
   - 'core: ClientSnapshot'
   - 'folio: HoldingsPage, GET /holdings'
-  verified: '2026-12-13'
 - id: VER-02
   area: VER
   name: Zeitmaschine (Stichtag)
@@ -2378,13 +2401,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: GET /holdings?asOf=… liefert Zeitmaschine
   sources:
   - 'handbuch: en/reference/view/reports/statement/index.md'
   - 'client: TimeMachineDropDown'
   - 'folio: GET /holdings?asOf'
-  verified: '2026-12-13'
 - id: VER-03
   area: VER
   name: Gruppierung nach Klassifizierung
@@ -2400,8 +2423,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Positionen je Kategorie mit Wert und Anteil zum Stichtag
   sources:
   - 'handbuch: en/reference/view/reports/statement/index.md'
   - 'core: GroupByTaxonomy'
@@ -2420,8 +2444,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: ttwror, irr, Dividenden je Bestand; kein ATH, SMA, Kursspanne, Devisen
   sources:
   - 'handbuch: en/reference/view/reports/statement/index.md'
   - 'client: StatementOfAssetsViewer, ReportingPeriodColumnOptions'
@@ -2440,13 +2465,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Wert, investiertes Kapital, Delta, Zu-/Abflüsse (cashflows 0.1.6); keine Ertrags-/Gebühren-/Steuerreihen
   sources:
   - 'handbuch: en/reference/view/reports/statement/statement-chart.md'
   - 'client: StatementOfAssetsHistoryView'
   - 'folio: PerformanceChart'
-  verified: '2026-12-13'
 - id: VER-06
   area: VER
   name: Bestandsdiagramm
@@ -2462,8 +2487,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Positionen mit weight
   sources:
   - 'handbuch: en/reference/view/reports/statement/holdings.md'
   - 'client: HoldingsPieChartView'
@@ -2483,13 +2509,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: TTWROR kum./p.a., IZF, absolute Performance
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
   - 'core: PerformanceIndex, IRR'
   - 'folio: OverviewKpis'
-  verified: '2026-12-13'
 - id: PER-02
   area: PER
   name: Tagesveränderung
@@ -2504,8 +2530,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: dayChange und dayChangePct
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
   - 'folio: OverviewPage dayChange'
@@ -2524,13 +2551,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Komponenten (Kursgewinne, Dividenden, Zinsen, Gebühren, Steuern) als KPIs; keine Währungsgewinne, keine Herleitung
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'client: PerformanceView'
   - 'core: ClientPerformanceSnapshot'
-  verified: '2026-12-13'
 - id: PER-04
   area: PER
   name: Berechnungsdetails je Kategorie
@@ -2545,8 +2572,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Berechnungsdetails je Position
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'client: CalculationLineItemPane'
@@ -2564,8 +2592,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: kein Modus vor Steuern
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'core: WithoutTaxesFilter'
@@ -2584,8 +2613,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: FIFO fest, kein Parameter für gleitenden Durchschnitt
   sources:
   - 'handbuch: en/concepts/cost-methodology.md'
   - 'core: CostMethod, CapitalGainsCalculationMovingAverage'
@@ -2604,13 +2634,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: tägliche accumulatedReturn-Reihe
   sources:
   - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
   - 'client: PerformanceChartView'
   - 'folio: PerformanceChart'
-  verified: '2026-12-13'
 - id: PER-08
   area: PER
   name: Periodische Renditebalken
@@ -2625,8 +2655,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine periodischen Renditen
   sources:
   - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
   - 'core: Aggregation'
@@ -2645,8 +2676,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: ttwror, irr, Gewinne, Dividenden je Wertpapier inkl. geschlossener; keine Gebühren/Steuern je Wertpapier
   sources:
   - 'handbuch: en/reference/view/reports/performance/securities.md'
   - 'client: SecuritiesPerformanceView'
@@ -2666,8 +2698,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: maxDrawdown mit Von/Bis; keine Erholungszeit
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
   - 'core: Risk.Drawdown'
@@ -2687,8 +2720,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: volatility; keine Semivolatilität
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
   - 'core: Risk.Volatility'
@@ -2726,8 +2760,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: kein aktueller Drawdown, keine Drawdown-Reihe
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: DrawdownChartWidget'
@@ -2745,8 +2780,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Volatilität je Position
   sources:
   - 'handbuch: en/reference/index.md'
   - 'client: ReturnsVolatilityChartView'
@@ -2764,8 +2800,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Risikokennzahlen je Wertpapier
   sources:
   - 'handbuch: en/reference/view/reports/performance/securities.md'
   - 'core: LazySecurityPerformanceSnapshot'
@@ -2783,8 +2820,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: kein ATH
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'core: AllTimeHigh'
@@ -2803,13 +2841,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: byMonth/byYear; keine Quartale
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsPerMonthChartBuilder'
   - 'folio: DividendsPage'
-  verified: '2026-12-13'
 - id: ERT-02
   area: ERT
   name: Erträge-Matrix Wertpapier × Zeitraum
@@ -2825,8 +2863,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: bySecurity nur Summen; Matrix nur aus payments ableitbar
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsPerMonthMatrixTab'
@@ -2845,8 +2884,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Dividenden, Zinsen, Steuern, netto; keine Gebühren, Sparleistung, Trade-Modus
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsViewModel.Mode'
@@ -2864,8 +2904,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Beträge je Monat; Anzahl nur aus payments ableitbar
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsYearlyOverviewTab'
@@ -2887,8 +2928,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: payments je Wertpapier bzw. /transactions?securityUuid&type
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: TransactionsTab'
@@ -2907,8 +2949,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: paymentsCount, lastPaymentDate; keine Dividendenrendite, Periodizität
   sources:
   - 'handbuch: en/reference/view/reports/performance/securities.md'
   - 'core: DividendCalculation'
@@ -2926,9 +2969,9 @@ features:
     status: open
     since: null
   api:
-    status: open
-    since: null
-    note: DIVIDEND_PAYMENT-Ereignisse nur löschbar
+    status: partial
+    since: 0.2.8
+    note: Ereignisse inkl. DIVIDEND_PAYMENT lesbar, nur löschbar; kein Abruf
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: UpdateDividendsJob, BackfillExDatesHandler, DividendListWidget'
@@ -2947,8 +2990,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Dividenden/Zinsen/Steuern per filter=<Konto>; keine Gebühren
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'core: GroupEarningsByAccount'
@@ -2966,8 +3010,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.3
+    note: offene/geschlossene Trades mit G/V, Haltedauer, IZF, Rendite
   sources:
   - 'handbuch: en/reference/view/reports/performance/trades.md'
   - 'client: TradeDetailsView'
@@ -2988,8 +3033,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.3
+    note: status offen/geschlossen, Sortierung; keine Suche, kein Gewinn/Verlust-Filter
   sources:
   - 'handbuch: en/reference/view/reports/performance/trades.md'
   - 'client: TradeDetailsView'
@@ -3007,8 +3053,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Gruppierung
   sources:
   - 'handbuch: en/reference/view/reports/performance/trades.md'
   - 'core: TradeGrouping, TradesGroupedByTaxonomy'
@@ -3027,8 +3074,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.3
+    note: Trades eines Wertpapiers
   sources:
   - 'handbuch: en/reference/view/reports/performance/trades.md'
   - 'client: TradesPane'
@@ -3048,8 +3096,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: realisiert/unrealisiert nach FIFO; kein Währungsanteil, kein gleitender Durchschnitt
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'core: CapitalGainsCalculation'
@@ -3067,8 +3116,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Varianten
   sources:
   - 'client: TradeDetailsView'
   - 'core: Trade'
@@ -3087,8 +3137,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.3
+    note: Anzahl, Gewinner/Verlierer, Quote, Haltedauer; keine Turnover-Rate
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: WidgetFactory.TRADES_*'
@@ -3109,11 +3160,11 @@ features:
   api:
     status: open
     since: null
+    note: PP-Dashboards aus der Datei werden nicht gelesen
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: DashboardView, WidgetFactory'
   - 'core: Dashboard'
-  verified: '2026-12-13'
 - id: DSH-02
   area: DSH
   name: Kennzahl-Widgets Vermögen
@@ -3296,7 +3347,6 @@ features:
   - 'handbuch: en/concepts/reporting-period.md'
   - 'client: ReportingPeriodDropDown'
   - 'folio: TimeframeBar, PeriodPicker'
-  verified: '2026-12-13'
 - id: FIL-02
   area: FIL
   name: Eigene Berichtszeiträume definieren
@@ -3335,8 +3385,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: filter=<Depot|Konto>, nur ein Depot/Konto je Filter
   sources:
   - 'handbuch: en/reference/view/accounts/grouped-accounts.md'
   - 'client: ClientFilterDropDown'
@@ -3376,8 +3427,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.2.8
+    note: filter=<taxonomyId>:<categoryId>, kombinierbar
   sources:
   - 'client: dataseries CLASSIFICATION'
   - 'core: ClientClassificationFilter'
@@ -3397,8 +3449,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: currency-Parameter aller Berichte
   sources:
   - 'handbuch: en/reference/file/currency.md'
   - 'client: SelectReportingCurrencyHandler'
@@ -3419,8 +3472,8 @@ features:
     note: nur bei Neuanlage
   api:
     status: partial
-    since: 0.2.8
-    note: file.update nur ohne Buchungen
+    since: 0.1.0
+    note: baseCurrency lesbar (GET /files), änderbar nur ohne Buchungen (0.2.8)
   sources:
   - 'handbuch: en/reference/file/currency.md'
   - 'core: Client.baseCurrency'
@@ -3443,13 +3496,16 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.2.8
+    note: alle Berichte rechnen mit EZB-Kursen
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/general-data/currencies.md'
   - 'core: ECBExchangeRateProvider'
   - 'folio: ExchangeRateService'
-  verified: '2026-12-13'
 - id: FIL-09
   area: FIL
   name: Wechselkurse und Währungsrechner
@@ -3464,8 +3520,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: keine Wechselkurse/Umrechnung
   sources:
   - 'handbuch: en/reference/view/general-data/currencies.md'
   - 'client: ExchangeRatesListTab'
@@ -3491,7 +3548,6 @@ features:
   sources:
   - 'handbuch: de/how-to/waehrungen.md'
   - 'core: SecurityBasedExchangeRateProvider'
-  verified: '2026-12-13'
 - id: BEN-01
   area: BEN
   name: Benchmark im Performance-Diagramm
@@ -3507,13 +3563,13 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Kursreihe eines Wertpapiers lesbar, keine Benchmark-Reihe
   sources:
   - 'handbuch: en/how-to/benchmarking.md'
   - 'client: DataSeries SECURITY_BENCHMARK'
   - 'core: PerformanceIndex.forSecurity'
-  verified: '2026-12-13'
 - id: BEN-02
   area: BEN
   name: Inflationsvergleich (HICP)
@@ -3528,8 +3584,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: HICP-Kursreihe lesbar, kein Inflationsvergleich
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'core: EurostatHICPQuoteFeed'
@@ -3547,8 +3604,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: partial
+    since: 0.1.0
+    note: Reihen je Depot/Konto (0.1.0) und Kategorie (0.2.8) per filter; keine abgeleiteten/vor Steuern
   sources:
   - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
   - 'client: PerformanceChartSeriesBuilder, DerivedDataSeries'
@@ -3566,8 +3624,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.1.0
+    note: Kursreihen je Wertpapier abrufbar
   sources:
   - 'client: SecuritiesChart (Mehrfachauswahl)'
 - id: ANS-01
@@ -3630,7 +3689,6 @@ features:
   sources:
   - 'handbuch: en/reference/view/reports/statement/statement-chart.md'
   - 'client: ChartToolsManager, CrosshairTool'
-  verified: '2026-12-13'
 - id: ANS-04
   area: ANS
   name: Diskreter Modus
@@ -3671,7 +3729,6 @@ features:
   - 'handbuch: en/reference/help/preferences.md'
   - 'client: ThemePreferencePage'
   - 'folio: SettingsPage'
-  verified: '2026-12-13'
 - id: ANS-06
   area: ANS
   name: Farbschema Gewinn/Verlust
@@ -3784,8 +3841,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
+    status: open
     since: null
+    note: Kalender nicht abrufbar
   sources:
   - 'handbuch: en/reference/help/preferences.md'
   - 'client: CalendarPreferencePage'
@@ -3805,8 +3863,9 @@ features:
     status: n/a
     since: null
   api:
-    status: n/a
-    since: null
+    status: done
+    since: 0.2.8
+    note: errorLog in GET /notices, als erledigt markierbar
   sources:
   - 'handbuch: en/reference/help/trouble-shooting.md'
   - 'client: ExceptionView'
@@ -3828,7 +3887,10 @@ features:
   api:
     status: done
     since: 0.2.0
-    note: 'PP-API schreibt nur Wertpapier ändern/löschen; Folio schreibt fast das ganze Modell. Fehlt: Kostenmethode gleitender Durchschnitt als Parameter'
+    note: Lesen seit 0.1.0; Folio schreibt fast das ganze Modell; fehlt gleitender Durchschnitt
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'client: RestApiPreferencePage'
   - 'core: name.abuchen.portfolio.rest'

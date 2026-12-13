@@ -2,7 +2,7 @@
 
 **Hosted Portfolio Performance** — a fast, lightweight, self-hosted web app (PWA), REST API, and MCP server built directly on top of the unmodified [Portfolio Performance](https://github.com/portfolio-performance/portfolio) Java core.
 
-[**Live Interactive Demo**](https://r0gner.github.io/folio/) · [**Component Gallery**](https://r0gner.github.io/folio/dev/components) · [**Architecture**](docs/architecture.md) · [**Roadmap**](docs/roadmap.md) · [**PP Feature Coverage**](docs/feature-coverage.md)
+[**Live Interactive Demo**](https://r0gner.github.io/folio/) · [**Component Gallery**](https://r0gner.github.io/folio/dev/components) · [**Architecture**](docs/architecture.md) · [**Roadmap**](docs/roadmap.md) · [**PP Compatibility**](https://r0gner.github.io/folio/compat/)
 
 ![Folio — Hosted Portfolio Performance](docs/images/hero-collage.png)
 
@@ -120,7 +120,7 @@ See [.env.example](.env.example) for the full list:
 - [docs/architecture.md](docs/architecture.md) — System architecture and tech stack
 - [docs/v0.3-plan.md](docs/v0.3-plan.md) — Folio `v0.3` Analysis vs. Data Management UI design plan
 - [docs/api-contract.md](docs/api-contract.md) — Full REST API & Streamable HTTP MCP (`/mcp`) contract
-- [docs/feature-coverage.md](docs/feature-coverage.md) — Portfolio Performance 0.91.0 vs. Folio coverage matrix
+- [PP compatibility matrix](https://r0gner.github.io/folio/compat/) — which Portfolio Performance desktop features Folio covers, with progress per release (data: [docs/pp-compat/matrix.yaml](docs/pp-compat/matrix.yaml))
 
 ## For Coding Agents & Contributors
 

@@ -10,7 +10,7 @@ folio/
 ├── frontend/      # React 19 + TypeScript + Vite + Tailwind v4 + shadcn/ui + Apache ECharts (PWA)
 │   └── scripts/   # check gate, perf budget, GitHub Pages demo export
 ├── docker/        # Multi-stage Dockerfile (amd64 + arm64), docker-compose.yml (ghcr.io image) + .build.yml override
-├── docs/          # ADRs, architecture, roadmap, API contract, PP coverage, README images
+├── docs/          # ADRs, architecture, roadmap, API contract, PP compatibility matrix (pp-compat/), README images
 ├── fixtures/      # Sanitized sample portfolio files for local dev & automated verification
 └── .agents/skills/
     ├── verify-folio/            # Live verification skill + maintained Feature Map
@@ -108,6 +108,7 @@ Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a l
   4. `Gotchas`
 - **Prove changes live:** Whenever you add or change a user-facing feature, update its feature map entry and prove the real user path end-to-end (backend + frontend + observable side effects) against a disposable fixture directory.
 - **The `Docs` check enforces it:** `.agents/skills/verify-folio/scripts/check-feature-map.mjs` (CI workflow `docs.yml`) fails when a feature file breaks the 4-section contract or the index, when a nav route in `lib/routes.ts` is not named in any feature file, or when a PR changes pages, routes, layout/domain components without touching the Feature Map, or API routes/operations without touching `docs/api-contract.md`. Only a PR that changes nothing user-visible may opt out with `[no-docs]` in its title. A PR is not mergeable while `Docs` is red.
+- **PP compatibility matrix:** `docs/pp-compat/matrix.yaml` is the single source for "how much of Portfolio Performance works in Folio" (public page `/folio/compat/`, built in `pages.yml`). A PR that adds or changes a capability PP desktop also has updates the matching row: status per aspect (`view`/`edit` = web UI, `api` = usable via REST/MCP) and `since` = the version it will ship in. Folio-only features belong in `docs/roadmap.md`, not here. Rules in [docs/pp-compat/README.md](docs/pp-compat/README.md). Never state a second parity number elsewhere.
 - **README images per minor release:** `node frontend/scripts/screenshots.mjs --url <disposable instance>` regenerates `docs/images/` (desktop + phone shots and the hero collage) from the sample portfolio; see the script header.
 - **Never weaken a check to make it pass.** If a feature or fixture lacks a precondition, report the failure honestly and document it under `Gotchas`.
 - **Periodic gardening:** After development sessions, run `.agents/skills/maintain-verification/SKILL.md` to audit source vs. feature map drift and verify every mapped feature live.
