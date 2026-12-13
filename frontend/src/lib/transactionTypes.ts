@@ -1,4 +1,7 @@
-/** Portfolio Performance transaction types the Transactions filter offers (none selected = all). */
+/**
+ * Portfolio Performance transaction types the Transactions filter offers (none selected = all). Like PP
+ * desktop's list, a transfer shows once, as its outbound leg, so there is no TRANSFER_IN chip.
+ */
 export const TRANSACTION_TYPE_FILTERS = [
   'BUY',
   'SELL',
@@ -10,7 +13,6 @@ export const TRANSACTION_TYPE_FILTERS = [
   'FEES',
   'DELIVERY_INBOUND',
   'DELIVERY_OUTBOUND',
-  'TRANSFER_IN',
   'TRANSFER_OUT',
 ] as const;
 

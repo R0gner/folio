@@ -3,6 +3,8 @@ package dev.folio.core;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
@@ -42,6 +44,18 @@ public final class PpNumberUtil {
     public static double amount(long scaledAmount) {
         return BigDecimal.valueOf(scaledAmount)
             .divide(BigDecimal.valueOf(Values.Amount.factor()), 2, RoundingMode.HALF_UP)
+            .doubleValue();
+    }
+
+    /**
+     * Rate of a cash transfer in the write convention: target currency per 1 unit of source currency, null
+     * between accounts of one currency. PP's own forex unit sits on the source side with the inverse rate.
+     */
+    public static Double transferFxRate(AccountTransferEntry entry) {
+        AccountTransaction src = entry.getSourceTransaction();
+        AccountTransaction tgt = entry.getTargetTransaction();
+        if (src.getCurrencyCode().equals(tgt.getCurrencyCode()) || src.getAmount() == 0) return null;
+        return BigDecimal.valueOf(tgt.getAmount()).divide(BigDecimal.valueOf(src.getAmount()), 10, RoundingMode.HALF_UP)
             .doubleValue();
     }
 

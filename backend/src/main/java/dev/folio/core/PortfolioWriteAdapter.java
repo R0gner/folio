@@ -523,12 +523,8 @@ public class PortfolioWriteAdapter {
         }
         if (cross instanceof AccountTransferEntry e) {
             AccountTransaction src = e.getSourceTransaction();
-            AccountTransaction tgt = e.getTargetTransaction();
-            Double fx = src.getCurrencyCode().equals(tgt.getCurrencyCode()) ? null
-                : BigDecimal.valueOf(tgt.getAmount()).divide(BigDecimal.valueOf(src.getAmount()), 10, RoundingMode.HALF_UP)
-                    .doubleValue();
             return new CreateTransactionItem("TRANSFER", dt.toLocalDate(), time, money(src), src.getCurrencyCode(),
-                null, null, null, fx, null, null, null, null, e.getSourceAccount().getUUID(),
+                null, null, null, PpNumberUtil.transferFxRate(e), null, null, null, null, e.getSourceAccount().getUUID(),
                 e.getTargetAccount().getUUID(), noteAndRef[1], noteAndRef[0]);
         }
         if (tx instanceof PortfolioTransaction pt) {

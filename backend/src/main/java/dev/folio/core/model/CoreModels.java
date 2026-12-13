@@ -74,7 +74,8 @@ public final class CoreModels {
         String securityName,
         String counterpartyUuid,
         String counterpartyName,
-        String note
+        String note,
+        String externalId
     ) {}
 
     public record PortfolioItem(

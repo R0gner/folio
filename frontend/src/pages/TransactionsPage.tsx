@@ -14,7 +14,7 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePagedRows } from '@/hooks/usePagedRows';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useInfiniteTransactionsQuery } from '@/hooks/useQueries';
+import { useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { useSortState } from '@/hooks/useSort';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
@@ -48,6 +48,8 @@ export function TransactionsPage() {
     pageSize: 50,
   });
   const { rows, firstPage, pagination } = usePagedRows(txQuery, selectTransactions);
+  const listFiltered = selectedTypes.length > 0 || search.trim() !== '';
+  const total = useTransactionsTotalQuery(listFiltered).data;
   const activeCurrency = firstPage?.currency ?? currency;
   useScrollRestoration(Boolean(txQuery.data));
 
@@ -156,7 +158,12 @@ export function TransactionsPage() {
 
       <PageSection>
         <ListHeader
-          summary={firstPage && t('transactions.count', { count: firstPage.totalCount })}
+          summary={
+            firstPage &&
+            (listFiltered && total !== undefined && total !== firstPage.totalCount
+              ? t('list.ofTotal', { shown: firstPage.totalCount, total })
+              : t('transactions.count', { count: firstPage.totalCount }))
+          }
           search={{ value: search, onChange: setSearch, placeholder: t('transactions.searchPlaceholder') }}
           sort={{
             state: sort,

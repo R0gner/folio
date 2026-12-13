@@ -94,11 +94,24 @@ class TransactionOpsTest {
             }
             assertNotNull(fx);
             assertEquals(usd, fx.get("counterpartyUuid").asText());
+            assertEquals(1.1, fx.get("fxRate").asDouble(), 1e-9, "read back in the convention it was written in");
+            assertTrue(fx.get("note").isNull(), "the [ref:...] marker is not part of the note: " + fx);
             app.changes("""
                 {"changes":[{"op":"transaction.update","input":{"uuid":"%s","fxRate":1.2}}]}""".formatted(fx.get("uuid").asText()), 200);
             for (JsonNode a : app.get("/api/v1/files/sample/accounts").get("accounts")) {
                 if (usd.equals(a.get("uuid").asText())) assertEquals(1200.0, a.get("balance").asDouble(), 1e-9);
             }
+
+            // A buy paid from a cash account that is not the depot's reference account names that account
+            JsonNode buy = app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"BUY","date":"2026-05-04","amount":100,"shares":1,"securityUuid":"%s",
+                   "portfolioUuid":"%s","accountUuid":"%s","note":"usd buy","externalId":"usd-buy"}]}}]}"""
+                .formatted(sec, newDepot, eur), 200);
+            JsonNode buyRow = findTx(app, buy.get("results").get(0).get("uuid").asText());
+            assertEquals(eur, buyRow.get("accountUuid").asText(), buyRow.toString());
+            assertEquals("usd buy", buyRow.get("note").asText());
+            assertEquals("usd-buy", buyRow.get("externalId").asText());
 
             // Validation: FX transfer without rate, same-depot security transfer
             app.changes("""

@@ -109,6 +109,8 @@ export interface LedgerEntry {
   counterpartyUuid: string | null;
   counterpartyName: string | null;
   note: string | null;
+  /** Folio's idempotency key, stored as `[ref:…]` in the PP note (not part of `note`). */
+  externalId: string | null;
 }
 
 /** Read-only statement of one cash account or depot (entries newest first). */
