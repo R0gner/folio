@@ -1,0 +1,15 @@
+## REST (fresh sample, before seed)
+GET /api/v1/files/sample/trades?currency=XX  -> 400 "Invalid ISO-4217 currency code: XX"
+GET /api/v1/files/sample/trades?currency=ZZZ -> 200, "currency":"ZZZ", summary totalProfitLoss -1355.80 (base EUR: -1313.72)
+  per trade vs EUR view: 12 trades have EUR values unchanged; "Amazon.com Inc." entryValue 2676.00 (USD view also 2676.00).
+  i.e. a mix of base-currency and USD-converted numbers, all labelled ZZZ.
+GET /api/v1/files/sample/holdings?currency=ZZZ -> 200 (totalValue 15688.70; EUR 15953.88; USD 17262.11)
+
+folio.log:
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to ZZZ
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from USD to ZZZ
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to XX
+
+## MCP (POST /mcp, tools/call folio_list_trades)
+{"fileId":"sample","currency":"XX"}  -> isError false, "currency":"XX", summary returned (no 400)
+{"fileId":"sample","currency":"usd"} -> currency "USD" (works)
