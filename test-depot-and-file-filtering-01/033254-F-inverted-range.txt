@@ -1,0 +1,7 @@
+# from > to
+[performance?filter=DEPA&from=2024-12-31&to=2020-01-01] HTTP 200
+{"from":"2020-01-01","to":"2020-01-01","startValue":9777.34,"endValue":9777.34}
+[performance?filter=DEPA&from=2024-01-01&to=2023-01-01] HTTP 200
+{"from":"2023-01-01","to":"2023-01-01","startValue":12217.35,"endValue":12217.35}
+[dividends?from=2024-12-31&to=2020-01-01] {"from":"2020-01-01","to":"2020-01-01"}
+[overview?from=garbage] HTTP 400
