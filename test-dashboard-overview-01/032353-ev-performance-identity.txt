@@ -1,0 +1,15 @@
+# REST performance, sample fixture, run test-dashboard-overview-01-7384 (EUR)
+== from=2019-01-01&to=2026-12-13
+{"startValue":10000,"endValue":15953.88,"netTransfers":16507.33,"absoluteGain":-553.45,"ttwror":-0.02928869,"identity_check":-10553.45}
+== from=2019-01-01&to=2019-12-31
+{"startValue":10000,"endValue":10447.86,"netTransfers":10500,"absoluteGain":-52.14,"ttwror":-0.00565629,"identity_check":-10052.14}
+== from=2019-04-01&to=2019-12-31
+{"startValue":10356.25,"endValue":10447.86,"netTransfers":500,"absoluteGain":91.61,"ttwror":0.00884587,"identity_check":-408.39}
+== from=2018-12-01&to=2026-12-13
+{"startValue":0,"endValue":15953.88,"netTransfers":16507.33,"absoluteGain":-553.45,"ttwror":-0.02928869,"identity_check":-553.45}
+== from=2019-01-02&to=2026-12-13
+{"startValue":10000,"endValue":15953.88,"netTransfers":6507.33,"absoluteGain":-553.45,"ttwror":-0.02928869,"identity_check":-553.45}
+== from=2020-01-01&to=2026-12-13
+{"startValue":10447.86,"endValue":15953.88,"netTransfers":6007.33,"absoluteGain":-501.31,"ttwror":-0.02376683,"identity_check":-501.31}
+== from=2023-12-31&to=2024-12-31
+{"startValue":15800.2,"endValue":16036.54,"netTransfers":0,"absoluteGain":236.34,"ttwror":0.01495804,"identity_check":236.34}
