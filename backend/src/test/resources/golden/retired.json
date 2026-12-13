@@ -1,0 +1,90 @@
+{
+  "overview" : {
+    "totalValue" : 22926.12,
+    "securitiesValue" : 12481.0,
+    "cashValue" : 10445.12,
+    "investedCapital" : 20000.0,
+    "absoluteGain" : -1166.6,
+    "unrealizedGain" : -1166.6,
+    "realizedGain" : 0.0,
+    "dividends" : 0.0,
+    "interest" : 0.0,
+    "taxes" : 0.0,
+    "fees" : 0.0,
+    "ttwror" : -0.04649742,
+    "ttwrorAnnualized" : -0.01574577,
+    "irr" : -0.01638046,
+    "maxDrawdown" : -0.12596586,
+    "volatility" : 0.13157564,
+    "dayChange" : 141.0,
+    "dayChangePct" : 0.00618825
+  },
+  "holdings" : {
+    "totalValue" : 22926.12,
+    "securitiesValue" : 12481.0,
+    "cashValue" : 10445.12,
+    "holdings" : [ {
+      "name" : "Generic Active Fund",
+      "shares" : 100.0,
+      "currentPrice" : 94.64,
+      "marketValue" : 9464.0,
+      "costBasis" : 5154.95,
+      "unrealizedGain" : 4309.05,
+      "realizedGain" : 0.0,
+      "dividendsTotal" : 0.0,
+      "ttwror" : 0.83590529,
+      "irr" : 0.09179407,
+      "closed" : false,
+      "retired" : false
+    }, {
+      "name" : "Generic Retired But Held Fund",
+      "shares" : 20.0,
+      "currentPrice" : 150.85,
+      "marketValue" : 3017.0,
+      "costBasis" : 2206.95,
+      "unrealizedGain" : 810.05,
+      "realizedGain" : 0.0,
+      "dividendsTotal" : 42.0,
+      "ttwror" : 0.38757122,
+      "irr" : 0.04928979,
+      "closed" : false,
+      "retired" : true
+    }, {
+      "name" : "Generic Delisted Corp. (retired)",
+      "shares" : 0.0,
+      "currentPrice" : 12.69,
+      "marketValue" : 0.0,
+      "costBasis" : 0.0,
+      "unrealizedGain" : 0.0,
+      "realizedGain" : -2214.0,
+      "dividendsTotal" : 0.0,
+      "ttwror" : -0.48440954,
+      "irr" : -0.24143984,
+      "closed" : true,
+      "retired" : true
+    } ],
+    "cashAccounts" : [ {
+      "name" : "Active Cash",
+      "balance" : 9845.05
+    }, {
+      "name" : "Old Savings (closed, zero balance)",
+      "balance" : 0.0
+    }, {
+      "name" : "Old Broker Cash (retired, residual balance)",
+      "balance" : 600.07
+    } ]
+  },
+  "performance" : {
+    "startValue" : 27092.72,
+    "endValue" : 22926.12,
+    "netTransfers" : -3000.0,
+    "absoluteGain" : -1166.6,
+    "ttwror" : -0.04649742,
+    "ttwrorAnnualized" : -0.01574577,
+    "irr" : -0.01638046,
+    "volatility" : 0.13157564,
+    "maxDrawdown" : -0.12596586,
+    "maxDrawdownFrom" : "2024-02-20",
+    "maxDrawdownTo" : "2025-12-05"
+  }
+}

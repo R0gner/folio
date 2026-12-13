@@ -11,6 +11,7 @@ plugins {
     java
     application
     id("net.ltgt.errorprone") version "5.2.0"
+    id("info.solidsoft.pitest") version "1.19.0"
 }
 
 group = "dev.folio"
@@ -205,6 +206,7 @@ dependencies {
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
+    testImplementation("net.jqwik:jqwik:1.10.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -228,6 +230,8 @@ tasks.compileJava {
     // Error Prone: its default ERROR checks plus a few high-signal ones for money math, I/O and
     // locales. Warnings stay off so the log shows only what fails the build. NullAway is a follow-up.
     options.errorprone {
+        // `-PskipErrorProne` (Docker image build): CI's Backend job already ran the checks.
+        enabled.set(!project.hasProperty("skipErrorProne"))
         disableAllWarnings.set(true)
         error(
             "BigDecimalEquals",
@@ -246,10 +250,24 @@ tasks.compileTestJava {
     options.errorprone.enabled.set(false)
 }
 
-tasks.test {
+// Verification depth: every PR runs the quick variant; `-Pdeep` (nightly-backend.yml) runs the same property
+// tests with many more tries and a fresh seed. `-PupdateGolden` rewrites src/test/resources/golden/.
+val deepVerification = providers.gradleProperty("deep").isPresent
+
+tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     dependsOn(downloadPpLibs)
     systemProperty("folio.fixtures.dir", rootProject.projectDir.resolve("../fixtures").canonicalPath)
+    // Model invariants after every committed write (dev.folio.core.Invariants); off in production.
+    systemProperty("folio.invariants", "true")
+    systemProperty("folio.verify.deep", deepVerification.toString())
+}
+
+tasks.test {
+    if (providers.gradleProperty("updateGolden").isPresent) {
+        systemProperty("folio.golden.update", rootProject.projectDir.resolve("src/test/resources/golden").path)
+        outputs.upToDateWhen { false }
+    }
 }
 
 tasks.named<CreateStartScripts>("startScripts") {
@@ -269,9 +287,6 @@ val openApi by tasks.registering(Test::class) {
     description = "Regenerates docs/openapi.json and frontend/src/api/generated.ts from the Java API."
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
-    useJUnitPlatform()
-    dependsOn(downloadPpLibs)
-    systemProperty("folio.fixtures.dir", rootProject.projectDir.resolve("../fixtures").canonicalPath)
     systemProperty("folio.openapi.write", "true")
     filter { includeTestsMatching("dev.folio.OpenApiContractTest") }
     outputs.upToDateWhen { false }
@@ -296,4 +311,28 @@ tasks.register<JavaExec>("fixtures") {
     mainClass.set("dev.folio.fixtures.FixturesCli")
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = rootProject.projectDir.resolve("..")
+}
+
+// Mutation testing of the write core (nightly-backend.yml, not per PR): `./gradlew pitest`, report in
+// build/reports/pitest/. Not a gate yet; the score is the baseline to raise.
+pitest {
+    pitestVersion.set("1.30.2")
+    junit5PluginVersion.set("1.2.3")
+    targetClasses.set(listOf(
+        "dev.folio.service.MutationExecutor",
+        "dev.folio.service.PersistenceService",
+        "dev.folio.core.Invariants",
+        "dev.folio.core.PortfolioWriteAdapter",
+        "dev.folio.core.ops.*",
+    ))
+    targetTests.set(listOf("dev.folio.*"))
+    // Network-bound tests (quote feeds, ECB) cannot kill mutants of the write core and fail offline.
+    excludedTestClasses.set(listOf("dev.folio.PpQuoteServiceTest", "dev.folio.ExchangeRateServiceTest"))
+    threads.set(Runtime.getRuntime().availableProcessors())
+    outputFormats.set(listOf("HTML", "XML"))
+    timestampedReports.set(false)
+    jvmArgs.set(listOf(
+        "-Dfolio.fixtures.dir=" + rootProject.projectDir.resolve("../fixtures").canonicalPath,
+        "-Dfolio.invariants=true",
+    ))
 }

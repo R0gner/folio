@@ -3,7 +3,9 @@
 #   ./verify            everything: frontend gate, persistence model, backend tests
 #   ./verify frontend   type check, lint, conventions, locale parity, knip (~3 s warm)
 #   ./verify model      persistence model checker incl. self-test (~3 s)
-#   ./verify backend    JUnit suite (needs Java 21; slowest)
+#   ./verify backend    JUnit suite incl. golden reports, write properties (quick, fixed seed) (needs Java 21)
+#   ./verify backend-deep  nightly-backend.yml locally: properties at 2000 tries, PIT mutation report,
+#                       Schemathesis API fuzzing (needs `pip install schemathesis`; ~15-30 min)
 # Run the narrowest part while iterating and `./verify` before opening a PR.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -22,11 +24,19 @@ backend() {
   (cd backend && ./gradlew --no-daemon --quiet test)
 }
 
+backend_deep() {
+  echo "== backend (deep)"
+  (cd backend && ./gradlew --no-daemon --quiet test -Pdeep pitest installDist \
+    && echo "PIT report: backend/build/reports/pitest/index.html" \
+    && scripts/api-fuzz.sh 100)
+}
+
 case "${1:-all}" in
   frontend) frontend ;;
   model) model ;;
   backend) backend ;;
+  backend-deep) backend_deep ;;
   all) frontend; model; backend ;;
-  *) echo "usage: ./verify [frontend|model|backend]" >&2; exit 2 ;;
+  *) echo "usage: ./verify [frontend|model|backend|backend-deep]" >&2; exit 2 ;;
 esac
 echo "verify: ok"
