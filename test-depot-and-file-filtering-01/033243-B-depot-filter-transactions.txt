@@ -1,0 +1,24 @@
+# Depot filter DEPA: BUY rows change type/uuid; synthetic REMOVAL rows
+## unfiltered (all) portfolio rows Brokerage:
+{"uuid":"741d6187-6cf7-42c9-86cf-3461894503f8","type":"BUY","shares":2.0,"amount":262.4,"date":"2022-10-01"}
+{"uuid":"75ef09c8-8632-4f3e-b93c-02bcc5c9b08c","type":"BUY","shares":20.0,"amount":2676.0,"date":"2022-04-27"}
+{"uuid":"784bf496-784a-4b7d-bf42-17705b992fa8","type":"BUY","shares":10.0,"amount":875.8,"date":"2021-11-01"}
+## filter=DEPA portfolio rows:
+{"uuid":"d6e75903-83f5-45c5-96e1-a0c1c458091d","type":"DELIVERY_INBOUND","shares":2.0,"amount":262.4,"date":"2022-10-01"}
+{"uuid":"64427fe9-f6da-49e2-9418-0d51a6648adf","type":"DELIVERY_INBOUND","shares":20.0,"amount":2676.0,"date":"2022-04-27"}
+{"uuid":"d5a3cf1a-c4a5-4674-9490-ea7edca7f99b","type":"DELIVERY_INBOUND","shares":10.0,"amount":875.8,"date":"2021-11-01"}
+## counts
+all totalCount=102 types:
+  BUY 9
+  DELIVERY_INBOUND 4
+  DELIVERY_OUTBOUND 3
+  DEPOSIT 5
+  DIVIDENDS 81
+DEPA totalCount=171 types:
+  DELIVERY_INBOUND 9
+  DIVIDENDS 81
+  REMOVAL 81
+## REMOVAL rows in DEPA mirror dividend amounts:
+{"date":"2024-05-09","amount":39.75}
+{"date":"2024-03-05","amount":0.06}
+{"date":"2024-02-28","amount":4.12}
