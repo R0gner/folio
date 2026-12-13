@@ -1,0 +1,7 @@
+# accountUuid of ACCOUNT rows depends on request limit
+[limit=50] uuid 85708fa1 accountUuid=8ffd4bac-4591-4679-b956-cb29beeea970
+[limit=100] uuid 85708fa1 accountUuid=b91bb096-4d38-4d4d-ab50-db03e16472a7
+[limit=1000] uuid 85708fa1 accountUuid=27f70f30-5631-48b9-98b9-741a4c72615f
+[unfiltered] accountUuid=e068fb14-2554-427e-b2d0-30dcc6e15717
+real Deposit Account uuid (/accounts): e068fb14-2554-427e-b2d0-30dcc6e15717
+holdings?filter=ACC1 cashAccounts[0].accountUuid: 69f76e4f-6686-47e1-8a6f-78064df74ab8
