@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/HoldingsReports.java b/backend/src/main/java/dev/folio/core/report/HoldingsReports.java
+index f6efc61..afcd455 100644
+--- a/backend/src/main/java/dev/folio/core/report/HoldingsReports.java
++++ b/backend/src/main/java/dev/folio/core/report/HoldingsReports.java
+@@ -105,7 +105,7 @@ public final class HoldingsReports {
+             ));
+         }
+         holdings.sort(Comparator.comparing(HoldingItem::closed)
+-            .thenComparing(Comparator.comparingDouble(HoldingItem::marketValue).reversed())
++            .thenComparing(Comparator.comparingDouble(HoldingItem::marketValue))
+             .thenComparing(Comparator.comparingDouble((HoldingItem h) -> Math.abs(h.totalGain())).reversed()));
+ 
+         List<CashHoldingItem> cashAccounts = new ArrayList<>();

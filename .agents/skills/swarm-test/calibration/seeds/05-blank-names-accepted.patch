@@ -1,0 +1,17 @@
+diff --git a/backend/src/main/java/dev/folio/core/ops/Inputs.java b/backend/src/main/java/dev/folio/core/ops/Inputs.java
+index 80f9b89..865df7e 100644
+--- a/backend/src/main/java/dev/folio/core/ops/Inputs.java
++++ b/backend/src/main/java/dev/folio/core/ops/Inputs.java
+@@ -8,10 +8,10 @@ public final class Inputs {
+     private Inputs() {}
+ 
+     public static String required(String value, String field) {
+-        if (value == null || value.isBlank()) {
++        if (value == null) {
+             throw new CoreValidationException("'" + field + "' is required.");
+         }
+-        return value.trim();
++        return value;
+     }
+ 
+     public static <T> T required(T value, String field) {

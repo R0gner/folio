@@ -1,0 +1,13 @@
+diff --git a/frontend/src/components/ui/ListHeader.tsx b/frontend/src/components/ui/ListHeader.tsx
+index 52f63d3..64ae360 100644
+--- a/frontend/src/components/ui/ListHeader.tsx
++++ b/frontend/src/components/ui/ListHeader.tsx
+@@ -77,7 +77,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
+             />
+           </div>
+           {/* Phones: the count joins once something is typed, so the placeholder has the row until then. */}
+-          <span className={cn('px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap', !search.value && 'max-md:hidden')}>
++          <span className={cn('px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap', 'max-md:hidden')}>
+             {summary}
+           </span>
+           <button type="button" className={ICON_BUTTON} aria-label={t('list.closeSearch')} onClick={closeSearch}>

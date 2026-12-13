@@ -1,0 +1,13 @@
+diff --git a/frontend/src/hooks/useQueries.ts b/frontend/src/hooks/useQueries.ts
+index 2c6580b..c78c26c 100644
+--- a/frontend/src/hooks/useQueries.ts
++++ b/frontend/src/hooks/useQueries.ts
+@@ -509,7 +509,7 @@ function useChangesMutation(queryKey: string) {
+ 
+ /** Watchlist changes (`watchlist.create|update|delete`). */
+ export function useWatchlistMutation() {
+-  return useChangesMutation('watchlists');
++  return useChangesMutation('watchlist');
+ }
+ 
+ /** Custom reporting period changes (`reportingPeriod.add|remove`), stored in the file like PP desktop. */
