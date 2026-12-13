@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ChevronRight, List, PieChart } from 'lucide-react';
+import { ChevronRight, List, PieChart, TriangleAlert, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { HoldingItem, HoldingsResponse } from '@/api/types';
+import type { CashHoldingItem, HoldingItem, HoldingsResponse } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
 import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
@@ -13,16 +13,19 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { ListHeader } from '@/components/ui/ListHeader';
-import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
-import { formatCurrency, formatPercent, formatShares } from '@/lib/format';
+import { cn } from '@/lib/cn';
+import { formatCurrency, formatPercent, formatPrice, formatShares } from '@/lib/format';
 
 const MAX_DONUT_SLICES = 10;
 const OTHER_SLICE_ID = '__other__';
+const CASH_SLICE_ID = '__cash__';
+const CASH_COLOR = '#94a3b8';
 
 const VIEW_MODES = ['list', 'donut'] as const;
 type HoldingsViewMode = (typeof VIEW_MODES)[number];
@@ -41,11 +44,11 @@ type SortField = (typeof SORT_FIELDS)[number];
 
 const COMPARATORS: Record<SortField, Comparator<HoldingItem>> = {
   marketValue: byNumber((h) => h.marketValue),
-  weight: byNumber((h) => h.weight),
+  weight: byNumber((h) => h.weight, -Infinity),
   unrealizedGainPct: byNumber((h) => h.unrealizedGainPct, -Infinity),
   unrealizedGain: byNumber((h) => h.unrealizedGain),
   costBasis: byNumber((h) => h.costBasis),
-  currentPrice: byNumber((h) => h.currentPrice),
+  currentPrice: byNumber((h) => h.currentPrice, -Infinity),
   shares: byNumber((h) => h.shares),
   name: byText((h) => h.name),
 };
@@ -56,10 +59,39 @@ function gainTone(gain: number): 'positive' | 'negative' | 'default' {
 }
 const GAIN_TEXT = { positive: 'text-positive', negative: 'text-negative', default: 'text-fg-muted' } as const;
 
+/** Like PP's statement of assets: securities, then the cash accounts, all as shares of the total value. */
+type HoldingsRow = { kind: 'security'; item: HoldingItem } | { kind: 'cash'; item: CashHoldingItem };
+
+function rowKey(row: HoldingsRow): string {
+  return row.kind === 'security' ? row.item.securityUuid : `cash:${row.item.accountUuid}`;
+}
+
+/** A position PP reports as a problem: a depot holds negative shares, or the security has no quote. */
+function PositionMarkers({ item }: { item: HoldingItem }) {
+  const { t } = useTranslation();
+  if (!item.negativeShares && item.currentPrice !== null) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      {item.negativeShares && (
+        <Badge variant="negative" className="text-[10px] px-1.5 py-0">
+          <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+          {t('holdings.negativeShares')}
+        </Badge>
+      )}
+      {item.currentPrice === null && (
+        <Badge variant="warning" className="text-[10px] px-1.5 py-0">
+          {t('holdings.noQuote')}
+        </Badge>
+      )}
+    </span>
+  );
+}
+
 export function HoldingsPage() {
   const { t } = useTranslation();
   const { currency, locale, filter } = usePortfolio();
   const openSecurity = useOpenSecurity();
+  const openAccount = useOpenAccount();
   const prefetchSecurity = usePrefetchSecurity();
 
   const [viewMode, setViewMode] = usePersistentState<HoldingsViewMode>('folio.holdings.view', 'list', {
@@ -79,29 +111,50 @@ export function HoldingsPage() {
   const activeCurrency = data?.currency ?? currency;
   useScrollRestoration(Boolean(data));
 
+  const query = search.trim().toLowerCase();
   const filtered = useMemo(() => {
     const items = data?.holdings ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((h) => [h.name, h.ticker, h.isin, h.wkn].some((field) => field?.toLowerCase().includes(q)));
-  }, [data, search]);
-  const rows = useSortedRows(filtered, sort, COMPARATORS, BY_VALUE_DESC);
+    if (!query) return items;
+    return items.filter((h) => [h.name, h.ticker, h.isin, h.wkn].some((field) => field?.toLowerCase().includes(query)));
+  }, [data, query]);
+  const sortedHoldings = useSortedRows(filtered, sort, COMPARATORS, BY_VALUE_DESC);
+  const rows = useMemo<HoldingsRow[]>(() => {
+    const cash = (data?.cashAccounts ?? []).filter((a) => !query || a.name.toLowerCase().includes(query));
+    return [
+      ...sortedHoldings.map((item) => ({ kind: 'security' as const, item })),
+      ...cash.map((item) => ({ kind: 'cash' as const, item })),
+    ];
+  }, [sortedHoldings, data, query]);
 
-  const columns = useMemo<DataTableColumn<HoldingItem>[]>(
+  const columns = useMemo<DataTableColumn<HoldingsRow>[]>(
     () => [
       {
         id: 'name',
         header: t('holdings.security'),
         sortKey: 'name',
         fill: true,
-        cell: (item) => (
-          <div className="min-w-0">
-            <div className="font-medium text-fg truncate">{item.name}</div>
-            <div className="text-xs text-fg-muted truncate">
-              {[item.ticker, item.isin].filter(Boolean).join(' · ') || item.securityCurrency}
+        cell: (row) =>
+          row.kind === 'cash' ? (
+            <div className="min-w-0 max-w-[280px] flex items-center gap-2">
+              <Wallet className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+              <div className="min-w-0">
+                <div className="font-medium text-fg truncate">{row.item.name}</div>
+                <div className="text-xs text-fg-muted truncate">
+                  {t('holdings.cash')} · {row.item.accountCurrency}
+                </div>
+              </div>
             </div>
-          </div>
-        ),
+          ) : (
+            <div className="min-w-0 max-w-[320px]">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-medium text-fg truncate">{row.item.name}</span>
+                <PositionMarkers item={row.item} />
+              </div>
+              <div className="text-xs text-fg-muted truncate">
+                {[row.item.ticker, row.item.isin].filter(Boolean).join(' · ') || row.item.securityCurrency}
+              </div>
+            </div>
+          ),
       },
       {
         id: 'shares',
@@ -109,8 +162,12 @@ export function HoldingsPage() {
         header: t('holdings.shares'),
         align: 'right',
         sortKey: 'shares',
-        cellClassName: 'tabular-nums text-fg-muted',
-        cell: (item) => formatShares(item.shares, locale),
+        cell: (row) =>
+          row.kind === 'cash' ? null : (
+            <span className={cn('tabular-nums', row.item.shares < 0 ? 'text-negative font-medium' : 'text-fg-muted')}>
+              {formatShares(row.item.shares, locale)}
+            </span>
+          ),
       },
       {
         id: 'currentPrice',
@@ -119,15 +176,22 @@ export function HoldingsPage() {
         align: 'right',
         sortKey: 'currentPrice',
         cellClassName: 'tabular-nums text-fg-muted',
-        cell: (item) => formatCurrency(item.currentPrice, item.securityCurrency, locale),
+        cell: (row) =>
+          row.kind === 'cash' ? null : formatPrice(row.item.currentPrice, row.item.securityCurrency, locale),
       },
       {
         id: 'marketValue',
         header: t('holdings.marketValue'),
         align: 'right',
         sortKey: 'marketValue',
-        cellClassName: 'font-semibold tabular-nums text-fg',
-        cell: (item) => formatCurrency(item.marketValue, activeCurrency, locale),
+        cell: (row) => {
+          const value = row.kind === 'cash' ? row.item.valueInReportingCurrency : row.item.marketValue;
+          return (
+            <span className={cn('font-semibold tabular-nums', value < 0 ? 'text-negative' : 'text-fg')}>
+              {formatCurrency(value, activeCurrency, locale)}
+            </span>
+          );
+        },
       },
       {
         id: 'costBasis',
@@ -136,23 +200,26 @@ export function HoldingsPage() {
         align: 'right',
         sortKey: 'costBasis',
         cellClassName: 'tabular-nums text-fg-muted',
-        cell: (item) => formatCurrency(item.costBasis, activeCurrency, locale),
+        cell: (row) => (row.kind === 'cash' ? null : formatCurrency(row.item.costBasis, activeCurrency, locale)),
       },
       {
         id: 'unrealizedGain',
         header: t('holdings.gain'),
         align: 'right',
         sortKey: 'unrealizedGain',
-        cell: (item) => {
-          const tone = gainTone(item.unrealizedGain);
+        cell: (row) => {
+          if (row.kind === 'cash') return null;
+          const tone = gainTone(row.item.unrealizedGain);
           return (
             <div className="flex flex-col items-end gap-0.5">
               <span className={`text-xs font-medium tabular-nums ${GAIN_TEXT[tone]}`}>
-                {formatCurrency(item.unrealizedGain, activeCurrency, locale, { signed: true })}
+                {formatCurrency(row.item.unrealizedGain, activeCurrency, locale, { signed: true })}
               </span>
-              <Badge variant={tone} className="tabular-nums text-[11px]">
-                {formatPercent(item.unrealizedGainPct, locale, { signed: true, isRatio: true })}
-              </Badge>
+              {row.item.unrealizedGainPct !== null && (
+                <Badge variant={tone} className="tabular-nums text-[11px]">
+                  {formatPercent(row.item.unrealizedGainPct, locale, { signed: true, isRatio: true })}
+                </Badge>
+              )}
             </div>
           );
         },
@@ -162,10 +229,10 @@ export function HoldingsPage() {
         header: t('holdings.weight'),
         align: 'right',
         sortKey: 'weight',
-        cell: (item) => (
+        cell: (row) => (
           <div className="inline-flex items-center justify-end gap-1.5">
             <span className="tabular-nums text-fg-muted">
-              {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
+              {formatPercent(row.item.weight, locale, { isRatio: true, fractionDigits: 1 })}
             </span>
             <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0" aria-hidden="true" />
           </div>
@@ -175,30 +242,69 @@ export function HoldingsPage() {
     [t, locale, activeCurrency],
   );
 
-  const renderMobileRow = (item: HoldingItem) => {
+  const renderMobileRow = (row: HoldingsRow) => {
+    if (row.kind === 'cash') {
+      const a = row.item;
+      return {
+        main: (
+          <>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Wallet className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+              <span className="text-sm font-medium text-fg truncate">{a.name}</span>
+            </div>
+            <div className="text-[11px] text-fg-muted truncate mt-0.5 tabular-nums">
+              {t('holdings.cash')} ·{' '}
+              {a.accountCurrency !== activeCurrency
+                ? `${formatCurrency(a.balance, a.accountCurrency, locale)} · `
+                : ''}
+              {formatPercent(a.weight, locale, { isRatio: true, fractionDigits: 1 })}
+            </div>
+          </>
+        ),
+        aside: (
+          <div
+            className={cn(
+              'text-sm font-semibold tabular-nums',
+              a.valueInReportingCurrency < 0 ? 'text-negative' : 'text-fg',
+            )}
+          >
+            {formatCurrency(a.valueInReportingCurrency, activeCurrency, locale)}
+          </div>
+        ),
+      };
+    }
+    const item = row.item;
     const tone = gainTone(item.unrealizedGain);
     return {
       main: (
         <>
-          <div className="text-sm font-medium text-fg truncate">{item.name}</div>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-sm font-medium text-fg truncate">{item.name}</span>
+            <PositionMarkers item={item} />
+          </div>
           <div className="text-[11px] text-fg-muted truncate mt-0.5 tabular-nums">
-            {formatShares(item.shares, locale)} × {formatCurrency(item.currentPrice, item.securityCurrency, locale)} ·{' '}
+            <span className={item.shares < 0 ? 'text-negative font-medium' : undefined}>
+              {formatShares(item.shares, locale)}
+            </span>{' '}
+            × {formatPrice(item.currentPrice, item.securityCurrency, locale)} ·{' '}
             {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
           </div>
         </>
       ),
       aside: (
         <>
-          <div className="text-sm font-semibold tabular-nums text-fg">
+          <div className={cn('text-sm font-semibold tabular-nums', item.marketValue < 0 ? 'text-negative' : 'text-fg')}>
             {formatCurrency(item.marketValue, activeCurrency, locale)}
           </div>
           <div className="mt-0.5 flex items-center justify-end gap-1.5">
             <span className={`text-[11px] tabular-nums ${GAIN_TEXT[tone]}`}>
               {formatCurrency(item.unrealizedGain, activeCurrency, locale, { signed: true })}
             </span>
-            <Badge variant={tone} className="tabular-nums text-[10px] px-1.5 py-0">
-              {formatPercent(item.unrealizedGainPct, locale, { signed: true, isRatio: true })}
-            </Badge>
+            {item.unrealizedGainPct !== null && (
+              <Badge variant={tone} className="tabular-nums text-[10px] px-1.5 py-0">
+                {formatPercent(item.unrealizedGainPct, locale, { signed: true, isRatio: true })}
+              </Badge>
+            )}
           </div>
         </>
       ),
@@ -219,8 +325,8 @@ export function HoldingsPage() {
       <PageHeader
         title={t('holdings.title')}
         figure={{
-          label: t('holdings.depotValue'),
-          value: data ? formatCurrency(data.securitiesValue, activeCurrency, locale) : '—',
+          label: t('holdings.totalValue'),
+          value: data ? formatCurrency(data.totalValue, activeCurrency, locale) : '—',
         }}
       />
 
@@ -241,9 +347,9 @@ export function HoldingsPage() {
               <>
                 <ListHeader
                   summary={
-                    rows.length === holdings.holdings.length
-                      ? t('holdings.count', { count: rows.length })
-                      : t('list.ofTotal', { shown: rows.length, total: holdings.holdings.length })
+                    sortedHoldings.length === holdings.holdings.length
+                      ? t('holdings.count', { count: sortedHoldings.length })
+                      : t('list.ofTotal', { shown: sortedHoldings.length, total: holdings.holdings.length })
                   }
                   search={{ value: search, onChange: setSearch, placeholder: t('holdings.searchPlaceholder') }}
                   sort={{
@@ -261,13 +367,17 @@ export function HoldingsPage() {
                 <PagedList
                   rows={rows}
                   columns={columns}
-                  getRowKey={(row) => row.securityUuid}
+                  getRowKey={rowKey}
                   renderMobileRow={renderMobileRow}
                   sort={sort}
                   rowType="object"
-                  onRowClick={(row) => openSecurity(row.securityUuid)}
-                  prefetchRow={(row) => prefetchSecurity(row.securityUuid)}
-                  getRowAriaLabel={(row) => row.name}
+                  onRowClick={(row) =>
+                    row.kind === 'cash' ? openAccount(row.item.accountUuid) : openSecurity(row.item.securityUuid)
+                  }
+                  prefetchRow={(row) => {
+                    if (row.kind === 'security') prefetchSecurity(row.item.securityUuid);
+                  }}
+                  getRowAriaLabel={(row) => row.item.name}
                   emptyTitle={t(search.trim() || filter !== 'all' ? 'holdings.empty' : 'holdings.none')}
                 />
               </>
@@ -308,8 +418,18 @@ function HoldingsDonut({
         id: OTHER_SLICE_ID,
         name: t('holdings.other'),
         value: tail.reduce((acc, h) => acc + h.marketValue, 0),
-        weight: tail.reduce((acc, h) => acc + h.weight, 0),
+        weight: data.totalValue > 0 ? tail.reduce((acc, h) => acc + (h.weight ?? 0), 0) : null,
         color: '#64748b',
+      });
+    }
+    // Cash is part of the total like in PP's statement of assets, so the ring and the weights both add up.
+    if (data.cashValue > 0) {
+      top.push({
+        id: CASH_SLICE_ID,
+        name: t('holdings.cash'),
+        value: data.cashValue,
+        weight: data.cashWeight,
+        color: CASH_COLOR,
       });
     }
     return top;
@@ -317,13 +437,14 @@ function HoldingsDonut({
 
   const select = useCallback(
     (slice: DonutSliceInput) => {
-      if (slice.id && slice.id !== OTHER_SLICE_ID) onOpen(slice.id);
+      if (slice.id && slice.id !== OTHER_SLICE_ID && slice.id !== CASH_SLICE_ID) onOpen(slice.id);
     },
     [onOpen],
   );
 
   const [activeId, setActiveId] = useState<string | null>(null);
-  const legendItems = useMemo(() => slices.map((s) => ({ ...s, clickable: s.id !== OTHER_SLICE_ID })), [slices]);
+  const hasNegative = data.holdings.some((h) => h.marketValue < 0) || data.cashValue < 0;
+  const legendItems = useMemo(() => slices.map((s) => ({ ...s, clickable: s.id !== OTHER_SLICE_ID && s.id !== CASH_SLICE_ID })), [slices]);
 
   if (slices.length === 0) {
     return <EmptyState title={emptyTitle} />;
@@ -332,7 +453,7 @@ function HoldingsDonut({
   return (
     <CardContent className="pt-4">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 space-y-2">
           <DonutChart
             slices={slices}
             currency={currency}
@@ -343,6 +464,12 @@ function HoldingsDonut({
             activeId={activeId}
             onActiveChange={setActiveId}
           />
+          {hasNegative && (
+            <p className="flex items-center justify-center gap-1 text-[11px] text-warning">
+              <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+              {t('donut.negativeNotInChart')}
+            </p>
+          )}
         </div>
         <div className="lg:col-span-6">
           <DonutLegend

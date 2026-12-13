@@ -63,7 +63,7 @@ export interface AllocationSlice {
   name: string;
   color: string | null;
   value: number;
-  weight: number;
+  weight: number | null;
 }
 
 export interface AllocationSummary {
@@ -176,7 +176,7 @@ export interface CashHoldingItem {
   accountCurrency: string;
   balance: number;
   valueInReportingCurrency: number;
-  weight: number;
+  weight: number | null;
 }
 
 export interface CashReconcileItem {
@@ -446,7 +446,7 @@ export interface HoldingItem {
   ticker: string | null;
   securityCurrency: string;
   shares: number;
-  currentPrice: number;
+  currentPrice: number | null;
   currentPriceDate: IsoDate | null;
   marketValue: number;
   costBasis: number;
@@ -459,9 +459,10 @@ export interface HoldingItem {
   ttwror: number | null;
   irr: number | null;
   closed: boolean;
-  weight: number;
+  weight: number | null;
   dividendsTotal: number;
   retired: boolean;
+  negativeShares: boolean;
 }
 
 export interface HoldingReconcileItem {
@@ -482,6 +483,7 @@ export interface HoldingsReport {
   totalValue: number;
   securitiesValue: number;
   cashValue: number;
+  cashWeight: number | null;
   holdings: HoldingItem[];
   cashAccounts: CashHoldingItem[];
 }
@@ -673,10 +675,10 @@ export interface LedgerPosition {
   isin: string | null;
   securityCurrency: string;
   shares: number;
-  price: number;
+  price: number | null;
   priceDate: IsoDate | null;
   marketValue: number;
-  weight: number;
+  weight: number | null;
 }
 
 export interface LedgerReport {
@@ -1064,7 +1066,7 @@ export interface TaxonomyCategoryNode {
   color: string | null;
   targetWeight: number | null;
   actualValue: number;
-  actualWeight: number;
+  actualWeight: number | null;
   children: TaxonomyCategoryNode[];
   items: TaxonomyLeafItem[];
   positions: TaxonomyPositionItem[];
@@ -1094,7 +1096,7 @@ export interface TaxonomyLeafItem {
   uuid: string;
   name: string;
   value: number;
-  weight: number;
+  weight: number | null;
 }
 
 export interface TaxonomyPositionItem {
@@ -1104,7 +1106,7 @@ export interface TaxonomyPositionItem {
   ticker: string | null;
   type: string;
   marketValue: number;
-  weight: number;
+  weight: number | null;
 }
 
 export interface TaxonomyTree {
@@ -1134,6 +1136,12 @@ export interface TradeItem {
   currency: string;
 }
 
+export interface TradeWarning {
+  securityUuid: string;
+  securityName: string;
+  reason: 'NO_HOLDINGS_FOR_SELL' | 'MISSING_HOLDINGS_FOR_SELL' | 'NO_HOLDINGS_FOR_TRANSFER' | 'MISSING_HOLDINGS_FOR_TRANSFER';
+}
+
 export interface TradesReport {
   fileId: string;
   filter: string;
@@ -1141,7 +1149,7 @@ export interface TradesReport {
   status: 'all' | 'open' | 'closed';
   summary: TradesSummary;
   trades: TradeItem[];
-  warnings: string[];
+  warnings: TradeWarning[];
 }
 
 export interface TradesSummary {

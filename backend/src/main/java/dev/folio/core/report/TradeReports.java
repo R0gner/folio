@@ -5,6 +5,7 @@ import static dev.folio.core.PpNumberUtil.round2;
 
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.TradeItem;
+import dev.folio.core.model.CoreModels.TradeWarning;
 import dev.folio.core.model.CoreModels.TradesReport;
 import dev.folio.core.model.CoreModels.TradesSummary;
 import java.time.LocalDate;
@@ -52,7 +53,7 @@ public final class TradeReports {
 
         TradeCollector collector = new TradeCollector(client, scope.converter());
         List<TradeItem> items = new ArrayList<>();
-        List<String> warnings = new ArrayList<>();
+        List<TradeWarning> warnings = new ArrayList<>();
 
         for (Security security : targetSecurities) {
             try {
@@ -98,7 +99,7 @@ public final class TradeReports {
                     ));
                 }
             } catch (TradeCollectorException e) {
-                warnings.add(security.getName() + ": " + e.getReason().name());
+                warnings.add(new TradeWarning(security.getUUID(), security.getName(), e.getReason().name()));
             }
         }
 

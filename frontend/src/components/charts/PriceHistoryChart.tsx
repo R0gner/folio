@@ -3,7 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCompactAxis, formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { formatCompactAxis, formatCurrency, formatDate, formatPrice, formatShares } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 import { buildPriceAxis } from './priceAxis';
@@ -224,9 +224,9 @@ export function PriceHistoryChart({
                       ? t('instrument.shareCount', { count: tr.tx.shares, shares: formatShares(tr.tx.shares, locale) })
                       : '';
                   const pricePart = tr.tx.grossPricePerShare
-                    ? `@ ${formatCurrency(tr.tx.grossPricePerShare, currency, locale)}`
+                    ? `@ ${formatPrice(tr.tx.grossPricePerShare, currency, locale)}`
                     : tr.tx.price && tr.tx.price > 0
-                      ? `@ ${formatCurrency(tr.tx.price, tr.tx.currency, locale)}`
+                      ? `@ ${formatPrice(tr.tx.price, tr.tx.currency, locale)}`
                       : '';
                   const amtPart = `(${formatCurrency(tr.tx.amount, tr.tx.currency, locale)})`;
                   const detail = [sharesPart, pricePart, amtPart].filter(Boolean).join(' ');
@@ -244,7 +244,7 @@ export function PriceHistoryChart({
           const closeHtml =
             close === null
               ? ''
-              : `<div style="font-size:15px;font-weight:700;color:${close >= baseline ? tokens.positive : tokens.negative}">${formatCurrency(close, currency, locale)}</div>`;
+              : `<div style="font-size:15px;font-weight:700;color:${close >= baseline ? tokens.positive : tokens.negative}">${formatPrice(close, currency, locale)}</div>`;
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
             <div style="font-size:11px;color:${tokens.mutedColor}">${formatDate(date, locale)}</div>
             ${closeHtml}

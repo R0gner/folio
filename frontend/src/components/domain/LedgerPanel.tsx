@@ -19,7 +19,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHealthQuery, useInfiniteLedgerQuery, usePatchAccountMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
-import { formatCurrency, formatDate, formatPercent, formatShares, formatSignedShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatSignedShares } from '@/lib/format';
 
 const selectEntries = (page: LedgerResponse) => page.entries;
 
@@ -145,7 +145,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
         cell: (p) => (
           <>
-            <div>{formatCurrency(p.price, p.securityCurrency, locale)}</div>
+            <div>{formatPrice(p.price, p.securityCurrency, locale)}</div>
             {p.priceDate && <div className="text-[11px] text-fg-subtle">{formatDate(p.priceDate, locale)}</div>}
           </>
         ),
@@ -190,7 +190,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
               <div className="text-sm font-medium text-fg truncate">{p.name}</div>
               <div className="text-[11px] text-fg-muted tabular-nums">
                 {t('instrument.shareCount', { count: p.shares, shares: formatShares(p.shares, locale) })} ×{' '}
-                {formatCurrency(p.price, p.securityCurrency, locale)}
+                {formatPrice(p.price, p.securityCurrency, locale)}
               </div>
             </>
           ),
