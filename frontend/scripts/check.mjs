@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const cwd = fileURLToPath(new URL('..', import.meta.url));
 const STEPS = [
   ['typecheck', 'node', ['node_modules/typescript-7/bin/tsc', '-b']],
-  ['lint', 'node', ['node_modules/eslint/bin/eslint.js', '.', '--cache', '--cache-location', 'node_modules/.cache/eslint/']],
+  ['lint', 'node', ['node_modules/eslint/bin/eslint.js', '.', '--max-warnings', '0', '--cache', '--cache-location', 'node_modules/.cache/eslint/']],
   ['conventions', 'node', ['scripts/check-conventions.mjs']],
   ['i18n', 'node', ['scripts/check-i18n.mjs']],
   ['knip', 'node', ['node_modules/knip/bin/knip.js', '--no-progress']],
