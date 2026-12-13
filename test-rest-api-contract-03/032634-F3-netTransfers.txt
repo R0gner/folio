@@ -1,0 +1,8 @@
+# F3 performance netTransfers on from-date
+jq: parse error: Invalid numeric literal at line 1, column 10
+{"q":"?from=2019-01-01","from":"2019-01-01","startValue":10000.0,"endValue":17314.5,"netTransfers":17865.75,"absoluteGain":-551.25,"end_minus_start_minus_nt":-10551.25,"first_series":{"date":"2019-01-01","totalValue":10000.0,"investedCapital":10000.0,"accumulatedReturn":0.0,"delta":0.0,"netTransfer":10000.0}}
+{"q":"?from=2019-01-02","from":"2019-01-02","startValue":10000.0,"endValue":17314.5,"netTransfers":7865.75,"absoluteGain":-551.25,"end_minus_start_minus_nt":-551.25,"first_series":{"date":"2019-01-02","totalValue":10000.0,"investedCapital":10000.0,"accumulatedReturn":0.0,"delta":0.0,"netTransfer":0.0}}
+cashflows 2019-01-01:
+{"date":"2019-01-01","netAmount":10000.0,"items":[{"type":"DEPOSIT","label":"Deposit Account","amount":10000.0}]}
+holdings asOf=2019-01-01 totalValue:
+10000.0
