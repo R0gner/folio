@@ -240,7 +240,7 @@ export function PerformanceChart({
     const option: EChartsCoreOption = {
       animationDuration: 250,
       visualMap: baselineVisualMap(baseline, tokens.positive, tokens.negative),
-      // No point morphing on a new period (it criss-crossed); EChart's rangeTransition zooms instead.
+      // No point morphing on a new period (it criss-crosses); EChart fades the new chart in instead.
       animationDurationUpdate: 0,
       grid: { top: GRID_TOP_PX, right: 8, bottom: 6, left: 10, containLabel: true },
       tooltip: {
@@ -347,7 +347,7 @@ export function PerformanceChart({
       ariaLabel={t('overview.performanceChart')}
       touchScrub
       chartRef={chartRef}
-      rangeTransition
+      fadeOnChange
     />
   );
 }

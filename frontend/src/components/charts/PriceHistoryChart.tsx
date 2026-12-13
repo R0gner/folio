@@ -131,7 +131,7 @@ export function PriceHistoryChart({
     const option: EChartsCoreOption = {
       animationDuration: 250,
       visualMap: baselineVisualMap(baseline, tokens.positive, tokens.negative),
-      // No point morphing on a new period (it criss-crossed); EChart's rangeTransition zooms instead.
+      // No point morphing on a new period (it criss-crosses); EChart fades the new chart in instead.
       animationDurationUpdate: 0,
       grid: { top: 10, right: 8, bottom: 6, left: 10, containLabel: true },
       // Crosshair only: the day's price and trades are shown above the chart (scrubStore).
@@ -204,7 +204,7 @@ export function PriceHistoryChart({
       ariaLabel={`${securityName} ${t('instrument.priceHistory')}`}
       touchScrub
       chartRef={chartRef}
-      rangeTransition
+      fadeOnChange
     />
   );
 }
