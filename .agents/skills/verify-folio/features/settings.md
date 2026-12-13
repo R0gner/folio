@@ -26,6 +26,7 @@ Preconditions:
 - **Language.** `$CTRL browser click --role button --name "Deutsch"`, then `audit`: `heading` is `"Einstellungen"`. Switch back with `"English"`.
 - **Currency.** Choose `USD` in the `Reporting currency` select, open `/`: the Overview totals are in USD (compare `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`).
 - **Rules.** Open `/settings?tab=rules`, switch to `Edit`, change the text, save; `$CTRL api GET /api/v1/files/sample/accounting-rules` returns the new text.
+- **Rules conflict (#317).** Open the rules tab in two pages (Playwright: two pages, one context), edit in both, save in A (`Accounting rules saved.`), then save in B: B shows an `alert` "Changed elsewhere in the meantime." with `Reload`, the file keeps A's text. `Reload` drops B's draft and shows A's text; a save after that succeeds. API: `PUT` with a stale `revision` (or `If-Match`) answers `409`, `code: "revision-conflict"`.
 - **Mobile.** Repeat `open` + `audit` at `375x812`: `horizontalOverflow` is `false`, tabs fill the width and swipe.
 - **Proof.** `$CTRL browser screenshot --path "$EVIDENCE_DIR/settings-<tab>.png"` per tab.
 
@@ -35,7 +36,7 @@ Preconditions:
 - Theme, language and currency persist per device in localStorage; a fresh headless profile always starts with the defaults.
 - An unsaved rules draft (and the Preview/Edit mode) is kept per file in session storage, so switching Settings tabs or pages does not drop it; Save or Discard clears it.
 - The rules preview hides HTML comments (the starter template's per-section notes); Edit shows them.
-- Saves are last-write-wins: concurrent saves run one after the other, there is no conflict check between two open editors.
+- The editor sends the `revision` its draft started from (kept with the draft in session storage), so a draft older than the stored rules is refused with a conflict instead of overwriting them. An edit of the `.md` file on disk is a conflict too (the revision is a content hash). The starter template has revision `"0"` in every language. Clients that send no revision (older scripts) still get last-write-wins.
 - A stored reporting currency the file no longer offers, or one the server rejects as unknown (`currency-unknown`, e.g. a hand-edited `XXX`), falls back to the file's base currency; the API never returns totals labelled with a currency it could not convert to.
 - Switching tabs replaces the history entry (`?tab=` is for deep links): browser Back leaves Settings from any tab, like every other tabbed page.
 - A saved light theme is applied by an inline script in `index.html` before the first paint (class and `theme-color`), so a reload never starts dark.
