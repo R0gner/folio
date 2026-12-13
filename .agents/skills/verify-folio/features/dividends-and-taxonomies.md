@@ -35,6 +35,7 @@ Preconditions:
 
 ## Gotchas
 
+- Below `xl` (1280 px) the per-security breakdown hides Last payment (the security's Dividends tab lists every payment, newest first), so the Gross column stays in view; the name truncates.
 - The category tree (`role=tree`) is one Tab stop: Up/Down/Home/End move between visible rows, Right expands or enters a category, Left collapses or goes to the parent, Enter/Space toggle; leaf categories are focusable too.
 - `fixtures/sample.xml` contains dividend payments from 2019–2024; filtering by a date range outside that span legitimately returns zero bars.
 - `Over Time` draws a category with a negative net value (e.g. a loan in `Fremdkapital`) below the zero line with its real value; its last point equals the donut value. The `Treemap` still draws the positive tiles of such a category (group sized by its positive tiles, tooltip shows the real net) and shows `Negative values not shown` / `Negative Werte nicht dargestellt` below when any entry is negative. While the taxonomy total is ≤ 0 every weight shows `—`.

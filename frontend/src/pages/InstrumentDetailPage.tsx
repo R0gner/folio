@@ -125,6 +125,7 @@ export function InstrumentDetailPage() {
       },
       {
         id: 'account',
+        secondary: true,
         header: t('transactions.cashAccount'),
         sortKey: 'account',
         cellClassName: 'text-xs text-fg-muted max-w-[220px] truncate',
@@ -132,6 +133,7 @@ export function InstrumentDetailPage() {
       },
       {
         id: 'shares',
+        secondary: true,
         header: t('transactions.shares'),
         align: 'right',
         sortKey: 'shares',
@@ -176,6 +178,7 @@ export function InstrumentDetailPage() {
       },
       {
         id: 'portfolio',
+        secondary: true,
         header: t('transactions.portfolio'),
         sortKey: 'portfolio',
         cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
@@ -183,6 +186,7 @@ export function InstrumentDetailPage() {
       },
       {
         id: 'account',
+        secondary: true,
         header: t('transactions.cashAccount'),
         sortKey: 'account',
         cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
@@ -198,6 +202,7 @@ export function InstrumentDetailPage() {
       },
       {
         id: 'fees',
+        secondary: true,
         header: t('transactions.fees'),
         align: 'right',
         sortKey: 'fees',
@@ -206,6 +211,7 @@ export function InstrumentDetailPage() {
       },
       {
         id: 'taxes',
+        secondary: true,
         header: t('transactions.taxes'),
         align: 'right',
         sortKey: 'taxes',

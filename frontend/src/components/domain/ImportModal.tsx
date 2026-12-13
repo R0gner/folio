@@ -489,7 +489,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                               type="button"
                               variant="ghost"
                               size="iconSm"
-                              className="shrink-0 -my-1 max-md:-my-2.5"
+                              className="shrink-0 -my-1 tap:-my-2.5"
                               aria-label={t('import.removeFile', { name: f.name })}
                               onClick={() => handleRemoveFile(i)}
                               disabled={committing}

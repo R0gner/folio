@@ -119,7 +119,7 @@ function NavItem({
       aria-current={isActive ? 'page' : undefined}
       className={cn(
         'flex items-center rounded-lg text-sm font-medium transition-colors',
-        variant === 'sidebar' ? 'gap-2.5 px-3 py-2' : 'w-full gap-3 px-3 min-h-[44px] text-left',
+        variant === 'sidebar' ? 'gap-2.5 px-3 py-2 tap:min-h-11' : 'w-full gap-3 px-3 min-h-[44px] text-left',
         isActive
           ? 'bg-accent/12 text-accent'
           : cn('text-fg-muted hover:text-fg hover:bg-surface-hover', variant === 'drawer' && 'active:bg-surface-hover'),
@@ -298,7 +298,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         to="/"
         style={{ transform: `translateX(${collapsed ? '5.5rem' : '1.25rem'})` }}
         className={cn(
-          'hidden md:flex fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',
+          'hidden md:flex print:hidden fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',
           SIDEBAR_MOTION,
         )}
       >
@@ -311,7 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside
         aria-label={t('nav.primary')}
         className={cn(
-          'hidden md:flex flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-dvh transition-[width]',
+          'hidden md:flex print:hidden flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-dvh transition-[width]',
           SIDEBAR_MOTION,
           collapsed ? 'w-16' : 'w-56',
         )}
@@ -324,7 +324,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
             aria-expanded={!collapsed}
             title={collapsed ? t('controls.expandSidebar') : t('controls.collapseSidebar')}
-            className="absolute right-4 top-3"
+            className="absolute right-4 top-3 tap:top-1.5"
           >
             {/* Rides the sidebar's right edge; the icon fades in after the morph so it never crosses the gliding brand. */}
             <span
@@ -364,7 +364,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={handleInstallClick}
               aria-label={t('controls.installApp')}
               title={collapsed ? t('controls.installApp') : undefined}
-              className="!mt-2 w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium bg-accent/12 text-accent hover:bg-accent/20 border border-accent/25 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="!mt-2 w-full flex items-center gap-2.5 rounded-lg px-3 py-2 tap:min-h-11 text-sm font-medium bg-accent/12 text-accent hover:bg-accent/20 border border-accent/25 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <SidebarLabel hidden={collapsed}>{t('controls.installApp')}</SidebarLabel>
@@ -377,7 +377,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 h-12 md:h-14 border-b border-border bg-surface/95 backdrop-blur-md px-2.5 md:px-6 flex items-center justify-between gap-2">
+        <header className="print:hidden sticky top-0 z-30 h-12 md:h-14 border-b border-border bg-surface/95 backdrop-blur-md px-2.5 md:px-6 flex items-center justify-between gap-2">
           {/* Mobile Left: Persistent Back on detail sub-views, Hamburger Menu on top-level views */}
           <div className="flex md:hidden items-center gap-1 min-w-0 flex-1">
             {isDetailSubView ? (
@@ -499,7 +499,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop (no bottom nav padding!) */}
-        <main id="folio-main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-6 md:px-6 md:py-6 md:pb-8 min-w-0">
+        <main id="folio-main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-6 md:px-6 md:py-6 md:pb-8 min-w-0 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

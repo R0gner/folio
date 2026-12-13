@@ -118,6 +118,9 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
     idle: t('controls.refreshQuotes'),
   }[refresh];
   const refreshDetail = refresh === 'failed' ? errorMessage(refreshMutation.error) : undefined;
+  // The label stays fixed so the header never jumps; the state shows in the icon, tooltip and status line.
+  // Only a failure keeps its text visible: that is the state that must stand out.
+  const refreshTitle = refresh === 'idle' ? refreshLabel : [refreshLabel, refreshDetail].filter(Boolean).join(': ');
 
   return (
     <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
@@ -148,7 +151,7 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
           disabled={isReadOnly || !selectedFileId}
           busy={refreshMutation.isPending}
           aria-label={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
-          title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : (refreshDetail ?? t('controls.refreshQuotes'))}
+          title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : refreshTitle}
           className={cn(isMobile && 'w-full h-11')}
         >
           {refresh === 'done' ? (
@@ -160,18 +163,12 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
           ) : (
             <RefreshCw className="h-3.5 w-3.5" />
           )}
-          <span
-            className={cn(
-              !isMobile && 'hidden xl:inline',
-              refresh === 'partial' && 'text-warning',
-              refresh === 'failed' && 'text-negative',
-            )}
-          >
-            {refreshLabel}
+          <span className={cn(!isMobile && 'hidden xl:inline', refresh === 'failed' && 'text-negative')}>
+            {refresh === 'failed' ? refreshLabel : t('controls.refreshQuotes')}
           </span>
         </Button>
       )}
-      {/* Announces the result: the label above is hidden on narrower desktops */}
+      {/* Announces the result: the label above stays fixed (and is hidden on narrower desktops) */}
       <span role="status" className="sr-only">
         {refresh === 'idle' || refresh === 'busy' ? '' : [refreshLabel, refreshDetail].filter(Boolean).join(': ')}
       </span>

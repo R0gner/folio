@@ -439,6 +439,8 @@ public class QuoteSourceService implements AutoCloseable {
     }
 
     private static ValidationException loginFailed(Exception e) {
+        // The web UI shows only the translated sentence; PP's own reason stays in the log and the API.
+        log.warn("PP login failed: {}", e.getMessage());
         return new ValidationException(ErrorCode.PP_LOGIN_FAILED,
             Map.of("reason", e.getMessage() == null ? "" : e.getMessage()), e.getMessage());
     }

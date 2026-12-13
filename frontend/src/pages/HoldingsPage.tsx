@@ -132,6 +132,7 @@ export function HoldingsPage() {
         id: 'name',
         header: t('holdings.security'),
         sortKey: 'name',
+        fill: true,
         cell: (row) =>
           row.kind === 'cash' ? (
             <div className="min-w-0 max-w-[280px] flex items-center gap-2">
@@ -157,6 +158,7 @@ export function HoldingsPage() {
       },
       {
         id: 'shares',
+        secondary: true,
         header: t('holdings.shares'),
         align: 'right',
         sortKey: 'shares',
@@ -169,6 +171,7 @@ export function HoldingsPage() {
       },
       {
         id: 'currentPrice',
+        secondary: true,
         header: t('holdings.price'),
         align: 'right',
         sortKey: 'currentPrice',
@@ -192,6 +195,7 @@ export function HoldingsPage() {
       },
       {
         id: 'costBasis',
+        secondary: true,
         header: t('holdings.costBasis'),
         align: 'right',
         sortKey: 'costBasis',

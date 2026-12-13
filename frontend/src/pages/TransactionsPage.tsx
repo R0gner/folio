@@ -73,7 +73,7 @@ export function TransactionsPage() {
         id: 'security',
         header: t('transactions.security'),
         sortKey: 'security',
-        cellClassName: 'max-w-[260px]',
+        fill: true,
         cell: (tx) => (
           <>
             {tx.securityName ? (
@@ -87,6 +87,7 @@ export function TransactionsPage() {
       },
       {
         id: 'account',
+        secondary: true,
         header: t('transactions.account'),
         sortKey: 'account',
         cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
@@ -94,6 +95,7 @@ export function TransactionsPage() {
       },
       {
         id: 'shares',
+        secondary: true,
         header: t('transactions.shares'),
         align: 'right',
         sortKey: 'shares',
