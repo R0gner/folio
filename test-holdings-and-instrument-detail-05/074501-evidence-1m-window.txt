@@ -1,0 +1,12 @@
+Same synthetic file. Instrument "QA 3000 Prices Instrument" (425.1246 shares, last price 2026-07-01).
+
+UI /securities/<uuid> with timeframe 1M (window ends 2026-12-13):
+  Market Value 22,263.21 | Unrealized Gain +467.34 (+2.14%) | Cost Basis 21,795.87 (avg 51.27) | Dividends 0.00 | IRR +29.45%
+  Price History: "No portfolio data available for this selection"; Transactions tab 0; Trades tab 16 (unfiltered count)
+
+REST GET /api/v1/files/sample/instruments/<uuid>?from=2026-11-13&to=2026-12-13:
+  position: marketValue 22230.33, costBasis 22230.33, unrealizedGain 0.0, dividendsTotal 0.0, irr 0.0, transactions 0, prices 0
+
+REST default window and ?from=2015-01-01 (all time):
+  costBasis 31331.27, unrealizedGain -9100.94, dividendsTotal 464.06, irr -0.058
+UI "Max" view: Cost Basis 31,331.27, Unrealized Gain -9,068.06, Dividends 464.06, IRR -5.81% (matches the holdings row, not the instrument endpoint)
