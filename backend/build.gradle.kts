@@ -200,6 +200,7 @@ dependencies {
     implementation("org.slf4j:slf4j-simple:2.0.20")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
