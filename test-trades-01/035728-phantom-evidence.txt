@@ -1,0 +1,17 @@
+## Evidence: SELL with no holdings (fresh security, no buys)
+instrument.create "Repro Short Corp" (EUR), instrument.setPrices 2026-12-01 close 10,
+transactions.create SELL 5 sh, amount 50 EUR, date 2026-01-01 (Brokerage Account)
+
+GET /trades?security=<repro uuid>  ->  warnings: []
+  {"status":"OPEN","shares":5.0,"entryDate":"2026-01-01","exitDate":null,"entryValue":50.0,"exitValue":50.0,"profitLoss":0.0}
+GET /instruments/<uuid> .position.shares -> -5.0
+GET /holdings -> Repro Short Corp absent
+
+Same result for "QA Extraordinarily Long Instrument ..." (BUY 10 @100 and SELL 10 @100 on 2024-03-01,
+then SELL 5 @50 on 2026-01-01): trades show OPEN 5 sh entry 50 exit 50, warnings [], position -5.
+
+folio.log:
+Status WARNING: name.abuchen.portfolio.snapshot.security.CapitalGainsCalculation code=0 Negative holdings during FIFO cost calculation. Holdings: -5 Security: Repro Short Corp Date: Jan 1, 2026
+Status WARNING: name.abuchen.portfolio.snapshot.security.CostCalculation code=0 Negative holdings during FIFO cost calculation. Holdings: -5 Security: Repro Short Corp Date: Jan 1, 2026
+
+Contrast: oversell of a held security (Amazon, 20 held, sell 25) does return warnings ["MISSING_HOLDINGS_FOR_SELL"] and drops trades (see oversell issue).
