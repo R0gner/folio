@@ -16,12 +16,14 @@ interface PerformanceChartProps {
 }
 
 function buildBaselineGradient(
-  values: number[],
+  data: (number | null)[],
   baseline: number,
   positiveColor: string,
   negativeColor: string,
   areaOpacity?: number,
 ): string | Record<string, unknown> {
+  // A null point (no return on that day) is a gap in the line, not a value.
+  const values = data.filter((v): v is number => v !== null);
   if (values.length === 0) return positiveColor;
   let min = values[0];
   let max = values[0];
@@ -90,7 +92,7 @@ export function PerformanceChart({
       tokens.negative,
       0.14,
     );
-    const lastVal = primaryData.length > 0 ? primaryData[primaryData.length - 1] : baseline;
+    const lastVal = (primaryData.length > 0 ? primaryData[primaryData.length - 1] : null) ?? baseline;
     const dotColor = lastVal >= baseline ? tokens.positive : tokens.negative;
 
     const investedData = series.map((p) => p.investedCapital);
@@ -236,7 +238,7 @@ export function PerformanceChart({
           const pt = series[idx];
           if (!pt) return '';
           const dateLabel = formatDate(pt.date, locale);
-          const primaryVal = mode === 'percent' ? pt.accumulatedReturn : pt.totalValue;
+          const primaryVal = (mode === 'percent' ? pt.accumulatedReturn : pt.totalValue) ?? baseline;
           const valColor = primaryVal >= baseline ? tokens.positive : tokens.negative;
           if (mode === 'percent') {
             const ret = formatPercent(pt.accumulatedReturn, locale, { signed: true, isRatio: true });

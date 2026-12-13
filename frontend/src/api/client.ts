@@ -3,7 +3,9 @@ import type {
   AccountMutationResponse,
   AccountsResponse,
   ImportFileProgress,
+  ImportStreamLine,
   LedgerResponse,
+  LoginStart,
   PatchAccountRequest,
   AuditResponse,
   AuthActionResponse,
@@ -38,6 +40,14 @@ import type {
   WatchlistsResponse,
   ReportingPeriodsResponse,
 } from './types';
+import type {
+  ChangesetRequest,
+  CreateFileRequest,
+  KeysRequest,
+  LoginCompleteRequest,
+  LoginRequest,
+  SaveAccountingRulesRequest,
+} from './generated';
 import { timeframeStart } from '@/lib/dates';
 
 export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
@@ -127,11 +137,6 @@ async function toApiError(res: Response, contentType: string): Promise<ApiError>
   const message = problem?.detail || problem?.title || `HTTP ${res.status}`;
   return new ApiError(res.status, message, problem);
 }
-
-type ImportStreamLine =
-  | { type: 'file'; progress: ImportFileProgress }
-  | { type: 'result'; response: ImportResponse }
-  | { type: 'error'; problem: ProblemDetail };
 
 /** Reads an NDJSON PDF preview: reports each analyzed file, resolves with the final result. */
 async function requestImportStream(
@@ -247,7 +252,7 @@ export const api = {
       ? Promise.resolve<AuthActionResponse>({ authenticated: true })
       : request<AuthActionResponse>('/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ password }),
+          body: JSON.stringify({ password } satisfies LoginRequest),
         }),
 
   logout: () =>
@@ -667,7 +672,7 @@ export const api = {
   createFile: (name: string, baseCurrency: string) =>
     request<PortfolioFileSummary>('/files', {
       method: 'POST',
-      body: JSON.stringify({ name, baseCurrency, source: 'web-ui' }),
+      body: JSON.stringify({ name, baseCurrency, source: 'web-ui' } satisfies CreateFileRequest),
     }),
 
   /** Copies an existing Portfolio Performance file into the data folder. */
@@ -682,7 +687,7 @@ export const api = {
   applyChanges: (fileId: string, changes: Change[]) =>
     request<ChangesResponse>(`/files/${encodeURIComponent(fileId)}/changes`, {
       method: 'POST',
-      body: JSON.stringify({ source: 'web-ui', changes }),
+      body: JSON.stringify({ source: 'web-ui', changes } satisfies ChangesetRequest),
     }),
 
   restoreBackup: (fileId: string, backupId: string) =>
@@ -738,7 +743,7 @@ export const api = {
       `/files/${encodeURIComponent(fileId)}/accounting-rules`,
       {
         method: 'PUT',
-        body: JSON.stringify({ content, scope }),
+        body: JSON.stringify({ content, scope } satisfies SaveAccountingRulesRequest),
       },
     ),
 
@@ -829,7 +834,7 @@ export const api = {
   setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
       method: 'PUT',
-      body: JSON.stringify({ keys }),
+      body: JSON.stringify({ keys } satisfies KeysRequest),
     }),
 
   checkQuoteSourceKey: (sourceId: string) =>
@@ -844,12 +849,12 @@ export const api = {
     return request<PrefsImportResult>('/quote-sources/import-prefs', { method: 'POST', body: fd });
   },
 
-  startPpLogin: () => request<{ authorizeUrl: string }>('/quote-sources/pp/login', { method: 'POST' }),
+  startPpLogin: () => request<LoginStart>('/quote-sources/pp/login', { method: 'POST' }),
 
   completePpLogin: (redirectUrl: string) =>
     request<QuoteSourcesStatus>('/quote-sources/pp/login/complete', {
       method: 'POST',
-      body: JSON.stringify({ redirectUrl }),
+      body: JSON.stringify({ redirectUrl } satisfies LoginCompleteRequest),
     }),
 
   logoutPp: () => request<QuoteSourcesStatus>('/quote-sources/pp/logout', { method: 'POST' }),
