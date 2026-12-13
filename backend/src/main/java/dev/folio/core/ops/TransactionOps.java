@@ -76,7 +76,7 @@ public final class TransactionOps {
         return List.of(
             Operation.of("transactions.create",
                 "Book one or more transactions (BUY, SELL, DELIVERY_INBOUND/OUTBOUND, DEPOSIT, REMOVAL, DIVIDENDS, "
-                    + "INTEREST, INTEREST_CHARGE, FEES, FEE_REFUND, TAXES, TAX_REFUND, TRANSFER). A deterministic "
+                    + "INTEREST, INTEREST_CHARGE, FEES, FEES_REFUND, TAXES, TAX_REFUND, TRANSFER). A deterministic "
                     + "externalId per item makes retries idempotent.",
                 CreateInput.class, "TRANSACTIONS_CREATED",
                 (client, in, ctx) -> {

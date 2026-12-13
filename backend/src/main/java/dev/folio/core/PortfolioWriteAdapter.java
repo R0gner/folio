@@ -112,7 +112,7 @@ public class PortfolioWriteAdapter {
                 continue;
             }
 
-            String typeStr = item.type().trim().toUpperCase(Locale.ROOT);
+            String typeStr = canonicalType(item.type());
             String extId = trimToNull(item.externalId());
             if (extId != null && (extId.contains("[") || extId.contains("]"))) {
                 validationErrors.add("transactions[" + i + "]: 'externalId' must not contain '[' or ']'");
@@ -380,7 +380,7 @@ public class PortfolioWriteAdapter {
             );
         }
 
-        // Account transactions: DEPOSIT, REMOVAL, DIVIDENDS, INTEREST, INTEREST_CHARGE, TAXES, TAX_REFUND, FEES, FEE_REFUND
+        // Account transactions: DEPOSIT, REMOVAL, DIVIDENDS, INTEREST, INTEREST_CHARGE, TAXES, TAX_REFUND, FEES, FEES_REFUND
         AccountTransaction.Type accType;
         try {
             accType = AccountTransaction.Type.valueOf(typeStr);
@@ -418,9 +418,9 @@ public class PortfolioWriteAdapter {
         tx.setNote(note);
         tx.setSource(source);
 
-        if (allowUnits) {
-            attachUnits(tx, currency, item.fees(), item.taxes(), item.fxRate(), sec);
-        }
+        // Every account transaction with a security needs the forex unit when the currencies differ (PP's
+        // CheckCurrenciesAction), not only dividends: fees, taxes and refunds on a USD security in a EUR account too.
+        attachUnits(tx, currency, allowUnits ? item.fees() : null, allowUnits ? item.taxes() : null, item.fxRate(), sec);
 
         checkStatus(checkDate.process(tx, account));
         checkStatus(checkTypes.process(tx, account));
@@ -452,8 +452,11 @@ public class PortfolioWriteAdapter {
                 Money.of(currency, Values.Amount.factorize(taxes))
             ));
         }
-        if (fxRate != null && fxRate > 0 && sec != null && sec.getCurrencyCode() != null
-                && !sec.getCurrencyCode().equalsIgnoreCase(currency)) {
+        if (sec != null && sec.getCurrencyCode() != null && !sec.getCurrencyCode().equalsIgnoreCase(currency)) {
+            if (fxRate == null || fxRate <= 0) {
+                throw new CoreValidationException("Security currency " + sec.getCurrencyCode() + " differs from "
+                    + currency + ": requires fxRate (" + currency + " per " + sec.getCurrencyCode() + ")");
+            }
             BigDecimal rate = BigDecimal.valueOf(fxRate);
             Money gross = tx.getGrossValue();
             long forexAmt = BigDecimal.valueOf(gross.getAmount())
@@ -466,6 +469,12 @@ public class PortfolioWriteAdapter {
                 rate
             ));
         }
+    }
+
+    /** PP core names the enum FEES_REFUND; FEE_REFUND (singular, like TAX_REFUND) is accepted as an alias. */
+    private static String canonicalType(String type) {
+        String t = type.trim().toUpperCase(Locale.ROOT);
+        return "FEE_REFUND".equals(t) ? "FEES_REFUND" : t;
     }
 
     private static void checkStatus(ImportAction.Status status) {

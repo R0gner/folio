@@ -843,7 +843,7 @@ Request:
 Supported `type` values:
 - Coupled portfolio+cash: `BUY`, `SELL` (`BuySellEntry`)
 - Portfolio-only: `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` (`PortfolioTransaction`)
-- Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEE_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — `fees`/`taxes` units are allowed on `DIVIDENDS` and `INTEREST` only)
+- Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEES_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — `fees`/`taxes` units are allowed on `DIVIDENDS` and `INTEREST` only). `FEES_REFUND` is PP core's name and what reads return; `FEE_REFUND` is accepted as an alias.
 - Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; no `fees`/`taxes`). `amount`/`currency` are in the source account's currency. Between accounts of different currencies `fxRate` is required (target currency per 1 unit of source currency; target amount = `amount × fxRate`).
 - Depot transfer: `SECURITY_TRANSFER` (`PortfolioTransferEntry` with `portfolioUuid` -> `toPortfolioUuid`, `securityUuid`, `shares`, `amount` = value moved)
 
@@ -851,7 +851,7 @@ Optional `time` (`HH:mm`) sets the booking time (default midnight).
 
 **Currency & `fxRate` convention:**
 - If `currency` is omitted, it defaults to the booking account's currency (or `client.baseCurrency` when no account applies).
-- When `security.currency != transaction.currency` and `fxRate` is supplied, `fxRate` follows Portfolio Performance's `GROSS_VALUE` convention: **transaction (account) currency per 1 unit of security currency** (`amount ≈ forexAmount × fxRate`; e.g., a EUR account buying a USD stock uses `fxRate ≈ 0.92`, NOT `1.08`).
+- When `security.currency != transaction.currency`, `fxRate` is required for every type that carries a security (BUY/SELL, deliveries, DIVIDENDS and also FEES, TAXES and their refunds), like PP desktop's exchange rate field; missing it is a `422`. It follows Portfolio Performance's `GROSS_VALUE` convention: **transaction (account) currency per 1 unit of security currency** (`amount ≈ forexAmount × fxRate`; e.g., a EUR account buying a USD stock uses `fxRate ≈ 0.92`, NOT `1.08`).
 
 **Idempotency & Dry-Run:**
 - `externalId` is stored portably in `transaction.note` as `[ref:<externalId>]`. User `note` must not contain `[ref:` (rejected with `422`).
