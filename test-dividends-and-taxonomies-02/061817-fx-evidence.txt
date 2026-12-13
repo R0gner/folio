@@ -1,0 +1,6 @@
+launch --fixtures <fx dir>, then GET /api/v1/files/sample/dividends at ~0s, 0.7s, 1.4s, 2.1s:
+[1,1284.02,1064.66]
+[2,1284.16,1064.77]
+[3,1284.16,1064.77]
+[4,1284.16,1064.77]
+Zeta US Corp 2024-05-10 payment grossAmount: 27.69 (first, instance 2) / 27.83 (settled)
