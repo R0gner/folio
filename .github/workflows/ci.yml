@@ -116,6 +116,9 @@ jobs:
       - name: Locale parity
         run: npm run i18n
 
+      - name: Dead code (knip)
+        run: npm run knip
+
       - name: Build
         run: npm run build
 
