@@ -1,0 +1,14 @@
+[JettyServerThreadPool-Virtual-1441] ERROR dev.folio.api.FolioServer - Unhandled error on GET /api/v1/files/sample/instruments/f52d3250-9a9f-4fd5-b4e4-5bcf705e0a15
+java.lang.NullPointerException: Cannot invoke "String.equals(Object)" because "currencyCode" is null
+	at name.abuchen.portfolio.money.CurrencyConverterImpl.with(CurrencyConverterImpl.java:55)
+	at dev.folio.core.report.InstrumentReports.detail(InstrumentReports.java:112)
+	at dev.folio.core.PortfolioClientAdapter.computeInstrumentDetail(PortfolioClientAdapter.java:179)
+	at dev.folio.service.CalculationService.lambda$getInstrumentDetail$7(CalculationService.java:77)
+	at dev.folio.service.CalculationService.lambda$computeCached$19(CalculationService.java:159)
+	at dev.folio.service.PortfolioRegistry.readLocked(PortfolioRegistry.java:328)
+	at dev.folio.service.CalculationService.computeCached(CalculationService.java:157)
+	at dev.folio.service.CalculationService.getInstrumentDetail(CalculationService.java:76)
+	at dev.folio.api.PortfolioRoutes.lambda$register$8(PortfolioRoutes.java:128)
+	at io.javalin.router.Endpoint.handle(Endpoint.kt:52)
+	at io.javalin.router.ParsedEndpoint.handle(ParsedEndpoint.kt:15)
+	at io.javalin.http.servlet.DefaultTasks.HTTP$lambda$11$lambda$9$lambda$8(DefaultTasks.kt:55)
