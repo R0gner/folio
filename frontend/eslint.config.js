@@ -36,6 +36,26 @@ const LITERAL_UI_TEXT = [
   `Property[key.name=${TEXT_KEYS}] > TemplateLiteral > TemplateElement[value.raw=${WORD}]`,
 ].map((selector) => ({ selector, message: `Hard-coded UI text: ${I18N_FIX}` }));
 
+// AGENTS.md "Dependencies flow strictly downward": pages → components → hooks → api; lib and i18n serve all.
+const LAYERS = ['pages', 'components', 'hooks', 'api'];
+const importsBelow = (layer, forbidden) => ({
+  files: [`src/${layer}/**/*.{ts,tsx}`],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          { group: ['../*'], message: 'Import other folders via `@/` so the layer boundaries stay checkable.' },
+          ...forbidden.map((dir) => ({
+            group: [`@/${dir}`, `@/${dir}/*`],
+            message: `${layer}/ must not import from ${dir}/: dependencies flow downward (${LAYERS.join(' → ')}; lib/ serves all). Move the shared code down into a lower layer or lib/.`,
+          })),
+        ],
+      },
+    ],
+  },
+});
+
 export default tseslint.config(
   { ignores: ['dist', 'node_modules'] },
   {
@@ -65,4 +85,10 @@ export default tseslint.config(
     ignores: ['src/pages/DevComponentsPage.tsx'],
     rules: { 'no-restricted-syntax': ['error', ...DATE_PARSING, ...LITERAL_UI_TEXT] },
   },
+  importsBelow('pages', []),
+  importsBelow('components', ['pages']),
+  importsBelow('hooks', ['pages', 'components']),
+  importsBelow('api', ['pages', 'components', 'hooks']),
+  importsBelow('lib', ['pages', 'components', 'hooks']),
+  importsBelow('i18n', ['pages', 'components', 'hooks', 'api']),
 );

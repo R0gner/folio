@@ -47,6 +47,8 @@ Dependencies flow strictly **downward**:
 3. `hooks/` — TanStack Query hooks and shared UI state (selected file, depot filter, timeframe, currency).
 4. `api/` — Typed HTTP client and OpenAPI-aligned TypeScript types.
 
+`lib/` (pure helpers: formatting, dates, routes) and `i18n/` serve every layer and import no UI layer. Cross-folder imports use `@/`; ESLint `no-restricted-imports` enforces the direction.
+
 **Non-negotiable frontend invariants:**
 - **Zero financial calculation in TypeScript.** Display values computed by the backend. Only format numbers/dates via `Intl.NumberFormat` / `Intl.DateTimeFormat` according to the active locale. API date-only fields are `IsoDate` (a calendar day, not an instant); strings become `Date`s only in `lib/dates.ts`.
 - **Strict TypeScript:** `strict: true`, no `any`, no `@ts-ignore`.
@@ -121,6 +123,7 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Rule | Enforced by |
 |---|---|
 | Strict TypeScript, no `any`, no `@ts-ignore` | `tsc` strict, ESLint (`no-explicit-any`, `ban-ts-comment`) — CI `Frontend` |
+| Frontend layers import only downward (pages → components → hooks → api; lib for all) | ESLint `no-restricted-imports` per folder — CI `Frontend` |
 | Page Standard rules marked ✓ (skeleton, data states, lists, entity links, page state, spinners, row hit areas, titles) | `frontend/scripts/check-conventions.mjs` — CI `Frontend` |
 | Every UI string exists in every locale with the same placeholders | `frontend/scripts/check-i18n.mjs` — CI `Frontend` |
 | Visible error codes are translated | `QuoteSourcesTest.everyErrorCodeIsTranslated` — CI `Backend` |
