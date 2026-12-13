@@ -1,0 +1,58 @@
+{
+  "overview" : {
+    "totalValue" : 15255.2,
+    "securitiesValue" : 7833.6,
+    "cashValue" : 7421.6,
+    "investedCapital" : 9500.0,
+    "absoluteGain" : 5755.2,
+    "unrealizedGain" : 4121.35,
+    "realizedGain" : 1612.5,
+    "dividends" : 33.75,
+    "interest" : 18.2,
+    "taxes" : 26.1,
+    "fees" : 4.5,
+    "ttwror" : 0.58248086,
+    "ttwrorAnnualized" : 0.16532256,
+    "irr" : 0.16544015,
+    "maxDrawdown" : -0.1136719,
+    "volatility" : 0.17424641,
+    "dayChange" : 94.05,
+    "dayChangePct" : 0.00620336
+  },
+  "holdings" : {
+    "totalValue" : 15255.2,
+    "securitiesValue" : 7833.6,
+    "cashValue" : 7421.6,
+    "holdings" : [ {
+      "name" : "Generic World Equity ETF",
+      "shares" : 45.0,
+      "currentPrice" : 174.08,
+      "marketValue" : 7833.6,
+      "costBasis" : 3714.35,
+      "unrealizedGain" : 4119.25,
+      "realizedGain" : 1612.5,
+      "dividendsTotal" : 33.75,
+      "ttwror" : 1.16468923,
+      "irr" : 0.3282329,
+      "closed" : false,
+      "retired" : false
+    } ],
+    "cashAccounts" : [ {
+      "name" : "Cash Account",
+      "balance" : 7421.6
+    } ]
+  },
+  "performance" : {
+    "startValue" : 0.0,
+    "endValue" : 15255.2,
+    "netTransfers" : 9500.0,
+    "absoluteGain" : 5755.2,
+    "ttwror" : 0.58248086,
+    "ttwrorAnnualized" : 0.16532256,
+    "irr" : 0.16544015,
+    "volatility" : 0.17424641,
+    "maxDrawdown" : -0.1136719,
+    "maxDrawdownFrom" : "2024-06-18",
+    "maxDrawdownTo" : "2024-07-30"
+  }
+}

@@ -301,7 +301,8 @@
     "removeFile": "Remove {{name}}",
     "unsupportedFile": "Only PDF and CSV files are supported.",
     "mixedBanksError": "These files come from different banks. Please import each bank separately.",
-    "duplicateSkippedHint": "Already booked, will be skipped"
+    "duplicateSkippedHint": "Already booked, will be skipped",
+    "sameDocumentAs": "Same document as {{name}}"
   },
   "activity": {
     "title": "Log",

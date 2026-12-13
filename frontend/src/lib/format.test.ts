@@ -1,0 +1,156 @@
+import { describe, expect, test } from 'vitest';
+import type { IsoDate } from '@/api/types';
+import {
+  formatBytes,
+  formatCompactAxis,
+  formatCurrency,
+  formatDate,
+  formatDurationDays,
+  formatIrr,
+  formatPercent,
+  formatPercentAxis,
+  formatShares,
+  formatSignedShares,
+  formatTimestamp,
+} from '@/lib/format';
+
+// Intl separates with (narrow) no-break spaces; compare with plain spaces.
+const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+const d = (s: string) => s as IsoDate;
+
+describe('formatCurrency', () => {
+  test.each([
+    [-1234.5, 'EUR', 'en', '-€1,234.50'],
+    [-1234.5, 'EUR', 'de', '-1.234,50 €'],
+    [1234.5, 'JPY', 'en', '¥1,235'],
+    [1234.5, 'JPY', 'de', '1.235 ¥'],
+    [0.005, 'USD', 'en', '$0.01'],
+    [12, '', 'en', '12.00'],
+    [12, null, 'de', '12,00'],
+  ] as const)('%d %s %s -> %s', (value, currency, locale, expected) => {
+    expect(plain(formatCurrency(value, currency, locale))).toBe(expected);
+  });
+  test('signed shows + for gains and nothing for zero', () => {
+    expect(plain(formatCurrency(5, 'EUR', 'de', { signed: true }))).toBe('+5,00 €');
+    expect(plain(formatCurrency(-5, 'EUR', 'en', { signed: true }))).toBe('-€5.00');
+    expect(plain(formatCurrency(0, 'EUR', 'en', { signed: true }))).toBe('€0.00');
+  });
+  test('compact', () => {
+    expect(formatCurrency(1_234_567, 'USD', 'en', { compact: true })).toBe('$1.2M');
+    expect(plain(formatCurrency(1_234_567, 'USD', 'de', { compact: true }))).toBe('1,2 Mio. $');
+  });
+  test('missing values show a dash', () => {
+    expect(formatCurrency(null, 'EUR', 'en')).toBe('—');
+    expect(formatCurrency(undefined, 'EUR', 'de')).toBe('—');
+    expect(formatCurrency(Number.NaN, 'EUR', 'de')).toBe('—');
+  });
+  test('an unknown currency code falls back instead of throwing', () => {
+    expect(formatCurrency(12, 'XXXX', 'de')).toBe('12.00 XXXX');
+  });
+});
+
+describe('formatPercent / formatIrr', () => {
+  test('ratio vs. plain percentage', () => {
+    expect(formatPercent(0.125, 'en', { isRatio: true })).toBe('12.50%');
+    expect(plain(formatPercent(0.125, 'de', { isRatio: true }))).toBe('12,50 %');
+    expect(formatPercent(12.5, 'en')).toBe('12.50%');
+    expect(formatPercent(12.5, 'de')).toBe('12,50%');
+  });
+  test('signed and negative', () => {
+    expect(formatPercent(0.001, 'en', { isRatio: true, signed: true })).toBe('+0.10%');
+    expect(formatPercent(-0.001, 'en', { isRatio: true, signed: true })).toBe('-0.10%');
+    expect(formatPercent(0, 'en', { isRatio: true, signed: true })).toBe('0.00%');
+  });
+  test('fraction digits', () => {
+    expect(formatPercent(0.12345, 'en', { isRatio: true, fractionDigits: 0 })).toBe('12%');
+  });
+  test('IRR is signed and clamps extreme annualized values', () => {
+    expect(formatIrr(0.05, 'en')).toBe('+5.00%');
+    expect(plain(formatIrr(-0.05, 'de'))).toBe('-5,00 %');
+    expect(formatIrr(100, 'en')).toBe('> +9,999%');
+    expect(formatIrr(-100, 'de')).toBe('< -9.999 %');
+    expect(formatIrr(99.99, 'en')).toBe('+9,999.00%');
+    expect(formatIrr(null, 'en')).toBe('—');
+  });
+});
+
+describe('formatCompactAxis', () => {
+  const ticks = (locale: 'en' | 'de', values: number[]) => values.map((v) => plain(formatCompactAxis(v, 'EUR', locale)));
+  test('en', () => {
+    expect(ticks('en', [0, -1500, 15_500, 16_000, 29_679.5, 0.25, 2_500_000_000])).toEqual([
+      '€0', '-€1.5k', '€15.5k', '€16k', '€29,679.5', '€0.25', '€2.5B',
+    ]);
+  });
+  test('de', () => {
+    expect(ticks('de', [0, -1500, 15_500, 29_679.5, 2_500_000_000])).toEqual(['0 €', '-1,5k €', '15,5k €', '29.679,5 €', '2,5 Mrd. €']);
+  });
+  test('neighbouring ticks never collapse to the same label', () => {
+    const labels = ticks('en', [15_000, 15_500, 16_000, 16_500]);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+  test('no currency, missing value', () => {
+    expect(formatCompactAxis(1500, null, 'en')).toBe('1.5k');
+    expect(formatCompactAxis(null, 'EUR', 'en')).toBe('');
+  });
+});
+
+test('formatPercentAxis uses only the digits a tick needs and never prints -0%', () => {
+  expect([0, 0.005, 0.01, -0.0025, 1].map((v) => formatPercentAxis(v, 'en'))).toEqual(['0%', '0.5%', '1%', '-0.25%', '100%']);
+  expect(formatPercentAxis(-0, 'en')).toBe('0%');
+  expect(plain(formatPercentAxis(0.005, 'de'))).toBe('0,5 %');
+});
+
+describe('shares and durations', () => {
+  test('shares keep PP precision (8 decimals)', () => {
+    expect(formatShares(1.123456789, 'en')).toBe('1.12345679');
+    expect(formatShares(1500, 'de')).toBe('1.500');
+    expect(formatShares(null, 'de')).toBe('—');
+  });
+  test('signed shares use a real minus sign', () => {
+    expect(formatSignedShares(3, 'en')).toBe('+3');
+    expect(formatSignedShares(-2.5, 'de')).toBe('−2,5');
+    expect(formatSignedShares(0, 'en')).toBe('0');
+  });
+  test('durations switch to years at 365 days', () => {
+    expect(formatDurationDays(12.4, 'en')).toBe('12 d');
+    expect(formatDurationDays(364, 'de')).toBe('364 T.');
+    expect(formatDurationDays(365, 'en')).toBe('1.0 y');
+    expect(formatDurationDays(730.5, 'de')).toBe('2,0 J.');
+    expect(formatDurationDays(undefined, 'en')).toBe('—');
+  });
+});
+
+describe('formatDate (calendar days are the same day in every time zone)', () => {
+  test.each([
+    ['2024-02-29', 'en', 'Feb 29, 2024', '02/29/24', 'Feb 2024'],
+    ['2024-02-29', 'de', '29. Feb. 2024', '29.02.24', 'Feb. 2024'],
+    ['2024-01-01', 'en', 'Jan 01, 2024', '01/01/24', 'Jan 2024'],
+    ['2023-12-31', 'de', '31. Dez. 2023', '31.12.23', 'Dez. 2023'],
+    ['2024-03-31', 'de', '31. März 2024', '31.03.24', 'März 2024'],
+  ] as const)('%s %s', (iso, locale, medium, short, monthYear) => {
+    expect(formatDate(d(iso), locale)).toBe(medium);
+    expect(formatDate(d(iso), locale, 'short')).toBe(short);
+    expect(formatDate(d(iso), locale, 'monthYear')).toBe(monthYear);
+  });
+  test('missing or malformed', () => {
+    expect(formatDate(null, 'en')).toBe('—');
+    expect(formatDate(d('garbage'), 'en')).toBe('garbage');
+  });
+});
+
+test('formatTimestamp shows an instant in the local zone', () => {
+  const iso = '2024-03-31T00:30:00Z';
+  const expected = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short', timeZone: import.meta.env.TZ }).format(
+    Date.UTC(2024, 2, 31, 0, 30),
+  );
+  expect(formatTimestamp(iso, 'de')).toBe(expected);
+  expect(formatTimestamp('not a date', 'en')).toBe('not a date');
+});
+
+test('formatBytes', () => {
+  expect(formatBytes(1023, 'en')).toBe('1023 B');
+  expect(formatBytes(1536, 'de')).toBe('1,5 KB');
+  expect(formatBytes(1_310_720, 'en')).toBe('1.3 MB');
+  expect(formatBytes(-1, 'en')).toBe('—');
+  expect(formatBytes(Number.POSITIVE_INFINITY, 'en')).toBe('—');
+});

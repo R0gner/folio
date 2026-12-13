@@ -27,7 +27,7 @@ cd backend && ./gradlew openApi
 - **Dates & timestamps:** Dates use ISO 8601 `YYYY-MM-DD`. Timestamps use ISO 8601 UTC `YYYY-MM-DDTHH:mm:ssZ`.
 - **Common query parameters** (on `/api/v1/files/{id}/*` read endpoints):
   - `filter`: `"all"` (default), a portfolio (depot) UUID, or a cash account UUID. When a depot UUID is given, PP's `PortfolioClientFilter` (including its reference account or strictly the depot) is applied; when an account UUID is given, `AccountClientFilter` is applied. A taxonomy category, given as `<taxonomyId>:<categoryId>` (PP template category ids repeat across taxonomies), narrows further to the securities and cash accounts assigned to that category (PP's `ClientClassificationFilter`, partial weights respected, buys/sells count as transfers in/out of the category). Combine one depot/account and any number of categories comma-separated (`"<depotUuid>,<taxonomyId>:<categoryId>,..."`): categories of the same taxonomy combine with OR, different taxonomies with AND (a security's weights multiply). More than one depot/account → `400`. Like PP's classification view, category results exclude taxes and account-level fees/interest not tied to a selected security.
-  - `from`: Start date `YYYY-MM-DD` (inclusive). Optional; defaults to earliest transaction date (or 1 year ago where noted).
+  - `from`: Start date `YYYY-MM-DD` (inclusive). Optional; without it the period is all time ("Max"): it starts the day before the earliest booking in the filter, because PP values a period from the close of its start day and the first day's gain (purchase price vs. close) would otherwise drop out. Responses echo that start as `from`.
   - `to`: End date `YYYY-MM-DD` (inclusive). Optional; defaults to today. `from` after `to` is `400` (never rewritten).
   - `currency`: 3-letter ISO 4217 reporting currency (e.g. `EUR`, `USD`, case-insensitive). Optional; defaults to the portfolio file's `baseCurrency`. Not three letters → `400`; a code Portfolio Performance does not know (`ZZZ`, `XXX`) → `400` with `code: currency-unknown` (`params.currency`), never unconverted totals.
   - `limit` / `offset` on paged lists: integers within the documented range, otherwise `400` (never clamped).
@@ -99,7 +99,7 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 
 - Every path under `/api/` answers with a problem body, whatever the `Accept` header: unknown routes are `404` (`not-found`), a request target Jetty cannot parse (e.g. `%zz`, `%00`) is `400`, a body over the server's 1 MB request limit is `413` (`code: request-too-large`). The web UI's SPA fallback serves `index.html` only for other paths; a missing `/assets/*` file is a plain `404`.
 - Not-found errors for entities carry a code: `file-not-found` (`file`), `account-not-found`, `instrument-not-found`, `transaction-not-found` (`uuid`), `taxonomy-not-found` (`id`), `backup-not-found`, `watchlist-not-found`.
-- JSON body errors: malformed JSON or an empty body is `400`; well-formed JSON with a wrong value, type or unknown field is `422`, with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
+- JSON body errors: malformed JSON, an empty body or a literal `null` is `400`, as is a malformed `multipart/form-data` upload; well-formed JSON with a wrong value, type or unknown field is `422`, with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
 - Unexpected `500`s carry `code: internal-error` (or `storage-failed` when the data folder could not be read or written) and a generic `detail`; the raw exception goes to the server log and the notices' `errorLog`.
 
 Standard problem types:
@@ -185,6 +185,8 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
   "asOf": "2026-12-09",
   "cashTotal": 3420.15,
   "securitiesTotal": 124500.50,
+  "activeCashTotal": 3420.15,
+  "activeSecuritiesTotal": 124500.50,
   "portfolios": [
     {
       "uuid": "8c5d0b4f-...",
@@ -208,7 +210,7 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
 }
 ```
 
-`cashTotal` is the sum of all cash accounts converted to `currency`; `securitiesTotal` is the market value of all depots.
+`cashTotal` is the sum of all cash accounts converted to `currency`; `securitiesTotal` is the market value of all depots. `activeCashTotal` / `activeSecuritiesTotal` are the same sums over the active (not retired) accounts and depots only, the totals of the web UI's "Active" view.
 
 ### `GET /api/v1/files/{id}/accounts/{uuid}/ledger`
 Query params: `asOf`, `currency`, `limit` (1–1000, default 100), `offset`.
@@ -481,7 +483,7 @@ Query params: `filter`, `from`, `to`, `currency`.
 }
 ```
 
-`price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
+`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` and `transactions`. `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
 
 ---
 
@@ -730,7 +732,7 @@ Query params:
 - `sortBy`: `"entryDate"` (default) | `"exitDate"` | `"security"` | `"shares"` | `"entryValue"` | `"exitValue"` | `"profitLoss"` | `"returnPct"` | `"irr"` | `"holdingPeriodDays"` (invalid returns `400 bad-request`)
 - `sortDir`: `"desc"` (default) | `"asc"` (invalid returns `400 bad-request`)
 
-Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). Per-security collector exceptions (if any) are reported in `warnings` rather than failing the whole request. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
+Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). `winningTrades` / `losingTrades` count closed trades with a gain / loss (open and break-even trades have no result); `winRate` = wins / (wins + losses), `null` without any. Per-security collector exceptions (if any) are reported in `warnings` rather than failing the whole request. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
 
 ```json
 {
@@ -742,9 +744,9 @@ Computes matched FIFO trades directly via Portfolio Performance's native `TradeC
     "totalTrades": 14,
     "openTrades": 10,
     "closedTrades": 4,
-    "winningTrades": 9,
-    "losingTrades": 5,
-    "winRate": 0.64285714,
+    "winningTrades": 3,
+    "losingTrades": 1,
+    "winRate": 0.75,
     "totalProfitLoss": 1245.60,
     "averageReturnPct": 0.084215,
     "averageHoldingPeriodDays": 412.5
@@ -1222,11 +1224,14 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "currency": "EUR",
       "duplicate": false,
       "duplicateReason": null,
+      "sameDocumentAs": null,
       "warnings": []
     }
   ]
 }
 ```
+
+`duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
 
 ### `POST /api/v1/files/{id}/import/csv`
 Content-Type: `multipart/form-data`

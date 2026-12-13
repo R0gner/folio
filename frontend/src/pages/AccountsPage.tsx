@@ -62,7 +62,7 @@ export function AccountsPage() {
         title={t('accounts.title')}
         subtitle={
           data
-            ? `${t('accounts.cashTotal')} ${formatCurrency(data.cashTotal, data.currency, locale)} · ${t('accounts.securitiesTotal')} ${formatCurrency(data.securitiesTotal, data.currency, locale)}`
+            ? `${t('accounts.cashTotal')} ${formatCurrency(status === 'all' ? data.cashTotal : data.activeCashTotal, data.currency, locale)} · ${t('accounts.securitiesTotal')} ${formatCurrency(status === 'all' ? data.securitiesTotal : data.activeSecuritiesTotal, data.currency, locale)}`
             : t('accounts.subtitle')
         }
         actionsLayout="inline"

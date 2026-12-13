@@ -10,6 +10,7 @@ import {
 } from '@/api/types';
 import { ExpandableChartModal } from '@/components/charts/ExpandableChartModal';
 import { BUY_MARKER_COLOR, PriceHistoryChart, SELL_MARKER_COLOR } from '@/components/charts/PriceHistoryChart';
+import { buildPriceAxis } from '@/components/charts/priceAxis';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
@@ -37,7 +38,6 @@ import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatShares } from '@/lib/format';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
-import { INBOUND_TYPES, OUTBOUND_TYPES } from '@/lib/transactionTypes';
 
 const TX_FIELDS = ['date', 'type', 'portfolio', 'account', 'shares', 'fees', 'taxes', 'amount'] as const;
 type TxSortField = (typeof TX_FIELDS)[number];
@@ -101,16 +101,12 @@ export function InstrumentDetailPage() {
   const pos = data?.position;
   const isInitialLoading = !data && detailQuery.isPending;
 
-  const { hasVisibleBuys, hasVisibleSells } = useMemo(() => {
-    const prices = data?.prices ?? [];
-    const txs = data?.transactions ?? [];
-    if (prices.length === 0 || txs.length === 0) return { hasVisibleBuys: false, hasVisibleSells: false };
-    const minDate = prices[0].date;
-    const maxDate = prices[prices.length - 1].date;
-    const visible = txs.filter((tx) => tx.date >= minDate && tx.date <= maxDate);
+  const { hasChart, hasVisibleBuys, hasVisibleSells } = useMemo(() => {
+    const axis = buildPriceAxis(data?.prices ?? [], data?.transactions ?? []);
     return {
-      hasVisibleBuys: visible.some((tx) => INBOUND_TYPES.has(tx.type)),
-      hasVisibleSells: visible.some((tx) => OUTBOUND_TYPES.has(tx.type)),
+      hasChart: axis.dates.length > 0,
+      hasVisibleBuys: axis.trades.some((tr) => tr.kind === 'buy'),
+      hasVisibleSells: axis.trades.some((tr) => tr.kind === 'sell'),
     };
   }, [data]);
 
@@ -377,7 +373,7 @@ export function InstrumentDetailPage() {
               title={sec?.name ?? t('instrument.priceHistory')}
               rightControls={markerLegend}
             >
-              {data && data.prices.length > 0 ? (
+              {data && hasChart ? (
                 <PriceHistoryChart
                   prices={data.prices}
                   transactions={data.transactions}
@@ -399,7 +395,7 @@ export function InstrumentDetailPage() {
           <QueryState
             query={detailQuery}
             loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
-            isEmpty={(d) => d.prices.length === 0}
+            isEmpty={() => !hasChart}
             emptyTitle={t('instrument.noPrices')}
           >
             {(d) => (

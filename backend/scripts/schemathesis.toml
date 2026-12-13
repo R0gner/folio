@@ -1,0 +1,3 @@
+# api-fuzz.sh: every {id} is a fixture file, so requests reach the report and write code instead of a 404.
+[parameters]
+"path.id" = "edge-basic"

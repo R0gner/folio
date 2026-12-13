@@ -3,16 +3,14 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { isoDateDayNumber } from '@/lib/dates';
 import { formatCompactAxis, formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
+import { buildPriceAxis } from './priceAxis';
 
 export const BUY_MARKER_COLOR = '#38bdf8'; // sky-cyan (high contrast against green & red)
 export const SELL_MARKER_COLOR = '#f59e0b'; // amber-orange (high contrast against green & red)
 
-const BUY_TYPES = new Set(['BUY', 'DELIVERY_INBOUND']);
-const SELL_TYPES = new Set(['SELL', 'DELIVERY_OUTBOUND']);
 
 interface PriceHistoryChartProps {
   prices: PricePoint[];
@@ -20,33 +18,6 @@ interface PriceHistoryChartProps {
   currency: string | null;
   securityName: string;
   className?: string;
-}
-
-interface MappedTrade {
-  tx: InstrumentTransaction;
-  kind: 'buy' | 'sell';
-  priceIndex: number;
-  priceDate: string;
-  /** Marker height: the execution price, or the close where the booking has none (e.g. delivery at 0). */
-  markerY: number;
-  day: number;
-}
-
-function findNearestPriceIndex(dayList: number[], target: number): number {
-  let lo = 0;
-  let hi = dayList.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (dayList[mid] < target) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
-  }
-  if (lo > 0 && Math.abs(dayList[lo - 1] - target) < Math.abs(dayList[lo] - target)) {
-    return lo - 1;
-  }
-  return lo;
 }
 
 function buildBaselineGradient(
@@ -109,43 +80,22 @@ export function PriceHistoryChart({
   const option = useMemo<EChartsCoreOption>(() => {
     const tokens = getChartThemeTokens(theme);
     const surfaceBg = theme === 'dark' ? '#12141a' : '#ffffff';
-    const dates = prices.map((p) => p.date);
+    const { dates, closes, days: dayList, trades: mappedTrades } = buildPriceAxis(prices, transactions);
     const values = prices.map((p) => p.close);
     const baseline = values.length > 0 ? values[0] : 0;
 
-    const dayList = dates.map(isoDateDayNumber);
     const firstDay = dayList.length > 0 ? dayList[0] : 0;
     const lastDay = dayList.length > 0 ? dayList[dayList.length - 1] : 0;
     const spanDays = Math.max(1, lastDay - firstDay);
     // Snap tolerance for mobile scrubbing: ~1.5% of visible range, clamped to [1, 10] days
     const snapDays = Math.max(1, Math.min(10, Math.round(spanDays * 0.015)));
 
-    const mappedTrades: MappedTrade[] = [];
-    if (prices.length > 0) {
-      for (const tx of transactions) {
-        const isBuy = BUY_TYPES.has(tx.type);
-        const isSell = SELL_TYPES.has(tx.type);
-        if (!isBuy && !isSell) continue;
-        const txDay = isoDateDayNumber(tx.date);
-        if (txDay < firstDay - 3 || txDay > lastDay + 3) continue;
-        const idx = findNearestPriceIndex(dayList, txDay);
-        mappedTrades.push({
-          tx,
-          kind: isBuy ? 'buy' : 'sell',
-          priceIndex: idx,
-          priceDate: dates[idx],
-          markerY: tx.grossPricePerShare ?? values[idx],
-          day: dayList[idx],
-        });
-      }
-    }
-
     // Markers sit at the execution price (the value axis scales to include them). Same-day trades at
     // the same price collapse into one point so they stay crisp.
-    const buyPointsMap = new Map<string, [string, number]>();
-    const sellPointsMap = new Map<string, [string, number]>();
+    const buyPointsMap = new Map<string, [IsoDate, number]>();
+    const sellPointsMap = new Map<string, [IsoDate, number]>();
     for (const tr of mappedTrades) {
-      const point: [string, number] = [tr.priceDate, tr.markerY];
+      const point: [IsoDate, number] = [tr.priceDate, tr.markerY];
       (tr.kind === 'buy' ? buyPointsMap : sellPointsMap).set(`${tr.priceDate}|${tr.markerY}`, point);
     }
 
@@ -164,7 +114,7 @@ export function PriceHistoryChart({
       {
         name: securityName,
         type: 'line',
-        data: values,
+        data: closes,
         // A lone quote has no line to draw; show it as a dot.
         showSymbol: values.length === 1,
         smooth: 0.15,
@@ -242,9 +192,9 @@ export function PriceHistoryChart({
           if (items.length === 0) return '';
           const first = items[0] as { dataIndex?: number };
           const idx = first.dataIndex ?? 0;
-          const pt = prices[idx];
-          if (!pt) return '';
-          const valColor = pt.close >= baseline ? tokens.positive : tokens.negative;
+          const date = dates[idx];
+          if (!date) return '';
+          const close = closes[idx];
 
           // Find closest Buy/Sell trade(s) within snap tolerance for effortless mobile scrubbing
           let tradeHtml = '';
@@ -290,9 +240,14 @@ export function PriceHistoryChart({
             }
           }
 
+          // Past the quotes the day has only its trades.
+          const closeHtml =
+            close === null
+              ? ''
+              : `<div style="font-size:15px;font-weight:700;color:${close >= baseline ? tokens.positive : tokens.negative}">${formatCurrency(close, currency, locale)}</div>`;
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
-            <div style="font-size:11px;color:${tokens.mutedColor}">${formatDate(pt.date, locale)}</div>
-            <div style="font-size:15px;font-weight:700;color:${valColor}">${formatCurrency(pt.close, currency, locale)}</div>
+            <div style="font-size:11px;color:${tokens.mutedColor}">${formatDate(date, locale)}</div>
+            ${closeHtml}
             ${tradeHtml}
           </div>`;
         },

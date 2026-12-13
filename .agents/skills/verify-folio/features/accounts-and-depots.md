@@ -37,6 +37,7 @@ Preconditions:
 
 - Below `xl` (1280 px) the statement hides Details (and Shares on depots) and the depot positions hide Shares and Price, so Amount, Balance, Market Value and Weight stay in view; the booking sheet and the security page show the hidden values.
 - The view ignores the global depot filter on purpose; it always shows every item.
+- The header totals and the section sums follow `Active | All`: under `Active` they leave retired items out (`activeCashTotal` / `activeSecuritiesTotal` from the backend), so the visible rows add up; under `All` they equal the Overview's cash and securities values.
 - Bookings dated in the future are included, so the newest running balance can differ from the as-of balance in that case. With an explicit `asOf` (API/MCP only) the entries stop at that day and the depot positions are as of that day.
 - Notes show without Folio's `[ref:…]` marker; the API returns it separately as `externalId`.
 - A retired item opened by URL stays visible in the list even when `Active` is selected; the other retired items stay hidden.
