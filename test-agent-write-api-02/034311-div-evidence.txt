@@ -1,0 +1,4 @@
+GET /api/v1/files/sample/holdings  -> P5 USD Corp: "dividendsTotal": 75.0
+GET /api/v1/files/sample/dividends -> bySecurity P5 USD Corp: "totalAmount": 76.0; payments[0]: grossAmount 76.0, taxes 15.0, netAmount 60.0 (fees 1.0 not shown in payments)
+Booking (DIVIDENDS, EUR account, security USD): amount 60, taxes 15, fees 1, shares 100, fxRate 0.92, externalId p5-div-usd
+Comparison over the 8 other securities of sample.xml with dividends: holdings.dividendsTotal == dividends.bySecurity.totalAmount exactly (e.g. iShares MSCI EM 255.36 / 255.36, Mercedes 155.00 / 155.00). Only the security with a fee on the dividend differs.
