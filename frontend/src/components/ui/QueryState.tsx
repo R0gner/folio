@@ -14,9 +14,10 @@ export function ErrorBanner({ message, onRetry }: { message?: string; onRetry?: 
       role="alert"
       className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-negative/40 bg-negative-bg p-4"
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2.5 min-w-0">
         <AlertCircle className="h-4 w-4 text-negative shrink-0 mt-0.5" />
-        <div className="text-sm">
+        {/* Long unbroken words (file names, class names) wrap inside the card instead of overflowing it. */}
+        <div className="text-sm min-w-0 break-words">
           <p className="font-medium text-fg">{t('common.error')}</p>
           {message && <p className="text-xs text-fg-muted mt-0.5">{message}</p>}
         </div>

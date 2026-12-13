@@ -48,9 +48,10 @@ export function TaxonomiesPage() {
   const historyQuery = useTaxonomyHistoryQuery(viewMode === 'history' ? activeTaxonomy?.id : null);
   const [showTree, setShowTree] = usePersistentState('folio.taxonomies.tree', false, { storage: 'local' });
   // Persistent slice labels need the width of a desktop card; phones keep the legend below the ring.
-  const wide = useMediaQuery('(min-width: 1024px)');
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const treePanel = isDesktop && showTree;
+  // The open category tree takes 360px of that card, so labels then wait for a wider screen.
+  const wide = useMediaQuery(treePanel ? '(min-width: 1280px)' : '(min-width: 1024px)');
   const [treeSheetOpen, setTreeSheetOpen] = useState(false);
   // Phones: the donut view fills the screen and only its legend scrolls (no scroll inside a scrolling page).
   const fillRef = useRef<HTMLDivElement | null>(null);
@@ -170,7 +171,9 @@ export function TaxonomiesPage() {
                           )}
                         </QueryState>
                       ) : (
+                        // New chart per taxonomy: morphing one hierarchy into an unrelated one stacked both label sets.
                         <TreemapChart
+                          key={activeTaxonomy.id}
                           categories={activeTaxonomy.categories}
                           currency={activeCurrency}
                           ariaLabel={activeTaxonomy.name}
@@ -195,8 +198,14 @@ export function TaxonomiesPage() {
           )
         }
       </QueryState>
-      {!isDesktop && activeTaxonomy && (
-        <BottomSheet open={treeSheetOpen} onOpenChange={setTreeSheetOpen} title={t('taxonomies.categories')} tall>
+      {activeTaxonomy && (
+        <BottomSheet
+          open={treeSheetOpen}
+          onOpenChange={setTreeSheetOpen}
+          title={t('taxonomies.categories')}
+          tall
+          phoneOnly
+        >
           <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} />
         </BottomSheet>
       )}

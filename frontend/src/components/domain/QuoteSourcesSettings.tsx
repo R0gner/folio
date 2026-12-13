@@ -245,15 +245,18 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
 
   const columns = useMemo<DataTableColumn<QuoteSource>[]>(
     () => [
+      // Own column, so the provider names line up with their header.
+      {
+        id: 'state',
+        header: '',
+        headerClassName: 'w-px !pr-0',
+        cellClassName: 'w-px !pr-0',
+        cell: (s) => <StateMark state={stateOf(s)} />,
+      },
       {
         id: 'name',
         header: t('quoteSources.provider'),
-        cell: (s) => (
-          <div className="flex items-center gap-2.5">
-            <StateMark state={stateOf(s)} />
-            <span className="font-medium text-fg">{s.name}</span>
-          </div>
-        ),
+        cell: (s) => <span className="font-medium text-fg">{s.name}</span>,
       },
       {
         id: 'key',
@@ -479,7 +482,10 @@ function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
               {prefsPaths().map(({ os, path, current }) => (
                 <div key={os} className={cn('contents', !current && detectedOs && 'opacity-60')}>
                   <dt className={cn('font-medium', current ? 'text-accent' : 'text-fg')}>{os}</dt>
-                  <dd className="font-mono break-all">{path}</dd>
+                  {/* Breaks after a path separator, mid-name only when a single name is wider than the line. */}
+                  <dd className="font-mono wrap-anywhere">
+                    {path.split(/(?<=[/\\])/).flatMap((part, i) => [part, <wbr key={i} />])}
+                  </dd>
                 </div>
               ))}
             </dl>

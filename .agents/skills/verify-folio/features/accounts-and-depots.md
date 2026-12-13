@@ -43,3 +43,4 @@ Preconditions:
 - `sample.xml` has no retired account or depot; retire one with the switch first to see `Active | All` filtering.
 - Use `--role switch` for the toggle: a plain `--name "Active"` button click hits the `Active | All` segmented control first.
 - A double click on the Active switch toggles once with one PATCH (`Switch` drops a repeat press within 500 ms).
+- Back from a statement on phones restores the list's scroll position (`useScrollRestoration`); the header summary line wraps on phones instead of cutting the depot total.

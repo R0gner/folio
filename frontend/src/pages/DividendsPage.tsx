@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Coins, Receipt, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DividendBySecurity, DividendsResponse } from '@/api/types';
@@ -15,6 +15,7 @@ import { ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
@@ -29,12 +30,16 @@ const BREAKDOWN_COMPARATORS: Record<BreakdownSortField, Comparator<DividendBySec
   lastPaymentDate: byText((s) => s.lastPaymentDate),
   totalAmount: byNumber((s) => s.totalAmount),
 };
+const GROUP_MODES = ['monthly', 'annual'] as const;
+type GroupMode = (typeof GROUP_MODES)[number];
 const BY_TOTAL_DESC: Comparator<DividendBySecurity> = (a, b) => b.totalAmount - a.totalAmount;
 
 export function DividendsPage() {
   const { t } = useTranslation();
   const { currency, locale, dateRange } = usePortfolio();
-  const [groupMode, setGroupMode] = useState<'monthly' | 'annual'>('monthly');
+  const [groupMode, setGroupMode] = usePersistentState<GroupMode>('folio.dividends.group', 'monthly', {
+    isValid: isOneOf(GROUP_MODES),
+  });
 
   const dividendsQuery = useDividendsQuery(dateRange);
   const data = dividendsQuery.data;
@@ -154,6 +159,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
     fields: BREAKDOWN_FIELDS,
     initial: 'totalAmount',
     ascending: ['name'],
+    persistKey: 'folio.dividends.sort',
   });
   const rows = useSortedRows(data?.bySecurity, sort, BREAKDOWN_COMPARATORS, BY_TOTAL_DESC);
 

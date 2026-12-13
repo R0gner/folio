@@ -11,6 +11,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery } from '@/hooks/useQueries';
+import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 
@@ -34,6 +35,7 @@ export function AccountsPage() {
     isValid: isOneOf(STATUS_FILTERS),
   });
   const data = accountsQuery.data;
+  useScrollRestoration(Boolean(data));
 
   // Wide screens have room for the statement, so open the first listed item instead of an empty pane
   // (under "Active" never a retired one: the list then shows its no-active hint).

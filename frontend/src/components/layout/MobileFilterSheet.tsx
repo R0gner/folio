@@ -192,6 +192,7 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
     <BottomSheet
       open={open}
       onOpenChange={openSheet}
+      phoneOnly
       title={title}
       onBack={level === 'main' ? undefined : () => setLevel('main')}
       tall={level === 'category'}

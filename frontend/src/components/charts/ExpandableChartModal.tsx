@@ -6,6 +6,7 @@ import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Button } from '@/components/ui/Button';
 import { useOverlayFocus } from '@/hooks/useReturnFocus';
+import { useScrollLock } from '@/hooks/useScrollLock';
 
 interface ExpandableChartModalProps {
   open: boolean;
@@ -22,6 +23,7 @@ interface ExpandableChartModalProps {
  * - Mobile (< 768px): true edge-to-edge fullscreen (`fixed inset-0 z-50 h-[100dvh]`) with
  *   2-row Portrait / 1-row Landscape header and `X` close icon.
  * Keyboard: focus moves into the overlay, Tab stays inside, closing returns focus to the opener.
+ * The page behind does not scroll while it is open.
  */
 export function ExpandableChartModal({
   open,
@@ -33,6 +35,7 @@ export function ExpandableChartModal({
   const { t } = useTranslation();
   const overlayRef = useRef<HTMLDivElement>(null);
   useOverlayFocus(open, overlayRef);
+  useScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -86,14 +89,12 @@ export function ExpandableChartModal({
           <TimeframeBar className="px-2 py-1.5" />
         </div>
 
-        {/* Mobile Landscape & Desktop: Ultra-Compact Single Row */}
-        <div className="hidden sm:flex landscape:flex h-11 md:h-12 px-2 md:px-4 border-b border-border items-center justify-between gap-2 shrink-0 bg-surface">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="hidden md:inline text-sm font-semibold text-fg truncate">{title}</span>
-            <TimeframeBar layout="row" />
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
+        {/* Mobile Landscape & Desktop: one compact row. The title only shows where it fits next to the
+            controls (lg+); if the controls still do not fit, they wrap instead of overlapping. */}
+        <div className="hidden sm:flex landscape:flex flex-wrap items-center gap-x-3 gap-y-1 min-h-11 md:min-h-12 px-2 md:px-4 py-1 border-b border-border shrink-0 bg-surface">
+          <span className="hidden lg:block min-w-0 max-w-64 text-sm font-semibold text-fg truncate">{title}</span>
+          <TimeframeBar layout="row" />
+          <div className="flex items-center gap-2 ml-auto">
             {rightControls}
             <Button
               variant="ghost"

@@ -70,54 +70,57 @@ export function DataTable<T>({
   return (
     <div className={cn('overflow-x-auto', borderedTop && 'border-t border-border', className)}>
       <table className="w-full text-sm border-separate border-spacing-0">
-        <thead>
-          <tr className="bg-surface-subtle text-xs">
-            {columns.map((col) => {
-              const isSortable = Boolean(col.sortKey && onSort);
-              const isActive = Boolean(col.sortKey && sortBy === col.sortKey);
-              const isRight = col.align === 'right';
-              return (
-                <th
-                  key={col.id}
-                  scope="col"
-                  aria-sort={isSortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
-                  className={cn(
-                    'border-b border-border font-medium whitespace-nowrap',
-                    cellPx,
-                    cellPy,
-                    isActive ? 'text-fg' : 'text-fg-muted',
-                    isRight ? 'text-right' : 'text-left',
-                    col.headerClassName,
-                  )}
-                >
-                  {isSortable && col.sortKey ? (
-                    <button
-                      type="button"
-                      onClick={() => onSort?.(col.sortKey!)}
-                      className={cn(
-                        'inline-flex items-center gap-1 rounded hover:text-fg transition-[color] duration-100 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
-                        isRight && 'flex-row-reverse',
-                      )}
-                    >
-                      <span>{col.header}</span>
-                      {isActive ? (
-                        sortDir === 'asc' ? (
-                          <ArrowUp className="h-3.5 w-3.5 text-accent shrink-0" />
+        {/* Lists without any column heading (alerts) skip the header row instead of an empty bar. */}
+        {columns.some((col) => col.header) && (
+          <thead>
+            <tr className="bg-surface-subtle text-xs">
+              {columns.map((col) => {
+                const isSortable = Boolean(col.sortKey && onSort);
+                const isActive = Boolean(col.sortKey && sortBy === col.sortKey);
+                const isRight = col.align === 'right';
+                return (
+                  <th
+                    key={col.id}
+                    scope="col"
+                    aria-sort={isSortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
+                    className={cn(
+                      'border-b border-border font-medium whitespace-nowrap',
+                      cellPx,
+                      cellPy,
+                      isActive ? 'text-fg' : 'text-fg-muted',
+                      isRight ? 'text-right' : 'text-left',
+                      col.headerClassName,
+                    )}
+                  >
+                    {isSortable && col.sortKey ? (
+                      <button
+                        type="button"
+                        onClick={() => onSort?.(col.sortKey!)}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded hover:text-fg transition-[color] duration-100 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                          isRight && 'flex-row-reverse',
+                        )}
+                      >
+                        <span>{col.header}</span>
+                        {isActive ? (
+                          sortDir === 'asc' ? (
+                            <ArrowUp className="h-3.5 w-3.5 text-accent shrink-0" />
+                          ) : (
+                            <ArrowDown className="h-3.5 w-3.5 text-accent shrink-0" />
+                          )
                         ) : (
-                          <ArrowDown className="h-3.5 w-3.5 text-accent shrink-0" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="h-3 w-3 opacity-50 shrink-0" />
-                      )}
-                    </button>
-                  ) : (
-                    <span>{col.header}</span>
-                  )}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
+                          <ArrowUpDown className="h-3 w-3 opacity-50 shrink-0" />
+                        )}
+                      </button>
+                    ) : (
+                      <span>{col.header}</span>
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+        )}
         <tbody>
           {data.map((row) => {
             const clickable = Boolean(onRowClick) && (isRowClickable?.(row) ?? true);

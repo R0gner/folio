@@ -478,6 +478,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <BottomSheet
               open={settingsDrawerOpen}
               onOpenChange={handleSettingsOpenChange}
+              phoneOnly
               title={t('controls.more')}
               trigger={
                 <Button variant="ghost" size="icon" aria-label={t('controls.more')} className="h-11 w-11 text-fg-muted hover:text-fg">
@@ -522,9 +523,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label={t('nav.mobile')}
         inert={!mobileNavOpen ? true : undefined}
         className={cn(
-          'md:hidden fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none',
+          'md:hidden fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col transition-[transform,box-shadow] duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none',
+          // No shadow while closed: off-screen it would still bleed a grey edge into the light theme.
           mobileNavOpen
-            ? 'translate-x-0 pointer-events-auto'
+            ? 'translate-x-0 pointer-events-auto shadow-2xl'
             : '-translate-x-full pointer-events-none',
         )}
       >

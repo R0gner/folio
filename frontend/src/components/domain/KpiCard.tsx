@@ -39,9 +39,10 @@ export function KpiCard({
         </div>
       ) : (
         <div className="mt-1.5">
+          {/* A figure that does not fit wraps rather than hiding digits behind an ellipsis. */}
           <div
             className={cn(
-              'text-lg sm:text-xl md:text-2xl font-semibold tracking-tight tabular-nums leading-tight truncate',
+              'text-lg sm:text-xl md:text-2xl font-semibold tracking-tight tabular-nums leading-tight wrap-anywhere',
               trend === 'positive' && 'text-positive',
               trend === 'negative' && 'text-negative',
               trend === 'neutral' && 'text-fg',

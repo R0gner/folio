@@ -47,3 +47,5 @@ Preconditions:
 - In `fixtures/sample.xml`, historical security quotes end in late 2018 (`latestPriceDate: 2018-12-19`), so `GET /api/v1/files/sample/instruments/{uuid}` with the default 1-year window returns `prices: []` (no price chart canvas on the detail page); for `99b9419f-…` even `?from=2015-01-01` returned only 1 price on 2026-12-13.
 - An unknown security uuid (`/securities/<uuid>`, also via `/dividends/<uuid>`) shows the translated `errors.instrument-not-found` text and no Retry: query errors with a 4xx status (except 401/408/409/429) hide Retry everywhere.
 - A double click or double tap on a row opens the security once (one history entry; Back returns to the list). `PagedList` row presses and `useOpenSecurity` drop a repeat press within 500 ms (`useRepeatGuard`).
+- Page tabs on narrow phones (320 px) share the width equally and truncate their labels; icon and count stay visible.
+- KPI figures that do not fit their card (very large amounts, e.g. JPY) wrap onto a second line instead of hiding digits behind an ellipsis.

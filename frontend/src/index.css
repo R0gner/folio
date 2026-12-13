@@ -111,7 +111,8 @@ html {
 html:has(.folio-sticky-tabs) {
   scroll-padding-top: calc(var(--folio-sticky-top) + 2.75rem + 0.5rem);
 }
-html:has(> body[data-scroll-locked]) {
+html:has(> body[data-scroll-locked]),
+html.folio-scroll-locked {
   overflow-y: hidden;
 }
 html body[data-scroll-locked] {

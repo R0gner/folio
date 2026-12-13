@@ -38,12 +38,12 @@ export function DonutLegend<T extends DonutLegendItem>({
   activeId: string | null;
   onActiveChange: (id: string | null) => void;
   onSelect: (item: T) => void;
-  /** 2 lays the rows out in two columns from `lg` on, filled top to bottom like the ring. */
+  /** 2 lays the rows out in two columns where the legend is wide enough, filled top to bottom like the ring. */
   columns?: 1 | 2;
   className?: string;
 }) {
   const { locale } = usePortfolio();
-  const listRef = useRef<HTMLUListElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const onActiveChangeRef = useRef(onActiveChange);
   useEffect(() => {
     onActiveChangeRef.current = onActiveChange;
@@ -149,52 +149,58 @@ export function DonutLegend<T extends DonutLegendItem>({
   }, []);
 
   return (
-    <ul
+    // Columns and the value column follow the legend's own width (container queries), not the viewport:
+    // next to an open category tree or in a narrow card the names keep their room.
+    <div
       ref={listRef}
       onPointerLeave={(e) => e.pointerType === 'mouse' && onActiveChange(null)}
-      className={cn(
-        'divide-y divide-border/60 overflow-y-auto',
-        columns === 2 && 'lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-[repeat(var(--legend-rows),auto)] lg:gap-x-10 lg:divide-y-0',
-        className,
-      )}
-      style={{ '--legend-rows': Math.ceil(items.length / 2) } as CSSProperties}
+      className={cn('@container overflow-y-auto', className)}
     >
-      {items.map((item, idx) => (
-        <li key={item.id} data-slice-id={item.id}>
-          <button
-            type="button"
-            disabled={!item.clickable}
-            onClick={() => onSelect(item)}
-            onPointerEnter={(e) => e.pointerType === 'mouse' && onActiveChange(item.id)}
-            className={cn(
-              'w-full flex items-center justify-between gap-2 min-h-[40px] max-md:min-h-11 py-1.5 px-1.5 rounded-lg text-left text-xs transition-colors',
-              item.clickable ? 'cursor-pointer' : 'cursor-default',
-              item.id === activeId && 'bg-surface-hover',
-            )}
-          >
-            <span className="flex items-center gap-2 min-w-0 flex-1">
-              <span
-                className="h-2.5 w-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: item.color || CHART_PALETTE[idx % CHART_PALETTE.length] }}
-              />
-              <span className="truncate text-fg font-medium text-sm">{item.name}</span>
-            </span>
-            <span className="flex items-center gap-2 shrink-0">
-              <span className="tabular-nums text-fg-muted hidden sm:inline">
-                {formatCurrency(item.value, currency, locale)}
-              </span>
-              <span className={cn('tabular-nums font-semibold w-14 text-right', item.weight < 0 ? 'text-negative' : 'text-fg')}>
-                {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
-              </span>
-              {item.clickable ? (
-                <ChevronRight className="h-3.5 w-3.5 text-fg-subtle shrink-0" aria-hidden="true" />
-              ) : (
-                <span className="w-3.5 shrink-0" aria-hidden="true" />
+      <ul
+        className={cn(
+          'divide-y divide-border/60',
+          columns === 2 &&
+            'lg:@2xl:grid lg:@2xl:grid-flow-col lg:@2xl:grid-cols-2 lg:@2xl:grid-rows-[repeat(var(--legend-rows),auto)] lg:@2xl:gap-x-10 lg:@2xl:divide-y-0',
+        )}
+        style={{ '--legend-rows': Math.ceil(items.length / 2) } as CSSProperties}
+      >
+        {items.map((item, idx) => (
+          <li key={item.id} data-slice-id={item.id} className="@container">
+            <button
+              type="button"
+              disabled={!item.clickable}
+              onClick={() => onSelect(item)}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && onActiveChange(item.id)}
+              className={cn(
+                'w-full flex items-center justify-between gap-2 min-h-[40px] max-md:min-h-11 py-1.5 px-1.5 rounded-lg text-left text-xs transition-colors',
+                item.clickable ? 'cursor-pointer' : 'cursor-default',
+                item.id === activeId && 'bg-surface-hover',
               )}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
+            >
+              <span className="flex items-center gap-2 min-w-0 flex-1">
+                <span
+                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: item.color || CHART_PALETTE[idx % CHART_PALETTE.length] }}
+                />
+                <span className="truncate text-fg font-medium text-sm">{item.name}</span>
+              </span>
+              <span className="flex items-center gap-2 shrink-0">
+                <span className="tabular-nums text-fg-muted hidden sm:@xs:inline">
+                  {formatCurrency(item.value, currency, locale)}
+                </span>
+                <span className={cn('tabular-nums font-semibold w-14 text-right', item.weight < 0 ? 'text-negative' : 'text-fg')}>
+                  {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
+                </span>
+                {item.clickable ? (
+                  <ChevronRight className="h-3.5 w-3.5 text-fg-subtle shrink-0" aria-hidden="true" />
+                ) : (
+                  <span className="w-3.5 shrink-0" aria-hidden="true" />
+                )}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -86,13 +86,14 @@ function SectionHeader({
       className={cn(
         'flex justify-between gap-2.5',
         padded && 'px-3.5 py-3 md:p-0',
-        actionsLayout === 'inline' ? 'flex-row items-center' : 'flex-col md:flex-row md:items-center',
+        // Desktop: controls that do not fit next to the title move below it instead of squeezing it.
+        actionsLayout === 'inline' ? 'flex-row items-center' : 'flex-col md:flex-row md:flex-wrap md:items-center',
         !hasTopRow && 'hidden md:flex',
       )}
     >
       <div className="min-w-0">
-        <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg">{title}</h1>
-        {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums truncate">{subtitle}</p>}
+        <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg break-words">{title}</h1>
+        {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums md:truncate">{subtitle}</p>}
         {figure && (
           <div className="md:mt-2">
             <div className="text-xs font-medium text-fg-muted">{figure.label}</div>
