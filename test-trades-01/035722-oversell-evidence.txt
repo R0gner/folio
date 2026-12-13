@@ -1,0 +1,19 @@
+## Evidence: oversell on fresh sample (Amazon.com Inc., 20 sh held, SELL 25 sh on 2026-06-01)
+POST /api/v1/files/sample/changes -> 200 revision 2
+
+GET /api/v1/files/sample/trades:
+{"warnings":["Amazon.com Inc.: MISSING_HOLDINGS_FOR_SELL"],"summary":{"totalTrades":12,"openTrades":9,"closedTrades":3,"winningTrades":3,"losingTrades":9,"winRate":0.25,"totalProfitLoss":-69.8,"averageReturnPct":0.2045475,"averageHoldingPeriodDays":1941.33}}
+
+Amazon rows in trades (filter=all, security=3cfa101b-0558-4ec4-a9e5-baab4eeddb2a):
+{"warnings":["Amazon.com Inc.: MISSING_HOLDINGS_FOR_SELL"],"summary":0,"trades":0}
+
+GET /holdings Amazon:
+[]
+GET /instruments/3cfa101b-0558-4ec4-a9e5-baab4eeddb2a position:
+{"shares":-5.0,"realizedGain":-1786.91}
+
+Baseline before the sell: totalProfitLoss -1313.72, 13 trades (open Amazon 20 sh entry 2528.58 exit 1284.66 P&L -1243.92)
+
+folio.log:
+Status WARNING: name.abuchen.portfolio.snapshot.security.CostCalculation code=0 Negative holdings during FIFO cost calculation. Holdings: -5 Security: Amazon.com Inc. Date: Jun 1, 2026
+Status WARNING: name.abuchen.portfolio.snapshot.security.CapitalGainsCalculation code=0 Negative holdings during FIFO cost calculation. Holdings: -5 Security: Amazon.com Inc. Date: Jun 1, 2026
