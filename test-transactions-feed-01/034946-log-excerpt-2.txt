@@ -1,0 +1,12 @@
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from USD to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from GBP to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from USD to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from GBP to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to ZZZ
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from USD to ZZZ
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from GBP to ZZZ
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to BTC
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from USD to BTC
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from GBP to BTC
