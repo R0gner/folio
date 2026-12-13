@@ -141,6 +141,16 @@ public class FolioServer implements AutoCloseable {
 
         // Fix #9: Reject cross-origin mutating requests from untrusted browser origins (CSRF defense for AUTH_MODE=none)
         Set<String> allowedOrigins = config.corsOrigins() != null ? config.corsOrigins() : Set.of();
+        if (!allowedOrigins.isEmpty()) {
+            // Javalin's CorsPlugin marks a request from a non-allowlisted Origin as 400 and lets it run on,
+            // so a normal response went out with status 400. Such an origin only gets no CORS headers (the
+            // browser then withholds the response); mutating requests still get 403 below.
+            app.before(ctx -> {
+                if (ctx.header("Origin") != null && ctx.status() == io.javalin.http.HttpStatus.BAD_REQUEST) {
+                    ctx.status(io.javalin.http.HttpStatus.OK);
+                }
+            });
+        }
         app.before("/api/*", ctx -> enforceSameOrAllowedOrigin(ctx, allowedOrigins));
         app.before("/mcp", ctx -> enforceSameOrAllowedOrigin(ctx, allowedOrigins));
 

@@ -24,6 +24,7 @@ public enum ErrorCode {
     BACKUP_NOT_FOUND("backup-not-found"),
     WATCHLIST_EXISTS("watchlist-exists"),
     WATCHLIST_NOT_FOUND("watchlist-not-found"),
+    CURRENCY_UNKNOWN("currency-unknown"),
     PERIOD_INVALID("period-invalid"),
     PERIOD_NOT_LISTED("period-not-listed"),
     RULES_EMPTY("rules-empty"),

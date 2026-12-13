@@ -217,6 +217,13 @@ class HttpApiAndAuthTest {
                         .GET().build(),
                     HttpResponse.BodyHandlers.ofString());
                 assertEquals(200, withToken.statusCode());
+                for (String scheme : new String[] { "bearer", "BEARER" }) {
+                    assertEquals(200, http.send(
+                        HttpRequest.newBuilder(URI.create(base + "/api/v1/files"))
+                            .header("Authorization", scheme + " api-token-123")
+                            .GET().build(),
+                        HttpResponse.BodyHandlers.ofString()).statusCode(), "auth scheme is case-insensitive: " + scheme);
+                }
 
                 // Wrong password -> 401
                 HttpResponse<String> badLogin = http.send(
@@ -251,6 +258,38 @@ class HttpApiAndAuthTest {
                     HttpRequest.newBuilder(URI.create(base + "/api/v1/files")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
                 assertEquals(401, afterLogout.statusCode());
+            }
+        }
+    }
+
+    @Test
+    void corsAllowlistLeavesForeignOriginReadsAt200WithoutCorsHeaders() throws Exception {
+        Path dataDir = setupFixtureDir();
+        FolioConfig config = new FolioConfig(0, dataDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22,
+            false, dev.folio.service.SnapshotRetention.defaults(), Set.of("http://allowed.example"));
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, false, 7);
+        try (PortfolioRegistry registry = new PortfolioRegistry(dataDir, adapter, Map.of());
+             QuoteUpdateService quotes = new QuoteUpdateService(registry, adapter, persistence, false, 22)) {
+            registry.start();
+            try (FolioServer server = new FolioServer(config, registry, new CalculationService(registry, adapter), quotes)) {
+                String base = "http://127.0.0.1:" + server.start(0);
+                HttpClient http = HttpClient.newHttpClient();
+
+                HttpResponse<String> foreign = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/files"))
+                    .header("Origin", "http://evil.example").GET().build(), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, foreign.statusCode(), foreign.body());
+                assertTrue(foreign.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+
+                HttpResponse<String> allowed = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/files"))
+                    .header("Origin", "http://allowed.example").GET().build(), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, allowed.statusCode());
+                assertEquals("http://allowed.example", allowed.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+
+                HttpResponse<String> foreignWrite = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/quotes/refresh"))
+                    .header("Origin", "http://evil.example").POST(HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(403, foreignWrite.statusCode(), foreignWrite.body());
             }
         }
     }

@@ -16,6 +16,7 @@ import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.snapshot.filter.ClientClassificationFilter;
@@ -39,6 +40,11 @@ public final class ClientViews {
             return client.getBaseCurrency();
         }
         return requestedCurrency.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /** Whether Portfolio Performance knows {@code code} as a currency (and can look up its exchange rates). */
+    public static boolean isKnownCurrency(String code) {
+        return code != null && CurrencyUnit.containsCurrencyCode(code);
     }
 
     public static CurrencyConverter createConverter(Client client, String reportingCurrency) {

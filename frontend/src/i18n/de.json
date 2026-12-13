@@ -717,6 +717,7 @@
     "backup-not-found": "Dieses Backup gibt es nicht (mehr).",
     "watchlist-exists": "Eine Watchlist „{{name}}“ gibt es schon.",
     "watchlist-not-found": "Die Watchlist „{{name}}“ gibt es nicht (mehr).",
+    "currency-unknown": "„{{currency}}“ ist keine bekannte Währung.",
     "period-invalid": "„{{code}}“ ist kein gültiger Berichtszeitraum.",
     "period-not-listed": "Der Berichtszeitraum ist nicht in der Liste.",
     "rules-empty": "Die Buchungsregeln dürfen nicht leer sein.",

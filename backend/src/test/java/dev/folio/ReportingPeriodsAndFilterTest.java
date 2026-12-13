@@ -63,6 +63,24 @@ class ReportingPeriodsAndFilterTest {
     }
 
     @Test
+    void codesThatDescribeNoUsablePeriodAreRejected() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            for (String code : new String[] { "L0Y0", "L-1Y0", "L1Y13", "D0", "D-1", "T0",
+                    "F2024-12-31_2024-01-01", "Y99999", "Y1900" }) {
+                JsonNode err = app.changes("""
+                    {"changes":[{"op":"reportingPeriod.add","input":{"code":"%s"}}]}""".formatted(code), 422);
+                assertEquals("period-invalid", err.path("code").asText(), code + ": " + err);
+                app.changes("""
+                    {"changes":[{"op":"reportingPeriods.set","input":{"codes":["L1Y0","%s"]}}]}""".formatted(code), 422);
+            }
+            assertFalse(app.get("/api/v1/files/sample/reporting-periods").get("stored").asBoolean(), "nothing stored");
+            app.changes("""
+                {"changes":[{"op":"reportingPeriods.set","input":{"codes":["L0Y6","D1","F2024-01-01_2024-01-01","Y2030"]}}]}""",
+                200);
+        }
+    }
+
+    @Test
     void categoryFilterNarrowsToAssignedSecuritiesAndCombinesWithDepot() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
             JsonNode all = app.get("/api/v1/files/sample/holdings").get("holdings");

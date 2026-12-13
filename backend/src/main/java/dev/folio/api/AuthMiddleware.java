@@ -82,7 +82,8 @@ public class AuthMiddleware {
             return true;
         }
         String authHeader = ctx.header("Authorization");
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+        // RFC 7235: the auth scheme is case-insensitive ("bearer", "BEARER")
+        if (authHeader != null && authHeader.regionMatches(true, 0, "Bearer ", 0, "Bearer ".length())) {
             String token = authHeader.substring("Bearer ".length()).trim();
             for (String validToken : apiTokens) {
                 if (constantTimeEquals(token, validToken)) {

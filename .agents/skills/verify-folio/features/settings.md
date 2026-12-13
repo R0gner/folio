@@ -36,4 +36,5 @@ Preconditions:
 - An unsaved rules draft (and the Preview/Edit mode) is kept per file in session storage, so switching Settings tabs or pages does not drop it; Save or Discard clears it.
 - The rules preview hides HTML comments (the starter template's per-section notes); Edit shows them.
 - Saves are last-write-wins: concurrent saves run one after the other, there is no conflict check between two open editors.
+- A stored reporting currency the file no longer offers, or one the server rejects as unknown (`currency-unknown`, e.g. a hand-edited `XXX`), falls back to the file's base currency; the API never returns totals labelled with a currency it could not convert to.
 - Switching tabs replaces the history entry (`?tab=` is for deep links): browser Back leaves Settings from any tab, like every other tabbed page.

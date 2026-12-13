@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckSecurityRelatedValuesAction;
@@ -59,12 +60,10 @@ public class PortfolioWriteAdapter {
 
 
     /**
-     * Validates all transactions and detects duplicates BEFORE mutating {@code client}.
-     * When {@code dryRun} is true, returns the exact preview without mutating {@code client}.
-     * Caller MUST hold {@code managed.lock().writeLock()} when {@code dryRun} is false.
+     * Validates all transactions and detects duplicates BEFORE mutating {@code client}, then books them.
+     * Dry runs call this on a copy (operation core); the caller holds the write lock.
      */
-    public BatchTransactionCoreResult applyTransactionBatch(Client client, BatchTransactionRequest request,
-                                                            boolean dryRun) {
+    public BatchTransactionCoreResult applyTransactionBatch(Client client, BatchTransactionRequest request) {
         if (request == null || request.transactions() == null || request.transactions().isEmpty()) {
             throw new CoreValidationException("Request must include a non-empty 'transactions' list.");
         }
@@ -173,9 +172,7 @@ public class PortfolioWriteAdapter {
 
         List<CreatedTransactionSummary> created = new ArrayList<>(prepared.size());
         for (PreparedWrite pw : prepared) {
-            if (!dryRun) {
-                pw.commit.run();
-            }
+            pw.commit.run();
             created.add(new CreatedTransactionSummary(
                 pw.index,
                 pw.uuid,
@@ -187,7 +184,7 @@ public class PortfolioWriteAdapter {
             ));
         }
 
-        return new BatchTransactionCoreResult(dryRun, created, skipped, warnings);
+        return new BatchTransactionCoreResult(created, skipped, warnings);
     }
 
     private record PreparedWrite(
@@ -585,10 +582,11 @@ public class PortfolioWriteAdapter {
     }
 
     public SecuritySearchResponse searchSecurities(String query) {
-        if (query == null || query.isBlank()) {
+        // trim() also drops control characters such as NUL, which isBlank() keeps
+        String trimmed = query == null ? "" : query.trim();
+        if (trimmed.isEmpty()) {
             throw new CoreValidationException("Query parameter 'q' must not be empty.");
         }
-        String trimmed = query.trim();
         List<SecuritySearchCandidate> results = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
@@ -597,6 +595,7 @@ public class PortfolioWriteAdapter {
                 List<SecuritySearchProvider.ResultItem> items = provider.search(trimmed);
                 if (items == null) continue;
                 for (SecuritySearchProvider.ResultItem item : items) {
+                    if (isMoreResultsPlaceholder(item)) continue;
                     String dedupeKey = (trimToNull(item.getIsin()) != null ? item.getIsin() : "")
                         + "|" + (trimToNull(item.getSymbol()) != null ? item.getSymbol() : "")
                         + "|" + (trimToNull(item.getName()) != null ? item.getName() : "");
@@ -620,6 +619,12 @@ public class PortfolioWriteAdapter {
             }
         }
         return new SecuritySearchResponse(trimmed, results);
+    }
+
+    /** PP's providers end a truncated hit list with a "More results available" row that is no security. */
+    private static boolean isMoreResultsPlaceholder(SecuritySearchProvider.ResultItem item) {
+        return Messages.MsgMoreResultsAvailable.equals(item.getName())
+            && trimToNull(item.getSymbol()) == null && trimToNull(item.getIsin()) == null;
     }
 
     /**

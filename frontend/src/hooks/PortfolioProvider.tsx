@@ -39,11 +39,23 @@ function loadSavedTaxonomyId(fileId: string | null): string | null {
 
 const PRESET_KEYS: readonly string[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A stored timeframe the API accepts; anything else (hand-edited, outdated) falls back to the default. */
 function isTimeframe(value: unknown): boolean {
   if (typeof value === 'string') return PRESET_KEYS.includes(value);
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v.code === 'string' && typeof v.from === 'string' && typeof v.to === 'string';
+  return (
+    typeof v.code === 'string' &&
+    typeof v.from === 'string' &&
+    typeof v.to === 'string' &&
+    ISO_DATE.test(v.from) &&
+    ISO_DATE.test(v.to) &&
+    !Number.isNaN(Date.parse(v.from)) &&
+    !Number.isNaN(Date.parse(v.to)) &&
+    v.from <= v.to
+  );
 }
 
 export function PortfolioProvider({ children }: { children: ReactNode }) {

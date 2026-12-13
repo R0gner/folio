@@ -153,8 +153,8 @@ public class WriteRoutes {
 
         app.get("/api/v1/files/{id}/audit", ctx -> {
             String id = ctx.pathParam("id");
-            int limit = QueryParams.optionalInt(ctx, "limit", 50, 1, 500);
-            int offset = QueryParams.optionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
+            int limit = QueryParams.optionalInt("limit", ctx.queryParam("limit"), 50, 1, QueryParams.MAX_AUDIT_LIMIT);
+            int offset = QueryParams.optionalInt("offset", ctx.queryParam("offset"), 0, 0, Integer.MAX_VALUE);
             ctx.json(writeService.listAudit(id, limit, offset));
         });
 

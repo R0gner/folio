@@ -81,7 +81,7 @@ public final class TransactionOps {
                 CreateInput.class, "TRANSACTIONS_CREATED",
                 (client, in, ctx) -> {
                     BatchTransactionCoreResult res = adapter.applyTransactionBatch(client,
-                        new BatchTransactionRequest(null, in.skipDuplicates(), ctx.source(), in.transactions()), false);
+                        new BatchTransactionRequest(null, in.skipDuplicates(), ctx.source(), in.transactions()));
                     res.warnings().forEach(ctx::warn);
                     List<String> uuids = res.created().stream().map(CreatedTransactionSummary::uuid).toList();
                     String summary = "Created " + res.created().size() + " transaction(s) (skipped "
@@ -101,7 +101,7 @@ public final class TransactionOps {
                     CreateTransactionItem next = overlay(adapter.describeTransaction(client, uuid), in);
                     adapter.deleteTransaction(client, uuid);
                     BatchTransactionCoreResult res = adapter.applyTransactionBatch(client,
-                        new BatchTransactionRequest(null, false, ctx.source(), List.of(next)), false);
+                        new BatchTransactionRequest(null, false, ctx.source(), List.of(next)));
                     res.warnings().forEach(ctx::warn);
                     String newUuid = res.created().get(0).uuid();
                     return OpOutcome.changed(newUuid, new Updated(uuid, newUuid, next, res.warnings()),
