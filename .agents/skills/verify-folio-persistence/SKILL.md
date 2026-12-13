@@ -74,6 +74,28 @@ git diff --name-only <sync-commit>..HEAD -- \
   - **Modeling drift:** The Java code intentionally changed its step order or guarantee (e.g., a new save path or lock strategy) so a trace step no longer matches the code. Update the transition relation and `FLAGS`/`CODE` in `check-persistence.mjs` to match the real code, run `--self-test` to verify the updated model still catches regressions, and update the Coverage Record + sync commit here.
 - **Never weaken an invariant (`I1`–`I5`)** to make a failing check pass without explicit architectural approval.
 
+## Settings documents (`check-settings.mjs`)
+
+A second, small checker models `SettingsStore.update` (accounting rules, quote source state, error log; ADR 0003):
+two writers, each one revision-based write that may fail validation, at most one crash, every interleaving
+(~160 states, instant). `--self-test` runs the clean model and fails unless every `--break=<flag>` is caught.
+
+- **S1 — No torn settings file:** a crash leaves the old or the new document, never a half-written one (`fsyncTmp`).
+- **S2 — No lost acknowledged write:** every write answered 200 stays in the history of the stored document;
+  a write based on an older revision is refused (`lock`, `revisionCheck`, `dirFsyncBeforeAck`).
+- **S3 — Rejected writes leave no trace:** a change that fails validation never reaches the in-memory state,
+  and memory equals disk whenever no write is in flight (`copyOnWrite`).
+
+Covered code: `backend/src/main/java/dev/folio/service/SettingsStore.java` (`update`, `writeAtomically`,
+`requireRevision`). Not modeled: writers without a revision (last write wins by design), the shared `.tmp` name
+(safe only because of `lock`), and reads of the rules from two documents (file, then global; serialized by
+`AccountingRulesService.saveRules`).
+
+```bash
+node .agents/skills/verify-folio-persistence/scripts/check-settings.mjs --self-test
+node .agents/skills/verify-folio-persistence/scripts/check-settings.mjs --break=revisionCheck   # shortest trace
+```
+
 ## Scope & Bounds
 
 - **Default bounds:** `ops=2` Folio operations (`WRITE`, `QUOTE`, `RESTORE`), `ext=2` external filesystem actions (atomic PP Desktop save, half-written in-place save, or external delete/rename), `keep=2` retained snapshots, up to `1` sudden crash/power loss, up to `1` disk I/O failure.

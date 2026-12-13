@@ -31,5 +31,5 @@ entry applied the good ones in memory (#343, fixed by hand, but the pattern stay
 - An edit form sends the revision it loaded, keeps it with an unsaved draft, and offers a reload on 409
   (docs/form-checklist.md).
 - In-memory state of a service is replaced, never changed, after a successful save, so readers need no lock.
-- The persistence model (`verify-folio-persistence`) covers portfolio files only; settings documents rely on
-  `SettingsStoreTest` (model-based property over two editors, concurrent writers).
+- `verify-folio-persistence/scripts/check-settings.mjs` model-checks the update protocol (two writers, one
+  crash); `SettingsStoreTest` checks the code against a model of two editors and with concurrent writers.
