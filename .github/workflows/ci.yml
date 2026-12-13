@@ -45,9 +45,9 @@ jobs:
             # The generated API contract is checked by the backend tests (OpenApiContractTest).
             echo "backend=$(has '^(backend/|fixtures/|docs/openapi\.json$|frontend/src/api/generated\.ts$|\.github/workflows/ci\.yml$)')"
             echo "frontend=$(has '^(frontend/|\.agents/skills/verify-folio-persistence/|\.github/workflows/ci\.yml$)')"
-            # Image build + smoke test only when packaging can break; Backend and
-            # Frontend already compile and test the code that goes into it.
-            echo "docker=$(has '^(docker/|backend/(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/)|frontend/(package(-lock)?\.json|vite\.config\.ts|index\.html|public/)|\.github/workflows/ci\.yml$|LICENSE$|THIRD_PARTY_NOTICES\.md$)')"
+            # Image build + smoke/E2E test only when packaging (or the E2E script) can break; Backend
+            # and Frontend already compile and test the code that goes into it.
+            echo "docker=$(has '^(docker/|backend/(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/)|frontend/(package(-lock)?\.json|vite\.config\.ts|index\.html|public/|scripts/e2e-)|\.github/workflows/ci\.yml$|LICENSE$|THIRD_PARTY_NOTICES\.md$)')"
           } >> "$GITHUB_OUTPUT"
 
   backend:
@@ -144,14 +144,16 @@ jobs:
       - name: Smoke test container
         run: |
           TMP_DATA="$(mktemp -d)"
+          echo "TMP_DATA=$TMP_DATA" >> "$GITHUB_ENV"
           cp fixtures/*.xml "$TMP_DATA/"
           chmod 0777 "$TMP_DATA" && chmod 0666 "$TMP_DATA"/*
+          # Generated scenario for the E2E step, made by the image's own folio-fixtures.
+          docker run --rm --entrypoint /app/bin/folio-fixtures -v "$TMP_DATA:/data" folio:ci \
+            multi-currency --out-dir /data
           docker run -d --name folio-ci-smoke \
             -p 18080:8080 \
             -v "$TMP_DATA:/data" \
             folio:ci
-          # The container writes logs/ as UID 1000, which the runner user cannot delete.
-          trap 'docker rm -f folio-ci-smoke || true; sudo rm -rf "$TMP_DATA"' EXIT
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18080/api/v1/health; then
               echo ""
@@ -161,3 +163,28 @@ jobs:
           done
           curl -fsS http://127.0.0.1:18080/api/v1/health
           curl -fsS http://127.0.0.1:18080/ | grep -qi "<!doctype html"
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Every route x phone/desktop x light/dark against the built image: console errors, failed API
+      # calls, axe-core serious/critical beyond scripts/e2e-axe-allowlist.json. All scenarios run nightly.
+      - name: E2E smoke
+        working-directory: frontend
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          npm ci
+          npm run e2e -- --url http://127.0.0.1:18080 --file multi-currency
+
+      - name: Stop container
+        if: always()
+        run: |
+          docker logs folio-ci-smoke 2>&1 | tail -50 || true
+          docker rm -f folio-ci-smoke || true
+          # The container writes logs/ as UID 1000, which the runner user cannot delete.
+          if [ -n "${TMP_DATA:-}" ]; then sudo rm -rf "$TMP_DATA"; fi

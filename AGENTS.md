@@ -8,7 +8,7 @@ Folio is built primarily by coding agents. **Architectural cleanliness is Priori
 folio/
 ├── backend/       # Java 21 + Javalin 6 + Gradle (Kotlin DSL) wrapping Portfolio Performance Core
 ├── frontend/      # React 19 + TypeScript + Vite + Tailwind v4 + shadcn/ui + Apache ECharts (PWA)
-│   └── scripts/   # check gate, perf budget, GitHub Pages demo export
+│   └── scripts/   # check gate, perf budget, E2E smoke, GitHub Pages demo export
 ├── docker/        # Multi-stage Dockerfile (amd64 + arm64), docker-compose.yml (ghcr.io image) + .build.yml override
 ├── docs/          # ADRs, architecture, roadmap, API contract, PP compatibility matrix (pp-compat/), README images
 ├── fixtures/      # Sample portfolio + README of the folio-fixtures scenario generator (backend dev.folio.fixtures)
@@ -89,6 +89,8 @@ Every route is built from the same parts, so a new page is mostly configuration.
 
 **The check gate:** run `npm run check` after every change (type check with the TypeScript 7 native compiler, cached ESLint incl. the date, UI-text and layer rules, the convention rules, locale parity, `knip` and the `lib/` unit tests (Vitest, each run in three time zones) in parallel, ~1.5 s warm). knip fails on an unused file, export or dependency: delete it rather than ignore it. `npm run build` is for deploys only. Add a convention rule only when a pattern has actually been copied wrongly at least twice, and keep each rule a single cheap text match.
 
+**E2E smoke:** `./verify e2e` (~30-45 s; Java 21 + Chromium) launches Folio on a generated fixtures scenario and opens every route (`NAV_ROUTES` + detail views, settings tabs, gallery) on phone and desktop in light and dark mode; it fails on a console error, an uncaught exception, a failed API call, a request to another host, or a serious/critical axe-core violation not in `frontend/scripts/e2e-axe-allowlist.json` (the backlog: fix and remove entries, never add one for new code). Run it after changes to routes, the shell or shared components.
+
 **Interaction budget:** `npm run perf -- --url <running Folio>` (separate from the check gate, ~30 s, read-only) opens sheets, a security page and a page tab on a phone viewport at 4x CPU throttling and fails when a median exceeds its budget (sheet ≤ 250 ms). Run it after changes to lists, sheets, tabs or shared state, against a disposable instance with realistic data. Re-render traps it catches: state for one row's sheet in the list's owner (use `useRowSheet`), rendering both list layouts, unstable props on long lists.
 
 ## 4. Anti-Slop Discipline
@@ -134,6 +136,7 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Date-only values (`LocalDate`) are calendar days, never parsed with `new Date()` | `IsoDate` brand in `api/types.ts` (`formatDate` takes only `IsoDate`); ESLint `no-restricted-syntax`: `new Date(x)`/`Date.parse` only in `lib/dates.ts` — CI `Frontend` |
 | No dead files, exports or dependencies ("Subtract before adding") | `knip` (`frontend/knip.jsonc`) in `npm run check` — CI `Frontend` |
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
+| Every route renders on phone + desktop, light + dark, without console errors, exceptions, failed API calls or new serious/critical axe violations | `frontend/scripts/e2e-smoke.mjs` (`./verify e2e`) — CI `Docker image` (one scenario, against the built image), workflow `Nightly frontend` (all scenarios) |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
 | All portfolio writes go through `MutationExecutor` (save primitives only from the modeled paths); layering `api` → `service` → `core`; `api/` never touches PP types (no `Client` mutation) | `ArchitectureTest` (ArchUnit) — CI `Backend` |
 | `lib/` helpers keep calendar days, month ends and locale formats right in every time zone | `src/lib/*.test.ts` (Vitest, Berlin / Los Angeles / Kiritimati) in `npm run check` — CI `Frontend` |
