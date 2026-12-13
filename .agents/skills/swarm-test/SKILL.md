@@ -15,8 +15,8 @@ plan (planner) → test (tester) → consolidate (reviewer) → file (operator) 
 
 | Role | Default model alias | Does |
 |---|---|---|
-| planner | `sonnet` | reads one feature map page + code, writes 3-6 tester task specs (`plan-import`) |
-| tester | `haiku` | runs one spec, records raw findings in the local DB (`finding-add`); never GitHub |
+| planner | `opus` | reads one feature map page + code, writes 3-6 tester task specs (`plan-import`) |
+| tester | a cheap, fast model (example config: DeepSeek V4.1 Flash via OpenCode; `haiku` on Claude Code) | runs one spec, records raw findings in the local DB (`finding-add`); never GitHub |
 | reviewer | `sonnet` | per feature: groups findings by root cause, reproduces each deterministically, names the check that would have caught it (`consolidate-import`) |
 | fixer | `opus` | optional, queued by hand: fixes one verified issue, check first |
 
@@ -73,10 +73,16 @@ $S stop / $S stop --clear     # stop file: no new claims, running agents finish
 reach). Instead of planners you can `plan-import tasks.json` or `add` tasks directly.
 
 **Budget and rate limits** (`[budget]`, `[rate_limit]`): before every claim the runner checks the stop file, the
-global rate-limit backoff, the wall-clock budget, the weighted token budget (cache reads weighted 0.1 by default)
-and the task budget; when one is used up no new task starts and running agents finish. An agent that exits non-zero
-with a rate-limit message (stderr tail / last output lines) is released **without counting an attempt** and the
-whole swarm backs off (300 s, 900 s, 1800 s, 3600 s). Crashes, timeouts and runs without a result count an attempt;
+wall-clock budget, the weighted token budget (cache reads weighted 0.1 by default) and the task budget; when one is
+used up no new task starts and running agents finish. Usage limits are tracked per **limit group**: by default
+the CLI program of a role's command (`claude`, `opencode`, ...), so roles on different subscriptions never block
+each other; `limit_group` in a role overrides it. An agent that exits non-zero with a rate-limit message (stderr
+tail / last output lines) is released **without counting an attempt** and only its group pauses: until the reset
+time the CLI printed (epoch, ISO time, "retry after N", "resets 5pm (Area/City)", "resets Jan 18, 9am") plus
+`reset_margin_seconds`, else for an escalating backoff (300 s, 900 s, 1800 s, 3600 s). Then the group resumes on
+its own, so a 5-hour or weekly window is used to the end. Provider quotas cannot be read ahead, so the runner does
+not stop "at 95 %"; to keep part of a subscription free, give the group its own cap
+(`[budget.groups.<group>] max_tokens`). `status` shows tokens and pauses per group. Crashes, timeouts and runs without a result count an attempt;
 after `max_attempts` the task is **failed**, which the runner exit code (1) and `report` show separately from done.
 
 **Leases**: a claim carries a token, the runner heartbeats it, and every write (`heartbeat`, `done`, `fail`,
