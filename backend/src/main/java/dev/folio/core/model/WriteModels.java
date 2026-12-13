@@ -25,7 +25,7 @@ public final class WriteModels {
         @Doc(value = "Transaction type. TRANSFER moves cash between accounts (different currencies need fxRate), "
             + "SECURITY_TRANSFER moves shares between depots.", required = true, allowed = {"BUY", "SELL",
             "DELIVERY_INBOUND", "DELIVERY_OUTBOUND", "DEPOSIT", "REMOVAL", "DIVIDENDS", "INTEREST", "INTEREST_CHARGE",
-            "FEES", "FEE_REFUND", "TAXES", "TAX_REFUND", "TRANSFER", "SECURITY_TRANSFER"})
+            "FEES", "FEES_REFUND", "FEE_REFUND", "TAXES", "TAX_REFUND", "TRANSFER", "SECURITY_TRANSFER"})
         String type,
         @Doc(value = "Booking date (YYYY-MM-DD).", required = true) LocalDate date,
         @Doc("Booking time (HH:mm or HH:mm:ss). Default 00:00.") LocalTime time,
@@ -35,7 +35,7 @@ public final class WriteModels {
         @Doc("Number of shares (BUY, SELL, deliveries; optional on DIVIDENDS).") Double shares,
         @Doc("Fees in 'currency' (security transactions, DIVIDENDS, INTEREST).") Double fees,
         @Doc("Taxes in 'currency' (security transactions, DIVIDENDS, INTEREST).") Double taxes,
-        @Doc("Exchange rate. Security transactions: 'currency' per security currency, when they differ. "
+        @Doc("Exchange rate. Transactions with a security: 'currency' per security currency, required when they differ. "
             + "TRANSFER: target account currency per source currency (target amount = amount * fxRate).") Double fxRate,
         @Doc("Security UUID (BUY, SELL, deliveries, DIVIDENDS).") String securityUuid,
         @Doc("Depot UUID (BUY, SELL, deliveries; source depot of SECURITY_TRANSFER).") String portfolioUuid,

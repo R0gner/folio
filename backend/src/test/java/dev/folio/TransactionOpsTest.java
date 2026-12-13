@@ -112,6 +112,49 @@ class TransactionOpsTest {
         }
     }
 
+    @Test
+    void feesAndTaxesOnAForeignCurrencySecurityCarryTheForexUnit() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode accounts = app.get("/api/v1/files/sample/accounts");
+            String eur = accounts.get("portfolios").get(0).get("referenceAccountUuid").asText();
+            String usdSec = app.changes("""
+                {"changes":[{"op":"instrument.create","input":{"name":"US Corp","currency":"USD"}}]}""", 200)
+                .get("results").get(0).get("uuid").asText();
+
+            app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"FEES","date":"2026-06-01","amount":9,"fxRate":0.9,"securityUuid":"%1$s","accountUuid":"%2$s","externalId":"fx-fee"},
+                  {"type":"TAXES","date":"2026-06-01","amount":4.5,"fxRate":0.9,"securityUuid":"%1$s","accountUuid":"%2$s","externalId":"fx-tax"},
+                  {"type":"FEE_REFUND","date":"2026-06-02","amount":1.8,"fxRate":0.9,"securityUuid":"%1$s","accountUuid":"%2$s","externalId":"fx-refund"},
+                  {"type":"FEES_REFUND","date":"2026-06-03","amount":2,"accountUuid":"%2$s","externalId":"plain-refund"}]}}]}"""
+                .formatted(usdSec, eur), 200);
+
+            JsonNode fee = null;
+            JsonNode refund = null;
+            JsonNode plain = null;
+            for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {
+                switch (t.path("externalId").asText()) {
+                    case "fx-fee" -> fee = t;
+                    case "fx-refund" -> refund = t;
+                    case "plain-refund" -> plain = t;
+                    default -> { }
+                }
+            }
+            assertNotNull(fee);
+            assertEquals(9.0, fee.get("amount").asDouble(), 1e-9);
+            assertEquals(0.9, fee.get("fxRate").asDouble(), 1e-9, fee.toString());
+            assertEquals("FEES_REFUND", refund.get("type").asText(), "the alias is stored as PP's FEES_REFUND");
+            assertEquals("FEES_REFUND", plain.get("type").asText());
+
+            // Without fxRate the forex unit cannot be built: clear 422 instead of PP's internal message
+            JsonNode err = app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"FEES","date":"2026-06-04","amount":1,"securityUuid":"%s","accountUuid":"%s"}]}}]}"""
+                .formatted(usdSec, eur), 422);
+            assertTrue(err.toString().contains("requires fxRate"), err.toString());
+        }
+    }
+
     private static JsonNode findTx(TestApp app, String uuid) throws Exception {
         for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {
             if (uuid.equals(t.get("uuid").asText())) return t;
