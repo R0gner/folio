@@ -1,0 +1,12 @@
+diff --git a/frontend/src/components/ui/ListHeader.tsx b/frontend/src/components/ui/ListHeader.tsx
+index e9ed907..3dbebf9 100644
+--- a/frontend/src/components/ui/ListHeader.tsx
++++ b/frontend/src/components/ui/ListHeader.tsx
+@@ -100,7 +100,6 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
+         <>
+           {searchField}
+           {/* Phones: the count joins once something is typed, so the placeholder has the row until then. */}
+-          {search.value && <span className="px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap">{summary}</span>}
+           <button type="button" className={ICON_BUTTON} aria-label={t('list.closeSearch')} onClick={closeSearch}>
+             <X className="h-5 w-5" />
+           </button>
