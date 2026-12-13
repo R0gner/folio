@@ -124,6 +124,19 @@ function FolioRoutes() {
     return <LoginScreen />;
   }
 
+  if (authMode === 'token' && !authenticated) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-bg px-4 py-8">
+        <Card className="w-full max-w-sm p-6">
+          <div className="flex flex-col items-center text-center">
+            <FolioLogo className="h-11 w-11 mb-3" />
+            <h1 className="text-lg font-semibold tracking-tight text-fg">{t('auth.tokenOnly')}</h1>
+          </div>
+        </Card>
+      </main>
+    );
+  }
+
   if (filesQuery.isError) {
     return (
       <AppShell>

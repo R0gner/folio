@@ -17,9 +17,17 @@ export function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
 
-/** The server refused a write based on an old revision: the data changed elsewhere since it was loaded. */
-export function isRevisionConflict(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 409 && error.problem?.code === 'revision-conflict';
+/** The backend ErrorCode of an API error (e.g. `rules-changed`), if any. */
+export function errorCode(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.problem?.code : undefined;
+}
+
+/** Codes of a write based on an old `version`: the data changed elsewhere since it was loaded (#317). */
+const VERSION_CONFLICT_CODES = new Set(['rules-changed', 'keys-changed']);
+
+/** The server refused a write whose `expectedVersion` is no longer current; reloading shows the current data. */
+export function isVersionConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && VERSION_CONFLICT_CODES.has(error.problem?.code ?? '');
 }
 
 /** True when trying again cannot help: the server answered that the request itself is wrong (e.g. 404). */

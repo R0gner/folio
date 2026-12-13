@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Cut a Folio release vX.Y.Z: release notes in the standard format, version bump PR, Max's OK, GitHub release from Max's machine, image and Pages follow-up."
+description: "Cut a Folio release vX.Y.Z: release notes in the standard format, version bump PR, maintainer approval, GitHub release, image and Pages follow-up."
 disable-model-invocation: true
 ---
 
@@ -42,7 +42,7 @@ Rules:
 
 ## Release checklist
 
-Releases happen **only after Max has tested the build and said OK**. Until then everything on `main` is a dev state (deployed to the homelab as `:edge` / local build for him to try). Never announce "vX.Y.Z is live" without his sign-off.
+Releases happen **only after the maintainer has tested the build and approved it**. Until then everything on `main` is a dev state (published as the `:edge` image). Never announce "vX.Y.Z is live" before that approval.
 
 1. **Prepare (any session):** draft title + notes in the format above. Check that `docs/pp-compat/matrix.yaml` rows changed since the last tag carry `since: X.Y.Z` (feature PRs should already have set them; fix stragglers).
 2. **Version bump PR** (`main` is PR-only): title `chore(release): vX.Y.Z`, changing
@@ -50,12 +50,11 @@ Releases happen **only after Max has tested the build and said OK**. Until then 
    - `docs/roadmap.md` → one line under the current minor: `- **<Highlights> (\`vX.Y.Z\`):** <one-sentence summary>.`
    - minor releases (X.Y.0) only: refresh README images with `node frontend/scripts/screenshots.mjs --url <disposable instance>`.
    Merge when CI is green.
-3. **Max's OK:** show him the notes. Wait for his explicit go for the release.
-4. **Create the GitHub release** from Max's machine (Remote Control session on the Minisforum or Max by hand). Cloud sessions get 403, and a release made with a workflow's `GITHUB_TOKEN` does not trigger `image.yml`.
+3. **Approval:** show the maintainer the notes and wait for an explicit go.
+4. **Create the GitHub release** with the maintainer's own credentials (`gh` logged in as the maintainer, or a personal access token). Sandboxed agent sessions may lack the permission, and a release made with a workflow's `GITHUB_TOKEN` does not trigger `image.yml`.
    ```sh
    gh release create vX.Y.Z --target main --title "Folio vX.Y.Z — ..." --notes-file notes.md
    ```
 5. **Check the follow-ups:**
    - `image.yml` ran for the release and pushed `ghcr.io/r0gner/folio:X.Y.Z`, `X.Y`, `latest` (`docker pull ghcr.io/r0gner/folio:X.Y.Z`).
    - The compat chart gets a point per release tag, but `pages.yml` only runs on pushes to `main`: start it once with `gh workflow run pages.yml` so the new point appears now.
-   - Deploy the release image to the homelab if it is not already running that commit.

@@ -130,8 +130,11 @@ public class WriteRoutes {
         ).query(SOURCE);
 
         api.get("/api/v1/search/securities", SecuritySearchResponse.class, ctx ->
-            writeService.searchSecurities(ctx.queryParam("q"))
-        ).query(ApiParam.string("q", "Name, ISIN, WKN or ticker"));
+            writeService.searchSecurities(ctx.queryParam("q"), QueryParams.optionalInt("limit", ctx.queryParam("limit"),
+                QueryParams.SEARCH_LIMIT, 1, QueryParams.MAX_LIMIT))
+        ).query(ApiParam.string("q", "Name, ISIN, WKN or ticker"),
+            ApiParam.integer("limit", "Max hits (totalCount says how many there are)", 1, QueryParams.MAX_LIMIT,
+                QueryParams.SEARCH_LIMIT));
 
         api.post("/api/v1/files/{id}/instruments", InstrumentMutationResponse.class, ctx -> {
             String id = ctx.pathParam("id");
@@ -184,14 +187,13 @@ public class WriteRoutes {
         }).query(ApiParam.integer("limit", "Page size", 1, QueryParams.MAX_AUDIT_LIMIT, 50), OFFSET);
 
         api.get("/api/v1/files/{id}/accounting-rules", AccountingRulesResponse.class, ctx ->
-            etag(ctx, writeService.getAccountingRules(ctx.pathParam("id"), ctx.queryParam("lang")))
+            writeService.getAccountingRules(ctx.pathParam("id"), ctx.queryParam("lang"))
         ).query(ApiParam.string("lang", "Language of the default rules (en, de)"));
 
-        // The revision travels in the body (`revision`) or, for HTTP clients, as If-Match / ETag.
         api.put("/api/v1/files/{id}/accounting-rules", AccountingRulesResponse.class, ctx -> {
             var req = parseBody(ctx, SaveAccountingRulesRequest.class);
-            return etag(ctx, writeService.saveAccountingRules(ctx.pathParam("id"), req.content(), req.scope(),
-                Revisions.expected(ctx, req.revision()), ctx.queryParam("source")));
+            return writeService.saveAccountingRules(ctx.pathParam("id"), req.content(), req.scope(),
+                req.expectedVersion(), ctx.queryParam("source"));
         }).query(SOURCE).body(SaveAccountingRulesRequest.class);
 
         if (importService != null) {
@@ -225,15 +227,21 @@ public class WriteRoutes {
                 boolean dryRun = parseImportDryRun(ctx);
                 boolean skipDuplicates = parseImportBool(ctx, "skipDuplicates", true);
                 String preset = paramOrForm(ctx, "preset");
+                String numberFormat = paramOrForm(ctx, "numberFormat");
+                String language = paramOrForm(ctx, "language");
                 String portfolioUuid = paramOrForm(ctx, "portfolioUuid");
                 String accountUuid = paramOrForm(ctx, "accountUuid");
                 String source = paramOrForm(ctx, "source");
                 ImportResponse res = importService.importCsv(
-                    id, uploads.get(0), preset, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
+                    id, uploads.get(0), preset, numberFormat, language, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
                 ctx.status(res.dryRun() ? 200 : 201);
                 return res;
             }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
-                ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"))
+                ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"),
+                ApiParam.string("numberFormat", "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); "
+                    + "overrides the detection from the column values"),
+                ApiParam.string("language", "UI language (e.g. de, en); decides the decimal separator only when "
+                    + "every amount value is ambiguous (e.g. 1.234)"))
               .status(200, 201);
         }
     }
@@ -362,9 +370,5 @@ public class WriteRoutes {
         if ("true".equalsIgnoreCase(raw.trim())) return Boolean.TRUE;
         if ("false".equalsIgnoreCase(raw.trim())) return Boolean.FALSE;
         throw new InvalidQueryException("Invalid boolean for '" + param + "': " + raw);
-    }
-
-    private static AccountingRulesResponse etag(Context ctx, AccountingRulesResponse rules) {
-        return Revisions.etag(ctx, rules.revision(), rules);
     }
 }

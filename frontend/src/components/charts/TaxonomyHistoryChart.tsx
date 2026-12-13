@@ -32,6 +32,8 @@ export function TaxonomyHistoryChart({
         name: cat.name,
         type: 'line',
         stack: 'allocation',
+        // Negative categories (loans, overdrawn accounts) stack below the zero line with their real values.
+        stackStrategy: 'samesign',
         data: cat.values,
         showSymbol: false,
         smooth: 0.15,
@@ -65,7 +67,7 @@ export function TaxonomyHistoryChart({
           if (items.length === 0) return '';
           const dateLabel = formatDate(items[0].axisValue, locale);
           const rows = items
-            .filter((it) => (it.value ?? 0) > 0)
+            .filter((it) => (it.value ?? 0) !== 0)
             .slice(0, 6)
             .map(
               (it) =>

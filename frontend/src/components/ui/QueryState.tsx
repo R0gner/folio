@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
-import { errorMessage, isPermanentError, isRevisionConflict } from '@/lib/errors';
+import { errorMessage, isPermanentError, isVersionConflict } from '@/lib/errors';
 
 export function ErrorBanner({
   message,
@@ -105,8 +105,8 @@ export function QueryError({
 }
 
 /**
- * Inline error of a failed mutation (save, restore, …); renders nothing otherwise. With `onReload`, a revision
- * conflict (changed elsewhere since the form loaded) offers a reload of the current data.
+ * Inline error of a failed mutation (save, restore, …); renders nothing otherwise. With `onReload`, a version
+ * conflict (`rules-changed` / `keys-changed`: changed elsewhere since the form loaded) offers a reload of the current data.
  */
 export function MutationError({
   mutation,
@@ -117,7 +117,7 @@ export function MutationError({
 }) {
   const { t } = useTranslation();
   if (!mutation.isError) return null;
-  const reload = onReload && isRevisionConflict(mutation.error) ? onReload : undefined;
+  const reload = onReload && isVersionConflict(mutation.error) ? onReload : undefined;
   return <ErrorBanner message={errorMessage(mutation.error)} onRetry={reload} retryLabel={reload && t('common.reload')} />;
 }
 

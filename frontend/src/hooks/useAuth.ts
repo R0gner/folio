@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react';
 
 export interface AuthContextValue {
-  authMode: 'none' | 'password';
+  /** `token`: only Bearer API tokens are accepted; the browser cannot sign in. */
+  authMode: 'none' | 'password' | 'token';
   authenticated: boolean;
   isChecking: boolean;
   proxyAuthExpired: boolean;

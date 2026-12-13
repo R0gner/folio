@@ -8,7 +8,7 @@ The Accounts & Depots view lists every cash account with its current balance and
 - `account-statement` shows balance, as-of date, and bookings (newest first) with signed amount and running balance; the newest booking's balance equals the account balance.
 - `depot-statement` shows depot value, reference account, positions (shares, latest price, value, weight) and bookings with signed share deltas.
 - `statement-paging` loads 50 bookings at a time and fetches the next page automatically while scrolling.
-- `active-switch` toggles the PP retired flag of the open account/depot (`PATCH /accounts/{uuid}`, pre-write backup, audit `ACCOUNT_UPDATED`); hidden in read-only and demo mode.
+- `active-switch` toggles the PP retired flag of the open account/depot (`PATCH /accounts/{uuid}`, pre-write backup, audit `ACCOUNT_UPDATED`); shown disabled (tooltip with the reason) in read-only and demo mode.
 - `layout` is a side-by-side split from 1024px (first active account auto-selected); below that the list (`/accounts`) and statement (`/accounts/:uuid`) are separate screens, phones get the header back button.
 
 ## How to get to it (user POV)
@@ -35,6 +35,7 @@ Preconditions:
 
 ## Gotchas
 
+- Below `xl` (1280 px) the statement hides Details (and Shares on depots) and the depot positions hide Shares and Price, so Amount, Balance, Market Value and Weight stay in view; the booking sheet and the security page show the hidden values.
 - The view ignores the global depot filter on purpose; it always shows every item.
 - The header totals and the section sums follow `Active | All`: under `Active` they leave retired items out (`activeCashTotal` / `activeSecuritiesTotal` from the backend), so the visible rows add up; under `All` they equal the Overview's cash and securities values.
 - Bookings dated in the future are included, so the newest running balance can differ from the as-of balance in that case. With an explicit `asOf` (API/MCP only) the entries stop at that day and the depot positions are as of that day.

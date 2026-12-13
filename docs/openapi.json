@@ -1213,6 +1213,22 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "numberFormat",
+            "in" : "query",
+            "description" : "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); overrides the detection from the column values",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "language",
+            "in" : "query",
+            "description" : "UI language (e.g. de, en); decides the decimal separator only when every amount value is ambiguous (e.g. 1.234)",
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "requestBody" : {
@@ -1258,6 +1274,14 @@
                   "preset" : {
                     "type" : "string",
                     "description" : "CSV preset: auto (default), traderepublic, xtb, scalable, generic"
+                  },
+                  "numberFormat" : {
+                    "type" : "string",
+                    "description" : "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); overrides the detection from the column values"
+                  },
+                  "language" : {
+                    "type" : "string",
+                    "description" : "UI language (e.g. de, en); decides the decimal separator only when every amount value is ambiguous (e.g. 1.234)"
                   }
                 }
               }
@@ -2298,6 +2322,14 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "source",
+            "in" : "query",
+            "description" : "Who asked, recorded in the activity log (default api)",
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "responses" : {
@@ -2310,6 +2342,9 @@
                 }
               }
             }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthorized"
@@ -3592,6 +3627,14 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "expectedVersion",
+            "in" : "query",
+            "description" : "Optional: the source's version the removal is based on; a newer one answers 409 keys-changed",
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "responses" : {
@@ -3604,6 +3647,9 @@
                 }
               }
             }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthorized"
@@ -3633,6 +3679,17 @@
             "description" : "Name, ISIN, WKN or ticker",
             "schema" : {
               "type" : "string"
+            }
+          },
+          {
+            "name" : "limit",
+            "in" : "query",
+            "description" : "Max hits (totalCount says how many there are)",
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 1,
+              "maximum" : 1000,
+              "default" : 50
             }
           }
         ],
@@ -3801,9 +3858,9 @@
           "markdown" : {
             "type" : "string"
           },
-          "revision" : {
+          "version" : {
             "type" : "string",
-            "description" : "Revision of the rules in effect for this file; send it back as `revision` when saving, so a save based on rules that changed in the meantime is refused (409 revision-conflict) instead of overwriting them."
+            "description" : "Hash of the rules in effect for this file (`default` while the starter template applies); send it back as `expectedVersion` when saving, so a save based on rules that changed in the meantime is refused (409 rules-changed) instead of overwriting them."
           }
         },
         "required" : [
@@ -3812,7 +3869,7 @@
           "source",
           "content",
           "markdown",
-          "revision"
+          "version"
         ]
       },
       "AccountsSummary" : {
@@ -3886,7 +3943,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -4128,7 +4188,12 @@
         "type" : "object",
         "properties" : {
           "authMode" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [
+              "none",
+              "password",
+              "token"
+            ]
           },
           "authenticated" : {
             "type" : "boolean"
@@ -4308,7 +4373,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -5229,7 +5297,10 @@
             "type" : "number"
           },
           "currentPrice" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "currentPriceDate" : {
             "type" : [
@@ -5284,12 +5355,18 @@
             "type" : "boolean"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "dividendsTotal" : {
             "type" : "number"
           },
           "retired" : {
+            "type" : "boolean"
+          },
+          "negativeShares" : {
             "type" : "boolean"
           }
         },
@@ -5316,7 +5393,8 @@
           "closed",
           "weight",
           "dividendsTotal",
-          "retired"
+          "retired",
+          "negativeShares"
         ]
       },
       "HoldingReconcileItem" : {
@@ -5388,6 +5466,12 @@
           "cashValue" : {
             "type" : "number"
           },
+          "cashWeight" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
           "holdings" : {
             "type" : "array",
             "items" : {
@@ -5409,6 +5493,7 @@
           "totalValue",
           "securitiesValue",
           "cashValue",
+          "cashWeight",
           "holdings",
           "cashAccounts"
         ]
@@ -6118,9 +6203,9 @@
               "type" : "string"
             }
           },
-          "revision" : {
+          "expectedVersion" : {
             "type" : "string",
-            "description" : "The source's `revision` the change is based on (from GET /quote-sources); omit to overwrite."
+            "description" : "Optional: the source's `version` the change is based on (from GET /quote-sources); a newer one answers 409 keys-changed. Omitted = last write wins."
           }
         }
       },
@@ -6239,7 +6324,10 @@
             "type" : "number"
           },
           "price" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "priceDate" : {
             "type" : [
@@ -6252,7 +6340,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -6446,7 +6537,8 @@
               "quote-source-expired",
               "quote-key-rejected",
               "quote-refresh-failed",
-              "quote-feed-discontinued"
+              "quote-feed-discontinued",
+              "file-unreadable"
             ]
           },
           "severity" : {
@@ -7489,9 +7581,9 @@
           "scope" : {
             "type" : "string"
           },
-          "revision" : {
+          "expectedVersion" : {
             "type" : "string",
-            "description" : "Revision the edit is based on (from the last read). Omit to overwrite whatever is stored."
+            "description" : "Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing is saved (409 rules-changed). Omitted = last write wins."
           }
         }
       },
@@ -7648,6 +7740,34 @@
           "previousPriceDate"
         ]
       },
+      "SecurityMarket" : {
+        "type" : "object",
+        "properties" : {
+          "ticker" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exchange" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "ticker",
+          "currency",
+          "exchange"
+        ]
+      },
       "SecuritySearchCandidate" : {
         "type" : "object",
         "properties" : {
@@ -7701,6 +7821,12 @@
           },
           "source" : {
             "type" : "string"
+          },
+          "markets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityMarket"
+            }
           }
         },
         "required" : [
@@ -7712,7 +7838,8 @@
           "feed",
           "feedUrl",
           "exchange",
-          "source"
+          "source",
+          "markets"
         ]
       },
       "SecuritySearchResponse" : {
@@ -7726,11 +7853,16 @@
             "items" : {
               "$ref" : "#/components/schemas/SecuritySearchCandidate"
             }
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [
           "query",
-          "results"
+          "results",
+          "totalCount"
         ]
       },
       "SkippedDuplicateItem" : {
@@ -7813,9 +7945,9 @@
               }
             ]
           },
-          "revision" : {
+          "version" : {
             "type" : "string",
-            "description" : "Revision of this source's keys; send it back when changing them, so a change made elsewhere in the meantime is not overwritten (409 revision-conflict)."
+            "description" : "Version of this source's keys (a counter); send it back as `expectedVersion` when changing them, so a change made elsewhere in the meantime is not overwritten (409 keys-changed)."
           }
         },
         "required" : [
@@ -7828,7 +7960,7 @@
           "securities",
           "helpUrl",
           "lastCheck",
-          "revision"
+          "version"
         ]
       },
       "TaxonomiesReport" : {
@@ -7909,7 +8041,10 @@
             "type" : "number"
           },
           "actualWeight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "children" : {
             "type" : "array",
@@ -8039,7 +8174,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -8075,7 +8213,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -8211,6 +8352,31 @@
           "currency"
         ]
       },
+      "TradeWarning" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "securityName" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [
+              "NO_HOLDINGS_FOR_SELL",
+              "MISSING_HOLDINGS_FOR_SELL",
+              "NO_HOLDINGS_FOR_TRANSFER",
+              "MISSING_HOLDINGS_FOR_TRANSFER"
+            ]
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "securityName",
+          "reason"
+        ]
+      },
       "TradesReport" : {
         "type" : "object",
         "properties" : {
@@ -8243,7 +8409,7 @@
           "warnings" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/TradeWarning"
             }
           }
         },
@@ -8796,7 +8962,7 @@
         }
       },
       "Conflict" : {
-        "description" : "Duplicate, the file was changed outside Folio since it was loaded, or a settings document changed since the revision the request is based on (code revision-conflict)",
+        "description" : "Duplicate, the file was changed outside Folio since it was loaded, or settings changed since the version the request is based on (codes rules-changed, keys-changed)",
         "content" : {
           "application/problem+json" : {
             "schema" : {

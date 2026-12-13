@@ -201,11 +201,13 @@ public class PortfolioImportAdapter {
     }
 
     public ImportCoreResult importCsv(Client client, UploadedFile upload, String preset,
+                                      String numberFormat, String language,
                                       String portfolioUuid, String accountUuid,
                                       boolean dryRun, boolean skipDuplicates) throws IOException {
         if (upload == null || upload.bytes() == null || upload.bytes().length == 0) {
             throw new CoreValidationException("A non-empty CSV file is required.");
         }
+        Character decimalOverride = CsvNumberFormat.parseOverride(numberFormat);
         String normPreset = (preset == null || preset.isBlank()) ? "auto" : preset.trim().toLowerCase(Locale.ROOT);
         if (!OWN_PRESETS.contains(normPreset)) builtInCsvConfig(normPreset);
         String safeName = sanitizeFilename(upload.filename(), "upload.csv");
@@ -253,6 +255,7 @@ public class PortfolioImportAdapter {
                             importer.processFile(true);
                         }
                         useStrictDateFormats(importer);
+                        CsvNumberFormat.apply(importer, decimalOverride, CsvNumberFormat.languageSeparator(language));
                         extractorLabel = importer.getExtractor() != null
                             ? importer.getExtractor().getLabel()
                             : "PP CSV Importer";

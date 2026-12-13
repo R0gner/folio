@@ -1,6 +1,7 @@
 package dev.folio.service;
 
 import dev.folio.core.CodedException;
+import dev.folio.core.ConsistencyChecks;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.Invariants;
 import dev.folio.core.JsonInputErrors;
@@ -237,6 +238,7 @@ public class MutationExecutor {
     private Run run(Client client, List<PlannedChange> changes, boolean preview, String source,
                     Consumer<Object> progress) {
         OpContext ctx = new OpContext(preview, source, new ArrayList<>(), progress);
+        Set<String> negativeBefore = ConsistencyChecks.negativeShares(client);
         Map<String, String> refs = new HashMap<>();
         Set<String> declaredRefs = new HashSet<>();
         for (PlannedChange c : changes) {
@@ -258,6 +260,10 @@ public class MutationExecutor {
             }
             outcomes.add(out);
             results.add(new ChangeResult(i, change.op().name(), change.ref(), out.uuid(), out.changed(), out.result()));
+        }
+        // Booked like PP desktop, which only reports a negative position afterwards (consistency check).
+        for (String finding : ConsistencyChecks.negativeShares(client)) {
+            if (!negativeBefore.contains(finding)) ctx.warn(finding);
         }
         return new Run(results, outcomes, ctx.warnings());
     }
@@ -354,9 +360,8 @@ public class MutationExecutor {
                 + "' no longer exists on disk (externally deleted or renamed). Refusing to write.");
         }
         if (!PersistenceService.sha256(bytes).equals(managed.loadedSha256())) {
-            throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
-                "External modification detected for '" + managed.fileId()
-                + "' (disk content differs from loaded state); retry after it has been reloaded.");
+            throw PersistenceService.externalChange(managed,
+                "(disk content differs from loaded state); retry after it has been reloaded.");
         }
         Path dir = Files.createTempDirectory("folio-changeset-");
         Path copy = dir.resolve(managed.path().getFileName());

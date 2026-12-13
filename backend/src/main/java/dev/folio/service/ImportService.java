@@ -43,10 +43,10 @@ public class ImportService {
     }
 
     public ImportResponse importCsv(String fileId, UploadedFile upload, String preset,
-                                    String portfolioUuid, String accountUuid,
+                                    String numberFormat, String language, String portfolioUuid, String accountUuid,
                                     boolean dryRun, boolean skipDuplicates, String source) throws IOException {
         ChangesetResponse res = executor.executeOne(fileId, executor.catalog().get("import.csv"),
-            new ImportOps.CsvInput(upload, preset, portfolioUuid, accountUuid, skipDuplicates),
+            new ImportOps.CsvInput(upload, preset, numberFormat, language, portfolioUuid, accountUuid, skipDuplicates),
             dryRun, defaultSource(source, "csv-import"));
         return toResponse(fileId, res);
     }

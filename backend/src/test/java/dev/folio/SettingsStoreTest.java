@@ -44,15 +44,15 @@ class SettingsStoreTest {
 
     @Test
     void aStaleRevisionIsAConflictAndChangesNothing() throws Exception {
-        SettingsStore<String> store = SettingsStore.text(dir.resolve("rules.md"), "rules");
+        SettingsStore<String> store = SettingsStore.text(dir.resolve("rules.md"), "rules", ErrorCode.RULES_CHANGED);
         assertEquals(SettingsStore.ABSENT, store.read().revision());
         String r1 = store.update(SettingsStore.ABSENT, old -> "# A").revision();
         String r2 = store.update(r1, old -> old + "\n# B").revision();
 
         RevisionConflictException e = assertThrows(RevisionConflictException.class,
             () -> store.update(r1, old -> "# stale tab"));
-        assertEquals(ErrorCode.REVISION_CONFLICT, e.code());
-        assertEquals(r2, e.params().get("revision"));
+        assertEquals(ErrorCode.RULES_CHANGED, e.code());
+        assertEquals(r2, e.params().get("version"));
         assertEquals("# A\n# B", Files.readString(store.file()));
         assertEquals(r2, store.read().revision());
         // no revision = last write wins (old clients), still through the same atomic path
@@ -63,7 +63,7 @@ class SettingsStoreTest {
 
     @Test
     void aChangeThatFailsValidationWritesNothing() throws Exception {
-        SettingsStore<String> store = SettingsStore.text(dir.resolve("rules.md"), "rules");
+        SettingsStore<String> store = SettingsStore.text(dir.resolve("rules.md"), "rules", ErrorCode.RULES_CHANGED);
         String r1 = store.update(null, old -> "kept").revision();
         assertThrows(ValidationException.class, () -> store.update(r1, old -> {
             throw new ValidationException("entry 2 of 2 is invalid");
@@ -76,7 +76,7 @@ class SettingsStoreTest {
     @Test
     void aFailedSaveLeavesTheOldFileAndNoTempFile() throws Exception {
         Path file = dir.resolve("rules.md");
-        SettingsStore<String> store = SettingsStore.text(file, "rules");
+        SettingsStore<String> store = SettingsStore.text(file, "rules", ErrorCode.RULES_CHANGED);
         store.update(null, old -> "old");
         // the temp file's name is taken by a directory: the save fails before the move
         Files.createDirectories(dir.resolve(".rules.md.tmp").resolve("blocker"));
@@ -86,7 +86,7 @@ class SettingsStoreTest {
 
     @Test
     void twoWritersThatRetryOnConflictNeverLoseAnAcknowledgedWrite() throws Exception {
-        SettingsStore<String> store = SettingsStore.text(dir.resolve("log.md"), "log");
+        SettingsStore<String> store = SettingsStore.text(dir.resolve("log.md"), "log", ErrorCode.RULES_CHANGED);
         int perWriter = 40;
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -147,7 +147,7 @@ class SettingsStoreTest {
     @Property(tries = 30)
     void editsFollowTheModel(@ForAll("steps") List<Step> steps) throws Exception {
         Path file = Files.createTempDirectory("settings-prop").resolve("doc.md");
-        SettingsStore<String> store = SettingsStore.text(file, "doc");
+        SettingsStore<String> store = SettingsStore.text(file, "doc", ErrorCode.RULES_CHANGED);
         Optional<String> stored = Optional.empty();
         List<Optional<String>> seen = new ArrayList<>(List.of(Optional.empty(), Optional.empty()));
         List<String> seenRevision = new ArrayList<>(List.of(SettingsStore.ABSENT, SettingsStore.ABSENT));

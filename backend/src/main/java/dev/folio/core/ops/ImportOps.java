@@ -22,6 +22,11 @@ public final class ImportOps {
     public record CsvInput(
         @Doc(value = "CSV export of a broker.", required = true) UploadedFile file,
         @Doc("Extractor preset: auto (default), traderepublic, xtb, or a PP CSV configuration name such as scalable.") String preset,
+        @Doc("Number format of the amount columns of PP's CSV importer (generic and PP configurations): \"1.234,56\" "
+            + "(decimal comma) or \"1,234.56\" (decimal point). Overrides the detection from the column values; "
+            + "omit it to detect.") String numberFormat,
+        @Doc("Language of the caller's UI, e.g. de or en. Only decides the decimal separator when every value of "
+            + "the file's amount columns is ambiguous, such as 1.234.") String language,
         @Doc("Target depot UUID. Defaults to the first active depot.") String portfolioUuid,
         @Doc("Target cash account UUID. Defaults to the depot's reference account.") String accountUuid,
         @Doc("Skip rows PP recognises as already booked. Default true.") Boolean skipDuplicates
@@ -36,7 +41,7 @@ public final class ImportOps {
                     ctx::report)))),
             Operation.of("import.csv", "Import a broker CSV export.",
                 CsvInput.class, "CSV_IMPORTED",
-                (client, in, ctx) -> outcome(run(() -> adapter.importCsv(client, in.file(), in.preset(),
+                (client, in, ctx) -> outcome(run(() -> adapter.importCsv(client, in.file(), in.preset(), in.numberFormat(), in.language(),
                     in.portfolioUuid(), in.accountUuid(), false, in.skipDuplicates() == null || in.skipDuplicates()))))
         );
     }

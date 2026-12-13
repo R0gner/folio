@@ -22,6 +22,7 @@ import {
   useHealthQuery,
   useInfiniteAuditLogQuery,
   useRestoreBackupMutation,
+  useWriteLockReason,
 } from '@/hooks/useQueries';
 import { auditSummary, changeAmount, changeLabel } from '@/lib/auditText';
 import { formatBytes, formatTimestamp } from '@/lib/format';
@@ -63,6 +64,7 @@ export function ActivityPage() {
   const { isPending: isRestoring, reset: resetRestore } = restoreMutation;
 
   const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
+  const writeLock = useWriteLockReason();
 
   const auditColumns = useMemo<DataTableColumn<AuditEntry>[]>(
     () => [
@@ -301,11 +303,11 @@ export function ActivityPage() {
             title={t('activity.backup')}
             subtitle={selectedBackup && formatTimestamp(selectedBackup.createdAt, locale)}
             actions={
-              selectedBackup &&
-              !isReadOnly && (
+              selectedBackup && (
                 <Button
                   variant="secondary"
-                  disabled={isRestoring}
+                  disabled={isReadOnly || isRestoring}
+                  title={writeLock}
                   onClick={() => {
                     setRestoreNotice(null);
                     resetRestore();

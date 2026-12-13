@@ -23,6 +23,8 @@ public final class ManagedPortfolio {
     private Instant loadedMtime;
     private String loadedSha256;
     private volatile String poisonedReason;
+    /** Parse error of the file on disk after an external change; null while disk and loaded state agree. */
+    private volatile String unreadableError;
 
     public ManagedPortfolio(String fileId, Path path, boolean encrypted, char[] password,
                             Client client, Instant loadedMtime, String loadedSha256) {
@@ -47,6 +49,12 @@ public final class ManagedPortfolio {
     public String loadedSha256() { return loadedSha256; }
     public boolean isPoisoned() { return poisonedReason != null; }
     public String poisonedReason() { return poisonedReason; }
+    public String unreadableError() { return unreadableError; }
+
+    /** The file on disk changed and no longer loads; Folio keeps serving the loaded state. Write lock only. */
+    public void markUnreadable(String error) {
+        this.unreadableError = error == null || error.isBlank() ? "unreadable" : error;
+    }
 
     /** Must only be called while holding the write lock. */
     public void poison(String reason) {
@@ -59,6 +67,7 @@ public final class ManagedPortfolio {
         this.loadedMtime = newMtime;
         this.loadedSha256 = newSha256;
         this.poisonedReason = null;
+        this.unreadableError = null;
         this.revision.incrementAndGet();
     }
 
@@ -73,12 +82,14 @@ public final class ManagedPortfolio {
     /** The file on disk got a new mtime but holds the loaded content. Must only be called while holding the write lock. */
     public void adoptMtime(Instant diskMtime) {
         this.loadedMtime = diskMtime;
+        this.unreadableError = null;
     }
 
     /** Must only be called while holding the write lock. */
     public void markSaved(Instant newMtime, String newSha256) {
         this.loadedMtime = newMtime;
         this.loadedSha256 = newSha256;
+        this.unreadableError = null;
         this.revision.incrementAndGet();
     }
 }

@@ -39,7 +39,8 @@
     "quotesRefreshFailed": "Aktualisierung fehlgeschlagen",
     "quotesPartlyRefreshed": "Kurse: {{count}} Fehler",
     "demoBadge": "Demo (Kommer-Beispiel)",
-    "demoRefreshDisabled": "Demo-Modus nutzt statische Beispieldaten",
+    "writeLockedDemo": "In der Demo nicht verfügbar",
+    "writeLockedReadOnly": "Schreibschutz ist aktiv",
     "filters": "Filter",
     "settings": "Einstellungen",
     "back": "Zurück",
@@ -122,7 +123,10 @@
     "returnPct": "Rendite %",
     "count_one": "{{count}} Position",
     "count_other": "{{count}} Positionen",
-    "depotValue": "Depotwert"
+    "totalValue": "Gesamtwert",
+    "cash": "Bargeld",
+    "negativeShares": "Negativer Bestand",
+    "noQuote": "Kein Kurs"
   },
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
@@ -245,7 +249,10 @@
     "empty": "Keine Trades entsprechen dem Filter.",
     "none": "Noch keine Trades.",
     "count_one": "{{count}} Trade",
-    "count_other": "{{count}} Trades"
+    "count_other": "{{count}} Trades",
+    "incomplete": "Trades unvollständig",
+    "sellWithoutHoldings": "mehr verkauft als im Bestand",
+    "transferWithoutHoldings": "mehr ausgebucht als im Bestand"
   },
   "auth": {
     "title": "Bei Folio anmelden",
@@ -258,7 +265,8 @@
     "unavailable": "Anmeldung nicht möglich. Bitte die Serverkonfiguration prüfen.",
     "externalSessionExpiredTitle": "Sitzung abgelaufen",
     "externalSessionExpiredDesc": "Ihre Anmeldesitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.",
-    "externalSessionSignIn": "Erneut anmelden"
+    "externalSessionSignIn": "Erneut anmelden",
+    "tokenOnly": "Diese Instanz ist nur per API-Token erreichbar"
   },
   "import": {
     "title": "PDF / CSV importieren",
@@ -337,6 +345,9 @@
     "discardChanges": "Verwerfen",
     "unsavedChanges": "Ungespeichert",
     "rulesSaved": "Buchungsregeln gespeichert.",
+    "rulesChanged": "Regeln wurden inzwischen geändert.",
+    "rulesReload": "Neu laden",
+    "rulesSaveAnyway": "Trotzdem speichern",
     "rulesEditorPlaceholder": "Buchungsregeln im Markdown-Format schreiben…",
     "copyRules": "Kopieren",
     "copied": "Kopiert",
@@ -348,6 +359,8 @@
     "priceCount_other": "{{count}} Kurse",
     "bookingCount_one": "{{count}} Buchung",
     "bookingCount_other": "{{count}} Buchungen",
+    "securityCount_one": "{{count}} Wertpapier",
+    "securityCount_other": "{{count}} Wertpapiere",
     "changes": "Änderungen",
     "entry": "Aktivität",
     "ops": {
@@ -369,6 +382,8 @@
       "instrument_deletePrices_other": "Kurse von {{count}} Wertpapieren gelöscht",
       "instrument_refreshQuotes_one": "Kurse abgerufen",
       "instrument_refreshQuotes_other": "Kurse von {{count}} Wertpapieren abgerufen",
+      "quotes_refresh_one": "Kurse aktualisiert",
+      "quotes_refresh_other": "Kurse {{count}}× aktualisiert",
       "instrument_addEvent_one": "Ereignis hinzugefügt",
       "instrument_addEvent_other": "{{count}} Ereignisse hinzugefügt",
       "instrument_deleteEvent_one": "Ereignis gelöscht",
@@ -540,6 +555,7 @@
   "list": {
     "search": "Suchen",
     "closeSearch": "Suche schließen",
+    "clearSearch": "Suche löschen",
     "sort": "Sortieren",
     "filter": "Filter",
     "filterActive": "Liste filtern ({{count}} aktiv)",
@@ -569,6 +585,8 @@
     "expired_one": "{{name}}-Login abgelaufen: {{count}} Wertpapier ohne Kurse",
     "expired_other": "{{name}}-Login abgelaufen: {{count}} Wertpapiere ohne Kurse",
     "expiredHint": "Unter Kursquellen neu anmelden",
+    "fileUnreadable": "„{{name}}“ ist nicht lesbar",
+    "fileUnreadableHint": "Folio zeigt den zuletzt geladenen Stand. Repariere die Datei oder stelle ein Backup wieder her.",
     "refreshFailed_one": "{{count}} Wertpapier: {{name}} lieferte keine Kurse",
     "refreshFailed_other": "{{count}} Wertpapiere: {{name}} lieferte keine Kurse",
     "keyRejected_one": "{{name}} lehnt den API-Key ab: {{count}} Wertpapier ohne Kurse",
@@ -714,8 +732,9 @@
     "read-only": "Folio läuft im Nur-Lesen-Modus, Änderungen sind gesperrt.",
     "file-not-found": "Die Portfolio-Datei „{{file}}“ gibt es nicht (mehr).",
     "file-changed": "Die Datei „{{file}}“ wurde außerhalb von Folio geändert. Folio lädt sie neu, bitte versuche es dann noch einmal.",
-    "revision-conflict": "Inzwischen an anderer Stelle geändert.",
+    "keys-changed": "Die Schlüssel wurden inzwischen an anderer Stelle geändert.",
     "file-missing": "Die Datei „{{file}}“ ist nicht mehr da (gelöscht oder umbenannt). Folio schreibt nichts.",
+    "file-unreadable": "Die Datei „{{file}}“ auf der Festplatte ist nicht lesbar. Folio zeigt den zuletzt geladenen Stand; repariere sie oder stelle ein Backup wieder her.",
     "file-unavailable": "Die Datei „{{file}}“ ist nach einem Fehler vorübergehend nicht verfügbar.",
     "file-exists": "Eine Datei „{{name}}“ gibt es schon.",
     "file-name-invalid": "Der Dateiname darf 1 bis 80 Buchstaben, Ziffern, Leerzeichen, _ - . enthalten und muss mit Buchstabe oder Ziffer beginnen.",
@@ -727,6 +746,7 @@
     "period-invalid": "„{{code}}“ ist kein gültiger Berichtszeitraum.",
     "period-not-listed": "Der Berichtszeitraum ist nicht in der Liste.",
     "rules-empty": "Die Buchungsregeln dürfen nicht leer sein.",
+    "rules-changed": "Regeln wurden inzwischen geändert.",
     "instrument-currency-locked": "Die Währung von „{{name}}“ lässt sich nicht ändern, es gibt schon Buchungen.",
     "instrument-has-transactions": "„{{name}}“ hat Buchungen. Statt zu löschen bitte inaktiv setzen.",
     "instrument-in-plan": "„{{name}}“ wird im Sparplan „{{plan}}“ verwendet.",
@@ -736,7 +756,7 @@
     "prefs-invalid": "Das ist keine Einstellungsdatei von Portfolio Performance.",
     "prefs-too-large": "Die Datei ist zu groß für eine Einstellungsdatei.",
     "pp-login-no-code": "In der eingefügten Adresse steht kein Login-Code (…/success?code=…&state=…).",
-    "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden. ({{reason}})",
+    "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden.",
     "pp-login-unavailable": "Der PP-Login ist in dieser Version nicht verfügbar.",
     "credentials-not-saved": "Die Zugangsdaten konnten nicht gespeichert werden.",
     "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der API-Key prüfen lässt.",
@@ -780,5 +800,8 @@
     "reporting": "Berichte",
     "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}",
     "tabRules": "Regeln"
+  },
+  "treemap": {
+    "negativeNotInChart": "Negative Werte nicht dargestellt"
   }
 }

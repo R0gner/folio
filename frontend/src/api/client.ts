@@ -637,7 +637,7 @@ export const api = {
           errors: [],
           missingCredentials: 0,
         })
-      : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh`, {
+      : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh${buildQuery({ source: 'web-ui' })}`, {
           method: 'POST',
           signal,
         }),
@@ -731,7 +731,7 @@ export const api = {
         source: 'default',
         content: md,
         markdown: md,
-        revision: '0',
+        version: 'default',
       });
     }
     return request<AccountingRulesResponse>(
@@ -739,13 +739,12 @@ export const api = {
     );
   },
 
-  /** `revision`: the one the edit started from; a newer one on the server answers 409 revision-conflict. */
-  saveAccountingRules: (fileId: string, content: string, scope: 'file' | 'global', revision?: string) =>
+  saveAccountingRules: (fileId: string, content: string, scope: 'file' | 'global' = 'file', expectedVersion?: string) =>
     request<AccountingRulesResponse>(
       `/files/${encodeURIComponent(fileId)}/accounting-rules`,
       {
         method: 'PUT',
-        body: JSON.stringify({ content, scope, revision } satisfies SaveAccountingRulesRequest),
+        body: JSON.stringify({ content, scope, expectedVersion } satisfies SaveAccountingRulesRequest),
       },
     ),
 
@@ -791,6 +790,8 @@ export const api = {
       accountUuid?: string;
       skipDuplicates?: boolean;
       source?: string;
+      /** UI language: decides the decimal separator only when every amount in the file is ambiguous. */
+      language?: string;
     },
   ) => {
     const fd = new FormData();
@@ -801,6 +802,7 @@ export const api = {
     if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
     if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
     if (params.source) fd.append('source', params.source);
+    if (params.language) fd.append('language', params.language);
     return request<ImportResponse>(
       `/files/${encodeURIComponent(fileId)}/import/csv${buildQuery({
         preset: params.preset,
@@ -833,20 +835,21 @@ export const api = {
         })
       : request<QuoteSourcesStatus>('/quote-sources'),
 
-  setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>, revision?: string) =>
+  /** `expectedVersion`: the source's `version` the dialog opened with; a newer one answers 409 keys-changed. */
+  setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>, expectedVersion?: string) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
       method: 'PUT',
-      body: JSON.stringify({ keys, revision } satisfies KeysRequest),
+      body: JSON.stringify({ keys, expectedVersion } satisfies KeysRequest),
     }),
 
   checkQuoteSourceKey: (sourceId: string) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/check`, { method: 'POST' }),
 
-  clearQuoteSourceKeys: (sourceId: string, revision?: string) =>
-    request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
-      method: 'DELETE',
-      headers: revision ? { 'If-Match': `"${revision}"` } : undefined,
-    }),
+  clearQuoteSourceKeys: (sourceId: string, expectedVersion?: string) =>
+    request<QuoteSourcesStatus>(
+      `/quote-sources/${encodeURIComponent(sourceId)}/keys${expectedVersion ? `?expectedVersion=${encodeURIComponent(expectedVersion)}` : ''}`,
+      { method: 'DELETE' },
+    ),
 
   importPpPrefs: (file: File) => {
     const fd = new FormData();

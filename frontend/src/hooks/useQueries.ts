@@ -393,10 +393,21 @@ export function useHealthQuery() {
   });
 }
 
-/** Whether this Folio accepts writes (not demo mode, not `FOLIO_READ_ONLY`); write UI hides otherwise. */
+/** Whether this Folio accepts writes (not demo mode, not `FOLIO_READ_ONLY`); write controls show disabled otherwise. */
 export function useCanWrite(): boolean {
   const { data } = useHealthQuery();
   return !IS_DEMO_MODE && Boolean(data) && !data?.readOnly;
+}
+
+/**
+ * Why writes are off (demo / read-only), as the title of a disabled write control, so menus never look
+ * empty; undefined while writes work (or health is still loading).
+ */
+export function useWriteLockReason(): string | undefined {
+  const { t } = useTranslation();
+  const { data } = useHealthQuery();
+  if (IS_DEMO_MODE) return t('controls.writeLockedDemo');
+  return data?.readOnly ? t('controls.writeLockedReadOnly') : undefined;
 }
 
 export function useBackupsQuery() {
@@ -423,10 +434,18 @@ export interface NewPortfolioInput {
 export function useAddPortfolioFileMutation() {
   const { setSelectedFileId } = usePortfolio();
   const queryClient = useQueryClient();
+  // A create whose second request (depot/account) failed left the file behind: a retry with the same
+  // name and currency only applies depot/account to it instead of hitting "file exists" (#83).
+  const created = useRef<{ key: string; file: PortfolioFileSummary } | null>(null);
   return useMutation({
     mutationFn: async (source: File | NewPortfolioInput): Promise<PortfolioFileSummary> => {
       if (source instanceof File) return api.importFile(source);
-      const file = await api.createFile(source.name.trim(), source.baseCurrency);
+      const key = `${source.baseCurrency}|${source.name.trim()}`;
+      const file =
+        created.current?.key === key
+          ? created.current.file
+          : await api.createFile(source.name.trim(), source.baseCurrency);
+      created.current = { key, file };
       const changes: Change[] = [];
       const account = source.accountName.trim();
       const depot = source.depotName.trim();
@@ -438,6 +457,7 @@ export function useAddPortfolioFileMutation() {
         });
       }
       if (changes.length > 0) await api.applyChanges(file.id, changes);
+      created.current = null;
       return file;
     },
     onSuccess: async (file) => {
@@ -567,9 +587,10 @@ export function useSaveAccountingRulesMutation() {
   const { selectedFileId } = usePortfolio();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: { content: string; scope?: 'file' | 'global'; revision?: string }) => {
+    /** `expectedVersion`: the rules version the draft started from (409 rules-changed if it moved on). */
+    mutationFn: (params: { content: string; scope?: 'file' | 'global'; expectedVersion?: string }) => {
       if (!selectedFileId) throw new Error('No file selected');
-      return api.saveAccountingRules(selectedFileId, params.content, params.scope ?? 'file', params.revision);
+      return api.saveAccountingRules(selectedFileId, params.content, params.scope ?? 'file', params.expectedVersion);
     },
     onSuccess: async () => {
       await Promise.all([
@@ -581,7 +602,7 @@ export function useSaveAccountingRulesMutation() {
 }
 
 export function useImportMutation() {
-  const { selectedFileId } = usePortfolio();
+  const { selectedFileId, locale } = usePortfolio();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (params: {
@@ -604,6 +625,7 @@ export function useImportMutation() {
           accountUuid: params.accountUuid,
           skipDuplicates: params.skipDuplicates,
           source: 'web-ui',
+          language: locale,
         });
       }
       return api.importPdf(selectedFileId, {

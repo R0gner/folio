@@ -107,7 +107,9 @@ class ArchitectureTest {
             MutationExecutor.class, // preview copy in a fresh temp directory
             WriteService.class, // createFile: new file only, non-replacing rename
             PortfolioImportAdapter.class, // uploaded import documents in temp files
-            AuditLogService.class, RotatingLogFile.class); // append-only logs
+            AuditLogService.class, RotatingLogFile.class, // append-only logs
+            // Renames Folio's own per-file state (audit, snapshots, rules) once at startup (#88)
+            dev.folio.service.FileIdMigration.class);
         Set<String> writes = Set.of("write", "writeString", "move", "copy", "newOutputStream", "newBufferedWriter");
         noClasses().that(not(allowed))
             .should().callMethodWhere(describe("a file write on java.nio.file.Files",

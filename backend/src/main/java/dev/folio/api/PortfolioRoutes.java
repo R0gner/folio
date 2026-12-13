@@ -187,8 +187,8 @@ public class PortfolioRoutes {
                 throw new dev.folio.service.ServiceExceptions.ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(),
                     "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
             }
-            return quoteUpdates.refreshFile(ctx.pathParam("id"));
-        });
+            return quoteUpdates.refreshFile(ctx.pathParam("id"), ctx.queryParam("source"));
+        }).query(ApiParam.string("source", "Who asked, recorded in the activity log (default api)"));
     }
 
     /** {@code asOf}, or {@code to} as its alias. */

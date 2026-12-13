@@ -22,7 +22,7 @@ cd backend && ./gradlew openApi
 
 - **Monetary amounts:** Decimal numbers in major currency units (e.g. `12345.67` for EUR). The active reporting currency is always included as `currency` (ISO 4217, e.g. `"EUR"`, `"USD"`).
 - **Shares & unit prices:** Decimal numbers with full PP precision (shares up to 8 decimal places, unit prices up to 4–8 decimal places).
-- **Rates & ratios (`ttwror`, `irr`, `volatility`, `maxDrawdown`, `unrealizedGainPct`, `weight`, `yieldOnCost`):** Expressed as **fractions** (`0.0723` = `7.23%`), rounded to 8 decimal places. `null` when mathematically undefined for the interval.
+- **Rates & ratios (`ttwror`, `irr`, `volatility`, `maxDrawdown`, `unrealizedGainPct`, `weight`, `yieldOnCost`):** Expressed as **fractions** (`0.0723` = `7.23%`), rounded to 8 decimal places. `null` when mathematically undefined for the interval; a `weight` (share of a total) is `null` while that total is not positive.
 - **Numbers in request bodies:** a numeric string (`"amount": "12"`) is accepted like the number (Jackson's default coercion); anything else that is not a number is `422`.
 - **Dates & timestamps:** Dates use ISO 8601 `YYYY-MM-DD`. Timestamps use ISO 8601 UTC `YYYY-MM-DDTHH:mm:ssZ`.
 - **Common query parameters** (on `/api/v1/files/{id}/*` read endpoints):
@@ -46,9 +46,11 @@ Controlled by `AUTH_MODE` (`none` default, or `password`) and optional `FOLIO_AP
     - A valid `folio_session` HTTP-only cookie (obtained via `POST /api/v1/auth/login`), OR
     - An `Authorization: Bearer <token>` header matching one of `FOLIO_API_TOKENS` (the scheme name is case-insensitive: `bearer` works too).
   - Unauthenticated requests receive `401 Unauthorized` (RFC 9457 Problem JSON).
+- When `FOLIO_API_TOKENS` is set without `AUTH_MODE=password`, every non-public endpoint needs a Bearer token and a browser cannot sign in: `GET /auth/status` reports `authMode: "token"`, `POST /auth/login` answers `401`, the web UI shows "only reachable with an API token", and the server logs a WARN line at startup.
 - `FOLIO_CORS_ORIGINS` (comma-separated) lists browser origins that get CORS headers. A request from any other origin is answered normally but without CORS headers (the browser withholds it); a mutating request from a foreign origin is `403 forbidden-origin`.
 
 ### `GET /api/v1/auth/status`
+`authMode`: `none`, `password` or `token` (API tokens only, see above).
 ```json
 {
   "authMode": "none",
@@ -105,9 +107,9 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 Standard problem types:
 - `bad-request` (400)
 - `unauthorized` (401)
-- `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints)
+- `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints, including quote-source keys, the PP preferences import and the PP login/logout)
 - `not-found` (404)
-- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or code `revision-conflict`: a settings write based on a revision that is no longer current, see "Settings revisions")
+- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or codes `rules-changed` / `keys-changed`: a settings write whose `expectedVersion` is no longer current, see "Settings versions")
 - `unprocessable-entity` (422 — batch transaction validation error; atomic abort with zero mutation)
 - `internal-error` (500)
 
@@ -129,6 +131,9 @@ Standard problem types:
 
 ### `GET /api/v1/files`
 Lists all discovered `.portfolio` and `.xml` files in `FOLIO_DATA_DIR`.
+
+- `id`: the file name without extension in lower case; German umlauts are transliterated (`ä` → `ae`, `ß` → `ss`), other diacritics stripped (`é` → `e`), any other run of characters outside `a-z0-9_-` becomes `-` (`Ölfeld-Ä.xml` → `oelfeld-ae`); a clash gets `-2`, `-3`, ... Ids that changed with this rule (non-ASCII names used to drop the letters) get their audit log, snapshots, daily backups and accounting rules moved to the new id once at startup (logged); `FOLIO_FILE_PASSWORDS` still accepts the old id.
+- `revision`: a per-process counter, not stored. It starts at 1 when Folio loads the file and grows with every write or reload, so after a restart it starts at 1 again. Compare revisions for inequality, never with "greater than" across restarts.
 ```json
 {
   "files": [
@@ -218,7 +223,7 @@ Query params: `asOf`, `currency`, `limit` (1–1000, default 100), `offset`.
 Read-only statement of one cash account or depot, as Portfolio Performance's account/depot views show it. Independent of the global `filter`. Unknown UUID → `404`. Entries are newest first; with `asOf` only the bookings up to and including that day (so the newest entry's `balance` equals `balance`). MCP: `folio_get_ledger`.
 
 - `kind: "ACCOUNT"`: `balance` in the account `currency` (plus `balanceInReportingCurrency`); each entry's `amount` is signed (inflow positive, per PP's credit/debit type) and `balance` is the running account balance after that booking. `positions` is empty.
-- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the content as of `asOf` (default today: shares, price, `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
+- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the content as of `asOf` (default today: shares, price (`null` without a quote), `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
 - `counterpartyName` / `counterpartyUuid` name the other side of a cross entry (the depot of a buy, the other account of a transfer).
 - `note` is the user's note; `externalId` the `[ref:…]` marker stored with it (as in the transactions list).
 
@@ -311,6 +316,10 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
 ### `GET /api/v1/files/{id}/holdings`
 Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeClosed` (boolean, default `false` — either alias includes closed positions with `shares == 0`).
 
+Like PP's statement of assets, `totalValue` = `securitiesValue` + `cashValue`, and every `weight` (holdings, `cashAccounts`, `cashWeight`) is a share of `totalValue`, so they add up to 1. While `totalValue` is not positive every weight is `null` (no meaningful share). PP states are reported, not hidden:
+- **Negative position** (a depot sold or transferred out more shares than it held): the security stays in the list with its negative `shares` and PP's (negative) `marketValue`, `closed: false`, and `negativeShares: true` (set whenever one depot holds negative shares of it, PP's consistency check).
+- **No quote** (no price at all, or only zero prices): PP still values the position from its bookings, so `marketValue` stays PP's value, but `currentPrice`, `currentPriceDate` and `unrealizedGainPct` are `null` (the UI shows "No quote").
+
 ```json
 {
   "fileId": "sample",
@@ -320,6 +329,7 @@ Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeCl
   "totalValue": 127920.65,
   "securitiesValue": 124500.50,
   "cashValue": 3420.15,
+  "cashWeight": 0.0267365,
   "holdings": [
     {
       "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
@@ -344,7 +354,8 @@ Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeCl
       "closed": false,
       "weight": 0.11309746,
       "dividendsTotal": 845.20,
-      "retired": false
+      "retired": false,
+      "negativeShares": false
     }
   ],
   "cashAccounts": [
@@ -624,7 +635,7 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`
 Query params: `filter`, `from`, `to`, `currency`.
 
-Returns historical category valuations for a single taxonomy over the requested date range (downsampled to at most 140 evenly spaced dates including `from` and `to`, computed via PP's `ClientSnapshot` + `GroupByTaxonomy`). Includes an `Unassigned` (`"$unassigned$"`) series only if non-zero at any sampled date. `values` aligns 1:1 with `dates`.
+Returns historical category valuations for a single taxonomy over the requested date range (downsampled to at most 140 evenly spaced dates including `from` and `to`, computed via PP's `ClientSnapshot` + `GroupByTaxonomy`). Includes an `Unassigned` (`"$unassigned$"`) series only if non-zero at any sampled date. `values` aligns 1:1 with `dates`. Values are the real net values, negative ones included (a category with a loan or an overdrawn account), so the last point equals `actualValue` from `GET /taxonomies`.
 ```json
 {
   "fileId": "sample",
@@ -732,7 +743,7 @@ Query params:
 - `sortBy`: `"entryDate"` (default) | `"exitDate"` | `"security"` | `"shares"` | `"entryValue"` | `"exitValue"` | `"profitLoss"` | `"returnPct"` | `"irr"` | `"holdingPeriodDays"` (invalid returns `400 bad-request`)
 - `sortDir`: `"desc"` (default) | `"asc"` (invalid returns `400 bad-request`)
 
-Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). `winningTrades` / `losingTrades` count closed trades with a gain / loss (open and break-even trades have no result); `winRate` = wins / (wins + losses), `null` without any. Per-security collector exceptions (if any) are reported in `warnings` rather than failing the whole request. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
+Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). `winningTrades` / `losingTrades` count closed trades with a gain / loss (open and break-even trades have no result); `winRate` = wins / (wins + losses), `null` without any. Per-security collector exceptions are reported in `warnings` rather than failing the whole request: `{securityUuid, securityName, reason}` with PP's reason (`NO_HOLDINGS_FOR_SELL`, `MISSING_HOLDINGS_FOR_SELL`, `NO_HOLDINGS_FOR_TRANSFER`, `MISSING_HOLDINGS_FOR_TRANSFER`: a sale or transfer out of more shares than held). PP then has no trades for that security, so it is missing from `trades` and `summary`; the web UI shows these warnings above the list. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
 
 ```json
 {
@@ -780,7 +791,7 @@ Computes matched FIFO trades directly via Portfolio Performance's native `TradeC
 ## 14. Quote Refresh (EoD)
 
 ### `POST /api/v1/files/{id}/quotes/refresh`
-Triggers an on-demand End-of-Day quote refresh for all non-retired securities in the file using Portfolio Performance's configured `QuoteFeed` providers, persists the updated file atomically (with optimistic `mtime`/hash guard), bumps `revision`, and invalidates caches.
+Triggers an on-demand End-of-Day quote refresh for all non-retired securities in the file using Portfolio Performance's configured `QuoteFeed` providers. A refresh that brings new prices is a normal write (one changeset through the operation core): pre-write snapshot, atomic save with optimistic `mtime`/hash guard, `revision` bump, cache invalidation and an audit entry `QUOTES_REFRESHED` (`changes[0].op: "quotes.refresh"`, `count` = updated securities). A refresh without new prices writes nothing (no snapshot, no audit, `saved: false`). Optional query `source` is recorded in the audit entry (default `api`; MCP `folio_refresh_quotes` records `mcp`). The automatic nightly refresh (`FOLIO_QUOTE_REFRESH`) saves without a pre-write snapshot (the daily backup is its restore point) and writes only the audit entry (`source: "scheduler"`).
 
 Response (`200 OK`):
 ```json
@@ -798,23 +809,24 @@ Response (`200 OK`):
 ```
 `skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, and ones whose quote source has no API key / PP login in Folio (those also in `missingCredentials`; they are not sent to the provider and appear in the notices). Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
 
-### Settings revisions
-Settings stored beside the portfolios (accounting rules, quote source keys) carry a `revision` (opaque string) on
-every read, also as `ETag` on `GET /files/{id}/accounting-rules`. A write may send it back, as body field `revision`
-or `If-Match` header; when the setting changed since (another tab, an agent, an edit on disk), the write changes
-nothing and answers `409` with `code: "revision-conflict"` and `params.revision` = the current revision. Without a
-revision a write replaces whatever is stored (as before). Every settings write is all or nothing and replaces its
-file atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE`).
+### Settings versions
+Settings stored beside the portfolios carry a `version` (opaque string) on every read: accounting rules
+(`GET /files/{id}/accounting-rules`, a hash of the rules in effect, `default` for the starter template) and each
+quote source's keys (`GET /quote-sources`, `sources[].version`, a counter per source). A write may send it back as
+`expectedVersion`; when the setting changed since (another tab, an agent, for rules also an edit on disk), the write
+changes nothing and answers `409` with `code: "rules-changed"` or `"keys-changed"` and `params.version` = the current
+version. Without `expectedVersion` a write replaces whatever is stored (as before). Every settings write is all or
+nothing and replaces its file atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE`).
 
 ### Quote sources (credentials, instance-wide)
 PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir>/quote-sources/state.json` (API keys) and `<dataDir>/quote-sources/pp-token` (PP refresh token, PP's own format), both mode `600`. Keys are never returned, only a masked `hint` (`••••1234`).
 
 | Method & path | Body | Result |
 |---|---|---|
-| `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl,lastCheck,revision}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
-| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."},"revision":"3"}` (empty value removes; `revision` optional, the source's from `GET`) | status; all or nothing: an unknown key name answers `422 quote-source-unknown` and changes no key; a stale `revision` answers `409 revision-conflict` |
+| `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl,lastCheck,version}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
+| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."},"expectedVersion":"3"}` (empty value removes; `expectedVersion` optional, the source's `version` from `GET`) | status; all or nothing: an unknown key name answers `422 quote-source-unknown` and changes no key; a stale `expectedVersion` answers `409 keys-changed`; `403 read-only` under `FOLIO_READ_ONLY` |
 | `POST /api/v1/quote-sources/{id}/check` | | status; tries the stored key with one historical fetch for a security on that source (nothing saved) and stores `lastCheck {at, ok, security, error}`. Also runs after every key change/import. A rejected key raises a `quote-key-rejected` notice |
-| `DELETE /api/v1/quote-sources/{id}/keys` | optional `If-Match: "<revision>"` | status |
+| `DELETE /api/v1/quote-sources/{id}/keys` | optional query `?expectedVersion=<version>` | status; stale version `409 keys-changed`; `403 read-only` under `FOLIO_READ_ONLY` |
 | `POST /api/v1/quote-sources/import-prefs` | multipart `file` or raw body: desktop `name.abuchen.portfolio.ui.prefs` | `{imported:[sourceId], keys:n}`; `422` when it holds no known key |
 | `POST /api/v1/quote-sources/pp/login` | | `{authorizeUrl}`: open in the browser |
 | `POST /api/v1/quote-sources/pp/login/complete` | `{"redirectUrl":"http://localhost:49968/success?code=...&state=..."}` | status; only `code`/`state` are forwarded to PP's callback server inside Folio |
@@ -822,7 +834,7 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 | `POST /api/v1/quote-sources/pp/logout` | | status |
 
 ### `GET /api/v1/notices` (UI: "Meldungen" / Alerts)
-Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
+Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT), `file-unreadable` (a loaded file changed on disk and no longer parses; `sourceName` = file name, `detail` and `items[0].detail` = the parse error, `items[0].fileId`; Folio keeps serving the last loaded state, writes answer `409 file-unreadable`; gone once the file loads again). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
 
 - `POST /api/v1/notices/errors/{id}/resolve` marks one error done; `POST /api/v1/notices/errors/resolve` all. Both return the list.
 
@@ -838,6 +850,7 @@ The log (stdout/stderr) is also written to `<dataDir>/logs/folio.log`, rotated a
 All mutating endpoints (`POST`/`PATCH`/`DELETE` on portfolio data, backup restore, quote refresh) respect:
 - `AUTH_MODE` (same auth rules as read endpoints; `none` allows writes without token, `password` requires session cookie or Bearer token in `FOLIO_API_TOKENS`).
 - `FOLIO_READ_ONLY=true` -> immediately returns `403 read-only` (RFC 9457 Problem JSON).
+- A file changed outside Folio: `409 file-changed` until the watcher has reloaded it (retry then), or `409 file-unreadable` when the version on disk does not load (repair the file or restore a backup; a retry cannot help).
 - Pre-Write Snapshot Backup: every structural write creates 1 snapshot in `<dataDir>/backups/<fileId>/` before applying changes, saves atomically (`mtime` + SHA-256 guard, `.tmp` -> `fsync` -> `ATOMIC_MOVE`), bumps `revision`, invalidates Caffeine caches, and appends an entry to `<dataDir>/audit/<fileId>.jsonl`.
 
 ### `POST /api/v1/files/{id}/transactions`
@@ -934,8 +947,8 @@ Response (`200 OK`):
 }
 ```
 
-### `GET /api/v1/search/securities?q=<query>`
-Searches PP Core's native `SecuritySearchProvider`s (Yahoo Finance + Portfolio Report). A `q` that is empty after trimming (spaces, control characters such as `%00`) is `422`; PP's "More results available" marker row is not returned as a result.
+### `GET /api/v1/search/securities?q=<query>&limit=50`
+Searches PP Core's native `SecuritySearchProvider`s (Yahoo Finance + Portfolio Report). A `q` that is empty after trimming (spaces, control characters such as `%00`) is `422`; PP's "More results available" marker row is not returned as a result. `limit` (default 50, max 1000) caps `results`; `totalCount` is the number of hits before the cap. One hit per security as PP desktop groups them: `ticker`, `currency`, `exchange` and `feed` are the primary market (the first of PP's exchange order), `markets[]` lists every listing (`ticker`, `currency`, `exchange`; one entry for a hit with a single listing). MCP `folio_search_securities` takes the same `limit`.
 Response (`200 OK`):
 ```json
 {
@@ -950,9 +963,11 @@ Response (`200 OK`):
       "feed": "YAHOO",
       "feedUrl": null,
       "exchange": "XETRA",
-      "source": "Yahoo Finance"
+      "source": "Yahoo Finance",
+      "markets": [{ "ticker": "EUNL.DE", "currency": "EUR", "exchange": "XETRA" }]
     }
-  ]
+  ],
+  "totalCount": 1
 }
 ```
 
@@ -1119,19 +1134,19 @@ Response (`200 OK`):
   "source": "default",
   "content": "# Portfolio Accounting Rules (Starter Template)\n...",
   "markdown": "# Portfolio Accounting Rules (Starter Template)\n...",
-  "revision": "0"
+  "version": "default"
 }
 ```
-*Note:* `markdown` mirrors `content` for backward compatibility. `revision` (also the `ETag`) identifies the rules in effect for the file (a hash of the file or global document; `"0"` for the template in any language).
+*Note:* `markdown` mirrors `content` for backward compatibility. `version` identifies the rules in effect for the file (a hash of the file or global document, so an edit of the `.md` on disk changes it too; `default` for the starter template in any language).
 
 ### `PUT /api/v1/files/{id}/accounting-rules`
-Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other). With `revision` (or `If-Match`) the save is refused with `409 revision-conflict` when the rules in effect for the file changed since that revision; without it the last save wins. Respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
+Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other). Optional `expectedVersion` (the `version` the edit started from): when the file's active rules have another version by now, nothing is saved and the answer is `409 rules-changed` with `params.version` = the current version (the web UI then offers "reload" / "save anyway"); without it the last write wins. MCP `folio_save_accounting_rules` takes the same optional `expectedVersion`. Respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
 Request:
 ```json
 {
   "content": "# My Portfolio Accounting Rules\n...",
   "scope": "file",
-  "revision": "0"
+  "expectedVersion": "default"
 }
 ```
 (`scope`: `"file"` [default -> `<dataDir>/<fileId>.accounting.md`] or `"global"` [-> `<dataDir>/accounting-rules.md`]).
@@ -1143,7 +1158,7 @@ Response (`200 OK`):
   "source": "file",
   "content": "# My Portfolio Accounting Rules\n...",
   "markdown": "# My Portfolio Accounting Rules\n...",
-  "revision": "3f2a9c41d07be815"
+  "version": "3f2a9c1d7e5b4a60"
 }
 ```
 
@@ -1256,6 +1271,16 @@ Content-Type: `multipart/form-data`
   - `accountUuid`: optional target cash account UUID
   - `skipDuplicates`: boolean (default `true`)
   - `source`: optional audit actor label (default `"csv-import"`)
+  - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
+    detection below for every amount column. Any other value is `422`.
+  - `language`: optional UI language tag (`de`, `en`, ...); only a tie-breaker, see below. The web UI sends its language.
+
+Amount columns of PP's CSV importer (`generic`, `auto` fallback, PP configurations; shares, value, fees,
+taxes, exchange rate, ...) are parsed with one of PP's own amount formats, chosen per column in this order:
+`numberFormat`; the column's values (`1.234,56`, `12,5` → decimal comma; `1,234.56`, `12.5` → decimal point);
+the file's other amount columns, when every value of the column is ambiguous (`1.234`) or the column
+contradicts itself; the decimal separator of `language`; PP's guess from the server locale. The Trade Republic
+and XTB extractors parse their own formats and ignore both parameters.
 
 Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
 Rows PP cannot read (impossible date, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
@@ -1313,6 +1338,10 @@ Response `200`:
 }
 ```
 
+- `warnings`: non-fatal findings. Like PP desktop, a sale or depot transfer of more shares than the depot
+  holds is booked (no `422`); when the changeset leaves a depot with negative shares of a security it did not
+  have before, `warnings` carries PP's consistency-check message, e.g.
+  `"Security 'X' in portfolio 'Y' has negative shares: -2"`.
 - One pre-write snapshot (`backupId`) and one audit entry per changeset (`action` is the operation's
   own action for a single change, `CHANGESET_APPLIED` otherwise; `operations` lists the names).
 - `changed: false` (e.g. every transaction a duplicate, an update whose values are already set, a
@@ -1361,7 +1390,7 @@ Response `200`:
 | `watchlist.create` | `name` (unique; watchlists are addressed by name and a `ref` binds to it), `securityUuids[]` |
 | `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]` |
 | `watchlist.delete` | `name` |
-| `reportingPeriod.add` | `code` (PP period code, e.g. `L1Y6` last 1 year 6 months, `D30`, `T20` trading days, `S2020-03-01` since, `F2024-01-01_2024-12-31`, `Y2023`, `X` YTD, `M`/`W`/`Q` current, `A`/`B`/`C`/`Z` previous week/month/quarter/year, `P`/`E` previous (trading) day); no-op if listed. Codes that describe no usable period are `422 period-invalid`, the same rules as the web UI form: years+months > 0 with months 0–11, days > 0, `F` from on or before to, `Y` 1901–9999 (also for `reportingPeriods.set`; `remove` accepts any listed code). Stored in the file's `reporting-periods` settings, shared with PP desktop. While the file holds none, PP's defaults (last 1, 2, 3 years) are listed and stored with the first change |
+| `reportingPeriod.add` | `code` (PP period code, e.g. `L1Y6` last 1 year 6 months, `D30`, `T20` trading days, `S2020-03-01` since, `F2024-01-01_2024-12-31`, `Y2023`, `X` YTD, `M`/`W`/`Q` current, `A`/`B`/`C`/`Z` previous week/month/quarter/year, `P`/`E` previous (trading) day); no-op if listed. Codes that describe no usable period are `422 period-invalid`, the same rules as the web UI form: years+months > 0 with years 0–100 and months 0–11, days 1–36500, `F` from on or before to, `Y` 1901–9999 (also for `reportingPeriods.set`; `remove` accepts any listed code). Stored in the file's `reporting-periods` settings, shared with PP desktop. While the file holds none, PP's defaults (last 1, 2, 3 years) are listed and stored with the first change |
 | `reportingPeriod.remove` | `code` |
 | `reportingPeriods.set` | `codes[]` (whole list in display order) |
 | `plan.create` | `name` (unique; plans are addressed by name), `type` (`PURCHASE_OR_DELIVERY`, `DEPOSIT`, `REMOVAL`, `INTEREST`), `securityUuid`, `portfolioUuid`, `accountUuid`, `start`, `intervalMonths` (1..12) or `intervalWeeks` (1..52), `amount`, `fees`, `taxes`, `autoGenerate`, `note` |
@@ -1369,11 +1398,11 @@ Response `200`:
 | `plan.delete` | `name` (booked transactions stay) |
 | `plan.execute` | `name`: books every execution due up to today (no-op when nothing is due) |
 | `attributeType.create` | `name` (unique per target), `columnLabel`, `target` (`SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `kind` (`TEXT`, `NUMBER`, `AMOUNT`, `PERCENT` as fraction, `SHARES`, `DATE`, `BOOLEAN`) |
-| `attributeType.update` | `id`, `name`, `columnLabel` |
-| `attributeType.delete` | `id` (its values are removed everywhere) |
+| `attributeType.update` | `id`, `target` (optional: `SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `name`, `columnLabel`. PP's built-in `logo` uses one id for several targets: an id that exists for more than one target needs `target`, else `422` naming the targets |
+| `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |
 | `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
 | `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
-| `import.csv` | `file`, `preset`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
+| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 

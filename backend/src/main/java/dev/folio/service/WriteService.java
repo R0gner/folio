@@ -247,6 +247,10 @@ public class WriteService {
         return executor;
     }
 
+    public AuditLogService auditLog() {
+        return auditLog;
+    }
+
     public void requireWritable() {
         executor.requireWritable();
     }
@@ -273,8 +277,8 @@ public class WriteService {
         return new DeleteTransactionResult(fileId, r.deletedUuid(), r.deletedCrossEntry(), res.revision(), res.backupId());
     }
 
-    public SecuritySearchResponse searchSecurities(String query) {
-        return runCore(() -> writeAdapter.searchSecurities(query));
+    public SecuritySearchResponse searchSecurities(String query, int limit) {
+        return runCore(() -> writeAdapter.searchSecurities(query, limit));
     }
 
     public InstrumentMutationResponse createInstrument(String fileId, InstrumentOps.CreateInput input,
@@ -394,13 +398,13 @@ public class WriteService {
         return accountingRules.getRules(fileId, lang);
     }
 
-    /** {@code expectedRevision}: see {@link AccountingRulesService#saveRules}; null = no check. */
+    /** {@code expectedVersion}: see {@link AccountingRulesService#saveRules}; null = no check (last write wins). */
     public AccountingRulesService.AccountingRulesResponse saveAccountingRules(
-            String fileId, String content, String scope, String expectedRevision, String source) throws IOException {
+            String fileId, String content, String scope, String expectedVersion, String source) throws IOException {
         requireWritable();
         registry.require(fileId);
         AccountingRulesService.AccountingRulesResponse saved =
-            accountingRules.saveRules(fileId, content, scope, expectedRevision);
+            accountingRules.saveRules(fileId, content, scope, expectedVersion);
         auditLog.append(fileId, "ACCOUNTING_RULES_UPDATED",
             "Saved " + saved.source() + " accounting rules (" + content.length() + " chars)",
             null, List.of(), (source == null || source.isBlank()) ? "api" : source);

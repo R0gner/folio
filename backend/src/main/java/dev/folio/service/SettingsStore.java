@@ -29,7 +29,7 @@ import java.util.function.UnaryOperator;
  * log): portfolio files go through {@link MutationExecutor}, everything else Folio stores goes through here.
  *
  * <p>An {@link #update} reads the document from disk under a per-document lock, checks the caller's expected
- * revision (409 {@code revision-conflict} on a mismatch), applies the change to that fresh copy (a change that
+ * revision (409 with the store's conflict code, e.g. {@code rules-changed}, on a mismatch), applies the change to that fresh copy (a change that
  * throws leaves memory and disk untouched: validate all, then apply), and replaces the file atomically (temp
  * file, fsync, atomic move, directory fsync). The revision is a hash of the document's bytes, so an edit made
  * outside Folio is a conflict too, and an absent document has revision {@value #ABSENT}.
@@ -58,21 +58,27 @@ public final class SettingsStore<T> {
     private final Codec<T> codec;
     private final boolean ownerOnly;
     private final String name;
+    private final ErrorCode conflictCode;
 
-    private SettingsStore(Path file, Codec<T> codec, boolean ownerOnly, String name) {
+    private SettingsStore(Path file, Codec<T> codec, boolean ownerOnly, String name, ErrorCode conflictCode) {
         this.file = file.toAbsolutePath().normalize();
         this.codec = codec;
         this.ownerOnly = ownerOnly;
         this.name = name;
+        this.conflictCode = conflictCode;
     }
 
-    /** A document stored with {@code codec}; {@code ownerOnly} files get mode 0600 (credentials). */
-    public static <T> SettingsStore<T> of(Path file, String name, Codec<T> codec, boolean ownerOnly) {
-        return new SettingsStore<>(file, codec, ownerOnly, name);
+    /**
+     * A document stored with {@code codec}; {@code ownerOnly} files get mode 0600 (credentials). {@code conflictCode}
+     * is the 409 code of a stale expected version (one per document kind: {@code rules-changed}, {@code keys-changed}).
+     */
+    public static <T> SettingsStore<T> of(Path file, String name, Codec<T> codec, boolean ownerOnly,
+                                          ErrorCode conflictCode) {
+        return new SettingsStore<>(file, codec, ownerOnly, name, conflictCode);
     }
 
     /** A UTF-8 text document (absent = empty string). {@code name} appears in conflict errors. */
-    public static SettingsStore<String> text(Path file, String name) {
+    public static SettingsStore<String> text(Path file, String name, ErrorCode conflictCode) {
         return new SettingsStore<>(file, new Codec<>() {
             @Override
             public String decode(byte[] bytes) {
@@ -88,7 +94,7 @@ public final class SettingsStore<T> {
             public String empty() {
                 return "";
             }
-        }, false, name);
+        }, false, name, conflictCode);
     }
 
     public Path file() {
@@ -119,7 +125,10 @@ public final class SettingsStore<T> {
             throws IOException {
         synchronized (LOCKS.computeIfAbsent(file, p -> new Object())) {
             byte[] before = readBytes(file);
-            requireRevision(expectedRevision, revisionOf(before), name);
+            String current = revisionOf(before);
+            requireRevision(expectedRevision, current, conflictCode, Map.of("document", name, "version", current),
+                "The " + name + " changed since version " + expectedRevision + " was read (now " + current
+                    + "). Read it again and reapply the change.");
             T base = before == null ? codec.empty() : codec.decode(before);
             T next = change.apply(base);
             byte[] after = codec.encode(next);
@@ -129,13 +138,14 @@ public final class SettingsStore<T> {
         }
     }
 
-    /** Throws the 409 {@code revision-conflict} when {@code expected} is given and differs from {@code current}. */
-    public static void requireRevision(@Nullable String expected, String current, String document) {
+    /**
+     * Throws the 409 conflict ({@code code}, e.g. {@code rules-changed}) when {@code expected} is given and differs
+     * from {@code current}; {@code params} should carry the current version so a client can show or reload it.
+     */
+    public static void requireRevision(@Nullable String expected, String current, ErrorCode code,
+                                       Map<String, Object> params, String message) {
         if (expected == null || expected.isBlank() || expected.equals(current)) return;
-        throw new RevisionConflictException(ErrorCode.REVISION_CONFLICT,
-            Map.of("document", document, "revision", current),
-            "The " + document + " changed since revision " + expected + " was read (now " + current
-                + "). Read it again and reapply the change.");
+        throw new RevisionConflictException(code, params, message);
     }
 
     /** Revision of stored bytes: the first 16 hex digits of their SHA-256, {@value #ABSENT} for no document. */

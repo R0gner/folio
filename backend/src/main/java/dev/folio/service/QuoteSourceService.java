@@ -61,9 +61,10 @@ public class QuoteSourceService implements AutoCloseable {
     public record SourceStatus(String id, String name, @Doc(allowed = {"account", "api_key"}) String kind,
                                boolean required, boolean ready, List<KeyState> keys, int securities,
                                @Nullable String helpUrl, @Nullable KeyCheck lastCheck,
-                               @Doc("Revision of this source's keys; send it back when changing them, so a change "
-                                   + "made elsewhere in the meantime is not overwritten (409 revision-conflict).")
-                               String revision) {}
+                               @Doc("Version of this source's keys (a counter); send it back as `expectedVersion` "
+                                   + "when changing them, so a change made elsewhere in the meantime is not "
+                                   + "overwritten (409 keys-changed).")
+                               String version) {}
 
     public record AccountStatus(boolean loggedIn, boolean expired, @Nullable String email, @Nullable String plan,
                                 @Nullable Instant lastCheckAt, @Nullable String lastCheckResult) {}
@@ -87,7 +88,7 @@ public class QuoteSourceService implements AutoCloseable {
         public String ppLastCheckResult;
         public Map<String, List<QuoteFailure>> lastRefreshFailures = new HashMap<>();
         public Map<String, KeyCheck> keyChecks = new HashMap<>();
-        /** Bumped on every change of a source's keys; the revision the key forms send back. */
+        /** Bumped on every change of a source's keys; the API's {@code version} the key forms send back. */
         public Map<String, Long> keyRevisions = new TreeMap<>();
 
         /** Missing maps (older or hand-edited files) as empty ones. */
@@ -143,7 +144,7 @@ public class QuoteSourceService implements AutoCloseable {
             public State empty() {
                 return new State();
             }
-        }, true);
+        }, true, ErrorCode.KEYS_CHANGED);
         this.prefsFile = prefsFile != null ? prefsFile : dataDir.resolve(PREFS_FILE_NAME);
         this.registry = registry;
     }
@@ -284,10 +285,10 @@ public class QuoteSourceService implements AutoCloseable {
     // ---- API keys -------------------------------------------------------------------------------
 
     /**
-     * Sets keys of one source, all or none. {@code expectedRevision} is the source's revision the form was
-     * opened with ({@link SourceStatus#revision}); null skips the check.
+     * Sets keys of one source, all or none. {@code expectedVersion} is the source's version the form was
+     * opened with ({@link SourceStatus#version}); null skips the check.
      */
-    public QuoteSourcesStatus setKeys(String sourceId, Map<String, String> values, @Nullable String expectedRevision) {
+    public QuoteSourcesStatus setKeys(String sourceId, Map<String, String> values, @Nullable String expectedVersion) {
         Source source = QuoteSourceCatalog.byId(sourceId)
             .filter(s -> s.kind() == Kind.API_KEY)
             .orElseThrow(() -> new ValidationException(ErrorCode.QUOTE_SOURCE_UNKNOWN, Map.of("id", String.valueOf(sourceId)),
@@ -300,7 +301,7 @@ public class QuoteSourceService implements AutoCloseable {
                     source.name() + " has no key " + key);
             }
         }
-        update(source.id(), expectedRevision, s -> {
+        update(source.id(), expectedVersion, s -> {
             values.forEach((key, value) -> {
                 String v = value == null ? "" : value.trim();
                 if (v.isEmpty()) s.keys.remove(key);
@@ -313,11 +314,11 @@ public class QuoteSourceService implements AutoCloseable {
         return status();
     }
 
-    public QuoteSourcesStatus clearKeys(String sourceId, @Nullable String expectedRevision) {
+    public QuoteSourcesStatus clearKeys(String sourceId, @Nullable String expectedVersion) {
         Source source = QuoteSourceCatalog.byId(sourceId)
             .orElseThrow(() -> new ValidationException(ErrorCode.QUOTE_SOURCE_UNKNOWN, Map.of("id", String.valueOf(sourceId)),
                 "Unknown quote source: " + sourceId));
-        update(source.id(), expectedRevision, s -> {
+        update(source.id(), expectedVersion, s -> {
             source.keys().forEach(s.keys::remove);
             s.keyChecks.remove(source.id());
             s.bump(source.id());
@@ -460,6 +461,8 @@ public class QuoteSourceService implements AutoCloseable {
     }
 
     private static ValidationException loginFailed(Exception e) {
+        // The web UI shows only the translated sentence; PP's own reason stays in the log and the API.
+        log.warn("PP login failed: {}", e.getMessage());
         return new ValidationException(ErrorCode.PP_LOGIN_FAILED,
             Map.of("reason", e.getMessage() == null ? "" : e.getMessage()), e.getMessage());
     }
@@ -543,15 +546,19 @@ public class QuoteSourceService implements AutoCloseable {
     /**
      * Applies {@code change} to a fresh copy of the stored state and saves it ({@link SettingsStore}): when the
      * change throws or the save fails, neither the state nor PP core's keys change. With a {@code sourceId}, the
-     * change is refused (409) when that source's keys moved past {@code expectedRevision}. {@code keys} are handed
+     * change is refused (409 keys-changed) when that source's keys moved past {@code expectedVersion}. {@code keys} are handed
      * to PP core after the save, in save order.
      */
-    private void update(@Nullable String sourceId, @Nullable String expectedRevision, Consumer<State> change,
+    private void update(@Nullable String sourceId, @Nullable String expectedVersion, Consumer<State> change,
                         java.util.Collection<String> keys) {
         try {
             store.update(null, s -> {
                 if (sourceId != null) {
-                    SettingsStore.requireRevision(expectedRevision, s.revision(sourceId), "keys of " + sourceId);
+                    String current = s.revision(sourceId);
+                    SettingsStore.requireRevision(expectedVersion, current, ErrorCode.KEYS_CHANGED,
+                        Map.of("source", sourceId, "version", current),
+                        "The keys of " + sourceId + " changed since version " + expectedVersion + " (now " + current
+                            + "). Read them again (GET /quote-sources), or send no expectedVersion to overwrite.");
                 }
                 change.accept(s);
                 return s;

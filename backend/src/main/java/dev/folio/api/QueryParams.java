@@ -31,6 +31,8 @@ public final class QueryParams {
     /** Page sizes: transactions and ledger allow 1..1000, the audit log 1..500. */
     public static final int MAX_LIMIT = 1000;
     public static final int MAX_AUDIT_LIMIT = 500;
+    /** Default hits of a security search (providers return thousands for broad queries). */
+    public static final int SEARCH_LIMIT = 50;
 
     public static final ApiParam FILTER = ApiParam.string("filter",
         "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated");

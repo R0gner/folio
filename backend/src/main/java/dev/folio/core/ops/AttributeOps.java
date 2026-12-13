@@ -84,12 +84,16 @@ public final class AttributeOps {
 
     public record TypeUpdateInput(
         @Doc(value = "Attribute type id.", required = true) String id,
+        @Doc(value = "Target of the type; required when the id exists for several targets (PP's built-in logo).",
+            allowed = {"SECURITY", "ACCOUNT", "DEPOT", "PLAN"}) String target,
         @Doc("New name.") String name,
         @Doc("New column label.") String columnLabel
     ) {}
 
     public record TypeDeleteInput(
-        @Doc(value = "Attribute type id. Its values are removed everywhere.", required = true) String id
+        @Doc(value = "Attribute type id. Its values are removed everywhere.", required = true) String id,
+        @Doc(value = "Target of the type; required when the id exists for several targets (PP's built-in logo).",
+            allowed = {"SECURITY", "ACCOUNT", "DEPOT", "PLAN"}) String target
     ) {}
 
     public record SetInput(
@@ -132,7 +136,7 @@ public final class AttributeOps {
                     + "Kind and target cannot change.",
                 TypeUpdateInput.class, "ATTRIBUTE_TYPE_UPDATED",
                 (client, in, ctx) -> {
-                    AttributeType t = requireType(client, in.id());
+                    AttributeType t = requireType(client, in.id(), target(in.target()));
                     if (in.name() != null) {
                         String name = Inputs.required(in.name(), "name");
                         requireUnique(client, name, Target.of(t), t);
@@ -145,7 +149,7 @@ public final class AttributeOps {
             Operation.of("attributeType.delete", "Delete an attribute and all its values.", TypeDeleteInput.class,
                 "ATTRIBUTE_TYPE_DELETED",
                 (client, in, ctx) -> {
-                    AttributeType t = requireType(client, in.id());
+                    AttributeType t = requireType(client, in.id(), target(in.target()));
                     int removed = 0;
                     for (Attributable a : attributables(client)) {
                         if (a.getAttributes().exists(t)) {
@@ -171,7 +175,7 @@ public final class AttributeOps {
                     }
                     Map<AttributeType, Object> planned = new LinkedHashMap<>();
                     for (Map.Entry<String, JsonNode> e : in.values().entrySet()) {
-                        AttributeType t = requireType(client, e.getKey());
+                        AttributeType t = requireTypeFor(client, e.getKey(), targetOf(owner));
                         if (!t.supports(owner.getClass())) {
                             throw new CoreValidationException("Attribute '" + t.getName() + "' belongs to "
                                 + Target.of(t) + ", not to " + targetOf(owner) + ".");
@@ -218,10 +222,37 @@ public final class AttributeOps {
         throw new CoreNotFoundException("No security, cash account or depot with uuid '" + uuid + "' found.");
     }
 
-    private static AttributeType requireType(Client client, String id) {
+    /** The type an attributes.set value means: the owner's one when the id is shared (logo), else the only one. */
+    private static AttributeType requireTypeFor(Client client, String id, Target ownerTarget) {
         String tid = Inputs.required(id, "attribute type id");
-        return client.getSettings().getAttributeTypes().filter(t -> tid.equals(t.getId())).findFirst()
-            .orElseThrow(() -> new CoreNotFoundException("No attribute type with id '" + tid + "' found."));
+        List<AttributeType> matches = client.getSettings().getAttributeTypes().filter(t -> tid.equals(t.getId())).toList();
+        if (matches.size() > 1) return requireType(client, tid, ownerTarget);
+        return requireType(client, tid, null);
+    }
+
+    private static Target target(String raw) {
+        return trimToNull(raw) == null ? null : parse(Target.class, raw.trim(), "target");
+    }
+
+    /**
+     * PP's built-in types share one id across targets (logo exists for securities, accounts, depots and plans),
+     * so an id alone may be ambiguous (#302): then {@code target} picks one, and without it nothing is guessed.
+     */
+    private static AttributeType requireType(Client client, String id, Target target) {
+        String tid = Inputs.required(id, "attribute type id");
+        List<AttributeType> matches = client.getSettings().getAttributeTypes().filter(t -> tid.equals(t.getId())).toList();
+        if (matches.isEmpty()) throw new CoreNotFoundException("No attribute type with id '" + tid + "' found.");
+        if (target != null) {
+            return matches.stream().filter(t -> Target.of(t) == target).findFirst()
+                .orElseThrow(() -> new CoreNotFoundException("No attribute type with id '" + tid + "' for " + target
+                    + " found."));
+        }
+        if (matches.size() > 1) {
+            throw new CoreValidationException("Attribute type id '" + tid + "' exists for several targets ("
+                + String.join(", ", matches.stream().map(t -> String.valueOf(Target.of(t))).toList())
+                + "); pass target.");
+        }
+        return matches.get(0);
     }
 
     private static void requireUnique(Client client, String name, Target target, AttributeType self) {

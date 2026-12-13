@@ -245,7 +245,8 @@ public class McpRoutes {
             case "folio_list_reporting_periods" -> calculations.getReportingPeriods(reqStr(args, "fileId"));
             case "folio_list_plans" -> calculations.getPlans(reqStr(args, "fileId"));
             case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
-            case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"));
+            case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"),
+                optInt(args, "limit", QueryParams.SEARCH_LIMIT, 1, QueryParams.MAX_LIMIT));
             case "folio_list_backups" -> Map.of("fileId", reqStr(args, "fileId"),
                 "backups", writeService.listBackups(reqStr(args, "fileId")));
             case "folio_get_audit_log" -> writeService.listAudit(reqStr(args, "fileId"),
@@ -253,7 +254,7 @@ public class McpRoutes {
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
             case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
                 reqStr(args, "fileId"), reqText(args, "content"), optStr(args, "scope", "file"),
-                optStr(args, "revision"), "mcp");
+                optStr(args, "expectedVersion", null), "mcp");
             case "folio_create_instrument" -> writeService.createInstrument(reqStr(args, "fileId"),
                 mapper.treeToValue(args, InstrumentOps.CreateInput.class), optStr(args, "source", "mcp"));
             case "folio_update_instrument" -> writeService.patchInstrument(reqStr(args, "fileId"),
@@ -289,7 +290,7 @@ public class McpRoutes {
                 ChangesetRequest req = mapper.treeToValue(args, ChangesetRequest.class);
                 yield writeService.executor().applyChangeset(reqStr(args, "fileId"), req, null, "mcp");
             }
-            case "folio_refresh_quotes" -> quoteUpdates.refreshFile(reqStr(args, "fileId"));
+            case "folio_refresh_quotes" -> quoteUpdates.refreshFile(reqStr(args, "fileId"), "mcp");
             case "folio_list_notices" -> {
                 if (notices == null) throw new IllegalArgumentException("Notices are not available.");
                 yield notices.list();
@@ -491,8 +492,9 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_list_attributes", "List custom attribute types (id, target, kind) and the values set on securities, cash accounts, depots and savings plans.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
-        tools.add(tool("folio_search_securities", "Search PP Core security providers (Yahoo Finance, Portfolio Report) by ISIN, ticker, or name.",
-            objSchema(Map.of("query", strProp("Search query (ISIN, ticker, or name)")), List.of("query"))));
+        tools.add(tool("folio_search_securities", "Search PP Core security providers (Yahoo Finance, Portfolio Report) by ISIN, ticker, or name. One hit per security: ticker/currency are its primary market, markets lists every listing; totalCount says how many hits exist beyond limit.",
+            objSchema(Map.of("query", strProp("Search query (ISIN, ticker, or name)"),
+                "limit", intProp("Max hits (default 50, max 1000)")), List.of("query"))));
         tools.add(tool("folio_list_backups", "List Pre-Write Snapshot Backups for a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_get_audit_log", "Get append-only audit log entries for a file, newest first (paged with limit/offset).",
@@ -500,9 +502,9 @@ public class McpRoutes {
                 "offset", intProp("Entries to skip, newest first (default 0); totalCount says how many exist")), List.of("fileId"))));
         tools.add(tool("folio_get_accounting_rules", "Read active accounting guidelines markdown for a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
-        tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry. Pass the `revision` from folio_get_accounting_rules so rules changed in the meantime are not overwritten (conflict error instead).",
+        tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry. Pass expectedVersion (the version from folio_get_accounting_rules) to fail with rules-changed instead of overwriting a concurrent edit.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "content", strProp("Markdown content"), "scope", strProp("file (default) or global"),
-                "revision", strProp("Revision the edit is based on (from folio_get_accounting_rules); omit to overwrite")), List.of("fileId", "content"))));
+                "expectedVersion", strProp("Optional: version the edit is based on; omitted = last write wins")), List.of("fileId", "content"))));
         tools.add(tool("folio_create_instrument", "Create a new security/instrument (with ISIN duplicate check and optional quote fetch).",
             opToolSchema("instrument.create", false)));
         tools.add(tool("folio_update_instrument", "Update metadata, quote feed or retired flag of an existing security. Omitted fields stay unchanged.",
@@ -524,7 +526,7 @@ public class McpRoutes {
                 + "Pass 'op' to get a single operation.",
             objSchema(Map.of("op", strProp("Operation name, e.g. account.create (optional)")), List.of())));
         tools.add(tool("folio_apply_changes", applyChangesDescription(), applyChangesSchema()));
-        tools.add(tool("folio_refresh_quotes", "Refresh End-of-Day quotes via configured PP QuoteFeeds.",
+        tools.add(tool("folio_refresh_quotes", "Refresh End-of-Day quotes via configured PP QuoteFeeds. A refresh that saves new prices creates a pre-write snapshot and an activity entry.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         if (notices != null) {
             tools.add(tool("folio_list_notices", "List open problems that stay until fixed: securities whose quote source has no API key or Portfolio Performance login in Folio, an expired PP login, and quote feeds that failed in the last refresh. Credentials are entered by the user in Folio (Quote sources), never via MCP.",

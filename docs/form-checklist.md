@@ -7,8 +7,8 @@ check once the same miss happens twice (AGENTS.md section 6).
 | # | The form ... | Enforced by |
 |---|---|---|
 | 1 | Writes through the one path for its data: portfolio files via an operation (`POST /changes`, `MutationExecutor`), settings via `SettingsStore`. | `ArchitectureTest` (`savePrimitivesOnlyFromTheModeledWritePaths`, `rawFileWritesOnlyInKnownClasses`) |
-| 2 | Sends the revision it loaded (settings: `revision` / `If-Match`) and keeps it with an unsaved draft, so a draft never claims a newer base than it saw. | API: `SettingsRevisionApiTest`, `SettingsStoreTest`; client: review |
-| 3 | Shows a conflict (409 `revision-conflict`) inline with a reload: `<MutationError mutation={m} onReload={...} />`; reload shows the current data and never resubmits on its own. | review |
+| 2 | Sends the version it loaded (settings: `expectedVersion`, from the read's `version`) and keeps it with an unsaved draft, so a draft never claims a newer base than it saw. | API: `SettingsRevisionApiTest`, `SettingsStoreTest`; client: review |
+| 3 | Shows a conflict (409 `rules-changed`, `keys-changed`, ...) inline with a reload: `<MutationError mutation={m} onReload={...} />`, or, where overwriting is a sensible choice (accounting rules), a `Notice` with Reload and "Save anyway" (resends without `expectedVersion`). Reload shows the current data and never resubmits on its own. | review |
 | 4 | Is all or nothing: the server validates every entry before applying any; a rejected request changes nothing in memory or on disk. | `WritePropertiesTest` (portfolio), `SettingsStoreTest` + `SettingsRevisionApiTest` (settings), `QuoteSourcesTest.aRejectedKeyRequestChangesNothing` |
 | 5 | Treats the server as the validator: errors carry an `ErrorCode` and show translated next to the field or in `MutationError`; client hints (`FormField hint`, `min`/`max`, disabled Save) only mirror server rules, never replace them. | `everyErrorCodeIsTranslated`; mirroring: review |
 | 6 | Keeps unsaved input when the user leaves (draft in `usePersistentState`) or asks before discarding it; Discard is explicit. | review |

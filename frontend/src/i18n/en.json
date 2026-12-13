@@ -39,7 +39,8 @@
     "quotesRefreshFailed": "Refresh failed",
     "quotesPartlyRefreshed": "Quotes: {{count}} failed",
     "demoBadge": "Demo (Kommer Sample)",
-    "demoRefreshDisabled": "Demo mode uses static sample data",
+    "writeLockedDemo": "Not available in the demo",
+    "writeLockedReadOnly": "Read-only mode is active",
     "filters": "Filters",
     "settings": "Settings",
     "back": "Back",
@@ -122,7 +123,10 @@
     "returnPct": "Return %",
     "count_one": "{{count}} position",
     "count_other": "{{count}} positions",
-    "depotValue": "Portfolio value"
+    "totalValue": "Total value",
+    "cash": "Cash",
+    "negativeShares": "Negative shares",
+    "noQuote": "No quote"
   },
   "instrument": {
     "backToHoldings": "Back to Holdings",
@@ -245,7 +249,10 @@
     "empty": "No trades match your filter.",
     "none": "No trades yet.",
     "count_one": "{{count}} trade",
-    "count_other": "{{count}} trades"
+    "count_other": "{{count}} trades",
+    "incomplete": "Trades incomplete",
+    "sellWithoutHoldings": "sold more than held",
+    "transferWithoutHoldings": "transferred out more than held"
   },
   "auth": {
     "title": "Sign in to Folio",
@@ -258,7 +265,8 @@
     "unavailable": "Sign-in is unavailable. Check the server configuration.",
     "externalSessionExpiredTitle": "Session expired",
     "externalSessionExpiredDesc": "Your authentication session has expired. Sign in again to continue.",
-    "externalSessionSignIn": "Sign in again"
+    "externalSessionSignIn": "Sign in again",
+    "tokenOnly": "This instance is only reachable with an API token"
   },
   "import": {
     "title": "Import PDF / CSV",
@@ -337,6 +345,9 @@
     "discardChanges": "Discard",
     "unsavedChanges": "Unsaved",
     "rulesSaved": "Accounting rules saved.",
+    "rulesChanged": "Rules were changed meanwhile.",
+    "rulesReload": "Reload",
+    "rulesSaveAnyway": "Save anyway",
     "rulesEditorPlaceholder": "Write your portfolio accounting rules in Markdown…",
     "copyRules": "Copy",
     "copied": "Copied",
@@ -348,6 +359,8 @@
     "priceCount_other": "{{count}} prices",
     "bookingCount_one": "{{count}} transaction",
     "bookingCount_other": "{{count}} transactions",
+    "securityCount_one": "{{count}} security",
+    "securityCount_other": "{{count}} securities",
     "changes": "Changes",
     "entry": "Activity",
     "ops": {
@@ -369,6 +382,8 @@
       "instrument_deletePrices_other": "Prices of {{count}} securities deleted",
       "instrument_refreshQuotes_one": "Prices fetched",
       "instrument_refreshQuotes_other": "Prices of {{count}} securities fetched",
+      "quotes_refresh_one": "Prices updated",
+      "quotes_refresh_other": "Prices updated {{count}}×",
       "instrument_addEvent_one": "Event added",
       "instrument_addEvent_other": "{{count}} events added",
       "instrument_deleteEvent_one": "Event deleted",
@@ -540,6 +555,7 @@
   "list": {
     "search": "Search",
     "closeSearch": "Close search",
+    "clearSearch": "Clear search",
     "sort": "Sort",
     "filter": "Filter",
     "filterActive": "Filter list ({{count}} active)",
@@ -569,6 +585,8 @@
     "expired_one": "{{name}} login expired: {{count}} security without prices",
     "expired_other": "{{name}} login expired: {{count}} securities without prices",
     "expiredHint": "Sign in again under Quote sources",
+    "fileUnreadable": "“{{name}}” cannot be read",
+    "fileUnreadableHint": "Folio shows the last loaded state. Repair the file or restore a backup.",
     "refreshFailed_one": "{{count}} security: {{name}} returned no prices",
     "refreshFailed_other": "{{count}} securities: {{name}} returned no prices",
     "keyRejected_one": "{{name}} rejects the API key: {{count}} security without prices",
@@ -714,8 +732,9 @@
     "read-only": "Folio runs in read-only mode; changes are blocked.",
     "file-not-found": "The portfolio file “{{file}}” does not exist (anymore).",
     "file-changed": "“{{file}}” was changed outside Folio. Folio reloads it; please try again then.",
-    "revision-conflict": "Changed elsewhere in the meantime.",
+    "keys-changed": "The keys were changed elsewhere in the meantime.",
     "file-missing": "“{{file}}” is gone (deleted or renamed). Folio does not write.",
+    "file-unreadable": "The file “{{file}}” on disk cannot be read. Folio shows the last loaded state; repair it or restore a backup.",
     "file-unavailable": "“{{file}}” is temporarily unavailable after an error.",
     "file-exists": "A file “{{name}}” already exists.",
     "file-name-invalid": "The file name may have 1 to 80 letters, digits, spaces, _ - . and must start with a letter or digit.",
@@ -727,6 +746,7 @@
     "period-invalid": "“{{code}}” is not a valid reporting period.",
     "period-not-listed": "The reporting period is not in the list.",
     "rules-empty": "The accounting rules must not be empty.",
+    "rules-changed": "Rules were changed meanwhile.",
     "instrument-currency-locked": "The currency of “{{name}}” cannot change; it already has transactions.",
     "instrument-has-transactions": "“{{name}}” has transactions. Set it inactive instead of deleting it.",
     "instrument-in-plan": "“{{name}}” is used by the savings plan “{{plan}}”.",
@@ -736,7 +756,7 @@
     "prefs-invalid": "This is not a Portfolio Performance preferences file.",
     "prefs-too-large": "The file is too large for a preferences file.",
     "pp-login-no-code": "The pasted address contains no login code (…/success?code=…&state=…).",
-    "pp-login-failed": "Signing in to Portfolio Performance did not work. Please sign in again. ({{reason}})",
+    "pp-login-failed": "Signing in to Portfolio Performance did not work. Please sign in again.",
     "pp-login-unavailable": "The PP login is not available in this version.",
     "credentials-not-saved": "The credentials could not be saved.",
     "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with.",
@@ -780,5 +800,8 @@
     "reporting": "Reports",
     "currencyHint": "Default for every view. Base currency of the file: {{base}}",
     "tabRules": "Rules"
+  },
+  "treemap": {
+    "negativeNotInChart": "Negative values not shown"
   }
 }

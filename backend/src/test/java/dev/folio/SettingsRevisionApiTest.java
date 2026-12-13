@@ -6,10 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,8 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Settings over REST and MCP (#317): reads carry a revision, a write based on an old one is refused with 409
- * revision-conflict and changes nothing, writes without one keep working (older clients, scripts).
+ * Settings over REST and MCP (#317): reads carry a {@code version}, a write whose {@code expectedVersion} is no
+ * longer current is refused (409 rules-changed / keys-changed) and changes nothing, writes without one keep
+ * working (older clients, scripts, "save anyway").
  */
 class SettingsRevisionApiTest {
 
@@ -36,38 +33,34 @@ class SettingsRevisionApiTest {
     @Test
     void aSecondTabCannotOverwriteNewerRules() throws Exception {
         try (TestApp app = TestApp.start(dataDir)) {
-            HttpResponse<String> first = app.send("GET", RULES, null);
-            JsonNode loaded = TestApp.JSON.readTree(first.body());
-            String r0 = loaded.get("revision").asText();
-            assertEquals("\"" + r0 + "\"", first.headers().firstValue("ETag").orElseThrow());
-            // the starter template's revision does not depend on its language
-            assertEquals(r0, app.get(RULES + "?lang=de").get("revision").asText());
+            String v0 = app.get(RULES).get("version").asText();
+            // the starter template's version does not depend on its language
+            assertEquals("default", v0);
+            assertEquals(v0, app.get(RULES + "?lang=de").get("version").asText());
 
-            JsonNode a = app.json("PUT", RULES, rules("# TAB-A X", r0), 200);
-            String r1 = a.get("revision").asText();
-            assertNotEquals(r0, r1);
-            assertEquals(r1, app.get(RULES).get("revision").asText());
+            JsonNode a = app.json("PUT", RULES, rules("# TAB-A X", v0), 200);
+            String v1 = a.get("version").asText();
+            assertNotEquals(v0, v1);
+            assertEquals(v1, app.get(RULES).get("version").asText());
 
-            JsonNode conflict = app.json("PUT", RULES, rules("# TAB-B Y", r0), 409);
-            assertEquals("revision-conflict", conflict.get("code").asText());
+            JsonNode conflict = app.json("PUT", RULES, rules("# TAB-B Y", v0), 409);
+            assertEquals("rules-changed", conflict.get("code").asText());
             assertEquals("https://folio.local/problems/conflict", conflict.get("type").asText());
-            assertEquals(r1, conflict.get("params").get("revision").asText());
+            assertEquals(v1, conflict.get("params").get("version").asText());
+            assertEquals("sample", conflict.get("params").get("file").asText());
             assertEquals("# TAB-A X", Files.readString(dataDir.resolve("sample.accounting.md")));
 
-            // If-Match works like the body field
-            assertEquals(409, withIfMatch(app, "PUT", RULES, "{\"content\":\"# stale\"}", r0).statusCode());
-            assertEquals(200, withIfMatch(app, "PUT", RULES, "{\"content\":\"# fresh\"}", r1).statusCode());
-            // no revision: last write wins, as before
+            // no expectedVersion ("Trotzdem speichern", scripts): last write wins, as before
             app.json("PUT", RULES, "{\"content\":\"# script\"}", 200);
             assertEquals("# script", Files.readString(dataDir.resolve("sample.accounting.md")));
 
             // MCP: same check, error names the conflict
-            String current = app.tool("folio_get_accounting_rules", "{\"fileId\":\"sample\"}").get("revision").asText();
+            String current = app.tool("folio_get_accounting_rules", "{\"fileId\":\"sample\"}").get("version").asText();
             String error = app.toolError("folio_save_accounting_rules",
-                "{\"fileId\":\"sample\",\"content\":\"# agent\",\"revision\":\"" + r1 + "\"}");
-            assertTrue(error.contains("changed since revision"), error);
+                "{\"fileId\":\"sample\",\"content\":\"# agent\",\"expectedVersion\":\"" + v1 + "\"}");
+            assertTrue(error.contains("changed since version"), error);
             app.tool("folio_save_accounting_rules",
-                "{\"fileId\":\"sample\",\"content\":\"# agent\",\"revision\":\"" + current + "\"}");
+                "{\"fileId\":\"sample\",\"content\":\"# agent\",\"expectedVersion\":\"" + current + "\"}");
             assertEquals("# agent", Files.readString(dataDir.resolve("sample.accounting.md")));
         }
     }
@@ -75,9 +68,9 @@ class SettingsRevisionApiTest {
     @Test
     void anEditOutsideFolioIsAConflictToo() throws Exception {
         try (TestApp app = TestApp.start(dataDir)) {
-            String r1 = app.json("PUT", RULES, rules("# folio", null), 200).get("revision").asText();
+            String r1 = app.json("PUT", RULES, rules("# folio", null), 200).get("version").asText();
             Files.writeString(dataDir.resolve("sample.accounting.md"), "# edited in a text editor");
-            app.json("PUT", RULES, rules("# folio again", r1), 409);
+            assertEquals("rules-changed", app.json("PUT", RULES, rules("# folio again", r1), 409).get("code").asText());
             assertEquals("# edited in a text editor", Files.readString(dataDir.resolve("sample.accounting.md")));
         }
     }
@@ -85,23 +78,24 @@ class SettingsRevisionApiTest {
     @Test
     void staleOrInvalidKeyChangesChangeNothing() throws Exception {
         try (TestApp app = TestApp.start(dataDir)) {
-            String r0 = eod(app).get("revision").asText();
+            String r0 = eod(app).get("version").asText();
             app.json("PUT", EOD, keys("first-1234", r0), 200);
             Path state = dataDir.resolve("quote-sources").resolve("state.json");
             byte[] saved = Files.readAllBytes(state);
-            String r1 = eod(app).get("revision").asText();
+            String r1 = eod(app).get("version").asText();
             assertNotEquals(r0, r1);
 
             JsonNode conflict = app.json("PUT", EOD, keys("second-9999", r0), 409);
-            assertEquals("revision-conflict", conflict.get("code").asText());
-            assertEquals(409, withIfMatch(app, "DELETE", EOD, null, r0).statusCode());
+            assertEquals("keys-changed", conflict.get("code").asText());
+            assertEquals(r1, conflict.get("params").get("version").asText());
+            assertEquals(409, app.send("DELETE", EOD + "?expectedVersion=" + r0, null).statusCode());
             assertEquals("••••1234", eod(app).get("keys").get(0).get("hint").asText());
 
             // one unknown entry: nothing applied, in memory or on disk
-            app.json("PUT", EOD, "{\"keys\":{\"EOD_HISTORICAL_DATA_API_KEY\":\"third-5555\",\"BOGUS\":\"x\"},\"revision\":\""
+            app.json("PUT", EOD, "{\"keys\":{\"EOD_HISTORICAL_DATA_API_KEY\":\"third-5555\",\"BOGUS\":\"x\"},\"expectedVersion\":\""
                 + r1 + "\"}", 422);
             assertEquals("••••1234", eod(app).get("keys").get(0).get("hint").asText());
-            assertEquals(r1, eod(app).get("revision").asText());
+            assertEquals(r1, eod(app).get("version").asText());
             assertArrayEquals(saved, Files.readAllBytes(state));
             assertTrue(Files.readString(state, StandardCharsets.UTF_8).contains("first-1234"));
         }
@@ -117,7 +111,7 @@ class SettingsRevisionApiTest {
                     tabs.add(pool.submit(() -> {
                         List<String> acknowledged = new ArrayList<>();
                         for (int i = 0; i < 6; i++) {
-                            String rev = eod(app).get("revision").asText();
+                            String rev = eod(app).get("version").asText();
                             String key = tab + "-key-" + i + "000";
                             if (app.send("PUT", EOD, keys(key, rev)).statusCode() == 200) acknowledged.add(key);
                         }
@@ -126,8 +120,8 @@ class SettingsRevisionApiTest {
                 }
                 List<String> acknowledged = new ArrayList<>();
                 for (Future<List<String>> tab : tabs) acknowledged.addAll(tab.get());
-                // every acknowledged save was based on the revision it replaced: one per revision step
-                assertEquals(acknowledged.size(), Integer.parseInt(eod(app).get("revision").asText()));
+                // every acknowledged save was based on the version it replaced: one per version step
+                assertEquals(acknowledged.size(), Integer.parseInt(eod(app).get("version").asText()));
             } finally {
                 pool.shutdownNow();
             }
@@ -141,20 +135,11 @@ class SettingsRevisionApiTest {
         throw new AssertionError("no EODHISTORICALDATA source");
     }
 
-    private static String rules(String content, String revision) {
-        return "{\"content\":\"" + content + "\"" + (revision == null ? "" : ",\"revision\":\"" + revision + "\"") + "}";
+    private static String rules(String content, String version) {
+        return "{\"content\":\"" + content + "\"" + (version == null ? "" : ",\"expectedVersion\":\"" + version + "\"") + "}";
     }
 
-    private static String keys(String value, String revision) {
-        return "{\"keys\":{\"EOD_HISTORICAL_DATA_API_KEY\":\"" + value + "\"},\"revision\":\"" + revision + "\"}";
-    }
-
-    private static HttpResponse<String> withIfMatch(TestApp app, String method, String path, String body,
-                                                    String revision) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(app.base + path))
-            .header("Content-Type", "application/json").header("If-Match", "\"" + revision + "\"")
-            .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
-            .build();
-        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    private static String keys(String value, String version) {
+        return "{\"keys\":{\"EOD_HISTORICAL_DATA_API_KEY\":\"" + value + "\"},\"expectedVersion\":\"" + version + "\"}";
     }
 }

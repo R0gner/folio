@@ -98,7 +98,7 @@ final class TestApp implements AutoCloseable {
         quoteSources.start(false);
         quotes.setQuoteSources(quoteSources);
         FolioServer server = new FolioServer(config, registry, calc, quotes, writeService,
-            new ImportService(writeService.executor()), rules, quoteSources, new NoticeService(quoteSources));
+            new ImportService(writeService.executor()), rules, quoteSources, new NoticeService(quoteSources, null, registry));
         int port = server.start(0);
         return new TestApp(dataDir, registry, server, quotes, port);
     }

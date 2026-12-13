@@ -581,7 +581,11 @@ public class PortfolioWriteAdapter {
         return hadCross;
     }
 
-    public SecuritySearchResponse searchSecurities(String query) {
+    /**
+     * One hit per security as PP's providers group them; a hit with several listings carries its primary market
+     * (PP sorts markets by exchange preference) as ticker/currency and every listing in {@code markets}.
+     */
+    public SecuritySearchResponse searchSecurities(String query, int limit) {
         // trim() also drops control characters such as NUL, which isBlank() keeps
         String trimmed = query == null ? "" : query.trim();
         if (trimmed.isEmpty()) {
@@ -596,8 +600,11 @@ public class PortfolioWriteAdapter {
                 if (items == null) continue;
                 for (SecuritySearchProvider.ResultItem item : items) {
                     if (isMoreResultsPlaceholder(item)) continue;
+                    List<SecuritySearchProvider.ResultItem> listings = item.getMarkets() == null || item.getMarkets().isEmpty()
+                        ? List.of(item) : item.getMarkets();
+                    SecuritySearchProvider.ResultItem primary = listings.get(0);
                     String dedupeKey = (trimToNull(item.getIsin()) != null ? item.getIsin() : "")
-                        + "|" + (trimToNull(item.getSymbol()) != null ? item.getSymbol() : "")
+                        + "|" + (trimToNull(primary.getSymbol()) != null ? primary.getSymbol() : "")
                         + "|" + (trimToNull(item.getName()) != null ? item.getName() : "");
                     if (!seen.add(dedupeKey.toLowerCase(Locale.ROOT))) {
                         continue;
@@ -606,19 +613,22 @@ public class PortfolioWriteAdapter {
                         item.getName(),
                         trimToNull(item.getIsin()),
                         trimToNull(item.getWkn()),
-                        trimToNull(item.getSymbol()),
-                        trimToNull(item.getCurrencyCode()),
-                        trimToNull(item.getFeedId()),
+                        trimToNull(primary.getSymbol()),
+                        trimToNull(primary.getCurrencyCode()),
+                        trimToNull(primary.getFeedId()) != null ? primary.getFeedId() : trimToNull(item.getFeedId()),
                         null,
-                        trimToNull(item.getExchange()),
-                        trimToNull(item.getSource()) != null ? item.getSource() : provider.getName()
+                        trimToNull(primary.getExchange()),
+                        trimToNull(item.getSource()) != null ? item.getSource() : provider.getName(),
+                        listings.stream().map(m -> new SecurityMarket(trimToNull(m.getSymbol()),
+                            trimToNull(m.getCurrencyCode()), trimToNull(m.getExchange()))).toList()
                     ));
                 }
             } catch (Exception e) {
                 log.warn("SecuritySearchProvider '{}' failed for query '{}': {}", provider.getName(), trimmed, e.getMessage());
             }
         }
-        return new SecuritySearchResponse(trimmed, results);
+        return new SecuritySearchResponse(trimmed, List.copyOf(results.subList(0, Math.min(limit, results.size()))),
+            results.size());
     }
 
     /** PP's providers end a truncated hit list with a "More results available" row that is no security. */

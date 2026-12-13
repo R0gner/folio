@@ -24,7 +24,7 @@ Checker script: `.agents/skills/verify-folio-persistence/scripts/check-persisten
 
 ## One-Command Invocation
 
-Run from the repository root (`/home/pete/src/folio`):
+Run from the repository root:
 
 ```bash
 # 1. Verify the current protocol model (default bounds: ~1s, 96k states)
@@ -52,8 +52,8 @@ Useful options:
 | `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `snapshotIsLoaded`, `restoreCopyFirst` |
 | `backend/src/main/java/dev/folio/service/MutationExecutor.java` | `execute` (commit: snapshot -> apply to live Client -> `saveAtomically` -> `rollbackFromSnapshotOrPoison`), `loadWorkingCopy` (read-only preview, no disk writes). Not modeled: a commit that turns out a no-op, or a rolled-back failed save, deletes its own snapshot via `PersistenceService.discardSnapshotIfUnchanged` only while the live file still equals it byte for byte; it never replaces the live file, so I1-I5 are unaffected | `snapshotIsLoaded` (rollback source), `rollbackFallback` |
 | `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup` (all other writes to existing files delegate to `MutationExecutor`; `createFile` only creates a new file via temp file + non-replacing rename, so it never touches an existing one and is outside the model) | `restoreCopyFirst` |
-| `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` |
-| `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked`. Not modeled: the debounce task calls `removeFile` for a deleted file without the lock; a request still holding the old `ManagedPortfolio` only reaches the guard, which refuses a missing file | `watcherLocked`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` (poisoned 503 gate) |
+| `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshScheduled` (the nightly refresh: the model's `QUOTE` op), `rollbackFromDiskOrPoison`. A manual `refreshFile` runs as a `MutationExecutor` changeset (the model's `WRITE` op, #125) | `quoteRollback`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` |
+| `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked`. Not modeled: the debounce task calls `removeFile` for a deleted file without the lock; a request still holding the old `ManagedPortfolio` only reaches the guard, which refuses a missing file | `watcherLocked`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` (poisoned 503 gate). Not modeled: a reload whose parse fails only marks the file unreadable (notice + `file-unreadable` 409, #224); state and disk stay as they were |
 | `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `adoptMtime` (same SHA, new mtime: the model's fingerprint is the content token, so it is a no-op there), `poison`, `isPoisoned` | `I3` state tracking & poisoning |
 
 Check whether a change touches covered code:
@@ -82,7 +82,7 @@ two writers, each one revision-based write that may fail validation, at most one
 
 - **S1 — No torn settings file:** a crash leaves the old or the new document, never a half-written one (`fsyncTmp`).
 - **S2 — No lost acknowledged write:** every write answered 200 stays in the history of the stored document;
-  a write based on an older revision is refused (`lock`, `revisionCheck`, `dirFsyncBeforeAck`).
+  a write based on an older revision (API: a stale `expectedVersion`, 409 `rules-changed` / `keys-changed`) is refused (`lock`, `revisionCheck`, `dirFsyncBeforeAck`).
 - **S3 — Rejected writes leave no trace:** a change that fails validation never reaches the in-memory state,
   and memory equals disk whenever no write is in flight (`copyOnWrite`).
 

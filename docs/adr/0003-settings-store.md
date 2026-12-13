@@ -22,13 +22,17 @@ entry applied the good ones in memory (#343, fixed by hand, but the pattern stay
    an edit on disk is a conflict too, and no counter needs storing. Where one file holds independent parts
    (keys of several quote sources), each part has its own revision (a counter in the file) so editing one
    source never conflicts with another or with background state (last refresh failures, login checks).
-3. **Revisions are optional on input.** A write with a stale revision answers `409` (`conflict` problem,
-   code `revision-conflict`, `params.revision` = current); a write without one replaces what is stored, as
-   before, still atomic and serialized. REST also speaks `ETag` / `If-Match`.
+3. **Revisions are optional on input.** A write with a stale revision answers `409` (`conflict` problem, one
+   code per document kind, `params.version` = current); a write without one replaces what is stored, as
+   before, still atomic and serialized.
+4. **Public names follow #447.** The API calls the revision `version` on reads and `expectedVersion` on writes
+   (REST body, MCP argument; `?expectedVersion=` on `DELETE /quote-sources/{id}/keys`). Each store names its
+   conflict code: `rules-changed` for accounting rules (`default` is the starter template's version),
+   `keys-changed` for a quote source's keys. There is no `ETag` / `If-Match` variant: one mechanism only.
 
 ## Consequences
 
-- An edit form sends the revision it loaded, keeps it with an unsaved draft, and offers a reload on 409
+- An edit form sends the version it loaded, keeps it with an unsaved draft, and offers a reload on 409
   (docs/form-checklist.md).
 - In-memory state of a service is replaced, never changed, after a successful save, so readers need no lock.
 - `verify-folio-persistence/scripts/check-settings.mjs` model-checks the update protocol (two writers, one

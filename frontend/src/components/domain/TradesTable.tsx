@@ -48,7 +48,7 @@ export function TradesTable({
               id: 'security',
               header: t('trades.security'),
               sortKey: 'security',
-              cellClassName: 'max-w-[170px] xl:max-w-[230px]',
+              fill: true,
               cell: (tr: TradeItem) => (
                 <>
                   <div className="font-medium text-fg truncate">{tr.securityName}</div>
@@ -70,6 +70,7 @@ export function TradesTable({
       },
       {
         id: 'entryDate',
+        secondary: true,
         header: t('trades.start'),
         sortKey: 'entryDate',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
@@ -77,6 +78,7 @@ export function TradesTable({
       },
       {
         id: 'exitDate',
+        secondary: true,
         header: t('trades.end'),
         sortKey: 'exitDate',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
@@ -89,6 +91,7 @@ export function TradesTable({
       },
       {
         id: 'holdingPeriodDays',
+        secondary: true,
         header: t('trades.duration'),
         align: 'right',
         sortKey: 'holdingPeriodDays',
@@ -97,6 +100,7 @@ export function TradesTable({
       },
       {
         id: 'shares',
+        secondary: true,
         header: t('trades.shares'),
         align: 'right',
         sortKey: 'shares',
@@ -105,6 +109,7 @@ export function TradesTable({
       },
       {
         id: 'entryValue',
+        secondary: true,
         header: t('trades.entryValue'),
         align: 'right',
         sortKey: 'entryValue',

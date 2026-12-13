@@ -7,7 +7,7 @@
 - `settings-general-appearance`: theme (`Light` / `Dark` segmented control, label `Theme`) and language (`Deutsch` / `English`, label `Language`). Both are device preferences (localStorage) and apply at once.
 - `settings-general-reporting`: default reporting currency (`Reporting currency` select, hint names the file's base currency); every view converts into it on the backend.
 - `settings-quote-sources`: PP account login and API keys, see [`quote-sources-and-notices.md`](quote-sources-and-notices.md).
-- `settings-rules`: the accounting rules Markdown of the selected file (`<dataDir>/<fileId>.accounting.md`, read by agents via `folio_get_accounting_rules` or the MCP resource `folio://files/{fileId}/accounting-rules`; `folio://accounting-rules` only serves global rules / the starter template) with `Preview | Edit`, save and copy. Read-only in Demo Mode / `FOLIO_READ_ONLY=true`.
+- `settings-rules`: the accounting rules Markdown of the selected file (`<dataDir>/<fileId>.accounting.md`, read by agents via `folio_get_accounting_rules` or the MCP resource `folio://files/{fileId}/accounting-rules`; `folio://accounting-rules` only serves global rules / the starter template) with `Preview | Edit`, save and copy. Read-only in Demo Mode / `FOLIO_READ_ONLY=true` (Save shows disabled with the reason as tooltip; the quote-source buttons do the same and the API answers `403`).
 
 ## How to get to it (user POV)
 
@@ -26,7 +26,7 @@ Preconditions:
 - **Language.** `$CTRL browser click --role button --name "Deutsch"`, then `audit`: `heading` is `"Einstellungen"`. Switch back with `"English"`.
 - **Currency.** Choose `USD` in the `Reporting currency` select, open `/`: the Overview totals are in USD (compare `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`).
 - **Rules.** Open `/settings?tab=rules`, switch to `Edit`, change the text, save; `$CTRL api GET /api/v1/files/sample/accounting-rules` returns the new text.
-- **Rules conflict (#317).** Open the rules tab in two pages (Playwright: two pages, one context), edit in both, save in A (`Accounting rules saved.`), then save in B: B shows an `alert` "Changed elsewhere in the meantime." with `Reload`, the file keeps A's text. `Reload` drops B's draft and shows A's text; a save after that succeeds. API: `PUT` with a stale `revision` (or `If-Match`) answers `409`, `code: "revision-conflict"`.
+- **Rules conflict (#317).** Open the rules tab in two pages (Playwright: two pages, one context), edit in both, save in A (`Accounting rules saved.`), then save in B: B shows a warning "Rules were changed meanwhile." with `Reload` and `Save anyway`, the file keeps A's text. `Reload` drops B's draft and shows A's text; a save after that succeeds. `Save anyway` sends no `expectedVersion` and overwrites A's text. API: `PUT` with a stale `expectedVersion` answers `409`, `code: "rules-changed"`, `params.version` = the current version; an edit of the `.md` on disk is a conflict too.
 - **Mobile.** Repeat `open` + `audit` at `375x812`: `horizontalOverflow` is `false`, tabs fill the width and swipe.
 - **Proof.** `$CTRL browser screenshot --path "$EVIDENCE_DIR/settings-<tab>.png"` per tab.
 
@@ -36,7 +36,7 @@ Preconditions:
 - Theme, language and currency persist per device in localStorage; a fresh headless profile always starts with the defaults.
 - An unsaved rules draft (and the Preview/Edit mode) is kept per file in session storage, so switching Settings tabs or pages does not drop it; Save or Discard clears it.
 - The rules preview hides HTML comments (the starter template's per-section notes); Edit shows them.
-- The editor sends the `revision` its draft started from (kept with the draft in session storage), so a draft older than the stored rules is refused with a conflict instead of overwriting them. An edit of the `.md` file on disk is a conflict too (the revision is a content hash). The starter template has revision `"0"` in every language. Clients that send no revision (older scripts) still get last-write-wins.
+- Saves carry the rules `version` the draft started from: if another tab or agent saved meanwhile, the save answers `409 rules-changed` and the tab shows `Rules were changed meanwhile.` with `Reload` (drops the draft) and `Save anyway` (overwrites). API/MCP clients without `expectedVersion` keep last-write-wins. An edit of the `.md` file on disk moves the version too (it is a content hash; the starter template is `default` in every language).
 - A stored reporting currency the file no longer offers, or one the server rejects as unknown (`currency-unknown`, e.g. a hand-edited `XXX`), falls back to the file's base currency; the API never returns totals labelled with a currency it could not convert to.
 - Switching tabs replaces the history entry (`?tab=` is for deep links): browser Back leaves Settings from any tab, like every other tabbed page.
 - A saved light theme is applied by an inline script in `index.html` before the first paint (class and `theme-color`), so a reload never starts dark.
