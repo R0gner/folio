@@ -1,0 +1,6 @@
+Case 10 (fresh launch test-watchlists-02-479, 1440x900 EN, Indices):
+pre  rev=2 wl Indices=[Dax, Dow Jones, NASDAQ Composite]
+two clicks on bin "Remove from watchlist: Dax", 50 ms apart
+UI right after: rows=[NASDAQ Composite], snackbar "Dow Jones removed" / "Undo"
++6.5 s: rev=4 wl Indices=[NASDAQ Composite]; audit: 2 x WATCHLIST_UPDATED (web-ui)
+Also reproduced with 250 ms between clicks (3 launches total).
