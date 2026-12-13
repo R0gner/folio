@@ -717,7 +717,14 @@
     "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with.",
     "file-invalid": "This is not a Portfolio Performance file (.portfolio or .xml).",
     "file-encrypted": "“{{name}}” is password protected. Save it without a password in Portfolio Performance, or set FOLIO_FILE_PASSWORDS on the server.",
-    "file-too-large": "The file is larger than {{mb}} MB."
+    "file-too-large": "The file is larger than {{mb}} MB.",
+    "instrument-not-found": "This security does not exist (anymore).",
+    "taxonomy-not-found": "This classification does not exist (anymore).",
+    "transaction-not-found": "This booking does not exist (anymore).",
+    "request-too-large": "The request is too large for the server.",
+    "storage-failed": "Folio could not write to its data folder. Check its permissions and free space.",
+    "internal-error": "Unexpected server error. Details are listed under Alerts.",
+    "unreachable": "Folio is not reachable. Check the connection to the server and try again."
   },
   "welcome": {
     "title": "Welcome to Folio",

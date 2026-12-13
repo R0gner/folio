@@ -1,4 +1,4 @@
-import { ApiError } from '@/api/client';
+import { ApiError, NetworkError } from '@/api/client';
 import i18n from '@/i18n';
 
 /**
@@ -13,5 +13,11 @@ export function errorMessage(error: unknown): string | undefined {
     if (key && i18n.exists(key)) return i18n.t(key, error.problem?.params ?? {});
     return error.message;
   }
+  if (error instanceof NetworkError) return i18n.t('errors.unreachable');
   return error instanceof Error ? error.message : undefined;
+}
+
+/** True when trying again cannot help: the server answered that the request itself is wrong (e.g. 404). */
+export function isPermanentError(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 409, 429].includes(error.status);
 }

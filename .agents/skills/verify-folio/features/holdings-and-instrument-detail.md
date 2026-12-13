@@ -41,3 +41,4 @@ Preconditions:
 - `browser audit` on a phone-sized security page reports the nav title (e.g. `Holdings`) as `heading`, not the security name.
 - `audit-ui` at `375x812` warns (not a finding) that the open search field and `Close search` are 40 px tall, below the 44 px touch target.
 - In `fixtures/sample.xml`, historical security quotes end in late 2018 (`latestPriceDate: 2018-12-19`), so `GET /api/v1/files/sample/instruments/{uuid}` with the default 1-year window returns `prices: []` (no price chart canvas on the detail page); for `99b9419f-…` even `?from=2015-01-01` returned only 1 price on 2026-12-13.
+- An unknown security uuid (`/securities/<uuid>`, also via `/dividends/<uuid>`) shows the translated `errors.instrument-not-found` text and no Retry: query errors with a 4xx status (except 401/408/409/429) hide Retry everywhere.

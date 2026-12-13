@@ -75,8 +75,8 @@ public class CalculationService {
                                                 LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "instrument", filter, from, to, currency, securityUuid,
             managed -> adapter.computeInstrumentDetail(fileId, managed.client(), securityUuid, filter, from, to, currency)
-                .orElseThrow(() -> new PortfolioNotFoundException(
-                    "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
+                .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.INSTRUMENT_NOT_FOUND,
+                    java.util.Map.of("uuid", securityUuid), "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
     }
 
     public InstrumentsListReport getInstruments(String fileId, boolean includeRetired) {
@@ -119,8 +119,8 @@ public class CalculationService {
                                                     LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "taxonomy-history", filter, from, to, currency, taxonomyId,
             managed -> adapter.computeTaxonomyHistory(fileId, managed.client(), taxonomyId, filter, from, to, currency)
-                .orElseThrow(() -> new PortfolioNotFoundException(
-                    "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.")));
+                .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND,
+                    java.util.Map.of("id", taxonomyId), "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.")));
     }
 
     public TransactionsPage getTransactions(String fileId, String filter, LocalDate from, LocalDate to,

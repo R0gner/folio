@@ -717,7 +717,14 @@
     "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der Key prüfen lässt.",
     "file-invalid": "Das ist keine Portfolio-Performance-Datei (.portfolio oder .xml).",
     "file-encrypted": "„{{name}}“ ist mit Passwort geschützt. Speichere sie in Portfolio Performance ohne Passwort oder setze FOLIO_FILE_PASSWORDS auf dem Server.",
-    "file-too-large": "Die Datei ist größer als {{mb}} MB."
+    "file-too-large": "Die Datei ist größer als {{mb}} MB.",
+    "instrument-not-found": "Dieses Wertpapier gibt es nicht (mehr).",
+    "taxonomy-not-found": "Diese Klassifizierung gibt es nicht (mehr).",
+    "transaction-not-found": "Diese Buchung gibt es nicht (mehr).",
+    "request-too-large": "Die Anfrage ist zu groß für den Server.",
+    "storage-failed": "Folio konnte nicht in seinen Datenordner schreiben. Prüfe Schreibrechte und freien Speicher.",
+    "internal-error": "Unerwarteter Serverfehler. Details stehen unter Meldungen.",
+    "unreachable": "Folio ist nicht erreichbar. Prüfe die Verbindung zum Server und versuche es erneut."
   },
   "welcome": {
     "title": "Willkommen bei Folio",

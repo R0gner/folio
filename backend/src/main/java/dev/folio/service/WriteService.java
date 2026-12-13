@@ -19,6 +19,8 @@ import dev.folio.service.ServiceExceptions.DuplicateConflictException;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.IOException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.Objects;
 
@@ -28,6 +30,8 @@ import java.util.Objects;
  * one-operation changeset, so these methods only translate request and response shapes.
  */
 public class WriteService {
+
+    private static final Logger log = LoggerFactory.getLogger(WriteService.class);
 
     private final PortfolioRegistry registry;
     private final PortfolioWriteAdapter writeAdapter;
@@ -129,7 +133,7 @@ public class WriteService {
             java.nio.file.Files.write(tmp, bytes);
             char[] password = registry.passwordFor(target.getFileName().toString());
             if (readAdapter.isEncrypted(tmp) && password == null) {
-                throw new ValidationException(ErrorCode.FILE_ENCRYPTED, java.util.Map.of("name", target.getFileName().toString()),
+                throw new ValidationException(ErrorCode.FILE_ENCRYPTED, java.util.Map.of("name", fileName),
                     "The file is encrypted. Save it without a password in Portfolio Performance, or set its password "
                         + "in FOLIO_FILE_PASSWORDS and import it again.");
             }
@@ -137,8 +141,10 @@ public class WriteService {
             try {
                 client = readAdapter.load(tmp, password);
             } catch (Exception e) {
+                // PP core's reason is an XStream debug dump with internal class names: log only.
+                log.info("Import of '{}' rejected: {}", fileName, e.toString());
                 throw new ValidationException(ErrorCode.FILE_INVALID, java.util.Map.of(),
-                    "Not a readable Portfolio Performance file: " + e.getMessage());
+                    "Not a readable Portfolio Performance file.");
             }
             moveIntoPlace(tmp, target);
             return registerNew(target, "FILE_IMPORTED", "Imported " + target.getFileName() + " ("

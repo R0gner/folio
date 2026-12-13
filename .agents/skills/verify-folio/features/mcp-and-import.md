@@ -39,3 +39,4 @@ Preconditions:
 - PP's `PDFInputFile.convertPDFtoText()` NPEs outside OSGi (`FrameworkUtil.getBundle(..)` is null), so `PortfolioImportAdapter` extracts text itself and feeds PP a `.txt` input. Unrecognized PDFs are retried without invisible (render mode 3) text: Android OCR layers ("VDI generated content") otherwise interleave every glyph twice. The PDFBox 1 legacy fallback is not available on the flat classpath.
 - Android only rebuilds the share sheet entry when the WebAPK is reinstalled or its manifest refreshes (up to ~1 day). Without an active service worker, the backend answers `POST /share-target` with `303 ./?shared=error`.
 - When `FOLIO_READ_ONLY=true` or `VITE_DEMO_MODE=true`, the `Import` button is hidden, `Restore` is disabled, and mutating REST/MCP calls return HTTP `403 read-only`.
+- MCP: `"id": null` is answered like any request (only a missing `id` is a notification); an unknown or missing tool name is JSON-RPC error `-32602`, not `isError`.

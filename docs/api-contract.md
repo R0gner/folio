@@ -11,6 +11,7 @@ Error Content-Type: `application/problem+json` (RFC 9457)
 - **Monetary amounts:** Decimal numbers in major currency units (e.g. `12345.67` for EUR). The active reporting currency is always included as `currency` (ISO 4217, e.g. `"EUR"`, `"USD"`).
 - **Shares & unit prices:** Decimal numbers with full PP precision (shares up to 8 decimal places, unit prices up to 4–8 decimal places).
 - **Rates & ratios (`ttwror`, `irr`, `volatility`, `maxDrawdown`, `unrealizedGainPct`, `weight`, `yieldOnCost`):** Expressed as **fractions** (`0.0723` = `7.23%`), rounded to 8 decimal places. `null` when mathematically undefined for the interval.
+- **Numbers in request bodies:** a numeric string (`"amount": "12"`) is accepted like the number (Jackson's default coercion); anything else that is not a number is `422`.
 - **Dates & timestamps:** Dates use ISO 8601 `YYYY-MM-DD`. Timestamps use ISO 8601 UTC `YYYY-MM-DDTHH:mm:ssZ`.
 - **Common query parameters** (on `/api/v1/files/{id}/*` read endpoints):
   - `filter`: `"all"` (default), a portfolio (depot) UUID, or a cash account UUID. When a depot UUID is given, PP's `PortfolioClientFilter` (including its reference account or strictly the depot) is applied; when an account UUID is given, `AccountClientFilter` is applied. A taxonomy category, given as `<taxonomyId>:<categoryId>` (PP template category ids repeat across taxonomies), narrows further to the securities and cash accounts assigned to that category (PP's `ClientClassificationFilter`, partial weights respected, buys/sells count as transfers in/out of the category). Combine one depot/account and any number of categories comma-separated (`"<depotUuid>,<taxonomyId>:<categoryId>,..."`): categories of the same taxonomy combine with OR, different taxonomies with AND (a security's weights multiply). More than one depot/account → `400`. Like PP's classification view, category results exclude taxes and account-level fees/interest not tied to a selected security.
@@ -79,7 +80,12 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 }
 ```
 
-`code` + `params` are present for errors a user can see (`core/ErrorCode`); clients translate them (the web UI uses `errors.<code>`). `detail` is always English.
+`code` + `params` are present for errors a user can see (`core/ErrorCode`); clients translate them (the web UI uses `errors.<code>`). `detail` is always English and never contains Java class names, parser dumps or server paths.
+
+- Every path under `/api/` answers with a problem body, whatever the `Accept` header: unknown routes are `404` (`not-found`), a request target Jetty cannot parse (e.g. `%zz`, `%00`) is `400`, a body over the server's 1 MB request limit is `413` (`code: request-too-large`). The web UI's SPA fallback serves `index.html` only for other paths; a missing `/assets/*` file is a plain `404`.
+- Not-found errors for entities carry a code: `file-not-found` (`file`), `account-not-found`, `instrument-not-found`, `transaction-not-found` (`uuid`), `taxonomy-not-found` (`id`), `backup-not-found`, `watchlist-not-found`.
+- JSON body errors: malformed JSON or an empty body is `400`; well-formed JSON with a wrong value, type or unknown field is `422`, with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
+- Unexpected `500`s carry `code: internal-error` (or `storage-failed` when the data folder could not be read or written) and a generic `detail`; the raw exception goes to the server log and the notices' `errorLog`.
 
 Standard problem types:
 - `bad-request` (400)
@@ -1208,6 +1214,7 @@ Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/p
 ### `POST /mcp` (Streamable HTTP MCP Server — JSON-RPC 2.0)
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
+- JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`; failures of a known tool are a result with `isError: true`.
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
 - Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative; write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
@@ -1260,7 +1267,8 @@ Response `200`:
   own action for a single change, `CHANGESET_APPLIED` otherwise; `operations` lists the names).
 - `changed: false` (e.g. every transaction a duplicate): nothing is written, `backupId` is `null`,
   `revision` is unchanged.
-- Errors: `422` invalid input (multi-change messages start with `changes[i] (op): `), `404` unknown
+- Errors: `422` invalid input (multi-change messages start with `changes[i] (op): `; a `$ref` used
+  before the change that defines it is `ref '$x' is used before the change that defines it.`), `404` unknown
   entity, `409` duplicate or external file modification, `403` read-only, `503` poisoned file.
 
 ### Operation catalog

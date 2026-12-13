@@ -68,13 +68,23 @@ final class TestApp implements AutoCloseable {
         return startServer(dataDir, false);
     }
 
+    /** Like {@link #start(Path)}, also serving a built web UI from {@code staticDir}. */
+    static TestApp startWithStatic(Path dataDir, Path staticDir) throws Exception {
+        Files.copy(sampleFixture(), dataDir.resolve("sample.xml"));
+        return startServer(dataDir, staticDir, false);
+    }
+
     static Path sampleFixture() {
         return Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
     }
 
     private static TestApp startServer(Path dataDir, boolean readOnly) throws Exception {
+        return startServer(dataDir, null, readOnly);
+    }
+
+    private static TestApp startServer(Path dataDir, Path staticDir, boolean readOnly) throws Exception {
         FolioConfig config = new FolioConfig(
-            0, dataDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
+            0, dataDir, staticDir, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
         PersistenceService persistence = new PersistenceService(readAdapter, false, 7, 20);
         PortfolioRegistry registry = new PortfolioRegistry(dataDir, readAdapter, Map.of());
