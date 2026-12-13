@@ -99,12 +99,19 @@ public final class WriteModels {
         @Nullable String feed,
         @Nullable String feedUrl,
         @Nullable String exchange,
-        String source
+        String source,
+        /** Every listing of the security, the primary market (whose ticker/currency the hit carries) first. */
+        List<SecurityMarket> markets
     ) {}
 
+    /** One listing (exchange) of a search hit, as Portfolio Performance groups them. */
+    public record SecurityMarket(@Nullable String ticker, @Nullable String currency, @Nullable String exchange) {}
+
+    /** @param totalCount hits before {@code limit} was applied */
     public record SecuritySearchResponse(
         String query,
-        List<SecuritySearchCandidate> results
+        List<SecuritySearchCandidate> results,
+        int totalCount
     ) {}
 
     /** Partial update of a cash account or depot. Only the PP "retired" (inactive) flag for now. */

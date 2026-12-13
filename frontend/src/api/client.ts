@@ -637,7 +637,7 @@ export const api = {
           errors: [],
           missingCredentials: 0,
         })
-      : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh`, {
+      : request<QuoteRefreshResponse>(`/files/${encodeURIComponent(fileId)}/quotes/refresh${buildQuery({ source: 'web-ui' })}`, {
           method: 'POST',
           signal,
         }),
@@ -731,6 +731,7 @@ export const api = {
         source: 'default',
         content: md,
         markdown: md,
+        version: 'default',
       });
     }
     return request<AccountingRulesResponse>(
@@ -738,12 +739,12 @@ export const api = {
     );
   },
 
-  saveAccountingRules: (fileId: string, content: string, scope: 'file' | 'global' = 'file') =>
+  saveAccountingRules: (fileId: string, content: string, scope: 'file' | 'global' = 'file', expectedVersion?: string) =>
     request<AccountingRulesResponse>(
       `/files/${encodeURIComponent(fileId)}/accounting-rules`,
       {
         method: 'PUT',
-        body: JSON.stringify({ content, scope } satisfies SaveAccountingRulesRequest),
+        body: JSON.stringify({ content, scope, expectedVersion } satisfies SaveAccountingRulesRequest),
       },
     ),
 

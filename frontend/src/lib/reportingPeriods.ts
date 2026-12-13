@@ -48,6 +48,10 @@ const FIXED_CODES: Partial<Record<PeriodFormType, string>> = {
   PREVIOUS_YEAR: 'Z',
 };
 
+/** Caps of "last N" periods; the backend refuses longer ones. */
+export const MAX_PERIOD_YEARS = 100;
+export const MAX_PERIOD_DAYS = 36_500;
+
 export function periodCode(d: PeriodDraft): string | null {
   switch (d.type) {
     case 'LAST_YEARS_MONTHS':

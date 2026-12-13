@@ -131,8 +131,11 @@ public class WriteRoutes {
         ).query(SOURCE);
 
         api.get("/api/v1/search/securities", SecuritySearchResponse.class, ctx ->
-            writeService.searchSecurities(ctx.queryParam("q"))
-        ).query(ApiParam.string("q", "Name, ISIN, WKN or ticker"));
+            writeService.searchSecurities(ctx.queryParam("q"), QueryParams.optionalInt("limit", ctx.queryParam("limit"),
+                QueryParams.SEARCH_LIMIT, 1, QueryParams.MAX_LIMIT))
+        ).query(ApiParam.string("q", "Name, ISIN, WKN or ticker"),
+            ApiParam.integer("limit", "Max hits (totalCount says how many there are)", 1, QueryParams.MAX_LIMIT,
+                QueryParams.SEARCH_LIMIT));
 
         api.post("/api/v1/files/{id}/instruments", InstrumentMutationResponse.class, ctx -> {
             String id = ctx.pathParam("id");
@@ -191,7 +194,7 @@ public class WriteRoutes {
         api.put("/api/v1/files/{id}/accounting-rules", AccountingRulesResponse.class, ctx -> {
             var req = parseBody(ctx, SaveAccountingRulesRequest.class);
             return writeService.saveAccountingRules(ctx.pathParam("id"), req.content(), req.scope(),
-                ctx.queryParam("source"));
+                req.expectedVersion(), ctx.queryParam("source"));
         }).query(SOURCE).body(SaveAccountingRulesRequest.class);
 
         if (importService != null) {

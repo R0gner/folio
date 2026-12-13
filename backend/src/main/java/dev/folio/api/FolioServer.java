@@ -163,9 +163,12 @@ public class FolioServer implements AutoCloseable {
 
         // Auth middleware & routes
         new AuthMiddleware(config).register(api);
+        if (quoteUpdates != null && writeService != null) {
+            quoteUpdates.setMutations(writeService.executor(), writeService.auditLog());
+        }
         new PortfolioRoutes(config, registry, calculations, quoteUpdates).register(api);
         if (quoteSources != null && notices != null) {
-            new QuoteSourceRoutes(quoteSources, notices).register(api);
+            new QuoteSourceRoutes(quoteSources, notices, config.readOnly()).register(api);
         }
         if (writeService != null) {
             new WriteRoutes(writeService, importService).register(api);

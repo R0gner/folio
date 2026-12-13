@@ -482,6 +482,9 @@ export function DevComponentsPage() {
               Saved.
             </Notice>
             <Notice tone="hint">Tip: start from the template.</Notice>
+            <Notice tone="warning" actions={<Button size="sm" variant="secondary">Reload</Button>}>
+              Changed meanwhile.
+            </Notice>
             <ErrorDetail
               text={`Download error (attempt 1) for ticker AR4.DE: 404 Not Found --> https://query1.finance.yahoo.com/v8/finance/chart/AR4.DE?range=5y&interval=1d\n${'<li><a>DAX 40 Werte</a> <span>(<a>Realtime</a>)</span></li> '.repeat(40)}`}
             />

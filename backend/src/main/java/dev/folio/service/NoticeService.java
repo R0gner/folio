@@ -35,7 +35,7 @@ public class NoticeService {
     public record Notice(
         String id,
         @Doc(allowed = {"quote-source-missing", "quote-source-expired", "quote-key-rejected", "quote-refresh-failed",
-            "quote-feed-discontinued"}) String kind,
+            "quote-feed-discontinued", "file-unreadable"}) String kind,
         @Doc(allowed = {"warning", "error"}) String severity,
         int count,
         @Nullable String sourceId,
@@ -61,14 +61,16 @@ public class NoticeService {
 
     private final QuoteSourceService quoteSources;
     private final ErrorLogService errorLogService;
+    private final PortfolioRegistry registry;
 
     public NoticeService(QuoteSourceService quoteSources) {
-        this(quoteSources, null);
+        this(quoteSources, null, null);
     }
 
-    public NoticeService(QuoteSourceService quoteSources, ErrorLogService errorLog) {
+    public NoticeService(QuoteSourceService quoteSources, ErrorLogService errorLog, PortfolioRegistry registry) {
         this.quoteSources = quoteSources;
         this.errorLogService = errorLog;
+        this.registry = registry;
     }
 
     public NoticeList list() {
@@ -143,6 +145,20 @@ public class NoticeService {
         });
 
         notices.sort(Comparator.comparing((Notice n) -> -n.count()));
+        // A file that no longer loads after an external edit: Folio serves its last loaded state (#224).
+        if (registry != null) {
+            List<Notice> unreadable = new ArrayList<>();
+            for (ManagedPortfolio file : registry.unreadableFiles()) {
+                String error = file.unreadableError();
+                if (error == null) continue;
+                String name = file.path().getFileName().toString();
+                unreadable.add(new Notice("file-unreadable:" + file.fileId(), "file-unreadable", "warning", 1, null,
+                    name, error, null, "Portfolio file '" + name + "' cannot be read (" + error + "). Folio shows the "
+                        + "last loaded state; repair the file or restore a backup.",
+                    List.of(new NoticeItem(name, error, file.fileId(), null))));
+            }
+            notices.addAll(0, unreadable);
+        }
         List<ErrorLogService.ErrorEntry> errors = errorLogService == null ? List.of() : errorLogService.open();
         return new NoticeList(notices, errors, notices.size(), errors.size());
     }

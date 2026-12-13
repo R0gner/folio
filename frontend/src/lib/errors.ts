@@ -17,6 +17,11 @@ export function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
 
+/** The backend ErrorCode of an API error (e.g. `rules-changed`), if any. */
+export function errorCode(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.problem?.code : undefined;
+}
+
 /** True when trying again cannot help: the server answered that the request itself is wrong (e.g. 404). */
 export function isPermanentError(error: unknown): boolean {
   return error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 409, 429].includes(error.status);

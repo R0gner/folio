@@ -13,7 +13,13 @@ import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useCanWrite, useNoticesQuery, useResolveErrorMutation, useSetQuoteFeedMutation } from '@/hooks/useQueries';
+import {
+  useCanWrite,
+  useNoticesQuery,
+  useResolveErrorMutation,
+  useSetQuoteFeedMutation,
+  useWriteLockReason,
+} from '@/hooks/useQueries';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { formatTimestamp } from '@/lib/format';
 import { settingsPath } from '@/lib/routes';
@@ -36,6 +42,8 @@ function useNoticeText() {
         return { title: t('notices.discontinued', { count: n.count, name }), hint: t('notices.discontinuedHint') };
       case 'quote-refresh-failed':
         return { title: t('notices.refreshFailed', { count: n.count, name }), hint: n.detail ?? '' };
+      case 'file-unreadable':
+        return { title: t('notices.fileUnreadable', { name }), hint: t('notices.fileUnreadableHint') };
       default:
         return { title: n.message, hint: '' };
     }
@@ -343,9 +351,9 @@ function NoticeDetail({ notice, hint }: { notice: FolioNotice; hint: string }) {
 function StopFetchAction({ fileId, uuid, feed }: { fileId: string; uuid: string; feed: string }) {
   const { t } = useTranslation();
   const canWrite = useCanWrite();
+  const writeLock = useWriteLockReason();
   const mutation = useSetQuoteFeedMutation();
   const [stopped, setStopped] = useState(false);
-  if (!canWrite) return null;
   const set = (nextFeed: string, nowStopped: boolean) =>
     mutation.mutate({ fileId, uuid, feed: nextFeed }, { onSuccess: () => setStopped(nowStopped) });
   return (
@@ -359,7 +367,14 @@ function StopFetchAction({ fileId, uuid, feed }: { fileId: string; uuid: string;
           </Button>
         </div>
       ) : (
-        <Button variant="secondary" size="sm" busy={mutation.isPending} onClick={() => set('MANUAL', true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!canWrite}
+          title={writeLock}
+          busy={mutation.isPending}
+          onClick={() => set('MANUAL', true)}
+        >
           <CirclePause className="h-3.5 w-3.5" aria-hidden="true" />
           {t('notices.stopFetch')}
         </Button>

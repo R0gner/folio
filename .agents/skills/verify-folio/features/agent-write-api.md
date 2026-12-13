@@ -42,6 +42,8 @@ Preconditions:
 ## Gotchas
 
 - Never drive writes against a real portfolio directory; use a `control-folio launch` data dir.
+- PP's built-in `logo` attribute type has one id for SECURITY, ACCOUNT, DEPOT and PLAN: `attributeType.update`/`delete` on it need `target`, else `422` naming the targets.
+- `GET /search/securities` returns at most `limit` (default 50) hits plus `totalCount`; one hit per security with its primary market's `ticker`/`currency` and every listing in `markets`.
 - Only a changeset with more than one change is audited as `CHANGESET_APPLIED`; a single change keeps its operation's own action (e.g. `ACCOUNT_CREATED`).
 - MCP tool failures come back as `isError: true` with text `Error executing <tool>: ...`, not as HTTP `422`.
 - Values PP would store differently are `422`, never silently changed: amounts/shares that round to 0 or are too large (shares above ~9.2e10), text with control characters (XML 1.0 forbids them; tab/line breaks are fine), `1`/`0` for booleans, malformed split ratios, unknown references even where the type ignores them, fees on `INTEREST` (PP allows only taxes there), unknown CSV presets.

@@ -1,6 +1,5 @@
 import { AlertTriangle, Check, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE } from '@/api/client';
 import { CategoryFilter } from '@/components/domain/CategoryFilter';
 import { Button } from '@/components/ui/Button';
 import {
@@ -16,10 +15,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import {
-  useHealthQuery,
-  useRefreshQuotesMutation,
-} from '@/hooks/useQueries';
+import { useRefreshQuotesMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 
@@ -96,10 +92,9 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
   const { t } = useTranslation();
   const { authMode, logout } = useAuth();
   const { selectedFileId } = usePortfolio();
-  const healthQuery = useHealthQuery();
   const refreshMutation = useRefreshQuotesMutation();
 
-  const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
+  const writeLock = useWriteLockReason();
   const isMobile = layout === 'mobile';
 
   const failedCount = refreshMutation.data?.failedSecurities ?? 0;
@@ -121,15 +116,15 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
 
   return (
     <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
-      {/* Import PDF / CSV (hidden cleanly in Demo Mode or Read-Only mode) */}
-      {!isReadOnly && onOpenImport && (
+      {/* Import PDF / CSV (disabled in demo / read-only mode, never hidden) */}
+      {onOpenImport && (
         <Button
           variant="secondary"
           size={isMobile ? 'lg' : 'sm'}
           onClick={onOpenImport}
-          disabled={!selectedFileId}
+          disabled={Boolean(writeLock) || !selectedFileId}
           aria-label={t('controls.import')}
-          title={t('import.title')}
+          title={writeLock ?? t('import.title')}
           className={cn(isMobile && 'w-full h-11')}
         >
           <Upload className="h-3.5 w-3.5" />
@@ -137,20 +132,19 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
         </Button>
       )}
 
-      {/* Manual EoD Quote Refresh (hidden in read-only mode like Import; the demo explains itself) */}
-      {(IS_DEMO_MODE || !isReadOnly) && (
-        <Button
-          variant="secondary"
-          size={isMobile ? 'lg' : 'sm'}
-          onClick={() => {
-            if (!isReadOnly) refreshMutation.mutate();
-          }}
-          disabled={isReadOnly || !selectedFileId}
-          busy={refreshMutation.isPending}
-          aria-label={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
-          title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : (refreshDetail ?? t('controls.refreshQuotes'))}
-          className={cn(isMobile && 'w-full h-11')}
-        >
+      {/* Manual EoD Quote Refresh (disabled in demo / read-only mode) */}
+      <Button
+        variant="secondary"
+        size={isMobile ? 'lg' : 'sm'}
+        onClick={() => {
+          if (!writeLock) refreshMutation.mutate();
+        }}
+        disabled={Boolean(writeLock) || !selectedFileId}
+        busy={refreshMutation.isPending}
+        aria-label={t('controls.refreshQuotes')}
+        title={writeLock ?? refreshDetail ?? t('controls.refreshQuotes')}
+        className={cn(isMobile && 'w-full h-11')}
+      >
           {refresh === 'done' ? (
             <Check className="h-3.5 w-3.5 text-positive" />
           ) : refresh === 'partial' ? (
@@ -169,8 +163,7 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
           >
             {refreshLabel}
           </span>
-        </Button>
-      )}
+      </Button>
       {/* Announces the result: the label above is hidden on narrower desktops */}
       <span role="status" className="sr-only">
         {refresh === 'idle' || refresh === 'busy' ? '' : [refreshLabel, refreshDetail].filter(Boolean).join(': ')}

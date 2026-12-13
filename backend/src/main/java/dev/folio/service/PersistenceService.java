@@ -159,9 +159,7 @@ public class PersistenceService {
         // differ from the loaded state.
         if (!computeSha256(snapshotFile).equals(managed.loadedSha256())) {
             Files.deleteIfExists(snapshotFile);
-            throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
-                "External modification detected for '" + managed.fileId()
-                    + "' while taking the pre-write snapshot. Refusing to overwrite.");
+            throw externalChange(managed, "while taking the pre-write snapshot. Refusing to overwrite.");
         }
         // Fix #5: Ensure snapshot file and backup directory are durable before returning
         fsyncFile(snapshotFile);
@@ -303,11 +301,22 @@ public class PersistenceService {
         boolean mtimeDiffers = !diskMtime.equals(managed.loadedMtime());
         boolean hashDiffers = !diskSha.equals(managed.loadedSha256());
         if (mtimeDiffers || hashDiffers) {
-            throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
-                "External modification detected for '" + managed.fileId()
-                    + "' (disk mtime/hash differs from loaded state). Refusing to overwrite."
-            );
+            throw externalChange(managed, "(disk mtime/hash differs from loaded state). Refusing to overwrite.");
         }
+    }
+
+    /**
+     * The 409 for a file that differs from the loaded state: FILE_CHANGED while the watcher reloads it, or
+     * FILE_UNREADABLE when the external version does not load, so a retry cannot help (#224).
+     */
+    static OptimisticLockConflictException externalChange(ManagedPortfolio managed, String detail) {
+        if (managed.unreadableError() != null) {
+            return new OptimisticLockConflictException(ErrorCode.FILE_UNREADABLE, java.util.Map.of("file", managed.fileId()),
+                "Portfolio file '" + managed.fileId() + "' on disk cannot be read (" + managed.unreadableError()
+                    + "); Folio shows the last loaded state. Repair the file or restore a backup. Refusing to write.");
+        }
+        return new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
+            "External modification detected for '" + managed.fileId() + "' " + detail);
     }
 
     public static void validateBackupId(String backupId) {

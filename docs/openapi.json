@@ -2298,6 +2298,14 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "source",
+            "in" : "query",
+            "description" : "Who asked, recorded in the activity log (default api)",
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "responses" : {
@@ -2310,6 +2318,9 @@
                 }
               }
             }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthorized"
@@ -3634,6 +3645,17 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "limit",
+            "in" : "query",
+            "description" : "Max hits (totalCount says how many there are)",
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 1,
+              "maximum" : 1000,
+              "default" : 50
+            }
           }
         ],
         "responses" : {
@@ -3800,6 +3822,9 @@
           },
           "markdown" : {
             "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
           }
         },
         "required" : [
@@ -3807,7 +3832,8 @@
           "custom",
           "source",
           "content",
-          "markdown"
+          "markdown",
+          "version"
         ]
       },
       "AccountsSummary" : {
@@ -4113,7 +4139,12 @@
         "type" : "object",
         "properties" : {
           "authMode" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [
+              "none",
+              "password",
+              "token"
+            ]
           },
           "authenticated" : {
             "type" : "boolean"
@@ -6419,7 +6450,8 @@
               "quote-source-expired",
               "quote-key-rejected",
               "quote-refresh-failed",
-              "quote-feed-discontinued"
+              "quote-feed-discontinued",
+              "file-unreadable"
             ]
           },
           "severity" : {
@@ -7461,6 +7493,9 @@
           },
           "scope" : {
             "type" : "string"
+          },
+          "expectedVersion" : {
+            "type" : "string"
           }
         }
       },
@@ -7617,6 +7652,34 @@
           "previousPriceDate"
         ]
       },
+      "SecurityMarket" : {
+        "type" : "object",
+        "properties" : {
+          "ticker" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exchange" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "ticker",
+          "currency",
+          "exchange"
+        ]
+      },
       "SecuritySearchCandidate" : {
         "type" : "object",
         "properties" : {
@@ -7670,6 +7733,12 @@
           },
           "source" : {
             "type" : "string"
+          },
+          "markets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityMarket"
+            }
           }
         },
         "required" : [
@@ -7681,7 +7750,8 @@
           "feed",
           "feedUrl",
           "exchange",
-          "source"
+          "source",
+          "markets"
         ]
       },
       "SecuritySearchResponse" : {
@@ -7695,11 +7765,16 @@
             "items" : {
               "$ref" : "#/components/schemas/SecuritySearchCandidate"
             }
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [
           "query",
-          "results"
+          "results",
+          "totalCount"
         ]
       },
       "SkippedDuplicateItem" : {

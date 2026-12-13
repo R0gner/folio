@@ -250,6 +250,8 @@ tasks.test {
     useJUnitPlatform()
     dependsOn(downloadPpLibs)
     systemProperty("folio.fixtures.dir", rootProject.projectDir.resolve("../fixtures").canonicalPath)
+    // Non-ASCII file names (FileIdTransliterationTest) need a UTF-8 file name encoding, as in the Docker image.
+    environment("LC_ALL", "C.UTF-8")
 }
 
 tasks.named<CreateStartScripts>("startScripts") {

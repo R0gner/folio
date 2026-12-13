@@ -9,6 +9,8 @@ export interface SwitchProps {
   /** Ignores presses (e.g. while its change is saving). Stays focusable: a disabled button would drop
    *  keyboard focus to `<body>`, so the user could not toggle back with Space. */
   disabled?: boolean;
+  /** Tooltip, e.g. why the switch is disabled. */
+  title?: string;
   className?: string;
 }
 
@@ -16,7 +18,7 @@ export interface SwitchProps {
  * Canonical on/off toggle (`role="switch"`) for boolean settings. A double click toggles once: its second
  * click would land before the new `checked` is rendered and send the same value again.
  */
-export function Switch({ checked, onCheckedChange, label, disabled = false, className }: SwitchProps) {
+export function Switch({ checked, onCheckedChange, label, disabled = false, title, className }: SwitchProps) {
   const acceptPress = useRepeatGuard();
   return (
     <button
@@ -24,6 +26,7 @@ export function Switch({ checked, onCheckedChange, label, disabled = false, clas
       role="switch"
       aria-checked={checked}
       aria-disabled={disabled || undefined}
+      title={title}
       onClick={() => !disabled && acceptPress() && onCheckedChange(!checked)}
       className={cn(
         'inline-flex items-center gap-2 rounded-md text-xs font-medium text-fg-muted cursor-pointer min-h-8 max-md:min-h-11 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
