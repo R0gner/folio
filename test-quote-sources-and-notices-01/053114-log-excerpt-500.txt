@@ -1,0 +1,7 @@
+[JettyServerThreadPool-Virtual-95] ERROR dev.folio.api.FolioServer - Unhandled error on PUT /api/v1/quote-sources/EODHISTORICALDATA/keys
+com.fasterxml.jackson.databind.exc.MismatchedInputException: No content to map due to end-of-input
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1]
+...
+[JettyServerThreadPool-Virtual-147] ERROR dev.folio.api.FolioServer - Unhandled error on POST /api/v1/quote-sources/pp/login/complete
+com.fasterxml.jackson.core.io.JsonEOFException: Unexpected end-of-input within/between Object entries
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 16]
