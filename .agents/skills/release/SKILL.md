@@ -47,13 +47,14 @@ Releases happen **only after the maintainer has tested the build and approved it
 1. **Prepare (any session):** draft title + notes in the format above. Then the PP compatibility matrix (`docs/pp-compat/matrix.yaml`): every capability that changed since the last tag has its status, `since: X.Y.Z` and note updated (feature PRs should have done it; `git diff vPREV..main -- docs/pp-compat/matrix.yaml` shows what they did, fix stragglers in the bump PR). Rows whose `since` is a future version show as "in Arbeit" until the tag exists.
 2. **Version bump PR** (`main` is PR-only): title `chore(release): vX.Y.Z`, changing
    - `backend/src/main/java/dev/folio/service/FolioConfig.java` → `VERSION = "X.Y.Z"`
+   - `docs/releases/vX.Y.Z.md` → the notes body (title goes into the release, not the file); later fixes before the tag update this file
    - `docs/roadmap.md` → one line under the current minor: `- **<Highlights> (\`vX.Y.Z\`):** <one-sentence summary>.`
    - minor releases (X.Y.0) only: refresh README images with `node frontend/scripts/screenshots.mjs --url <disposable instance>`.
    Merge when CI is green.
 3. **Approval:** show the maintainer the notes and wait for an explicit go.
 4. **Create the GitHub release** from an environment authenticated as the maintainer: an agent or the maintainer running `gh` with the maintainer's login or personal access token. A cloud sandbox token is refused (403), and a release made with a workflow's `GITHUB_TOKEN` does not trigger `image.yml`.
    ```sh
-   gh release create vX.Y.Z --target main --title "Folio vX.Y.Z — ..." --notes-file notes.md
+   gh release create vX.Y.Z --target main --title "Folio vX.Y.Z — ..." --notes-file docs/releases/vX.Y.Z.md
    ```
 5. **Check the follow-ups:**
    - `image.yml` ran for the release and pushed `ghcr.io/r0gner/folio:X.Y.Z`, `X.Y`, `latest` (`docker pull ghcr.io/r0gner/folio:X.Y.Z`).
