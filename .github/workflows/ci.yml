@@ -42,7 +42,8 @@ jobs:
           cat changed.txt
           has() { grep -qE "$1" changed.txt && echo true || echo false; }
           {
-            echo "backend=$(has '^(backend/|fixtures/|\.github/workflows/ci\.yml$)')"
+            # The generated API contract is checked by the backend tests (OpenApiContractTest).
+            echo "backend=$(has '^(backend/|fixtures/|docs/openapi\.json$|frontend/src/api/generated\.ts$|\.github/workflows/ci\.yml$)')"
             echo "frontend=$(has '^(frontend/|\.agents/skills/verify-folio-persistence/|\.github/workflows/ci\.yml$)')"
             # Image build + smoke test only when packaging can break; Backend and
             # Frontend already compile and test the code that goes into it.

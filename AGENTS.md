@@ -25,7 +25,7 @@ Language: **All code, comments, commit messages, docs, and skills must be in Eng
 ### Backend (`backend/`)
 Dependencies flow strictly **downward**. Never invert a layer:
 
-1. `api/` — Javalin HTTP routes, request validation, query parsing, JSON DTO serialization, auth middleware, MCP transport. **Zero business logic or direct `Client` mutation.**
+1. `api/` — Javalin HTTP routes, request validation, query parsing, JSON DTO serialization, auth middleware, MCP transport. **Zero business logic or direct `Client` mutation.** REST routes are registered through `api/openapi/ApiRouter` with their response record, parameters and body; that route table and the records generate `docs/openapi.json` and the web UI's API types (`./gradlew openApi`).
 2. `service/` — Application services (`PortfolioRegistry`, `CalculationService`, `QuoteUpdateService`, `PersistenceService`), per-file `ReadWriteLock`, Caffeine caching keyed by `(fileId, revision, params)`, file-watcher auto-reload, optimistic `mtime`/hash guards.
 3. `core/` — Thin, isolated adapter over `name.abuchen.portfolio` (`ClientFactory`, `ClientSnapshot`, `PerformanceIndex`, `ClientFilter`, `QuoteFeed`, `PDFImportAssistant`). **No Javalin/HTTP types allowed here.** Read reports live in `core/report/`, one class per topic (`HoldingsReports`, `TransactionReports`, ...), built on `ReportScope` (filter + currency + converter) and `ReportSupport`; `PortfolioClientAdapter` stays the single entry point and only delegates. Every paged list uses `Page.of(list, limit, offset)`; shared helpers are `ClientViews`, `CoreStrings` and `PpNumberUtil`.
 
@@ -36,7 +36,7 @@ Dependencies flow strictly **downward**. Never invert a layer:
 - **Never mutate `Client` outside a write lock.** Portfolio Performance's `Client` is not thread-safe. Reads acquire a read lock (or read from an immutable cached DTO); writes acquire the write lock, bump `revision`, and invalidate caches.
 - **Never write directly to the user's file in place.** Always write to a sibling `.tmp` file, `fsync`, verify `mtime`/hash matches what was loaded (preventing silent clobber of external desktop edits), and perform an atomic `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`.
 - **Never embed broker credentials or broker-specific sync logic inside Folio.** Folio is broker-agnostic; broker syncs live externally and talk to Folio's REST/MCP API.
-- **Use Java 21 `record`s for all API DTOs.** Keep payloads explicit, typed, and stable.
+- **Use Java 21 `record`s for all API DTOs.** Keep payloads explicit, typed, and stable. A reference field that can be `null` carries `@Nullable` (`core/model/Nullable`); boxed numbers/booleans are nullable anyway.
 - **Errors a user can see carry an `ErrorCode`** (`core/ErrorCode`): throw the service/core exception with `(ErrorCode.X, Map.of(params), "English message")`. The problem body then has `code` + `params`, and the web UI shows `errors.<code>` from `frontend/src/i18n` via `errorMessage()`; the English message stays for MCP agents and logs. A new code needs a key in every locale (`QuoteSourcesTest.everyErrorCodeIsTranslated` fails otherwise). Pure API/agent input errors may stay uncoded.
 
 ### Frontend (`frontend/`)
@@ -45,7 +45,7 @@ Dependencies flow strictly **downward**:
 1. `pages/` — Route-level views composing hooks and components.
 2. `components/` — Reusable UI components (`ui/` for shadcn primitives, `charts/` for ECharts wrappers, domain components).
 3. `hooks/` — TanStack Query hooks and shared UI state (selected file, depot filter, timeframe, currency).
-4. `api/` — Typed HTTP client and OpenAPI-aligned TypeScript types.
+4. `api/` — Typed HTTP client and the API types: `generated.ts` (generated from the backend, never edited) re-exported by `types.ts`, which adds only UI-side types.
 
 `lib/` (pure helpers: formatting, dates, routes) and `i18n/` serve every layer and import no UI layer. Cross-folder imports use `@/`; ESLint `no-restricted-imports` enforces the direction.
 
@@ -137,5 +137,5 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | All portfolio writes go through `MutationExecutor`; `api/` holds no business logic | none (planned: ArchUnit) |
 | `Intl` formatters only via `lib/format.ts` | none |
 | Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
-| Java DTOs are records; TS API types match them | none (planned: generated from Java) |
+| Java DTOs are records; TS API types match them | `frontend/src/api/generated.ts` and `docs/openapi.json` are generated from the routes (`ApiRouter`) and records (`cd backend && ./gradlew openApi`); `OpenApiContractTest` fails when either is stale; while tests run, `ApiRouter` fails a response with `null` in a non-`@Nullable` field and a handler reading an undeclared parameter — CI `Backend` |
 | English in code, docs and commits | none (review) |
