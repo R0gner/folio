@@ -1,13 +1,19 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { IsoDate, PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
-import { createPixelColumns } from './eventSnap';
+import { createEventSnap } from './eventSnap';
+
+/** Mouse reach (px) around a cashflow bar: bars are 1-8 px wide, too thin to hit exactly. */
+const BAR_HIT_PX = 4;
+const BAR_MIN_HIT_HEIGHT_PX = 16;
+const MAX_BAR_LINES = 12;
 
 interface PerformanceChartProps {
   series: PerformanceSeriesPoint[];
@@ -70,8 +76,38 @@ export function PerformanceChart({
   const { theme, locale } = usePortfolio();
   const { t } = useTranslation();
   const chartRef = useRef<ECharts | null>(null);
+  const finePointer = useMediaQuery('(pointer: fine)');
+  // Mouse position over the chart (never set by touch), for the bar hover.
+  const mouseRef = useRef<{ x: number; y: number } | null>(null);
+  const barAtMouseRef = useRef<() => { from: number } | null>(() => null);
+  useEffect(() => {
+    const el = chartRef.current?.getDom();
+    if (!el) return;
+    // ECharts redraws an axis tooltip only when the hovered day changes; entering or leaving a bar
+    // on the same day hides it, and the mouse move that follows draws it afresh.
+    let lastBar = -1;
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const rect = el.getBoundingClientRect();
+      mouseRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      const bar = barAtMouseRef.current()?.from ?? -1;
+      const chart = chartRef.current;
+      if (bar !== lastBar && chart && !chart.isDisposed()) chart.dispatchAction({ type: 'hideTip' });
+      lastBar = bar;
+    };
+    const onLeave = () => {
+      mouseRef.current = null;
+      lastBar = -1;
+    };
+    el.addEventListener('pointermove', onMove, { capture: true });
+    el.addEventListener('pointerleave', onLeave);
+    return () => {
+      el.removeEventListener('pointermove', onMove, { capture: true });
+      el.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
 
-  const option = useMemo(() => {
+  const { option, barAtMouse } = useMemo(() => {
     const tokens = getChartThemeTokens(theme);
     const dates = series.map((p) => p.date);
     const primaryData =
@@ -120,8 +156,25 @@ export function PerformanceChart({
     }
     const hasCashflowBars = mode === 'value' && maxAbsCashflow > 0;
 
-    // On long periods several days share a pixel column; the tooltip sums the cashflows of the pointer's column.
-    const columnAt = createPixelColumns(chartRef, dates.length);
+    // Cashflow days closer than a pixel are one spot; a mouse over a spot's bar lists its bookings.
+    const spots = createEventSnap(chartRef, dates.length, [...cashflowsAt.keys()].sort((a, b) => a - b));
+    const barAtMouse = (): { from: number; to: number } | null => {
+      const mouse = mouseRef.current;
+      const chart = chartRef.current;
+      if (!mouse || !hasCashflowBars || !chart || chart.isDisposed()) return null;
+      const spot = spots.clusterNearX(mouse.x, BAR_HIT_PX);
+      if (!spot) return null;
+      let top = 0;
+      for (let i = spot.from; i <= spot.to; i++) {
+        const net = Math.abs((cashflowsAt.get(i) ?? []).reduce((sum, cf) => sum + cf.netAmount, 0));
+        if (net > top) top = net;
+      }
+      const topPx = chart.convertToPixel({ yAxisIndex: 1 }, top) as number;
+      const bottomPx = chart.convertToPixel({ yAxisIndex: 1 }, 0) as number;
+      // Small amounts draw flat bars; every bar is at least BAR_MIN_HIT_HEIGHT_PX tall for the mouse.
+      const hitTop = Math.min(topPx - BAR_HIT_PX, bottomPx - BAR_MIN_HIT_HEIGHT_PX);
+      return mouse.y >= hitTop && mouse.y <= bottomPx + BAR_HIT_PX ? spot : null;
+    };
 
     const chartSeries: Record<string, unknown>[] = [
       {
@@ -173,6 +226,8 @@ export function PerformanceChart({
           type: 'bar',
           yAxisIndex: 1,
           barMaxWidth: 8,
+          // Thin on phones (bars are only a hint there); a mouse needs a visible target.
+          barMinWidth: finePointer ? 2 : 1,
           silent: true,
           tooltip: { show: false },
           z: 1,
@@ -267,43 +322,34 @@ export function PerformanceChart({
           const val = formatCurrency(pt.totalValue, currency, locale);
           const inv = formatCurrency(pt.investedCapital, currency, locale);
 
-          // Always two lines, empty ones kept, so the tooltip keeps its size while scrubbing.
-          let cashflowHtml = '';
-          if (hasCashflowBars) {
-            const spot = columnAt(idx);
-            const sums = { in: { count: 0, amount: 0 }, out: { count: 0, amount: 0 } };
-            if (spot) {
-              for (let i = spot.from; i <= spot.to; i++) {
-                for (const cf of cashflowsAt.get(i) ?? []) {
-                  const amounts = cf.items && cf.items.length > 0 ? cf.items.map((item) => item.amount) : [cf.netAmount];
-                  for (const amount of amounts) {
-                    if (amount === 0) continue;
-                    const side = amount > 0 ? sums.in : sums.out;
-                    side.count++;
-                    side.amount += amount;
-                  }
+          // Mouse over a cashflow bar: its bookings one by one instead of the value.
+          const bar = barAtMouse();
+          if (bar) {
+            const lines: string[] = [];
+            for (let i = bar.from; i <= bar.to; i++) {
+              for (const cf of cashflowsAt.get(i) ?? []) {
+                const day = formatDate(cf.date, locale, 'short');
+                const items = cf.items && cf.items.length > 0 ? cf.items : [{ type: '', label: '', amount: cf.netAmount }];
+                for (const item of items) {
+                  const typeLabel = item.type ? t(`transactions.types.${item.type}`, { defaultValue: item.type }) : '';
+                  const amt = formatCurrency(item.amount, currency, locale, { signed: true });
+                  lines.push(
+                    `<div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;white-space:nowrap"><span style="color:${tokens.mutedColor}">${day}${typeLabel ? ` · ${typeLabel}` : ''}</span><span style="color:${item.amount >= 0 ? tokens.textColor : tokens.negative}">${amt}</span></div>`,
+                  );
                 }
               }
             }
-            const row = (label: string, amount: string) =>
-              `<div style="display:flex;justify-content:space-between;gap:12px;font-size:11px;color:${tokens.mutedColor};white-space:nowrap">${label}<span>${amount}</span></div>`;
-            const line = (side: { count: number; amount: number }, key: string) =>
-              side.count > 0
-                ? row(t(key, { count: side.count }), formatCurrency(side.amount, currency, locale, { signed: true }))
-                : row('&nbsp;', '');
-            const empty = sums.in.count === 0 && sums.out.count === 0;
-            cashflowHtml = `<div style="border-top:1px solid ${tokens.borderColor};margin-top:4px;padding-top:4px;visibility:${empty ? 'hidden' : 'visible'}">${
-              sums.in.count === 0 && sums.out.count > 0
-                ? line(sums.out, 'overview.cashflowOut') + line(sums.in, 'overview.cashflowIn')
-                : line(sums.in, 'overview.cashflowIn') + line(sums.out, 'overview.cashflowOut')
-            }</div>`;
+            const shown =
+              lines.length > MAX_BAR_LINES
+                ? [...lines.slice(0, MAX_BAR_LINES - 1), `<div style="font-size:11px;color:${tokens.mutedColor}">${t('overview.moreBookings', { count: lines.length - MAX_BAR_LINES + 1 })}</div>`]
+                : lines;
+            return `<div style="font-variant-numeric:tabular-nums;line-height:1.5">${shown.join('')}</div>`;
           }
 
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
             <div style="font-size:11px;color:${tokens.mutedColor}">${dateLabel}</div>
             <div style="font-size:15px;font-weight:700;color:${valColor}">${val}</div>
             <div style="font-size:11px;color:${tokens.mutedColor}">${t('overview.investedShort')} ${inv}</div>
-            ${cashflowHtml}
           </div>`;
         },
       },
@@ -326,8 +372,12 @@ export function PerformanceChart({
       yAxis: yAxes,
       series: chartSeries,
     };
-    return option;
-  }, [series, cashflows, mode, currency, theme, locale, t]);
+    return { option, barAtMouse };
+  }, [series, cashflows, mode, currency, theme, locale, t, finePointer]);
+
+  useEffect(() => {
+    barAtMouseRef.current = barAtMouse;
+  }, [barAtMouse]);
 
   return (
     <EChart
