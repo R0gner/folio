@@ -1,0 +1,10 @@
+# REST, sample fixture, run test-dashboard-overview-01-7384
+GET /api/v1/files/sample/overview?currency=USD -> kpis.dividends
+{"currency":"USD","dividends":882.59,"taxes":276.77,"fees":47.19,"totalValue":17262.11}
+GET /api/v1/files/sample/dividends?currency=USD -> totalDividends
+{"currency":"USD","totalDividends":970.69,"totalTaxes":242.61,"netEarnings":728.08}
+GET /api/v1/files/sample/overview (EUR) -> kpis.dividends
+{"dividends":882.59}
+MCP folio_get_overview currency=USD -> kpis.dividends
+{"currency":"USD","dividends":882.59}
+UI: Overview 'Div.' in USD = $882.59; UI Dividends page 'Total Dividends' in USD = $970.69 (same run)
