@@ -1,0 +1,14 @@
+# F1 currency
+REST overview?currency=XX:
+HTTP/1.1 400 Bad Request
+REST overview?currency=ZZZ:
+HTTP/1.1 200 OK
+{"currency":"ZZZ","tv":16973.7,"sv":12280.83,"cv":4692.87,"fees":42.8}
+REST overview?currency=EUR:
+{"currency":"EUR","tv":17314.5,"sv":12175.49,"cv":5139.01,"fees":42.47}
+MCP folio_get_overview currency=XX:
+{"currency":"XX","tv":16973.7,"sv":12280.83,"cv":4692.87,"fees":42.8}
+MCP folio_get_performance currency=XX:
+{"currency":"XX","kpis":{"startValue":15661.71,"endValue":15698.7,"netTransfers":10.0}}
+REST performance currency=USD same range:
+{"currency":"USD","kpis":{"startValue":17459.23,"endValue":16670.76,"netTransfers":10.83}}
