@@ -48,6 +48,7 @@
     "categoryFilter": "Kategorie",
     "allCategories": "Alle Kategorien",
     "searchCategory": "Kategorie suchen",
+    "noCategoryMatch": "Keine Kategorie passt zur Suche.",
     "expand": "{{name}} aufklappen",
     "collapse": "{{name}} zuklappen",
     "filtersActive": "Filter (aktiv)",
@@ -105,6 +106,7 @@
     "gain": "Gewinn / Verlust",
     "weight": "Anteil",
     "empty": "Keine Bestände entsprechen dem Filter.",
+    "none": "Noch keine Bestände.",
     "allocationChart": "Positions-Allokation",
     "other": "Sonstige",
     "closedBadge": "Geschlossen",
@@ -118,6 +120,7 @@
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
     "priceHistory": "Kursverlauf",
+    "noPrices": "Keine Kurse in diesem Zeitraum.",
     "buyMarker": "Kauf",
     "sellMarker": "Verkauf",
     "positionSummary": "Positionsübersicht",
@@ -185,6 +188,7 @@
     "fees": "Gebühren",
     "taxes": "Steuern",
     "empty": "Keine Buchungen entsprechen dem Filter.",
+    "none": "Noch keine Buchungen.",
     "types": {
       "BUY": "Kauf",
       "SELL": "Verkauf",
@@ -230,6 +234,7 @@
     "daysShort": "T.",
     "yearsShort": "J.",
     "empty": "Keine Trades entsprechen dem Filter.",
+    "none": "Noch keine Trades.",
     "count_one": "{{count}} Trade",
     "count_other": "{{count}} Trades"
   },
@@ -253,6 +258,8 @@
     "selectFiles": "Dateien hinzufügen",
     "targetDepot": "Ziel-Depot",
     "targetAccount": "Ziel-Verrechnungskonto",
+    "noActiveDepot": "Kein aktives Depot",
+    "noActiveAccount": "Kein aktives Verrechnungskonto",
     "csvPreset": "CSV-Vorlage",
     "presetAuto": "Automatisch",
     "presetScalable": "Scalable Capital",

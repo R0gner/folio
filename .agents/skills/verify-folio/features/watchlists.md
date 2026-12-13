@@ -23,4 +23,5 @@
 ## Gotchas
 
 - PP watchlists have no id; they are addressed by name (unique, case-insensitive). Renaming changes the key the page persists, the page follows the new name.
+- Indices without currency (sample `Indices` watchlist) show their price without a currency sign.
 - Only securities already in the file can be added; adding a new security (online search + `instrument.create`) is not in the UI yet.

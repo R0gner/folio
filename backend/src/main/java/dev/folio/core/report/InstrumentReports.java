@@ -109,7 +109,10 @@ public final class InstrumentReports {
             .map(p -> new PricePoint(p.getDate(), PpNumberUtil.quoteValue(p.getValue())))
             .toList();
 
-        CurrencyConverter toSecurityCurrency = scope.converter().with(security.getCurrencyCode());
+        // Indices (PP: securities without currency) have no quote currency to convert into.
+        CurrencyConverter toSecurityCurrency = security.getCurrencyCode() != null
+            ? scope.converter().with(security.getCurrencyCode())
+            : null;
         List<InstrumentTransaction> txs = new ArrayList<>();
         for (TransactionPair<?> pair : client.getAllTransactions()) {
             Transaction tx = pair.getTransaction();
@@ -131,7 +134,7 @@ public final class InstrumentReports {
             // Execution price as PP shows it (gross value per share, forex unit honored), in the
             // security's quote currency so it sits on the same axis as the price history.
             Double grossPricePerShare = null;
-            if (tx instanceof PortfolioTransaction ptx && ptx.getShares() > 0) {
+            if (toSecurityCurrency != null && tx instanceof PortfolioTransaction ptx && ptx.getShares() > 0) {
                 double q = PpNumberUtil.quote(ptx.getGrossPricePerShare(toSecurityCurrency));
                 grossPricePerShare = q > 0.0 ? q : null;
             }
