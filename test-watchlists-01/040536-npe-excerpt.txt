@@ -1,0 +1,4 @@
+20:java.lang.NullPointerException: Cannot invoke "String.equals(Object)" because "currencyCode" is null
+21-	at name.abuchen.portfolio.money.CurrencyConverterImpl.with(CurrencyConverterImpl.java:55)
+22-	at dev.folio.core.report.InstrumentReports.detail(InstrumentReports.java:112)
+23-	at dev.folio.core.PortfolioClientAdapter.computeInstrumentDetail(PortfolioClientAdapter.java:179)
