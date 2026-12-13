@@ -1,0 +1,217 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:42831/trades",
+  "themeClass": "light",
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 25,
+  "undersizedTouchCount": 3,
+  "contrastIssueCount": 22,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "touch-target",
+      "text": "Tap target 66x40px < 44px (\"Sort: Start\")",
+      "sel": "button",
+      "name": "Sort: Start",
+      "width": 66,
+      "height": 40
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 40x40px < 44px (\"Search\")",
+      "sel": "button",
+      "name": "Search",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 40x40px < 44px (\"Filter list\")",
+      "sel": "button",
+      "name": "Filter list",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-33.33%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-30.77%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+€200.00",
+      "sel": "div",
+      "fontSize": 14
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.33,
+      "need": 4.5,
+      "text": "+50.00%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+€65.43",
+      "sel": "div",
+      "fontSize": 14
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.33,
+      "need": 4.5,
+      "text": "+10.91%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+€172.80",
+      "sel": "div",
+      "fontSize": 14
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.33,
+      "need": 4.5,
+      "text": "+65.85%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-99.60%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-49.19%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-23.72%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-10.49%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+€50.51",
+      "sel": "div",
+      "fontSize": 14
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.33,
+      "need": 4.5,
+      "text": "+102.06%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+€135.11",
+      "sel": "div",
+      "fontSize": 14
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.33,
+      "need": 4.5,
+      "text": "+223.29%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-0.71%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-1.58%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-0.11%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-3.43%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-2.66%",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-3.45%",
+      "sel": "span",
+      "fontSize": 10
+    }
+  ]
+}
