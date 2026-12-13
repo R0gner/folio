@@ -1,0 +1,97 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:37661/dividends",
+  "themeClass": "dark",
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "canvasCount": 1,
+  "findingsCount": 0,
+  "warningsCount": 10,
+  "undersizedTouchCount": 10,
+  "contrastIssueCount": 0,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x36px < 44px (\"1M\")",
+      "sel": "button",
+      "name": "1M",
+      "width": 46,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x36px < 44px (\"YTD\")",
+      "sel": "button",
+      "name": "YTD",
+      "width": 46,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x36px < 44px (\"1Y\")",
+      "sel": "button",
+      "name": "1Y",
+      "width": 46,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x36px < 44px (\"3Y\")",
+      "sel": "button",
+      "name": "3Y",
+      "width": 46,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x36px < 44px (\"5Y\")",
+      "sel": "button",
+      "name": "5Y",
+      "width": 46,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x36px < 44px (\"Max\")",
+      "sel": "button",
+      "name": "Max",
+      "width": 46,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x36px < 44px (\"Custom period\")",
+      "sel": "button",
+      "name": "Custom period",
+      "width": 46,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 66x32px < 44px (\"Monthly\")",
+      "sel": "button",
+      "name": "Monthly",
+      "width": 66,
+      "height": 32
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 61x32px < 44px (\"Annual\")",
+      "sel": "button",
+      "name": "Annual",
+      "width": 61,
+      "height": 32
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 73x40px < 44px (\"Sort: Gross\")",
+      "sel": "button",
+      "name": "Sort: Gross",
+      "width": 73,
+      "height": 40
+    }
+  ]
+}
