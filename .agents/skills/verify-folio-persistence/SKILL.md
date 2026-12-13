@@ -27,7 +27,7 @@ Checker script: `.agents/skills/verify-folio-persistence/scripts/check-persisten
 Run from the repository root (`/home/pete/src/folio`):
 
 ```bash
-# 1. Verify the current protocol model (default bounds: ~1.5s, 89k states)
+# 1. Verify the current protocol model (default bounds: ~1s, 96k states)
 node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs
 
 # 2. Prove the checker still catches every modeled protocol regression (including the v0.2.0 pre-audit baseline)
@@ -37,23 +37,23 @@ node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs --sel
 Useful options:
 - `--break=<flag>` — disable one protocol guarantee and print the shortest plain-English counterexample trace (list all flags with `--list-breaks`).
 - `--variant=pre-audit` — run against the pre-audit v0.2.0 protocol (fails in 4 steps).
-- `--ops=3 --ext=2` — deeper bound check (~12s, ~698k states, max depth 39).
+- `--ops=3 --ext=2` — deeper bound check (~8s, ~724k states, max depth 44).
 - `--keep=1` — stress-test `FOLIO_WRITE_BACKUP_KEEP=1`.
 
 `prune` models only the `keepLast` floor of `SnapshotRetention` (newest N + protected restore source). The hourly/daily/weekly anchors only ever retain *more* snapshots, so the floor is the worst case for I4/I5 and the model stays sound without modeling time.
 
 ## Coverage Record
 
-**Sync base commit:** `70e8aa30f5636961193428a746eb7fc2eec9967b` (`70e8aa3`) + v0.2.0 post-audit working tree.
+**Sync base commit:** `d73a48b` + `fix(persistence): never pair a parsed Client with an older fingerprint`. (Moved from `70e8aa3` after a full pass over the diff: the write rollback restores from the snapshot, reloads hash, parse and re-hash as separate reads; flags `snapshotIsLoaded` and `parseMatchesHash` added.)
 *(Move this sync commit forward only after confirming that `check-persistence.mjs` still accurately describes every listed function at the new commit and `--self-test` passes.)*
 
 | File | Covered Functions | Modeled Guarantees (`FLAGS`) |
 |---|---|---|
-| `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `restoreCopyFirst` |
-| `backend/src/main/java/dev/folio/service/MutationExecutor.java` | `execute` (commit: snapshot -> apply to live Client -> `saveAtomically` -> `rollbackFromSnapshotOrPoison`), `loadWorkingCopy` (read-only preview, no disk writes). Not modeled: a commit that turns out a no-op, or a rolled-back failed save, deletes its own snapshot via `PersistenceService.discardSnapshotIfUnchanged` only while the live file still equals it byte for byte; it never replaces the live file, so I1-I5 are unaffected | `rollbackFallback`, `reloadHashFirst` |
+| `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `snapshotIsLoaded`, `restoreCopyFirst` |
+| `backend/src/main/java/dev/folio/service/MutationExecutor.java` | `execute` (commit: snapshot -> apply to live Client -> `saveAtomically` -> `rollbackFromSnapshotOrPoison`), `loadWorkingCopy` (read-only preview, no disk writes). Not modeled: a commit that turns out a no-op, or a rolled-back failed save, deletes its own snapshot via `PersistenceService.discardSnapshotIfUnchanged` only while the live file still equals it byte for byte; it never replaces the live file, so I1-I5 are unaffected | `snapshotIsLoaded` (rollback source), `rollbackFallback` |
 | `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup` (all other writes to existing files delegate to `MutationExecutor`; `createFile` only creates a new file via temp file + non-replacing rename, so it never touches an existing one and is outside the model) | `restoreCopyFirst` |
-| `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `rollbackFallback` |
-| `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked` | `watcherLocked`, `rollbackFallback` (poisoned 503 gate) |
+| `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshFile`, `rollbackFromDiskOrPoison` | `quoteRollback`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` |
+| `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked`. Not modeled: the debounce task calls `removeFile` for a deleted file without the lock; a request still holding the old `ManagedPortfolio` only reaches the guard, which refuses a missing file | `watcherLocked`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` (poisoned 503 gate) |
 | `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `adoptMtime` (same SHA, new mtime: the model's fingerprint is the content token, so it is a no-op there), `poison`, `isPoisoned` | `I3` state tracking & poisoning |
 
 Check whether a change touches covered code:
