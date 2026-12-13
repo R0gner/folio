@@ -191,6 +191,9 @@ public class PortfolioRegistry implements AutoCloseable {
                             return;
                         }
                         Client reloaded = adapter.load(normalized, managed.password());
+                        if (!PersistenceService.computeSha256(normalized).equals(diskSha)) {
+                            return; // changed while parsing: the parse may not match diskSha; its own event reloads
+                        }
                         managed.updateState(reloaded, diskMtime, diskSha);
                         log.info("Reloaded portfolio '{}' after external change (revision={})",
                             existingId, managed.revision());

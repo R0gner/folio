@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -150,7 +151,7 @@ public class QuoteSourceService implements AutoCloseable {
                     String v = state.keys.get(k);
                     return new KeyState(k, v != null, v == null ? null : hint(v));
                 }).toList();
-                sources.add(new SourceStatus(s.id(), s.name(), s.kind().name().toLowerCase(), s.required(),
+                sources.add(new SourceStatus(s.id(), s.name(), s.kind().name().toLowerCase(Locale.ROOT), s.required(),
                     isReady(s), keys, usage.getOrDefault(s.id(), 0), s.helpUrl(), state.keyChecks.get(s.id())));
             }
         }
