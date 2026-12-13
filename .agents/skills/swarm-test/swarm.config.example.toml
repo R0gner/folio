@@ -66,7 +66,7 @@ command = "claude -p --model {model} --output-format stream-json --verbose --per
 model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 
-# OpenCode (verified with opencode 2.4): prompt on stdin, `--format json` prints one event per line and the
+# OpenCode (tested with a calibration run): prompt on stdin, `--format json` prints one event per line and the
 # runner sums `part.tokens` of every step. Models are `provider/model` as `opencode models` lists them.
 # `--auto` approves every tool call that is not explicitly denied: the environment above is the boundary.
 # `--standalone` gives each agent its own server (no shared background service between parallel agents).
