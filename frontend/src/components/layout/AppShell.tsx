@@ -424,7 +424,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </h1>
             {IS_DEMO_MODE && !isDetailSubView && (
               <Badge variant="accent" className="text-[10px] px-1.5 py-0 shrink-0">
-                Demo
+                {t('app.demoTag')}
               </Badge>
             )}
           </div>

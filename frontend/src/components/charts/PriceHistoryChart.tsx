@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
-import type { InstrumentTransaction, PricePoint } from '@/api/types';
+import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { isoDateDayNumber } from '@/lib/dates';
 import { formatCompactAxis, formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
@@ -28,26 +29,21 @@ interface MappedTrade {
   priceDate: string;
   /** Marker height: the execution price, or the close where the booking has none (e.g. delivery at 0). */
   markerY: number;
-  dayMs: number;
+  day: number;
 }
 
-function parseIsoDayMs(iso: string): number {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return Date.UTC(y || 1970, (m || 1) - 1, d || 1);
-}
-
-function findNearestPriceIndex(dayMsList: number[], targetMs: number): number {
+function findNearestPriceIndex(dayList: number[], target: number): number {
   let lo = 0;
-  let hi = dayMsList.length - 1;
+  let hi = dayList.length - 1;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (dayMsList[mid] < targetMs) {
+    if (dayList[mid] < target) {
       lo = mid + 1;
     } else {
       hi = mid;
     }
   }
-  if (lo > 0 && Math.abs(dayMsList[lo - 1] - targetMs) < Math.abs(dayMsList[lo] - targetMs)) {
+  if (lo > 0 && Math.abs(dayList[lo - 1] - target) < Math.abs(dayList[lo] - target)) {
     return lo - 1;
   }
   return lo;
@@ -117,13 +113,12 @@ export function PriceHistoryChart({
     const values = prices.map((p) => p.close);
     const baseline = values.length > 0 ? values[0] : 0;
 
-    const dayMsList = dates.map(parseIsoDayMs);
-    const firstMs = dayMsList.length > 0 ? dayMsList[0] : 0;
-    const lastMs = dayMsList.length > 0 ? dayMsList[dayMsList.length - 1] : 0;
-    const spanDays = Math.max(1, (lastMs - firstMs) / 86_400_000);
+    const dayList = dates.map(isoDateDayNumber);
+    const firstDay = dayList.length > 0 ? dayList[0] : 0;
+    const lastDay = dayList.length > 0 ? dayList[dayList.length - 1] : 0;
+    const spanDays = Math.max(1, lastDay - firstDay);
     // Snap tolerance for mobile scrubbing: ~1.5% of visible range, clamped to [1, 10] days
     const snapDays = Math.max(1, Math.min(10, Math.round(spanDays * 0.015)));
-    const snapMs = snapDays * 86_400_000;
 
     const mappedTrades: MappedTrade[] = [];
     if (prices.length > 0) {
@@ -131,16 +126,16 @@ export function PriceHistoryChart({
         const isBuy = BUY_TYPES.has(tx.type);
         const isSell = SELL_TYPES.has(tx.type);
         if (!isBuy && !isSell) continue;
-        const txMs = parseIsoDayMs(tx.date);
-        if (txMs < firstMs - 3 * 86_400_000 || txMs > lastMs + 3 * 86_400_000) continue;
-        const idx = findNearestPriceIndex(dayMsList, txMs);
+        const txDay = isoDateDayNumber(tx.date);
+        if (txDay < firstDay - 3 || txDay > lastDay + 3) continue;
+        const idx = findNearestPriceIndex(dayList, txDay);
         mappedTrades.push({
           tx,
           kind: isBuy ? 'buy' : 'sell',
           priceIndex: idx,
           priceDate: dates[idx],
           markerY: tx.grossPricePerShare ?? values[idx],
-          dayMs: dayMsList[idx],
+          day: dayList[idx],
         });
       }
     }
@@ -254,12 +249,12 @@ export function PriceHistoryChart({
           // Find closest Buy/Sell trade(s) within snap tolerance for effortless mobile scrubbing
           let tradeHtml = '';
           if (mappedTrades.length > 0) {
-            const hoveredMs = dayMsList[idx];
+            const hoveredDay = dayList[idx];
             let bestDiff = Infinity;
             let closestDate = '';
             for (const tr of mappedTrades) {
-              const diff = Math.abs(tr.dayMs - hoveredMs);
-              if (diff <= snapMs && diff < bestDiff) {
+              const diff = Math.abs(tr.day - hoveredDay);
+              if (diff <= snapDays && diff < bestDiff) {
                 bestDiff = diff;
                 closestDate = tr.priceDate;
               }
@@ -315,7 +310,7 @@ export function PriceHistoryChart({
           hideOverlap: true,
           alignMinLabel: 'left',
           alignMaxLabel: 'right',
-          formatter: (val: string) => formatDate(val, locale, 'short'),
+          formatter: (val: IsoDate) => formatDate(val, locale, 'short'),
         },
       },
       yAxis: {

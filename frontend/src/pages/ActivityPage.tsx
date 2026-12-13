@@ -26,6 +26,9 @@ import {
 import { auditSummary, changeAmount, changeLabel } from '@/lib/auditText';
 import { formatBytes, formatTimestamp } from '@/lib/format';
 
+/** Channel id the backend records for REST writes without a source (AuditLogService); shown verbatim like `mcp`. */
+const DEFAULT_AUDIT_SOURCE = 'api';
+
 const SECTIONS = ['audit', 'backups'] as const;
 type ActivitySection = (typeof SECTIONS)[number];
 
@@ -73,7 +76,7 @@ export function ActivityPage() {
         id: 'source',
         header: t('activity.source'),
         cellClassName: 'whitespace-nowrap',
-        cell: (entry) => <Badge variant="accent">{entry.source || 'api'}</Badge>,
+        cell: (entry) => <Badge variant="accent">{entry.source || DEFAULT_AUDIT_SOURCE}</Badge>,
       },
       {
         id: 'summary',
@@ -196,7 +199,7 @@ export function ActivityPage() {
                     main: (
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <Badge variant="accent">{entry.source || 'api'}</Badge>
+                          <Badge variant="accent">{entry.source || DEFAULT_AUDIT_SOURCE}</Badge>
                           <span className="text-fg-muted tabular-nums shrink-0">
                             {formatTimestamp(entry.timestamp, locale)}
                           </span>

@@ -5,7 +5,7 @@ import { saveRouteScroll } from '@/hooks/useScrollRestoration';
 import { resolveRoute, securityPath, type SecurityTab } from '@/lib/routes';
 
 /** Nav entry the current view belongs to; passed as `fromTab` when opening a shared entity. */
-export function useNavRoot(): string {
+function useNavRoot(): string {
   const { pathname, state } = useLocation();
   return resolveRoute(pathname, state).navRoot;
 }

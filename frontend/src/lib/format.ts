@@ -2,6 +2,8 @@
  * Locale-aware number, currency, percentage, and date formatters.
  * Invariant (AGENTS.md): ZERO financial math in TypeScript — formatting only.
  */
+import type { IsoDate } from '@/api/types';
+import { parseIsoDate, parseTimestamp } from '@/lib/dates';
 
 export type SupportedLocale = 'en' | 'de';
 
@@ -223,22 +225,9 @@ export function formatDurationDays(
   return locale === 'de' ? `${rounded} T.` : `${rounded} d`;
 }
 
-const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/**
- * A date-only value (`2024-02-29`, a booking date) is a calendar day, not an instant: `new Date()` would
- * read it as UTC midnight and show the previous day west of UTC, so it is built at local midnight.
- */
-function parseIsoDate(isoDate: string): Date {
-  const match = DATE_ONLY.exec(isoDate);
-  if (!match) return new Date(isoDate);
-  const date = new Date(2000, 0, 1);
-  date.setFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return date;
-}
-
+/** A calendar day (`IsoDate`); instants with a time go through `formatTimestamp`. */
 export function formatDate(
-  isoDate: string | null | undefined,
+  isoDate: IsoDate | null | undefined,
   locale: SupportedLocale,
   style: 'short' | 'medium' | 'monthYear' = 'medium',
 ): string {
@@ -268,7 +257,7 @@ export function formatDate(
 
 /** Date + time of an event (audit log, backups). */
 export function formatTimestamp(iso: string, locale: SupportedLocale, withSeconds = false): string {
-  const parsed = new Date(iso);
+  const parsed = parseTimestamp(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return dateFormat(resolveIntlLocale(locale), {
     dateStyle: 'short',
