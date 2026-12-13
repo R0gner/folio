@@ -1,0 +1,5 @@
+# B: TRANSFER fxRate round trip (MCP-test instance, fixture copy)
+POST fxRate 1.1 EUR->USD amount 1000
+GET:
+{"type":"TRANSFER_OUT","amount":1000.0,"currency":"EUR","fxRate":0.9090909091,"counterpartyName":"TF USD Cash"}
+{"type":"TRANSFER_OUT","amount":1000.0,"currency":"EUR","fxRate":0.9090909091,"counterpartyName":"TF USD Cash"}
