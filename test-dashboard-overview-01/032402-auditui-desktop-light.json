@@ -1,0 +1,81 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:39115/",
+  "themeClass": "light",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "canvasCount": 2,
+  "findingsCount": 0,
+  "warningsCount": 8,
+  "undersizedTouchCount": 0,
+  "contrastIssueCount": 8,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Portfolio",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "Analysis",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-0.11%",
+      "sel": "span",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-1.58%",
+      "sel": "span",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-2.66%",
+      "sel": "span",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-0.71%",
+      "sel": "span",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-49.19%",
+      "sel": "span",
+      "fontSize": 12
+    },
+    {
+      "rule": "contrast",
+      "ratio": 4.12,
+      "need": 4.5,
+      "text": "-3.43%",
+      "sel": "span",
+      "fontSize": 12
+    }
+  ]
+}
