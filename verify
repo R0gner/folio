@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One command for the deterministic checks, the same set CI runs (except the Docker image).
 #   ./verify            everything: frontend gate, persistence model, backend tests
-#   ./verify frontend   type check, lint, conventions, locale parity, knip (~3 s warm)
+#   ./verify frontend   type check, lint, conventions, locale parity, knip, lib unit tests (~3 s warm)
 #   ./verify model      persistence model checker incl. self-test (~3 s)
 #   ./verify backend    JUnit suite (needs Java 21; slowest)
 # Run the narrowest part while iterating and `./verify` before opening a PR.

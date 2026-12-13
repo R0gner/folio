@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * `npm run check`: the fast gate agents run after every change. Type check (TypeScript 7 native
- * compiler), ESLint (cached), Folio's convention rules, the locale parity check and knip (dead files, exports, dependencies) run in parallel; prints each step's time.
+ * compiler), ESLint (cached), Folio's convention rules, the locale parity check, knip (dead files, exports, dependencies)
+ * and the lib/ unit tests (Vitest, three time zones) run in parallel; prints each step's time.
  * The production build (`npm run build`) is not part of it: run it only before a deploy.
  */
 import { spawn } from 'node:child_process';
@@ -14,6 +15,7 @@ const STEPS = [
   ['conventions', 'node', ['scripts/check-conventions.mjs']],
   ['i18n', 'node', ['scripts/check-i18n.mjs']],
   ['knip', 'node', ['node_modules/knip/bin/knip.js', '--no-progress']],
+  ['test', 'node', ['node_modules/vitest/vitest.mjs', 'run']],
 ];
 
 const started = performance.now();
