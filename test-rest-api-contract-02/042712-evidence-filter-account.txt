@@ -1,0 +1,19 @@
+# filter=<account> vs unfiltered vs ledger (instance test-rest-api-contract-02-32003, file sample)
+unfiltered type=DIVIDENDS totalCount: 81
+filter=e068fb14-2554-427e-b2d0-30dcc6e15717 type=DIVIDENDS totalCount: 0
+filter=e068fb14-2554-427e-b2d0-30dcc6e15717 type=DEPOSIT totalCount: 1583
+ledger e068fb14-2554-427e-b2d0-30dcc6e15717 DIVIDENDS in full ledger:
+  Counter({'DEPOSIT': 1502, 'DIVIDENDS': 81, 'BUY': 8})
+unfiltered row for 85708fa1 (DIVIDENDS):
+{"uuid":"85708fa1-f746-4fce-8e66-fe4b574e4896","type":"DIVIDENDS","date":"2024-05-09","amount":39.75,"accountUuid":"e068fb14-2554-427e-b2d0-30dcc6e15717","accountName":"Deposit Account","source":"ACCOUNT"}
+filter=e068fb14-2554-427e-b2d0-30dcc6e15717 row for same date/amount:
+{"uuid":"c1b4a9d2-ed73-4231-a2ee-095003a6e664","type":"DEPOSIT","date":"2024-05-09","amount":39.75,"accountUuid":"15c9ccae-96ea-402b-9501-c07ddf93b22f","accountName":"Deposit Account","source":"ACCOUNT"}
+filter=e068fb14-2554-427e-b2d0-30dcc6e15717 first row accountUuid (call 1): 02cc5dd2-54b2-4136-976c-124f7d2cb526
+filter=e068fb14-2554-427e-b2d0-30dcc6e15717 first row accountUuid (call 2): 02cc5dd2-54b2-4136-976c-124f7d2cb526
+jq: error (at <stdin>:0): number (8) cannot be sorted, as it is not an array
+REMOVAL unfiltered totalCount: 0; filter=e068fb14-2554-427e-b2d0-30dcc6e15717 type=REMOVAL: 
+accounts list uuids:
+e068fb14-2554-427e-b2d0-30dcc6e15717
+ea9414e0-1787-46c0-92b3-8e2370eb892e
+789294db-0aa4-4673-9d91-ad083c9d6916
+db94317b-26ed-4a8b-bf6c-2f535a217138
