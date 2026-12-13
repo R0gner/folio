@@ -1,0 +1,22 @@
+# GET /api/v1/files/sample/backups (createdAt vs time encoded in backupId) and audit timestamps
+backupId=20261213T031226909Z-db9bb892.xml
+{"backupId":"20261213T031226909Z-db9bb892.xml","createdAt":"2026-12-13T03:11:56.430784Z","sizeBytes":570136}
+backupId=20261213T031227177Z-70666a90.xml
+{"backupId":"20261213T031227177Z-70666a90.xml","createdAt":"2026-12-13T03:12:27.127766Z","sizeBytes":570674}
+backupId=20261213T031241141Z-5f435a93.xml
+{"backupId":"20261213T031241141Z-5f435a93.xml","createdAt":"2026-12-13T03:12:36.865395Z","sizeBytes":570674}
+--- audit entries for those backups:
+{"timestamp":"2026-12-13T03:12:27.033901580Z","action":"ACCOUNT_CREATED","backupId":"20261213T031226909Z-db9bb892.xml","summary":"Created cash account 'QA Par 4' (362b0d67-91bc-485f-8d42-6a7ef8f8ac7c)"}
+{"timestamp":"2026-12-13T03:12:41.255459527Z","action":"ACCOUNT_CREATED","backupId":"20261213T031241141Z-5f435a93.xml","summary":"Created cash account 'QA CommitPar' (6a7e1286-664f-43df-8050-5ec5e2880ce7)"}
+--- disk mtimes:
+/tmp/folio-verify-test-mcp-and-import-02-22343/data/backups/sample/20261213T031226909Z-db9bb892.xml mtime=2026-12-13 04:11:56.430784000 +0100
+/tmp/folio-verify-test-mcp-and-import-02-22343/data/backups/sample/20261213T031241141Z-5f435a93.xml mtime=2026-12-13 04:12:36.865395000 +0100
+--- 15 newest: backupId time minus createdAt (s)
+20261213T031241141Z-5f435a93.xml	2026-12-13T03:12:36.865395Z
+20261213T031236897Z-cdf19ab5.xml	2026-12-13T03:12:36.793390Z
+20261213T031236824Z-f5a8fd19.xml	2026-12-13T03:12:36.686383Z
+20261213T031236717Z-3f08680c.xml	2026-12-13T03:12:36.624379Z
+20261213T031236655Z-aad81b36.xml	2026-12-13T03:12:36.534374Z
+20261213T031236571Z-961c3735.xml	2026-12-13T03:12:36.450368Z
+20261213T031236496Z-4d648a31.xml	2026-12-13T03:12:27.304778Z
+20261213T031227262Z-39267aa7.xml	2026-12-13T03:12:27.214772Z
