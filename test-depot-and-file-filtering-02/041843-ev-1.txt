@@ -1,0 +1,35 @@
+# holdings filter=all vs filter=Brokerage (EUR), security subset
+== all
+iShares Core Euro Government Bond UCITS ETF (Dist)	24.0	2946.83	-3.11	2943.72
+iShares MSCI EM UCITS ETF (Dist)	64.0	2122.72	-33.63	2089.09
+iShares MSCI North America UCITS ETF	39.0	1635.28	-43.49	1591.79
+iShares Diversified Commodity Swap UCITS ETF	331.0	1408.43	-9.95	1398.48
+Amazon.com Inc.	20.0	2528.58	-1243.92	1284.66
+iShares Core MSCI Europe UCITS ETF EUR (Dist)	61.0	1330.25	-45.59	1284.66
+Mercedes Benz Group AG (former Daimler)	10.0	875.8	-207.7	668.1
+Lyxor MSCI Pacific UCITS ETF	10.0	486.4	-16.8	469.6
+NVIDIA Corp.	2.0	262.4	172.8	435.2
+Bitcoin	0.00180296	47.62	-47.43	0.19
+== dc6fac85-6c6e-47f1-a968-2b5b84d90997
+iShares Core Euro Government Bond UCITS ETF (Dist)	24.0	2943.72	0.0	2943.72
+iShares MSCI EM UCITS ETF (Dist)	64.0	2089.09	0.0	2089.09
+iShares MSCI North America UCITS ETF	39.0	1591.79	0.0	1591.79
+iShares Diversified Commodity Swap UCITS ETF	331.0	1408.43	-9.95	1398.48
+Amazon.com Inc.	20.0	2528.58	-1243.92	1284.66
+iShares Core MSCI Europe UCITS ETF EUR (Dist)	61.0	1284.66	0.0	1284.66
+Mercedes Benz Group AG (former Daimler)	10.0	875.8	-207.7	668.1
+Lyxor MSCI Pacific UCITS ETF	10.0	469.6	0.0	469.6
+NVIDIA Corp.	2.0	262.4	172.8	435.2
+# transactions for EM ETF 2019-01-07
+== Brokerage
+2019-01-07	DELIVERY_INBOUND	39.0	1635.28	iShares MSCI North America UCITS ETF	Brokerage Account	Deposit Account
+2019-01-07	DELIVERY_INBOUND	10.0	486.4	Lyxor MSCI Pacific UCITS ETF	Brokerage Account	Deposit Account
+2019-01-07	DELIVERY_INBOUND	24.0	2946.83	iShares Core Euro Government Bond UCITS ETF (Dist)	Brokerage Account	Deposit Account
+2019-01-07	DELIVERY_INBOUND	61.0	1330.25	iShares Core MSCI Europe UCITS ETF EUR (Dist)	Brokerage Account	Deposit Account
+2019-01-07	DELIVERY_INBOUND	64.0	2122.72	iShares MSCI EM UCITS ETF (Dist)	Brokerage Account	Deposit Account
+== all
+2019-01-07	BUY	24.0	2946.83	iShares Core Euro Government Bond UCITS ETF (Dist)	Brokerage Account	Deposit Account
+2019-01-07	BUY	39.0	1635.28	iShares MSCI North America UCITS ETF	Brokerage Account	Deposit Account
+2019-01-07	BUY	61.0	1330.25	iShares Core MSCI Europe UCITS ETF EUR (Dist)	Brokerage Account	Deposit Account
+2019-01-07	BUY	64.0	2122.72	iShares MSCI EM UCITS ETF (Dist)	Brokerage Account	Deposit Account
+2019-01-07	BUY	10.0	486.4	Lyxor MSCI Pacific UCITS ETF	Brokerage Account	Deposit Account
