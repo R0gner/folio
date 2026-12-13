@@ -1,0 +1,4 @@
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to XXX
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from USD to XXX
