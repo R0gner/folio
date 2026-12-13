@@ -1,5 +1,6 @@
 package dev.folio.core;
 
+import dev.folio.core.CoreErrors.CoreValidationException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import name.abuchen.portfolio.money.Money;
@@ -13,6 +14,23 @@ import name.abuchen.portfolio.money.Values;
 public final class PpNumberUtil {
 
     private PpNumberUtil() {}
+
+    /**
+     * {@code value} scaled the way PP stores it ({@link Values#factorize}), but rejected instead of silently
+     * changed when PP cannot store it: beyond the range of a long (PP clamps) or a non-zero value that rounds
+     * to zero at PP's precision.
+     */
+    public static long factorize(Values<?> values, double value, String field) {
+        if (!Double.isFinite(value) || Math.abs(value * values.factor()) >= 0x1p63) {
+            throw new CoreValidationException("'" + field + "' " + value + " is too large to store.");
+        }
+        long scaled = values.factorize(value);
+        if (scaled == 0 && value != 0) {
+            throw new CoreValidationException("'" + field + "' " + value + " rounds to 0 at the "
+                + values.precision() + " decimal(s) a portfolio file stores.");
+        }
+        return scaled;
+    }
 
     public static double money(Money money) {
         if (money == null) {

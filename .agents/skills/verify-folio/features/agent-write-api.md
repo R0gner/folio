@@ -44,6 +44,8 @@ Preconditions:
 - Never drive writes against a real portfolio directory; use a `control-folio launch` data dir.
 - Only a changeset with more than one change is audited as `CHANGESET_APPLIED`; a single change keeps its operation's own action (e.g. `ACCOUNT_CREATED`).
 - MCP tool failures come back as `isError: true` with text `Error executing <tool>: ...`, not as HTTP `422`.
+- Values PP would store differently are `422`, never silently changed: amounts/shares that round to 0 or are too large (shares above ~9.2e10), text with control characters (XML 1.0 forbids them; tab/line breaks are fine), `1`/`0` for booleans, malformed split ratios, unknown references even where the type ignores them, fees on `INTEREST` (PP allows only taxes there), unknown CSV presets.
+- `category.create` without `weight` gets what its siblings leave of 100 % (PP desktop's rule), so the first category is 100 %, a second one 0 %.
 - A ref can only be bound by a change that yields exactly one UUID (`transactions.create` with several items yields none).
 - `$`-prefixed text in other fields (e.g. a note "$5") is only replaced if it equals a ref defined earlier in the same changeset.
 - Body errors name the JSON path, never Java types: malformed JSON is `400`, a wrong value/type/unknown field is `422` on every write route (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`). A ref used before the change that defines it is a `422` saying so, not a `404`.

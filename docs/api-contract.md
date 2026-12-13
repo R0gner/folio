@@ -136,7 +136,8 @@ Lists all discovered `.portfolio` and `.xml` files in `FOLIO_DATA_DIR`.
 ### `POST /api/v1/files`
 Creates a new, empty file in `FOLIO_DATA_DIR` and loads it. Body: `name` (file name without extension,
 1-80 letters/digits/space/`_`/`-`/`.`), optional `baseCurrency` (default `EUR`), `format` (`portfolio` =
-PP compressed binary, default; or `xml`), `source`. Never overwrites: a file with the same name
+PP compressed binary, default; or `xml`), `source`. A name ending in `.portfolio` or `.xml` is taken
+without the extension, which then sets the format (`422` if it contradicts `format`). Never overwrites: a file with the same name
 (case-insensitive) answers `409`. Returns `201` with the file summary as in `GET /files` (its `id` is
 the new file id). Audited as `FILE_CREATED`. MCP: `folio_create_file`. Build the file up with
 `POST /files/{id}/changes`; `file.update` can still change the base currency while it has no transactions.
@@ -849,7 +850,9 @@ Request:
 Supported `type` values:
 - Coupled portfolio+cash: `BUY`, `SELL` (`BuySellEntry`)
 - Portfolio-only: `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` (`PortfolioTransaction`)
-- Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEES_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — `fees`/`taxes` units are allowed on `DIVIDENDS` and `INTEREST` only). `FEES_REFUND` is PP core's name and what reads return; `FEE_REFUND` is accepted as an alias.
+- Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEES_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — as in PP, `taxes` units are allowed on `DIVIDENDS` and `INTEREST`, `fees` units on `DIVIDENDS` only). `FEES_REFUND` is PP core's name and what reads return; `FEE_REFUND` is accepted as an alias. Type names are case-insensitive; an unknown type is `422` listing the supported ones.
+- Every given reference (`portfolioUuid`, `accountUuid`, `securityUuid`, ...) must exist, also where the type does not use it (`422 Unknown portfolioUuid`).
+- `amount`, `fees`, `taxes` are stored with 2 decimals, `shares` with 8: a non-zero value that rounds to 0 there, or one too large for PP to store, is `422` instead of being changed.
 - Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; no `fees`/`taxes`). `amount`/`currency` are in the source account's currency. Between accounts of different currencies `fxRate` is required (target currency per 1 unit of source currency; target amount = `amount × fxRate`).
 - Depot transfer: `SECURITY_TRANSFER` (`PortfolioTransferEntry` with `portfolioUuid` -> `toPortfolioUuid`, `securityUuid`, `shares`, `amount` = value moved)
 
@@ -1208,7 +1211,9 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 Content-Type: `multipart/form-data`
 - Form file field: `file` (single `.csv` file; also accepts `files`)
 - Query or form params:
-  - `preset`: optional (`auto` [default], `traderepublic`, `xtb`, `scalable`, `generic`)
+  - `preset`: optional (`auto` [default], `traderepublic`, `xtb`, `generic`, or a PP built-in CSV
+    configuration matched by a part of its label, e.g. `scalable`, `comdirect`); an unknown preset is `422`
+    and the message lists the valid ones
   - `dryRun`: boolean (default `true`)
   - `portfolioUuid`: optional target depot UUID
   - `accountUuid`: optional target cash account UUID
@@ -1279,6 +1284,9 @@ Response `200`:
   in the audit entry's `changes[].fields`. A dry run cannot know what a quote download returns, so
   `instrument.refreshQuotes` (and `fetchQuotes`) preview as `changed: true`; the commit then reports
   `changed: false` and writes nothing when no new quotes arrived.
+- Inputs are strict JSON: booleans must be `true`/`false` (not `1`/`0`), and text must not contain control
+  characters other than tab and line breaks (XML 1.0 cannot store them, so an `.xml` file would break);
+  both are `422` naming the field. This holds for every write route and MCP tool.
 - Errors: `422` invalid input (multi-change messages start with `changes[i] (op): `; a `$ref` used
   before the change that defines it is `ref '$x' is used before the change that defines it.`), `404` unknown
   entity, `409` duplicate or external file modification, `403` read-only, `503` poisoned file.
@@ -1300,8 +1308,8 @@ Response `200`:
 | `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |
 | `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |
 | `instrument.refreshQuotes` | `uuid` (download historical quotes from the security's feed now) |
-| `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` |
-| `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` |
+| `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` (a split needs the ratio new:old shares, e.g. `2:1`) |
+| `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` (needed only when events with different details match; of identical events one is deleted) |
 | `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |
 | `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
 | `transaction.update` | `uuid` (either side of a coupled entry) + any field of a create item; omitted fields keep their value. Re-booked with full validation, gets a **new** uuid (`result.previousUuid`, `result.uuid`) |
@@ -1309,7 +1317,7 @@ Response `200`:
 | `taxonomy.create` | `name` (unique), optional `template` (PP template id: `assetclasses`, `industry-gics`, `industry-gics-1st-level`, `industry-simple`, `kommer`, `regions`, `regions-msci`, `security-type`); result lists all categories with ids |
 | `taxonomy.update` | `id`, `name` |
 | `taxonomy.delete` | `id` (tree and assignments) |
-| `category.create` | `taxonomyId`, `parentId` (omitted = top level), `name` (unique among siblings), `color` (`#RRGGBB`), `note`, `weight` (target within parent, 0..10000), `position` |
+| `category.create` | `taxonomyId`, `parentId` (omitted = top level), `name` (unique among siblings), `color` (`#RRGGBB`), `note`, `weight` (target within parent, 0..10000; default what the siblings leave of 10000, as in PP), `position` |
 | `category.update` | `taxonomyId`, `id` + any of `name`, `color`, `note`, `weight`, `parentId` (move; taxonomy id = top level), `position` |
 | `category.delete` | `taxonomyId`, `id` (sub-categories go with it; their securities/accounts become unassigned) |
 | `taxonomy.assign` | `taxonomyId`, `assignments[]` (`uuid` of a security or cash account, `categories[]` of `categoryId` + `weight` 1..10000, default 10000). Replaces that security's/account's categories in this taxonomy; empty list unassigns |
