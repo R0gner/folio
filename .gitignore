@@ -35,3 +35,6 @@ artifacts/
 .env
 .env.*
 !.env.example
+
+# Optional PP test corpus (fixtures/scripts/fetch-pp-corpus.mjs), never committed
+fixtures/.pp-corpus/

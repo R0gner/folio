@@ -44,3 +44,17 @@ Launch a disposable Folio on generated scenarios (instead of copying this folder
 `FixturesRoundTripTest` writes every preset except `huge` (and `large` at 5 % scale), loads it with the same
 adapter Folio uses, saves and reloads it, compares counts, balances, share sums and all names/notes, and runs PP's
 own consistency checks (`Checker.runAll`, what PP desktop runs on open): clean for every preset but `oversell`.
+
+## Optional external corpus: PP's own test files
+
+The Portfolio Performance repository (github.com/portfolio-performance/portfolio, EPL-2.0) has many real-world
+test files under `name.abuchen.portfolio.tests/src/` (`issues/`, `scenarios/`). They are useful for compatibility
+checks, but **do not commit them here** (license and repository size). `pp-corpus.txt` pins a small list (tag +
+SHA-256 per file); fetch it only when you need it:
+
+```bash
+node fixtures/scripts/fetch-pp-corpus.mjs     # -> fixtures/.pp-corpus/ (git-ignored), verifies hashes
+```
+
+To extend the list, add `<sha256> <path>` lines for files at the pinned tag and keep the tag in step with
+`ppVersion` in `backend/gradle.properties`.
