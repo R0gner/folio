@@ -4,6 +4,7 @@ import static dev.folio.core.CoreStrings.blankToNull;
 import static dev.folio.core.PpNumberUtil.round2;
 
 import dev.folio.core.ClientViews;
+import dev.folio.core.ExternalIds;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.AccountItem;
 import dev.folio.core.model.CoreModels.AccountsSummary;
@@ -101,21 +102,21 @@ public final class AccountReports {
 
         for (Account account : client.getAccounts()) {
             if (account.getUUID().equals(ownerUuid)) {
-                return Optional.of(accountLedger(fileId, account, converter, date, limit, offset));
+                return Optional.of(accountLedger(fileId, account, converter, date, asOf != null, limit, offset));
             }
         }
         for (Portfolio portfolio : client.getPortfolios()) {
             if (portfolio.getUUID().equals(ownerUuid)) {
-                return Optional.of(portfolioLedger(fileId, portfolio, converter, date, limit, offset));
+                return Optional.of(portfolioLedger(fileId, portfolio, converter, date, asOf != null, limit, offset));
             }
         }
         return Optional.empty();
     }
 
     private static LedgerReport accountLedger(String fileId, Account account, CurrencyConverter converter,
-                                              LocalDate date, int limit, int offset) {
+                                              LocalDate date, boolean upToDate, int limit, int offset) {
         AccountSnapshot snap = AccountSnapshot.create(account, converter, date);
-        List<AccountTransaction> sorted = Transaction.sortByDate(new ArrayList<>(account.getTransactions()));
+        List<AccountTransaction> sorted = Transaction.sortByDate(upTo(account.getTransactions(), date, upToDate));
 
         List<LedgerEntry> entries = new ArrayList<>(sorted.size());
         long running = 0L;
@@ -138,7 +139,7 @@ public final class AccountReports {
     }
 
     private static LedgerReport portfolioLedger(String fileId, Portfolio portfolio, CurrencyConverter converter,
-                                                LocalDate date, int limit, int offset) {
+                                                LocalDate date, boolean upToDate, int limit, int offset) {
         PortfolioSnapshot snap = PortfolioSnapshot.create(portfolio, converter, date);
         double total = PpNumberUtil.money(snap.getValue());
 
@@ -159,7 +160,7 @@ public final class AccountReports {
         positions.sort(Comparator.comparingDouble(LedgerPosition::marketValue).reversed()
             .thenComparing(LedgerPosition::name, String.CASE_INSENSITIVE_ORDER));
 
-        List<PortfolioTransaction> sorted = Transaction.sortByDate(new ArrayList<>(portfolio.getTransactions()));
+        List<PortfolioTransaction> sorted = Transaction.sortByDate(upTo(portfolio.getTransactions(), date, upToDate));
         List<LedgerEntry> entries = new ArrayList<>(sorted.size());
         for (PortfolioTransaction tx : sorted) {
             double shares = PpNumberUtil.shares(tx.getShares());
@@ -179,6 +180,15 @@ public final class AccountReports {
             page.total(), page.limit(), page.offset(), page.items());
     }
 
+    /** The bookings up to and including {@code date} when the caller asked for a statement as of that day. */
+    private static <T extends Transaction> List<T> upTo(List<T> transactions, LocalDate date, boolean cut) {
+        List<T> out = new ArrayList<>(transactions.size());
+        for (T tx : transactions) {
+            if (!cut || !tx.getDateTime().toLocalDate().isAfter(date)) out.add(tx);
+        }
+        return out;
+    }
+
     private static LedgerEntry ledgerEntry(Transaction tx, String type, double amount, Double balance,
                                            double shares, Object counterparty) {
         Security sec = tx.getSecurity();
@@ -191,6 +201,7 @@ public final class AccountReports {
             cpUuid = p.getUUID();
             cpName = p.getName();
         }
+        String[] noteAndRef = ExternalIds.split(tx.getNote());
         return new LedgerEntry(
             tx.getUUID(),
             tx.getDateTime().toLocalDate(),
@@ -206,6 +217,7 @@ public final class AccountReports {
             sec != null ? sec.getName() : null,
             cpUuid,
             cpName,
-            blankToNull(tx.getNote()));
+            noteAndRef[0],
+            noteAndRef[1]);
     }
 }

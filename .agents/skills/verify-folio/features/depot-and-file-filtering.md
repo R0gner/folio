@@ -36,6 +36,7 @@ Preconditions:
 
 ## Gotchas
 
+- A depot/account filter runs the calculations (Overview, Holdings, Performance, Dividends) on PP's `PortfolioClientFilter` view, like PP desktop: a buy paid from an account outside the filter counts as an inbound delivery at the booked value, so cost basis, gain and IRR of such a position can differ from `All` (e.g. `sample.xml`, `Brokerage Account`: positions bought from `Deposit Account`). The Transactions list instead shows the real bookings whose depot/account or other side is the filtered one (PP desktop's "All transactions" rule): same uuids and types as unfiltered, no synthetic rows, so a depot filter shows its buys but no dividends of the cash account.
 - Category filtering treats buys/sells of the category's securities as transfers in/out (PP semantics), so TTWROR is the pure performance of those securities. The `$unassigned$` pseudo category is not filterable. Category figures exclude taxes (PP strips them) and account-level fees/interest, so the category gains do not add up to the unfiltered gain.
 
 - When the selected depot/account is retired or deleted (also from another client: the next rejected `400` read refreshes the list), the filter falls back to `All Accounts & Depots`, as a reload does.

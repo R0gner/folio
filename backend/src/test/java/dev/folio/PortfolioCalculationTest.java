@@ -7,6 +7,10 @@ import dev.folio.core.model.CoreModels.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import name.abuchen.portfolio.model.Client;
 import org.junit.jupiter.api.BeforeAll;
@@ -108,6 +112,8 @@ class PortfolioCalculationTest {
         HoldingsReport accountHoldings = adapter.computeHoldings("sample", client, accountUuid, null, null, false);
         assertEquals(accountUuid, accountHoldings.filter());
         assertTrue(accountHoldings.holdings().isEmpty());
+        assertFalse(accountHoldings.cashAccounts().isEmpty());
+        accountHoldings.cashAccounts().forEach(c -> assertEquals(accountUuid, c.accountUuid(), "the real account uuid"));
     }
 
     @Test
@@ -157,6 +163,60 @@ class PortfolioCalculationTest {
             "sample", client, "all", null, null, null, Set.of("BUY"), firstSecUuid, null, 100, 0);
         assertTrue(buyOnly.transactions().stream().allMatch(t ->
             "BUY".equals(t.type()) && firstSecUuid.equals(t.securityUuid())));
+    }
+
+    @Test
+    void depotAndAccountFiltersListTheRealBookingsLikePpDesktop() {
+        TransactionsPage all = adapter.computeTransactions(
+            "sample", client, "all", null, null, null, Set.of(), null, null, 1000, 0);
+        Map<String, TransactionItem> byUuid = new HashMap<>();
+        for (TransactionItem tx : all.transactions()) byUuid.put(tx.uuid(), tx);
+
+        AccountsSummary accounts = adapter.computeAccounts("sample", client, null, null);
+        List<String> owners = new ArrayList<>();
+        accounts.portfolios().forEach(p -> owners.add(p.uuid()));
+        accounts.accounts().forEach(a -> owners.add(a.uuid()));
+        for (String owner : owners) {
+            TransactionsPage filtered = adapter.computeTransactions(
+                "sample", client, owner, null, null, null, Set.of(), null, null, 1000, 0);
+            assertFalse(filtered.transactions().isEmpty(), owner);
+            for (TransactionItem tx : filtered.transactions()) {
+                // same booking, type, uuid and accounts as in the unfiltered list: no synthetic rows
+                assertEquals(byUuid.get(tx.uuid()), tx);
+                assertTrue(owner.equals(tx.portfolioUuid()) || owner.equals(tx.accountUuid())
+                    || owner.equals(tx.counterpartyUuid()), tx.toString());
+            }
+
+            List<String> paged = new ArrayList<>();
+            for (int offset = 0; offset < filtered.totalCount(); offset += 7) {
+                adapter.computeTransactions("sample", client, owner, null, null, null, Set.of(), null, null, 7, offset)
+                    .transactions().forEach(tx -> paged.add(tx.uuid()));
+            }
+            assertEquals(filtered.transactions().stream().map(TransactionItem::uuid).toList(), paged);
+        }
+
+        for (AccountItem account : accounts.accounts()) {
+            LedgerReport ledger = adapter.computeLedger("sample", client, account.uuid(), null, null, 1, 0).orElseThrow();
+            TransactionsPage filtered = adapter.computeTransactions(
+                "sample", client, account.uuid(), null, null, null, Set.of(), null, null, 1, 0);
+            assertEquals(ledger.totalCount(), filtered.totalCount(), "every ledger booking once: " + account.name());
+        }
+    }
+
+    @Test
+    void ledgerAsOfListsTheBookingsUpToThatDay() {
+        AccountsSummary accounts = adapter.computeAccounts("sample", client, null, null);
+        for (AccountItem account : accounts.accounts()) {
+            List<LedgerEntry> entries = adapter.computeLedger("sample", client, account.uuid(), null, null, 1000, 0)
+                .orElseThrow().entries();
+            if (entries.size() < 2) continue;
+            LocalDate asOf = entries.get(entries.size() / 2).date();
+            LedgerReport ledger = adapter.computeLedger("sample", client, account.uuid(), asOf, null, 1000, 0)
+                .orElseThrow();
+            assertTrue(ledger.entries().size() < entries.size());
+            assertTrue(ledger.entries().stream().noneMatch(e -> e.date().isAfter(asOf)));
+            assertEquals(ledger.balance(), ledger.entries().get(0).balance(), 0.01);
+        }
     }
 
     @Test

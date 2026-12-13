@@ -197,11 +197,12 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
 ### `GET /api/v1/files/{id}/accounts/{uuid}/ledger`
 Query params: `asOf`, `currency`, `limit` (1–1000, default 100), `offset`.
 
-Read-only statement of one cash account or depot, as Portfolio Performance's account/depot views show it. Independent of the global `filter`. Unknown UUID → `404`. Entries are newest first. MCP: `folio_get_ledger`.
+Read-only statement of one cash account or depot, as Portfolio Performance's account/depot views show it. Independent of the global `filter`. Unknown UUID → `404`. Entries are newest first; with `asOf` only the bookings up to and including that day (so the newest entry's `balance` equals `balance`). MCP: `folio_get_ledger`.
 
 - `kind: "ACCOUNT"`: `balance` in the account `currency` (plus `balanceInReportingCurrency`); each entry's `amount` is signed (inflow positive, per PP's credit/debit type) and `balance` is the running account balance after that booking. `positions` is empty.
-- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the current content (shares, latest price, `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
+- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the content as of `asOf` (default today: shares, price, `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
 - `counterpartyName` / `counterpartyUuid` name the other side of a cross entry (the depot of a buy, the other account of a transfer).
+- `note` is the user's note; `externalId` the `[ref:…]` marker stored with it (as in the transactions list).
 
 ```json
 {
@@ -214,7 +215,7 @@ Read-only statement of one cash account or depot, as Portfolio Performance's acc
     { "uuid": "...", "date": "2026-12-03", "dateTime": "2026-12-03T18:00Z", "type": "BUY",
       "amount": -1010.0, "currency": "EUR", "balance": 3420.15, "shares": 10.0, "fees": 1.0, "taxes": 0.0,
       "securityUuid": "...", "securityName": "Example AG", "counterpartyUuid": "8c5d0b4f-...",
-      "counterpartyName": "Depot", "note": null }
+      "counterpartyName": "Depot", "note": null, "externalId": null }
   ]
 }
 ```
@@ -651,6 +652,8 @@ Query params:
 - `offset`: integer (default `0`)
 
 Returns transactions sorted across the full filtered result set before pagination (with `dateTime` descending + `uuid` as deterministic tie-breakers).
+
+A depot or account `filter` lists the real bookings like PP desktop's "All transactions" view: those whose depot/account or whose other side (the cash account of a buy, the other account of a transfer) is the filtered one, with the same `uuid`, `type` and fields as in the unfiltered list. (PP's filtered client, which Overview, Holdings and the other calculations use, turns bookings that cross the filter boundary into synthetic deliveries/deposits; the list does not show those.) Only a filter with categories lists PP's filtered, weighted copies.
 ```json
 {
   "fileId": "sample",
@@ -690,10 +693,13 @@ Returns transactions sorted across the full filtered result set before paginatio
   ]
 }
 ```
-`externalId` is the `[ref:…]` part of the note. `crossTransactionUuid` / `counterpartyUuid` /
-`counterpartyName` describe the other side of a coupled entry (cash side of a buy, other account of a
-transfer, other depot of a security transfer). Both uuids can be passed to `transaction.update` and
-`transaction.delete`. Buys and sells are listed once (depot side).
+`note` is the user's note; `externalId` is the `[ref:…]` marker stored with it in the PP note (not part of `note`).
+`crossTransactionUuid` / `counterpartyUuid` / `counterpartyName` describe the other side of a coupled entry
+(cash side of a buy, other account of a transfer, other depot of a security transfer). Both uuids can be
+passed to `transaction.update` and `transaction.delete`. Buys and sells are listed once (depot side, with
+`accountUuid` = the cash account they were booked on); transfers are listed once, as their `TRANSFER_OUT`
+leg, like PP's `Client.getAllTransactions()`. `fxRate` of a cash transfer between currencies is in the write
+convention (target currency per 1 unit of source currency); for every other type it is the `GROSS_VALUE` rate.
 
 ---
 
