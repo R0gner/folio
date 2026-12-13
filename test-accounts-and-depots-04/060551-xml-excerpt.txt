@@ -1,0 +1,7 @@
+    <account>
+      <uuid>e068fb14-2554-427e-b2d0-30dcc6e15717</uuid>
+      <name>Deposit&#x1;Account</name>
+      <currencyCode>EUR</currencyCode>
+/tmp/folio-verify-test-accounts-and-depots-04-repro/data/sample.xml:490: parser error : xmlParseCharRef: invalid xmlChar value 1
+      <name>Deposit&#x1;Account</name>
+                        ^
