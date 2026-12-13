@@ -1,0 +1,24 @@
+# CSV import presets against main instance http://127.0.0.1:38127 (fixture sample)
+file dep.csv:
+Date;Type;Value;Transaction Currency;Note
+2026-06-15;Deposit;123.45;EUR;CSV Import Test
+--- curl -XPOST "http://127.0.0.1:38127/api/v1/files/sample/import/csv" -F file=@dep.csv
+{"type":"https://folio.local/problems/unprocessable-entity","title":"Validation failed","status":422,"detail":"can't evaluate client for class name.abuchen.portfolio.datatransfer.traderepublic.TradeRepublicCSVExtractor","instance":"/api/v1/files/sample/import/csv"}
+[HTTP 422]
+
+--- curl -XPOST "http://127.0.0.1:38127/api/v1/files/sample/import/csv?dryRun=true&preset=auto" -F file=@dep.csv
+{"type":"https://folio.local/problems/unprocessable-entity","title":"Validation failed","status":422,"detail":"can't evaluate client for class name.abuchen.portfolio.datatransfer.traderepublic.TradeRepublicCSVExtractor","instance":"/api/v1/files/sample/import/csv"}
+[HTTP 422]
+
+--- curl -XPOST "http://127.0.0.1:38127/api/v1/files/sample/import/csv?dryRun=true&preset=traderepublic" -F file=@dep.csv
+{"type":"https://folio.local/problems/unprocessable-entity","title":"Validation failed","status":422,"detail":"can't evaluate client for class name.abuchen.portfolio.datatransfer.traderepublic.TradeRepublicCSVExtractor","instance":"/api/v1/files/sample/import/csv"}
+[HTTP 422]
+
+--- curl -XPOST "http://127.0.0.1:38127/api/v1/files/sample/import/csv?dryRun=true&preset=xtb" -F file=@dep.csv
+{"type":"https://folio.local/problems/unprocessable-entity","title":"Validation failed","status":422,"detail":"can't evaluate client for class name.abuchen.portfolio.datatransfer.xtb.XTBCSVExtractor","instance":"/api/v1/files/sample/import/csv"}
+[HTTP 422]
+
+--- curl -XPOST "http://127.0.0.1:38127/api/v1/files/sample/import/csv?dryRun=true&preset=scalable" -F file=@dep.csv
+{"fileId":"sample","dryRun":true,"revision":8,"backupId":null,"importedCount":0,"skippedDuplicates":0,"files":[{"filename":"dep.csv","extractorLabel":"Account Transactions","itemCount":1,"errors":[]}],"items":[{"index":0,"filename":"dep.csv","type":"DEPOSIT","date":"2026-06-15","securityName":null,"isin":null,"ticker":null,"shares":0.0,"amount":123.45,"fees":0.0,"taxes":0.0,"currency":"EUR","dupli
+--- curl -XPOST "http://127.0.0.1:38127/api/v1/files/sample/import/csv?dryRun=true&preset=generic" -F file=@dep.csv
+{"fileId":"sample","dryRun":true,"revision":8,"backupId":null,"importedCount":0,"skippedDuplicates":0,"files":[{"filename":"dep.csv","extractorLabel":"Account Transactions","itemCount":1,"errors":[]}],"items":[{"index":0,"filename":"dep.csv","type":"DEPOSIT","date":"2026-06-15","securityName":null,"isin":null,"ticker":null,"shares":0.0,"amount":123.45,"fees":0.0,"taxes":0.0,"currency":"EUR","dupli
