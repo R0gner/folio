@@ -1,0 +1,15 @@
+# Depot DEPA pagination walk (limit=10, offsets 0..170)
+totalCount=171 rows=171 unique=167
+duplicated uuids:
+479b5429-a4b2-4f78-a57e-68f7b545eb69
+63c9e286-8ed2-4ae6-b859-e1dd58ea0dee
+ac7cdf3a-63f1-446d-a1bc-956653447b84
+cc609942-5c36-441a-b645-04161e358bb2
+offset=130 2019-12-18T00:00Z DIVIDENDS 4.98 accountUuid=9f63dc70-a30f-435f-93de-59907704ed0f
+offset=140 2019-12-18T00:00Z DIVIDENDS 4.98 accountUuid=2ddaf789-c787-4f5f-80ca-be835c299cfb
+offset=150 2019-05-14T00:00Z DIVIDENDS 13.27 accountUuid=a06c4ae6-2e0f-4c6e-8b7d-15aa2d07cbd9
+offset=160 2019-05-14T00:00Z DIVIDENDS 13.27 accountUuid=d2e7037d-d589-45f8-8c25-f8a85f671343
+offset=50 2022-09-28T00:00Z DIVIDENDS 24.0 accountUuid=03bd54b0-0d7c-4409-ba84-bada7e14251e
+offset=60 2022-09-28T00:00Z DIVIDENDS 24.0 accountUuid=520185cb-9c51-4f39-9dec-025ae48672e1
+offset=80 2021-09-29T00:00Z DIVIDENDS 4.39 accountUuid=f7fa147e-fa8c-4485-aea0-86be8aa136bf
+offset=90 2021-09-29T00:00Z DIVIDENDS 4.39 accountUuid=d8b884cd-1dad-4f5f-b225-f13fe8878d66
