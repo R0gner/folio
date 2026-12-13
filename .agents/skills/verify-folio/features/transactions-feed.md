@@ -35,3 +35,4 @@ Preconditions:
 - A transfer is listed once, as its `TRANSFER_OUT` leg with the other account/depot as counterparty (PP's `getAllTransactions()`), so the type filter has no `Transfer In` chip. `fxRate` of a cash transfer reads back as written (target per source currency).
 - Notes show without Folio's `[ref:…]` marker; the API returns it as `externalId`. Search still matches the marker.
 - Amounts are formatted on the client strictly via `Intl.NumberFormat` according to the active `EN`/`DE` locale; no client-side currency math is performed.
+- Widening the window from phone to desktop keeps the scroll position (the card list is no longer hidden by CSS before the table renders). On phones the open search field hides the count until something is typed, so the placeholder has room.

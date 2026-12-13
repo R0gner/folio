@@ -76,7 +76,10 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
               className="pl-9 h-11 md:h-10 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
-          <span className="px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap">{summary}</span>
+          {/* Phones: the count joins once something is typed, so the placeholder has the row until then. */}
+          <span className={cn('px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap', !search.value && 'max-md:hidden')}>
+            {summary}
+          </span>
           <button type="button" className={ICON_BUTTON} aria-label={t('list.closeSearch')} onClick={closeSearch}>
             <X className="h-5 w-5" />
           </button>
@@ -164,7 +167,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
       )}
 
       {sort && (
-        <BottomSheet open={sortOpen} onOpenChange={setSortOpen} title={t('list.sort')}>
+        <BottomSheet open={sortOpen} onOpenChange={setSortOpen} title={t('list.sort')} phoneOnly>
           <ul className="-mx-5" role="listbox" aria-label={t('list.sort')}>
             {sort.options.map((opt) => {
               const active = opt.value === sort.state.sortBy;

@@ -152,9 +152,9 @@ export function PagedList<T>(props: PagedListProps<T>) {
       )}
 
       {!desktop && renderMobileRow && (
-        <ul
-          className={cn('md:hidden divide-y divide-border', borderedTop && 'border-t border-border')}
-        >
+        // No `md:hidden`: the media query renders one layout, and hiding the cards by CSS first left a
+        // frame with neither layout on a resize to desktop, which collapsed the page and lost the scroll.
+        <ul className={cn('divide-y divide-border', borderedTop && 'border-t border-border')}>
           {shown.map((row) => {
             const { main, aside } = renderMobileRow(row);
             const isClickable = clickable(row);

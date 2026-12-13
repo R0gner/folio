@@ -96,7 +96,8 @@ body {
 html {
   scrollbar-gutter: stable;
 }
-html:has(> body[data-scroll-locked]) {
+html:has(> body[data-scroll-locked]),
+html.folio-scroll-locked {
   overflow-y: hidden;
 }
 html body[data-scroll-locked] {

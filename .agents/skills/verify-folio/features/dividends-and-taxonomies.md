@@ -41,3 +41,6 @@ Preconditions:
 - Target weights are not shown on the Allocation page (PP defaults every category to 100 %, so they only mean something in rebalancing); actual weights sum to 100 %.
 - `sample.xml` has no interest bookings, so the `Interest` legend entry and KPI sub-value do not appear with the fixture.
 - A double click or double tap on a donut slice or legend row drills one level (the repeat press within 500 ms is dropped instead of hitting the next level's row).
+- Dividends keeps `Monthly`/`Annual` and the breakdown sort for the session (`folio.dividends.group`, `folio.dividends.sort`), so reload and Back from a security return to the same view.
+- The donut legend sizes itself by its own width (container queries): two columns and the per-row value only where they fit, so next to the open category tree (1024–1279 px) names stay readable; the persistent outside slice labels then start at 1280 px instead of 1024 px.
+- The `Categories` sheet (phones) closes when the window widens to the desktop layout and does not reopen on the way back; switching the taxonomy in the Treemap draws a fresh chart instead of morphing (no stacked labels).

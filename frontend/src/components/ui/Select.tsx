@@ -15,7 +15,7 @@ export function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'inline-flex h-8 max-md:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer max-w-full',
+        'inline-flex h-8 max-md:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer min-w-0 max-w-full',
         className,
       )}
       {...props}
@@ -41,7 +41,8 @@ export function SelectContent({
         position={position}
         sideOffset={4}
         className={cn(
-          'z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-xl border border-border-strong bg-surface p-1 text-fg shadow-lg',
+          // At least as wide as the trigger, at most 24rem: long names truncate instead of widening the menu.
+          'z-50 max-h-72 min-w-[max(8rem,var(--radix-select-trigger-width))] max-w-[min(24rem,var(--radix-select-content-available-width))] overflow-hidden rounded-xl border border-border-strong bg-surface p-1 text-fg shadow-lg',
           className,
         )}
         onPointerDownOutside={(e) => {
@@ -83,7 +84,9 @@ export function SelectItem({
           <Check className="h-3.5 w-3.5 text-accent" />
         </SelectPrimitive.ItemIndicator>
       </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <span className="min-w-0 truncate">
+        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      </span>
     </SelectPrimitive.Item>
   );
 }

@@ -26,3 +26,4 @@
 - Indices without currency (sample `Indices` watchlist) show their price without a currency sign.
 - Only securities already in the file can be added; adding a new security (online search + `instrument.create`) is not in the UI yet.
 - A double click on a row's bin removes only that row (the next row slides under the pointer; the repeat press within 500 ms is dropped). Double click or double Enter on Save in the New/Edit dialog sends one request: Enter submits through the Save button.
+- Very long watchlist names: the selector trigger truncates (Edit and Add stay on screen at 375 px), the menu is at most 24rem wide with truncated items, and the section title wraps inside the card.

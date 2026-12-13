@@ -36,7 +36,7 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={cn('text-sm font-semibold tracking-tight text-fg', className)}
+      className={cn('min-w-0 break-words text-sm font-semibold tracking-tight text-fg', className)}
       {...props}
     />
   );

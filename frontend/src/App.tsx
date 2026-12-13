@@ -90,7 +90,9 @@ function FolioRoutes() {
     return <DevComponentsPage />;
   }
 
-  if (isChecking) {
+  // Pages need the file list before they can load anything, and without a file the welcome screen
+  // replaces the shell: wait for it rather than flash the shell first.
+  if (isChecking || filesQuery.isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-bg p-6">
         <Skeleton className="h-10 w-48" />

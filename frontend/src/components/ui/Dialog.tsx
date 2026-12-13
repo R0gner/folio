@@ -1,8 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { ChevronLeft, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { useSwipeToClose } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
@@ -46,6 +48,28 @@ interface SheetShellProps extends DialogBaseProps {
   tall?: boolean;
   /** Sub-level of an in-sheet navigation: "Zurück" top left replaces the close button. */
   onBack?: () => void;
+  /**
+   * Opened from a phone-only control: closes when the viewport widens to the desktop layout, so it
+   * neither lingers as a stretched sheet nor reopens by itself on the way back to phone width.
+   */
+  phoneOnly?: boolean;
+}
+
+/**
+ * Closes an open sheet when the route changes (browser Back, a link behind it) and, for `phoneOnly`
+ * sheets, when the layout switches to desktop. Sheets owned by the app shell outlive the page.
+ */
+function useAutoClose(open: boolean, onOpenChange: (open: boolean) => void, phoneOnly: boolean) {
+  const { pathname } = useLocation();
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const openedOn = useRef(pathname);
+  useEffect(() => {
+    if (!open) {
+      openedOn.current = pathname;
+      return;
+    }
+    if (pathname !== openedOn.current || (phoneOnly && desktop)) onOpenChange(false);
+  }, [open, pathname, phoneOnly, desktop, onOpenChange]);
 }
 
 /**
@@ -64,9 +88,11 @@ export function SheetShell({
   pinned,
   tall = false,
   onBack,
+  phoneOnly = false,
   children,
 }: SheetShellProps) {
   const { t } = useTranslation();
+  useAutoClose(open, onOpenChange, phoneOnly);
   // Callback ref: Radix mounts the portal content a render after `open` flips.
   const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -130,7 +156,7 @@ export function SheetShell({
 
 /** Mobile bottom sheet (filters, settings, pickers, and on phones the home of v0.3's edit forms). */
 export function BottomSheet(
-  props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall' | 'footer' | 'panel' | 'onBack'>,
+  props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall' | 'footer' | 'panel' | 'onBack' | 'phoneOnly'>,
 ) {
   return <SheetShell {...props} />;
 }

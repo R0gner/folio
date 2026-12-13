@@ -94,17 +94,18 @@ export function PageTabs<T extends string>({
             tabIndex={active || index < 0 ? 0 : -1}
             onClick={() => onValueChange(tab.value)}
             className={cn(
-              'flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-1.5 md:px-0.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
+              'flex-1 md:flex-none min-w-0 inline-flex items-center justify-center gap-1.5 h-11 px-1.5 md:px-0.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
               'focus:outline-none focus-visible:text-fg focus-visible:underline',
               active ? 'text-fg' : 'text-fg-muted hover:text-fg',
             )}
           >
             {Icon && <Icon className={cn('h-4 w-4 shrink-0', active && 'text-accent')} aria-hidden="true" />}
-            <span>{tab.label}</span>
+            {/* Narrow phones: the label truncates, icon and count stay. */}
+            <span className="truncate">{tab.label}</span>
             {tab.count !== undefined && (
               <span
                 className={cn(
-                  'inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
+                  'inline-flex shrink-0 items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
                   active ? 'bg-accent/15 text-accent' : 'bg-surface-hover text-fg-muted',
                 )}
               >

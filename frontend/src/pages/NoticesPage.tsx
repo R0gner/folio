@@ -113,7 +113,7 @@ function WarningsList({ notices }: { notices: FolioNotice[] }) {
               <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="font-medium text-fg">{title}</div>
-                {hint && <div className="text-xs text-fg-muted line-clamp-1 break-all">{hint}</div>}
+                {hint && <div className="text-xs text-fg-muted line-clamp-1 wrap-anywhere">{hint}</div>}
               </div>
             </div>
           );
@@ -142,7 +142,7 @@ function WarningsList({ notices }: { notices: FolioNotice[] }) {
                 <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-fg">{title}</div>
-                  {hint && <div className="text-[11px] text-fg-muted line-clamp-2 break-all">{hint}</div>}
+                  {hint && <div className="text-[11px] text-fg-muted line-clamp-2 wrap-anywhere">{hint}</div>}
                 </div>
               </div>
             ),
@@ -196,7 +196,7 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
             <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-negative" aria-hidden="true" />
             <div className="min-w-0">
               <div className="font-medium text-fg">{e.where}</div>
-              <div className="text-xs text-fg-muted line-clamp-1 break-all">
+              <div className="text-xs text-fg-muted line-clamp-1 wrap-anywhere">
                 {shortType(e.type)}
                 {e.message ? `: ${e.message}` : ''}
               </div>
@@ -251,7 +251,7 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
               <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-negative" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="text-sm font-medium text-fg">{e.where}</div>
-                <div className="text-[11px] text-fg-muted line-clamp-2 break-all">
+                <div className="text-[11px] text-fg-muted line-clamp-2 wrap-anywhere">
                   {shortType(e.type)}
                   {e.message ? `: ${e.message}` : ''}
                 </div>
