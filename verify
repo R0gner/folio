@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# One command for the deterministic checks, the same set CI runs (except the Docker image).
+#   ./verify            everything: frontend gate, persistence model, backend tests
+#   ./verify frontend   type check, lint, conventions, locale parity (~1-2 s warm)
+#   ./verify model      persistence model checker incl. self-test (~3 s)
+#   ./verify backend    JUnit suite (needs Java 21; slowest)
+# Run the narrowest part while iterating and `./verify` before opening a PR.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+frontend() {
+  echo "== frontend"
+  (cd frontend && { [ -d node_modules ] || npm ci; } && npm run --silent check)
+}
+model() {
+  echo "== persistence model"
+  node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs --self-test
+  node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs
+}
+backend() {
+  echo "== backend"
+  (cd backend && ./gradlew --no-daemon --quiet test)
+}
+
+case "${1:-all}" in
+  frontend) frontend ;;
+  model) model ;;
+  backend) backend ;;
+  all) frontend; model; backend ;;
+  *) echo "usage: ./verify [frontend|model|backend]" >&2; exit 2 ;;
+esac
+echo "verify: ok"

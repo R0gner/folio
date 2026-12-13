@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `npm run check`: the fast gate agents run after every change. Type check (TypeScript 7 native
- * compiler), ESLint (cached) and Folio's convention rules run in parallel; prints each step's time.
+ * compiler), ESLint (cached), Folio's convention rules and the locale parity check run in parallel; prints each step's time.
  * The production build (`npm run build`) is not part of it: run it only before a deploy.
  */
 import { spawn } from 'node:child_process';
@@ -12,6 +12,7 @@ const STEPS = [
   ['typecheck', 'node', ['node_modules/typescript-7/bin/tsc', '-b']],
   ['lint', 'node', ['node_modules/eslint/bin/eslint.js', '.', '--cache', '--cache-location', 'node_modules/.cache/eslint/']],
   ['conventions', 'node', ['scripts/check-conventions.mjs']],
+  ['i18n', 'node', ['scripts/check-i18n.mjs']],
 ];
 
 const started = performance.now();

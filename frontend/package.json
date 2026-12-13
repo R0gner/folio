@@ -10,6 +10,7 @@
     "typecheck": "node node_modules/typescript-7/bin/tsc -b",
     "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "conventions": "node scripts/check-conventions.mjs",
+    "i18n": "node scripts/check-i18n.mjs",
     "preview": "vite preview",
     "perf": "node scripts/perf-budget.mjs"
   },
