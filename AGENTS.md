@@ -112,4 +112,26 @@ Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a l
 - **README images per minor release:** `node frontend/scripts/screenshots.mjs --url <disposable instance>` regenerates `docs/images/` (desktop + phone shots and the hero collage) from the sample portfolio; see the script header.
 - **Never weaken a check to make it pass.** If a feature or fixture lacks a precondition, report the failure honestly and document it under `Gotchas`.
 - **Periodic gardening:** After development sessions, run `.agents/skills/maintain-verification/SKILL.md` to audit source vs. feature map drift and verify every mapped feature live.
-- **Formal verification target:** Once `PersistenceService` (ReadWriteLock + File-Watcher Auto-Reload + Optimistic `mtime`/Hash Guard + Atomic Save) is implemented, create a dedicated formal verification skill (e.g., TLA+ / property-based concurrency check) guarding against lost updates and corrupted saves.
+- **Formal verification:** `.agents/skills/verify-folio-persistence/` model-checks the save protocol (lost external edits, torn files, ghost mutations, pre-write snapshots, restore). Use it whenever a change touches the files in its Coverage Record.
+
+## 6. Rules and What Enforces Them
+
+Prefer a check over a sentence: a rule nothing enforces gets skipped. When an agent is corrected for a rule, fix the mistake and look it up here. If its enforcement says "none" and it has now been broken twice, add a check in the same change, at the highest level that works: architecture or types first, then a lint or convention rule whose message names the fix, then a test; prose last. Remove a row once its mistake can no longer be written. Bug fixes name the check that would have caught them (PR template). `./verify` runs every check below that CI runs.
+
+| Rule | Enforced by |
+|---|---|
+| Strict TypeScript, no `any`, no `@ts-ignore` | `tsc` strict, ESLint (`no-explicit-any`, `ban-ts-comment`) — CI `Frontend` |
+| Page Standard rules marked ✓ (skeleton, data states, lists, entity links, page state, spinners, row hit areas, titles) | `frontend/scripts/check-conventions.mjs` — CI `Frontend` |
+| Every UI string exists in every locale with the same placeholders | `frontend/scripts/check-i18n.mjs` — CI `Frontend` |
+| Visible error codes are translated | `QuoteSourcesTest.everyErrorCodeIsTranslated` — CI `Backend` |
+| Atomic, guarded saves; snapshot before every write; restore keeps its source | `check-persistence.mjs` (+ `--self-test`) — CI `Frontend`; `PersistenceAndConcurrencyTest` |
+| Feature Map and API contract follow user-facing changes | `check-feature-map.mjs` — CI `Docs` (not required) |
+| Gallery entry for every shared block | convention rule — CI `Frontend` |
+| Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
+| All portfolio writes go through `MutationExecutor`; `api/` holds no business logic | none (planned: ArchUnit) |
+| No hard-coded user-visible strings, translated `aria-label`s | none (planned: lint rule) |
+| Date-only values are never parsed with `new Date()` | none (planned: lint rule + date type) |
+| `Intl` formatters only via `lib/format.ts` | none |
+| Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
+| Java DTOs are records; TS API types match them | none (planned: generated from Java) |
+| English in code, docs and commits | none (review) |
