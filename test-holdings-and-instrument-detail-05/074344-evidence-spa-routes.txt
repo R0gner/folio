@@ -1,0 +1,6 @@
+Fresh `control-folio launch` on fixtures/sample.xml (default), Folio 0.2.10:
+GET /api/v1/overview                          -> 200 text/html 1523B  (route is under /api/v1/files/{id}/)
+GET /api/v1/files/sample/nothing              -> 200 text/html
+GET /api/v1/files/sample/changes              -> 200 text/html   (POST-only endpoint)
+POST /api/v1/files/sample/holdings            -> 404 application/problem+json
+GET /api/v1/files/nope/overview               -> 404 application/problem+json
