@@ -35,7 +35,7 @@ function clearReloadTimestamp(): void {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [authMode, setAuthMode] = useState<'none' | 'password'>('none');
+  const [authMode, setAuthMode] = useState<'none' | 'password' | 'token'>('none');
   const [authenticated, setAuthenticated] = useState<boolean>(true);
   const [isChecking, setIsChecking] = useState<boolean>(true);
   const [proxyAuthExpired, setProxyAuthExpired] = useState<boolean>(false);
@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (reason === 'folio') {
       if (signedInRef.current) setSessionExpired(true);
       signedInRef.current = false;
-      setAuthMode('password');
+      setAuthMode((mode) => (mode === 'token' ? mode : 'password'));
       setAuthenticated(false);
       setProxyAuthExpired(false);
       return;
@@ -78,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 401 for data would otherwise reload the page endlessly. It runs out on its own.
       signedInRef.current = status.authMode === 'password' && status.authenticated;
       setProxyAuthExpired(false);
-      setAuthMode(status.authMode === 'password' ? 'password' : 'none');
+      setAuthMode(status.authMode);
       setAuthenticated(status.authenticated);
       setIsChecking(false);
     } catch (err) {

@@ -8,7 +8,7 @@ The Accounts & Depots view lists every cash account with its current balance and
 - `account-statement` shows balance, as-of date, and bookings (newest first) with signed amount and running balance; the newest booking's balance equals the account balance.
 - `depot-statement` shows depot value, reference account, positions (shares, latest price, value, weight) and bookings with signed share deltas.
 - `statement-paging` loads 50 bookings at a time and fetches the next page automatically while scrolling.
-- `active-switch` toggles the PP retired flag of the open account/depot (`PATCH /accounts/{uuid}`, pre-write backup, audit `ACCOUNT_UPDATED`); hidden in read-only and demo mode.
+- `active-switch` toggles the PP retired flag of the open account/depot (`PATCH /accounts/{uuid}`, pre-write backup, audit `ACCOUNT_UPDATED`); shown disabled (tooltip with the reason) in read-only and demo mode.
 - `layout` is a side-by-side split from 1024px (first active account auto-selected); below that the list (`/accounts`) and statement (`/accounts/:uuid`) are separate screens, phones get the header back button.
 
 ## How to get to it (user POV)

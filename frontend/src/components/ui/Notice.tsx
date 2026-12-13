@@ -17,11 +17,13 @@ interface NoticeProps {
   children: ReactNode;
   /** Shows a close button. */
   onDismiss?: () => void;
+  /** Buttons under the text (e.g. "Reload" / "Save anyway" after a conflict). */
+  actions?: ReactNode;
   className?: string;
 }
 
 /** Inline status line (read-only mode, "saved", tips, data problems). Errors use `ErrorBanner`/`QueryState` instead. */
-export function Notice({ tone = 'info', children, onDismiss, className }: NoticeProps) {
+export function Notice({ tone = 'info', children, onDismiss, actions, className }: NoticeProps) {
   const { t } = useTranslation();
   const { icon: Icon, className: toneClass, iconClassName } = TONES[tone];
   return (
@@ -30,7 +32,10 @@ export function Notice({ tone = 'info', children, onDismiss, className }: Notice
       className={cn('flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs', toneClass, className)}
     >
       <Icon className={cn('h-4 w-4 shrink-0 mt-px', iconClassName)} aria-hidden="true" />
-      <span className="flex-1 min-w-0 leading-relaxed">{children}</span>
+      <div className="flex-1 min-w-0 leading-relaxed">
+        {children}
+        {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}
+      </div>
       {onDismiss && (
         <Button variant="ghost" size="iconSm" aria-label={t('common.close')} onClick={onDismiss} className="-my-1">
           <X className="h-3.5 w-3.5" />

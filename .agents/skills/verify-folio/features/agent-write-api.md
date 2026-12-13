@@ -42,6 +42,8 @@ Preconditions:
 ## Gotchas
 
 - Never drive writes against a real portfolio directory; use a `control-folio launch` data dir.
+- PP's built-in `logo` attribute type has one id for SECURITY, ACCOUNT, DEPOT and PLAN: `attributeType.update`/`delete` on it need `target`, else `422` naming the targets.
+- `GET /search/securities` returns at most `limit` (default 50) hits plus `totalCount`; one hit per security with its primary market's `ticker`/`currency` and every listing in `markets`.
 - A SELL or `SECURITY_TRANSFER` of more shares than the depot holds is booked like in PP desktop (no `422`); the response's `warnings` then carries PP's consistency-check message (`Security '…' in portfolio '…' has negative shares: -2`), once per newly negative depot position.
 - Only a changeset with more than one change is audited as `CHANGESET_APPLIED`; a single change keeps its operation's own action (e.g. `ACCOUNT_CREATED`).
 - MCP tool failures come back as `isError: true` with text `Error executing <tool>: ...`, not as HTTP `422`.

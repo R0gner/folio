@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, Eye, Pencil, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE } from '@/api/client';
 import { PageSection } from '@/components/layout/Page';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -13,7 +12,8 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
-import { useAccountingRulesQuery, useHealthQuery, useSaveAccountingRulesMutation } from '@/hooks/useQueries';
+import { useAccountingRulesQuery, useSaveAccountingRulesMutation, useWriteLockReason } from '@/hooks/useQueries';
+import { errorCode } from '@/lib/errors';
 
 type RulesViewMode = 'edit' | 'preview';
 
@@ -32,12 +32,19 @@ export function AccountingRulesSettings() {
     { isValid: isOneOf(['edit', 'preview']) },
   );
   const [rulesDraft, setRulesDraft] = usePersistentState<string | null>(draftKey, null, { isValid: isDraft });
+  // The rules version the draft started from: a save sends it, so a newer save elsewhere is not overwritten (#317).
+  const [draftBase, setDraftBase] = usePersistentState<string | null>(
+    selectedFileId ? `folio.rules.base.${selectedFileId}` : null,
+    null,
+    { isValid: isDraft },
+  );
   const [rulesSavedNotice, setRulesSavedNotice] = useState(false);
-  const healthQuery = useHealthQuery();
+  const writeLock = useWriteLockReason();
   const rulesQuery = useAccountingRulesQuery();
   const saveRulesMutation = useSaveAccountingRulesMutation();
 
-  const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
+  const isReadOnly = Boolean(writeLock);
+  const conflict = errorCode(saveRulesMutation.error) === 'rules-changed';
   const serverRulesContent = rulesQuery.data?.content ?? rulesQuery.data?.markdown ?? '';
   const activeRulesText = rulesDraft !== null ? rulesDraft : serverRulesContent;
   const hasUnsavedRules = rulesDraft !== null && rulesDraft !== serverRulesContent;
@@ -54,14 +61,25 @@ export function AccountingRulesSettings() {
       // ignore clipboard errors
     }
   };
-  const handleSaveRules = () => {
+  const editDraft = (text: string) => {
+    if (rulesDraft === null) setDraftBase(rulesQuery.data?.version ?? null);
+    setRulesDraft(text);
+  };
+  const discardDraft = () => {
+    setRulesDraft(null);
+    setDraftBase(null);
+    saveRulesMutation.reset();
+  };
+  /** `force`: overwrite rules saved elsewhere meanwhile (last write wins). */
+  const handleSaveRules = (force = false) => {
     if (isReadOnly || !hasUnsavedRules) return;
     setRulesSavedNotice(false);
     saveRulesMutation.mutate(
-      { content: activeRulesText, scope: 'file' },
+      { content: activeRulesText, scope: 'file', expectedVersion: force ? undefined : (draftBase ?? rulesQuery.data?.version) },
       {
         onSuccess: () => {
           setRulesDraft(null);
+          setDraftBase(null);
           setRulesSavedNotice(true);
           setTimeout(() => setRulesSavedNotice(false), 4000);
         },
@@ -94,30 +112,21 @@ export function AccountingRulesSettings() {
             />
           )}
           {!isReadOnly && hasUnsavedRules && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={saveRulesMutation.isPending}
-              onClick={() => {
-                setRulesDraft(null);
-                saveRulesMutation.reset();
-              }}
-            >
+            <Button variant="ghost" size="sm" disabled={saveRulesMutation.isPending} onClick={discardDraft}>
               {t('activity.discardChanges')}
             </Button>
           )}
-          {!isReadOnly && (
-            <Button
-              variant="default"
-              size="sm"
-              disabled={!hasUnsavedRules}
-              busy={saveRulesMutation.isPending}
-              onClick={handleSaveRules}
-            >
-              <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{saveRulesMutation.isPending ? t('activity.savingRules') : t('activity.saveRules')}</span>
-            </Button>
-          )}
+          <Button
+            variant="default"
+            size="sm"
+            disabled={isReadOnly || !hasUnsavedRules}
+            title={writeLock}
+            busy={saveRulesMutation.isPending}
+            onClick={() => handleSaveRules()}
+          >
+            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{saveRulesMutation.isPending ? t('activity.savingRules') : t('activity.saveRules')}</span>
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -139,7 +148,32 @@ export function AccountingRulesSettings() {
         </p>
         {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
         {rulesSavedNotice && <Notice tone="success">{t('activity.rulesSaved')}</Notice>}
-        <MutationError mutation={saveRulesMutation} />
+        {conflict ? (
+          <Notice
+            tone="warning"
+            actions={
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    discardDraft();
+                    void rulesQuery.refetch();
+                  }}
+                >
+                  {t('activity.rulesReload')}
+                </Button>
+                <Button variant="ghost" size="sm" busy={saveRulesMutation.isPending} onClick={() => handleSaveRules(true)}>
+                  {t('activity.rulesSaveAnyway')}
+                </Button>
+              </>
+            }
+          >
+            {t('activity.rulesChanged')}
+          </Notice>
+        ) : (
+          <MutationError mutation={saveRulesMutation} />
+        )}
 
         <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
           {() =>
@@ -147,7 +181,7 @@ export function AccountingRulesSettings() {
               <textarea
                 value={activeRulesText}
                 onChange={(e) => {
-                  setRulesDraft(e.target.value);
+                  editDraft(e.target.value);
                   if (rulesSavedNotice) setRulesSavedNotice(false);
                 }}
                 aria-label={t('activity.tabRules')}

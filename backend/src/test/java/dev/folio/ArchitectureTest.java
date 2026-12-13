@@ -103,7 +103,9 @@ class ArchitectureTest {
             PortfolioImportAdapter.class, // uploaded import documents in temp files
             AuditLogService.class, ErrorLogService.class, RotatingLogFile.class, // Folio's own logs
             // Settings files beside the portfolios, written outside MutationExecutor by design (#317)
-            AccountingRulesService.class, QuoteSourceService.class);
+            AccountingRulesService.class, QuoteSourceService.class,
+            // Renames Folio's own per-file state (audit, snapshots, rules) once at startup (#88)
+            dev.folio.service.FileIdMigration.class);
         Set<String> writes = Set.of("write", "writeString", "move", "copy", "newOutputStream", "newBufferedWriter");
         noClasses().that(not(allowed))
             .should().callMethodWhere(describe("a file write on java.nio.file.Files",

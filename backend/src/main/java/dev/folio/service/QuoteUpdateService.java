@@ -3,6 +3,9 @@ package dev.folio.service;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
+import dev.folio.core.model.ChangeModels.ChangesetResponse;
+import dev.folio.core.ops.OpOutcome;
+import dev.folio.core.ops.Operation;
 import dev.folio.service.ServiceExceptions.ReadOnlyException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -47,6 +50,17 @@ public class QuoteUpdateService implements AutoCloseable {
     private ScheduledExecutorService scheduler;
     private ExchangeRateService exchangeRates;
     private QuoteSourceService quoteSources;
+    private MutationExecutor mutations;
+    private AuditLogService auditLog;
+
+    /**
+     * Manual refreshes run through the executor (pre-write snapshot + audit, #125); the scheduled refresh
+     * saves directly and only writes an audit entry, so it never fills the snapshot slots.
+     */
+    public void setMutations(MutationExecutor mutations, AuditLogService auditLog) {
+        this.mutations = mutations;
+        this.auditLog = auditLog;
+    }
 
     /** Credentials gate: feeds without key/login are skipped, failures feed the notices. */
     public void setQuoteSources(QuoteSourceService quoteSources) {
@@ -101,7 +115,7 @@ public class QuoteUpdateService implements AutoCloseable {
     private void refreshAllSafe() {
         for (PortfolioRegistry.FileSummary file : registry.listFiles()) {
             try {
-                QuoteRefreshResult result = refreshFile(file.id());
+                QuoteRefreshResult result = refreshScheduled(file.id());
                 log.info("Nightly quote refresh for '{}': updated={}, failed={}, saved={}",
                     file.id(), result.updatedSecurities(), result.failedSecurities(), result.saved());
             } catch (Exception e) {
@@ -111,27 +125,46 @@ public class QuoteUpdateService implements AutoCloseable {
         }
     }
 
+    /** Input of the internal (not catalogued) refresh operation: every security of the file. */
+    private record AllSecurities() {}
+
+    /** A refresh started by a user or agent: one changeset with snapshot and audit entry, nothing if no new quotes. */
     public QuoteRefreshResult refreshFile(String fileId) throws IOException {
-        if (readOnly) {
-            throw new ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(), "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
+        return refreshFile(fileId, null);
+    }
+
+    public QuoteRefreshResult refreshFile(String fileId, String source) throws IOException {
+        requireWritable();
+        if (mutations == null) {
+            throw new IllegalStateException("Quote refresh is not wired to the MutationExecutor.");
         }
         long start = System.currentTimeMillis();
-        if (exchangeRates != null) {
-            try {
-                exchangeRates.update();
-            } catch (Exception e) {
-                log.warn("ECB exchange rate update during quote refresh failed: {}", e.getMessage());
-            }
-        }
+        updateExchangeRates();
+        Operation<AllSecurities> op = Operation.of("quotes.refresh", "Download quotes of every security.",
+            AllSecurities.class, "QUOTES_REFRESHED", (client, in, ctx) -> {
+                // The preview cannot know what the feeds return; the commit decides whether anything is saved.
+                if (ctx.preview()) return OpOutcome.changed(null, null, "Refresh quotes");
+                QuoteRefreshCoreResult core = fetch(fileId, client);
+                String summary = "Refreshed quotes of " + core.updatedSecurities() + " securities";
+                OpOutcome out = core.updatedSecurities() > 0 ? OpOutcome.changed(null, core, summary)
+                    : OpOutcome.unchanged(null, core, summary);
+                return out.withCount(core.updatedSecurities());
+            });
+        ChangesetResponse response = mutations.executeOne(fileId, op, new AllSecurities(), false,
+            source == null || source.isBlank() ? "api" : source);
+        QuoteRefreshCoreResult core = (QuoteRefreshCoreResult) response.results().get(0).result();
+        return result(fileId, response.revision(), core, response.changed(), start);
+    }
+
+    /** The nightly refresh: saves directly (the daily backup is its restore point) and writes an audit entry. */
+    private QuoteRefreshResult refreshScheduled(String fileId) throws IOException {
+        requireWritable();
+        long start = System.currentTimeMillis();
+        updateExchangeRates();
         return registry.writeLocked(fileId, managed -> {
             // Fix #8: Verify optimistic guard before mutating, and rollback/poison if save fails
             persistence.verifyOptimisticGuard(managed);
-            QuoteRefreshCoreResult coreResult = quoteSources == null
-                ? adapter.refreshQuotes(managed.client())
-                : adapter.refreshQuotes(managed.client(), quoteSources::feedReady);
-            if (quoteSources != null) {
-                quoteSources.recordRefresh(fileId, coreResult.failures());
-            }
+            QuoteRefreshCoreResult coreResult = fetch(fileId, managed.client());
             boolean saved = false;
             if (coreResult.updatedSecurities() > 0) {
                 try {
@@ -141,20 +174,48 @@ public class QuoteUpdateService implements AutoCloseable {
                     rollbackFromDiskOrPoison(managed, e);
                     throw e;
                 }
+                if (auditLog != null) {
+                    String summary = "Refreshed quotes of " + coreResult.updatedSecurities() + " securities";
+                    auditLog.append(fileId, "QUOTES_REFRESHED", summary, null, List.of(), "scheduler",
+                        List.of("quotes.refresh"), List.of(new AuditLogService.ChangeDetail("quotes.refresh", null,
+                            List.of(), coreResult.updatedSecurities(), summary)));
+                }
             }
-            long duration = System.currentTimeMillis() - start;
-            return new QuoteRefreshResult(
-                fileId,
-                managed.revision(),
-                coreResult.updatedSecurities(),
-                coreResult.failedSecurities(),
-                coreResult.skippedSecurities(),
-                saved,
-                duration,
-                coreResult.errors(),
-                coreResult.missingCredentials()
-            );
+            return result(fileId, managed.revision(), coreResult, saved, start);
         });
+    }
+
+    private void requireWritable() {
+        if (readOnly) {
+            throw new ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(), "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
+        }
+    }
+
+    private void updateExchangeRates() {
+        if (exchangeRates != null) {
+            try {
+                exchangeRates.update();
+            } catch (Exception e) {
+                log.warn("ECB exchange rate update during quote refresh failed: {}", e.getMessage());
+            }
+        }
+    }
+
+    private QuoteRefreshCoreResult fetch(String fileId, Client client) {
+        QuoteRefreshCoreResult coreResult = quoteSources == null
+            ? adapter.refreshQuotes(client)
+            : adapter.refreshQuotes(client, quoteSources::feedReady);
+        if (quoteSources != null) {
+            quoteSources.recordRefresh(fileId, coreResult.failures());
+        }
+        return coreResult;
+    }
+
+    private static QuoteRefreshResult result(String fileId, long revision, QuoteRefreshCoreResult core,
+                                             boolean saved, long start) {
+        return new QuoteRefreshResult(fileId, revision, core.updatedSecurities(), core.failedSecurities(),
+            core.skippedSecurities(), saved, System.currentTimeMillis() - start, core.errors(),
+            core.missingCredentials());
     }
 
     private void rollbackFromDiskOrPoison(ManagedPortfolio managed, Exception cause) {

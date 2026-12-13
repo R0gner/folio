@@ -6,6 +6,7 @@ const opKey = (op: string) => `activity.ops.${op.replace(/\./g, '_')}`;
 
 /** Operations whose `count` is a number of prices / transactions (shown in the detail sheet). */
 const PRICE_OPS = new Set(['instrument.setPrices', 'instrument.deletePrices', 'instrument.refreshQuotes']);
+const SECURITY_OPS = new Set(['quotes.refresh']);
 const BOOKING_OPS = new Set(['transactions.create', 'import.pdf', 'import.csv', 'plan.execute']);
 
 /** Localized names of the changed fields, deduplicated (feed + feedUrl both read "quote source"). */
@@ -57,5 +58,6 @@ export function changeAmount(change: AuditChange, t: TFunction): string | null {
   if (change.count == null) return null;
   if (PRICE_OPS.has(change.op)) return t('activity.priceCount', { count: change.count });
   if (BOOKING_OPS.has(change.op)) return t('activity.bookingCount', { count: change.count });
+  if (SECURITY_OPS.has(change.op)) return t('activity.securityCount', { count: change.count });
   return null;
 }

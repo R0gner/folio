@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE } from '@/api/client';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { RowSheet } from '@/components/ui/DetailSheet';
@@ -16,7 +15,7 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePagedRows, type Pagination } from '@/hooks/usePagedRows';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useHealthQuery, useInfiniteLedgerQuery, usePatchAccountMutation } from '@/hooks/useQueries';
+import { useCanWrite, useInfiniteLedgerQuery, usePatchAccountMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatSignedShares } from '@/lib/format';
@@ -87,18 +86,19 @@ export function LedgerPanel({ uuid }: { uuid: string }) {
   );
 }
 
-/** Toggles PP's retired flag; hidden when Folio cannot write (read-only or demo). */
+/** Toggles PP's retired flag; disabled when Folio cannot write (read-only or demo). */
 function ActiveSwitch({ uuid, retired }: { uuid: string; retired: boolean }) {
   const { t } = useTranslation();
-  const { data: health } = useHealthQuery();
+  const canWrite = useCanWrite();
+  const writeLock = useWriteLockReason();
   const mutation = usePatchAccountMutation();
-  if (IS_DEMO_MODE || !health || health.readOnly) return null;
   return (
     <div className="flex flex-col items-end shrink-0">
       <Switch
         label={t('accounts.active')}
         checked={mutation.isPending ? !mutation.variables.retired : !retired}
-        disabled={mutation.isPending}
+        disabled={!canWrite || mutation.isPending}
+        title={writeLock}
         onCheckedChange={(active) => mutation.mutate({ uuid, retired: !active })}
       />
       {mutation.isError && (

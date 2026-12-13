@@ -42,6 +42,7 @@ export interface AccountingRulesResponse {
   source: string;
   content: string;
   markdown: string;
+  version: string;
 }
 
 export interface AccountsSummary {
@@ -124,7 +125,7 @@ export interface AuthActionResponse {
 }
 
 export interface AuthStatusResponse {
-  authMode: string;
+  authMode: 'none' | 'password' | 'token';
   authenticated: boolean;
 }
 
@@ -726,7 +727,7 @@ export interface MonthlyEarnings {
 
 export interface Notice {
   id: string;
-  kind: 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed' | 'quote-feed-discontinued';
+  kind: 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed' | 'quote-feed-discontinued' | 'file-unreadable';
   severity: 'warning' | 'error';
   count: number;
   sourceId: string | null;
@@ -973,6 +974,7 @@ export interface RestoreResult {
 export interface SaveAccountingRulesRequest {
   content?: string;
   scope?: string;
+  expectedVersion?: string;
 }
 
 export interface SecurityDividends {
@@ -1006,6 +1008,12 @@ export interface SecurityInfo {
   previousPriceDate: IsoDate | null;
 }
 
+export interface SecurityMarket {
+  ticker: string | null;
+  currency: string | null;
+  exchange: string | null;
+}
+
 export interface SecuritySearchCandidate {
   name: string | null;
   isin: string | null;
@@ -1016,11 +1024,13 @@ export interface SecuritySearchCandidate {
   feedUrl: string | null;
   exchange: string | null;
   source: string;
+  markets: SecurityMarket[];
 }
 
 export interface SecuritySearchResponse {
   query: string;
   results: SecuritySearchCandidate[];
+  totalCount: number;
 }
 
 export interface SkippedDuplicateItem {

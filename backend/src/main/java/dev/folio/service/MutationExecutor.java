@@ -360,9 +360,8 @@ public class MutationExecutor {
                 + "' no longer exists on disk (externally deleted or renamed). Refusing to write.");
         }
         if (!PersistenceService.sha256(bytes).equals(managed.loadedSha256())) {
-            throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, java.util.Map.of("file", managed.fileId()),
-                "External modification detected for '" + managed.fileId()
-                + "' (disk content differs from loaded state); retry after it has been reloaded.");
+            throw PersistenceService.externalChange(managed,
+                "(disk content differs from loaded state); retry after it has been reloaded.");
         }
         Path dir = Files.createTempDirectory("folio-changeset-");
         Path copy = dir.resolve(managed.path().getFileName());

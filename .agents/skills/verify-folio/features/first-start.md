@@ -28,7 +28,8 @@ Preconditions:
 
 - Encrypted files are not taken without their password in `FOLIO_FILE_PASSWORDS` (Folio never stores file passwords itself); the error says how to proceed.
 - Once one file exists, the welcome screen is gone; adding a second file from the UI is not offered yet (API/MCP only).
-- Create is two calls (create file, then changeset): if the changeset fails, the empty file already exists.
+- Create is two calls (create file, then changeset): if the changeset fails, the empty file already exists. Pressing Create again with the same name and currency only applies depot/account to that file (no `file-exists`); after a reload or a name change the empty file stays and opens normally.
+- File ids keep non-ASCII letters transliterated (`Ölfeld-Ä` -> `oelfeld-ae`, `Café` -> `cafe`); files whose id changed with this rule get their activity log, backups and rules moved to the new id at startup.
 - A failing `GET /files` shows an error in the app shell, not the welcome screen.
 - A rejected upload's `detail` is just `Not a readable Portfolio Performance file.` (PP's XStream dump goes to the server log); the password-protected message names the uploaded file as picked, not the sanitised target name.
 - Parallel `POST /files` (or import) with one name, even differing only in case or format, create exactly one file; the others answer 409 `file-exists`. The final name check and the move into the data folder run as one step. A double click on Create sends one request (Button repeat guard).

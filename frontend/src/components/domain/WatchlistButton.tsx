@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { MutationError } from '@/components/ui/QueryState';
 import { Switch } from '@/components/ui/Switch';
-import { useCanWrite, useWatchlistMutation, useWatchlistsQuery } from '@/hooks/useQueries';
+import { useCanWrite, useWatchlistMutation, useWatchlistsQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 
 /**
@@ -15,13 +15,13 @@ import { cn } from '@/lib/cn';
 export function WatchlistButton({ securityUuid }: { securityUuid: string }) {
   const { t } = useTranslation();
   const canWrite = useCanWrite();
+  const writeLock = useWriteLockReason();
   const { data } = useWatchlistsQuery();
   const mutation = useWatchlistMutation();
   const [open, setOpen] = useState(false);
 
   const lists = data?.watchlists ?? [];
   const onAny = lists.some((w) => w.securities.some((s) => s.uuid === securityUuid));
-  if (!canWrite && !onAny) return null;
 
   const toggle = (name: string, on: boolean) =>
     mutation.mutate([
@@ -43,7 +43,7 @@ export function WatchlistButton({ securityUuid }: { securityUuid: string }) {
           size="iconSm"
           disabled={!canWrite}
           aria-label={onAny ? t('watchlists.onList') : t('watchlists.putOnList')}
-          title={onAny ? t('watchlists.onList') : t('watchlists.putOnList')}
+          title={writeLock ?? (onAny ? t('watchlists.onList') : t('watchlists.putOnList'))}
           className="-my-1 tap:-my-2.5"
         >
           <Star className={cn('h-4 w-4', onAny && 'fill-warning text-warning')} />
