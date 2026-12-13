@@ -230,6 +230,8 @@ tasks.compileJava {
     // Error Prone: its default ERROR checks plus a few high-signal ones for money math, I/O and
     // locales. Warnings stay off so the log shows only what fails the build. NullAway is a follow-up.
     options.errorprone {
+        // `-PskipErrorProne` (Docker image build): CI's Backend job already ran the checks.
+        enabled.set(!project.hasProperty("skipErrorProne"))
         disableAllWarnings.set(true)
         error(
             "BigDecimalEquals",
