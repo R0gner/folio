@@ -49,8 +49,12 @@ export function formatCurrency(
       ...(currency ? { style: 'currency', currency } : {}),
       notation: options?.compact ? 'compact' : 'standard',
       signDisplay: options?.signed ? 'exceptZero' : 'auto',
-      minimumFractionDigits: options?.compact ? 1 : 2,
-      maximumFractionDigits: options?.compact ? 1 : 2,
+      // A currency brings its own minor-unit digits (JPY 0, EUR 2); only compact and symbol-less values are fixed.
+      ...(options?.compact
+        ? { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+        : currency
+          ? {}
+          : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     }).format(value);
   } catch {
     return `${value.toFixed(2)} ${currency ?? ''}`.trim();
@@ -86,7 +90,7 @@ export function formatPercent(
 }
 
 /**
- * Format an annualized IRR ratio (e.g. 0.125 -> +12.50%) while clamping extreme
+ * Format an annualized ratio (IRR, annualized TTWROR; e.g. 0.125 -> +12.50%) while clamping extreme
  * short-duration annualized spikes (>= +10,000% or <= -10,000%) so table columns
  * never blow out horizontally. Pass the un-clamped `formatPercent` in `title` on hover.
  */
@@ -127,6 +131,24 @@ function resolveCurrencySymbol(currency: string | null | undefined, intlLocale: 
   }
 }
 
+/**
+ * Fewest fraction digits (up to `max`) that show `value` exactly. Axis ticks are round multiples of
+ * the tick step, so labels with these digits never repeat (`€15.5k`, `€16k`, `€16.5k`).
+ */
+function exactFractionDigits(value: number, max: number): number {
+  for (let digits = 0; digits < max; digits++) {
+    const factor = 10 ** digits;
+    if (Math.abs(Math.round(value * factor) / factor - value) <= Math.abs(value) * 1e-9) return digits;
+  }
+  return max;
+}
+
+const COMPACT_UNITS: { size: number; en: string; de: string }[] = [
+  { size: 1_000_000_000, en: 'B', de: ' Mrd.' },
+  { size: 1_000_000, en: 'M', de: 'M' },
+  { size: 1_000, en: 'k', de: 'k' },
+];
+
 export function formatCompactAxis(
   value: number | null | undefined,
   currency: string | null | undefined,
@@ -142,26 +164,24 @@ export function formatCompactAxis(
   }
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
-  let numStr: string;
-  if (abs >= 1_000_000) {
-    const scaled = numberFormat(intlLocale, {
-      maximumFractionDigits: 1,
-      minimumFractionDigits: 0,
-    }).format(abs / 1_000_000);
-    numStr = `${scaled}M`;
-  } else if (abs >= 1_000) {
-    const scaled = numberFormat(intlLocale, {
-      maximumFractionDigits: abs >= 10_000 ? 0 : 1,
-      minimumFractionDigits: 0,
-    }).format(abs / 1_000);
-    numStr = `${scaled}k`;
-  } else {
-    numStr = numberFormat(intlLocale, {
-      maximumFractionDigits: abs < 10 ? 1 : 0,
-      minimumFractionDigits: 0,
-    }).format(abs);
+  const plain = (n: number, maxDigits: number) =>
+    numberFormat(intlLocale, { maximumFractionDigits: exactFractionDigits(n, maxDigits), minimumFractionDigits: 0 }).format(n);
+  let numStr = plain(abs, abs < 1 ? 6 : 2);
+  const unit = COMPACT_UNITS.find((u) => abs >= u.size);
+  // Scale only when the tick still reads exactly (narrow ranges keep the full value: `€29,679.5`).
+  if (unit && exactFractionDigits(abs / unit.size, 3) < 3) {
+    numStr = `${plain(abs / unit.size, 2)}${locale === 'de' ? unit.de : unit.en}`;
   }
   return (locale === 'de' ? `${sign}${numStr} ${symbol}` : `${sign}${symbol}${numStr}`).trim();
+}
+
+/** Percentage axis tick from a ratio, with as many digits as the tick needs (`0.5%`, `1%`, never `-0%`). */
+export function formatPercentAxis(value: number | null | undefined, locale: SupportedLocale): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '';
+  }
+  const digits = Math.max(0, exactFractionDigits(value, 6) - 2);
+  return formatPercent(value === 0 ? 0 : value, locale, { isRatio: true, fractionDigits: digits });
 }
 
 export function formatShares(
@@ -173,7 +193,8 @@ export function formatShares(
   }
   return numberFormat(resolveIntlLocale(locale), {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 4,
+    // PP stores shares with 8 decimals (Values.Share) and shows all of them.
+    maximumFractionDigits: 8,
   }).format(value);
 }
 
@@ -202,13 +223,27 @@ export function formatDurationDays(
   return locale === 'de' ? `${rounded} T.` : `${rounded} d`;
 }
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * A date-only value (`2024-02-29`, a booking date) is a calendar day, not an instant: `new Date()` would
+ * read it as UTC midnight and show the previous day west of UTC, so it is built at local midnight.
+ */
+function parseIsoDate(isoDate: string): Date {
+  const match = DATE_ONLY.exec(isoDate);
+  if (!match) return new Date(isoDate);
+  const date = new Date(2000, 0, 1);
+  date.setFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date;
+}
+
 export function formatDate(
   isoDate: string | null | undefined,
   locale: SupportedLocale,
   style: 'short' | 'medium' | 'monthYear' = 'medium',
 ): string {
   if (!isoDate) return '—';
-  const parsed = new Date(isoDate);
+  const parsed = parseIsoDate(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
   const intlLocale = resolveIntlLocale(locale);
   if (style === 'monthYear') {

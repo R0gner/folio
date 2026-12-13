@@ -314,7 +314,7 @@ export function InstrumentDetailPage() {
           <KpiCard
             label={t('instrument.marketValue')}
             value={formatCurrency(pos?.marketValue, activeCurrency, locale)}
-            subValue={pos ? `${formatShares(pos.shares, locale)} ${t('instrument.shares')}` : undefined}
+            subValue={pos ? t('instrument.shareCount', { count: pos.shares, shares: formatShares(pos.shares, locale) }) : undefined}
             loading={isInitialLoading}
           />
           <KpiCard
@@ -573,7 +573,7 @@ export function InstrumentDetailPage() {
                       </div>
                       {tx.shares !== null && tx.shares !== 0 && (
                         <div className="text-xs text-fg-muted tabular-nums">
-                          {formatShares(tx.shares, locale)} {t('instrument.shares')}
+                          {t('instrument.shareCount', { count: tx.shares, shares: formatShares(tx.shares, locale) })}
                         </div>
                       )}
                     </>
@@ -601,7 +601,7 @@ export function InstrumentDetailPage() {
                         {[
                           tx.accountName || tx.portfolioName,
                           tx.shares !== null && tx.shares !== 0
-                            ? `${formatShares(tx.shares, locale)} ${t('instrument.shares')}`
+                            ? t('instrument.shareCount', { count: tx.shares, shares: formatShares(tx.shares, locale) })
                             : null,
                         ]
                           .filter(Boolean)

@@ -41,3 +41,4 @@ Preconditions:
 - Target weights are not shown on the Allocation page (PP defaults every category to 100 %, so they only mean something in rebalancing); actual weights sum to 100 %.
 - `sample.xml` has no interest bookings, so the `Interest` legend entry and KPI sub-value do not appear with the fixture.
 - A double click or double tap on a donut slice or legend row drills one level (the repeat press within 500 ms is dropped instead of hitting the next level's row).
+- The Dividend Income chart labels months per locale (`Mar 2019` / `März 2019`, last label kept inside the chart) and shows negative interest (`INTEREST_CHARGE`) as its own tooltip row and bar.

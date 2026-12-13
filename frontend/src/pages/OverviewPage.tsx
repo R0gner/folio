@@ -172,7 +172,7 @@ export function OverviewPage() {
             value={formatPercent(kpis?.ttwror, locale, { signed: true, isRatio: true })}
             subValue={
               kpis?.ttwrorAnnualized !== null && kpis?.ttwrorAnnualized !== undefined
-                ? `${formatPercent(kpis.ttwrorAnnualized, locale, { signed: true, isRatio: true })} p.a.`
+                ? `${formatIrr(kpis.ttwrorAnnualized, locale)} p.a.`
                 : undefined
             }
             trend={

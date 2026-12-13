@@ -3,7 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { DividendByMonth, DividendByYear } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCompactAxis, formatCurrency } from '@/lib/format';
+import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
@@ -30,7 +30,7 @@ export function DividendBarChart({
 
     const labels =
       mode === 'monthly'
-        ? byMonth.map((m) => m.yearMonth)
+        ? byMonth.map((m) => formatDate(`${m.yearMonth}-01`, locale, 'monthYear'))
         : byYear.map((y) => String(y.year));
 
     const dividendSeries =
@@ -43,7 +43,8 @@ export function DividendBarChart({
         ? byMonth.map((m) => m.interest)
         : byYear.map((y) => y.interest);
 
-    const hasInterest = interestSeries.some((v) => v > 0);
+    // Negative interest (INTEREST_CHARGE) is a row of its own too, so a negative net total is explained.
+    const hasInterest = interestSeries.some((v) => v !== 0);
 
     const series: Record<string, unknown>[] = [
       {
@@ -102,7 +103,7 @@ export function DividendBarChart({
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.35">
             <div style="font-size:11px;color:${tokens.mutedColor};margin-bottom:2px">${first.axisValue ?? ''}</div>
             <div>${t('dividends.dividendsLabel')}: <strong style="color:${tokens.positive}">${formatCurrency(row.dividends, currency, locale)}</strong></div>
-            ${row.interest > 0 ? `<div>${t('dividends.interestLabel')}: <strong style="color:${tokens.accent}">${formatCurrency(row.interest, currency, locale)}</strong></div>` : ''}
+            ${row.interest !== 0 ? `<div>${t('dividends.interestLabel')}: <strong style="color:${tokens.accent}">${formatCurrency(row.interest, currency, locale)}</strong></div>` : ''}
             <div style="font-size:11px;color:${tokens.mutedColor}">${t('dividends.taxes')}: ${taxesDisplay}</div>
             <div style="border-top:1px solid ${tokens.borderColor};margin-top:3px;padding-top:3px">${t('dividends.netTotal')}: <strong>${formatCurrency(row.net, currency, locale)}</strong></div>
           </div>`;
@@ -113,7 +114,13 @@ export function DividendBarChart({
         data: labels,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: tokens.mutedColor, fontSize: 10 },
+        axisLabel: {
+          color: tokens.mutedColor,
+          fontSize: 10,
+          hideOverlap: true,
+          alignMinLabel: 'left',
+          alignMaxLabel: 'right',
+        },
       },
       yAxis: {
         type: 'value',

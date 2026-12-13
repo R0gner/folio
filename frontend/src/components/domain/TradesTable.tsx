@@ -178,7 +178,7 @@ export function TradesTable({
           </div>
           {showSecurity && <div className="mt-1 text-sm font-medium text-fg truncate">{tr.securityName}</div>}
           <div className="text-[11px] text-fg-muted truncate mt-0.5 tabular-nums">
-            {formatShares(tr.shares, locale)} {t('instrument.shares')} ·{' '}
+            {t('instrument.shareCount', { count: tr.shares, shares: formatShares(tr.shares, locale) })} ·{' '}
             {formatCurrency(tr.entryValue, tr.currency || currency, locale)} →{' '}
             {formatCurrency(tr.exitValue, tr.currency || currency, locale)}
           </div>
