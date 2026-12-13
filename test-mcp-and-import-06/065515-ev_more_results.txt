@@ -1,0 +1,1 @@
+{"name":"More results available","isin":null,"wkn":null,"ticker":null,"currency":null,"feed":"YAHOO","feedUrl":null,"exchange":null,"source":"Yahoo Finance"}
