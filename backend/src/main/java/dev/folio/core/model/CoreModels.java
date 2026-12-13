@@ -18,6 +18,8 @@ public final class CoreModels {
         LocalDate asOf,
         double cashTotal,
         double securitiesTotal,
+        @Doc("cashTotal over active (not retired) accounts only") double activeCashTotal,
+        @Doc("securitiesTotal over active (not retired) depots only") double activeSecuritiesTotal,
         List<PortfolioItem> portfolios,
         List<AccountItem> accounts
     ) {}

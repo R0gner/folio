@@ -36,10 +36,12 @@ Preconditions:
 ## Gotchas
 
 - Holdings value all bookings: their interval starts the day before the file's first booking, so a buy on that very day keeps its purchase cost (PP values an interval's start day after its bookings).
+- The security page's `Position Summary` (market value, gain, cost basis, dividends, IRR) always covers all time up to today and equals the Holdings row; the timeframe pills only change the price chart and the `Transactions`/`Dividends` lists (`Trades` are always all time).
+- The price chart's time axis runs to the last buy/sell in the window: a trade after the last quote (or before the first) gets a marker at its execution price right of the line's end; a window with bookings but no quote shows only the markers. `No prices in this period.` appears only when there is neither.
 - Load speed with a long history: add a few thousand synthetic BUY/SELL bookings to one security of a disposable copy via `POST /changes` (`transactions.create`, at most ~400 per request or the body is rejected as too large). The security page must open in about a second on a phone viewport at 4x CPU throttling, and the activity list must start with 50 rows that grow on scroll.
 
 - Indices (PP securities without currency, e.g. `Dax` in `sample.xml`) open normally and show prices as plain numbers without a currency sign.
-- The price card says `No prices in this period.` when the window holds no quote; a single quote is drawn as a dot.
+- The price card says `No prices in this period.` when the window holds neither a quote nor a buy/sell; a single quote is drawn as a dot.
 - Empty lists say `No holdings yet.` (Holdings, Overview top holdings) when no search or global filter is active, `No holdings match your filter.` otherwise; Transactions and Trades follow the same rule.
 - The Instrument Detail frontend route is `/securities/:uuid` (alias `/holdings/:uuid`), while the REST endpoint is `/api/v1/files/{id}/instruments/{uuid}`. Navigating to `/instruments/:uuid` in the browser redirects to `/`.
 - `browser audit` on a phone-sized security page reports the nav title (e.g. `Holdings`) as `heading`, not the security name.
