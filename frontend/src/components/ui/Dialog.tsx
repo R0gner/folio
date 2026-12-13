@@ -3,6 +3,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { ChevronLeft, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { useSwipeToClose } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
 
@@ -49,7 +50,8 @@ interface SheetShellProps extends DialogBaseProps {
 
 /**
  * Shared frame of `BottomSheet` and `DetailSheet`: slides in (~200 ms, from below; side panels from
- * the right), and on phones a drag on the handle or the content at its top closes it.
+ * the right), and on phones a drag on the handle or the content at its top closes it. Closing returns
+ * focus to whatever opened it (row, menu, button), not only to a `trigger`.
  */
 export function SheetShell({
   open,
@@ -69,6 +71,7 @@ export function SheetShell({
   const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   useSwipeToClose(sheetEl, scrollRef, () => onOpenChange(false));
+  const returnFocus = useReturnFocus(open);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -77,6 +80,7 @@ export function SheetShell({
         <RadixDialog.Content
           ref={setSheetEl}
           aria-describedby={undefined}
+          onCloseAutoFocus={returnFocus}
           className={cn(
             'folio-sheet fixed z-50 flex flex-col bg-surface shadow-2xl focus:outline-none',
             'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t border-border',
@@ -149,6 +153,7 @@ export function ModalDialog({
   size = 'md',
   children,
 }: ModalDialogProps) {
+  const returnFocus = useReturnFocus(open);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -156,6 +161,7 @@ export function ModalDialog({
         <RadixDialog.Overlay className={OVERLAY} />
         <RadixDialog.Content
           {...(description ? {} : { 'aria-describedby': undefined })}
+          onCloseAutoFocus={returnFocus}
           className={cn(
             'fixed inset-x-4 top-1/2 -translate-y-1/2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 w-auto sm:w-full rounded-xl border border-border bg-surface p-5 shadow-2xl space-y-4 focus:outline-none',
             size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-md',

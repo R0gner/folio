@@ -38,6 +38,7 @@ export function WatchlistsPage() {
   });
   const [editing, setEditing] = useState<'create' | 'rename' | null>(null);
   const [adding, setAdding] = useState(false);
+  const createOnClose = useRef(false);
   useScrollRestoration(Boolean(query.data));
 
   const lists = query.data?.watchlists ?? [];
@@ -52,12 +53,20 @@ export function WatchlistsPage() {
             <div className="flex items-center gap-2">
               <Select
                 value={current?.name ?? ''}
-                onValueChange={(v) => (v === NEW_LIST ? setEditing('create') : setSelectedName(v))}
+                onValueChange={(v) => (v === NEW_LIST ? (createOnClose.current = true) : setSelectedName(v))}
               >
                 <SelectTrigger aria-label={t('watchlists.select')} className="flex-1 md:w-52 h-10 md:h-9">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent
+                  onCloseAutoFocus={() => {
+                    // Open the dialog only after the menu has put focus back on its trigger: the dialog
+                    // then focuses its Name field and returns to the trigger when it closes.
+                    if (!createOnClose.current) return;
+                    createOnClose.current = false;
+                    setEditing('create');
+                  }}
+                >
                   {lists.map((w) => (
                     <SelectItem key={w.name} value={w.name}>
                       {w.name}

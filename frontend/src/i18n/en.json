@@ -18,7 +18,9 @@
     "activity": "Log",
     "watchlists": "Watchlist",
     "notices": "Alerts",
-    "settings": "Settings"
+    "settings": "Settings",
+    "primary": "Primary navigation",
+    "mobile": "Mobile navigation"
   },
   "controls": {
     "allDepots": "All Accounts & Depots",
@@ -70,7 +72,8 @@
     "monthUnit": "M",
     "dayUnit": "D",
     "tradingDayUnit": "TD",
-    "since": "’{{yy}}+"
+    "since": "’{{yy}}+",
+    "label": "Timeframe"
   },
   "overview": {
     "title": "Portfolio Overview",
@@ -171,7 +174,8 @@
     "unassigned": "Unassigned",
     "back": "Back",
     "empty": "No taxonomies configured in this portfolio file.",
-    "chartType": "Chart type"
+    "chartType": "Chart type",
+    "breadcrumb": "Allocation breadcrumb"
   },
   "transactions": {
     "title": "Transactions",

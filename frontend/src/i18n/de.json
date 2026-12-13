@@ -18,7 +18,9 @@
     "activity": "Protokoll",
     "watchlists": "Watchlist",
     "notices": "Meldungen",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "primary": "Hauptnavigation",
+    "mobile": "Mobile Navigation"
   },
   "controls": {
     "allDepots": "Alle Konten & Depots",
@@ -70,7 +72,8 @@
     "monthUnit": "M",
     "dayUnit": "T",
     "tradingDayUnit": "HT",
-    "since": "ab ’{{yy}}"
+    "since": "ab ’{{yy}}",
+    "label": "Zeitraum"
   },
   "overview": {
     "title": "Portfolio-Übersicht",
@@ -171,7 +174,8 @@
     "unassigned": "Nicht zugeordnet",
     "back": "Zurück",
     "empty": "In dieser Portfolio-Datei sind keine Klassifizierungen vorhanden.",
-    "chartType": "Diagrammtyp"
+    "chartType": "Diagrammtyp",
+    "breadcrumb": "Pfad der Aufteilung"
   },
   "transactions": {
     "title": "Buchungen",

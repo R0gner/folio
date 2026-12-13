@@ -605,9 +605,15 @@ export function DevComponentsPage() {
               <Button variant="pillActive">Active Pill</Button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button busy={busyDemo} onClick={() => setBusyDemo((b) => !b)}>
+              <Button
+                busy={busyDemo}
+                onClick={() => {
+                  setBusyDemo(true);
+                  setTimeout(() => setBusyDemo(false), 2000);
+                }}
+              >
                 <Save className="h-4 w-4" aria-hidden="true" />
-                Busy: {String(busyDemo)}
+                Save (busy for 2 s)
               </Button>
               <Button variant="secondary" size="sm" busy>
                 Checking

@@ -40,17 +40,18 @@ export interface ButtonProps
   asChild?: boolean;
   /**
    * The button's action is running (e.g. `mutation.isPending`): a spinner takes the place of its
-   * icon (or is added before the label), the button is disabled and announced as busy. Every
-   * button that starts something async uses this instead of a hand-rolled spinner.
+   * icon (or is added before the label), the button ignores presses and is announced as busy and
+   * disabled. It stays focusable (`aria-disabled`, not `disabled`): a disabled button drops keyboard
+   * focus to the page. Every button that starts something async uses this instead of a hand-rolled spinner.
    */
   busy?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, busy = false, disabled, children, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, busy = false, disabled, onClick, children, ...props }, ref) => {
     if (asChild) {
       return (
-        <Slot className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props}>
+        <Slot className={cn(buttonVariants({ variant, size, className }))} ref={ref} onClick={onClick} {...props}>
           {children}
         </Slot>
       );
@@ -59,11 +60,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         className={cn(
           buttonVariants({ variant, size, className }),
-          busy && 'cursor-progress disabled:opacity-80 [&>svg:not([data-busy-spinner])]:hidden',
+          busy && 'pointer-events-none opacity-80 disabled:opacity-80 [&>svg:not([data-busy-spinner])]:hidden',
         )}
         ref={ref}
-        disabled={disabled || busy}
+        disabled={disabled}
+        aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
+        // Also cancels a form submit (click or Enter in a field) while busy.
+        onClick={busy ? (e) => e.preventDefault() : onClick}
         {...props}
       >
         {busy && (

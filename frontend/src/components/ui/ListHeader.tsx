@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Check, Filter, Search, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -49,9 +49,12 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
   const [filterOpen, setFilterOpen] = useState(false);
   const activeSort = sort?.options.find((o) => o.value === sort.state.sortBy);
 
+  // Closing the search unmounts its field: focus goes back to the search button instead of the page.
+  const refocusSearch = useRef(false);
   const closeSearch = () => {
     search?.onChange('');
     setSearching(false);
+    refocusSearch.current = true;
   };
 
   return (
@@ -103,6 +106,12 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
               aria-label={t('list.search')}
               title={t('list.search')}
               onClick={() => setSearching(true)}
+              ref={(el) => {
+                if (el && refocusSearch.current) {
+                  refocusSearch.current = false;
+                  el.focus();
+                }
+              }}
             >
               <Search className="h-5 w-5" />
             </button>

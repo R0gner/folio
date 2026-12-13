@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { DataTable, ROW_FOCUS, type DataTableColumn } from '@/components/ui/DataTable';
 import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
 import type { SortState } from '@/hooks/useSort';
@@ -159,7 +159,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
               onKeyDown: isClickable ? (e) => activate(e, () => onRowClick?.(row)) : undefined,
               className: cn(
                 'flex items-center justify-between gap-2 min-h-[52px] px-3.5 py-2.5',
-                isClickable && 'cursor-pointer active:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover',
+                isClickable && cn('cursor-pointer active:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
                 getRowClassName?.(row),
               ),
               children: (
@@ -240,7 +240,7 @@ function SwipeRow({ onRemove, removeLabel, children, className, onClickCapture, 
       ref={rowRef}
       data-swipe-ignore=""
       aria-description={removeLabel}
-      className="relative overflow-hidden touch-pan-y"
+      className={cn('relative overflow-hidden touch-pan-y', ROW_FOCUS)}
       onTouchStart={(e) => {
         drag.current = { x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, mode: null };
       }}
