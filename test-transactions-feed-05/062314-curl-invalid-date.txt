@@ -1,0 +1,13 @@
+# C: POST /transactions invalid date / time / amount type
+--- 2023-02-29:
+{"type":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Invalid JSON request body: Cannot deserialize value of type `java.time.LocalDate` from String \"2023-02-29\": Failed to deserialize java.time.LocalDate: (java.time.format.DateTimeParseException) Text '2023-02-29' could not be parsed: Invalid date 'February 29' as '2023' is not a leap year\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 43] (through reference chain: dev.folio.core.model.WriteModels$BatchTransactionRequest[\"transactions\"]->java.util.ArrayList[0]->dev.folio.core.model.WriteModels$CreateTransactionItem[\"date\"])","instance":"/api/v1/files/sample/transactions"}
+HTTP 400
+--- time 25:61:
+{"type":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Invalid JSON request body: Cannot deserialize value of type `java.time.LocalTime` from String \"25:61\": Failed to deserialize java.time.LocalTime: (java.time.format.DateTimeParseException) Text '25:61' could not be parsed: Invalid value for MinuteOfHour (valid values 0 - 59): 61\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 63] (through reference chain: dev.folio.core.model.WriteModels$BatchTransactionRequest[\"transactions\"]->java.util.ArrayList[0]->dev.folio.core.model.WriteModels$CreateTransactionItem[\"time\"])","instance":"/api/v1/files/sample/transactions"}
+HTTP 400
+--- amount abc:
+{"type":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Invalid JSON request body: Cannot deserialize value of type `java.lang.Double` from String \"abc\": not a valid `Double` value\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 65] (through reference chain: dev.folio.core.model.WriteModels$BatchTransactionRequest[\"transactions\"]->java.util.ArrayList[0]->dev.folio.core.model.WriteModels$CreateTransactionItem[\"amount\"])","instance":"/api/v1/files/sample/transactions"}
+HTTP 400
+--- type FOO (422 comparison):
+{"type":"https://folio.local/problems/unprocessable-entity","title":"Validation failed","status":422,"detail":"Batch validation failed (1 error(s)): transactions[0]: Unsupported transaction type: FOO","instance":"/api/v1/files/sample/transactions"}
+HTTP 422
