@@ -12,7 +12,7 @@ import { persistentStore } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { cn } from '@/lib/cn';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatPercent } from '@/lib/format';
 
 const isStringArray = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === 'string');
 
@@ -60,7 +60,6 @@ interface DrilldownDonutProps {
   /** Optional right-side header slot (e.g. taxonomy selector dropdown on Overview). */
   headerRight?: ReactNode;
   chartClassName?: string;
-  maxLegendItems?: number;
   labels?: ComponentProps<typeof DonutChart>['labels'];
   radius?: [string, string];
   /** Extra classes for the legend list (e.g. its max height). */
@@ -76,7 +75,6 @@ export function DrilldownDonut({
   rootTitle,
   headerRight,
   chartClassName = 'h-[200px]',
-  maxLegendItems = 8,
   labels,
   radius,
   legendClassName = 'max-h-[220px]',
@@ -95,11 +93,12 @@ export function DrilldownDonut({
     [storageKey]: readStoredDrillPath(storageKey),
   }));
 
-  // Reset stored path when the user explicitly switches taxonomy while on the same page
+  // Reset the path when the user explicitly switches taxonomy while on the same page (screen and storage).
   useEffect(() => {
     if (prevTaxIdRef.current !== taxonomy.id) {
       prevTaxIdRef.current = taxonomy.id;
       writeStoredDrillPath(storageKey, []);
+      setPathByKey((prev) => ({ ...prev, [storageKey]: [] }));
     }
   }, [taxonomy.id, storageKey]);
 
@@ -182,10 +181,7 @@ export function DrilldownDonut({
   // ring can't draw them.
   const ringSlices = useMemo(() => entries.filter((e) => e.value > 0), [entries]);
   const hasNegative = ringSlices.length < entries.length;
-  const legendItems = useMemo(
-    () => entries.slice(0, maxLegendItems).map((e) => ({ ...e, clickable: e.canDrill })),
-    [entries, maxLegendItems],
-  );
+  const legendItems = useMemo(() => entries.map((e) => ({ ...e, clickable: e.canDrill })), [entries]);
 
   // A double click or tap drills one level: its second press would hit the row or slice of the next level.
   const acceptPress = useRepeatGuard();
@@ -217,6 +213,8 @@ export function DrilldownDonut({
   const ariaTitle = activeCategory ? `${taxonomy.name} / ${activeCategory.name}` : taxonomy.name;
   const currentTotal = activeCategory ? activeCategory.actualValue : taxonomy.totalValue;
   const currentLabel = activeCategory ? activeCategory.name : t('common.total');
+  // A negative entry has no slice, so the ring can't show its readout; the center shows it instead.
+  const activeOffRing = entries.find((e) => e.id === activeId && e.value <= 0);
   const categoryCount = entries.filter((e) => e.entryKind === 'category').length;
   const positionCount = entries.length - categoryCount;
   const entryCountLabel = [
@@ -276,9 +274,13 @@ export function DrilldownDonut({
           currency={currency}
           ariaLabel={ariaTitle}
           className={cn(chartClassName, fill && 'shrink-0')}
-          centerValue={formatCurrency(currentTotal, currency, locale)}
-          centerLabel={currentLabel}
-          centerNote={entryCountLabel}
+          centerValue={formatCurrency(activeOffRing ? activeOffRing.value : currentTotal, currency, locale)}
+          centerLabel={activeOffRing ? activeOffRing.name : currentLabel}
+          centerNote={
+            activeOffRing
+              ? formatPercent(activeOffRing.weight, locale, { isRatio: true, fractionDigits: 1 })
+              : entryCountLabel
+          }
           onSelectSlice={handleSelectSlice}
           labels={labels}
           radius={radius}

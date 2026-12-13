@@ -1,19 +1,17 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail } from '@/api/types';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatPercent } from '@/lib/format';
 
 /**
  * Browse-only, collapsible tree of every category of a taxonomy (same expand pattern as the category
  * filter, without selection). Categories without holdings are dimmed. Keyboard: one Tab stop, arrow
  * keys move and expand/collapse (WAI-ARIA tree).
  */
-export function TaxonomyTree({ taxonomy, currency }: { taxonomy: TaxonomyDetail; currency: string }) {
-  const { t } = useTranslation();
+export function TaxonomyTree({ taxonomy }: { taxonomy: TaxonomyDetail }) {
   const { locale } = usePortfolio();
   const idPrefix = useId();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -121,12 +119,6 @@ export function TaxonomyTree({ taxonomy, currency }: { taxonomy: TaxonomyDetail;
       >
         {renderNodes(taxonomy.categories, 0)}
       </ul>
-      {taxonomy.unassignedValue > 0 && (
-        <div className="flex items-center gap-2 min-h-[36px] pl-8 pr-3 text-fg-muted border-t border-border/60 mt-1">
-          <span className="flex-1 truncate">{t('taxonomies.unassigned')}</span>
-          <span className="tabular-nums text-xs">{formatCurrency(taxonomy.unassignedValue, currency, locale)}</span>
-        </div>
-      )}
     </div>
   );
 }

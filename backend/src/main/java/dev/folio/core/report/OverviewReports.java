@@ -14,16 +14,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import name.abuchen.portfolio.math.Risk;
+import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.snapshot.AssetCategory;
 import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot.CategoryType;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.GroupByTaxonomy;
-import name.abuchen.portfolio.snapshot.GroupEarningsByAccount;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.util.Interval;
 
@@ -72,10 +73,18 @@ public final class OverviewReports {
             taxes = PpNumberUtil.money(ps.getValue(CategoryType.TAXES));
             fees = PpNumberUtil.money(ps.getValue(CategoryType.FEES));
 
-            GroupEarningsByAccount earnings = new GroupEarningsByAccount(ps);
-            for (GroupEarningsByAccount.Item item : earnings.getItems()) {
-                dividends += PpNumberUtil.money(item.getDividends());
-                interest += PpNumberUtil.money(item.getInterest());
+            // Gross per booking (like GroupEarningsByAccount), but converted into the reporting currency:
+            // GroupEarningsByAccount sums in each account's own currency.
+            for (TransactionPair<?> pair : ps.getEarnings()) {
+                if (!(pair.getTransaction() instanceof AccountTransaction tx)) continue;
+                double gross = PpNumberUtil.money(
+                    scope.converter().convert(tx.getDateTime().toLocalDate(), tx.getGrossValue()));
+                switch (tx.getType()) {
+                    case DIVIDENDS -> dividends += gross;
+                    case INTEREST -> interest += gross;
+                    case INTEREST_CHARGE -> interest -= gross;
+                    default -> { }
+                }
             }
         }
 
@@ -139,10 +148,13 @@ public final class OverviewReports {
                 double val = PpNumberUtil.money(cat.getValuation());
                 if (val <= 0.0) continue;
                 Classification cls = cat.getClassification();
+                // PP builds the unassigned bucket with a random color and its own label on every call;
+                // use the same fixed name and color as GET /taxonomies.
+                boolean unassigned = Classification.UNASSIGNED_ID.equals(cls.getId());
                 slices.add(new AllocationSlice(
                     cls.getId(),
-                    cls.getName(),
-                    ReportSupport.colorOf(cls, colorIdx),
+                    unassigned ? ReportSupport.UNASSIGNED_NAME : cls.getName(),
+                    unassigned ? ReportSupport.UNASSIGNED_COLOR : ReportSupport.colorOf(cls, colorIdx),
                     round2(val),
                     PpNumberUtil.weight(cat.getShare())
                 ));

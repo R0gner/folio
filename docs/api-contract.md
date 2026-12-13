@@ -406,7 +406,7 @@ Query params: `filter`, `from`, `to`, `currency`.
   ]
 }
 ```
-*Note:* `cashflows` contains only dates within `[from, to]` that have non-zero net transferals (`PerformanceIndex.getTransferals()`), respecting `filter` and `currency`. `items` lists the underlying `DEPOSIT`, `REMOVAL`, `DELIVERY_INBOUND`, and `DELIVERY_OUTBOUND` events on that date with signed `amount` (+ inflow, - outflow).
+*Note:* `netTransfers` sums the transfers after `from`: flows booked on `from` itself are already part of `startValue` (PP values the start day after its bookings), so `endValue - startValue - netTransfers == absoluteGain`. `cashflows` contains only dates within `[from, to]` that have non-zero net transferals (`PerformanceIndex.getTransferals()`), respecting `filter` and `currency`. `items` lists the underlying `DEPOSIT`, `REMOVAL`, `DELIVERY_INBOUND`, and `DELIVERY_OUTBOUND` events on that date with signed `amount` (+ inflow, - outflow).
 
 ---
 
@@ -718,7 +718,7 @@ Query params:
 - `sortBy`: `"entryDate"` (default) | `"exitDate"` | `"security"` | `"shares"` | `"entryValue"` | `"exitValue"` | `"profitLoss"` | `"returnPct"` | `"irr"` | `"holdingPeriodDays"` (invalid returns `400 bad-request`)
 - `sortDir`: `"desc"` (default) | `"asc"` (invalid returns `400 bad-request`)
 
-Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). Per-security collector exceptions (if any) are reported in `warnings` rather than failing the whole request.
+Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). Per-security collector exceptions (if any) are reported in `warnings` rather than failing the whole request. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
 
 ```json
 {
@@ -739,7 +739,7 @@ Computes matched FIFO trades directly via Portfolio Performance's native `TradeC
   },
   "trades": [
     {
-      "id": "c770a389-0a84-442c-ad85-2a58c3066924:8c5d0b4f-...:2019-01-15:open:0",
+      "id": "c770a389-0a84-442c-ad85-2a58c3066924:8c5d0b4f-...:2019-01-15:open:5e0c2d1a-...",
       "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
       "securityName": "iShares Core MSCI Europe UCITS ETF EUR (Dist)",
       "ticker": "IQQY.DE",

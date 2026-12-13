@@ -127,7 +127,6 @@ export function TaxonomiesPage() {
                     currency={activeCurrency}
                     rootTitle={activeTaxonomy.name}
                     chartClassName="h-[240px] sm:h-[280px] lg:h-[520px]"
-                    maxLegendItems={Infinity}
                     labels={wide}
                     radius={wide ? ['46%', '72%'] : undefined}
                     legendClassName={fillHeight !== undefined ? 'flex-1 min-h-0' : 'max-h-[220px] lg:max-h-[264px]'}
@@ -187,7 +186,7 @@ export function TaxonomiesPage() {
                 <PageSection title={t('taxonomies.categories')} className="lg:flex lg:flex-col">
                   <div className="relative lg:flex-1">
                     <div className="max-h-[60vh] overflow-y-auto px-2 pb-3 lg:max-h-none lg:absolute lg:inset-0">
-                      <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} currency={activeCurrency} />
+                      <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} />
                     </div>
                   </div>
                 </PageSection>
@@ -198,7 +197,7 @@ export function TaxonomiesPage() {
       </QueryState>
       {!isDesktop && activeTaxonomy && (
         <BottomSheet open={treeSheetOpen} onOpenChange={setTreeSheetOpen} title={t('taxonomies.categories')} tall>
-          <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} currency={activeCurrency} />
+          <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} />
         </BottomSheet>
       )}
     </Page>
