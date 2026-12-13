@@ -121,6 +121,8 @@ class ArchitectureTest {
         classes().that().resideInAPackage("dev.folio.core.model..").and().areMemberClasses()
             .should(be(recordOrEnum)).check(MAIN);
         classes().that().resideInAPackage("dev.folio.api..").and().areMemberClasses()
+            // sealed interfaces (e.g. ImportStreamLine) are unions; their permitted records are checked themselves
+            .and().areNotInterfaces()
             .and().areNotAssignableTo(Throwable.class)
             .and().areNotAssignableTo(org.eclipse.jetty.server.Handler.class)
             .should(be(recordOrEnum)).check(MAIN);
