@@ -1,0 +1,14 @@
+# F2 MCP limit coercion
+limit=0
+{"limit":1,"n":1,"isError":null}
+limit=-5
+{"limit":1,"n":1,"isError":null}
+limit=5000
+{"limit":1000,"n":110,"isError":null}
+limit="abc"
+{"limit":100,"n":100,"isError":null}
+REST:
+limit=0 -> 400
+limit=-5 -> 400
+limit=5000 -> 400
+limit=abc -> 400
