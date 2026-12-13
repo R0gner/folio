@@ -122,7 +122,10 @@
     "returnPct": "Rendite %",
     "count_one": "{{count}} Position",
     "count_other": "{{count}} Positionen",
-    "depotValue": "Depotwert"
+    "totalValue": "Gesamtwert",
+    "cash": "Bargeld",
+    "negativeShares": "Negativer Bestand",
+    "noQuote": "Kein Kurs"
   },
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
@@ -245,7 +248,10 @@
     "empty": "Keine Trades entsprechen dem Filter.",
     "none": "Noch keine Trades.",
     "count_one": "{{count}} Trade",
-    "count_other": "{{count}} Trades"
+    "count_other": "{{count}} Trades",
+    "incomplete": "Trades unvollständig",
+    "sellWithoutHoldings": "mehr verkauft als im Bestand",
+    "transferWithoutHoldings": "mehr ausgebucht als im Bestand"
   },
   "auth": {
     "title": "Bei Folio anmelden",
@@ -778,5 +784,8 @@
     "reporting": "Berichte",
     "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}",
     "tabRules": "Regeln"
+  },
+  "treemap": {
+    "negativeNotInChart": "Negative Werte nicht dargestellt"
   }
 }

@@ -22,7 +22,7 @@ cd backend && ./gradlew openApi
 
 - **Monetary amounts:** Decimal numbers in major currency units (e.g. `12345.67` for EUR). The active reporting currency is always included as `currency` (ISO 4217, e.g. `"EUR"`, `"USD"`).
 - **Shares & unit prices:** Decimal numbers with full PP precision (shares up to 8 decimal places, unit prices up to 4–8 decimal places).
-- **Rates & ratios (`ttwror`, `irr`, `volatility`, `maxDrawdown`, `unrealizedGainPct`, `weight`, `yieldOnCost`):** Expressed as **fractions** (`0.0723` = `7.23%`), rounded to 8 decimal places. `null` when mathematically undefined for the interval.
+- **Rates & ratios (`ttwror`, `irr`, `volatility`, `maxDrawdown`, `unrealizedGainPct`, `weight`, `yieldOnCost`):** Expressed as **fractions** (`0.0723` = `7.23%`), rounded to 8 decimal places. `null` when mathematically undefined for the interval; a `weight` (share of a total) is `null` while that total is not positive.
 - **Numbers in request bodies:** a numeric string (`"amount": "12"`) is accepted like the number (Jackson's default coercion); anything else that is not a number is `422`.
 - **Dates & timestamps:** Dates use ISO 8601 `YYYY-MM-DD`. Timestamps use ISO 8601 UTC `YYYY-MM-DDTHH:mm:ssZ`.
 - **Common query parameters** (on `/api/v1/files/{id}/*` read endpoints):
@@ -218,7 +218,7 @@ Query params: `asOf`, `currency`, `limit` (1–1000, default 100), `offset`.
 Read-only statement of one cash account or depot, as Portfolio Performance's account/depot views show it. Independent of the global `filter`. Unknown UUID → `404`. Entries are newest first; with `asOf` only the bookings up to and including that day (so the newest entry's `balance` equals `balance`). MCP: `folio_get_ledger`.
 
 - `kind: "ACCOUNT"`: `balance` in the account `currency` (plus `balanceInReportingCurrency`); each entry's `amount` is signed (inflow positive, per PP's credit/debit type) and `balance` is the running account balance after that booking. `positions` is empty.
-- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the content as of `asOf` (default today: shares, price, `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
+- `kind: "PORTFOLIO"`: `balance` is the depot market value in the reporting currency; `positions` holds the content as of `asOf` (default today: shares, price (`null` without a quote), `marketValue`, `weight` within the depot); each entry carries the gross `amount`, signed `shares` (outbound negative) and `balance: null`.
 - `counterpartyName` / `counterpartyUuid` name the other side of a cross entry (the depot of a buy, the other account of a transfer).
 - `note` is the user's note; `externalId` the `[ref:…]` marker stored with it (as in the transactions list).
 
@@ -311,6 +311,10 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
 ### `GET /api/v1/files/{id}/holdings`
 Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeClosed` (boolean, default `false` — either alias includes closed positions with `shares == 0`).
 
+Like PP's statement of assets, `totalValue` = `securitiesValue` + `cashValue`, and every `weight` (holdings, `cashAccounts`, `cashWeight`) is a share of `totalValue`, so they add up to 1. While `totalValue` is not positive every weight is `null` (no meaningful share). PP states are reported, not hidden:
+- **Negative position** (a depot sold or transferred out more shares than it held): the security stays in the list with its negative `shares` and PP's (negative) `marketValue`, `closed: false`, and `negativeShares: true` (set whenever one depot holds negative shares of it, PP's consistency check).
+- **No quote** (no price at all, or only zero prices): PP still values the position from its bookings, so `marketValue` stays PP's value, but `currentPrice`, `currentPriceDate` and `unrealizedGainPct` are `null` (the UI shows "No quote").
+
 ```json
 {
   "fileId": "sample",
@@ -320,6 +324,7 @@ Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeCl
   "totalValue": 127920.65,
   "securitiesValue": 124500.50,
   "cashValue": 3420.15,
+  "cashWeight": 0.0267365,
   "holdings": [
     {
       "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
@@ -344,7 +349,8 @@ Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeCl
       "closed": false,
       "weight": 0.11309746,
       "dividendsTotal": 845.20,
-      "retired": false
+      "retired": false,
+      "negativeShares": false
     }
   ],
   "cashAccounts": [
@@ -624,7 +630,7 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`
 Query params: `filter`, `from`, `to`, `currency`.
 
-Returns historical category valuations for a single taxonomy over the requested date range (downsampled to at most 140 evenly spaced dates including `from` and `to`, computed via PP's `ClientSnapshot` + `GroupByTaxonomy`). Includes an `Unassigned` (`"$unassigned$"`) series only if non-zero at any sampled date. `values` aligns 1:1 with `dates`.
+Returns historical category valuations for a single taxonomy over the requested date range (downsampled to at most 140 evenly spaced dates including `from` and `to`, computed via PP's `ClientSnapshot` + `GroupByTaxonomy`). Includes an `Unassigned` (`"$unassigned$"`) series only if non-zero at any sampled date. `values` aligns 1:1 with `dates`. Values are the real net values, negative ones included (a category with a loan or an overdrawn account), so the last point equals `actualValue` from `GET /taxonomies`.
 ```json
 {
   "fileId": "sample",
@@ -732,7 +738,7 @@ Query params:
 - `sortBy`: `"entryDate"` (default) | `"exitDate"` | `"security"` | `"shares"` | `"entryValue"` | `"exitValue"` | `"profitLoss"` | `"returnPct"` | `"irr"` | `"holdingPeriodDays"` (invalid returns `400 bad-request`)
 - `sortDir`: `"desc"` (default) | `"asc"` (invalid returns `400 bad-request`)
 
-Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). `winningTrades` / `losingTrades` count closed trades with a gain / loss (open and break-even trades have no result); `winRate` = wins / (wins + losses), `null` without any. Per-security collector exceptions (if any) are reported in `warnings` rather than failing the whole request. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
+Computes matched FIFO trades directly via Portfolio Performance's native `TradeCollector`. `summary` reflects the filtered trades (after `filter`, `status`, and `security`). `winningTrades` / `losingTrades` count closed trades with a gain / loss (open and break-even trades have no result); `winRate` = wins / (wins + losses), `null` without any. Per-security collector exceptions are reported in `warnings` rather than failing the whole request: `{securityUuid, securityName, reason}` with PP's reason (`NO_HOLDINGS_FOR_SELL`, `MISSING_HOLDINGS_FOR_SELL`, `NO_HOLDINGS_FOR_TRANSFER`, `MISSING_HOLDINGS_FOR_TRANSFER`: a sale or transfer out of more shares than held). PP then has no trades for that security, so it is missing from `trades` and `summary`; the web UI shows these warnings above the list. A trade's `id` is built from the security, depot, dates and the UUIDs of the trade's first booking (and, for closed trades, its last booking), so it stays the same across reloads of an unchanged file.
 
 ```json
 {
@@ -1302,6 +1308,10 @@ Response `200`:
 }
 ```
 
+- `warnings`: non-fatal findings. Like PP desktop, a sale or depot transfer of more shares than the depot
+  holds is booked (no `422`); when the changeset leaves a depot with negative shares of a security it did not
+  have before, `warnings` carries PP's consistency-check message, e.g.
+  `"Security 'X' in portfolio 'Y' has negative shares: -2"`.
 - One pre-write snapshot (`backupId`) and one audit entry per changeset (`action` is the operation's
   own action for a single change, `CHANGESET_APPLIED` otherwise; `operations` lists the names).
 - `changed: false` (e.g. every transaction a duplicate, an update whose values are already set, a

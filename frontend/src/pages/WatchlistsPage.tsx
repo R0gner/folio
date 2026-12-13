@@ -20,7 +20,7 @@ import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, useInstrumentsQuery, usePrefetchSecurity, useWatchlistMutation, useWatchlistsQuery } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatDate, formatPrice } from '@/lib/format';
 
 const NEW_LIST = '__new__';
 
@@ -197,7 +197,7 @@ function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrit
         cellClassName: 'tabular-nums whitespace-nowrap',
         cell: (e) => (
           <>
-            <div className="text-fg">{formatCurrency(e.latestPrice, e.currency, locale)}</div>
+            <div className="text-fg">{formatPrice(e.latestPrice, e.currency, locale)}</div>
             {e.latestPriceDate && (
               <div className="text-[11px] text-fg-subtle">{formatDate(e.latestPriceDate, locale)}</div>
             )}
@@ -242,7 +242,7 @@ function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrit
           aside: (
             <>
               <div className="text-sm font-semibold tabular-nums text-fg">
-                {formatCurrency(e.latestPrice, e.currency, locale)}
+                {formatPrice(e.latestPrice, e.currency, locale)}
               </div>
               <PriceChange pct={e.changePct} previousDate={e.previousPriceDate} compact className="text-[11px]" />
             </>

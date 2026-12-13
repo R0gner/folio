@@ -122,7 +122,10 @@
     "returnPct": "Return %",
     "count_one": "{{count}} position",
     "count_other": "{{count}} positions",
-    "depotValue": "Portfolio value"
+    "totalValue": "Total value",
+    "cash": "Cash",
+    "negativeShares": "Negative shares",
+    "noQuote": "No quote"
   },
   "instrument": {
     "backToHoldings": "Back to Holdings",
@@ -245,7 +248,10 @@
     "empty": "No trades match your filter.",
     "none": "No trades yet.",
     "count_one": "{{count}} trade",
-    "count_other": "{{count}} trades"
+    "count_other": "{{count}} trades",
+    "incomplete": "Trades incomplete",
+    "sellWithoutHoldings": "sold more than held",
+    "transferWithoutHoldings": "transferred out more than held"
   },
   "auth": {
     "title": "Sign in to Folio",
@@ -778,5 +784,8 @@
     "reporting": "Reports",
     "currencyHint": "Default for every view. Base currency of the file: {{base}}",
     "tabRules": "Rules"
+  },
+  "treemap": {
+    "negativeNotInChart": "Negative values not shown"
   }
 }

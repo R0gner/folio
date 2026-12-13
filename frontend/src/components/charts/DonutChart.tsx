@@ -11,7 +11,8 @@ export interface DonutSliceInput {
   id: string;
   name: string;
   value: number;
-  weight: number;
+  /** Share of the total; null while the total is not positive ("—"). */
+  weight: number | null;
   color?: string | null;
 }
 
@@ -213,7 +214,7 @@ function outsideLabels(tokens: ReturnType<typeof getChartThemeTokens>, locale: S
     label: {
       show: true,
       position: 'outside' as const,
-      formatter: (p: { name: string; data: { weight: number } }) =>
+      formatter: (p: { name: string; data: { weight: number | null } }) =>
         `{name|${shorten(p.name)}}\n{pct|${formatPercent(p.data.weight, locale, { isRatio: true, fractionDigits: 1 })}}`,
       rich: {
         name: { fontSize: 12, color: tokens.mutedColor, lineHeight: 16 },

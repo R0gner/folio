@@ -156,7 +156,7 @@ public final class OverviewReports {
                     unassigned ? ReportSupport.UNASSIGNED_NAME : cls.getName(),
                     unassigned ? ReportSupport.UNASSIGNED_COLOR : ReportSupport.colorOf(cls, colorIdx),
                     round2(val),
-                    PpNumberUtil.weight(cat.getShare())
+                    totalValue > 0.0 ? PpNumberUtil.weight(cat.getShare()) : null
                 ));
                 colorIdx++;
             }
