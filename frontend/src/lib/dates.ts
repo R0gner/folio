@@ -73,30 +73,28 @@ export function isoDateDayNumber(isoDate: IsoDate): number {
   return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000;
 }
 
+/**
+ * The same day `months` earlier, clamped to the month's last day like PP's `LocalDate.minusMonths`
+ * (2024-03-31 minus 1 month is 2024-02-29, not `setMonth`'s overflow to 2024-03-02).
+ */
+function monthsBefore(date: Date, months: number): Date {
+  const target = localDate(date.getFullYear(), date.getMonth() - months, 1);
+  const lastDay = localDate(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  return localDate(target.getFullYear(), target.getMonth(), Math.min(date.getDate(), lastDay));
+}
+
+const TIMEFRAME_MONTHS: Record<Exclude<TimeframeKey, 'MAX' | 'YTD'>, number> = {
+  '1M': 1,
+  '3M': 3,
+  '1Y': 12,
+  '3Y': 36,
+  '5Y': 60,
+};
+
 /** First day of a preset timeframe ending today (local calendar); `undefined` for `MAX`. */
 export function timeframeStart(timeframe: TimeframeKey, today: Date = new Date()): IsoDate | undefined {
-  const start = new Date(today.getTime());
-  switch (timeframe) {
-    case 'MAX':
-      return undefined;
-    case '1M':
-      start.setMonth(start.getMonth() - 1);
-      break;
-    case '3M':
-      start.setMonth(start.getMonth() - 3);
-      break;
-    case 'YTD':
-      start.setMonth(0, 1);
-      break;
-    case '1Y':
-      start.setFullYear(start.getFullYear() - 1);
-      break;
-    case '3Y':
-      start.setFullYear(start.getFullYear() - 3);
-      break;
-    case '5Y':
-      start.setFullYear(start.getFullYear() - 5);
-      break;
-  }
-  return toIsoDate(start);
+  if (timeframe === 'MAX') return undefined;
+  if (timeframe === 'YTD') return toIsoDate(localDate(today.getFullYear(), 0, 1));
+  return toIsoDate(monthsBefore(today, TIMEFRAME_MONTHS[timeframe]));
 }
+
