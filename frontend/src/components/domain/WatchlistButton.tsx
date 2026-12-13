@@ -44,7 +44,7 @@ export function WatchlistButton({ securityUuid }: { securityUuid: string }) {
           disabled={!canWrite}
           aria-label={onAny ? t('watchlists.onList') : t('watchlists.putOnList')}
           title={onAny ? t('watchlists.onList') : t('watchlists.putOnList')}
-          className="-my-1"
+          className="-my-1 max-md:-my-2.5"
         >
           <Star className={cn('h-4 w-4', onAny && 'fill-warning text-warning')} />
         </Button>

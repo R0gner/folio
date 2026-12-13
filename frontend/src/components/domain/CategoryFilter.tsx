@@ -207,7 +207,7 @@ export function CategoryFilter() {
           // The name contains the visible text ("All categories", "Category: Rohstoffe"), for voice control.
           aria-label={applied.length > 0 ? `${t('controls.categoryFilter')}: ${label}` : label}
           className={cn(
-            'inline-flex h-8 max-w-[180px] items-center justify-between gap-2 rounded-lg border bg-surface px-2.5 text-xs font-medium hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer',
+            'inline-flex h-8 max-md:h-11 max-w-[180px] items-center justify-between gap-2 rounded-lg border bg-surface px-2.5 text-xs font-medium hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer',
             applied.length > 0 ? 'border-accent text-accent' : 'border-border text-fg hover:border-border-strong',
           )}
         >
