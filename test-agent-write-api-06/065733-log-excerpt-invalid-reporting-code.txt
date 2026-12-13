@@ -1,0 +1,8 @@
+# request: POST /api/v1/files/sample/changes {"changes":[{"op":"reportingPeriod.add","input":{"code":"L1Y"}}]} -> 422 'Not a PP reporting period code: L1Y'
+17-[main] INFO dev.folio.FolioApplication - Folio v0.2.10 started on http://0.0.0.0:41025 in 1249 ms (dataDir=/tmp/folio-verify-test-agent-write-api-06-18147-b/data, files=1, authMode=none, readOnly=false)
+18-[folio-fx-rates] INFO dev.folio.service.ExchangeRateService - ECB exchange rates updated in 1141 ms (/tmp/folio-verify-test-agent-write-api-06-18147-b/data/exchange-rates)
+19-Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded sample.xml with [XML]
+20:Status ERROR: name.abuchen.portfolio code=0 InvocationTargetException java.lang.reflect.InvocationTargetException
+21-Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded sample.xml with [XML]
+22-Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded sample.xml with [XML]
+23-[JettyServerThreadPool-Virtual-87] INFO dev.folio.service.PersistenceService - Created pre-write snapshot '20261213T055201731Z-3be6efcc.xml' for portfolio 'sample'
