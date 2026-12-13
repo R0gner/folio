@@ -227,15 +227,21 @@ public class WriteRoutes {
                 boolean dryRun = parseImportDryRun(ctx);
                 boolean skipDuplicates = parseImportBool(ctx, "skipDuplicates", true);
                 String preset = paramOrForm(ctx, "preset");
+                String numberFormat = paramOrForm(ctx, "numberFormat");
+                String language = paramOrForm(ctx, "language");
                 String portfolioUuid = paramOrForm(ctx, "portfolioUuid");
                 String accountUuid = paramOrForm(ctx, "accountUuid");
                 String source = paramOrForm(ctx, "source");
                 ImportResponse res = importService.importCsv(
-                    id, uploads.get(0), preset, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
+                    id, uploads.get(0), preset, numberFormat, language, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
                 ctx.status(res.dryRun() ? 200 : 201);
                 return res;
             }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
-                ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"))
+                ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"),
+                ApiParam.string("numberFormat", "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); "
+                    + "overrides the detection from the column values"),
+                ApiParam.string("language", "UI language (e.g. de, en); decides the decimal separator only when "
+                    + "every amount value is ambiguous (e.g. 1.234)"))
               .status(200, 201);
         }
     }

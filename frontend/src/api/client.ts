@@ -790,6 +790,8 @@ export const api = {
       accountUuid?: string;
       skipDuplicates?: boolean;
       source?: string;
+      /** UI language: decides the decimal separator only when every amount in the file is ambiguous. */
+      language?: string;
     },
   ) => {
     const fd = new FormData();
@@ -800,6 +802,7 @@ export const api = {
     if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
     if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
     if (params.source) fd.append('source', params.source);
+    if (params.language) fd.append('language', params.language);
     return request<ImportResponse>(
       `/files/${encodeURIComponent(fileId)}/import/csv${buildQuery({
         preset: params.preset,

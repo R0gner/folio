@@ -1262,6 +1262,16 @@ Content-Type: `multipart/form-data`
   - `accountUuid`: optional target cash account UUID
   - `skipDuplicates`: boolean (default `true`)
   - `source`: optional audit actor label (default `"csv-import"`)
+  - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
+    detection below for every amount column. Any other value is `422`.
+  - `language`: optional UI language tag (`de`, `en`, ...); only a tie-breaker, see below. The web UI sends its language.
+
+Amount columns of PP's CSV importer (`generic`, `auto` fallback, PP configurations; shares, value, fees,
+taxes, exchange rate, ...) are parsed with one of PP's own amount formats, chosen per column in this order:
+`numberFormat`; the column's values (`1.234,56`, `12,5` → decimal comma; `1,234.56`, `12.5` → decimal point);
+the file's other amount columns, when every value of the column is ambiguous (`1.234`) or the column
+contradicts itself; the decimal separator of `language`; PP's guess from the server locale. The Trade Republic
+and XTB extractors parse their own formats and ignore both parameters.
 
 Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
 Rows PP cannot read (impossible date, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
@@ -1383,7 +1393,7 @@ Response `200`:
 | `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |
 | `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
 | `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
-| `import.csv` | `file`, `preset`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
+| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 

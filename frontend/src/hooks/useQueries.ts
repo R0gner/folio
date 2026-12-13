@@ -602,7 +602,7 @@ export function useSaveAccountingRulesMutation() {
 }
 
 export function useImportMutation() {
-  const { selectedFileId } = usePortfolio();
+  const { selectedFileId, locale } = usePortfolio();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (params: {
@@ -625,6 +625,7 @@ export function useImportMutation() {
           accountUuid: params.accountUuid,
           skipDuplicates: params.skipDuplicates,
           source: 'web-ui',
+          language: locale,
         });
       }
       return api.importPdf(selectedFileId, {

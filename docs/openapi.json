@@ -1213,6 +1213,22 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "name" : "numberFormat",
+            "in" : "query",
+            "description" : "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); overrides the detection from the column values",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "language",
+            "in" : "query",
+            "description" : "UI language (e.g. de, en); decides the decimal separator only when every amount value is ambiguous (e.g. 1.234)",
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "requestBody" : {
@@ -1258,6 +1274,14 @@
                   "preset" : {
                     "type" : "string",
                     "description" : "CSV preset: auto (default), traderepublic, xtb, scalable, generic"
+                  },
+                  "numberFormat" : {
+                    "type" : "string",
+                    "description" : "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); overrides the detection from the column values"
+                  },
+                  "language" : {
+                    "type" : "string",
+                    "description" : "UI language (e.g. de, en); decides the decimal separator only when every amount value is ambiguous (e.g. 1.234)"
                   }
                 }
               }
