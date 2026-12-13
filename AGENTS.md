@@ -123,15 +123,17 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Strict TypeScript, no `any`, no `@ts-ignore` | `tsc` strict, ESLint (`no-explicit-any`, `ban-ts-comment`) — CI `Frontend` |
 | Page Standard rules marked ✓ (skeleton, data states, lists, entity links, page state, spinners, row hit areas, titles) | `frontend/scripts/check-conventions.mjs` — CI `Frontend` |
 | Every UI string exists in every locale with the same placeholders | `frontend/scripts/check-i18n.mjs` — CI `Frontend` |
+| High-signal Java bug patterns (BigDecimal equals, locale-less case mapping, narrowing math, ...) | Error Prone in `compileJava` — CI `Backend` |
 | Visible error codes are translated | `QuoteSourcesTest.everyErrorCodeIsTranslated` — CI `Backend` |
 | Atomic, guarded saves; snapshot before every write; restore keeps its source | `check-persistence.mjs` (+ `--self-test`) — CI `Frontend`; `PersistenceAndConcurrencyTest` |
 | Feature Map and API contract follow user-facing changes | `check-feature-map.mjs` — CI `Docs` (not required) |
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
-| All portfolio writes go through `MutationExecutor`; `api/` holds no business logic | none (planned: ArchUnit) |
+| All portfolio writes go through `MutationExecutor` (save primitives only from the modeled paths); layering `api` → `service` → `core`; `api/` never touches PP types (no `Client` mutation) | `ArchitectureTest` (ArchUnit) — CI `Backend` |
 | No hard-coded user-visible strings, translated `aria-label`s | none (planned: lint rule) |
 | Date-only values are never parsed with `new Date()` | none (planned: lint rule + date type) |
 | `Intl` formatters only via `lib/format.ts` | none |
 | Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
-| Java DTOs are records; TS API types match them | none (planned: generated from Java) |
+| Java DTOs are records | `ArchitectureTest.apiDtosAreRecords`, `dtoRecordsOnlyNestRecords` — CI `Backend` |
+| TS API types match the Java DTOs | none (planned: generated from Java) |
 | English in code, docs and commits | none (review) |
