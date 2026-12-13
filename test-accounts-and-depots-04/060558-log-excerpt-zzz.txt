@@ -1,0 +1,3 @@
+23:Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to ZZZ
+24:Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from USD to ZZZ
+25:Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from GBP to ZZZ
