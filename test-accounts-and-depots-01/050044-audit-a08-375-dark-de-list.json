@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:35021/accounts",
+  "themeClass": "dark",
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 2,
+  "undersizedTouchCount": 2,
+  "contrastIssueCount": 0,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "touch-target",
+      "text": "Tap target 46x28px < 44px (\"Aktiv\")",
+      "sel": "button",
+      "name": "Aktiv",
+      "width": 46,
+      "height": 28
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 40x28px < 44px (\"Alle\")",
+      "sel": "button",
+      "name": "Alle",
+      "width": 40,
+      "height": 28
+    }
+  ]
+}
