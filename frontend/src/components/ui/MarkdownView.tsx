@@ -1,6 +1,16 @@
+import type { Nodes, Root } from 'mdast';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@/lib/cn';
+
+/** HTML comments are notes for whoever edits the Markdown (the rules template has them), never content. */
+function dropComments(node: Nodes) {
+  if (!('children' in node)) return;
+  node.children = node.children.filter((child) => !(child.type === 'html' && child.value.trim().startsWith('<!--')));
+  node.children.forEach(dropComments);
+}
+
+const remarkDropComments = () => (tree: Root) => dropComments(tree);
 
 interface MarkdownViewProps {
   content: string;
@@ -20,7 +30,7 @@ export function MarkdownView({ content, className }: MarkdownViewProps) {
       )}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkDropComments]}
         components={{
           h1: ({ children }) => (
             <h1 className="text-base font-semibold tracking-tight text-fg border-b border-border pb-1.5 mb-3 mt-1 first:mt-0">

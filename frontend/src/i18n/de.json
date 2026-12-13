@@ -340,6 +340,8 @@
     "changes": "Änderungen",
     "entry": "Aktivität",
     "ops": {
+      "backup_restore_one": "Backup wiederhergestellt",
+      "backup_restore_other": "{{count}} Backups wiederhergestellt",
       "import_pdf_one": "PDF importiert",
       "import_pdf_other": "{{count}} PDF-Importe",
       "import_csv_one": "CSV importiert",
@@ -438,7 +440,9 @@
       "latestFeed": "Kursquelle",
       "latestFeedUrl": "Kursquelle",
       "note": "Notiz",
-      "retired": "Aktiv-Status"
+      "retired": "Aktiv-Status",
+      "referenceAccount": "Verrechnungskonto",
+      "securities": "Wertpapiere"
     }
   },
   "common": {

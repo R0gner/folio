@@ -164,6 +164,28 @@ public class PersistenceService {
         return backupId;
     }
 
+    /**
+     * Deletes a pre-write snapshot that the write it was taken for did not need after all (nothing was
+     * saved, or the save failed and the client was rolled back), but only while the live file still holds
+     * exactly the snapshot's content, so no restore point of another state is ever lost. Best effort.
+     * Caller MUST hold {@code managed.lock().writeLock()}.
+     */
+    public void discardSnapshotIfUnchanged(ManagedPortfolio managed, String backupId) {
+        Path backupDir = snapshotDirFor(managed.path().getParent(), managed.fileId());
+        Path snapshotFile = backupDir.resolve(backupId);
+        try {
+            if (Files.isRegularFile(managed.path())
+                    && computeSha256(snapshotFile).equals(computeSha256(managed.path()))) {
+                Files.deleteIfExists(snapshotFile);
+                fsyncDirectory(backupDir);
+                snapshotShaCache.keySet().removeIf(k -> k.path().equals(snapshotFile));
+                log.info("Discarded unused pre-write snapshot '{}' for portfolio '{}'", backupId, managed.fileId());
+            }
+        } catch (IOException e) {
+            log.warn("Could not discard pre-write snapshot '{}' for '{}': {}", backupId, managed.fileId(), e.getMessage());
+        }
+    }
+
     public Path resolveBackupPath(Path dataDir, String fileId, String backupId) throws IOException {
         validateBackupId(backupId);
         Path backupDir = snapshotDirFor(dataDir, fileId).toAbsolutePath().normalize();
@@ -200,9 +222,9 @@ public class PersistenceService {
             for (Path f : files) {
                 String id = f.getFileName().toString();
                 if (!SAFE_BACKUP_ID.matcher(id).matches()) continue;
-                Instant created = Files.getLastModifiedTime(f).toInstant();
+                Instant created = snapshotCreatedAt(f);
                 long size = Files.size(f);
-                SnapshotKey key = new SnapshotKey(f, size, created);
+                SnapshotKey key = new SnapshotKey(f, size, Files.getLastModifiedTime(f).toInstant());
                 String sha = snapshotShaCache.get(key);
                 if (sha == null) {
                     sha = computeSha256(f);

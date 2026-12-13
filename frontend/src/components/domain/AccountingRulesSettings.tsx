@@ -12,17 +12,26 @@ import { MutationError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { useAccountingRulesQuery, useHealthQuery, useSaveAccountingRulesMutation } from '@/hooks/useQueries';
 
 type RulesViewMode = 'edit' | 'preview';
+
+const isDraft = (value: unknown) => value === null || typeof value === 'string';
 
 /** Settings tab "Rules": the accounting rules (Markdown) that guide AI agents booking via MCP. */
 export function AccountingRulesSettings() {
   const { t } = useTranslation();
   const { selectedFileId } = usePortfolio();
   const [copiedRules, setCopiedRules] = useState(false);
-  const [rulesMode, setRulesMode] = useState<RulesViewMode>('preview');
-  const [rulesDraft, setRulesDraft] = useState<string | null>(null);
+  // An unsaved draft survives switching Settings tabs or pages (until saved or discarded).
+  const draftKey = selectedFileId ? `folio.rules.draft.${selectedFileId}` : null;
+  const [rulesMode, setRulesMode] = usePersistentState<RulesViewMode>(
+    selectedFileId ? `folio.rules.mode.${selectedFileId}` : null,
+    'preview',
+    { isValid: isOneOf(['edit', 'preview']) },
+  );
+  const [rulesDraft, setRulesDraft] = usePersistentState<string | null>(draftKey, null, { isValid: isDraft });
   const [rulesSavedNotice, setRulesSavedNotice] = useState(false);
   const healthQuery = useHealthQuery();
   const rulesQuery = useAccountingRulesQuery();

@@ -5,8 +5,10 @@ import static dev.folio.core.CoreStrings.trimToNull;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
@@ -77,22 +79,26 @@ public final class AccountOps {
                 AccountUpdateInput.class, "ACCOUNT_UPDATED",
                 (client, in, ctx) -> {
                     Account account = requireAccount(client, Inputs.required(in.uuid(), "uuid"));
+                    AccountState before = state(account);
                     if (in.name() != null) {
                         String name = Inputs.required(in.name(), "name");
                         requireUniqueAccountName(client, name, account);
-                        account.setName(name);
+                        if (!name.equals(account.getName())) account.setName(name);
                     }
                     if (in.currency() != null) {
                         String currency = currency(client, in.currency());
-                        if (!currency.equals(account.getCurrencyCode()) && !account.getTransactions().isEmpty()) {
-                            throw new CoreValidationException("Cannot change the currency of '" + account.getName()
-                                + "' because it has transactions.");
+                        if (!currency.equals(account.getCurrencyCode())) {
+                            if (!account.getTransactions().isEmpty()) {
+                                throw new CoreValidationException("Cannot change the currency of '" + account.getName()
+                                    + "' because it has transactions.");
+                            }
+                            account.setCurrencyCode(currency);
                         }
-                        account.setCurrencyCode(currency);
                     }
-                    if (in.note() != null) account.setNote(trimToNull(in.note()));
-                    if (in.retired() != null) account.setRetired(in.retired());
-                    return updated(state(account));
+                    String note = in.note() == null ? account.getNote() : trimToNull(in.note());
+                    if (!Objects.equals(note, account.getNote())) account.setNote(note);
+                    if (in.retired() != null && in.retired() != account.isRetired()) account.setRetired(in.retired());
+                    return updated(before, state(account));
                 }),
             Operation.of("account.delete", "Delete a cash account that has no transactions and is no depot's "
                     + "reference account.",
@@ -133,18 +139,21 @@ public final class AccountOps {
                 DepotUpdateInput.class, "ACCOUNT_UPDATED",
                 (client, in, ctx) -> {
                     Portfolio depot = requireDepot(client, Inputs.required(in.uuid(), "uuid"));
+                    AccountState before = state(depot);
                     if (in.name() != null) {
                         String name = Inputs.required(in.name(), "name");
                         requireUniqueDepotName(client, name, depot);
-                        depot.setName(name);
+                        if (!name.equals(depot.getName())) depot.setName(name);
                     }
                     if (in.referenceAccountUuid() != null) {
-                        depot.setReferenceAccount(requireAccount(client, Inputs.required(in.referenceAccountUuid(),
-                            "referenceAccountUuid")));
+                        Account ref = requireAccount(client, Inputs.required(in.referenceAccountUuid(),
+                            "referenceAccountUuid"));
+                        if (ref != depot.getReferenceAccount()) depot.setReferenceAccount(ref);
                     }
-                    if (in.note() != null) depot.setNote(trimToNull(in.note()));
-                    if (in.retired() != null) depot.setRetired(in.retired());
-                    return updated(state(depot));
+                    String note = in.note() == null ? depot.getNote() : trimToNull(in.note());
+                    if (!Objects.equals(note, depot.getNote())) depot.setNote(note);
+                    if (in.retired() != null && in.retired() != depot.isRetired()) depot.setRetired(in.retired());
+                    return updated(before, state(depot));
                 }),
             Operation.of("depot.delete", "Delete a depot that has no transactions.",
                 DeleteInput.class, "DEPOT_DELETED",
@@ -162,9 +171,22 @@ public final class AccountOps {
         );
     }
 
-    private static OpOutcome updated(AccountState s) {
-        return OpOutcome.changed(s.uuid(), s, "Updated " + ("ACCOUNT".equals(s.kind()) ? "cash account" : "depot")
-            + " '" + s.name() + "' (" + s.uuid() + ")" + (s.retired() ? ", inactive" : "")).on(s.name());
+    /** Records the fields that changed; an update that changes nothing is a no-op (nothing is written). */
+    private static OpOutcome updated(AccountState before, AccountState after) {
+        List<String> fields = new ArrayList<>();
+        if (!Objects.equals(before.name(), after.name())) fields.add("name");
+        if (!Objects.equals(before.currency(), after.currency()) && "ACCOUNT".equals(after.kind())) fields.add("currency");
+        if (!Objects.equals(before.referenceAccountUuid(), after.referenceAccountUuid())) fields.add("referenceAccount");
+        if (!Objects.equals(before.note(), after.note())) fields.add("note");
+        if (before.retired() != after.retired()) fields.add("retired");
+        String label = "ACCOUNT".equals(after.kind()) ? "cash account" : "depot";
+        if (fields.isEmpty()) {
+            return OpOutcome.unchanged(after.uuid(), after, "No change to " + label + " '" + after.name() + "'")
+                .on(after.name());
+        }
+        String state = fields.contains("retired") ? (after.retired() ? ", inactive" : ", active") : "";
+        return OpOutcome.changed(after.uuid(), after, "Updated " + label + " '" + after.name() + "' ("
+            + after.uuid() + ")" + state).on(after.name()).withFields(fields);
     }
 
     private static AccountState state(Account a) {

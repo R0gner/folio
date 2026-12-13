@@ -34,7 +34,7 @@ public class AccountingRulesService {
     private static final String STARTER_TEMPLATE_EN = """
         # Portfolio Accounting Rules (Starter Template)
 
-        > This is a neutral starter template — customize it directly in Folio (Activity → Accounting Rules)
+        > This is a neutral starter template — customize it directly in Folio (Settings → Rules)
         > or ask your AI agent to run the `folio-discover-accounting-rules` MCP prompt to draft rules
         > based on your actual historical transactions and securities.
 
@@ -104,7 +104,7 @@ public class AccountingRulesService {
     private static final String STARTER_TEMPLATE_DE = """
         # Buchungsregeln (Startvorlage)
 
-        > Dies ist eine neutrale Startvorlage — passe sie direkt in Folio an (Aktivitäten → Buchungsregeln)
+        > Dies ist eine neutrale Startvorlage — passe sie direkt in Folio an (Einstellungen → Regeln)
         > oder lass deinen KI-Agenten den MCP-Prompt `folio-discover-accounting-rules` ausführen, um Regeln
         > auf Basis deiner tatsächlichen Buchungshistorie und Wertpapiere vorzuschlagen.
 
@@ -197,7 +197,8 @@ public class AccountingRulesService {
         return new AccountingRulesResponse(fileId, false, "default", template, template);
     }
 
-    public AccountingRulesResponse saveRules(String fileId, String content, String scope) throws IOException {
+    /** Serialized: concurrent saves (a double-click, two tabs) would otherwise share the sibling .tmp file. */
+    public synchronized AccountingRulesResponse saveRules(String fileId, String content, String scope) throws IOException {
         if (content == null || content.isBlank()) {
             throw new ValidationException(ErrorCode.RULES_EMPTY, java.util.Map.of(), "Accounting rules 'content' must not be empty.");
         }

@@ -16,7 +16,8 @@ function fieldLabels(fields: string[], t: TFunction): string[] {
 /** One operation (or a group of the same operation) as a short phrase: "Kursquelle von 13 Wertpapieren geändert". */
 function opPhrase(op: string, items: AuditChange[], t: TFunction): string {
   const count = items.length;
-  if (op === 'instrument.update' && items.every((c) => c.fields.length > 0)) {
+  // Several changes only read well for securities ("Quote source of 13 securities changed").
+  if ((count === 1 || op === 'instrument.update') && items.every((c) => c.fields.length > 0)) {
     const labels = fieldLabels(
       items.flatMap((c) => c.fields),
       t,

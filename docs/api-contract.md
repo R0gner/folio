@@ -1029,14 +1029,18 @@ Response (`200 OK`):
       "backupId": "20261210T170000Z-abc12345.xml",
       "createdAt": "2026-12-10T17:00:00Z",
       "sizeBytes": 493912,
-      "sha256": "..."
+      "sha256": "...",
+      "trigger": { "timestamp": "2026-12-10T17:00:00.120Z", "action": "ACCOUNT_CREATED", "...": "audit entry" }
     }
   ]
 }
 ```
+`createdAt` is the snapshot time encoded in `backupId`. `trigger` is the audit entry of the write that took the snapshot (same shape as in `GET /audit`), `null` when the log no longer holds it. A write that saves nothing (no-op, or a save that failed and was rolled back) leaves no snapshot behind.
 
 ### `POST /api/v1/files/{id}/backups/{backupId}/restore`
-Strictly validates `backupId` (no path traversal), takes a pre-restore safety snapshot, atomically restores the backup under `writeLock`, reloads `Client`, bumps `revision`, invalidates caches, and records an audit entry.
+Query params: `source` (audit label, default `api`; the web UI sends `web-ui`).
+
+Strictly validates `backupId` (no path traversal), takes a pre-restore safety snapshot, atomically restores the backup under `writeLock`, reloads `Client`, bumps `revision`, invalidates caches, and records a `BACKUP_RESTORED` audit entry (its `backupId` is the pre-restore snapshot; `changes[0]` is `{ "op": "backup.restore", "target": "<restored backupId>" }`).
 Response (`200 OK`):
 ```json
 {
@@ -1047,8 +1051,8 @@ Response (`200 OK`):
 }
 ```
 
-### `GET /api/v1/files/{id}/audit?limit=50`
-Returns recent entries from `<dataDir>/audit/<fileId>.jsonl`, newest first.
+### `GET /api/v1/files/{id}/audit?limit=50&offset=0`
+Returns entries from `<dataDir>/audit/<fileId>.jsonl`, newest first, one page at a time (`limit` 1..500, default 50; `offset` entries to skip). `totalCount` counts every entry, so a client pages until `offset + entries.length == totalCount`.
 Each entry carries `changes`: one item per applied operation (`op`, `target` display name, `fields` whose value changed for update operations, `count` of touched items such as prices or transactions, English `summary`). Entries written before this field existed are rebuilt from `operations` + the joined summary when both line up, otherwise `changes` is empty.
 Response (`200 OK`):
 ```json
@@ -1063,7 +1067,9 @@ Response (`200 OK`):
       "transactionUuids": ["tx-uuid-1"],
       "source": "broker-sync"
     }
-  ]
+  ],
+  "offset": 0,
+  "totalCount": 1
 }
 ```
 
@@ -1084,7 +1090,7 @@ Response (`200 OK`):
 *Note:* `markdown` mirrors `content` for backward compatibility.
 
 ### `PUT /api/v1/files/{id}/accounting-rules`
-Saves custom accounting rules atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync), respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
+Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other, the last one wins), respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
 Request:
 ```json
 {
@@ -1218,7 +1224,8 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 - JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`; failures of a known tool are a result with `isError: true`.
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
 - Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative; write tool schemas are generated from the operation input records.
-- Resources: `folio://accounting-rules`, `folio://files/{id}/accounting-rules`.
+- Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
+- `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
 
 ## 17. Operations & Changesets (operation core)
@@ -1266,8 +1273,12 @@ Response `200`:
 
 - One pre-write snapshot (`backupId`) and one audit entry per changeset (`action` is the operation's
   own action for a single change, `CHANGESET_APPLIED` otherwise; `operations` lists the names).
-- `changed: false` (e.g. every transaction a duplicate): nothing is written, `backupId` is `null`,
-  `revision` is unchanged.
+- `changed: false` (e.g. every transaction a duplicate, an update whose values are already set, a
+  watchlist `remove` of a security that is not listed): nothing is written, `backupId` is `null`,
+  `revision` is unchanged and no audit entry is added. Update operations list the fields that changed
+  in the audit entry's `changes[].fields`. A dry run cannot know what a quote download returns, so
+  `instrument.refreshQuotes` (and `fetchQuotes`) preview as `changed: true`; the commit then reports
+  `changed: false` and writes nothing when no new quotes arrived.
 - Errors: `422` invalid input (multi-change messages start with `changes[i] (op): `; a `$ref` used
   before the change that defines it is `ref '$x' is used before the change that defines it.`), `404` unknown
   entity, `409` duplicate or external file modification, `403` read-only, `503` poisoned file.

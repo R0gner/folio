@@ -326,9 +326,20 @@ public class WriteService {
             runCore(() -> writeAdapter.reconcile(fileId, managed.client(), req)));
     }
 
-    public List<BackupInfo> listBackups(String fileId) throws IOException {
+    /**
+     * A pre-write snapshot with the audit entry of the write that took it ({@code trigger}, null when the
+     * log no longer holds it).
+     */
+    public record BackupItem(String backupId, java.time.Instant createdAt, long sizeBytes, String sha256,
+                             AuditLogService.AuditEntry trigger) {}
+
+    public List<BackupItem> listBackups(String fileId) throws IOException {
         ManagedPortfolio managed = registry.require(fileId);
-        return persistence.listBackups(managed.path().getParent(), fileId);
+        List<BackupInfo> backups = persistence.listBackups(managed.path().getParent(), fileId);
+        java.util.Map<String, AuditLogService.AuditEntry> triggers = auditLog.entriesByBackupId(fileId);
+        return backups.stream()
+            .map(b -> new BackupItem(b.backupId(), b.createdAt(), b.sizeBytes(), b.sha256(), triggers.get(b.backupId())))
+            .toList();
     }
 
     public RestoreResult restoreBackup(String fileId, String backupId, String source) throws IOException {
@@ -336,16 +347,17 @@ public class WriteService {
         return registry.writeLocked(fileId, managed -> {
             RestoreResult result = persistence.restoreBackup(managed, backupId);
             calculations.invalidateAll();
-            auditLog.append(fileId, "BACKUP_RESTORED",
-                "Restored backup '" + backupId + "' (pre-restore snapshot '" + result.preRestoreBackupId() + "')",
-                result.preRestoreBackupId(), List.of(), source);
+            String summary = "Restored backup '" + backupId + "' (pre-restore snapshot '"
+                + result.preRestoreBackupId() + "')";
+            auditLog.append(fileId, "BACKUP_RESTORED", summary, result.preRestoreBackupId(), List.of(), source,
+                List.of(), List.of(new AuditLogService.ChangeDetail("backup.restore", backupId, List.of(), null, summary)));
             return result;
         });
     }
 
-    public AuditLogService.AuditLogResponse listAudit(String fileId, int limit) throws IOException {
+    public AuditLogService.AuditLogResponse listAudit(String fileId, int limit, int offset) throws IOException {
         registry.require(fileId);
-        return auditLog.list(fileId, limit);
+        return auditLog.list(fileId, limit, offset);
     }
 
     public AccountingRulesService.AccountingRulesResponse getAccountingRules(String fileId) throws IOException {
