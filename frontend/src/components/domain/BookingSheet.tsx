@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { IsoDate } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
@@ -10,7 +11,7 @@ import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 /** One booking as every list knows it (transactions, account statement, security activity). */
 export interface Booking {
   type: string;
-  date: string;
+  date: IsoDate;
   amount: number;
   currency: string;
   /** Converted amount when the list shows the reporting currency. */

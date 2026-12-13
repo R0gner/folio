@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 
 /** A second press within this time counts as a repeat of the first (double click, double tap). */
-export const REPEAT_PRESS_MS = 500;
+const REPEAT_PRESS_MS = 500;
 
 /**
  * Lets a press through and drops the repeats that follow it within {@link REPEAT_PRESS_MS}. The second

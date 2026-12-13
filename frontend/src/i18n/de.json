@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Folio",
-    "subtitle": "Portfolio Performance"
+    "subtitle": "Portfolio Performance",
+    "demoTag": "Demo"
   },
   "nav": {
     "sections": {

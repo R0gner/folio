@@ -11,8 +11,8 @@ export const CHART_PALETTE = [
   '#84cc16', // lime
 ];
 
-export const CHART_POSITIVE = '#22c55e';
-export const CHART_NEGATIVE = '#ef4444';
+const CHART_POSITIVE = '#22c55e';
+const CHART_NEGATIVE = '#ef4444';
 
 export interface ChartThemeTokens {
   textColor: string;

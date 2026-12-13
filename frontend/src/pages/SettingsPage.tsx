@@ -93,7 +93,10 @@ function GeneralSettings() {
             onValueChange={setLocale}
             ariaLabel={t('controls.language')}
             options={[
+              // Endonyms: each language is named in itself, whatever the UI language.
+              // eslint-disable-next-line no-restricted-syntax -- endonym
               { value: 'de', label: 'Deutsch' },
+              // eslint-disable-next-line no-restricted-syntax -- endonym
               { value: 'en', label: 'English' },
             ]}
           />
