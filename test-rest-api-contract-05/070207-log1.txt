@@ -1,0 +1,2 @@
+WARN dev.folio.core.PortfolioWriteAdapter - SecuritySearchProvider 'Yahoo Finance' failed for query '': 400 Bad Request
+Status WARNING: name.abuchen.portfolio.money.ExchangeRateProviderFactory code=0 No exchange rate available to convert from EUR to XYZ
