@@ -1,0 +1,6 @@
+TZ Pacific/Kiritimati  Lyxor MSCI Pacific UCITS ETF | 3 | Dec 14, 2023 | EUR 32.20 ; Extraordinarily Long... | 4 | Jan 01, 2026
+TZ America/Los_Angeles Lyxor MSCI Pacific UCITS ETF | 3 | Dec 13, 2023 | EUR 32.20 ; Extraordinarily Long... | 4 | Dec 31, 2025
+Security page (2026-01-01 payment): Kiritimati "Jan 01, 2026"  LA "Dec 31, 2025"
+Security page (2024-02-29 payment): Kiritimati "Feb 29, 2024"  LA "Feb 28, 2024"
+Transactions feed text, LA: "Jan 01, 2026" count 0, "Dec 31, 2025" present; "Feb 29, 2024" count 0, "Feb 28, 2024" present
+Monthly tooltips 2024-02, 2025-12, 2026-01: identical in both zones (not affected)
