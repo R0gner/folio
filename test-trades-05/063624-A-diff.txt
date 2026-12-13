@@ -1,0 +1,9 @@
+first call after launch:  totalProfitLoss -1256.59  averageReturnPct 0.15184621
+second call 2 s later:    totalProfitLoss -1313.72  averageReturnPct 0.15097123
+row diff (only differing row, id equal):
+  Amazon.com Inc.  entryValue 2469.55 -> 2528.58
+                   exitValue  1282.76 -> 1284.66
+                   profitLoss -1186.79 -> -1243.92
+                   returnPct  -0.48056933 -> -0.4919441
+                   irr        -0.13184549 -> -0.13598475
+warnings: [] / []
