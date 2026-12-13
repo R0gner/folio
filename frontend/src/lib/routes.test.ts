@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { NAV_ROUTES, resolveRoute, securityPath, settingsPath } from '@/lib/routes';
+import { NAV_ROUTES, dataAccountPath, resolveRoute, securityPath, settingsPath } from '@/lib/routes';
 
 describe('resolveRoute', () => {
   test('every nav entry resolves to itself', () => {
@@ -18,6 +18,7 @@ describe('resolveRoute', () => {
     expect(resolveRoute('/securities/u1')).toMatchObject({ isDetail: true, navRoot: '/holdings', sharedEntity: true });
     expect(resolveRoute('/holdings/u1').isDetail).toBe(true);
     expect(resolveRoute('/securities/').isDetail).toBe(false);
+    expect(resolveRoute('/data/accounts/u1')).toMatchObject({ isDetail: true, navRoot: '/data/accounts' });
   });
   test('a shared entity follows the list it was opened from', () => {
     expect(resolveRoute('/securities/u1', { fromTab: '/watchlists' }).navRoot).toBe('/watchlists');
@@ -34,4 +35,6 @@ test('path builders', () => {
   expect(settingsPath('rules')).toBe('/settings?tab=rules');
   expect(securityPath('u1')).toBe('/securities/u1');
   expect(securityPath('u1', 'dividends')).toBe('/securities/u1?tab=dividends');
+  expect(dataAccountPath()).toBe('/data/accounts');
+  expect(dataAccountPath('u1')).toBe('/data/accounts/u1');
 });

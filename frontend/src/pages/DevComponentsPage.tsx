@@ -30,6 +30,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Snackbar } from '@/components/ui/Snackbar';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { Switch } from '@/components/ui/Switch';
+import { PageMenu } from '@/components/ui/PageMenu';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
@@ -603,6 +604,7 @@ export function DevComponentsPage() {
               />
               <TimeframeBar />
               <Switch label="Active" checked={switchOn} onCheckedChange={setSwitchOn} />
+              <PageMenu actions={[{ id: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setSwitchOn((v) => !v) }]} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="default">Primary</Button>

@@ -26,8 +26,8 @@ Preconditions:
 - Headless Chrome is running via `control-folio browser start`.
 
 - **Open on desktop.** Run `$CTRL browser open /accounts --viewport 1440x900` and `$CTRL browser audit`. URL becomes `/accounts/{first active account uuid}`, `heading` is `"Accounts & Depots"`, `horizontalOverflow` is `false`, `errors` is `[]`.
-- **Open a depot.** Click the button named `Open Brokerage Account`. A `Positions` card and a `Bookings` card render; position values sum to the depot value (`12163.4`, ledger `positions[].marketValue` vs. `balanceInReportingCurrency`).
-- **Mobile 375x812.** Run `$CTRL browser open /accounts --viewport 375x812`, click `Open Deposit Account` (`heading` becomes `"Deposit Account"`), then the header `Back` button (`heading` back to `"Accounts & Depots"`). Statement and list are separate screens, `horizontalOverflow` is `false`.
+- **Open a depot.** Click the list button whose name starts with `Brokerage Account`. A `Positions` card and a `Bookings` card render; position values sum to the depot value (`12163.4`, ledger `positions[].marketValue` vs. `balanceInReportingCurrency`).
+- **Mobile 375x812.** Run `$CTRL browser open /accounts --viewport 375x812`, click the list button whose name starts with `Deposit Account` (`heading` becomes `"Deposit Account"`), then the header `Back` button (`heading` back to `"Accounts & Depots"`). Statement and list are separate screens, `horizontalOverflow` is `false`.
 - **API consistency.** Run `$CTRL api GET "/api/v1/files/sample/accounts/<accountUuid>/ledger?limit=5"`. HTTP `200`, `kind: "ACCOUNT"`, `balance` equals the account's `balance` from `/accounts`, `entries[0].balance === balance`.
 - **Toggle active.** On a disposable copy, run `$CTRL browser click --role switch --name "Active"` in the statement header. The `Inactive` badge appears, the item disappears from the list under `Active` after leaving it (back under `All`), `GET /accounts` shows `retired: true`, and `GET /audit?limit=1` shows `ACCOUNT_UPDATED` (source `web-ui`, with a `backupId`). Toggle back.
 - **Unknown item.** `$CTRL api GET "/api/v1/files/sample/accounts/nope/ledger"` returns HTTP `404`.

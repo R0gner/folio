@@ -33,6 +33,7 @@ import type {
   TradeSortField,
   TradesResponse,
   TradeStatusFilter,
+  TransactionDraft,
   TransactionsResponse,
   Change,
   ChangesResponse,
@@ -682,6 +683,10 @@ export const api = {
     fd.append('source', 'web-ui');
     return request<PortfolioFileSummary>('/files/import', { method: 'POST', body: fd });
   },
+
+  /** One stored booking in the fields of `transaction.update` (booking editor). */
+  getTransactionDraft: (fileId: string, uuid: string) =>
+    request<TransactionDraft>(`/files/${encodeURIComponent(fileId)}/transactions/${encodeURIComponent(uuid)}`),
 
   /** Atomic changeset through the operation core (one backup + audit entry for all changes). */
   applyChanges: (fileId: string, changes: Change[]) =>

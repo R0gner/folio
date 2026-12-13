@@ -145,7 +145,6 @@ function Row({ icon, name, retired, subline, value, subValue, negative, selected
         type="button"
         onClick={onSelect}
         aria-current={selected ? 'true' : undefined}
-        aria-label={t('accounts.openItem', { name })}
         className={cn(
           'flex-1 min-w-0 flex items-center gap-3 px-3.5 md:px-4 py-2.5 min-h-[56px] text-left cursor-pointer transition-[background-color] duration-100 focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent',
           selected ? 'bg-accent/10' : 'hover:bg-surface-hover active:bg-surface-hover',

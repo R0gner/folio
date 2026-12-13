@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, EllipsisVertical, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
@@ -9,14 +9,26 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet, DialogClose, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
+import { PageMenu } from '@/components/ui/PageMenu';
+import type { PageAction } from '@/lib/pageActions';
+import { PageActionsContext } from '@/hooks/usePageActions';
 import { useBack } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useStaleScopeReset } from '@/hooks/useScopeOptions';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { useOverlayFocus } from '@/hooks/useReturnFocus';
 import { cn } from '@/lib/cn';
-import { useNoticesQuery } from '@/hooks/useQueries';
-import { NAV_ROUTES, NAV_SECTIONS, NOTICES_PATH, resolveRoute, type NavRoute, type NavSection } from '@/lib/routes';
+import { useCanWrite, useNoticesQuery } from '@/hooks/useQueries';
+import { usePersistentState } from '@/hooks/usePersistentState';
+import {
+  NAV_ROUTES,
+  NAV_SECTIONS,
+  NAV_SECTIONS_COLLAPSED_BY_DEFAULT,
+  NOTICES_PATH,
+  resolveRoute,
+  type NavRoute,
+  type NavSection,
+} from '@/lib/routes';
 import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
 import { GlobalControls, SettingsControls } from './GlobalControls';
 import { MobileFilterSheet } from './MobileFilterSheet';
@@ -27,6 +39,9 @@ const SECTION_ROUTES = NAV_SECTIONS.map((section) => ({
 }));
 /** Pinned below the scrolling sections: notices, log, settings (and the install button). */
 const FOOTER_ROUTES = NAV_ROUTES.filter((r) => r.section === 'footer');
+
+const isSectionList = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((v) => (NAV_SECTIONS as readonly unknown[]).includes(v));
 
 // Shared timing for every part of the desktop sidebar morph (width, brand glide, label fade).
 const SIDEBAR_MOTION = 'duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
@@ -48,20 +63,48 @@ function SidebarLabel({ hidden, children }: { hidden: boolean; children: ReactNo
   );
 }
 
-/** Small section heading; in the collapsed sidebar it turns into a thin divider. */
-function NavSectionHeading({ section, collapsed = false }: { section: NavSection; collapsed?: boolean }) {
+/**
+ * Section heading and its toggle (open state is remembered); in the collapsed sidebar it turns into a
+ * thin divider that still toggles.
+ */
+function NavSectionHeading({
+  section,
+  open,
+  onToggle,
+  collapsed = false,
+}: {
+  section: NavSection;
+  open: boolean;
+  onToggle: () => void;
+  collapsed?: boolean;
+}) {
   const { t } = useTranslation();
+  const label = t(`nav.sections.${section}`);
   return (
-    <div className="relative h-7 flex items-end px-3 pb-1.5" role="presentation">
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      title={collapsed ? label : undefined}
+      className="group relative w-full h-7 flex items-end gap-1 px-3 pb-1.5 rounded-md text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+    >
       <span
         className={cn(
-          'text-[11px] font-semibold uppercase tracking-wider text-fg-subtle truncate transition-opacity',
+          'text-[11px] font-semibold uppercase tracking-wider text-fg-subtle group-hover:text-fg-muted truncate transition-opacity',
           SIDEBAR_MOTION,
           collapsed ? 'opacity-0' : 'opacity-100',
         )}
       >
-        {t(`nav.sections.${section}`)}
+        {label}
       </span>
+      <ChevronDown
+        aria-hidden="true"
+        className={cn(
+          'h-3 w-3 mb-px shrink-0 text-fg-subtle opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform]',
+          !open && '-rotate-90 opacity-100',
+          collapsed && 'opacity-0! group-hover:opacity-0!',
+        )}
+      />
       <span
         aria-hidden="true"
         className={cn(
@@ -70,7 +113,7 @@ function NavSectionHeading({ section, collapsed = false }: { section: NavSection
           collapsed ? 'opacity-100' : 'opacity-0',
         )}
       />
-    </div>
+    </button>
   );
 }
 
@@ -178,6 +221,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const { canInstall, isIosFallback, promptInstall } = usePwaInstall();
   const noticeBadge = useNoticeBadge();
+  const canWrite = useCanWrite();
+  const [pageActions, setPageActions] = useState<readonly PageAction[]>([]);
+  const pageActionsContext = useMemo(() => ({ setActions: setPageActions }), []);
+  const [closedSections, setClosedSections] = usePersistentState<NavSection[]>(
+    'folio.nav.closedSections',
+    [...NAV_SECTIONS_COLLAPSED_BY_DEFAULT],
+    { storage: 'local', isValid: isSectionList },
+  );
+  const toggleSection = (section: NavSection) =>
+    setClosedSections((prev) => (prev.includes(section) ? prev.filter((s) => s !== section) : [...prev, section]));
   const badgeFor = (r: NavRoute) => (r.to === NOTICES_PATH ? noticeBadge : null);
 
   const handleInstallClick = () => {
@@ -193,6 +246,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isDetailSubView = route.isDetail;
   // A security opened from Trades keeps "Trades" highlighted, not the NavLink match.
   const isNavActive = (to: string) => route.sharedEntity && route.navRoot === to;
+  // A closed section keeps showing the entry of the page that is open, so the highlight never vanishes.
+  const navSections = SECTION_ROUTES.map(({ section, routes }) => {
+    const usable = routes.filter((r) => !r.writeOnly || canWrite);
+    const open = !closedSections.includes(section);
+    return { section, open, routes: open ? usable : usable.filter((r) => route.navRoot === r.to), hidden: usable.length === 0 };
+  }).filter((s) => !s.hidden);
   const mobileTitle = isDetailSubView ? detailTitle || t(route.titleKey) : t(route.titleKey);
 
   // Detail pages show their title large in the content (PageHeader); the bar only picks it up once
@@ -337,9 +396,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 flex flex-col p-3 overflow-y-auto overflow-x-hidden">
-          {SECTION_ROUTES.map(({ section, routes }) => (
+          {navSections.map(({ section, routes, open }) => (
             <div key={section} className="space-y-1 pt-2 first:pt-0">
-              <NavSectionHeading section={section} collapsed={collapsed} />
+              <NavSectionHeading
+                section={section}
+                open={open}
+                onToggle={() => toggleSection(section)}
+                collapsed={collapsed}
+              />
               {routes.map((r) => (
                 <NavItem key={r.to} route={r} variant="sidebar" collapsed={collapsed} active={isNavActive(r.to)} />
               ))}
@@ -462,6 +526,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {t('controls.demoBadge')}
               </Badge>
             )}
+            <PageMenu actions={pageActions} />
             <GlobalControls
               layout="desktop"
               onOpenImport={() => {
@@ -473,6 +538,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}
           <div className="flex md:hidden items-center gap-0.5 shrink-0">
+            <PageMenu actions={pageActions} />
             <MobileFilterSheet onOpen={dismissAllChartTooltips} />
 
             <BottomSheet
@@ -500,7 +566,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop (no bottom nav padding!) */}
         <main id="folio-main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-6 md:px-6 md:py-6 md:pb-8 min-w-0 print:max-w-none print:p-0">
-          {children}
+          <PageActionsContext.Provider value={pageActionsContext}>{children}</PageActionsContext.Provider>
         </main>
       </div>
 
@@ -551,9 +617,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label={t('nav.mobile')}
           className="flex-1 flex flex-col p-2.5 overflow-y-auto overscroll-contain"
         >
-          {SECTION_ROUTES.map(({ section, routes }) => (
+          {navSections.map(({ section, routes, open }) => (
             <div key={section} className="space-y-1 pt-2 first:pt-0">
-              <NavSectionHeading section={section} />
+              <NavSectionHeading section={section} open={open} onToggle={() => toggleSection(section)} />
               {routes.map((r) => (
                 <NavItem
                   key={r.to}

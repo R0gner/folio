@@ -7,6 +7,7 @@ import {
   History,
   Landmark,
   LayoutDashboard,
+  Wallet,
   PieChart,
   Settings,
   TrendingUp,
@@ -25,10 +26,12 @@ export interface NavRoute {
   end?: boolean;
   /** Navigation section: the headed sections on top, `footer` in the pinned area at the bottom. */
   section: NavSection | 'footer';
+  /** Data maintenance page: hidden while the server takes no writes (read-only, demo). */
+  writeOnly?: boolean;
 }
 
 /** Headed sidebar sections, in display order. */
-export const NAV_SECTIONS = ['portfolio', 'analysis'] as const;
+export const NAV_SECTIONS = ['portfolio', 'analysis', 'data'] as const;
 export type NavSection = (typeof NAV_SECTIONS)[number];
 
 export const NAV_ROUTES: readonly NavRoute[] = [
@@ -40,6 +43,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
+  { to: '/data/accounts', labelKey: 'nav.dataAccounts', icon: Wallet, section: 'data', writeOnly: true },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
@@ -69,7 +73,18 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/securities\/.+/, parent: '/holdings', sharedEntity: true },
   { pattern: /^\/holdings\/.+/, parent: '/holdings', sharedEntity: true },
   { pattern: /^\/accounts\/.+/, parent: '/accounts' },
+  { pattern: /^\/data\/transactions\/.+/, parent: '/data/transactions' },
+  { pattern: /^\/data\/accounts\/.+/, parent: '/data/accounts' },
 ];
+
+/** Sidebar sections that start collapsed (rarely used): data maintenance. */
+export const NAV_SECTIONS_COLLAPSED_BY_DEFAULT: readonly NavSection[] = ['data'];
+
+/** Editor of a cash account or depot in data maintenance; `new-account` / `new-depot` create one. */
+export function dataAccountPath(target?: string): string {
+  return target ? `/data/accounts/${target}` : '/data/accounts';
+}
+
 
 export interface ResolvedRoute {
   isDetail: boolean;

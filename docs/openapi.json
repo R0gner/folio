@@ -3011,6 +3011,56 @@
       }
     },
     "/api/v1/files/{id}/transactions/{uuid}" : {
+      "get" : {
+        "operationId" : "getFilesByIdTransactionsByUuid",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "uuid",
+            "in" : "path",
+            "required" : true,
+            "description" : "UUID of the object in the portfolio file",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionDraft"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      },
       "delete" : {
         "operationId" : "deleteFilesByIdTransactionsByUuid",
         "parameters" : [
@@ -8478,6 +8528,149 @@
           "totalProfitLoss",
           "averageReturnPct",
           "averageHoldingPeriodDays"
+        ]
+      },
+      "TransactionDraft" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string",
+            "description" : "UUID the draft was asked for."
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [
+              "BUY",
+              "SELL",
+              "DELIVERY_INBOUND",
+              "DELIVERY_OUTBOUND",
+              "DEPOSIT",
+              "REMOVAL",
+              "DIVIDENDS",
+              "INTEREST",
+              "INTEREST_CHARGE",
+              "FEES",
+              "FEES_REFUND",
+              "TAXES",
+              "TAX_REFUND",
+              "TRANSFER",
+              "SECURITY_TRANSFER"
+            ],
+            "description" : "Type in transactions.create terms."
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "time" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Booking time HH:mm, null for midnight."
+          },
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "shares" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "fees" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "taxes" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "fxRate" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "securityUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "portfolioUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "toPortfolioUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "accountUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "fromAccountUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "toAccountUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "externalId" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "note" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "fileId",
+          "uuid",
+          "type",
+          "date",
+          "time",
+          "amount",
+          "currency",
+          "shares",
+          "fees",
+          "taxes",
+          "fxRate",
+          "securityUuid",
+          "portfolioUuid",
+          "toPortfolioUuid",
+          "accountUuid",
+          "fromAccountUuid",
+          "toAccountUuid",
+          "externalId",
+          "note"
         ]
       },
       "TransactionItem" : {

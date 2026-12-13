@@ -7,7 +7,8 @@
   "nav": {
     "sections": {
       "portfolio": "Portfolio",
-      "analysis": "Auswertung"
+      "analysis": "Auswertung",
+      "data": "Datenpflege"
     },
     "overview": "Übersicht",
     "holdings": "Bestände",
@@ -21,7 +22,9 @@
     "notices": "Meldungen",
     "settings": "Einstellungen",
     "primary": "Hauptnavigation",
-    "mobile": "Mobile Navigation"
+    "mobile": "Mobile Navigation",
+    "dataTransactions": "Buchungen",
+    "dataAccounts": "Konten & Depots"
   },
   "controls": {
     "skipToContent": "Zum Inhalt springen",
@@ -62,7 +65,8 @@
     "apply": "Übernehmen",
     "reset": "Zurücksetzen",
     "categoriesMore": "{{first}} +{{count}}",
-    "more": "Mehr"
+    "more": "Mehr",
+    "pageActions": "Aktionen"
   },
   "timeframes": {
     "1M": "1M",
@@ -810,5 +814,28 @@
   },
   "treemap": {
     "negativeNotInChart": "Negative Werte nicht dargestellt"
+  },
+  "data": {
+    "delete": "Löschen",
+    "cancel": "Abbrechen",
+    "discard": "Verwerfen",
+    "save": "Speichern",
+    "create": "Anlegen",
+    "edit": "Bearbeiten",
+    "accounts": {
+      "title": "Konten & Depots",
+      "newAccount": "Neues Konto",
+      "newDepot": "Neues Depot",
+      "selectHint": "Konto oder Depot auswählen.",
+      "notFound": "Dieses Konto oder Depot gibt es nicht mehr.",
+      "kindAccount": "Konto",
+      "kindDepot": "Depot",
+      "name": "Name",
+      "currency": "Währung",
+      "noReference": "Keines",
+      "active": "Aktiv",
+      "deleteTitle": "„{{name}}“ löschen?",
+      "deleteText": "Nur möglich, solange es keine Buchungen hat. Sonst auf inaktiv setzen."
+    }
   }
 }

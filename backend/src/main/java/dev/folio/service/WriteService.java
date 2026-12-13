@@ -277,6 +277,12 @@ public class WriteService {
         return new DeleteTransactionResult(fileId, r.deletedUuid(), r.deletedCrossEntry(), res.revision(), res.backupId());
     }
 
+    /** A stored transaction as an edit form needs it (the fields of transaction.update). */
+    public TransactionDraft describeTransaction(String fileId, String txUuid) {
+        return registry.readLocked(fileId, managed -> runCore(() ->
+            TransactionDraft.of(fileId, txUuid, writeAdapter.describeTransaction(managed.client(), txUuid))));
+    }
+
     public SecuritySearchResponse searchSecurities(String query, int limit) {
         return runCore(() -> writeAdapter.searchSecurities(query, limit));
     }
