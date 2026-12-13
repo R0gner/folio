@@ -19,7 +19,7 @@ interface NamedEntity {
 
 const storageKey = (fileId: string, label: string) => `folio.importTarget.${fileId}.${label}`;
 
-export function recallImportTarget(fileId: string, label: string): ImportTarget | null {
+function recallImportTarget(fileId: string, label: string): ImportTarget | null {
   try {
     const raw = localStorage.getItem(storageKey(fileId, label));
     if (!raw) return null;
@@ -56,7 +56,7 @@ function distinctiveWords(name: string): Set<string> {
 }
 
 /** The single depot whose name shares a distinctive word with the label, or null if none or ambiguous. */
-export function matchPortfolioByLabel<T extends NamedEntity>(label: string, portfolios: T[]): T | null {
+function matchPortfolioByLabel<T extends NamedEntity>(label: string, portfolios: T[]): T | null {
   const labelWords = distinctiveWords(label);
   if (labelWords.size === 0) return null;
   const matches = portfolios.filter((p) => [...distinctiveWords(p.name)].some((w) => labelWords.has(w)));

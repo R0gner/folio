@@ -128,6 +128,7 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Feature Map and API contract follow user-facing changes | `check-feature-map.mjs` — CI `Docs` (not required) |
 | No hard-coded user-visible strings, translated `aria-label`s | ESLint `no-restricted-syntax` on JSX text and text props/keys (`aria-label`, `title`, `label`, `placeholder`, ...) in `pages/` and `components/` — CI `Frontend` |
 | Date-only values (`LocalDate`) are calendar days, never parsed with `new Date()` | `IsoDate` brand in `api/types.ts` (`formatDate` takes only `IsoDate`); ESLint `no-restricted-syntax`: `new Date(x)`/`Date.parse` only in `lib/dates.ts` — CI `Frontend` |
+| No dead files, exports or dependencies ("Subtract before adding") | `knip` (`frontend/knip.jsonc`) in `npm run check` — CI `Frontend` |
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
 | All portfolio writes go through `MutationExecutor`; `api/` holds no business logic | none (planned: ArchUnit) |

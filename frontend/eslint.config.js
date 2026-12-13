@@ -9,7 +9,7 @@ const DATE_PARSING = [
   {
     selector: "NewExpression[callee.name='Date'][arguments.length>0]",
     message:
-      'Build dates only in lib/dates: parseIsoDate (YYYY-MM-DD as a local day), parseTimestamp (instants), toIsoDate/todayIsoDate/timeframeStart. `new Date()` (now) is fine.',
+      'Build dates only in lib/dates: parseIsoDate (YYYY-MM-DD as a local day), parseTimestamp (instants), todayIsoDate/timeframeStart. `new Date()` (now) is fine.',
   },
   {
     selector: "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
