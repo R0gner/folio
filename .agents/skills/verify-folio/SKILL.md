@@ -45,6 +45,8 @@ $CTRL browser start
 
 Multiple runs can execute side-by-side without colliding by passing `--run-id <id>` on `launch` and `--state /tmp/folio-verify-<id>/state.json` on every subsequent command.
 
+For a broad regression sweep before driving single features, `./verify e2e [--scenario <presets> --all-files]` launches its own instance the same way and checks every route on phone/desktop in light/dark for console errors, failed API calls and axe violations (`frontend/scripts/e2e-smoke.mjs`).
+
 ## Doctor
 
 Run this read-only health check before driving any feature (and whenever anything looks unexpected):

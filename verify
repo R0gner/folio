@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # One command for the deterministic checks, the same set CI runs (except the Docker image).
 #   ./verify            everything: frontend gate, persistence model, backend tests
-#   ./verify frontend   type check, lint, conventions, locale parity, knip (~3 s warm)
+#   ./verify frontend   type check, lint, conventions, locale parity, knip, lib unit tests (~3 s warm)
 #   ./verify model      persistence model checker incl. self-test (~3 s)
+#   ./verify e2e [args] every route x phone/desktop x light/dark on a fixtures scenario: console errors,
+#                       failed API calls, axe-core (needs Java 21 + Chromium, ~45 s; not in `all`, CI runs it
+#                       in the Docker image job and nightly). Args go to frontend/scripts/e2e-smoke.mjs.
 #   ./verify backend    JUnit suite incl. golden reports, write properties (quick, fixed seed) (needs Java 21)
 #   ./verify backend-deep  nightly-backend.yml locally: properties at 2000 tries, PIT mutation report,
 #                       Schemathesis API fuzzing (needs `pip install schemathesis`; ~15-30 min)
@@ -23,6 +26,11 @@ backend() {
   echo "== backend"
   (cd backend && ./gradlew --no-daemon --quiet test)
 }
+e2e() {
+  echo "== e2e smoke"
+  (cd backend && ./gradlew --no-daemon --quiet installDist)
+  (cd frontend && { [ -d node_modules ] || npm ci; } && npm run --silent build >/dev/null && node scripts/e2e-smoke.mjs "$@")
+}
 
 backend_deep() {
   echo "== backend (deep)"
@@ -36,7 +44,8 @@ case "${1:-all}" in
   model) model ;;
   backend) backend ;;
   backend-deep) backend_deep ;;
+  e2e) shift; e2e "$@" ;;
   all) frontend; model; backend ;;
-  *) echo "usage: ./verify [frontend|model|backend|backend-deep]" >&2; exit 2 ;;
+  *) echo "usage: ./verify [frontend|model|backend|backend-deep|e2e]" >&2; exit 2 ;;
 esac
 echo "verify: ok"
