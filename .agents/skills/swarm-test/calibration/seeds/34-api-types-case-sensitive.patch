@@ -1,0 +1,12 @@
+diff --git a/backend/src/main/java/dev/folio/api/QueryParams.java b/backend/src/main/java/dev/folio/api/QueryParams.java
+index 2611975..83a8b0c 100644
+--- a/backend/src/main/java/dev/folio/api/QueryParams.java
++++ b/backend/src/main/java/dev/folio/api/QueryParams.java
+@@ -135,7 +135,6 @@ public final class QueryParams {
+         return Arrays.stream(raw.split(","))
+             .map(String::trim)
+             .filter(s -> !s.isEmpty())
+-            .map(s -> s.toUpperCase(Locale.ROOT))
+             .collect(Collectors.toSet());
+     }
+ 

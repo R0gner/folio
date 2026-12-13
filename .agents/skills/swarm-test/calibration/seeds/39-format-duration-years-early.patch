@@ -1,0 +1,13 @@
+diff --git a/frontend/src/lib/format.ts b/frontend/src/lib/format.ts
+index 3becaab..9c27f60 100644
+--- a/frontend/src/lib/format.ts
++++ b/frontend/src/lib/format.ts
+@@ -238,7 +238,7 @@ export function formatDurationDays(
+     return '—';
+   }
+   const intlLocale = resolveIntlLocale(locale);
+-  if (days >= 365) {
++  if (days >= 100) {
+     const years = numberFormat(intlLocale, {
+       minimumFractionDigits: 1,
+       maximumFractionDigits: 1,

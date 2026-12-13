@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/OverviewReports.java b/backend/src/main/java/dev/folio/core/report/OverviewReports.java
+index 4236a04..4687c00 100644
+--- a/backend/src/main/java/dev/folio/core/report/OverviewReports.java
++++ b/backend/src/main/java/dev/folio/core/report/OverviewReports.java
+@@ -119,7 +119,7 @@ public final class OverviewReports {
+             PpNumberUtil.rate(index.getFinalAccumulatedPercentage()),
+             PpNumberUtil.rate(index.getFinalAccumulatedAnnualizedPercentage()),
+             PpNumberUtil.rate(index.getPerformanceIRR()),
+-            drawdown != null ? PpNumberUtil.rate(-Math.abs(drawdown.getMaxDrawdown())) : null,
++            drawdown != null ? PpNumberUtil.rate(Math.abs(drawdown.getMaxDrawdown())) : null,
+             volatility != null ? PpNumberUtil.rate(volatility.getStandardDeviation()) : null,
+             round2(dayChange),
+             dayChangePct

@@ -1,0 +1,13 @@
+diff --git a/frontend/src/lib/format.ts b/frontend/src/lib/format.ts
+index 3becaab..0d36354 100644
+--- a/frontend/src/lib/format.ts
++++ b/frontend/src/lib/format.ts
+@@ -80,7 +80,7 @@ export function formatPrice(
+     return numberFormat(intlLocale, {
+       ...(currency ? { style: 'currency', currency } : {}),
+       minimumFractionDigits: 2,
+-      maximumFractionDigits: 4,
++      maximumFractionDigits: 2,
+     }).format(value);
+   } catch {
+     return `${value.toFixed(4)} ${currency ?? ''}`.trim();

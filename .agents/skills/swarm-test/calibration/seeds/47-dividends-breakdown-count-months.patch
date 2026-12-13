@@ -1,0 +1,13 @@
+diff --git a/frontend/src/pages/DividendsPage.tsx b/frontend/src/pages/DividendsPage.tsx
+index 5639de4..2df5703 100644
+--- a/frontend/src/pages/DividendsPage.tsx
++++ b/frontend/src/pages/DividendsPage.tsx
+@@ -224,7 +224,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
+         summary={
+           <>
+             <span className="font-medium text-fg">{t('dividends.breakdownTitle')}</span>
+-            {data && ` · ${data.bySecurity.length}`}
++            {data && ` · ${data.byMonth.length}`}
+           </>
+         }
+         sort={{

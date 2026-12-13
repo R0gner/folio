@@ -1,0 +1,13 @@
+diff --git a/frontend/src/i18n/de.json b/frontend/src/i18n/de.json
+index 7a79d76..642115a 100644
+--- a/frontend/src/i18n/de.json
++++ b/frontend/src/i18n/de.json
+@@ -235,7 +235,7 @@
+     "totalPnl": "Gesamt-G/V",
+     "openClosed": "Offen / Geschlossen",
+     "winRate": "Trefferquote",
+-    "winLoss": "{{wins}} Gew. / {{losses}} Verl.",
++    "winLoss": "{{losses}} Gew. / {{wins}} Verl.",
+     "avgDuration": "Ø Haltedauer",
+     "statusAll": "Alle",
+     "statusOpen": "Offen",

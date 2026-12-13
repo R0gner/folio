@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java b/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java
+index cc30521..a0f440f 100644
+--- a/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java
++++ b/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java
+@@ -79,7 +79,7 @@ public final class WatchlistOps {
+                     }
+                     if (in.add() != null) {
+                         for (Security s : resolve(client, in.add())) {
+-                            if (!w.getSecurities().contains(s)) w.getSecurities().add(s);
++                            w.getSecurities().add(s);
+                         }
+                     }
+                     if (in.remove() != null) w.getSecurities().removeAll(resolve(client, in.remove()));

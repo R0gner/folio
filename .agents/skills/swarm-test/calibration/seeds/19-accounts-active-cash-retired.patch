@@ -1,0 +1,12 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/AccountReports.java b/backend/src/main/java/dev/folio/core/report/AccountReports.java
+index 132d836..19288f7 100644
+--- a/backend/src/main/java/dev/folio/core/report/AccountReports.java
++++ b/backend/src/main/java/dev/folio/core/report/AccountReports.java
+@@ -89,7 +89,6 @@ public final class AccountReports {
+         double securitiesTotal = PpNumberUtil.money(snapshot.getJointPortfolio().getValue());
+         // The "Active" view lists only active items, so its sums leave the retired ones out.
+         double activeCash = PpNumberUtil.money(snapshot.getAccounts().stream()
+-            .filter(as -> !as.getAccount().isRetired())
+             .map(AccountSnapshot::getFunds)
+             .collect(MoneyCollectors.sum(currency)));
+         double activeSecurities = PpNumberUtil.money(snapshot.getPortfolios().stream()

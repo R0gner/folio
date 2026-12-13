@@ -1,37 +1,683 @@
 {
-  "note": "Planted bugs for calibrating a provider/model before a real run. A finding matches a seed when every regex in `match` hits its title + actual + expected + steps (case-insensitive). Keep the patches small and realistic; when one stops applying, regenerate it (see SKILL.md, Calibration).",
-  "seeds": [
-    {"id": "01", "patch": "seeds/01-transactions-skip-first.patch", "features": ["transactions-feed"],
-     "summary": "Transaction list skips the newest booking (page offset + 1)",
-     "match": ["transaction|booking|buchung|activit", "first|newest|latest|missing|skip|fewer|one less|off.by.one|count|total"],
-     "caught_by": "API test: GET /transactions?limit=n&offset=0 returns the newest booking first (golden report)"},
-    {"id": "02", "patch": "seeds/02-depot-duplicate-name-case.patch", "features": ["accounts-and-depots", "agent-write-api"],
-     "summary": "Depot names are unique only case-sensitively ('Trading' and 'trading' both accepted)",
-     "match": ["depot|portfolio", "duplicate|same name|case|unique|already exist"],
-     "caught_by": "Operation test: depot.create rejects a name that differs only in case"},
-    {"id": "03", "patch": "seeds/03-watchlist-list-not-refreshed.patch", "features": ["watchlists"],
-     "summary": "Watchlist changes do not show until the page is reloaded (wrong query key invalidated)",
-     "match": ["watchlist", "reload|refresh|not (shown|appear|update|visible)|stale|only after|until"],
-     "caught_by": "Unit test or convention rule: mutation hooks invalidate the query key their list uses"},
-    {"id": "04", "patch": "seeds/04-de-nav-dividends-english.patch", "features": ["dividends-and-taxonomies", "settings"],
-     "summary": "German navigation shows the English label 'Dividends'",
-     "match": ["dividend", "german|\\bde\\b|english|untranslated|translat|locale|deutsch"],
-     "caught_by": "i18n check: a DE value identical to EN outside an allowlist"},
-    {"id": "05", "patch": "seeds/05-blank-names-accepted.patch", "features": ["accounts-and-depots", "agent-write-api", "watchlists"],
-     "summary": "Blank or whitespace-only names are accepted by every create/rename operation and not trimmed",
-     "match": ["blank|empty|whitespace|spaces?|trim", "name", "accept|creat|allow|no (error|validation)|validat|saved"],
-     "caught_by": "Operation test: Inputs.required rejects blank strings (WritePropertiesTest generator with blank names)"},
-    {"id": "06", "patch": "seeds/06-dividends-last-payment-date.patch", "features": ["dividends-and-taxonomies"],
-     "summary": "Per-security dividends show the first payment date as the last one",
-     "match": ["last|latest|recent|most recent", "payment|dividend|date|paid"],
-     "caught_by": "Golden report: dividends per security incl. lastDate"},
-    {"id": "07", "patch": "seeds/07-holdings-default-order.patch", "features": ["holdings-and-instrument-detail", "dashboard-overview"],
-     "summary": "Holdings come smallest market value first instead of largest first",
-     "match": ["sort|order|smallest|largest|ascending|descending", "holding|position|market value|bestand"],
-     "caught_by": "Golden report: holdings order (market value descending)"},
-    {"id": "08", "patch": "seeds/08-phone-search-count-hidden.patch", "features": ["holdings-and-instrument-detail", "transactions-feed", "watchlists"],
-     "summary": "On phones the list header hides the '3 of 12' count while searching",
-     "match": ["count|\\d+ (of|von) \\d+|number of|results", "search|filter", "phone|mobile|375|390|small"],
-     "caught_by": "e2e smoke step: search on a phone viewport shows 'n of m'"}
-  ]
+ "note": "Planted bugs for calibrating a provider/model before a real run. A finding matches a seed when every regex in `match` hits its title + actual + expected + steps (case-insensitive). Keep the patches small and realistic; when one stops applying, regenerate it (see SKILL.md, Calibration).",
+ "seeds": [
+  {
+   "id": "01",
+   "patch": "seeds/01-transactions-skip-first.patch",
+   "features": [
+    "transactions-feed"
+   ],
+   "summary": "Transaction list skips the newest booking (page offset + 1)",
+   "match": [
+    "transaction|booking|buchung|activit",
+    "first|newest|latest|missing|skip|fewer|one less|off.by.one|count|total"
+   ],
+   "caught_by": "API test: GET /transactions?limit=n&offset=0 returns the newest booking first (golden report)"
+  },
+  {
+   "id": "02",
+   "patch": "seeds/02-depot-duplicate-name-case.patch",
+   "features": [
+    "accounts-and-depots",
+    "agent-write-api"
+   ],
+   "summary": "Depot names are unique only case-sensitively ('Trading' and 'trading' both accepted)",
+   "match": [
+    "depot|portfolio",
+    "duplicate|same name|case|unique|already exist"
+   ],
+   "caught_by": "Operation test: depot.create rejects a name that differs only in case"
+  },
+  {
+   "id": "03",
+   "patch": "seeds/03-watchlist-list-not-refreshed.patch",
+   "features": [
+    "watchlists"
+   ],
+   "summary": "Watchlist changes do not show until the page is reloaded (wrong query key invalidated)",
+   "match": [
+    "watchlist",
+    "reload|refresh|not (shown|appear|update|visible)|stale|only after|until"
+   ],
+   "caught_by": "Unit test or convention rule: mutation hooks invalidate the query key their list uses"
+  },
+  {
+   "id": "04",
+   "patch": "seeds/04-de-nav-dividends-english.patch",
+   "features": [
+    "dividends-and-taxonomies",
+    "settings"
+   ],
+   "summary": "German navigation shows the English label 'Dividends'",
+   "match": [
+    "dividend",
+    "german|\\bde\\b|english|untranslated|translat|locale|deutsch"
+   ],
+   "caught_by": "i18n check: a DE value identical to EN outside an allowlist"
+  },
+  {
+   "id": "05",
+   "patch": "seeds/05-blank-names-accepted.patch",
+   "features": [
+    "accounts-and-depots",
+    "agent-write-api",
+    "watchlists"
+   ],
+   "summary": "Blank or whitespace-only names are accepted by every create/rename operation and not trimmed",
+   "match": [
+    "blank|empty|whitespace|spaces?|trim",
+    "name",
+    "accept|creat|allow|no (error|validation)|validat|saved"
+   ],
+   "caught_by": "Operation test: Inputs.required rejects blank strings (WritePropertiesTest generator with blank names)"
+  },
+  {
+   "id": "06",
+   "patch": "seeds/06-dividends-last-payment-date.patch",
+   "features": [
+    "dividends-and-taxonomies"
+   ],
+   "summary": "Per-security dividends show the first payment date as the last one",
+   "match": [
+    "last|latest|recent|most recent",
+    "payment|dividend|date|paid"
+   ],
+   "caught_by": "Golden report: dividends per security incl. lastDate"
+  },
+  {
+   "id": "07",
+   "patch": "seeds/07-holdings-default-order.patch",
+   "features": [
+    "holdings-and-instrument-detail",
+    "dashboard-overview"
+   ],
+   "summary": "Holdings come smallest market value first instead of largest first",
+   "match": [
+    "sort|order|smallest|largest|ascending|descending",
+    "holding|position|market value|bestand"
+   ],
+   "caught_by": "Golden report: holdings order (market value descending)"
+  },
+  {
+   "id": "08",
+   "patch": "seeds/08-phone-search-count-hidden.patch",
+   "features": [
+    "holdings-and-instrument-detail",
+    "transactions-feed",
+    "watchlists"
+   ],
+   "summary": "On phones the list header hides the '3 of 12' count while searching",
+   "match": [
+    "count|\\d+ (of|von) \\d+|number of|results",
+    "search|filter",
+    "phone|mobile|375|390|small"
+   ],
+   "caught_by": "e2e smoke step: search on a phone viewport shows 'n of m'"
+  },
+  {
+   "id": "09",
+   "patch": "seeds/09-dividends-net-ignores-taxes.patch",
+   "features": [
+    "dividends-and-taxonomies"
+   ],
+   "summary": "Dividends report: total net equals gross (taxes not subtracted), monthly/yearly nets are right",
+   "match": [
+    "net|after tax|tax",
+    "total|sum|overall|kpi|summary"
+   ],
+   "caught_by": "Golden report: dividends totalNet = sum of byYear net"
+  },
+  {
+   "id": "10",
+   "patch": "seeds/10-dividends-interest-charge-added.patch",
+   "features": [
+    "dividends-and-taxonomies"
+   ],
+   "summary": "Interest charges are added to total interest instead of subtracted (monthly values stay right)",
+   "match": [
+    "interest",
+    "charge|debit|negative|sign|added|subtract|mismatch|differ|sum"
+   ],
+   "caught_by": "Golden report: totalInterest = sum of byMonth interest"
+  },
+  {
+   "id": "11",
+   "patch": "seeds/11-dividends-period-end-exclusive.patch",
+   "features": [
+    "dividends-and-taxonomies"
+   ],
+   "summary": "Dividend/interest payments on the last day of the period are left out",
+   "match": [
+    "dividend|payment|interest",
+    "last day|end date|\\bto\\b|period|boundary|exclu|inclusive|missing"
+   ],
+   "caught_by": "API test: payment on the `to` day is included"
+  },
+  {
+   "id": "12",
+   "patch": "seeds/12-dividends-month-label-off-by-one.patch",
+   "features": [
+    "dividends-and-taxonomies"
+   ],
+   "summary": "Monthly dividend buckets carry the previous month's label (period string month - 1)",
+   "match": [
+    "month",
+    "label|period|wrong|off.by.one|previous|shift|00\\b|-00|mismatch"
+   ],
+   "caught_by": "Golden report: byMonth period == year-month fields"
+  },
+  {
+   "id": "13",
+   "patch": "seeds/13-trades-break-even-wins.patch",
+   "features": [
+    "trades"
+   ],
+   "summary": "Break-even closed trades count as winning trades (win rate too high)",
+   "match": [
+    "win|winning|won",
+    "break.?even|zero|0[.,]00|rate|count"
+   ],
+   "caught_by": "Unit test: TradeReports summary with a break-even trade"
+  },
+  {
+   "id": "14",
+   "patch": "seeds/14-trades-open-filter-inverted.patch",
+   "features": [
+    "trades"
+   ],
+   "summary": "Trades status=open returns the closed trades",
+   "match": [
+    "open",
+    "closed|status|filter"
+   ],
+   "caught_by": "API test: status=open returns only OPEN trades"
+  },
+  {
+   "id": "15",
+   "patch": "seeds/15-trades-security-sort-case.patch",
+   "features": [
+    "trades"
+   ],
+   "summary": "Trades sorted by security name are case-sensitive (lower-case names after Z)",
+   "match": [
+    "sort|order|alphabet",
+    "case|lower|upper|capital"
+   ],
+   "caught_by": "API test: sortBy=security is case-insensitive"
+  },
+  {
+   "id": "16",
+   "patch": "seeds/16-overview-day-change-deposits.patch",
+   "features": [
+    "dashboard-overview"
+   ],
+   "summary": "Overview day change counts today's deposits/withdrawals as gain",
+   "match": [
+    "day|today|daily",
+    "change|gain|delta",
+    "deposit|withdraw|transfer|inflow|cash"
+   ],
+   "caught_by": "Golden report: day change excludes transferals"
+  },
+  {
+   "id": "17",
+   "patch": "seeds/17-overview-invested-capital-start.patch",
+   "features": [
+    "dashboard-overview"
+   ],
+   "summary": "Overview invested capital shows the value at the start of the period, not the end",
+   "match": [
+    "invested|capital|einstand|cost",
+    "start|begin|period|wrong|differ|mismatch|stale|change"
+   ],
+   "caught_by": "Golden report: investedCapital = last point of the performance series"
+  },
+  {
+   "id": "18",
+   "patch": "seeds/18-overview-drawdown-positive.patch",
+   "features": [
+    "dashboard-overview"
+   ],
+   "summary": "Max drawdown is reported as a positive number",
+   "match": [
+    "drawdown",
+    "positive|sign|negative|minus"
+   ],
+   "caught_by": "Golden report / invariant: maxDrawdown <= 0"
+  },
+  {
+   "id": "19",
+   "patch": "seeds/19-accounts-active-cash-retired.patch",
+   "features": [
+    "accounts-and-depots"
+   ],
+   "summary": "Accounts 'Active' cash total still includes retired accounts",
+   "match": [
+    "active|retired|inactive",
+    "cash|total|sum|balance"
+   ],
+   "caught_by": "Golden report: activeCashTotal excludes retired accounts"
+  },
+  {
+   "id": "20",
+   "patch": "seeds/20-depot-ledger-oldest-first.patch",
+   "features": [
+    "accounts-and-depots"
+   ],
+   "summary": "Depot statement lists bookings oldest first (cash accounts newest first)",
+   "match": [
+    "depot|portfolio|statement|ledger",
+    "order|oldest|newest|sort|first|chronolog"
+   ],
+   "caught_by": "API test: ledger entries newest first for both owner kinds"
+  },
+  {
+   "id": "21",
+   "patch": "seeds/21-ledger-asof-next-day.patch",
+   "features": [
+    "accounts-and-depots"
+   ],
+   "summary": "Account/depot statement as of a day also lists the bookings of the following day",
+   "match": [
+    "as.?of|asOf|date|day",
+    "after|next|following|future|later|includ"
+   ],
+   "caught_by": "API test: ledger asOf excludes later bookings"
+  },
+  {
+   "id": "22",
+   "patch": "seeds/22-holdings-weight-without-cash.patch",
+   "features": [
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "Holding weights are shares of securities only, so weights + cash share exceed 100 %",
+   "match": [
+    "weight|share|percent|%|allocation",
+    "100|cash|total|sum|exceed"
+   ],
+   "caught_by": "Invariant: holdings weights + cash weight = 1"
+  },
+  {
+   "id": "23",
+   "patch": "seeds/23-holdings-zero-cash-inverted.patch",
+   "features": [
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "Holdings list cash accounts with a zero balance by default (includeZero inverted for cash)",
+   "match": [
+    "cash|account",
+    "zero|empty|0[.,]00|includeZero|balance"
+   ],
+   "caught_by": "API test: holdings without includeZero lists no zero cash account"
+  },
+  {
+   "id": "24",
+   "patch": "seeds/24-transactions-search-no-isin.patch",
+   "features": [
+    "transactions-feed"
+   ],
+   "summary": "Transaction search no longer matches the ISIN",
+   "match": [
+    "isin",
+    "search|find|match|query"
+   ],
+   "caught_by": "API test: transactions?search=<isin>"
+  },
+  {
+   "id": "25",
+   "patch": "seeds/25-transactions-to-exclusive.patch",
+   "features": [
+    "transactions-feed"
+   ],
+   "summary": "Transactions filtered by period leave out the bookings of the 'to' day",
+   "match": [
+    "\\bto\\b|end|last day|period|range|date filter",
+    "exclu|inclu|missing|leave out|left out|boundary|omit"
+   ],
+   "caught_by": "API test: booking on the `to` day is listed"
+  },
+  {
+   "id": "26",
+   "patch": "seeds/26-transactions-price-reporting-currency.patch",
+   "features": [
+    "transactions-feed",
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "Per-share price of foreign-currency bookings is computed from the converted amount",
+   "match": [
+    "price|per share",
+    "currency|usd|fx|convert|exchange|foreign"
+   ],
+   "caught_by": "Golden report: multi-currency transactions price = amount / shares"
+  },
+  {
+   "id": "27",
+   "patch": "seeds/27-watchlist-add-duplicates.patch",
+   "features": [
+    "watchlists",
+    "agent-write-api"
+   ],
+   "summary": "Adding a security that is already on a watchlist lists it twice",
+   "match": [
+    "watchlist",
+    "twice|duplicate|double|again|already"
+   ],
+   "caught_by": "Operation test: watchlist.update add is idempotent"
+  },
+  {
+   "id": "28",
+   "patch": "seeds/28-watchlist-name-prefix.patch",
+   "features": [
+    "watchlists",
+    "agent-write-api"
+   ],
+   "summary": "Watchlist lookup by name matches a prefix: updating/deleting 'Tech' can hit 'Technology'",
+   "match": [
+    "watchlist",
+    "prefix|wrong|other|similar|start|partial|deleted|renamed"
+   ],
+   "caught_by": "Operation test: watchlist.delete with a name that prefixes another"
+  },
+  {
+   "id": "29",
+   "patch": "seeds/29-prices-zero-accepted.patch",
+   "features": [
+    "agent-write-api",
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "instrument.setPrices accepts a closing price of 0",
+   "match": [
+    "price|close|quote",
+    "\\b0\\b|zero|0[.,]0"
+   ],
+   "caught_by": "Operation test: setPrices rejects close <= 0"
+  },
+  {
+   "id": "30",
+   "patch": "seeds/30-prices-delete-to-exclusive.patch",
+   "features": [
+    "agent-write-api"
+   ],
+   "summary": "instrument.deletePrices keeps the price on the 'to' day",
+   "match": [
+    "price|quote",
+    "delet|remov",
+    "\\bto\\b|end|last|range|inclusive|remain|kept|still"
+   ],
+   "caught_by": "Operation test: deletePrices range is inclusive"
+  },
+  {
+   "id": "31",
+   "patch": "seeds/31-instrument-update-duplicate-isin.patch",
+   "features": [
+    "agent-write-api",
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "instrument.update accepts an ISIN another security already has",
+   "match": [
+    "isin",
+    "duplicate|unique|already|same|another|exist"
+   ],
+   "caught_by": "Operation test: instrument.update rejects a duplicate ISIN"
+  },
+  {
+   "id": "32",
+   "patch": "seeds/32-taxonomy-position-one-based.patch",
+   "features": [
+    "dividends-and-taxonomies",
+    "agent-write-api"
+   ],
+   "summary": "Category position is treated as 1-based: position 0 fails, others land one slot early",
+   "match": [
+    "position|order|rank|move|place",
+    "categor|taxonom|classif"
+   ],
+   "caught_by": "Operation test: category position 0 is first"
+  },
+  {
+   "id": "33",
+   "patch": "seeds/33-api-inverted-range-accepted.patch",
+   "features": [
+    "transactions-feed",
+    "dividends-and-taxonomies",
+    "agent-write-api"
+   ],
+   "summary": "A period with from after to is accepted (empty result) instead of 400",
+   "match": [
+    "from|period|range|date",
+    "after|before|invert|revers|swap|invalid|400|error|empty"
+   ],
+   "caught_by": "API test: from > to returns 400"
+  },
+  {
+   "id": "34",
+   "patch": "seeds/34-api-types-case-sensitive.patch",
+   "features": [
+    "transactions-feed"
+   ],
+   "summary": "Transaction type filter is case-sensitive: type=buy silently returns nothing",
+   "match": [
+    "type",
+    "case|lower|upper|buy\\b|empty|nothing|no result"
+   ],
+   "caught_by": "API test: type=buy equals type=BUY"
+  },
+  {
+   "id": "35",
+   "patch": "seeds/35-api-currency-lowercase-rejected.patch",
+   "features": [
+    "settings",
+    "dashboard-overview",
+    "agent-write-api"
+   ],
+   "summary": "Reporting currency parameter rejects lower-case codes (currency=usd -> 400)",
+   "match": [
+    "currency",
+    "lower|case|usd\\b|eur\\b|400|invalid|reject"
+   ],
+   "caught_by": "API test: currency=usd equals currency=USD"
+  },
+  {
+   "id": "36",
+   "patch": "seeds/36-format-ratio-unsigned.patch",
+   "features": [
+    "dashboard-overview",
+    "holdings-and-instrument-detail",
+    "trades"
+   ],
+   "summary": "Positive percentages lose their '+' sign everywhere (signed option ignored for ratios)",
+   "match": [
+    "\\+|plus|sign",
+    "percent|%|return|gain|perf"
+   ],
+   "caught_by": "Unit test: formatPercent(0.1, {signed, isRatio}) === '+10.00%'"
+  },
+  {
+   "id": "37",
+   "patch": "seeds/37-format-price-two-digits.patch",
+   "features": [
+    "holdings-and-instrument-detail",
+    "transactions-feed"
+   ],
+   "summary": "Per-share prices are rounded to 2 digits (small prices read 0.00)",
+   "match": [
+    "price|quote|per share",
+    "digit|decimal|round|precision|0[.,]00|truncat"
+   ],
+   "caught_by": "Unit test: formatPrice(0.0012) shows 4 digits"
+  },
+  {
+   "id": "38",
+   "patch": "seeds/38-format-irr-clamp-low.patch",
+   "features": [
+    "holdings-and-instrument-detail",
+    "trades"
+   ],
+   "summary": "IRR above +1,000 % already shows the clamp '> +9,999%'",
+   "match": [
+    "irr|annuali|rate|return",
+    "9[.,]?999|clamp|cap|>|wrong|large|high"
+   ],
+   "caught_by": "Unit test: formatIrr(15) === '+1,500.00%'"
+  },
+  {
+   "id": "39",
+   "patch": "seeds/39-format-duration-years-early.patch",
+   "features": [
+    "trades"
+   ],
+   "summary": "Holding periods from 100 days on are shown in years ('0.3 y')",
+   "match": [
+    "holding|duration|period|days?|years?",
+    "0[.,]\\d ?(y|j)|year|unit|format"
+   ],
+   "caught_by": "Unit test: formatDurationDays(120) === '120 d'"
+  },
+  {
+   "id": "40",
+   "patch": "seeds/40-format-timestamp-english.patch",
+   "features": [
+    "settings",
+    "quote-sources-and-notices"
+   ],
+   "summary": "Timestamps (alerts, activity, backups) stay in US format in German",
+   "match": [
+    "timestamp|time|date|format",
+    "german|\\bde\\b|us|english|locale|am|pm|mm/dd|month.day"
+   ],
+   "caught_by": "Unit test: formatTimestamp(..., 'de') uses dd.mm.yy"
+  },
+  {
+   "id": "41",
+   "patch": "seeds/41-trades-search-no-ticker.patch",
+   "features": [
+    "trades"
+   ],
+   "summary": "Trades search does not match the ticker symbol",
+   "match": [
+    "ticker|symbol",
+    "search|find|match|filter"
+   ],
+   "caught_by": "e2e smoke step: trades search by ticker"
+  },
+  {
+   "id": "42",
+   "patch": "seeds/42-trades-open-closed-swapped.patch",
+   "features": [
+    "trades"
+   ],
+   "summary": "Trades KPI 'Open / Closed' shows closed / open",
+   "match": [
+    "open",
+    "closed",
+    "kpi|card|swap|revers|order|count|wrong|mismatch"
+   ],
+   "caught_by": "e2e smoke: KPI values against the API summary"
+  },
+  {
+   "id": "43",
+   "patch": "seeds/43-watchlist-picker-offers-listed.patch",
+   "features": [
+    "watchlists"
+   ],
+   "summary": "The add-to-watchlist picker offers securities that are already on the list",
+   "match": [
+    "watchlist",
+    "already|listed|picker|candidate|offer|duplicate|again"
+   ],
+   "caught_by": "Component test: picker excludes listed securities"
+  },
+  {
+   "id": "44",
+   "patch": "seeds/44-holdings-search-no-wkn.patch",
+   "features": [
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "Holdings search does not match the WKN",
+   "match": [
+    "wkn",
+    "search|find|match|filter"
+   ],
+   "caught_by": "e2e smoke step: holdings search by WKN"
+  },
+  {
+   "id": "45",
+   "patch": "seeds/45-accounts-securities-total-ignores-filter.patch",
+   "features": [
+    "accounts-and-depots"
+   ],
+   "summary": "Accounts header shows the securities total incl. retired depots also in the 'Active' view",
+   "match": [
+    "active|retired",
+    "securit|depot",
+    "total|sum|header|subtitle"
+   ],
+   "caught_by": "e2e smoke: header totals vs API activeSecuritiesTotal"
+  },
+  {
+   "id": "46",
+   "patch": "seeds/46-overview-ttwror-not-ratio.patch",
+   "features": [
+    "dashboard-overview"
+   ],
+   "summary": "Overview TTWROR shows the raw ratio with a % sign (0.12% instead of 12%)",
+   "match": [
+    "ttwror|performance|return|twr",
+    "100|factor|ratio|wrong|0[.,]\\d+ ?%|percent|mismatch|scale"
+   ],
+   "caught_by": "e2e smoke: KPI values against the API (ratio * 100)"
+  },
+  {
+   "id": "47",
+   "patch": "seeds/47-dividends-breakdown-count-months.patch",
+   "features": [
+    "dividends-and-taxonomies"
+   ],
+   "summary": "Dividends per-security header shows the number of months, not securities",
+   "match": [
+    "count|number|header|\\d+",
+    "securit|breakdown|per.security|rows"
+   ],
+   "caught_by": "e2e smoke: list header count equals rows"
+  },
+  {
+   "id": "48",
+   "patch": "seeds/48-instrument-gain-pct-ttwror.patch",
+   "features": [
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "Security page shows TTWROR under the unrealized gain instead of the gain percentage",
+   "match": [
+    "gain|unrealized|percent|%",
+    "ttwror|mismatch|differ|wrong|holdings|api|percent"
+   ],
+   "caught_by": "e2e smoke: security KPIs against holdings unrealizedGainPct"
+  },
+  {
+   "id": "49",
+   "patch": "seeds/49-en-realized-unrealized-swapped.patch",
+   "features": [
+    "holdings-and-instrument-detail"
+   ],
+   "summary": "EN security page labels the unrealized gain 'Realized Gain' (and vice versa)",
+   "match": [
+    "realized|unrealized",
+    "label|swap|wrong|mislabel|english|\\ben\\b"
+   ],
+   "caught_by": "i18n check: label keys and values agree (en)"
+  },
+  {
+   "id": "50",
+   "patch": "seeds/50-de-win-loss-swapped.patch",
+   "features": [
+    "trades"
+   ],
+   "summary": "German trades KPI shows losses as wins and wins as losses",
+   "match": [
+    "win|gew|loss|verl",
+    "swap|revers|wrong|german|\\bde\\b|mismatch|count"
+   ],
+   "caught_by": "i18n check: placeholders keep their label"
+  }
+ ]
 }

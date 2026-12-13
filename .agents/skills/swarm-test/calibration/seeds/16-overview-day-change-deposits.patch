@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/OverviewReports.java b/backend/src/main/java/dev/folio/core/report/OverviewReports.java
+index 4236a04..c02e1fd 100644
+--- a/backend/src/main/java/dev/folio/core/report/OverviewReports.java
++++ b/backend/src/main/java/dev/folio/core/report/OverviewReports.java
+@@ -96,7 +96,7 @@ public final class OverviewReports {
+         double[] deltaPct = index.getDeltaPercentage();
+         if (totals.length >= 2) {
+             int last = totals.length - 1;
+-            long diff = totals[last] - totals[last - 1] - transferals[last];
++            long diff = totals[last] - totals[last - 1];
+             dayChange = PpNumberUtil.amount(diff);
+             dayChangePct = PpNumberUtil.rate(deltaPct[last]);
+         }

@@ -810,14 +810,36 @@ def build_argv(rc: dict, model: str | None, prompt_file: str, workdir: str) -> t
 
 
 def parse_usage(path: str) -> dict:
-    """Sums token counts from the agent's JSON output: the last line with a `usage` object wins
-    (claude -p --output-format stream-json emits it in the final result event). Unknown formats -> zeros."""
+    """Token counts from the agent's JSON output. Two formats:
+    - one final event with a `usage` object (claude -p --output-format stream-json): the last one wins;
+    - per-step events with `part.tokens` (opencode run --format json, `step_finish`): summed over all steps.
+    Unknown formats -> zeros."""
     res = {"tokens_in": 0, "tokens_out": 0, "cache_read": 0, "cache_write": 0}
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
     except OSError:
         return res
+    steps = dict(res)
+    seen_steps = False
+    for line in lines:
+        line = line.strip()
+        if not line.startswith("{") or '"tokens"' not in line:
+            continue
+        try:
+            part = json.loads(line).get("part")
+        except (ValueError, AttributeError):
+            continue
+        t = part.get("tokens") if isinstance(part, dict) else None
+        if isinstance(t, dict):
+            seen_steps = True
+            cache = t.get("cache") if isinstance(t.get("cache"), dict) else {}
+            steps["tokens_in"] += int(t.get("input", 0) or 0)
+            steps["tokens_out"] += int(t.get("output", 0) or 0) + int(t.get("reasoning", 0) or 0)
+            steps["cache_read"] += int(cache.get("read", 0) or 0)
+            steps["cache_write"] += int(cache.get("write", 0) or 0)
+    if seen_steps:
+        return steps
     for line in reversed(lines):
         line = line.strip()
         if not line.startswith("{") or "usage" not in line:

@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java b/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
+index da8f423..78a876e 100644
+--- a/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
++++ b/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
+@@ -243,7 +243,7 @@ public final class InstrumentOps {
+                     Security sec = require(client, in.uuid());
+                     List<SecurityPrice> doomed = sec.getPrices().stream()
+                         .filter(p -> (in.from() == null || !p.getDate().isBefore(in.from()))
+-                            && (in.to() == null || !p.getDate().isAfter(in.to())))
++                            && (in.to() == null || p.getDate().isBefore(in.to())))
+                         .toList();
+                     doomed.forEach(sec::removePrice);
+                     PricesChanged res = new PricesChanged(sec.getUUID(), doomed.size(), sec.getPrices().size());

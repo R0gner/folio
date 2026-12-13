@@ -53,7 +53,7 @@ model = "haiku"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 ```
 
-Other CLIs work the same way (commented examples in the file, flags unverified: adjust them). Any new
+Other CLIs work the same way: OpenCode (`opencode run --standalone --archived --auto --format json -m {model}`, prompt on stdin, tokens summed per step) is verified; the other commented examples are not (adjust their flags). Any new
 provider/model **must pass calibration (section 6) before a real run.** Token usage is read from the last JSON
 line with a `usage` object on the agent's stdout; CLIs without one count as 0 (use the wall-clock budget).
 
@@ -137,9 +137,9 @@ python3 $SK/swarm.py --home /tmp/cal-home run
 python3 $SK/calibration/score.py --db /tmp/cal-home/swarm.db [--baseline <unseeded run>/swarm.db] [--labels labels.json]
 ```
 
-`calibration/seeds/*.patch` are 8 small, realistic bugs across features (paging off-by-one, case-sensitive
-uniqueness, stale list after a mutation, an untranslated DE label, blank names accepted, wrong "last payment"
-date, inverted default order, a hidden count on phones); `seeds.json` says what each is and which regexes a
+`calibration/seeds/*.patch` are 50 small, realistic bugs across features and layers (report arithmetic and
+boundaries, sort and filter logic, write-API validation, query parameters, formatting, i18n labels, page wiring);
+`tasks.json` has 17 tester tasks that cover every seed's feature without naming the bug; `seeds.json` says what each is and which regexes a
 matching finding must hit. The scorer prints recall (seeds found), a precision lower bound (findings on seeds vs.
 false or unlabeled ones; `--baseline` from the same tasks on an unseeded checkout marks pre-existing real bugs) and
 duplicates per seed. Compare models on the same seeds; keep a tester model only if its recall and precision are

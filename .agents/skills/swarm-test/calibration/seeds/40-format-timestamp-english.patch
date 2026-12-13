@@ -1,0 +1,13 @@
+diff --git a/frontend/src/lib/format.ts b/frontend/src/lib/format.ts
+index 3becaab..54e0343 100644
+--- a/frontend/src/lib/format.ts
++++ b/frontend/src/lib/format.ts
+@@ -283,7 +283,7 @@ export function formatDate(
+ export function formatTimestamp(iso: string, locale: SupportedLocale, withSeconds = false): string {
+   const parsed = parseTimestamp(iso);
+   if (Number.isNaN(parsed.getTime())) return iso;
+-  return dateFormat(resolveIntlLocale(locale), {
++  return dateFormat('en-US', {
+     dateStyle: 'short',
+     timeStyle: withSeconds ? 'medium' : 'short',
+   }).format(parsed);

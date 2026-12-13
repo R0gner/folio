@@ -1,0 +1,14 @@
+diff --git a/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java b/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
+index da8f423..b54ba2c 100644
+--- a/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
++++ b/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
+@@ -157,8 +157,7 @@ public final class InstrumentOps {
+                     if (in.name() != null) sec.setName(Inputs.required(in.name(), "name"));
+                     if (in.isin() != null) {
+                         String isin = trimToNull(in.isin());
+-                        if (isin != null) requireUniqueIsin(client, isin, sec);
+-                        sec.setIsin(isin);
++                                                sec.setIsin(isin);
+                     }
+                     if (in.wkn() != null) sec.setWkn(trimToNull(in.wkn()));
+                     if (in.ticker() != null) sec.setTickerSymbol(trimToNull(in.ticker()));

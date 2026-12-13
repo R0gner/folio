@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java b/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
+index da8f423..8fe12a4 100644
+--- a/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
++++ b/backend/src/main/java/dev/folio/core/ops/InstrumentOps.java
+@@ -227,7 +227,7 @@ public final class InstrumentOps {
+                     List<SecurityPrice> parsed = new ArrayList<>(prices.size());
+                     for (int i = 0; i < prices.size(); i++) {
+                         PriceInput p = prices.get(i);
+-                        if (p == null || p.date() == null || p.close() == null || p.close() <= 0) {
++                        if (p == null || p.date() == null || p.close() == null || p.close() < 0) {
+                             throw new CoreValidationException("prices[" + i + "]: 'date' and 'close' > 0 are required.");
+                         }
+                         parsed.add(new SecurityPrice(p.date(), Values.Quote.factorize(p.close())));
