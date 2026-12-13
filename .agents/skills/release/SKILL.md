@@ -44,7 +44,7 @@ Rules:
 
 Releases happen **only after the maintainer has tested the build and approved it**. Until then everything on `main` is a dev state (published as the `:edge` image). Never announce "vX.Y.Z is live" before that approval.
 
-1. **Prepare (any session):** draft title + notes in the format above. Check that `docs/pp-compat/matrix.yaml` rows changed since the last tag carry `since: X.Y.Z` (feature PRs should already have set them; fix stragglers).
+1. **Prepare (any session):** draft title + notes in the format above. Then the PP compatibility matrix (`docs/pp-compat/matrix.yaml`): every capability that changed since the last tag has its status, `since: X.Y.Z` and note updated (feature PRs should have done it; `git diff vPREV..main -- docs/pp-compat/matrix.yaml` shows what they did, fix stragglers in the bump PR). Rows whose `since` is a future version show as "in Arbeit" until the tag exists.
 2. **Version bump PR** (`main` is PR-only): title `chore(release): vX.Y.Z`, changing
    - `backend/src/main/java/dev/folio/service/FolioConfig.java` → `VERSION = "X.Y.Z"`
    - `docs/roadmap.md` → one line under the current minor: `- **<Highlights> (\`vX.Y.Z\`):** <one-sentence summary>.`
@@ -57,4 +57,4 @@ Releases happen **only after the maintainer has tested the build and approved it
    ```
 5. **Check the follow-ups:**
    - `image.yml` ran for the release and pushed `ghcr.io/r0gner/folio:X.Y.Z`, `X.Y`, `latest` (`docker pull ghcr.io/r0gner/folio:X.Y.Z`).
-   - The compat chart gets a point per release tag, but `pages.yml` only runs on pushes to `main`: start it once with `gh workflow run pages.yml` so the new point appears now.
+   - GitHub Pages (`pages.yml`) builds three things from `main`: the live demo, the component gallery (`/dev/components`) and the compat page (`/compat/`). Demo and gallery already show `main` after the bump PR; nothing to edit by hand (the gallery is kept complete by the `gallery` convention check). The compat chart gets its point per release tag, but `pages.yml` runs only on pushes to `main`: start it once with `gh workflow run pages.yml` after the tag exists, then check that `/compat/` shows vX.Y.Z as the latest point.
