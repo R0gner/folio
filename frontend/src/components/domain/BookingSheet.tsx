@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Pencil } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { IsoDate } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -6,10 +7,14 @@ import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useCanWrite } from '@/hooks/useQueries';
+import { dataTransactionPath } from '@/lib/routes';
 import { formatCurrency, formatDate, formatPrice, formatShares } from '@/lib/format';
 
 /** One booking as every list knows it (transactions, account statement, security activity). */
 export interface Booking {
+  /** Either side of the booking; opens it in the data maintenance mask ("Bearbeiten"). */
+  uuid?: string;
   type: string;
   date: IsoDate;
   amount: number;
@@ -50,6 +55,8 @@ export function BookingSheet({
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const openSecurity = useOpenSecurity();
+  const navigate = useNavigate();
+  const canWrite = useCanWrite();
   const b = booking;
   const money = (v: number | undefined) => (v ? formatCurrency(v, b?.currency ?? 'EUR', locale) : null);
 
@@ -71,18 +78,33 @@ export function BookingSheet({
         )
       }
       actions={
-        b?.securityUuid &&
-        showSecurityAction && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              onClose();
-              openSecurity(b.securityUuid!);
-            }}
-          >
-            {t('sheet.toSecurity')}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
+        b && (
+          <>
+            {b.uuid && canWrite && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  onClose();
+                  navigate(dataTransactionPath(b.uuid));
+                }}
+              >
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+                {t('data.edit')}
+              </Button>
+            )}
+            {b.securityUuid && showSecurityAction && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  onClose();
+                  openSecurity(b.securityUuid!);
+                }}
+              >
+                {t('sheet.toSecurity')}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
+          </>
         )
       }
     >

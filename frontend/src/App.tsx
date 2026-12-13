@@ -39,6 +39,7 @@ import { TradesPage } from '@/pages/TradesPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
 import { WatchlistsPage } from '@/pages/WatchlistsPage';
 import { DataAccountsPage } from '@/pages/maintenance/DataAccountsPage';
+import { DataTransactionsPage } from '@/pages/maintenance/DataTransactionsPage';
 import { securityPath, settingsPath } from '@/lib/routes';
 
 const queryClient: QueryClient = new QueryClient({
@@ -169,6 +170,8 @@ function FolioRoutes() {
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="/notices" element={<NoticesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/data/transactions" element={<DataTransactionsPage />} />
+          <Route path="/data/transactions/:target" element={<DataTransactionsPage />} />
           <Route path="/data/accounts" element={<DataAccountsPage />} />
           <Route path="/data/accounts/:target" element={<DataAccountsPage />} />
           <Route path="/quote-sources" element={<Navigate to={settingsPath('quote-sources')} replace />} />

@@ -51,7 +51,7 @@ Keep implementation details out of the map. Document only user paths, stable han
 - [`trades.md`](trades.md) — Native FIFO-matched open & closed trades (`TradeCollector`), KPIs, status filters, sorting, and per-security Trades table.
 - [`dividends-and-taxonomies.md`](dividends-and-taxonomies.md) — Monthly/annual dividend breakdown and taxonomy Donut/Treemap allocation views.
 - [`transactions-feed.md`](transactions-feed.md) — Searchable, type-filterable, paginated transaction history across accounts and depots.
-- [`data-maintenance.md`](data-maintenance.md) — Data maintenance area (v0.3): collapsible sidebar section, ⋯ page menu, accounts & depots mask with drafts.
+- [`data-maintenance.md`](data-maintenance.md) — Data maintenance area (v0.3): collapsible sidebar section, ⋯ page menu, accounts & depots and bookings masks with drafts.
 - [`agent-write-api.md`](agent-write-api.md) — Operation catalog and atomic changesets over REST (`/changes`) and MCP (`folio_apply_changes`), one backup per batch.
 - [`mcp-and-import.md`](mcp-and-import.md) — Streamable HTTP MCP server (`/mcp`), safe atomic Write & Reconciliation API, PDF/CSV import modal with per-file progress, and `/activity` (Log: activity entries with their operations, Backups + Restore).
 - [`eod-quote-update-and-reload.md`](eod-quote-update-and-reload.md) — EoD quote refresh, atomic save, external file-watcher auto-reload, and password/Bearer auth.

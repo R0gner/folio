@@ -60,6 +60,7 @@ export function EditorPane({
   mutation,
   onReload,
   canSave = true,
+  extraActions,
 }: {
   formId: string;
   title: string;
@@ -75,6 +76,8 @@ export function EditorPane({
   onReload?: () => void;
   /** False while a required field is empty (mirrors the server's check; the server still validates). */
   canSave?: boolean;
+  /** More buttons next to Delete (e.g. Duplicate). */
+  extraActions?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -102,6 +105,7 @@ export function EditorPane({
             {t('data.delete')}
           </Button>
         )}
+        {extraActions}
         <div className="ml-auto flex items-center gap-2">
           {(dirty || isNew) && (
             <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving}>

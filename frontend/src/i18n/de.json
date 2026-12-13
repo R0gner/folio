@@ -228,7 +228,9 @@
       "DELIVERY_INBOUND": "Einlieferung",
       "DELIVERY_OUTBOUND": "Auslieferung",
       "TRANSFER_IN": "Umbuchung (Eingang)",
-      "TRANSFER_OUT": "Umbuchung (Ausgang)"
+      "TRANSFER_OUT": "Umbuchung (Ausgang)",
+      "TRANSFER": "Umbuchung",
+      "SECURITY_TRANSFER": "Depotwechsel"
     },
     "count_one": "{{count}} Buchung",
     "count_other": "{{count}} Buchungen"
@@ -836,6 +838,34 @@
       "active": "Aktiv",
       "deleteTitle": "„{{name}}“ löschen?",
       "deleteText": "Nur möglich, solange es keine Buchungen hat. Sonst auf inaktiv setzen."
-    }
+    },
+    "transactions": {
+      "title": "Buchungen",
+      "new": "Neue Buchung",
+      "selectHint": "Buchung auswählen.",
+      "booking": "Buchung",
+      "time": "Uhrzeit",
+      "choose": "Auswählen",
+      "fromDepot": "Von Depot",
+      "toDepot": "Nach Depot",
+      "counterAccount": "Verrechnungskonto",
+      "fromAccount": "Von Konto",
+      "toAccount": "Nach Konto",
+      "total": "Gesamtbetrag",
+      "fxRate": "Wechselkurs ({{to}} je {{from}})",
+      "fxRateTransfer": "Wechselkurs ({{to}} je {{from}})",
+      "notANumber": "Keine gültige Zahl",
+      "duplicate": "Duplizieren",
+      "deleteTitle": "Buchung löschen?",
+      "deleteTextPair": "Die Gegenbuchung auf dem Konto wird mit gelöscht.",
+      "groups": {
+        "security": "Wertpapier",
+        "dividend": "Ertrag",
+        "account": "Konto",
+        "transfer": "Umbuchung",
+        "depotTransfer": "Depotwechsel"
+      }
+    },
+    "newBooking": "Neue Buchung"
   }
 }
