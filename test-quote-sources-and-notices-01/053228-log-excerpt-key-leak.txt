@@ -1,0 +1,1 @@
+21:[JettyServerThreadPool-Virtual-15] INFO dev.folio.service.QuoteSourceService - Key check EODHISTORICALDATA: 401 Unauthorized --> https://eodhistoricaldata.com/api/eod/%5EDJI?api_token=FAKEKEY-abcd1234&fmt=json&period=d&from=2018-01-02
