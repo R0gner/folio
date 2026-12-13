@@ -1,0 +1,11 @@
+Synthetic 4000-transaction file, Folio 0.2.10, 2026-12-13. Security: "QA 3000 Prices Instrument" (USD, 3000 daily prices, last price 2026-07-01 close 56.6629), 425.1246 shares.
+
+GET /api/v1/files/sample/holdings  (row QA3K):
+  currentPrice 56.6629 (2026-07-01), marketValue 22263.21, unrealizedGain -9068.06, irr -0.05809716
+GET /api/v1/files/sample/instruments/63e350b7-d460-496a-8147-ffb5b96c3ab2  (default window)
+  position.marketValue 22230.33, costBasis 31331.27, unrealizedGain -9100.94, irr -0.05835325
+Same instrument endpoint with ?from=2015-01-01: identical position (22230.33)
+
+Control, normal EUR/CHF instrument QA54 (last price 2026-12-11): holdings and instrument endpoint both give marketValue 61611.83, unrealizedGain 13554.21 (match).
+
+Implied EUR/USD conversion: holdings 22263.21/425.1246/56.6629 = 0.92424; instrument endpoint 22230.33/425.1246/56.6629 = 0.92287.
