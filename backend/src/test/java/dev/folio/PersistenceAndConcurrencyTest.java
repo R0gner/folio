@@ -3,6 +3,7 @@ package dev.folio;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.model.CoreModels.AccountsSummary;
 import dev.folio.core.model.CoreModels.OverviewReport;
 import dev.folio.service.CalculationService;
 import dev.folio.service.ManagedPortfolio;
@@ -11,6 +12,7 @@ import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.ServiceExceptions.OptimisticLockConflictException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import name.abuchen.portfolio.model.Client;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -142,6 +147,31 @@ class PersistenceAndConcurrencyTest {
                     assertTrue(f.get());
                 }
             }
+        }
+    }
+
+    /** An FX update landing while a report is computed must not leave that report cached. */
+    @Test
+    void reportComputedAcrossAnInvalidationIsNotCached() throws Exception {
+        copySampleTo(tempDir, "sample.xml");
+        AtomicInteger computations = new AtomicInteger();
+        AtomicReference<CalculationService> calcRef = new AtomicReference<>();
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter() {
+            @Override
+            public AccountsSummary computeAccounts(String fileId, Client client, LocalDate asOf, String currency) {
+                if (computations.incrementAndGet() == 1) calcRef.get().invalidateAll();
+                return super.computeAccounts(fileId, client, asOf, currency);
+            }
+        };
+        try (PortfolioRegistry registry = new PortfolioRegistry(tempDir, adapter, Map.of())) {
+            registry.start();
+            CalculationService calc = new CalculationService(registry, adapter);
+            calcRef.set(calc);
+
+            calc.getAccounts("sample", null, null);
+            calc.getAccounts("sample", null, null);
+            calc.getAccounts("sample", null, null);
+            assertEquals(2, computations.get(), "stale first result recomputed once, then served from cache");
         }
     }
 }
