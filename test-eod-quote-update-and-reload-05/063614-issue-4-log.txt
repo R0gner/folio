@@ -1,0 +1,6 @@
+Navigation count of the main frame while a proxy returns 401 text/html for every /api/v1/* call except /api/v1/auth/*
+(Playwright, 375x812, dark, DE; instance started with --auth-mode password):
+nav 12 / ... nav 19 /  (t=2s, h1 "Übersicht")
+nav 20 / ... nav 29 /  (t=3s, h1 null)
+nav 30 / ... nav 38 /  (t=4s, page context destroyed by navigation)
+Control run (proxy also returns 401 for /api/v1/auth/status): 2 navigations, then the "Sitzung abgelaufen" card, stable for 6 s.
