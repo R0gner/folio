@@ -1,0 +1,100 @@
+{
+  "overview" : {
+    "totalValue" : 55685.56,
+    "securitiesValue" : 18240.56,
+    "cashValue" : 37445.0,
+    "investedCapital" : 55300.0,
+    "absoluteGain" : 385.56,
+    "unrealizedGain" : 106.56,
+    "realizedGain" : 0.0,
+    "dividends" : 0.0,
+    "interest" : 320.0,
+    "taxes" : 0.0,
+    "fees" : 41.0,
+    "ttwror" : 0.00928287,
+    "ttwrorAnnualized" : 0.00308476,
+    "irr" : 0.00410439,
+    "maxDrawdown" : -0.03123554,
+    "volatility" : 0.02717555,
+    "dayChange" : 15.17,
+    "dayChangePct" : 2.725E-4
+  },
+  "holdings" : {
+    "totalValue" : 55685.56,
+    "securitiesValue" : 18240.56,
+    "cashValue" : 37445.0,
+    "holdings" : [ {
+      "name" : "Generic World ETF (savings plan)",
+      "shares" : 118.479183,
+      "currentPrice" : 77.99,
+      "marketValue" : 9240.19,
+      "costBasis" : 8600.0,
+      "unrealizedGain" : 640.19,
+      "realizedGain" : 0.0,
+      "dividendsTotal" : 0.0,
+      "ttwror" : 0.30110183,
+      "irr" : 0.08662912,
+      "closed" : false,
+      "retired" : false
+    }, {
+      "name" : "Generic EM ETF (savings plan)",
+      "shares" : 79.342611,
+      "currentPrice" : 62.75,
+      "marketValue" : 4978.75,
+      "costBasis" : 4800.0,
+      "unrealizedGain" : 178.75,
+      "realizedGain" : 0.0,
+      "dividendsTotal" : 0.0,
+      "ttwror" : 0.2130764,
+      "irr" : 0.03560245,
+      "closed" : false,
+      "retired" : false
+    }, {
+      "name" : "Generic Bond ETF (savings plan)",
+      "shares" : 95.804436,
+      "currentPrice" : 33.74,
+      "marketValue" : 3232.44,
+      "costBasis" : 4000.0,
+      "unrealizedGain" : -767.56,
+      "realizedGain" : 0.0,
+      "dividendsTotal" : 0.0,
+      "ttwror" : -0.18497767,
+      "irr" : -0.1344969,
+      "closed" : false,
+      "retired" : false
+    }, {
+      "name" : "Generic Gold ETC (savings plan)",
+      "shares" : 9.635922,
+      "currentPrice" : 81.9,
+      "marketValue" : 789.18,
+      "costBasis" : 775.0,
+      "unrealizedGain" : 14.18,
+      "realizedGain" : 0.0,
+      "dividendsTotal" : 0.0,
+      "ttwror" : -0.02326167,
+      "irr" : 0.06359993,
+      "closed" : false,
+      "retired" : false
+    } ],
+    "cashAccounts" : [ {
+      "name" : "Plan Cash",
+      "balance" : 12145.0
+    }, {
+      "name" : "Salary Account",
+      "balance" : 25300.0
+    } ]
+  },
+  "performance" : {
+    "startValue" : 0.0,
+    "endValue" : 55685.56,
+    "netTransfers" : 55300.0,
+    "absoluteGain" : 385.56,
+    "ttwror" : 0.00928287,
+    "ttwrorAnnualized" : 0.00308476,
+    "irr" : 0.00410439,
+    "volatility" : 0.02717555,
+    "maxDrawdown" : -0.03123554,
+    "maxDrawdownFrom" : "2025-05-08",
+    "maxDrawdownTo" : "2025-07-23"
+  }
+}
