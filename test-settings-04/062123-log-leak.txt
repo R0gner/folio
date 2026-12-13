@@ -1,0 +1,2 @@
+[JettyServerThreadPool-Virtual-865] INFO dev.folio.service.QuoteSourceService - Key check TWELVEDATA: 401 Unauthorized --> https://api.twelvedata.com/time_series?symbol=IQQY&mic_code=XX&start_date=2018-12-28&interval=1day&apikey=FAKEKEY-TD-3333
+[JettyServerThreadPool-Virtual-561] INFO dev.folio.service.QuoteSourceService - Key check TWELVEDATA: 401 Unauthorized --> https://api.twelvedata.com/time_series?symbol=IQQY&mic_code=XX&start_date=2018-12-28&interval=1day&apikey=FAKEKEY-TD-4444
