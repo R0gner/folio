@@ -8,6 +8,7 @@ import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
+import dev.folio.core.model.Nullable;
 import dev.folio.core.model.WriteModels.*;
 import dev.folio.core.ops.AccountOps;
 import dev.folio.core.ops.InstrumentOps;
@@ -355,7 +356,7 @@ public class WriteService {
      * log no longer holds it).
      */
     public record BackupItem(String backupId, java.time.Instant createdAt, long sizeBytes, String sha256,
-                             AuditLogService.AuditEntry trigger) {}
+                             @Nullable AuditLogService.AuditEntry trigger) {}
 
     public List<BackupItem> listBackups(String fileId) throws IOException {
         ManagedPortfolio managed = registry.require(fileId);

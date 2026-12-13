@@ -3,6 +3,7 @@ package dev.folio.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import dev.folio.core.model.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -25,9 +26,9 @@ public class AuditLogService {
         Instant timestamp,
         String action,
         String summary,
-        String backupId,
+        @Nullable String backupId,
         List<String> transactionUuids,
-        String source,
+        @Nullable String source,
         List<String> operations,
         List<ChangeDetail> changes
     ) {}
@@ -41,7 +42,7 @@ public class AuditLogService {
      * @param count   items touched (prices, transactions, ...), null when not countable
      * @param summary English one-liner, as in the entry's summary
      */
-    public record ChangeDetail(String op, String target, List<String> fields, Integer count, String summary) {
+    public record ChangeDetail(String op, @Nullable String target, List<String> fields, Integer count, String summary) {
         public ChangeDetail {
             fields = fields == null ? List.of() : List.copyOf(fields);
         }

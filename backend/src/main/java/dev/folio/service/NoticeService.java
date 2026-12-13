@@ -1,9 +1,11 @@
 package dev.folio.service;
 
+import dev.folio.core.model.Nullable;
 import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.QuoteSourceCatalog.Kind;
 import dev.folio.core.QuoteSourceCatalog.Source;
 import dev.folio.core.model.CoreModels.QuoteFailure;
+import dev.folio.core.ops.Doc;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -29,11 +31,22 @@ public class NoticeService {
      * @param action   where it is fixed ({@code quote-sources})
      * @param message  English one-liner for agents (MCP) and logs
      */
-    public record Notice(String id, String kind, String severity, int count, String sourceId, String sourceName,
-                         String detail, String action, String message, List<NoticeItem> items) {}
+    public record Notice(
+        String id,
+        @Doc(allowed = {"quote-source-missing", "quote-source-expired", "quote-key-rejected", "quote-refresh-failed",
+            "quote-feed-discontinued"}) String kind,
+        @Doc(allowed = {"warning", "error"}) String severity,
+        int count,
+        @Nullable String sourceId,
+        @Nullable String sourceName,
+        @Nullable String detail,
+        @Doc(allowed = "quote-sources") @Nullable String action,
+        String message,
+        List<NoticeItem> items
+    ) {}
 
     /** One affected item (security) with its own error text, for the notice's detail view. */
-    public record NoticeItem(String name, String detail, String fileId, String securityUuid) {}
+    public record NoticeItem(String name, @Nullable String detail, @Nullable String fileId, @Nullable String securityUuid) {}
 
     private record FileFailure(String fileId, QuoteFailure failure) {}
 

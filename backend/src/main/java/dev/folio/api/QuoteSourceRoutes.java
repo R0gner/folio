@@ -4,7 +4,12 @@ import dev.folio.core.ErrorCode;
 import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.ServiceExceptions.ValidationException;
-import io.javalin.Javalin;
+import dev.folio.api.openapi.ApiParam;
+import dev.folio.api.openapi.ApiRouter;
+import dev.folio.service.NoticeService.NoticeList;
+import dev.folio.service.QuoteSourceService.ImportResult;
+import dev.folio.service.QuoteSourceService.LoginStart;
+import dev.folio.service.QuoteSourceService.QuoteSourcesStatus;
 import io.javalin.http.UploadedFile;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,9 +19,9 @@ import java.util.Map;
 /** Quote source credentials (API keys, PP account) and the notices derived from them. */
 public class QuoteSourceRoutes {
 
-    record KeysRequest(Map<String, String> keys) {}
+    public record KeysRequest(Map<String, String> keys) {}
 
-    record LoginCompleteRequest(String redirectUrl) {}
+    public record LoginCompleteRequest(String redirectUrl) {}
 
     private static final int MAX_PREFS_BYTES = 1024 * 1024;
 
@@ -28,36 +33,39 @@ public class QuoteSourceRoutes {
         this.notices = notices;
     }
 
-    public void register(Javalin app) {
-        app.get("/api/v1/notices", ctx -> ctx.json(notices.list()));
-        app.post("/api/v1/notices/errors/{id}/resolve", ctx -> ctx.json(notices.resolveError(ctx.pathParam("id"))));
-        app.post("/api/v1/notices/errors/resolve", ctx -> ctx.json(notices.resolveError(null)));
+    public void register(ApiRouter api) {
+        api.get("/api/v1/notices", NoticeList.class, ctx -> notices.list());
+        api.post("/api/v1/notices/errors/{id}/resolve", NoticeList.class,
+            ctx -> notices.resolveError(ctx.pathParam("id")));
+        api.post("/api/v1/notices/errors/resolve", NoticeList.class, ctx -> notices.resolveError(null));
 
-        app.get("/api/v1/quote-sources", ctx -> ctx.json(quoteSources.status()));
+        api.get("/api/v1/quote-sources", QuoteSourcesStatus.class, ctx -> quoteSources.status());
 
         // The fixed /pp/... routes must come before /{id}/...: Javalin matches in registration order,
         // so /{id}/check would otherwise take /pp/check as an API key source named "pp".
-        app.post("/api/v1/quote-sources/pp/login", ctx -> ctx.json(quoteSources.startPpLogin()));
+        api.post("/api/v1/quote-sources/pp/login", LoginStart.class, ctx -> quoteSources.startPpLogin());
 
-        app.post("/api/v1/quote-sources/pp/login/complete", ctx -> {
+        api.post("/api/v1/quote-sources/pp/login/complete", QuoteSourcesStatus.class, ctx -> {
             LoginCompleteRequest body = ctx.bodyAsClass(LoginCompleteRequest.class);
-            ctx.json(quoteSources.completePpLogin(body == null ? null : body.redirectUrl()));
-        });
+            return quoteSources.completePpLogin(body == null ? null : body.redirectUrl());
+        }).body(LoginCompleteRequest.class);
 
-        app.post("/api/v1/quote-sources/pp/logout", ctx -> ctx.json(quoteSources.logoutPp()));
+        api.post("/api/v1/quote-sources/pp/logout", QuoteSourcesStatus.class, ctx -> quoteSources.logoutPp());
 
-        app.post("/api/v1/quote-sources/pp/check", ctx -> ctx.json(quoteSources.checkPpLogin()));
+        api.post("/api/v1/quote-sources/pp/check", QuoteSourcesStatus.class, ctx -> quoteSources.checkPpLogin());
 
-        app.put("/api/v1/quote-sources/{id}/keys", ctx -> {
+        api.put("/api/v1/quote-sources/{id}/keys", QuoteSourcesStatus.class, ctx -> {
             KeysRequest body = ctx.bodyAsClass(KeysRequest.class);
-            ctx.json(quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys()));
-        });
+            return quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys());
+        }).body(KeysRequest.class);
 
-        app.post("/api/v1/quote-sources/{id}/check", ctx -> ctx.json(quoteSources.checkKey(ctx.pathParam("id"))));
+        api.post("/api/v1/quote-sources/{id}/check", QuoteSourcesStatus.class,
+            ctx -> quoteSources.checkKey(ctx.pathParam("id")));
 
-        app.delete("/api/v1/quote-sources/{id}/keys", ctx -> ctx.json(quoteSources.clearKeys(ctx.pathParam("id"))));
+        api.delete("/api/v1/quote-sources/{id}/keys", QuoteSourcesStatus.class,
+            ctx -> quoteSources.clearKeys(ctx.pathParam("id")));
 
-        app.post("/api/v1/quote-sources/import-prefs", ctx -> {
+        api.post("/api/v1/quote-sources/import-prefs", ImportResult.class, ctx -> {
             List<UploadedFile> files = ctx.uploadedFiles();
             byte[] content;
             if (!files.isEmpty()) {
@@ -68,9 +76,9 @@ public class QuoteSourceRoutes {
                 content = ctx.bodyAsBytes();
                 if (content.length > MAX_PREFS_BYTES) throw tooLarge();
             }
-            ctx.json(quoteSources.importPrefs(content));
-        });
-
+            return quoteSources.importPrefs(content);
+        }).rawBody("application/octet-stream")
+          .form(ApiParam.file("file", "Portfolio Performance preferences file (name.abuchen.portfolio.ui.prefs)"));
     }
 
     private static byte[] readLimited(InputStream in) throws IOException {

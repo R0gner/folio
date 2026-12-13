@@ -5,11 +5,37 @@ import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
-import io.javalin.Javalin;
+import dev.folio.api.openapi.ApiParam;
+import dev.folio.api.openapi.ApiRouter;
+import dev.folio.core.model.CoreModels.AccountsSummary;
+import dev.folio.core.model.CoreModels.DividendsReport;
+import dev.folio.core.model.CoreModels.HoldingsReport;
+import dev.folio.core.model.CoreModels.InstrumentDetail;
+import dev.folio.core.model.CoreModels.InstrumentsListReport;
+import dev.folio.core.model.CoreModels.LedgerReport;
+import dev.folio.core.model.CoreModels.OverviewReport;
+import dev.folio.core.model.CoreModels.PerformanceReport;
+import dev.folio.core.model.CoreModels.TaxonomiesReport;
+import dev.folio.core.model.CoreModels.TaxonomyHistoryReport;
+import dev.folio.core.model.CoreModels.TradesReport;
+import dev.folio.core.model.CoreModels.TransactionsPage;
+import dev.folio.core.ops.AttributeOps.AttributesReport;
+import dev.folio.core.ops.PlanOps.PlansReport;
+import dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport;
+import dev.folio.core.ops.WatchlistOps.WatchlistsReport;
+import dev.folio.service.QuoteUpdateService.QuoteRefreshResult;
 import io.javalin.http.Context;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+
+import static dev.folio.api.QueryParams.AS_OF;
+import static dev.folio.api.QueryParams.CURRENCY;
+import static dev.folio.api.QueryParams.FILTER;
+import static dev.folio.api.QueryParams.FROM;
+import static dev.folio.api.QueryParams.LIMIT;
+import static dev.folio.api.QueryParams.OFFSET;
+import static dev.folio.api.QueryParams.TO;
 
 /**
  * Registers all /api/v1/* REST endpoints. Contains zero financial math or direct Client mutation.
@@ -40,108 +66,89 @@ public class PortfolioRoutes {
         this.quoteUpdates = quoteUpdates;
     }
 
-    public void register(Javalin app) {
-        app.get("/api/v1/health", ctx -> ctx.json(new HealthResponse(
+    public void register(ApiRouter api) {
+        api.get("/api/v1/health", HealthResponse.class, ctx -> new HealthResponse(
             "ok",
             FolioConfig.VERSION,
             FolioConfig.PP_CORE_VERSION,
             config.authMode(),
             config.readOnly(),
             registry.count()
-        )));
+        )).publicRoute();
 
-        app.get("/api/v1/files", ctx -> ctx.json(new FilesResponse(registry.listFiles())));
+        api.get("/api/v1/files", FilesResponse.class, ctx -> new FilesResponse(registry.listFiles()));
 
-        app.get("/api/v1/files/{id}/accounts", ctx -> {
-            String id = ctx.pathParam("id");
-            LocalDate asOf = asOfOrTo(ctx);
-            String currency = currency(ctx);
-            ctx.json(calculations.getAccounts(id, asOf, currency));
-        });
+        api.get("/api/v1/files/{id}/accounts", AccountsSummary.class, ctx ->
+            calculations.getAccounts(ctx.pathParam("id"), asOfOrTo(ctx), currency(ctx))
+        ).query(AS_OF, TO, CURRENCY);
 
-        app.get("/api/v1/files/{id}/accounts/{uuid}/ledger", ctx -> {
+        api.get("/api/v1/files/{id}/accounts/{uuid}/ledger", LedgerReport.class, ctx -> {
             String id = ctx.pathParam("id");
             String uuid = ctx.pathParam("uuid");
             LocalDate asOf = date(ctx, "asOf");
             String currency = currency(ctx);
             int limit = intParam(ctx, "limit", 100, 1, QueryParams.MAX_LIMIT);
             int offset = intParam(ctx, "offset", 0, 0, Integer.MAX_VALUE);
-            ctx.json(calculations.getLedger(id, uuid, asOf, currency, limit, offset));
-        });
+            return calculations.getLedger(id, uuid, asOf, currency, limit, offset);
+        }).query(AS_OF, CURRENCY, LIMIT, OFFSET);
 
-        app.get("/api/v1/files/{id}/overview", ctx -> {
-            String id = ctx.pathParam("id");
-            String filter = ctx.queryParam("filter");
+        api.get("/api/v1/files/{id}/overview", OverviewReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            String currency = currency(ctx);
-            ctx.json(calculations.getOverview(id, filter, range.from(), range.to(), currency));
-        });
+            return calculations.getOverview(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
 
-        app.get("/api/v1/files/{id}/holdings", ctx -> {
-            String id = ctx.pathParam("id");
-            String filter = ctx.queryParam("filter");
-            LocalDate asOf = asOfOrTo(ctx);
-            String currency = currency(ctx);
+        api.get("/api/v1/files/{id}/holdings", HoldingsReport.class, ctx -> {
             boolean includeZero = "true".equalsIgnoreCase(ctx.queryParam("includeZero"))
                 || "true".equalsIgnoreCase(ctx.queryParam("includeClosed"));
-            ctx.json(calculations.getHoldings(id, filter, asOf, currency, includeZero));
-        });
+            return calculations.getHoldings(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx),
+                currency(ctx), includeZero);
+        }).query(FILTER, AS_OF, TO, CURRENCY,
+            ApiParam.bool("includeZero", "Include closed positions (shares 0)"),
+            ApiParam.bool("includeClosed", "Alias of includeZero"));
 
-        app.get("/api/v1/files/{id}/performance", ctx -> {
-            String id = ctx.pathParam("id");
-            String filter = ctx.queryParam("filter");
+        api.get("/api/v1/files/{id}/performance", PerformanceReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            String currency = currency(ctx);
-            ctx.json(calculations.getPerformance(id, filter, range.from(), range.to(), currency));
-        });
+            return calculations.getPerformance(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
 
-        app.get("/api/v1/files/{id}/instruments", ctx -> {
-            String id = ctx.pathParam("id");
+        api.get("/api/v1/files/{id}/instruments", InstrumentsListReport.class, ctx -> {
             boolean includeRetired = !"false".equalsIgnoreCase(ctx.queryParam("includeRetired"));
-            ctx.json(calculations.getInstruments(id, includeRetired));
-        });
+            return calculations.getInstruments(ctx.pathParam("id"), includeRetired);
+        }).query(ApiParam.bool("includeRetired", "Include retired securities (default true)"));
 
-        app.get("/api/v1/files/{id}/instruments/{uuid}", ctx -> {
-            String id = ctx.pathParam("id");
-            String uuid = ctx.pathParam("uuid");
-            String filter = ctx.queryParam("filter");
+        api.get("/api/v1/files/{id}/instruments/{uuid}", InstrumentDetail.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            String currency = currency(ctx);
-            ctx.json(calculations.getInstrumentDetail(id, uuid, filter, range.from(), range.to(), currency));
-        });
+            return calculations.getInstrumentDetail(ctx.pathParam("id"), ctx.pathParam("uuid"), ctx.queryParam("filter"),
+                range.from(), range.to(), currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
 
-        app.get("/api/v1/files/{id}/dividends", ctx -> {
-            String id = ctx.pathParam("id");
-            String filter = ctx.queryParam("filter");
+        api.get("/api/v1/files/{id}/dividends", DividendsReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            String currency = currency(ctx);
-            ctx.json(calculations.getDividends(id, filter, range.from(), range.to(), currency));
-        });
+            return calculations.getDividends(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
 
-        app.get("/api/v1/files/{id}/watchlists", ctx -> ctx.json(calculations.getWatchlists(ctx.pathParam("id"))));
-        app.get("/api/v1/files/{id}/reporting-periods",
-            ctx -> ctx.json(calculations.getReportingPeriods(ctx.pathParam("id"))));
-        app.get("/api/v1/files/{id}/plans", ctx -> ctx.json(calculations.getPlans(ctx.pathParam("id"))));
-        app.get("/api/v1/files/{id}/attributes", ctx -> ctx.json(calculations.getAttributes(ctx.pathParam("id"))));
+        api.get("/api/v1/files/{id}/watchlists", WatchlistsReport.class,
+            ctx -> calculations.getWatchlists(ctx.pathParam("id")));
+        api.get("/api/v1/files/{id}/reporting-periods", ReportingPeriodsReport.class,
+            ctx -> calculations.getReportingPeriods(ctx.pathParam("id")));
+        api.get("/api/v1/files/{id}/plans", PlansReport.class, ctx -> calculations.getPlans(ctx.pathParam("id")));
+        api.get("/api/v1/files/{id}/attributes", AttributesReport.class,
+            ctx -> calculations.getAttributes(ctx.pathParam("id")));
 
-        app.get("/api/v1/files/{id}/taxonomies", ctx -> {
-            String id = ctx.pathParam("id");
-            String filter = ctx.queryParam("filter");
-            LocalDate asOf = asOfOrTo(ctx);
-            String currency = currency(ctx);
-            ctx.json(calculations.getTaxonomies(id, filter, asOf, currency));
-        });
+        api.get("/api/v1/files/{id}/taxonomies", TaxonomiesReport.class, ctx ->
+            calculations.getTaxonomies(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx), currency(ctx))
+        ).query(FILTER, AS_OF, TO, CURRENCY);
 
-        app.get("/api/v1/files/{id}/taxonomies/{taxonomyId}/history", ctx -> {
-            String id = ctx.pathParam("id");
-            String taxonomyId = ctx.pathParam("taxonomyId");
-            String filter = ctx.queryParam("filter");
+        api.get("/api/v1/files/{id}/taxonomies/{taxonomyId}/history", TaxonomyHistoryReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
-            String currency = currency(ctx);
-            ctx.json(calculations.getTaxonomyHistory(id, taxonomyId, filter, range.from(), range.to(), currency));
-        });
+            return calculations.getTaxonomyHistory(ctx.pathParam("id"), ctx.pathParam("taxonomyId"),
+                ctx.queryParam("filter"), range.from(), range.to(), currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
 
-        app.get("/api/v1/files/{id}/transactions", ctx -> {
+        api.get("/api/v1/files/{id}/transactions", TransactionsPage.class, ctx -> {
             String id = ctx.pathParam("id");
             String filter = ctx.queryParam("filter");
             QueryParams.Range range = range(ctx);
@@ -153,28 +160,34 @@ public class PortfolioRoutes {
             String sortDir = QueryParams.lowerEnum("sortDir", ctx.queryParam("sortDir"), "desc", QueryParams.SORT_DIR);
             int limit = intParam(ctx, "limit", 100, 1, QueryParams.MAX_LIMIT);
             int offset = intParam(ctx, "offset", 0, 0, Integer.MAX_VALUE);
-            ctx.json(calculations.getTransactions(
-                id, filter, range.from(), range.to(), currency, types, securityUuid, search, sortBy, sortDir, limit, offset));
-        });
+            return calculations.getTransactions(
+                id, filter, range.from(), range.to(), currency, types, securityUuid, search, sortBy, sortDir, limit, offset);
+        }).query(FILTER, FROM, TO, CURRENCY,
+            ApiParam.string("type", "Comma-separated transaction types (e.g. BUY,SELL)"),
+            ApiParam.string("securityUuid", "Only transactions of this security"),
+            ApiParam.string("search", "Text search over security, account, depot and note"),
+            ApiParam.oneOf("sortBy", "Sort field", QueryParams.TX_SORT_BY, "date"),
+            ApiParam.oneOf("sortDir", "Sort direction", QueryParams.SORT_DIR, "desc"),
+            LIMIT, OFFSET);
 
-        app.get("/api/v1/files/{id}/trades", ctx -> {
-            String id = ctx.pathParam("id");
-            String filter = ctx.queryParam("filter");
-            String currency = currency(ctx);
+        api.get("/api/v1/files/{id}/trades", TradesReport.class, ctx -> {
             String status = QueryParams.lowerEnum("status", ctx.queryParam("status"), "all", QueryParams.TRADE_STATUS);
-            String security = ctx.queryParam("security");
             String sortBy = QueryParams.exactEnum("sortBy", ctx.queryParam("sortBy"), "entryDate", QueryParams.TRADE_SORT_BY);
             String sortDir = QueryParams.lowerEnum("sortDir", ctx.queryParam("sortDir"), "desc", QueryParams.SORT_DIR);
-            ctx.json(calculations.getTrades(id, filter, currency, status, security, sortBy, sortDir));
-        });
+            return calculations.getTrades(ctx.pathParam("id"), ctx.queryParam("filter"), currency(ctx), status,
+                ctx.queryParam("security"), sortBy, sortDir);
+        }).query(FILTER, CURRENCY,
+            ApiParam.oneOf("status", "Trade status", QueryParams.TRADE_STATUS, "all"),
+            ApiParam.string("security", "Only trades of this security UUID"),
+            ApiParam.oneOf("sortBy", "Sort field", QueryParams.TRADE_SORT_BY, "entryDate"),
+            ApiParam.oneOf("sortDir", "Sort direction", QueryParams.SORT_DIR, "desc"));
 
-        app.post("/api/v1/files/{id}/quotes/refresh", ctx -> {
+        api.post("/api/v1/files/{id}/quotes/refresh", QuoteRefreshResult.class, ctx -> {
             if (config.readOnly()) {
                 throw new dev.folio.service.ServiceExceptions.ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(),
                     "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
             }
-            String id = ctx.pathParam("id");
-            ctx.json(quoteUpdates.refreshFile(id));
+            return quoteUpdates.refreshFile(ctx.pathParam("id"));
         });
     }
 

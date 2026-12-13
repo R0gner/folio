@@ -31,8 +31,8 @@ public final class ChangeModels {
     public record ChangeResult(
         int index,
         String op,
-        String ref,
-        String uuid,
+        @Nullable String ref,
+        @Nullable String uuid,
         boolean changed,
         Object result
     ) {}
@@ -41,7 +41,7 @@ public final class ChangeModels {
         String fileId,
         boolean dryRun,
         long revision,
-        String backupId,
+        @Nullable String backupId,
         boolean changed,
         List<ChangeResult> results,
         List<String> warnings

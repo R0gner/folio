@@ -55,14 +55,14 @@ public final class WriteModels {
         LocalDate date,
         double amount,
         String currency,
-        String externalId
+        @Nullable String externalId
     ) {}
 
     public record SkippedDuplicateItem(
         int index,
         String type,
         LocalDate date,
-        String externalId,
+        @Nullable String externalId,
         String reason
     ) {}
 
@@ -76,7 +76,7 @@ public final class WriteModels {
         String fileId,
         boolean dryRun,
         long revision,
-        String backupId,
+        @Nullable String backupId,
         List<CreatedTransactionSummary> created,
         List<SkippedDuplicateItem> skippedDuplicates,
         List<String> warnings
@@ -87,18 +87,18 @@ public final class WriteModels {
         String deletedUuid,
         boolean deletedCrossEntry,
         long revision,
-        String backupId
+        @Nullable String backupId
     ) {}
 
     public record SecuritySearchCandidate(
-        String name,
-        String isin,
-        String wkn,
-        String ticker,
-        String currency,
-        String feed,
-        String feedUrl,
-        String exchange,
+        @Nullable String name,
+        @Nullable String isin,
+        @Nullable String wkn,
+        @Nullable String ticker,
+        @Nullable String currency,
+        @Nullable String feed,
+        @Nullable String feedUrl,
+        @Nullable String exchange,
         String source
     ) {}
 
@@ -119,9 +119,9 @@ public final class WriteModels {
     public record AccountMutationResponse(
         String fileId,
         long revision,
-        String backupId,
+        @Nullable String backupId,
         String uuid,
-        String kind,
+        @Doc(allowed = {"ACCOUNT", "PORTFOLIO"}) String kind,
         String name,
         boolean retired
     ) {}
@@ -129,7 +129,7 @@ public final class WriteModels {
     public record InstrumentMutationResponse(
         String fileId,
         long revision,
-        String backupId,
+        @Nullable String backupId,
         boolean quotesFetched,
         SecurityInfo security
     ) {}
@@ -159,7 +159,7 @@ public final class WriteModels {
         String securityUuid,
         boolean dryRun,
         long revision,
-        String backupId,
+        @Nullable String backupId,
         List<AssignedTaxonomyResult> assigned
     ) {}
 
@@ -186,9 +186,9 @@ public final class WriteModels {
     ) {}
 
     public record HoldingReconcileItem(
-        String isin,
-        String ticker,
-        String securityUuid,
+        @Nullable String isin,
+        @Nullable String ticker,
+        @Nullable String securityUuid,
         String name,
         double brokerShares,
         double folioShares,

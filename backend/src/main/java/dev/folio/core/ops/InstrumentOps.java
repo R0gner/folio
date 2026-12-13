@@ -10,6 +10,7 @@ import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
 import dev.folio.core.model.CoreModels.SecurityInfo;
+import dev.folio.core.model.Nullable;
 import dev.folio.core.model.WriteModels.AssignTaxonomiesRequest;
 import dev.folio.core.model.WriteModels.AssignedTaxonomyResult;
 import dev.folio.core.model.WriteModels.TaxonomyAssignmentInput;
@@ -359,7 +360,7 @@ public final class InstrumentOps {
         @Doc("ISO 4217 currency of the quotes.") String currency
     ) {}
 
-    public record FeedTestResult(String feed, int priceCount, LocalDate firstDate, LocalDate lastDate,
+    public record FeedTestResult(String feed, int priceCount, @Nullable LocalDate firstDate, @Nullable LocalDate lastDate,
                                  List<PriceInput> lastPrices, List<String> errors) {}
 
     /**

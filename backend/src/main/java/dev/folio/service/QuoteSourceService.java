@@ -1,5 +1,6 @@
 package dev.folio.service;
 
+import dev.folio.core.model.Nullable;
 import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,6 +11,7 @@ import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.QuoteSourceCatalog.Kind;
 import dev.folio.core.QuoteSourceCatalog.Source;
 import dev.folio.core.model.CoreModels.QuoteFailure;
+import dev.folio.core.ops.Doc;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -51,18 +53,19 @@ public class QuoteSourceService implements AutoCloseable {
     /** File name of the desktop preferences that hold the API keys. */
     public static final String PREFS_FILE_NAME = "name.abuchen.portfolio.ui.prefs";
 
-    public record KeyState(String key, boolean set, String hint) {}
+    public record KeyState(String key, boolean set, @Nullable String hint) {}
 
     /** Last test fetch with the stored key: {@code ok}, when, with which security, provider's error. */
-    public record KeyCheck(Instant at, boolean ok, String security, String error) {}
+    public record KeyCheck(Instant at, boolean ok, @Nullable String security, @Nullable String error) {}
 
-    public record SourceStatus(String id, String name, String kind, boolean required, boolean ready,
-                               List<KeyState> keys, int securities, String helpUrl, KeyCheck lastCheck) {}
+    public record SourceStatus(String id, String name, @Doc(allowed = {"account", "api_key"}) String kind,
+                               boolean required, boolean ready, List<KeyState> keys, int securities,
+                               @Nullable String helpUrl, @Nullable KeyCheck lastCheck) {}
 
-    public record AccountStatus(boolean loggedIn, boolean expired, String email, String plan,
-                                Instant lastCheckAt, String lastCheckResult) {}
+    public record AccountStatus(boolean loggedIn, boolean expired, @Nullable String email, @Nullable String plan,
+                                @Nullable Instant lastCheckAt, @Nullable String lastCheckResult) {}
 
-    public record PrefsFileStatus(String path, boolean present, Instant importedAt) {}
+    public record PrefsFileStatus(String path, boolean present, @Nullable Instant importedAt) {}
 
     public record QuoteSourcesStatus(List<SourceStatus> sources, AccountStatus ppAccount, PrefsFileStatus prefsFile) {}
 

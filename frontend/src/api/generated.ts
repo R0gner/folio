@@ -1,0 +1,1261 @@
+// Generated from docs/openapi.json (Java records of the REST API). Do not edit.
+// Regenerate: cd backend && ./gradlew openApi
+
+/**
+ * A calendar day `YYYY-MM-DD` (Java `LocalDate`), not an instant: format it with `formatDate`, turn it into
+ * a `Date` only via `lib/dates` (`parseIsoDate`). `new Date('2024-06-03')` is UTC midnight and shows the
+ * previous day west of UTC.
+ */
+export type IsoDate = string & { readonly __isoDate: true };
+
+export interface AccountItem {
+  uuid: string;
+  name: string;
+  currency: string;
+  retired: boolean;
+  balance: number;
+  balanceInReportingCurrency: number;
+}
+
+export interface AccountMutationResponse {
+  fileId: string;
+  revision: number;
+  backupId: string | null;
+  uuid: string;
+  kind: 'ACCOUNT' | 'PORTFOLIO';
+  name: string;
+  retired: boolean;
+}
+
+export interface AccountStatus {
+  loggedIn: boolean;
+  expired: boolean;
+  email: string | null;
+  plan: string | null;
+  lastCheckAt: string | null;
+  lastCheckResult: string | null;
+}
+
+export interface AccountingRulesResponse {
+  fileId: string;
+  custom: boolean;
+  source: string;
+  content: string;
+  markdown: string;
+}
+
+export interface AccountsSummary {
+  fileId: string;
+  currency: string;
+  asOf: IsoDate;
+  cashTotal: number;
+  securitiesTotal: number;
+  portfolios: PortfolioItem[];
+  accounts: AccountItem[];
+}
+
+export interface AllocationSlice {
+  id: string;
+  name: string;
+  color: string | null;
+  value: number;
+  weight: number;
+}
+
+export interface AllocationSummary {
+  taxonomyId: string | null;
+  taxonomyName: string;
+  slices: AllocationSlice[];
+}
+
+export interface AssignTaxonomiesRequest {
+  dryRun?: boolean;
+  source?: string;
+  assignments?: TaxonomyAssignmentInput[];
+}
+
+export interface AssignTaxonomiesResponse {
+  fileId: string;
+  securityUuid: string;
+  dryRun: boolean;
+  revision: number;
+  backupId: string | null;
+  assigned: AssignedTaxonomyResult[];
+}
+
+export interface AssignedTaxonomyResult {
+  taxonomyId: string;
+  taxonomyName: string;
+  categoryId: string;
+  categoryPath: string;
+  weight: number;
+}
+
+export interface AttributesReport {
+  fileId: string;
+  types: TypeState[];
+  values: EntityValues[];
+}
+
+export interface AuditEntry {
+  timestamp: string;
+  action: string;
+  summary: string;
+  backupId: string | null;
+  transactionUuids: string[];
+  source: string | null;
+  operations: string[];
+  changes: ChangeDetail[];
+}
+
+export interface AuditLogResponse {
+  fileId: string;
+  entries: AuditEntry[];
+  offset: number;
+  totalCount: number;
+}
+
+export interface AuthActionResponse {
+  authenticated: boolean;
+}
+
+export interface AuthStatusResponse {
+  authMode: string;
+  authenticated: boolean;
+}
+
+export interface BackupItem {
+  backupId: string;
+  createdAt: string;
+  sizeBytes: number;
+  sha256: string;
+  trigger: AuditEntry | null;
+}
+
+export interface BackupsListResponse {
+  fileId: string;
+  backups: BackupItem[];
+}
+
+export interface BatchTransactionRequest {
+  dryRun?: boolean;
+  skipDuplicates?: boolean;
+  source?: string;
+  transactions?: CreateTransactionItem[];
+}
+
+export interface BatchTransactionResponse {
+  fileId: string;
+  dryRun: boolean;
+  revision: number;
+  backupId: string | null;
+  created: CreatedTransactionSummary[];
+  skippedDuplicates: SkippedDuplicateItem[];
+  warnings: string[];
+}
+
+export interface BrokerCashInput {
+  accountUuid?: string;
+  balance?: number;
+  currency?: string;
+}
+
+export interface BrokerHoldingInput {
+  isin?: string;
+  ticker?: string;
+  shares?: number;
+}
+
+export interface CashHoldingItem {
+  accountUuid: string;
+  name: string;
+  accountCurrency: string;
+  balance: number;
+  valueInReportingCurrency: number;
+  weight: number;
+}
+
+export interface CashReconcileItem {
+  accountUuid: string;
+  name: string;
+  currency: string;
+  brokerBalance: number;
+  folioBalance: number;
+  diff: number;
+}
+
+export interface CashflowDay {
+  date: IsoDate;
+  netAmount: number;
+  items: CashflowItem[];
+}
+
+export interface CashflowItem {
+  type: string;
+  label: string;
+  amount: number;
+}
+
+export interface ChangeDetail {
+  op: string;
+  target: string | null;
+  fields: string[];
+  count: number | null;
+  summary: string;
+}
+
+export interface ChangeRequest {
+  /** Operation name from folio_describe_operations / GET /api/v1/operations. */
+  op: string;
+  /** Optional temporary reference such as '$cash'. Later changes may use it wherever a UUID is expected; it resolves to the UUID this change created or changed. */
+  ref?: string;
+  /** Operation input object. */
+  input: unknown;
+}
+
+export interface ChangeResult {
+  index: number;
+  op: string;
+  ref: string | null;
+  uuid: string | null;
+  changed: boolean;
+  result: unknown;
+}
+
+export interface ChangesetRequest {
+  /** Validate and preview on a copy without writing. Default false. */
+  dryRun?: boolean;
+  /** Caller label for the audit log and PP's transaction source. */
+  source?: string;
+  /** Changes applied in order, all or nothing. */
+  changes: ChangeRequest[];
+}
+
+export interface ChangesetResponse {
+  fileId: string;
+  dryRun: boolean;
+  revision: number;
+  backupId: string | null;
+  changed: boolean;
+  results: ChangeResult[];
+  warnings: string[];
+}
+
+export interface CreateFileRequest {
+  name?: string;
+  baseCurrency?: string;
+  format?: string;
+  source?: string;
+}
+
+export interface CreateInput {
+  /** Display name. */
+  name: string;
+  /** ISIN; must be unique in the file. */
+  isin?: string;
+  /** WKN. */
+  wkn?: string;
+  /** Ticker symbol, e.g. 'SAP.DE' for Yahoo. */
+  ticker?: string;
+  /** ISO 4217 currency of the quotes. Defaults to the file's base currency. */
+  currency?: string;
+  /** ISO 4217 target currency for exchange-rate securities (PP 'Zielwährung'). */
+  targetCurrency?: string;
+  /** Trading calendar id, e.g. 'de', 'nyse'. Empty = PP default. */
+  calendar?: string;
+  /** PP quote feed id for historical quotes, e.g. YAHOO, GENERIC_HTML_TABLE, MANUAL (default). */
+  feed?: string;
+  /** URL for URL-based historical feeds. */
+  feedUrl?: string;
+  /** PP quote feed id for the latest (intraday) quote. Empty = same as 'feed'. */
+  latestFeed?: string;
+  /** URL for a URL-based latest-quote feed. */
+  latestFeedUrl?: string;
+  /** Free-text note. */
+  note?: string;
+  /** Download historical quotes right after creating it. */
+  fetchQuotes?: boolean;
+}
+
+export interface CreateTransactionItem {
+  /** Transaction type. TRANSFER moves cash between accounts (different currencies need fxRate), SECURITY_TRANSFER moves shares between depots. */
+  type: 'BUY' | 'SELL' | 'DELIVERY_INBOUND' | 'DELIVERY_OUTBOUND' | 'DEPOSIT' | 'REMOVAL' | 'DIVIDENDS' | 'INTEREST' | 'INTEREST_CHARGE' | 'FEES' | 'FEES_REFUND' | 'FEE_REFUND' | 'TAXES' | 'TAX_REFUND' | 'TRANSFER' | 'SECURITY_TRANSFER';
+  /** Booking date (YYYY-MM-DD). */
+  date: IsoDate;
+  /** Booking time (HH:mm or HH:mm:ss). Default 00:00. */
+  time?: string;
+  /** Total amount in 'currency': for BUY the cash leaving the account incl. fees and taxes, for SELL the net proceeds, for DIVIDENDS the net amount credited. */
+  amount: number;
+  /** ISO 4217 currency. Defaults to the booking account's currency. */
+  currency?: string;
+  /** Number of shares (BUY, SELL, deliveries; optional on DIVIDENDS). */
+  shares?: number;
+  /** Fees in 'currency' (security transactions, DIVIDENDS, INTEREST). */
+  fees?: number;
+  /** Taxes in 'currency' (security transactions, DIVIDENDS, INTEREST). */
+  taxes?: number;
+  /** Exchange rate. Transactions with a security: 'currency' per security currency, required when they differ. TRANSFER: target account currency per source currency (target amount = amount * fxRate). */
+  fxRate?: number;
+  /** Security UUID (BUY, SELL, deliveries, DIVIDENDS). */
+  securityUuid?: string;
+  /** Depot UUID (BUY, SELL, deliveries; source depot of SECURITY_TRANSFER). */
+  portfolioUuid?: string;
+  /** Target depot UUID (SECURITY_TRANSFER). */
+  toPortfolioUuid?: string;
+  /** Cash account UUID. BUY/SELL default to the depot's reference account. */
+  accountUuid?: string;
+  /** Source cash account UUID (TRANSFER). */
+  fromAccountUuid?: string;
+  /** Target cash account UUID (TRANSFER). */
+  toAccountUuid?: string;
+  /** Stable broker reference; stored as [ref:...] in the note and used for idempotent retries. */
+  externalId?: string;
+  /** Free-text note (must not contain '[ref:'). */
+  note?: string;
+}
+
+export interface CreatedTransactionSummary {
+  index: number;
+  uuid: string;
+  type: string;
+  date: IsoDate;
+  amount: number;
+  currency: string;
+  externalId: string | null;
+}
+
+export interface DeleteTransactionResult {
+  fileId: string;
+  deletedUuid: string;
+  deletedCrossEntry: boolean;
+  revision: number;
+  backupId: string | null;
+}
+
+export interface DividendPayment {
+  uuid: string;
+  date: IsoDate;
+  securityUuid: string | null;
+  securityName: string | null;
+  accountUuid: string | null;
+  accountName: string | null;
+  type: string;
+  grossAmount: number;
+  taxes: number;
+  netAmount: number;
+  currency: string;
+  shares: number;
+}
+
+export interface DividendsReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  totalDividends: number;
+  totalInterest: number;
+  totalTaxes: number;
+  netEarnings: number;
+  byMonth: MonthlyEarnings[];
+  byYear: YearlyEarnings[];
+  bySecurity: SecurityDividends[];
+  payments: DividendPayment[];
+}
+
+export interface EntityValues {
+  target: string;
+  uuid: string | null;
+  name: string;
+  values: Record<string, unknown>;
+}
+
+export interface ErrorEntry {
+  id: string;
+  where: string;
+  type: string;
+  message: string | null;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  resolved: boolean;
+  stackTrace: string;
+}
+
+export interface FeedTestInput {
+  /** Existing security UUID to start from; the other fields override its settings for this test only. */
+  uuid?: string;
+  /** PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC_JSON, PORTFOLIO_REPORT. */
+  feed?: string;
+  /** Feed URL for URL-based feeds. */
+  feedUrl?: string;
+  /** Ticker symbol. */
+  ticker?: string;
+  /** ISIN. */
+  isin?: string;
+  /** WKN. */
+  wkn?: string;
+  /** ISO 4217 currency of the quotes. */
+  currency?: string;
+}
+
+export interface FeedTestResult {
+  feed: string;
+  priceCount: number;
+  firstDate: IsoDate | null;
+  lastDate: IsoDate | null;
+  lastPrices: PriceInput[];
+  errors: string[];
+}
+
+export interface FileSummary {
+  id: string;
+  name: string;
+  baseCurrency: string;
+  revision: number;
+  lastModified: string;
+  securitiesCount: number;
+  accountsCount: number;
+  portfoliosCount: number;
+  transactionsCount: number;
+  encrypted: boolean;
+}
+
+export interface FilesResponse {
+  files: FileSummary[];
+}
+
+export interface HealthResponse {
+  status: string;
+  version: string;
+  ppCoreVersion: string;
+  authMode: string;
+  readOnly: boolean;
+  filesLoaded: number;
+}
+
+export interface HoldingItem {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  securityCurrency: string;
+  shares: number;
+  currentPrice: number;
+  currentPriceDate: IsoDate | null;
+  marketValue: number;
+  costBasis: number;
+  averagePurchasePrice: number;
+  unrealizedGain: number;
+  unrealizedGainPct: number | null;
+  realizedGain: number;
+  totalGain: number;
+  totalGainPct: number | null;
+  ttwror: number | null;
+  irr: number | null;
+  closed: boolean;
+  weight: number;
+  dividendsTotal: number;
+  retired: boolean;
+}
+
+export interface HoldingReconcileItem {
+  isin: string | null;
+  ticker: string | null;
+  securityUuid: string | null;
+  name: string;
+  brokerShares: number;
+  folioShares: number;
+  diff: number;
+}
+
+export interface HoldingsReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  asOf: IsoDate;
+  totalValue: number;
+  securitiesValue: number;
+  cashValue: number;
+  holdings: HoldingItem[];
+  cashAccounts: CashHoldingItem[];
+}
+
+export interface ImportErrorLine {
+  type: 'error';
+  problem: ProblemDetail;
+}
+
+export interface ImportFileLine {
+  type: 'file';
+  progress: ImportFileProgress;
+}
+
+export interface ImportFileProgress {
+  index: number;
+  done: number;
+  total: number;
+  file: ImportedFileSummary;
+}
+
+export interface ImportResponse {
+  fileId: string;
+  dryRun: boolean;
+  revision: number;
+  backupId: string | null;
+  importedCount: number;
+  skippedDuplicates: number;
+  files: ImportedFileSummary[];
+  items: ImportedItemPreview[];
+}
+
+export interface ImportResult {
+  imported: string[];
+  keys: number;
+}
+
+export interface ImportResultLine {
+  type: 'result';
+  response: ImportResponse;
+}
+
+export type ImportStreamLine = ImportFileLine | ImportResultLine | ImportErrorLine;
+
+export interface ImportedFileSummary {
+  filename: string;
+  extractorLabel: string | null;
+  itemCount: number;
+  errors: string[];
+}
+
+export interface ImportedItemPreview {
+  index: number;
+  filename: string;
+  type: string;
+  date: IsoDate;
+  securityName: string | null;
+  isin: string | null;
+  ticker: string | null;
+  shares: number;
+  amount: number;
+  fees: number;
+  taxes: number;
+  currency: string;
+  duplicate: boolean;
+  duplicateReason: string | null;
+  warnings: string[];
+}
+
+export interface InstrumentDetail {
+  fileId: string;
+  currency: string;
+  security: SecurityInfo;
+  position: InstrumentPosition;
+  prices: PricePoint[];
+  transactions: InstrumentTransaction[];
+  events: SecurityEventInfo[];
+}
+
+export interface InstrumentMetadata {
+  uuid: string;
+  name: string;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  currency: string | null;
+  feed: string | null;
+  feedUrl: string | null;
+  latestFeed: string | null;
+  latestFeedUrl: string | null;
+  retired: boolean;
+  note: string | null;
+  priceCount: number;
+  latestPriceDate: IsoDate | null;
+  taxonomies: InstrumentTaxonomyRef[];
+  targetCurrency: string | null;
+  calendar: string | null;
+}
+
+export interface InstrumentMutationResponse {
+  fileId: string;
+  revision: number;
+  backupId: string | null;
+  quotesFetched: boolean;
+  security: SecurityInfo;
+}
+
+export interface InstrumentPosition {
+  shares: number;
+  marketValue: number;
+  costBasis: number;
+  averagePurchasePrice: number;
+  unrealizedGain: number;
+  unrealizedGainPct: number | null;
+  realizedGain: number;
+  dividendsTotal: number;
+  irr: number | null;
+  ttwror: number | null;
+}
+
+export interface InstrumentTaxonomyRef {
+  taxonomyName: string;
+  categoryPath: string;
+}
+
+export interface InstrumentTransaction {
+  uuid: string;
+  date: IsoDate;
+  dateTime: string;
+  type: string;
+  amount: number;
+  currency: string;
+  shares: number;
+  price: number | null;
+  grossPricePerShare: number | null;
+  fees: number;
+  taxes: number;
+  portfolioName: string | null;
+  accountName: string | null;
+  note: string | null;
+}
+
+export interface InstrumentsListReport {
+  fileId: string;
+  instruments: InstrumentMetadata[];
+}
+
+export interface KeyCheck {
+  at: string;
+  ok: boolean;
+  security: string | null;
+  error: string | null;
+}
+
+export interface KeyState {
+  key: string;
+  set: boolean;
+  hint: string | null;
+}
+
+export interface KeysRequest {
+  keys?: Record<string, string>;
+}
+
+export interface LedgerEntry {
+  uuid: string;
+  date: IsoDate;
+  dateTime: string;
+  type: string;
+  amount: number;
+  currency: string;
+  balance: number | null;
+  shares: number;
+  fees: number;
+  taxes: number;
+  securityUuid: string | null;
+  securityName: string | null;
+  counterpartyUuid: string | null;
+  counterpartyName: string | null;
+  note: string | null;
+  externalId: string | null;
+}
+
+export interface LedgerPosition {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  securityCurrency: string;
+  shares: number;
+  price: number;
+  priceDate: IsoDate | null;
+  marketValue: number;
+  weight: number;
+}
+
+export interface LedgerReport {
+  fileId: string;
+  uuid: string;
+  kind: 'ACCOUNT' | 'PORTFOLIO';
+  name: string;
+  currency: string;
+  reportingCurrency: string;
+  asOf: IsoDate;
+  retired: boolean;
+  note: string | null;
+  balance: number;
+  balanceInReportingCurrency: number;
+  referenceAccountUuid: string | null;
+  referenceAccountName: string | null;
+  positions: LedgerPosition[];
+  totalCount: number;
+  limit: number;
+  offset: number;
+  entries: LedgerEntry[];
+}
+
+export interface LoginCompleteRequest {
+  redirectUrl?: string;
+}
+
+export interface LoginRequest {
+  password?: string;
+}
+
+export interface LoginStart {
+  authorizeUrl: string;
+}
+
+export interface MonthlyEarnings {
+  year: number;
+  month: number;
+  yearMonth: string;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  net: number;
+}
+
+export interface Notice {
+  id: string;
+  kind: 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed' | 'quote-feed-discontinued';
+  severity: 'warning' | 'error';
+  count: number;
+  sourceId: string | null;
+  sourceName: string | null;
+  detail: string | null;
+  action: 'quote-sources' | null;
+  message: string;
+  items: NoticeItem[];
+}
+
+export interface NoticeItem {
+  name: string;
+  detail: string | null;
+  fileId: string | null;
+  securityUuid: string | null;
+}
+
+export interface NoticeList {
+  notices: Notice[];
+  errorLog: ErrorEntry[];
+  warnings: number;
+  errors: number;
+}
+
+export interface OperationInfo {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export interface OperationsResponse {
+  operations: OperationInfo[];
+}
+
+export interface OverviewKpis {
+  totalValue: number;
+  securitiesValue: number;
+  cashValue: number;
+  investedCapital: number;
+  absoluteGain: number;
+  unrealizedGain: number;
+  realizedGain: number;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  fees: number;
+  ttwror: number | null;
+  ttwrorAnnualized: number | null;
+  irr: number | null;
+  maxDrawdown: number | null;
+  volatility: number | null;
+  dayChange: number;
+  dayChangePct: number | null;
+}
+
+export interface OverviewReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  kpis: OverviewKpis;
+  allocation: AllocationSummary;
+}
+
+export interface PatchAccountRequest {
+  retired?: boolean;
+  source?: string;
+  name?: string;
+  note?: string;
+  referenceAccountUuid?: string;
+}
+
+export interface PerformanceKpis {
+  startValue: number;
+  endValue: number;
+  netTransfers: number;
+  absoluteGain: number;
+  ttwror: number | null;
+  ttwrorAnnualized: number | null;
+  irr: number | null;
+  volatility: number | null;
+  maxDrawdown: number | null;
+  maxDrawdownFrom: IsoDate | null;
+  maxDrawdownTo: IsoDate | null;
+}
+
+export interface PerformancePoint {
+  date: IsoDate;
+  totalValue: number;
+  investedCapital: number;
+  accumulatedReturn: number | null;
+  delta: number;
+  netTransfer: number;
+}
+
+export interface PerformanceReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  kpis: PerformanceKpis;
+  series: PerformancePoint[];
+  cashflows: CashflowDay[];
+}
+
+export interface PeriodParams {
+  years?: number;
+  months?: number;
+  days?: number;
+  from?: IsoDate;
+  to?: IsoDate;
+  year?: number;
+}
+
+export interface PeriodState {
+  code: string;
+  /** Kind of period, from the code's first letter. */
+  type: 'LAST_YEARS_MONTHS' | 'LAST_DAYS' | 'LAST_TRADING_DAYS' | 'SINCE' | 'FROM_TO' | 'YEAR' | 'YEAR_TO_DATE' | 'CURRENT_WEEK' | 'CURRENT_MONTH' | 'CURRENT_QUARTER' | 'PREVIOUS_DAY' | 'PREVIOUS_TRADING_DAY' | 'PREVIOUS_WEEK' | 'PREVIOUS_MONTH' | 'PREVIOUS_QUARTER' | 'PREVIOUS_YEAR' | 'PAST' | 'FUTURE' | 'UNKNOWN';
+  params: PeriodParams;
+  from: IsoDate;
+  to: IsoDate;
+}
+
+export interface PlanState {
+  name: string;
+  type: string;
+  securityUuid: string | null;
+  securityName: string | null;
+  portfolioUuid: string | null;
+  accountUuid: string | null;
+  currency: string | null;
+  start: IsoDate;
+  intervalMonths: number | null;
+  intervalWeeks: number | null;
+  amount: number;
+  fees: number;
+  taxes: number;
+  autoGenerate: boolean;
+  note: string | null;
+  lastExecution: IsoDate | null;
+  nextExecution: IsoDate | null;
+  transactionCount: number;
+}
+
+export interface PlansReport {
+  fileId: string;
+  plans: PlanState[];
+}
+
+export interface PortfolioItem {
+  uuid: string;
+  name: string;
+  referenceAccountUuid: string | null;
+  retired: boolean;
+  marketValue: number;
+  positionsCount: number;
+}
+
+export interface PrefsFileStatus {
+  path: string;
+  present: boolean;
+  importedAt: string | null;
+}
+
+export interface PriceInput {
+  /** Quote date (YYYY-MM-DD). */
+  date: IsoDate;
+  /** Closing price in the security's currency. */
+  close: number | null;
+}
+
+export interface PricePoint {
+  date: IsoDate;
+  close: number;
+}
+
+export interface ProblemDetail {
+  type?: string;
+  title?: string;
+  status: number;
+  detail?: string;
+  instance?: string;
+  code?: string;
+  params?: Record<string, unknown>;
+}
+
+export interface QuoteRefreshResult {
+  fileId: string;
+  revision: number;
+  updatedSecurities: number;
+  failedSecurities: number;
+  skippedSecurities: number;
+  saved: boolean;
+  durationMs: number;
+  errors: string[];
+  missingCredentials: number;
+}
+
+export interface QuoteSourcesStatus {
+  sources: SourceStatus[];
+  ppAccount: AccountStatus;
+  prefsFile: PrefsFileStatus;
+}
+
+export interface ReconcileRequest {
+  portfolioUuid?: string;
+  accountUuid?: string;
+  asOf?: IsoDate;
+  holdings?: BrokerHoldingInput[];
+  cashBalances?: BrokerCashInput[];
+  shareTolerance?: number;
+  cashTolerance?: number;
+}
+
+export interface ReconcileResponse {
+  fileId: string;
+  asOf: IsoDate;
+  reconciled: boolean;
+  shareTolerance: number;
+  cashTolerance: number;
+  holdingMatches: HoldingReconcileItem[];
+  holdingDiscrepancies: HoldingReconcileItem[];
+  missingInFolio: HoldingReconcileItem[];
+  missingAtBroker: HoldingReconcileItem[];
+  cashMatches: CashReconcileItem[];
+  cashDiscrepancies: CashReconcileItem[];
+}
+
+export interface ReportingPeriodsReport {
+  fileId: string;
+  stored: boolean;
+  periods: PeriodState[];
+}
+
+export interface RestoreResult {
+  fileId: string;
+  restoredBackupId: string;
+  preRestoreBackupId: string;
+  revision: number;
+}
+
+export interface SaveAccountingRulesRequest {
+  content?: string;
+  scope?: string;
+}
+
+export interface SecurityDividends {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  totalAmount: number;
+  paymentsCount: number;
+  lastPaymentDate: IsoDate | null;
+}
+
+export interface SecurityEventInfo {
+  date: IsoDate;
+  type: string;
+  details: string | null;
+}
+
+export interface SecurityInfo {
+  uuid: string;
+  name: string;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  currency: string | null;
+  feed: string | null;
+  note: string | null;
+  retired: boolean;
+  latestPrice: number | null;
+  latestPriceDate: IsoDate | null;
+  changePct: number | null;
+  previousPriceDate: IsoDate | null;
+}
+
+export interface SecuritySearchCandidate {
+  name: string | null;
+  isin: string | null;
+  wkn: string | null;
+  ticker: string | null;
+  currency: string | null;
+  feed: string | null;
+  feedUrl: string | null;
+  exchange: string | null;
+  source: string;
+}
+
+export interface SecuritySearchResponse {
+  query: string;
+  results: SecuritySearchCandidate[];
+}
+
+export interface SkippedDuplicateItem {
+  index: number;
+  type: string;
+  date: IsoDate;
+  externalId: string | null;
+  reason: string;
+}
+
+export interface SourceStatus {
+  id: string;
+  name: string;
+  kind: 'account' | 'api_key';
+  required: boolean;
+  ready: boolean;
+  keys: KeyState[];
+  securities: number;
+  helpUrl: string | null;
+  lastCheck: KeyCheck | null;
+}
+
+export interface TaxonomiesReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  asOf: IsoDate;
+  taxonomies: TaxonomyTree[];
+}
+
+export interface TaxonomyAssignmentInput {
+  /** Taxonomy id from folio_list_taxonomies. */
+  taxonomyId: string;
+  /** Category id within that taxonomy. */
+  categoryId: string;
+  /** Weight in basis points, 1..10000 (default 10000 = 100%). */
+  weight?: number;
+}
+
+export interface TaxonomyCategoryNode {
+  id: string;
+  name: string;
+  color: string | null;
+  targetWeight: number | null;
+  actualValue: number;
+  actualWeight: number;
+  children: TaxonomyCategoryNode[];
+  items: TaxonomyLeafItem[];
+  positions: TaxonomyPositionItem[];
+}
+
+export interface TaxonomyHistoryCategory {
+  id: string;
+  name: string;
+  color: string | null;
+  values: number[];
+}
+
+export interface TaxonomyHistoryReport {
+  fileId: string;
+  filter: string;
+  taxonomyId: string;
+  taxonomyName: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  dates: IsoDate[];
+  categories: TaxonomyHistoryCategory[];
+}
+
+export interface TaxonomyLeafItem {
+  kind: string;
+  uuid: string;
+  name: string;
+  value: number;
+  weight: number;
+}
+
+export interface TaxonomyPositionItem {
+  id: string;
+  uuid: string;
+  name: string;
+  ticker: string | null;
+  type: string;
+  marketValue: number;
+  weight: number;
+}
+
+export interface TaxonomyTree {
+  id: string;
+  name: string;
+  totalValue: number;
+  unassignedValue: number;
+  categories: TaxonomyCategoryNode[];
+}
+
+export interface TradeItem {
+  id: string;
+  securityUuid: string;
+  securityName: string;
+  ticker: string | null;
+  portfolioName: string | null;
+  status: 'OPEN' | 'CLOSED';
+  shares: number;
+  entryDate: IsoDate;
+  exitDate: IsoDate | null;
+  holdingPeriodDays: number;
+  entryValue: number;
+  exitValue: number;
+  profitLoss: number;
+  returnPct: number | null;
+  irr: number | null;
+  currency: string;
+}
+
+export interface TradesReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  status: 'all' | 'open' | 'closed';
+  summary: TradesSummary;
+  trades: TradeItem[];
+  warnings: string[];
+}
+
+export interface TradesSummary {
+  totalTrades: number;
+  openTrades: number;
+  closedTrades: number;
+  winningTrades: number;
+  losingTrades: number;
+  winRate: number | null;
+  totalProfitLoss: number;
+  averageReturnPct: number | null;
+  averageHoldingPeriodDays: number | null;
+}
+
+export interface TransactionItem {
+  uuid: string;
+  date: IsoDate;
+  dateTime: string;
+  source: string;
+  type: string;
+  amount: number;
+  currency: string;
+  amountInReportingCurrency: number;
+  shares: number;
+  price: number | null;
+  fees: number;
+  taxes: number;
+  securityUuid: string | null;
+  securityName: string | null;
+  securityIsin: string | null;
+  portfolioUuid: string | null;
+  portfolioName: string | null;
+  accountUuid: string | null;
+  accountName: string | null;
+  note: string | null;
+  externalId: string | null;
+  fxRate: number | null;
+  crossTransactionUuid: string | null;
+  counterpartyUuid: string | null;
+  counterpartyName: string | null;
+}
+
+export interface TransactionsPage {
+  fileId: string;
+  filter: string;
+  currency: string;
+  totalCount: number;
+  limit: number;
+  offset: number;
+  transactions: TransactionItem[];
+}
+
+export interface TypeState {
+  id: string;
+  name: string;
+  columnLabel: string | null;
+  target: string | null;
+  kind: string | null;
+  writable: boolean;
+}
+
+export interface UpdateInput {
+  /** Security UUID. */
+  uuid: string;
+  /** New display name. */
+  name?: string;
+  /** ISIN; must stay unique in the file. Empty string clears it. */
+  isin?: string;
+  /** WKN; empty string clears it. */
+  wkn?: string;
+  /** Ticker symbol; empty string clears it. */
+  ticker?: string;
+  /** ISO 4217 currency. Only allowed while the security has no transactions. */
+  currency?: string;
+  /** ISO 4217 target currency (exchange-rate securities); empty string clears it. */
+  targetCurrency?: string;
+  /** Trading calendar id; empty string resets to the PP default. */
+  calendar?: string;
+  /** PP quote feed id for historical quotes. */
+  feed?: string;
+  /** Historical feed URL; empty string clears it. */
+  feedUrl?: string;
+  /** Latest-quote feed id; empty string = same as 'feed'. */
+  latestFeed?: string;
+  /** Latest-quote feed URL; empty string clears it. */
+  latestFeedUrl?: string;
+  /** Note; empty string clears it. */
+  note?: string;
+  /** Retired (inactive) flag. */
+  retired?: boolean;
+  /** Download historical quotes after the update. */
+  fetchQuotes?: boolean;
+}
+
+export interface WatchlistEntry {
+  uuid: string;
+  name: string;
+  isin: string | null;
+  ticker: string | null;
+  currency: string | null;
+  latestPrice: number | null;
+  latestPriceDate: IsoDate | null;
+  changePct: number | null;
+  previousPriceDate: IsoDate | null;
+}
+
+export interface WatchlistState {
+  name: string;
+  securities: WatchlistEntry[];
+}
+
+export interface WatchlistsReport {
+  fileId: string;
+  watchlists: WatchlistState[];
+}
+
+export interface YearlyEarnings {
+  year: number;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  net: number;
+}

@@ -16,10 +16,24 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.folio.core.ops.InstrumentOps;
-import io.javalin.Javalin;
+import dev.folio.api.openapi.ApiParam;
+import dev.folio.api.openapi.ApiRouter;
+import dev.folio.core.model.ChangeModels.ChangesetResponse;
+import dev.folio.core.model.ImportModels.ImportFileProgress;
+import dev.folio.core.ops.Doc;
+import dev.folio.service.AccountingRulesService.AccountingRulesResponse;
+import dev.folio.service.AccountingRulesService.SaveAccountingRulesRequest;
+import dev.folio.service.AuditLogService.AuditLogResponse;
+import dev.folio.service.PersistenceService.RestoreResult;
+import dev.folio.service.PortfolioRegistry.FileSummary;
+import io.javalin.http.HandlerType;
 import io.javalin.http.Context;
 import java.util.ArrayList;
 import java.util.List;
+
+import static dev.folio.api.QueryParams.DRY_RUN;
+import static dev.folio.api.QueryParams.OFFSET;
+import static dev.folio.api.QueryParams.SOURCE;
 
 /**
  * Registers all v0.2.0 write, security search, reconciliation, backup, audit, and accounting-rules routes.
@@ -27,6 +41,29 @@ import java.util.List;
 public class WriteRoutes {
 
     public record BackupsListResponse(String fileId, List<WriteService.BackupItem> backups) {}
+
+    /** One line of a streamed PDF preview ({@code stream=true}). */
+    public sealed interface ImportStreamLine permits ImportFileLine, ImportResultLine, ImportErrorLine {}
+
+    /** A document was analyzed; {@code progress.done} counts in completion order. */
+    public record ImportFileLine(@Doc(allowed = "file") String type, ImportFileProgress progress)
+        implements ImportStreamLine {}
+
+    /** The last line on success. */
+    public record ImportResultLine(@Doc(allowed = "result") String type, ImportResponse response)
+        implements ImportStreamLine {}
+
+    /** The last line when the preview failed after the first line was sent. */
+    public record ImportErrorLine(@Doc(allowed = "error") String type, ProblemDetail problem)
+        implements ImportStreamLine {}
+
+    private static final ApiParam FILE = ApiParam.file("file", "The uploaded file");
+    private static final ApiParam FILES = ApiParam.files("files", "Uploaded files (several allowed)");
+    private static final ApiParam IMPORT_DRY_RUN = ApiParam.bool("dryRun", "Preview only (default true)");
+    private static final ApiParam SKIP_DUPLICATES = ApiParam.bool("skipDuplicates",
+        "Leave out items that are already booked (default true)");
+    private static final ApiParam PORTFOLIO_UUID = ApiParam.string("portfolioUuid", "Target depot UUID");
+    private static final ApiParam ACCOUNT_UUID = ApiParam.string("accountUuid", "Target cash account UUID");
 
     public record CreateFileRequest(String name, String baseCurrency, String format, String source) {}
 
@@ -42,25 +79,27 @@ public class WriteRoutes {
         this.importService = importService;
     }
 
-    public void register(Javalin app) {
-        app.get("/api/v1/operations", ctx ->
-            ctx.json(new OperationsResponse(writeService.executor().describe())));
+    public void register(ApiRouter api) {
+        api.get("/api/v1/operations", OperationsResponse.class, ctx ->
+            new OperationsResponse(writeService.executor().describe()));
 
-        app.post("/api/v1/files", ctx -> {
+        api.post("/api/v1/files", FileSummary.class, ctx -> {
             CreateFileRequest req = parseBody(ctx, CreateFileRequest.class);
             if (req == null) throw new InvalidQueryException("Request body is required.");
-            ctx.status(201).json(writeService.createFile(req.name(), req.baseCurrency(), req.format(),
-                req.source() != null ? req.source() : "api"));
-        });
+            ctx.status(201);
+            return writeService.createFile(req.name(), req.baseCurrency(), req.format(),
+                req.source() != null ? req.source() : "api");
+        }).body(CreateFileRequest.class).status(201);
 
-        app.post("/api/v1/files/import", ctx -> {
+        api.post("/api/v1/files/import", FileSummary.class, ctx -> {
             List<dev.folio.core.model.ImportModels.UploadedFile> uploads = extractUploads(ctx);
             if (uploads.size() != 1) throw new InvalidQueryException("Send exactly one multipart file field 'file'.");
             var upload = uploads.get(0);
-            ctx.status(201).json(writeService.importFile(upload.filename(), upload.bytes(), paramOrForm(ctx, "source")));
-        });
+            ctx.status(201);
+            return writeService.importFile(upload.filename(), upload.bytes(), paramOrForm(ctx, "source"));
+        }).form(FILE, FILES, SOURCE).status(201);
 
-        app.get("/api/v1/files/{id}/download", ctx -> {
+        api.raw(HandlerType.GET, "/api/v1/files/{id}/download", null, ctx -> {
             WriteService.Download d = writeService.download(ctx.pathParam("id"));
             String ascii = d.fileName().replaceAll("[^A-Za-z0-9._-]", "_");
             ctx.header("Content-Disposition", "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''"
@@ -69,110 +108,94 @@ public class WriteRoutes {
             ctx.contentType(d.fileName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml")
                 ? "application/xml" : "application/octet-stream");
             ctx.result(d.bytes());
-        });
+        }).binary("application/xml", "application/octet-stream");
 
-        app.post("/api/v1/files/{id}/changes", ctx -> {
+        api.post("/api/v1/files/{id}/changes", ChangesetResponse.class, ctx -> {
             String id = ctx.pathParam("id");
             Boolean queryDryRun = parseOptionalBoolean(ctx, "dryRun");
             ChangesetRequest req = parseBody(ctx, ChangesetRequest.class);
-            ctx.json(writeService.executor().applyChangeset(id, req, queryDryRun, "api"));
-        });
+            return writeService.executor().applyChangeset(id, req, queryDryRun, "api");
+        }).query(DRY_RUN).body(ChangesetRequest.class);
 
-        app.post("/api/v1/files/{id}/transactions", ctx -> {
+        api.post("/api/v1/files/{id}/transactions", BatchTransactionResponse.class, ctx -> {
             String id = ctx.pathParam("id");
             Boolean queryDryRun = parseOptionalBoolean(ctx, "dryRun");
             BatchTransactionRequest req = parseBody(ctx, BatchTransactionRequest.class);
             BatchTransactionResponse res = writeService.createTransactions(id, req, queryDryRun);
-            ctx.status(res.dryRun() ? 200 : 201).json(res);
-        });
+            ctx.status(res.dryRun() ? 200 : 201);
+            return res;
+        }).query(DRY_RUN).body(BatchTransactionRequest.class).status(200, 201);
 
-        app.delete("/api/v1/files/{id}/transactions/{uuid}", ctx -> {
-            String id = ctx.pathParam("id");
-            String uuid = ctx.pathParam("uuid");
-            String source = ctx.queryParam("source");
-            ctx.json(writeService.deleteTransaction(id, uuid, source));
-        });
+        api.delete("/api/v1/files/{id}/transactions/{uuid}", DeleteTransactionResult.class, ctx ->
+            writeService.deleteTransaction(ctx.pathParam("id"), ctx.pathParam("uuid"), ctx.queryParam("source"))
+        ).query(SOURCE);
 
-        app.get("/api/v1/search/securities", ctx -> {
-            String q = ctx.queryParam("q");
-            ctx.json(writeService.searchSecurities(q));
-        });
+        api.get("/api/v1/search/securities", SecuritySearchResponse.class, ctx ->
+            writeService.searchSecurities(ctx.queryParam("q"))
+        ).query(ApiParam.string("q", "Name, ISIN, WKN or ticker"));
 
-        app.post("/api/v1/files/{id}/instruments", ctx -> {
+        api.post("/api/v1/files/{id}/instruments", InstrumentMutationResponse.class, ctx -> {
             String id = ctx.pathParam("id");
             JsonNode body = parseBody(ctx, JsonNode.class);
-            ctx.status(201).json(writeService.createInstrument(id,
-                bodyAs(body, InstrumentOps.CreateInput.class), sourceOf(body)));
-        });
+            ctx.status(201);
+            return writeService.createInstrument(id, bodyAs(body, InstrumentOps.CreateInput.class), sourceOf(body));
+        }).lenientBody(InstrumentOps.CreateInput.class, List.of("source")).status(201);
 
-        app.patch("/api/v1/files/{id}/instruments/{uuid}", ctx -> {
+        api.patch("/api/v1/files/{id}/instruments/{uuid}", InstrumentMutationResponse.class, ctx -> {
             String id = ctx.pathParam("id");
             String uuid = ctx.pathParam("uuid");
             ObjectNode body = parseBody(ctx, ObjectNode.class);
             body.put("uuid", uuid);
-            ctx.json(writeService.patchInstrument(id, bodyAs(body, InstrumentOps.UpdateInput.class), sourceOf(body)));
-        });
+            return writeService.patchInstrument(id, bodyAs(body, InstrumentOps.UpdateInput.class), sourceOf(body));
+        }).lenientBody(InstrumentOps.UpdateInput.class, List.of("source"), "uuid");
 
-        app.patch("/api/v1/files/{id}/accounts/{uuid}", ctx -> {
-            String id = ctx.pathParam("id");
-            String uuid = ctx.pathParam("uuid");
+        api.patch("/api/v1/files/{id}/accounts/{uuid}", AccountMutationResponse.class, ctx -> {
             PatchAccountRequest req = parseBody(ctx, PatchAccountRequest.class);
-            ctx.json(writeService.patchAccount(id, uuid, req));
-        });
+            return writeService.patchAccount(ctx.pathParam("id"), ctx.pathParam("uuid"), req);
+        }).body(PatchAccountRequest.class);
 
-        app.post("/api/v1/files/{id}/instruments/test-feed", ctx -> {
-            String id = ctx.pathParam("id");
-            ctx.json(writeService.testQuoteFeed(id, bodyAs(parseBody(ctx, JsonNode.class), InstrumentOps.FeedTestInput.class)));
-        });
+        api.post("/api/v1/files/{id}/instruments/test-feed", InstrumentOps.FeedTestResult.class, ctx ->
+            writeService.testQuoteFeed(ctx.pathParam("id"),
+                bodyAs(parseBody(ctx, JsonNode.class), InstrumentOps.FeedTestInput.class))
+        ).lenientBody(InstrumentOps.FeedTestInput.class, List.of());
 
-        app.put("/api/v1/files/{id}/instruments/{uuid}/taxonomies", ctx -> {
-            String id = ctx.pathParam("id");
-            String uuid = ctx.pathParam("uuid");
+        api.put("/api/v1/files/{id}/instruments/{uuid}/taxonomies", AssignTaxonomiesResponse.class, ctx -> {
             Boolean queryDryRun = parseOptionalBoolean(ctx, "dryRun");
             AssignTaxonomiesRequest req = parseBody(ctx, AssignTaxonomiesRequest.class);
-            ctx.json(writeService.assignTaxonomies(id, uuid, req, queryDryRun));
+            return writeService.assignTaxonomies(ctx.pathParam("id"), ctx.pathParam("uuid"), req, queryDryRun);
+        }).query(DRY_RUN).body(AssignTaxonomiesRequest.class);
+
+        api.post("/api/v1/files/{id}/reconcile", ReconcileResponse.class, ctx ->
+            writeService.reconcile(ctx.pathParam("id"), parseBody(ctx, ReconcileRequest.class))
+        ).body(ReconcileRequest.class);
+
+        api.get("/api/v1/files/{id}/backups", BackupsListResponse.class, ctx -> {
+            String id = ctx.pathParam("id");
+            return new BackupsListResponse(id, writeService.listBackups(id));
         });
 
-        app.post("/api/v1/files/{id}/reconcile", ctx -> {
-            String id = ctx.pathParam("id");
-            ReconcileRequest req = parseBody(ctx, ReconcileRequest.class);
-            ctx.json(writeService.reconcile(id, req));
-        });
+        api.post("/api/v1/files/{id}/backups/{backupId}/restore", RestoreResult.class, ctx ->
+            writeService.restoreBackup(ctx.pathParam("id"), ctx.pathParam("backupId"), ctx.queryParam("source"))
+        ).query(SOURCE);
 
-        app.get("/api/v1/files/{id}/backups", ctx -> {
-            String id = ctx.pathParam("id");
-            ctx.json(new BackupsListResponse(id, writeService.listBackups(id)));
-        });
-
-        app.post("/api/v1/files/{id}/backups/{backupId}/restore", ctx -> {
-            String id = ctx.pathParam("id");
-            String backupId = ctx.pathParam("backupId");
-            String source = ctx.queryParam("source");
-            ctx.json(writeService.restoreBackup(id, backupId, source));
-        });
-
-        app.get("/api/v1/files/{id}/audit", ctx -> {
-            String id = ctx.pathParam("id");
+        api.get("/api/v1/files/{id}/audit", AuditLogResponse.class, ctx -> {
             int limit = QueryParams.optionalInt("limit", ctx.queryParam("limit"), 50, 1, QueryParams.MAX_AUDIT_LIMIT);
             int offset = QueryParams.optionalInt("offset", ctx.queryParam("offset"), 0, 0, Integer.MAX_VALUE);
-            ctx.json(writeService.listAudit(id, limit, offset));
-        });
+            return writeService.listAudit(ctx.pathParam("id"), limit, offset);
+        }).query(ApiParam.integer("limit", "Page size", 1, QueryParams.MAX_AUDIT_LIMIT, 50), OFFSET);
 
-        app.get("/api/v1/files/{id}/accounting-rules", ctx -> {
-            String id = ctx.pathParam("id");
-            String lang = ctx.queryParam("lang");
-            ctx.json(writeService.getAccountingRules(id, lang));
-        });
+        api.get("/api/v1/files/{id}/accounting-rules", AccountingRulesResponse.class, ctx ->
+            writeService.getAccountingRules(ctx.pathParam("id"), ctx.queryParam("lang"))
+        ).query(ApiParam.string("lang", "Language of the default rules (en, de)"));
 
-        app.put("/api/v1/files/{id}/accounting-rules", ctx -> {
-            String id = ctx.pathParam("id");
-            var req = parseBody(ctx, dev.folio.service.AccountingRulesService.SaveAccountingRulesRequest.class);
-            String source = ctx.queryParam("source");
-            ctx.json(writeService.saveAccountingRules(id, req.content(), req.scope(), source));
-        });
+        api.put("/api/v1/files/{id}/accounting-rules", AccountingRulesResponse.class, ctx -> {
+            var req = parseBody(ctx, SaveAccountingRulesRequest.class);
+            return writeService.saveAccountingRules(ctx.pathParam("id"), req.content(), req.scope(),
+                ctx.queryParam("source"));
+        }).query(SOURCE).body(SaveAccountingRulesRequest.class);
 
         if (importService != null) {
-            app.post("/api/v1/files/{id}/import/pdf", ctx -> {
+            api.post("/api/v1/files/{id}/import/pdf", ImportResponse.class, ctx -> {
                 String id = ctx.pathParam("id");
                 List<dev.folio.core.model.ImportModels.UploadedFile> uploads = extractUploads(ctx);
                 boolean dryRun = parseImportDryRun(ctx);
@@ -182,14 +205,18 @@ public class WriteRoutes {
                 String source = paramOrForm(ctx, "source");
                 if (dryRun && parseImportBool(ctx, "stream", false)) {
                     streamPdfPreview(ctx, id, uploads, portfolioUuid, accountUuid, skipDuplicates, source);
-                    return;
+                    return null;
                 }
                 ImportResponse res = importService.importPdf(
                     id, uploads, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
-                ctx.status(res.dryRun() ? 200 : 201).json(res);
-            });
+                ctx.status(res.dryRun() ? 200 : 201);
+                return res;
+            }).form(FILES, FILE, IMPORT_DRY_RUN, SKIP_DUPLICATES, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
+                ApiParam.bool("stream", "With dryRun: answer as NDJSON, one line per analyzed file, then the result"))
+              .status(200, 201)
+              .stream("application/x-ndjson", ImportStreamLine.class);
 
-            app.post("/api/v1/files/{id}/import/csv", ctx -> {
+            api.post("/api/v1/files/{id}/import/csv", ImportResponse.class, ctx -> {
                 String id = ctx.pathParam("id");
                 List<dev.folio.core.model.ImportModels.UploadedFile> uploads = extractUploads(ctx);
                 if (uploads.isEmpty()) {
@@ -203,8 +230,11 @@ public class WriteRoutes {
                 String source = paramOrForm(ctx, "source");
                 ImportResponse res = importService.importCsv(
                     id, uploads.get(0), preset, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
-                ctx.status(res.dryRun() ? 200 : 201).json(res);
-            });
+                ctx.status(res.dryRun() ? 200 : 201);
+                return res;
+            }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
+                ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"))
+              .status(200, 201);
         }
     }
 
@@ -242,7 +272,7 @@ public class WriteRoutes {
         java.io.OutputStream out = ctx.res().getOutputStream();
         boolean[] started = {false};
         Object lock = new Object();
-        java.util.function.Consumer<Object> emit = line -> {
+        java.util.function.Consumer<ImportStreamLine> emit = line -> {
             synchronized (lock) {
                 try {
                     if (!started[0]) {
@@ -260,13 +290,13 @@ public class WriteRoutes {
         };
         try {
             ImportResponse res = importService.previewPdf(fileId, uploads, portfolioUuid, accountUuid,
-                skipDuplicates, source, p -> emit.accept(java.util.Map.of("type", "file", "progress", p)));
-            emit.accept(java.util.Map.of("type", "result", "response", res));
+                skipDuplicates, source, p -> emit.accept(new ImportFileLine("file", p)));
+            emit.accept(new ImportResultLine("result", res));
         } catch (Exception e) {
             synchronized (lock) {
                 if (!started[0]) throw e;
             }
-            emit.accept(java.util.Map.of("type", "error", "problem", ProblemDetail.of(ctx.path(), e)));
+            emit.accept(new ImportErrorLine("error", ProblemDetail.of(ctx.path(), e)));
         }
     }
 
