@@ -1,0 +1,3 @@
+curl -s -o /dev/null -w "%{http_code} %{content_type}\n" $BASE/api/v1/nothing  ->  200 text/html
+curl -s -o /dev/null -w "%{http_code} %{content_type}\n" $BASE/assets/missing.js  ->  200 text/html
+curl -s -w "%{http_code} %{content_type}\n" $BASE/api/v1/files/nope/holdings  ->  404 application/problem+json
