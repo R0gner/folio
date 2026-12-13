@@ -1,0 +1,6 @@
+[main] INFO dev.folio.FolioApplication - Folio v0.2.10 started on http://0.0.0.0:37123 in 1639 ms (dataDir=.../data, files=1, authMode=none, readOnly=false)
+[folio-fx-rates] INFO dev.folio.service.ExchangeRateService - ECB exchange rates updated in 2843 ms (.../data/exchange-rates)
+
+# curl samples (fresh launch, same unchanged sample.xml):
+# first 3 responses: totalProfitLoss -1256.59, Amazon exitValue 1282.76
+# from ~5 s after launch: totalProfitLoss -1313.72, Amazon exitValue 1284.66
