@@ -35,6 +35,7 @@ Preconditions:
 
 ## Gotchas
 
+- Holdings value all bookings: their interval starts the day before the file's first booking, so a buy on that very day keeps its purchase cost (PP values an interval's start day after its bookings).
 - Load speed with a long history: add a few thousand synthetic BUY/SELL bookings to one security of a disposable copy via `POST /changes` (`transactions.create`, at most ~400 per request or the body is rejected as too large). The security page must open in about a second on a phone viewport at 4x CPU throttling, and the activity list must start with 50 rows that grow on scroll.
 
 - Indices (PP securities without currency, e.g. `Dax` in `sample.xml`) open normally and show prices as plain numbers without a currency sign.

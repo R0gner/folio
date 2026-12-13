@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useHoldingsQuery,
   useOverviewQuery,
@@ -48,6 +48,7 @@ export function OverviewPage() {
     currency,
     locale,
     filter,
+    dateRange,
     setSelectedTaxonomyId,
     resolveActiveTaxonomy,
   } = usePortfolio();
@@ -57,8 +58,10 @@ export function OverviewPage() {
   const securityLink = useSecurityLinkProps();
   const overviewQuery = useOverviewQuery();
   const performanceQuery = usePerformanceQuery();
-  const holdingsQuery = useHoldingsQuery(false);
-  const taxonomiesQuery = useTaxonomiesQuery();
+  // Allocation and top holdings follow a past period's end, like the KPIs above them.
+  const periodEnd = pastPeriodEnd(dateRange);
+  const holdingsQuery = useHoldingsQuery(false, periodEnd);
+  const taxonomiesQuery = useTaxonomiesQuery(periodEnd);
 
   useScrollRestoration(Boolean(overviewQuery.data && holdingsQuery.data));
 
@@ -342,7 +345,6 @@ export function OverviewPage() {
                 ) : undefined
               }
               chartClassName="h-[200px]"
-              maxLegendItems={8}
             />
           ) : overviewAllocation && overviewAllocation.slices.length > 0 ? (
             <>
@@ -360,7 +362,7 @@ export function OverviewPage() {
                     centerLabel={t('common.total')}
                   />
                   <ul className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
-                    {overviewAllocation.slices.slice(0, 6).map((slice, idx) => (
+                    {overviewAllocation.slices.map((slice, idx) => (
                       <li
                         key={slice.id}
                         className="flex items-center justify-between gap-2 text-xs"

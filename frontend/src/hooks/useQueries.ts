@@ -6,8 +6,21 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
-import type { Change, CsvImportPreset, ImportFileProgress, PortfolioFileSummary, TradeSortField, TradeStatusFilter } from '@/api/types';
+import type {
+  Change,
+  CsvImportPreset,
+  ImportFileProgress,
+  OverviewResponse,
+  PortfolioFileSummary,
+  TaxonomiesResponse,
+  TaxonomyHistoryResponse,
+  TradeSortField,
+  TradeStatusFilter,
+} from '@/api/types';
+import { localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
 
@@ -57,7 +70,10 @@ export function useInfiniteLedgerQuery(uuid: string | undefined, pageSize = 50) 
 export function useOverviewQuery() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const { t } = useTranslation();
+  const select = useCallback((data: OverviewResponse) => localizeOverview(data, t), [t]);
   return useQuery({
+    select,
     queryKey: ['overview', selectedFileId, filter, currency, dateRange.from, dateRange.to],
     queryFn: () =>
       api.getOverview(selectedFileId!, {
@@ -90,14 +106,16 @@ export function usePerformanceQuery() {
   });
 }
 
-export function useHoldingsQuery(includeZero = false) {
+/** `to`: value the holdings as of that day (default today). */
+export function useHoldingsQuery(includeZero = false, to?: string) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['holdings', selectedFileId, filter, currency, includeZero],
+    queryKey: ['holdings', selectedFileId, filter, currency, includeZero, to],
     queryFn: () =>
       api.getHoldings(selectedFileId!, {
         filter,
+        to,
         currency,
         includeZero,
       }),
@@ -164,16 +182,21 @@ export function useDividendsQuery(overrideRange?: { from?: string; to?: string }
   });
 }
 
-export function useTaxonomiesQuery() {
+/** `to`: value the categories as of that day (default today). */
+export function useTaxonomiesQuery(to?: string) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
+  const { t } = useTranslation();
+  const select = useCallback((data: TaxonomiesResponse) => localizeTaxonomies(data, t), [t]);
   return useQuery({
-    queryKey: ['taxonomies', selectedFileId, filter, currency],
+    queryKey: ['taxonomies', selectedFileId, filter, currency, to],
     queryFn: () =>
       api.getTaxonomies(selectedFileId!, {
         filter,
+        to,
         currency,
       }),
+    select,
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -195,7 +218,10 @@ export function useTaxonomyTreeQuery() {
 export function useTaxonomyHistoryQuery(taxonomyId: string | null | undefined) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const { t } = useTranslation();
+  const select = useCallback((data: TaxonomyHistoryResponse) => localizeTaxonomyHistory(data, t), [t]);
   return useQuery({
+    select,
     queryKey: [
       'taxonomy-history',
       selectedFileId,

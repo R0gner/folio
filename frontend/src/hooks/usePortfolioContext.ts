@@ -64,6 +64,11 @@ export function timeframeToDateRange(timeframe: TimeframeKey): { from?: string; 
   return { from: formatIsoDate(start), to };
 }
 
+/** The period's end when it lies in the past, for as-of reads (holdings, taxonomies); today otherwise. */
+export function pastPeriodEnd(dateRange: { to: string }): string | undefined {
+  return dateRange.to < formatIsoDate(new Date()) ? dateRange.to : undefined;
+}
+
 export interface PortfolioContextValue {
   files: PortfolioFileSummary[];
   setFiles: (files: PortfolioFileSummary[]) => void;

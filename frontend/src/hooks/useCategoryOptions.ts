@@ -3,9 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory, TaxonomyDetail } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomyTreeQuery } from '@/hooks/useQueries';
-
-/** PP's pseudo category for unclassified holdings; not a filterable category. */
-const UNASSIGNED_ID = '$unassigned$';
+import { UNASSIGNED_ID } from '@/lib/unassigned';
 
 export interface CategoryNode {
   /** Filter value `<taxonomyId>:<categoryId>`; the taxonomy itself uses its bare id. */
