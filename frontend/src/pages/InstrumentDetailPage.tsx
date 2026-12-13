@@ -414,7 +414,7 @@ export function InstrumentDetailPage() {
 
       {/* Unified activity card: Transactions (N) | Trades (M) | Dividends (K) */}
       {(isInitialLoading || hasHistory) && (
-        <div ref={activityRef} className="scroll-mt-16">
+        <div ref={activityRef}>
           <PageSection>
             <PageTabs
               value={activeTab}

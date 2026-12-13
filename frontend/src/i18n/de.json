@@ -23,6 +23,7 @@
     "mobile": "Mobile Navigation"
   },
   "controls": {
+    "skipToContent": "Zum Inhalt springen",
     "allDepots": "Alle Konten & Depots",
     "portfolioFile": "Portfolio-Datei",
     "depotFilter": "Konten & Depots",

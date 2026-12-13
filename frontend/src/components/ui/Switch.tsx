@@ -6,6 +6,8 @@ export interface SwitchProps {
   onCheckedChange: (checked: boolean) => void;
   /** Visible label, rendered next to the track and used as the accessible name. */
   label: string;
+  /** Ignores presses (e.g. while its change is saving). Stays focusable: a disabled button would drop
+   *  keyboard focus to `<body>`, so the user could not toggle back with Space. */
   disabled?: boolean;
   className?: string;
 }
@@ -21,10 +23,10 @@ export function Switch({ checked, onCheckedChange, label, disabled = false, clas
       type="button"
       role="switch"
       aria-checked={checked}
-      disabled={disabled}
-      onClick={() => acceptPress() && onCheckedChange(!checked)}
+      aria-disabled={disabled || undefined}
+      onClick={() => !disabled && acceptPress() && onCheckedChange(!checked)}
       className={cn(
-        'inline-flex items-center gap-2 rounded-md text-xs font-medium text-fg-muted cursor-pointer min-h-8 max-md:min-h-11 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center gap-2 rounded-md text-xs font-medium text-fg-muted cursor-pointer min-h-8 max-md:min-h-11 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
         className,
       )}
     >

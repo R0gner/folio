@@ -23,6 +23,7 @@
     "mobile": "Mobile navigation"
   },
   "controls": {
+    "skipToContent": "Skip to content",
     "allDepots": "All Accounts & Depots",
     "portfolioFile": "Portfolio file",
     "depotFilter": "Accounts & depots",
