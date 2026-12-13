@@ -52,11 +52,15 @@ DEFAULTS = {
         "cache_read_weight": 0.1,
         "max_wall_minutes": 0,
         "max_tasks": 0,  # attempts started in this run
+        # Per limit group (see limit_group): {"claude": {"max_tokens": N}} stops new tasks of that group only,
+        # e.g. to keep part of a subscription for other work. Weighted like max_tokens.
+        "groups": {},
     },
     "rate_limit": {
         "patterns": [r"rate.?limit", r"usage limit", r"too many requests", r"\b429\b", r"quota",
                      r"overloaded", r"resource.?exhausted"],
         "backoff_seconds": [300, 900, 1800, 3600],
+        "reset_margin_seconds": 120,  # added to a reset time read from the limit message
     },
     "env": {
         "checkout": "",  # built Folio checkout the agents test (never your dev checkout)
@@ -252,19 +256,97 @@ def add_task(st: Store, role, feature, title, spec="", priority=50, parent=None,
 
 # ---------------------------------------------------------------- budget, leases, claims
 
-def tokens_used(st: Store, cfg: dict) -> int:
+def tokens_used(st: Store, cfg: dict, group: str | None = None) -> int:
+    where, args = "", []
+    if group is not None:
+        roles = [r for r in ROLES if limit_group(cfg, r) == group]
+        if not roles:
+            return 0
+        where, args = " WHERE role IN (%s)" % ",".join("?" * len(roles)), roles
     r = st.c.execute("SELECT COALESCE(SUM(tokens_in),0), COALESCE(SUM(tokens_out),0), COALESCE(SUM(cache_read),0),"
-                     " COALESCE(SUM(cache_write),0) FROM attempts").fetchone()
+                     " COALESCE(SUM(cache_write),0) FROM attempts" + where, args).fetchone()
     return int(r[0] + r[1] + r[3] + r[2] * float(cfg["budget"]["cache_read_weight"]))
+
+
+def limit_group(cfg: dict, role: str) -> str:
+    """Which usage limit a role draws from. Roles sharing a CLI/subscription share a group, so a rate limit of
+    one provider pauses only its own roles. Default: the program name of the role's command (`claude`,
+    `opencode`, ...); set `limit_group` in [roles.<role>] to group differently."""
+    rc = cfg["roles"].get(role) or {}
+    if rc.get("limit_group"):
+        return str(rc["limit_group"])
+    try:
+        argv = shlex.split(rc.get("command", ""))
+    except ValueError:
+        argv = []
+    return os.path.basename(argv[0]) if argv else "default"
+
+
+def group_block(st: Store, cfg: dict, group: str) -> tuple[str | None, str]:
+    """Why tasks of this limit group may not start now: ("backoff" | "budget", detail) or (None, "")."""
+    until = float(st.meta(f"backoff_until:{group}", 0) or 0)
+    if until > now_ts():
+        return "backoff", f"{group}: rate limit, paused until {iso(until)}"
+    cap = (cfg["budget"]["groups"].get(group) or {}).get("max_tokens", 0)
+    if cap and tokens_used(st, cfg, group) >= cap:
+        return "budget", f"{group}: token budget used up"
+    return None, ""
+
+
+_MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
+
+
+def parse_reset(text: str, now: float | None = None) -> float | None:
+    """Reads when a usage limit resets from a CLI's limit message, as a timestamp; None when it says nothing
+    usable. Understands an epoch after '|' (older Claude Code), ISO timestamps, 'retry after N s/min', and
+    'resets [at] 5pm' / 'resets Dec 16, 9am' with an optional '(Area/City)' time zone (else local time)."""
+    now = now or now_ts()
+    horizon = now + 8 * 86400
+    ok = lambda ts: ts if ts and now < ts <= horizon else None  # noqa: E731
+    m = re.search(r"\|(\d{10})\b", text)
+    if m:
+        return ok(float(m.group(1)))
+    m = re.search(r"retry[- ]?after\D{0,3}(\d+)\s*(s|sec|seconds?|m|min|minutes?)?\b", text, re.I)
+    if m:
+        n = int(m.group(1)) * (60 if (m.group(2) or "s").lower().startswith("m") else 1)
+        return ok(now + n)
+    m = re.search(r"reset\w*\D{0,12}(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)",
+                  text, re.I)
+    if m:
+        try:
+            d = datetime.fromisoformat(m.group(1).replace("Z", "+00:00"))
+            return ok((d if d.tzinfo else d.astimezone()).timestamp())
+        except ValueError:
+            pass
+    m = re.search(r"resets?\s+(?:at\s+|on\s+)?(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?"
+                  r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b(?:\s*\(([A-Za-z_]+/[A-Za-z_/]+)\))?", text, re.I)
+    if m:
+        mon, day, hour, minute, ampm, zone = m.groups()
+        tz = None
+        if zone:
+            with contextlib.suppress(Exception):
+                from zoneinfo import ZoneInfo
+                tz = ZoneInfo(zone)
+        base = datetime.fromtimestamp(now, tz) if tz else datetime.fromtimestamp(now).astimezone()
+        h = int(hour) % 12 + (12 if ampm.lower() == "pm" else 0)
+        try:
+            cand = base.replace(hour=h, minute=int(minute or 0), second=0, microsecond=0)
+            if mon and mon.lower()[:3] in _MONTHS:
+                cand = cand.replace(month=_MONTHS[mon.lower()[:3]], day=int(day))
+                if cand.timestamp() <= now:
+                    cand = cand.replace(year=cand.year + 1)
+            elif cand.timestamp() <= now:
+                cand = datetime.fromtimestamp(cand.timestamp() + 86400, cand.tzinfo)
+        except ValueError:
+            return None
+        return ok(cand.timestamp())
+    return None
 
 
 def gate(st: Store, cfg: dict) -> tuple[str | None, str]:
     """Why no new task may start now: (reason, detail); reason None = go."""
     if os.path.exists(st.stop_file):
         return "stop", "stop file present"
-    until = float(st.meta("backoff_until", 0))
-    if until > now_ts():
-        return "backoff", f"rate-limit backoff until {iso(until)}"
     b = cfg["budget"]
     started = float(st.meta("run_started_at", 0) or 0)
     if b["max_wall_minutes"] and started and now_ts() - started > b["max_wall_minutes"] * 60:
@@ -308,15 +390,24 @@ def claim(st: Store, cfg: dict, owner: str, role: str | None = None, roles=None)
             open_by_phase[r["role"]] = r["n"]
         rows = c.execute("SELECT * FROM tasks WHERE status='pending'").fetchall()
         rows = sorted(rows, key=lambda r: (PHASE[r["role"]], r["priority"], r["created_at"], r["id"]))
-        pick = None
+        pick, blocked = None, {}
         for r in rows:
             if (role and r["role"] != role) or (roles is not None and r["role"] not in roles):
                 continue
             if any(open_by_phase[x] for x in ROLES[:PHASE[r["role"]]]):
                 continue  # an earlier phase still has open work
+            g = limit_group(cfg, r["role"])
+            if g not in blocked:
+                blocked[g] = group_block(st, cfg, g)
+            if blocked[g][0]:
+                continue  # this provider is paused or over its budget; other groups may still run
             pick = r
             break
         if not pick:
+            why = [b for b in blocked.values() if b[0]]
+            if why:
+                reason = "backoff" if any(b[0] == "backoff" for b in why) else "budget"
+                return {"task": None, "reason": reason, "detail": "; ".join(b[1] for b in why)}
             return {"task": None, "reason": "waiting" if rows or any(open_by_phase.values()) else "empty",
                     "detail": f"{len(rows)} pending, gated by earlier phases" if rows else "nothing pending"}
         token = uuid.uuid4().hex
@@ -336,8 +427,10 @@ def heartbeat(st: Store, cfg: dict, tid: str, token: str, agent_pid: int | None 
     return n == 1
 
 
-def release(st: Store, cfg: dict, tid: str, token: str | None, outcome: str, note: str = "") -> str | None:
-    """Ends a claim that did not finish. outcome: rate_limited (no attempt counted, global backoff),
+def release(st: Store, cfg: dict, tid: str, token: str | None, outcome: str, note: str = "",
+            reset_at: float | None = None) -> str | None:
+    """Ends a claim that did not finish. outcome: rate_limited (no attempt counted; the task's limit group pauses
+    until reset_at + margin when the CLI said when the limit resets, else for an escalating backoff),
     interrupted (operator stopped the runner; no attempt), error | timeout | no_result (attempt counted;
     failed after max_attempts)."""
     with st.tx() as c:
@@ -345,10 +438,15 @@ def release(st: Store, cfg: dict, tid: str, token: str | None, outcome: str, not
         if not t or t["status"] != "claimed" or (token is not None and t["claim_token"] != token):
             return t["status"] if t else None
         if outcome == "rate_limited":
-            hits = int(st.meta("consecutive_rate_limits", 0)) + 1
+            g = limit_group(cfg, t["role"])
+            hits = int(st.meta(f"consecutive_rate_limits:{g}", 0) or 0) + 1
             steps = cfg["rate_limit"]["backoff_seconds"] or [0]
-            st.set_meta("consecutive_rate_limits", hits, c)
-            st.set_meta("backoff_until", now_ts() + steps[min(hits - 1, len(steps) - 1)], c)
+            st.set_meta(f"consecutive_rate_limits:{g}", hits, c)
+            if reset_at and reset_at > now_ts():
+                until = reset_at + float(cfg["rate_limit"]["reset_margin_seconds"])
+            else:
+                until = now_ts() + steps[min(hits - 1, len(steps) - 1)]
+            st.set_meta(f"backoff_until:{g}", until, c)
             c.execute("UPDATE tasks SET status='pending', claim_token=NULL, owner=NULL, agent_pid=NULL,"
                       " rate_limit_hits=rate_limit_hits+1 WHERE id=?", (tid,))
             new = "pending"
@@ -376,7 +474,7 @@ def finish(st: Store, tid: str, token: str | None, status: str, text: str) -> st
         c.execute("UPDATE tasks SET status=?, finished_at=?, result=?, claim_token=NULL, agent_pid=NULL,"
                   " attempts=attempts+? WHERE id=?", (status, now_ts(), text, 1 if status == "failed" else 0, tid))
         if status == "done":
-            st.set_meta("consecutive_rate_limits", 0, c)
+            st.set_meta(f"consecutive_rate_limits:{limit_group(st.config(), t['role'])}", 0, c)
         st.log(tid, status, text[:500], c)
     return status
 
@@ -969,7 +1067,10 @@ def end_agent(st: Store, cfg: dict, r: Running, rc: int):
         release(st, cfg, t["id"], t["claim_token"], "interrupted")
     elif is_rate_limited(cfg, rc, so, se):
         outcome = "rate_limited"
-        release(st, cfg, t["id"], t["claim_token"], "rate_limited", f"exit {rc}")
+        msg = tail(se) + "\n" + "\n".join(tail(so, 3000).splitlines()[-3:])
+        reset_at = parse_reset(msg)
+        release(st, cfg, t["id"], t["claim_token"], "rate_limited",
+                f"exit {rc}" + (f", resets {iso(reset_at)}" if reset_at else ""), reset_at=reset_at)
     elif rc == 0 and os.path.exists(os.path.join(r.workdir, "result.md")):
         with open(os.path.join(r.workdir, "result.md"), encoding="utf-8") as f:
             finish(st, t["id"], t["claim_token"], "done", f.read())
@@ -1082,8 +1183,8 @@ def cmd_run(a, st: Store):
                 if res["reason"] in ("stop", "budget"):
                     stopping = res["reason"]
                     log(f"no new tasks: {res['detail']}; waiting for {len(running)} running agent(s)")
-                elif res["reason"] == "backoff" and st.meta("logged_backoff") != st.meta("backoff_until"):
-                    st.set_meta("logged_backoff", st.meta("backoff_until"))
+                elif res["reason"] == "backoff" and st.meta("logged_backoff") != res["detail"]:
+                    st.set_meta("logged_backoff", res["detail"])
                     log(res["detail"])
                 last_reason = res["reason"]
                 break
@@ -1240,6 +1341,9 @@ def cmd_status(a, st):
     reason, detail = gate(st, cfg)
     s.update({"run_id": st.meta("run_id"), "gate": reason or "go", "gate_detail": detail,
               "weighted_tokens": tokens_used(st, cfg),
+              "limit_groups": {g: {"weighted_tokens": tokens_used(st, cfg, g),
+                                   "blocked": group_block(st, cfg, g)[1] or None}
+                               for g in sorted({limit_group(cfg, r) for r in cfg["roles"]})},
               "claimed": [{k: r[k] for k in ("id", "role", "owner", "agent_pid")} | {"heartbeat": iso(r["heartbeat_at"])}
                           for r in st.q("SELECT * FROM tasks WHERE status='claimed'")]})
     out(s)
@@ -1258,7 +1362,8 @@ def cmd_stop(a, st):
     if a.clear:
         with contextlib.suppress(FileNotFoundError):
             os.remove(st.stop_file)
-        st.set_meta("backoff_until", 0)
+        with st.tx() as c:
+            c.execute("DELETE FROM meta WHERE key LIKE 'backoff_until:%'")
         out({"stop": False})
     else:
         open(st.stop_file, "w").close()

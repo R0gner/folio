@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -98,20 +99,72 @@ class QueueTest(Base):
         self.assertEqual((row["attempts"], row["rate_limit_hits"]), (0, 1))
         res = self.claim()
         self.assertEqual(res["reason"], "backoff")
-        first_until = float(self.st.meta("backoff_until"))
+        first_until = float(self.st.meta("backoff_until:default"))
         self.assertAlmostEqual(first_until - time.time(), 300, delta=5)
         # three more rate limits never make the task fail; the backoff escalates
         for _ in range(3):
-            self.st.set_meta("backoff_until", 0)
+            self.st.set_meta("backoff_until:default", 0)
             t = self.claim()["task"]
             swarm.release(self.st, self.cfg, tid, t["claim_token"], "rate_limited")
         self.assertEqual(self.st.task(tid)["status"], "pending")
         self.assertEqual(self.st.task(tid)["attempts"], 0)
-        self.assertAlmostEqual(float(self.st.meta("backoff_until")) - time.time(), 3600, delta=5)
-        self.st.set_meta("backoff_until", 0)
+        self.assertAlmostEqual(float(self.st.meta("backoff_until:default")) - time.time(), 3600, delta=5)
+        self.st.set_meta("backoff_until:default", 0)
         t = self.claim()["task"]
         swarm.finish(self.st, tid, t["claim_token"], "done", "ok")
-        self.assertEqual(self.st.meta("consecutive_rate_limits"), "0")
+        self.assertEqual(self.st.meta("consecutive_rate_limits:default"), "0")
+
+    def test_rate_limit_pauses_only_its_own_cli(self):
+        self.cfg["roles"] = {"tester": {"command": "opencode run -m {model}"},
+                             "reviewer": {"command": "claude -p --model {model}"}}
+        self.assertEqual((swarm.limit_group(self.cfg, "tester"), swarm.limit_group(self.cfg, "reviewer")),
+                         ("opencode", "claude"))
+        a = swarm.add_task(self.st, "tester", "f", "a", "s")
+        b = swarm.add_task(self.st, "tester", "f", "b", "s")
+        t = self.claim()["task"]
+        reset = time.time() + 3 * 3600
+        swarm.release(self.st, self.cfg, t["id"], t["claim_token"], "rate_limited", reset_at=reset)
+        # the reset time from the limit message wins over the escalating backoff (plus the margin)
+        self.assertAlmostEqual(float(self.st.meta("backoff_until:opencode")), reset + 120, delta=1)
+        res = self.claim()
+        self.assertEqual(res["reason"], "backoff")
+        self.assertIn("opencode", res["detail"])
+        # a claude rate limit leaves opencode roles alone
+        self.st.set_meta("backoff_until:opencode", 0)
+        self.st.set_meta("backoff_until:claude", time.time() + 600)
+        self.assertIn(self.claim()["task"]["id"], (a, b))
+
+    def test_group_token_budget_stops_only_that_group(self):
+        self.cfg["roles"] = {"planner": {"command": "claude -p"}, "tester": {"command": "opencode run"}}
+        self.cfg["budget"]["groups"] = {"claude": {"max_tokens": 100}}
+        p = swarm.add_task(self.st, "planner", "f", "p", "s")
+        t = self.claim()["task"]
+        self.st.c.execute("INSERT INTO attempts(task_id, role, started_at, tokens_in) VALUES(?,?,?,?)",
+                          (p, "planner", time.time(), 500))
+        self.st.c.commit()
+        swarm.finish(self.st, p, t["claim_token"], "done", "ok")
+        swarm.add_task(self.st, "planner", "f", "p2", "s", priority=1)
+        res = self.claim()
+        self.assertEqual((res["task"], res["reason"]), (None, "budget"))
+        self.assertIn("claude", res["detail"])
+
+    def test_parse_reset(self):
+        now = 1_800_000_000.0  # fixed clock
+        self.assertEqual(swarm.parse_reset("Claude AI usage limit reached|1800003600", now), 1800003600)
+        self.assertEqual(swarm.parse_reset("429 Too Many Requests, retry-after: 90", now), now + 90)
+        self.assertEqual(swarm.parse_reset("rate limited, retry after 5 minutes", now), now + 300)
+        iso_ts = swarm.parse_reset("limit reached, resets at 2027-01-15T10:00:00Z", now)
+        self.assertEqual(iso_ts, datetime(2027, 1, 15, 10, tzinfo=timezone.utc).timestamp())
+        t = swarm.parse_reset("5-hour limit reached - resets 5pm (Europe/Berlin)", now)
+        from zoneinfo import ZoneInfo
+        d = datetime.fromtimestamp(t, ZoneInfo("Europe/Berlin"))
+        self.assertEqual((d.hour, d.minute), (17, 0))
+        self.assertTrue(now < t <= now + 86400)
+        w = swarm.parse_reset("Weekly limit reached - resets Jan 18, 9am (Europe/Berlin)", now)
+        d = datetime.fromtimestamp(w, ZoneInfo("Europe/Berlin"))
+        self.assertEqual((d.month, d.day, d.hour), (1, 18, 9))
+        self.assertIsNone(swarm.parse_reset("usage limit reached", now))
+        self.assertIsNone(swarm.parse_reset("resets at 1999-01-01T00:00:00Z", now))  # past: escalate instead
 
     def test_errors_count_attempts_and_failed_is_not_done(self):
         tid = swarm.add_task(self.st, "tester", "f", "t", "s")
@@ -249,8 +302,10 @@ class RunnerHelpersTest(Base):
 
     def test_example_config_parses(self):
         cfg = swarm.load_config(os.path.join(os.path.dirname(HERE), "swarm.config.example.toml"))
-        self.assertEqual(cfg["roles"]["tester"]["model"], "haiku")
+        self.assertEqual(cfg["roles"]["planner"]["model"], "opus")
         self.assertEqual(cfg["budget"]["max_tokens"], 150_000_000)
+        # the recommended mix runs on two CLIs, so two independent limit groups
+        self.assertEqual({swarm.limit_group(cfg, r) for r in cfg["roles"]}, {"claude", "opencode"})
 
 
 class Seeded(Base):

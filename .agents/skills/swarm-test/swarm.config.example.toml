@@ -14,14 +14,21 @@ auto_consolidate = true     # queue one reviewer task per feature when all teste
 [budget]                    # 0 = unlimited. When a budget is used up no new task starts; running ones finish.
 max_tokens = 150_000_000    # weighted: input + output + cache writes + cache_read_weight * cache reads
 cache_read_weight = 0.1
-max_wall_minutes = 270      # stay inside a 5 h usage window with room for the consolidation round
+max_wall_minutes = 0        # 0 = no limit; a run paused by a usage limit resumes at the reset time
 max_tasks = 0               # attempts started
+
+# Optional cap per limit group (see [roles] below): keeps part of a subscription free for other work.
+# [budget.groups.claude]
+# max_tokens = 40_000_000
 
 [rate_limit]
 # A non-zero exit whose stderr tail (or last output lines) matches is a rate limit: the task goes back to
-# pending WITHOUT counting an attempt and no agent starts until the backoff has passed (escalating).
+# pending WITHOUT counting an attempt, and only the roles of the same limit group (by default the CLI program,
+# e.g. all `claude` roles) pause. They resume at the reset time the CLI printed (plus a margin) or, when it
+# printed none, after an escalating backoff. Roles on another CLI/subscription keep running.
 patterns = ['rate.?limit', 'usage limit', 'too many requests', '\b429\b', 'quota', 'overloaded', 'resource.?exhausted']
 backoff_seconds = [300, 900, 1800, 3600]
+reset_margin_seconds = 120
 
 [env]
 # Safety comes from the environment, not from CLI flags: a dedicated, built checkout that only the swarm uses
@@ -43,20 +50,27 @@ max_new_issues = 120        # `file` refuses to create more; consolidate harder 
 # ---------------------------------------------------------------------------------------------------------
 # Roles. `command` is split like a shell command line; placeholders: {model}, {prompt_file}, {workdir}.
 # Without {prompt_file} the prompt is sent on stdin. The agent runs in its work dir with SWARM, SWARM_TASK_ID,
-# SWARM_CLAIM, SWARM_WORKDIR and TMPDIR set. Token usage is read from the last JSON line with a `usage`
-# object in the agent's stdout (Claude Code stream-json); other CLIs report 0 unless they print one.
+# SWARM_CLAIM, SWARM_WORKDIR and TMPDIR set. Token usage is read from the agent's JSON output (Claude Code
+# stream-json result event, or the per-step token events of `opencode run --format json`).
+# `limit_group = "<name>"` puts a role into another usage-limit group than its CLI's program name.
 #
 # Headless agents need their CLI's non-interactive permission mode, otherwise every tool call is refused.
 # That is acceptable only because the environment above is the boundary (dedicated checkout, throwaway data,
 # no credentials); never run a swarm from your developer checkout or a machine with production access.
+#
+# Recommended mix from the calibration run (50 planted bugs): a strong model plans, a mid model consolidates,
+# a cheap fast model tests. Each CLI uses its own login and its own limits. Calibrate any other mix first.
 
 [roles.planner]
-model = "sonnet"
+model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 
 [roles.tester]
-model = "haiku"
-command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
+# OpenCode: prompt on stdin; `--auto` approves every tool call that is not explicitly denied (the environment
+# above is the boundary); `--standalone` gives each agent its own server. Models are `provider/model` as
+# `opencode models` lists them.
+model = "opencode-go/deepseek-v4.1-flash"
+command = "opencode run --standalone --archived --auto --format json -m {model}"
 
 [roles.reviewer]
 model = "sonnet"
@@ -66,13 +80,10 @@ command = "claude -p --model {model} --output-format stream-json --verbose --per
 model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 
-# OpenCode (verified with opencode 2.4): prompt on stdin, `--format json` prints one event per line and the
-# runner sums `part.tokens` of every step. Models are `provider/model` as `opencode models` lists them.
-# `--auto` approves every tool call that is not explicitly denied: the environment above is the boundary.
-# `--standalone` gives each agent its own server (no shared background service between parallel agents).
+# Single-CLI alternative: tester on Claude Code too.
 # [roles.tester]
-# model = "<provider>/<small model>"
-# command = "opencode run --standalone --archived --auto --format json -m {model}"
+# model = "haiku"
+# command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 #
 # Other agent CLIs (unverified examples: adjust flags to your CLI version, then run the calibration first):
 # [roles.tester]
