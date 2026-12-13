@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
-import type { TaxonomyHistorySeries } from '@/api/types';
+import type { IsoDate, TaxonomyHistorySeries } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
 import { EChart } from './EChart';
@@ -60,7 +60,7 @@ export function TaxonomyHistoryChart({
             seriesName?: string;
             value?: number;
             color?: string;
-            axisValue?: string;
+            axisValue?: IsoDate;
           }>;
           if (items.length === 0) return '';
           const dateLabel = formatDate(items[0].axisValue, locale);
@@ -90,7 +90,7 @@ export function TaxonomyHistoryChart({
         axisLabel: {
           color: tokens.mutedColor,
           fontSize: 10,
-          formatter: (val: string) => formatDate(val, locale, 'short'),
+          formatter: (val: IsoDate) => formatDate(val, locale, 'short'),
         },
       },
       yAxis: {

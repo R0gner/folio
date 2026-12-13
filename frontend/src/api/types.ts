@@ -1,3 +1,10 @@
+/**
+ * A calendar day `YYYY-MM-DD` (Java `LocalDate`), not an instant: format it with `formatDate`, turn it into
+ * a `Date` only via `lib/dates` (`parseIsoDate`). `new Date('2024-06-03')` is UTC midnight and shows the
+ * previous day west of UTC.
+ */
+export type IsoDate = string & { readonly __isoDate: true };
+
 export interface ProblemDetail {
   type?: string;
   title?: string;
@@ -66,7 +73,7 @@ export interface CashAccountSummary {
 export interface AccountsResponse {
   fileId: string;
   currency: string;
-  asOf: string;
+  asOf: IsoDate;
   /** Sum of all cash accounts, converted to `currency`. */
   cashTotal: number;
   /** Market value of all depots, in `currency`. */
@@ -84,7 +91,7 @@ export interface LedgerPosition {
   securityCurrency: string;
   shares: number;
   price: number;
-  priceDate: string | null;
+  priceDate: IsoDate | null;
   /** In the report's `reportingCurrency`. */
   marketValue: number;
   weight: number;
@@ -92,7 +99,7 @@ export interface LedgerPosition {
 
 export interface LedgerEntry {
   uuid: string;
-  date: string;
+  date: IsoDate;
   dateTime: string;
   type: string;
   /** Accounts: signed (inflow positive). Depots: gross transaction value. */
@@ -122,7 +129,7 @@ export interface LedgerResponse {
   /** Account currency (accounts) or reporting currency (depots). */
   currency: string;
   reportingCurrency: string;
-  asOf: string;
+  asOf: IsoDate;
   retired: boolean;
   note: string | null;
   balance: number;
@@ -175,8 +182,8 @@ export interface OverviewResponse {
   fileId: string;
   filter: string;
   currency: string;
-  from: string;
-  to: string;
+  from: IsoDate;
+  to: IsoDate;
   kpis: OverviewKpis;
   allocation: OverviewAllocation;
 }
@@ -190,7 +197,7 @@ export interface HoldingItem {
   securityCurrency: string;
   shares: number;
   currentPrice: number | null;
-  currentPriceDate: string | null;
+  currentPriceDate: IsoDate | null;
   marketValue: number;
   costBasis: number;
   averagePurchasePrice: number | null;
@@ -220,7 +227,7 @@ export interface HoldingsResponse {
   fileId: string;
   filter: string;
   currency: string;
-  asOf: string;
+  asOf: IsoDate;
   totalValue: number;
   securitiesValue: number;
   cashValue: number;
@@ -243,7 +250,7 @@ export interface PerformanceKpis {
 }
 
 export interface PerformanceSeriesPoint {
-  date: string;
+  date: IsoDate;
   totalValue: number;
   investedCapital: number;
   accumulatedReturn: number;
@@ -258,7 +265,7 @@ export interface PerformanceCashflowItem {
 }
 
 export interface PerformanceCashflow {
-  date: string;
+  date: IsoDate;
   netAmount: number;
   items: PerformanceCashflowItem[];
 }
@@ -267,8 +274,8 @@ export interface PerformanceResponse {
   fileId: string;
   filter: string;
   currency: string;
-  from: string;
-  to: string;
+  from: IsoDate;
+  to: IsoDate;
   kpis: PerformanceKpis;
   series: PerformanceSeriesPoint[];
   cashflows?: PerformanceCashflow[];
@@ -286,10 +293,10 @@ export interface InstrumentSecurity {
   note: string | null;
   retired: boolean;
   latestPrice: number | null;
-  latestPriceDate: string | null;
+  latestPriceDate: IsoDate | null;
   /** Ratio against the price before the latest one; same number as in the watchlist. */
   changePct: number | null;
-  previousPriceDate: string | null;
+  previousPriceDate: IsoDate | null;
 }
 
 export interface InstrumentPosition {
@@ -306,13 +313,13 @@ export interface InstrumentPosition {
 }
 
 export interface PricePoint {
-  date: string;
+  date: IsoDate;
   close: number;
 }
 
 export interface InstrumentTransaction {
   uuid: string;
-  date: string;
+  date: IsoDate;
   dateTime: string;
   type: string;
   amount: number;
@@ -361,12 +368,12 @@ export interface DividendBySecurity {
   isin: string | null;
   totalAmount: number;
   paymentsCount: number;
-  lastPaymentDate: string | null;
+  lastPaymentDate: IsoDate | null;
 }
 
 export interface DividendPayment {
   uuid: string;
-  date: string;
+  date: IsoDate;
   securityUuid: string | null;
   securityName: string | null;
   accountUuid: string | null;
@@ -383,8 +390,8 @@ export interface DividendsResponse {
   fileId: string;
   filter: string;
   currency: string;
-  from: string;
-  to: string;
+  from: IsoDate;
+  to: IsoDate;
   totalDividends: number;
   totalInterest: number;
   totalTaxes: number;
@@ -437,7 +444,7 @@ export interface TaxonomiesResponse {
   fileId: string;
   filter: string;
   currency: string;
-  asOf: string;
+  asOf: IsoDate;
   taxonomies: TaxonomyDetail[];
 }
 
@@ -454,15 +461,15 @@ export interface TaxonomyHistoryResponse {
   taxonomyId: string;
   taxonomyName: string;
   currency: string;
-  from: string;
-  to: string;
+  from: IsoDate;
+  to: IsoDate;
   dates: string[];
   categories: TaxonomyHistorySeries[];
 }
 
 export interface TransactionItem {
   uuid: string;
-  date: string;
+  date: IsoDate;
   dateTime: string;
   source: 'PORTFOLIO' | 'ACCOUNT' | string;
   type: string;
@@ -541,8 +548,8 @@ export interface TradeItem {
   portfolioName: string | null;
   status: TradeStatus;
   shares: number;
-  entryDate: string;
-  exitDate: string | null;
+  entryDate: IsoDate;
+  exitDate: IsoDate | null;
   holdingPeriodDays: number;
   entryValue: number;
   exitValue: number;
@@ -648,7 +655,7 @@ export interface ImportPreviewItem {
   index: number;
   filename: string;
   type: string;
-  date: string;
+  date: IsoDate;
   securityName: string | null;
   isin: string | null;
   ticker: string | null;
@@ -695,10 +702,10 @@ export type ReportingPeriodType =
 export interface ReportingPeriod {
   code: string;
   type: ReportingPeriodType;
-  params: { years?: number; months?: number; days?: number; from?: string; to?: string; year?: number };
+  params: { years?: number; months?: number; days?: number; from?: IsoDate; to?: IsoDate; year?: number };
   /** PP's interval start (the day before the first day); pass it on as `from`. */
-  from: string;
-  to: string;
+  from: IsoDate;
+  to: IsoDate;
 }
 
 export interface ReportingPeriodsResponse {
@@ -709,7 +716,7 @@ export interface ReportingPeriodsResponse {
 }
 
 /** The global timeframe: a preset or one of the file's reporting periods (range kept for the first render). */
-export type Timeframe = TimeframeKey | { code: string; from: string; to: string };
+export type Timeframe = TimeframeKey | { code: string; from: IsoDate; to: IsoDate };
 
 export interface PatchAccountRequest {
   retired: boolean;
@@ -736,10 +743,10 @@ export interface WatchlistEntry {
   /** Null for securities without currency (PP indices). */
   currency: string | null;
   latestPrice: number | null;
-  latestPriceDate: string | null;
+  latestPriceDate: IsoDate | null;
   /** Ratio against the price before the latest one (with daily quotes: the previous trading day). */
   changePct: number | null;
-  previousPriceDate: string | null;
+  previousPriceDate: IsoDate | null;
 }
 
 export interface Watchlist {

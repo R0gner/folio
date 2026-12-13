@@ -23,4 +23,23 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
+  {
+    // A date-only string parsed by `new Date()` is UTC midnight: the previous day west of UTC (#82, #234).
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/dates.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length>0]",
+          message:
+            'Build dates only in lib/dates: parseIsoDate (YYYY-MM-DD as a local day), parseTimestamp (instants), toIsoDate/todayIsoDate/timeframeStart. `new Date()` (now) is fine.',
+        },
+        {
+          selector: "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
+          message: 'Date.parse reads YYYY-MM-DD as UTC midnight. Use isIsoDate/parseIsoDate or parseTimestamp from lib/dates.',
+        },
+      ],
+    },
+  },
 );

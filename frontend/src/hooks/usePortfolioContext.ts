@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { PortfolioFileSummary, ReportingPeriod, TaxonomyDetail, Timeframe, TimeframeKey } from '@/api/types';
+import type { IsoDate, PortfolioFileSummary, ReportingPeriod, TaxonomyDetail, Timeframe, TimeframeKey } from '@/api/types';
+import { timeframeStart, todayIsoDate } from '@/lib/dates';
 import type { SupportedLocale } from '@/lib/format';
 
 export type ThemeMode = 'dark' | 'light';
@@ -27,46 +28,13 @@ export function pickSmartDefaultTaxonomy(taxonomies: TaxonomyDetail[]): Taxonomy
   return best;
 }
 
-function formatIsoDate(d: Date): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-export function timeframeToDateRange(timeframe: TimeframeKey): { from?: string; to: string } {
-  const today = new Date();
-  const to = formatIsoDate(today);
-  if (timeframe === 'MAX') {
-    return { from: undefined, to };
-  }
-  const start = new Date(today);
-  switch (timeframe) {
-    case '1M':
-      start.setMonth(start.getMonth() - 1);
-      break;
-    case '3M':
-      start.setMonth(start.getMonth() - 3);
-      break;
-    case 'YTD':
-      start.setMonth(0, 1);
-      break;
-    case '1Y':
-      start.setFullYear(start.getFullYear() - 1);
-      break;
-    case '3Y':
-      start.setFullYear(start.getFullYear() - 3);
-      break;
-    case '5Y':
-      start.setFullYear(start.getFullYear() - 5);
-      break;
-  }
-  return { from: formatIsoDate(start), to };
+export function timeframeToDateRange(timeframe: TimeframeKey): { from?: IsoDate; to: IsoDate } {
+  return { from: timeframeStart(timeframe), to: todayIsoDate() };
 }
 
 /** The period's end when it lies in the past, for as-of reads (holdings, taxonomies); today otherwise. */
-export function pastPeriodEnd(dateRange: { to: string }): string | undefined {
-  return dateRange.to < formatIsoDate(new Date()) ? dateRange.to : undefined;
+export function pastPeriodEnd(dateRange: { to: IsoDate }): IsoDate | undefined {
+  return dateRange.to < todayIsoDate() ? dateRange.to : undefined;
 }
 
 export interface PortfolioContextValue {
@@ -86,7 +54,7 @@ export interface PortfolioContextValue {
   setCurrency: (currency: string) => void;
   timeframe: Timeframe;
   setTimeframe: (tf: Timeframe) => void;
-  dateRange: { from?: string; to: string };
+  dateRange: { from?: IsoDate; to: IsoDate };
   /** The file's custom reporting periods (shared with PP desktop). */
   reportingPeriods: ReportingPeriod[];
   selectedTaxonomyId: string | null;

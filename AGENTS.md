@@ -48,7 +48,7 @@ Dependencies flow strictly **downward**:
 4. `api/` — Typed HTTP client and OpenAPI-aligned TypeScript types.
 
 **Non-negotiable frontend invariants:**
-- **Zero financial calculation in TypeScript.** Display values computed by the backend. Only format numbers/dates via `Intl.NumberFormat` / `Intl.DateTimeFormat` according to the active locale.
+- **Zero financial calculation in TypeScript.** Display values computed by the backend. Only format numbers/dates via `Intl.NumberFormat` / `Intl.DateTimeFormat` according to the active locale. API date-only fields are `IsoDate` (a calendar day, not an instant); strings become `Date`s only in `lib/dates.ts`.
 - **Strict TypeScript:** `strict: true`, no `any`, no `@ts-ignore`.
 - **Theme & Accessibility:** Every component must work cleanly in both Dark Mode (Linear-style charcoal) and Light Mode (Notion-style warm light), use `tabular-nums` for financial figures, and expose stable accessible roles/names (`aria-label`, semantic HTML) so verification harnesses never rely on brittle CSS selectors.
 - **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`.
@@ -126,11 +126,11 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Visible error codes are translated | `QuoteSourcesTest.everyErrorCodeIsTranslated` — CI `Backend` |
 | Atomic, guarded saves; snapshot before every write; restore keeps its source | `check-persistence.mjs` (+ `--self-test`) — CI `Frontend`; `PersistenceAndConcurrencyTest` |
 | Feature Map and API contract follow user-facing changes | `check-feature-map.mjs` — CI `Docs` (not required) |
+| Date-only values (`LocalDate`) are calendar days, never parsed with `new Date()` | `IsoDate` brand in `api/types.ts` (`formatDate` takes only `IsoDate`); ESLint `no-restricted-syntax`: `new Date(x)`/`Date.parse` only in `lib/dates.ts` — CI `Frontend` |
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
 | All portfolio writes go through `MutationExecutor`; `api/` holds no business logic | none (planned: ArchUnit) |
 | No hard-coded user-visible strings, translated `aria-label`s | none (planned: lint rule) |
-| Date-only values are never parsed with `new Date()` | none (planned: lint rule + date type) |
 | `Intl` formatters only via `lib/format.ts` | none |
 | Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
 | Java DTOs are records; TS API types match them | none (planned: generated from Java) |

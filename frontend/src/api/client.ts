@@ -38,6 +38,7 @@ import type {
   WatchlistsResponse,
   ReportingPeriodsResponse,
 } from './types';
+import { timeframeStart } from '@/lib/dates';
 
 export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -214,42 +215,13 @@ function fetchDemoJson<T>(relativePath: string): Promise<T> {
   return promise;
 }
 
-function formatLocalIso(d: Date): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+const DEMO_TIMEFRAMES: TimeframeKey[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y'];
 
+/** The demo export has one file per preset timeframe; a custom period falls back to MAX. */
 function resolveDemoTimeframe(from?: string): TimeframeKey {
   if (!from) return 'MAX';
   const today = new Date();
-  const candidates: TimeframeKey[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y'];
-  for (const tf of candidates) {
-    const start = new Date(today);
-    switch (tf) {
-      case '1M':
-        start.setMonth(start.getMonth() - 1);
-        break;
-      case '3M':
-        start.setMonth(start.getMonth() - 3);
-        break;
-      case 'YTD':
-        start.setMonth(0, 1);
-        break;
-      case '1Y':
-        start.setFullYear(start.getFullYear() - 1);
-        break;
-      case '3Y':
-        start.setFullYear(start.getFullYear() - 3);
-        break;
-      case '5Y':
-        start.setFullYear(start.getFullYear() - 5);
-        break;
-    }
-    if (formatLocalIso(start) === from) return tf;
-  }
-  return 'MAX';
+  return DEMO_TIMEFRAMES.find((tf) => timeframeStart(tf, today) === from) ?? 'MAX';
 }
 
 export interface CommonQueryParams {

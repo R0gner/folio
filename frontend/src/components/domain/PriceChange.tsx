@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { IsoDate } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPercent } from '@/lib/format';
@@ -15,7 +16,7 @@ export function PriceChange({
   className,
 }: {
   pct: number | null;
-  previousDate: string | null;
+  previousDate: IsoDate | null;
   compact?: boolean;
   className?: string;
 }) {
