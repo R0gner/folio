@@ -187,7 +187,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
             <>
               <div className="text-sm font-medium text-fg truncate">{p.name}</div>
               <div className="text-[11px] text-fg-muted tabular-nums">
-                {formatShares(p.shares, locale)} {t('instrument.shares')} ×{' '}
+                {t('instrument.shareCount', { count: p.shares, shares: formatShares(p.shares, locale) })} ×{' '}
                 {formatCurrency(p.price, p.securityCurrency, locale)}
               </div>
             </>
@@ -303,7 +303,7 @@ function EntriesList({
               <div className="text-[11px] text-fg-muted tabular-nums">
                 {isAccount
                   ? `${t('accounts.runningBalance')} ${formatCurrency(e.balance, e.currency, locale)}`
-                  : `${formatSignedShares(e.shares, locale)} ${t('instrument.shares')}`}
+                  : t('instrument.shareCount', { count: e.shares, shares: formatSignedShares(e.shares, locale) })}
               </div>
             </>
           ),

@@ -276,7 +276,7 @@ export function PriceHistoryChart({
                   const label = isBuy ? t('instrument.buyMarker') : t('instrument.sellMarker');
                   const sharesPart =
                     tr.tx.shares && tr.tx.shares > 0
-                      ? `${formatShares(tr.tx.shares, locale)} ${t('instrument.shares')}`
+                      ? t('instrument.shareCount', { count: tr.tx.shares, shares: formatShares(tr.tx.shares, locale) })
                       : '';
                   const pricePart = tr.tx.grossPricePerShare
                     ? `@ ${formatCurrency(tr.tx.grossPricePerShare, currency, locale)}`
