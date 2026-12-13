@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { isoDateDayNumber } from '@/lib/dates';
-import { formatCompactAxis, formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { formatCompactAxis, formatCurrency, formatDate, formatPrice, formatShares } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
@@ -274,9 +274,9 @@ export function PriceHistoryChart({
                       ? t('instrument.shareCount', { count: tr.tx.shares, shares: formatShares(tr.tx.shares, locale) })
                       : '';
                   const pricePart = tr.tx.grossPricePerShare
-                    ? `@ ${formatCurrency(tr.tx.grossPricePerShare, currency, locale)}`
+                    ? `@ ${formatPrice(tr.tx.grossPricePerShare, currency, locale)}`
                     : tr.tx.price && tr.tx.price > 0
-                      ? `@ ${formatCurrency(tr.tx.price, tr.tx.currency, locale)}`
+                      ? `@ ${formatPrice(tr.tx.price, tr.tx.currency, locale)}`
                       : '';
                   const amtPart = `(${formatCurrency(tr.tx.amount, tr.tx.currency, locale)})`;
                   const detail = [sharesPart, pricePart, amtPart].filter(Boolean).join(' ');
@@ -292,7 +292,7 @@ export function PriceHistoryChart({
 
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
             <div style="font-size:11px;color:${tokens.mutedColor}">${formatDate(pt.date, locale)}</div>
-            <div style="font-size:15px;font-weight:700;color:${valColor}">${formatCurrency(pt.close, currency, locale)}</div>
+            <div style="font-size:15px;font-weight:700;color:${valColor}">${formatPrice(pt.close, currency, locale)}</div>
             ${tradeHtml}
           </div>`;
         },

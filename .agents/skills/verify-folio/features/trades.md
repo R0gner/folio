@@ -7,6 +7,7 @@ The Trades view displays Portfolio Performance's native FIFO-matched open and cl
 - `trades-summary-kpis` renders Total P&L, Open/Closed trade counts, Win Rate, and Average Holding Duration computed by the backend.
 - `trades-filter-and-sort` filters by status (`All`, `Open`, `Closed`), text search, and global depot/currency filters, and sorts deterministically via `sortBy` / `sortDir` (purple `text-accent` active sort arrows on Desktop, compact sort bar on Mobile), persisted in `sessionStorage`.
 - `trades-navigation-and-scroll` opens a trade detail sheet (every field) on a row tap (Desktop and Mobile, event row); its `Zum Wertpapier` / `To security` button opens `/securities/:uuid` and Back restores `/trades` + exact scroll position.
+- `trades-warnings`: securities PP's `TradeCollector` gives up on (sold or transferred out more than held) are missing from the list and KPIs like in PP; an amber `Trades incomplete` / `Trades unvollständig` notice above the list names each one (`Amazon.com Inc.: sold more than held`).
 - `security-detail-trades` renders matched FIFO trades for a single security directly above `Instrument Transactions` on `/securities/:uuid`.
 - `list-header` (shared): a `ListHeader` row above the list shows the count ("3 von 12" while searching/filtering); the search icon turns it into a field with ✕, the sort label (e.g. "Marktwert ↓") opens a sort sheet on phones (tap the active field again to flip), and the sliders icon opens a filter sheet (chips, "Zurücksetzen"/"Fertig"; side panel on desktop) where the list has filters.
 
@@ -33,5 +34,5 @@ Preconditions:
 ## Gotchas
 
 - A trade's `id` is built from the security, depot, dates and the UUIDs of its first (and, when closed, last) booking, so it survives a restart of the same file.
-- `TradeCollector` warnings (e.g. negative share balances in malformed external files) are returned in the `warnings` array rather than failing the request.
+- `TradeCollector` warnings are returned in `warnings` (`{securityUuid, securityName, reason}`) rather than failing the request. Repro: SELL 25 Amazon (20 held) via `POST /changes`. A sale of a security that was never held is not a collector error in PP (it shows as an open trade); Holdings marks that position `Negative shares` instead.
 - In `fixtures/sample.xml`, `Bitcoin` is the primary security with closed FIFO trades; ETFs in `sample.xml` have open trades only.

@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { saveRouteScroll } from '@/hooks/useScrollRestoration';
-import { resolveRoute, securityPath, type SecurityTab } from '@/lib/routes';
+import { accountPath, resolveRoute, securityPath, type SecurityTab } from '@/lib/routes';
 
 /** Nav entry the current view belongs to; passed as `fromTab` when opening a shared entity. */
 function useNavRoot(): string {
@@ -61,5 +61,20 @@ export function useOpenSecurity(): (uuid: string, tab?: SecurityTab) => void {
       navigate(to, { state });
     },
     [navigate, linkProps, acceptPress],
+  );
+}
+
+/** Opens a cash account or depot page from a row elsewhere (e.g. a cash row in Holdings), once per press. */
+export function useOpenAccount(): (uuid: string) => void {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const acceptPress = useRepeatGuard();
+  return useCallback(
+    (uuid: string) => {
+      if (!acceptPress()) return;
+      saveRouteScroll(pathname);
+      navigate(accountPath(uuid));
+    },
+    [navigate, pathname, acceptPress],
   );
 }

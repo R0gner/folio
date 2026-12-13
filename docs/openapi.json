@@ -3871,7 +3871,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -4293,7 +4296,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -5214,7 +5220,10 @@
             "type" : "number"
           },
           "currentPrice" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "currentPriceDate" : {
             "type" : [
@@ -5269,12 +5278,18 @@
             "type" : "boolean"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "dividendsTotal" : {
             "type" : "number"
           },
           "retired" : {
+            "type" : "boolean"
+          },
+          "negativeShares" : {
             "type" : "boolean"
           }
         },
@@ -5301,7 +5316,8 @@
           "closed",
           "weight",
           "dividendsTotal",
-          "retired"
+          "retired",
+          "negativeShares"
         ]
       },
       "HoldingReconcileItem" : {
@@ -5373,6 +5389,12 @@
           "cashValue" : {
             "type" : "number"
           },
+          "cashWeight" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
           "holdings" : {
             "type" : "array",
             "items" : {
@@ -5394,6 +5416,7 @@
           "totalValue",
           "securitiesValue",
           "cashValue",
+          "cashWeight",
           "holdings",
           "cashAccounts"
         ]
@@ -6212,7 +6235,10 @@
             "type" : "number"
           },
           "price" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "priceDate" : {
             "type" : [
@@ -6225,7 +6251,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -7873,7 +7902,10 @@
             "type" : "number"
           },
           "actualWeight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           },
           "children" : {
             "type" : "array",
@@ -8003,7 +8035,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -8039,7 +8074,10 @@
             "type" : "number"
           },
           "weight" : {
-            "type" : "number"
+            "type" : [
+              "number",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -8175,6 +8213,31 @@
           "currency"
         ]
       },
+      "TradeWarning" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "securityName" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [
+              "NO_HOLDINGS_FOR_SELL",
+              "MISSING_HOLDINGS_FOR_SELL",
+              "NO_HOLDINGS_FOR_TRANSFER",
+              "MISSING_HOLDINGS_FOR_TRANSFER"
+            ]
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "securityName",
+          "reason"
+        ]
+      },
       "TradesReport" : {
         "type" : "object",
         "properties" : {
@@ -8207,7 +8270,7 @@
           "warnings" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/TradeWarning"
             }
           }
         },

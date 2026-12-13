@@ -54,10 +54,12 @@ public final class CoreModels {
         @Nullable String isin,
         String securityCurrency,
         double shares,
-        double price,
+        /** Latest quote; null when the security has no quote. */
+        Double price,
         @Nullable LocalDate priceDate,
         double marketValue,
-        double weight
+        /** Share of the depot value; null while the depot value is not positive. */
+        Double weight
     ) {}
 
     public record LedgerEntry(
@@ -139,7 +141,8 @@ public final class CoreModels {
         String name,
         @Nullable String color,
         double value,
-        double weight
+        /** Share of the total; null while the total is not positive. */
+        Double weight
     ) {}
 
     public record HoldingsReport(
@@ -150,6 +153,8 @@ public final class CoreModels {
         double totalValue,
         double securitiesValue,
         double cashValue,
+        /** Share of cash in the total value; null while the total is not positive. */
+        Double cashWeight,
         List<HoldingItem> holdings,
         List<CashHoldingItem> cashAccounts
     ) {}
@@ -161,8 +166,10 @@ public final class CoreModels {
         @Nullable String wkn,
         @Nullable String ticker,
         String securityCurrency,
+        /** Negative while a depot holds more sold than bought shares (PP's consistency check). */
         double shares,
-        double currentPrice,
+        /** Latest quote; null when the security has no quote (PP then values it from its bookings). */
+        Double currentPrice,
         @Nullable LocalDate currentPriceDate,
         double marketValue,
         double costBasis,
@@ -175,9 +182,12 @@ public final class CoreModels {
         Double ttwror,
         Double irr,
         boolean closed,
-        double weight,
+        /** Share of the total value; null while the total is not positive. */
+        Double weight,
         double dividendsTotal,
-        boolean retired
+        boolean retired,
+        /** A depot holds a negative number of shares of this security (sold more than it held). */
+        boolean negativeShares
     ) {}
 
     public record CashHoldingItem(
@@ -186,7 +196,8 @@ public final class CoreModels {
         String accountCurrency,
         double balance,
         double valueInReportingCurrency,
-        double weight
+        /** Share of the total value; null while the total is not positive. */
+        Double weight
     ) {}
 
     public record PerformanceReport(
@@ -413,7 +424,8 @@ public final class CoreModels {
         @Nullable String color,
         Double targetWeight,
         double actualValue,
-        double actualWeight,
+        /** Share of the taxonomy total; null while the total is not positive. */
+        Double actualWeight,
         List<TaxonomyCategoryNode> children,
         List<TaxonomyLeafItem> items,
         List<TaxonomyPositionItem> positions
@@ -424,7 +436,7 @@ public final class CoreModels {
         String uuid,
         String name,
         double value,
-        double weight
+        Double weight
     ) {}
 
     public record TaxonomyPositionItem(
@@ -434,7 +446,7 @@ public final class CoreModels {
         @Nullable String ticker,
         String type,
         double marketValue,
-        double weight
+        Double weight
     ) {}
 
     public record TaxonomyHistoryReport(
@@ -514,7 +526,16 @@ public final class CoreModels {
         @Doc(allowed = {"all", "open", "closed"}) String status,
         TradesSummary summary,
         List<TradeItem> trades,
-        List<String> warnings
+        /** Securities PP's TradeCollector could not turn into trades; they are missing from the list. */
+        List<TradeWarning> warnings
+    ) {}
+
+    public record TradeWarning(
+        String securityUuid,
+        String securityName,
+        /** PP's TradeCollectorException reason: a sale or transfer out without (enough) shares in the depot. */
+        @Doc(allowed = {"NO_HOLDINGS_FOR_SELL", "MISSING_HOLDINGS_FOR_SELL", "NO_HOLDINGS_FOR_TRANSFER",
+            "MISSING_HOLDINGS_FOR_TRANSFER"}) String reason
     ) {}
 
     public record TradesSummary(

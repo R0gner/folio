@@ -14,6 +14,7 @@ import { useAccountsQuery } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
+import { accountPath } from '@/lib/routes';
 
 const STATUS_FILTERS = ['active', 'all'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -45,13 +46,13 @@ export function AccountsPage() {
       data.accounts.find((a) => !a.retired) ??
       data.portfolios.find((p) => !p.retired) ??
       (status === 'all' ? (data.accounts[0] ?? data.portfolios[0]) : undefined);
-    if (first) navigate(`/accounts/${first.uuid}`, { replace: true });
+    if (first) navigate(accountPath(first.uuid), { replace: true });
   }, [uuid, data, navigate, status]);
 
   const selectItem = useCallback(
     (next: string) => {
       // In the split layout switching rows should not pile up history entries.
-      navigate(`/accounts/${next}`, { replace: Boolean(uuid) && window.matchMedia(SPLIT_QUERY).matches });
+      navigate(accountPath(next), { replace: Boolean(uuid) && window.matchMedia(SPLIT_QUERY).matches });
     },
     [navigate, uuid],
   );

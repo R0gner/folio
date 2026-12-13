@@ -42,6 +42,7 @@ Preconditions:
 ## Gotchas
 
 - Never drive writes against a real portfolio directory; use a `control-folio launch` data dir.
+- A SELL or `SECURITY_TRANSFER` of more shares than the depot holds is booked like in PP desktop (no `422`); the response's `warnings` then carries PP's consistency-check message (`Security '…' in portfolio '…' has negative shares: -2`), once per newly negative depot position.
 - Only a changeset with more than one change is audited as `CHANGESET_APPLIED`; a single change keeps its operation's own action (e.g. `ACCOUNT_CREATED`).
 - MCP tool failures come back as `isError: true` with text `Error executing <tool>: ...`, not as HTTP `422`.
 - Values PP would store differently are `422`, never silently changed: amounts/shares that round to 0 or are too large (shares above ~9.2e10), text with control characters (XML 1.0 forbids them; tab/line breaks are fine), `1`/`0` for booleans, malformed split ratios, unknown references even where the type ignores them, fees on `INTEREST` (PP allows only taxes there), unknown CSV presets.

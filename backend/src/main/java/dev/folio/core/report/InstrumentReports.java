@@ -94,7 +94,10 @@ public final class InstrumentReports {
                 round2(costBasis),
                 PpNumberUtil.quote(avgQuote),
                 round2(PpNumberUtil.money(rec.getCapitalGainsOnHoldings(CostMethod.FIFO))),
-                costBasis != 0.0 ? PpNumberUtil.rate(rec.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO)) : null,
+                // Without a quote PP values the position from its bookings: no gain percentage to show.
+                costBasis != 0.0 && price.latest() != null
+                    ? PpNumberUtil.rate(rec.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO))
+                    : null,
                 round2(PpNumberUtil.money(rec.getRealizedCapitalGains(CostMethod.FIFO).getCapitalGains())),
                 round2(PpNumberUtil.money(rec.getSumOfDividends())),
                 PpNumberUtil.rate(rec.getIrr()),

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Coins, Maximize2, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Coins, Maximize2, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   TRADE_SORT_FIELDS,
@@ -35,7 +35,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatIrr, formatPercent, formatShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 import { INBOUND_TYPES, OUTBOUND_TYPES } from '@/lib/transactionTypes';
 
@@ -285,9 +285,14 @@ export function InstrumentDetailPage() {
           sec && (
             <div className="text-right">
               <div className="text-xl md:text-2xl font-bold tabular-nums text-fg">
-                {formatCurrency(sec.latestPrice, sec.currency, locale)}
+                {formatPrice(sec.latestPrice, sec.currency, locale)}
               </div>
               <PriceChange pct={sec.changePct} previousDate={sec.previousPriceDate} className="text-xs justify-end" />
+              {sec.latestPrice === null && (
+                <Badge variant="warning" className="mt-1">
+                  {t('holdings.noQuote')}
+                </Badge>
+              )}
               {sec.latestPriceDate && (
                 <div className="text-[11px] text-fg-muted">{formatDate(sec.latestPriceDate, locale)}</div>
               )}
@@ -298,6 +303,12 @@ export function InstrumentDetailPage() {
           sec && (
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
               {sec.ticker && <Badge>{sec.ticker}</Badge>}
+              {pos && pos.shares < 0 && (
+                <Badge variant="negative">
+                  <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+                  {t('holdings.negativeShares')}
+                </Badge>
+              )}
               {sec.isin && <span>{sec.isin}</span>}
               {sec.wkn && <span className="hidden sm:inline">· {sec.wkn}</span>}
               <WatchlistButton securityUuid={sec.uuid} />
@@ -336,7 +347,7 @@ export function InstrumentDetailPage() {
             value={formatCurrency(pos?.costBasis, activeCurrency, locale)}
             subValue={
               pos?.averagePurchasePrice !== null && pos?.averagePurchasePrice !== undefined
-                ? `Ø ${formatCurrency(pos.averagePurchasePrice, activeCurrency, locale)}`
+                ? `Ø ${formatPrice(pos.averagePurchasePrice, activeCurrency, locale)}`
                 : undefined
             }
             loading={isInitialLoading}
