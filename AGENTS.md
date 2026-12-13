@@ -51,7 +51,7 @@ Dependencies flow strictly **downward**:
 - **Zero financial calculation in TypeScript.** Display values computed by the backend. Only format numbers/dates via `Intl.NumberFormat` / `Intl.DateTimeFormat` according to the active locale. API date-only fields are `IsoDate` (a calendar day, not an instant); strings become `Date`s only in `lib/dates.ts`.
 - **Strict TypeScript:** `strict: true`, no `any`, no `@ts-ignore`.
 - **Theme & Accessibility:** Every component must work cleanly in both Dark Mode (Linear-style charcoal) and Light Mode (Notion-style warm light), use `tabular-nums` for financial figures, and expose stable accessible roles/names (`aria-label`, semantic HTML) so verification harnesses never rely on brittle CSS selectors.
-- **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`.
+- **i18n:** Never hardcode user-visible strings; add both `en` and `de` keys in `frontend/src/i18n/`. ESLint flags literal JSX text and text props; a non-language string (URL example, endonym) carries `// eslint-disable-next-line no-restricted-syntax -- <reason>`.
 - **Mobile-first responsiveness:** Every view must be usable on a 375px mobile viewport as well as desktop.
 - **Paged lists load automatically:** Every paginated list uses `useInfiniteQuery` → `usePagedRows` → `<PagedList pagination>`, whose `InfiniteScrollSentinel` fetches the next page in the background before the user reaches the end. Never add a "Load more" button or numbered paging. Client-side lists (no `pagination`) render their first 50 rows and reveal more through the same sentinel, so a list of thousands of rows never blocks a page; rows that open a security page pass `prefetchRow` (`usePrefetchSecurity`) so the request starts on press. Construct `Intl` formatters only through `lib/format.ts` (it caches them; charts format thousands of labels).
 - **Pages follow the Page Standard (section 3).** `npm run check` enforces it.
@@ -126,11 +126,11 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Visible error codes are translated | `QuoteSourcesTest.everyErrorCodeIsTranslated` — CI `Backend` |
 | Atomic, guarded saves; snapshot before every write; restore keeps its source | `check-persistence.mjs` (+ `--self-test`) — CI `Frontend`; `PersistenceAndConcurrencyTest` |
 | Feature Map and API contract follow user-facing changes | `check-feature-map.mjs` — CI `Docs` (not required) |
+| No hard-coded user-visible strings, translated `aria-label`s | ESLint `no-restricted-syntax` on JSX text and text props/keys (`aria-label`, `title`, `label`, `placeholder`, ...) in `pages/` and `components/` — CI `Frontend` |
 | Date-only values (`LocalDate`) are calendar days, never parsed with `new Date()` | `IsoDate` brand in `api/types.ts` (`formatDate` takes only `IsoDate`); ESLint `no-restricted-syntax`: `new Date(x)`/`Date.parse` only in `lib/dates.ts` — CI `Frontend` |
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
 | All portfolio writes go through `MutationExecutor`; `api/` holds no business logic | none (planned: ArchUnit) |
-| No hard-coded user-visible strings, translated `aria-label`s | none (planned: lint rule) |
 | `Intl` formatters only via `lib/format.ts` | none |
 | Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
 | Java DTOs are records; TS API types match them | none (planned: generated from Java) |

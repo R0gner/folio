@@ -4,6 +4,38 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
+// A date-only string parsed by `new Date()` is UTC midnight: the previous day west of UTC (#82, #234).
+const DATE_PARSING = [
+  {
+    selector: "NewExpression[callee.name='Date'][arguments.length>0]",
+    message:
+      'Build dates only in lib/dates: parseIsoDate (YYYY-MM-DD as a local day), parseTimestamp (instants), toIsoDate/todayIsoDate/timeframeStart. `new Date()` (now) is fine.',
+  },
+  {
+    selector: "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
+    message: 'Date.parse reads YYYY-MM-DD as UTC midnight. Use isIsoDate/parseIsoDate or parseTimestamp from lib/dates.',
+  },
+];
+
+// Hard-coded UI text (English aria-labels in the German UI, #199, #378). A word with a lowercase letter
+// counts as text; acronyms (ISIN, SHA-256) do not. Exempt a non-language string (URL example, endonym)
+// with `// eslint-disable-next-line no-restricted-syntax -- <reason>`.
+const WORD = '/[A-Za-zÄÖÜäöüß][a-zäöüß]/';
+const TEXT_PROPS = '/^(aria-label|aria-description|aria-roledescription|aria-valuetext|title|subtitle|description|placeholder|alt|label|hint|header|emptyText)$/';
+const TEXT_KEYS = '/^(label|title|subtitle|description|placeholder|hint|header|ariaLabel|emptyText)$/';
+const I18N_FIX = 'add the key to src/i18n/en.json and de.json and use t().';
+const LITERAL_UI_TEXT = [
+  `JSXText[value=${WORD}]`,
+  `JSXElement > JSXExpressionContainer > Literal[value=${WORD}]`,
+  `JSXElement > JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=${WORD}]`,
+  `JSXAttribute[name.name=${TEXT_PROPS}] > Literal[value=${WORD}]`,
+  `JSXAttribute[name.name=${TEXT_PROPS}] > JSXExpressionContainer > Literal[value=${WORD}]`,
+  `JSXAttribute[name.name=${TEXT_PROPS}] > JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=${WORD}]`,
+  `JSXAttribute[name.name=${TEXT_PROPS}] > JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=${WORD}]`,
+  `Property[key.name=${TEXT_KEYS}] > Literal[value=${WORD}]`,
+  `Property[key.name=${TEXT_KEYS}] > TemplateLiteral > TemplateElement[value.raw=${WORD}]`,
+].map((selector) => ({ selector, message: `Hard-coded UI text: ${I18N_FIX}` }));
+
 export default tseslint.config(
   { ignores: ['dist', 'node_modules'] },
   {
@@ -24,22 +56,13 @@ export default tseslint.config(
     },
   },
   {
-    // A date-only string parsed by `new Date()` is UTC midnight: the previous day west of UTC (#82, #234).
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/lib/dates.ts'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "NewExpression[callee.name='Date'][arguments.length>0]",
-          message:
-            'Build dates only in lib/dates: parseIsoDate (YYYY-MM-DD as a local day), parseTimestamp (instants), toIsoDate/todayIsoDate/timeframeStart. `new Date()` (now) is fine.',
-        },
-        {
-          selector: "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
-          message: 'Date.parse reads YYYY-MM-DD as UTC midnight. Use isIsoDate/parseIsoDate or parseTimestamp from lib/dates.',
-        },
-      ],
-    },
+    rules: { 'no-restricted-syntax': ['error', ...DATE_PARSING] },
+  },
+  {
+    files: ['src/pages/**/*.tsx', 'src/components/**/*.tsx'],
+    ignores: ['src/pages/DevComponentsPage.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...DATE_PARSING, ...LITERAL_UI_TEXT] },
   },
 );

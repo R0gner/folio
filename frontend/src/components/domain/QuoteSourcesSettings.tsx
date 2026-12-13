@@ -160,6 +160,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
                       disabled={!started}
                       inputMode="url"
                       autoComplete="off"
+                      // eslint-disable-next-line no-restricted-syntax -- example of the URL to paste, not language
                       placeholder="http://localhost:49968/success?code=…"
                       onChange={(e) => setRedirect(e.target.value)}
                     />
