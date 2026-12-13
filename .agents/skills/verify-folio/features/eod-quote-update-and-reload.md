@@ -32,7 +32,7 @@ Preconditions:
 
 ## Gotchas
 
-- ECB exchange rates live outside the portfolio file (like PP's workspace): `<dataDir>/exchange-rates/ecb_exchange_rates.pb`. Without it PP core falls back to one fixed 2015 rate per currency, so a foreign-currency holding's EUR value is wrong. Check the startup log line `ECB exchange rates updated` and that the file exists.
+- ECB exchange rates live outside the portfolio file (like PP's workspace): `<dataDir>/exchange-rates/ecb_exchange_rates.pb`. Without it PP core falls back to one fixed 2015 rate per currency, so a foreign-currency holding's EUR value is wrong. Check the startup log line `ECB exchange rates updated` and that the file exists. On a first start (no file yet) Folio waits for that download (at most 10 s) before it listens, so the first reads already use ECB rates; with the file present the download runs in the background and only recent rates can change. Each update drops cached reports, including ones still being computed while it lands.
 
 - `POST /api/v1/files/{id}/quotes/refresh` makes live outbound HTTP calls to configured Portfolio Performance quote feeds (e.g. Yahoo Finance) unless offline or mocked; in air-gapped environments individual security feeds may report `failed > 0` while still returning a valid HTTP `200` refresh report.
 - `control-folio launch` sets `FOLIO_QUOTE_REFRESH_ENABLED=false`, so the nightly scheduler never runs in a verification instance.
