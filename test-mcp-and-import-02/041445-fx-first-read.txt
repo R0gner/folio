@@ -1,0 +1,7 @@
+Fresh launch (instance test-mcp-and-import-02-fx-14673, fixtures sample.xml), GET /api/v1/files/sample/accounts:
+read 1 (~immediately): cashTotal 4145.19, GBP balanceInReportingCurrency 2752.32, USD 299.0
+read 2 (+2s):          cashTotal 3788.39, GBP 2395.07, USD 299.45
+read 3 (+4s):          cashTotal 3788.39, GBP 2395.07, USD 299.45
+POST /changes account.create "FX Probe" then read: cashTotal 3788.39 (stable)
+log: "ECB exchange rates updated in 1188 ms (.../exchange-rates)" from ExchangeRateService
+Same sequence seen on the first instance of this run (launch 03:09 UTC): GBP 2752.32 -> 2395.07 with no data change.
