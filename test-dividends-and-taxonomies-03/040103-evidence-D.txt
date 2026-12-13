@@ -1,0 +1,5 @@
+Playwright, EN 1440x900, tree open (Regionen):
+focus on tree row "Europa 30.4%" (button inside li[role=treeitem][aria-expanded=false])
+Enter -> aria-expanded=true ; Space -> aria-expanded=false
+ArrowDown -> activeElement still "Europa 30.4%"
+Tab order after Categories: legend rows (Europa..Unassigned, 6), tree rows (Europa..Ozeanien, 5), then BODY (tree "Unassigned" not focusable)
