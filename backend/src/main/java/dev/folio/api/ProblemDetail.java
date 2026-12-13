@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.JsonInputErrors;
+import dev.folio.core.model.Nullable;
 import io.javalin.http.Context;
 import io.javalin.http.HttpResponseException;
 import io.javalin.http.HttpStatus;
@@ -18,13 +19,13 @@ import java.util.Map;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ProblemDetail(
-    String type,
-    String title,
+    @Nullable String type,
+    @Nullable String title,
     int status,
-    String detail,
-    String instance,
-    String code,
-    Map<String, Object> params
+    @Nullable String detail,
+    @Nullable String instance,
+    @Nullable String code,
+    @Nullable Map<String, Object> params
 ) {
     public static final String CONTENT_TYPE = "application/problem+json";
     private static final String TYPE_PREFIX = "https://folio.local/problems/";

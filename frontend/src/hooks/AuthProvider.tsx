@@ -78,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 401 for data would otherwise reload the page endlessly. It runs out on its own.
       signedInRef.current = status.authMode === 'password' && status.authenticated;
       setProxyAuthExpired(false);
-      setAuthMode(status.authMode);
+      setAuthMode(status.authMode === 'password' ? 'password' : 'none');
       setAuthenticated(status.authenticated);
       setIsChecking(false);
     } catch (err) {

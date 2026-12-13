@@ -3,6 +3,7 @@ package dev.folio.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import dev.folio.core.model.Nullable;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -31,7 +32,7 @@ public class ErrorLogService {
     private static final int MAX_ENTRIES = 100;
     private static final int MAX_TRACE = 20_000;
 
-    public record ErrorEntry(String id, String where, String type, String message, int count, Instant firstAt,
+    public record ErrorEntry(String id, String where, String type, @Nullable String message, int count, Instant firstAt,
                              Instant lastAt, boolean resolved, String stackTrace) {}
 
     private final Path file;

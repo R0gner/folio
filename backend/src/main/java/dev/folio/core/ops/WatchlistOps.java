@@ -5,6 +5,7 @@ import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PriceChange;
+import dev.folio.core.model.Nullable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -38,12 +39,12 @@ public final class WatchlistOps {
     public record DeleteInput(@Doc(value = "Name of the watchlist.", required = true) String name) {}
 
     /** One listed security with its latest price and the change against the price before it. */
-    public record Entry(
-        String uuid, String name, String isin, String ticker, String currency,
-        Double latestPrice, LocalDate latestPriceDate, Double changePct, LocalDate previousPriceDate
+    public record WatchlistEntry(
+        String uuid, String name, @Nullable String isin, @Nullable String ticker, @Nullable String currency,
+        Double latestPrice, @Nullable LocalDate latestPriceDate, Double changePct, @Nullable LocalDate previousPriceDate
     ) {}
 
-    public record WatchlistState(String name, List<Entry> securities) {}
+    public record WatchlistState(String name, List<WatchlistEntry> securities) {}
 
     public record WatchlistsReport(String fileId, List<WatchlistState> watchlists) {}
 
@@ -140,9 +141,9 @@ public final class WatchlistOps {
             .map(WatchlistOps::entry).toList());
     }
 
-    private static Entry entry(Security s) {
+    private static WatchlistEntry entry(Security s) {
         PriceChange price = PriceChange.of(s, LocalDate.now());
-        return new Entry(s.getUUID(), s.getName(), blankToNull(s.getIsin()), blankToNull(s.getTickerSymbol()),
+        return new WatchlistEntry(s.getUUID(), s.getName(), blankToNull(s.getIsin()), blankToNull(s.getTickerSymbol()),
             s.getCurrencyCode(), price.latestValue(), price.latestDate(), price.pct(), price.previousDate());
     }
 

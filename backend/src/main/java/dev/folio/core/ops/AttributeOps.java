@@ -7,6 +7,7 @@ import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.JsonInputs;
+import dev.folio.core.model.Nullable;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -98,10 +99,10 @@ public final class AttributeOps {
         Map<String, JsonNode> values
     ) {}
 
-    public record TypeState(String id, String name, String columnLabel, String target, String kind,
+    public record TypeState(String id, String name, @Nullable String columnLabel, @Nullable String target, @Nullable String kind,
                             boolean writable) {}
 
-    public record EntityValues(String target, String uuid, String name, Map<String, Object> values) {}
+    public record EntityValues(String target, @Nullable String uuid, String name, Map<String, Object> values) {}
 
     public record AttributesReport(String fileId, List<TypeState> types, List<EntityValues> values) {}
 

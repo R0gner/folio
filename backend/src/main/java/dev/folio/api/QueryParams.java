@@ -1,5 +1,6 @@
 package dev.folio.api;
 
+import dev.folio.api.openapi.ApiParam;
 import dev.folio.core.ClientViews;
 import dev.folio.core.ErrorCode;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
@@ -30,6 +31,18 @@ public final class QueryParams {
     /** Page sizes: transactions and ledger allow 1..1000, the audit log 1..500. */
     public static final int MAX_LIMIT = 1000;
     public static final int MAX_AUDIT_LIMIT = 500;
+
+    public static final ApiParam FILTER = ApiParam.string("filter",
+        "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated");
+    public static final ApiParam FROM = ApiParam.date("from", "First day of the period (YYYY-MM-DD)");
+    public static final ApiParam TO = ApiParam.date("to", "Last day of the period (YYYY-MM-DD, default today)");
+    public static final ApiParam AS_OF = ApiParam.date("asOf", "Valuation day (YYYY-MM-DD, default today)");
+    public static final ApiParam CURRENCY = ApiParam.string("currency",
+        "ISO 4217 reporting currency (default: the file's base currency)");
+    public static final ApiParam LIMIT = ApiParam.integer("limit", "Page size", 1, MAX_LIMIT, 100);
+    public static final ApiParam OFFSET = ApiParam.integer("offset", "Rows to skip", 0, Integer.MAX_VALUE, 0);
+    public static final ApiParam SOURCE = ApiParam.string("source", "Who made the change, for the audit log");
+    public static final ApiParam DRY_RUN = ApiParam.bool("dryRun", "Preview without saving");
 
     private QueryParams() {}
 

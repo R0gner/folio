@@ -6,6 +6,18 @@ Error Content-Type: `application/problem+json` (RFC 9457)
 
 ---
 
+## OpenAPI document and generated types
+
+[`docs/openapi.json`](openapi.json) (OpenAPI 3.1, also served by the running server at `GET /api/v1/openapi.json`) is the machine-readable form of this contract. It is generated from the Java side, never written by hand: each REST route is registered through `ApiRouter` (`backend/src/main/java/dev/folio/api/openapi/`) together with its response record, query and form parameters and request body, and the request/response records are read by reflection. The web UI's `frontend/src/api/generated.ts` is rendered from the same document; `frontend/src/api/types.ts` re-exports it under the UI's names and keeps only UI-side types (query parameter values, timeframes). Regenerate both after changing a route or an API record:
+
+```sh
+cd backend && ./gradlew openApi
+```
+
+`OpenApiContractTest` (part of `./gradlew test`, CI `Backend`) fails while either file differs from what the code generates, or while an `/api` route is registered without `ApiRouter`. Schema rules: every response field is always present (no omitted keys, except `ProblemDetail`, which omits nulls); a field may be `null` only when its record component is a boxed number/boolean or is marked `@Nullable` (`core/model/Nullable`); `@Doc(allowed = ...)` makes a string field an enum (a TypeScript union). Dates (`LocalDate`) are `format: date` and become the `IsoDate` brand in TypeScript. While tests run, the router rejects a response with `null` in a non-nullable field or a value outside `allowed`, and a handler that reads a parameter or body its route does not declare, so the document cannot silently drift from the code.
+
+---
+
 ## 1. Conventions
 
 - **Monetary amounts:** Decimal numbers in major currency units (e.g. `12345.67` for EUR). The active reporting currency is always included as `currency` (ISO 4217, e.g. `"EUR"`, `"USD"`).

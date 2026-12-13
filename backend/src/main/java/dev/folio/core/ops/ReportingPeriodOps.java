@@ -1,6 +1,8 @@
 package dev.folio.core.ops;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.folio.core.ErrorCode;
+import dev.folio.core.model.Nullable;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.time.LocalDate;
@@ -41,9 +43,34 @@ public final class ReportingPeriodOps {
      * One period with its interval as of today. {@code from} is PP's interval start (exclusive: the
      * day before the first day), so passing it as {@code from} to a report reproduces PP desktop.
      */
-    public record Period(String code, String type, Map<String, Object> params, LocalDate from, LocalDate to) {}
+    public record PeriodState(
+        String code,
+        @Doc(value = "Kind of period, from the code's first letter.", allowed = {
+            "LAST_YEARS_MONTHS", "LAST_DAYS", "LAST_TRADING_DAYS", "SINCE", "FROM_TO", "YEAR", "YEAR_TO_DATE",
+            "CURRENT_WEEK", "CURRENT_MONTH", "CURRENT_QUARTER", "PREVIOUS_DAY", "PREVIOUS_TRADING_DAY",
+            "PREVIOUS_WEEK", "PREVIOUS_MONTH", "PREVIOUS_QUARTER", "PREVIOUS_YEAR", "PAST", "FUTURE", "UNKNOWN"})
+        String type,
+        PeriodParams params,
+        LocalDate from,
+        LocalDate to
+    ) {}
 
-    public record ReportingPeriodsReport(String fileId, boolean stored, List<Period> periods) {}
+    /** The parameters encoded in a period code; only the ones its type uses are present. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PeriodParams(
+        Integer years, Integer months, Integer days, @Nullable LocalDate from, @Nullable LocalDate to, Integer year
+    ) {
+        static PeriodParams of(Map<String, Object> p) {
+            return new PeriodParams((Integer) p.get("years"), (Integer) p.get("months"), (Integer) p.get("days"),
+                date(p.get("from")), date(p.get("to")), (Integer) p.get("year"));
+        }
+
+        private static LocalDate date(Object value) {
+            return value == null ? null : LocalDate.parse((String) value);
+        }
+    }
+
+    public record ReportingPeriodsReport(String fileId, boolean stored, List<PeriodState> periods) {}
 
     private static final Map<Character, String> TYPES = Map.ofEntries(
         Map.entry('L', "LAST_YEARS_MONTHS"), Map.entry('D', "LAST_DAYS"), Map.entry('T', "LAST_TRADING_DAYS"),
@@ -98,7 +125,7 @@ public final class ReportingPeriodOps {
 
     public static ReportingPeriodsReport report(String fileId, Client client) {
         boolean stored = set(client).getConfigurations().findAny().isPresent();
-        List<Period> periods = codes(client).stream()
+        List<PeriodState> periods = codes(client).stream()
             .map(ReportingPeriod::tryFrom).flatMap(Optional::stream)
             .map(ReportingPeriodOps::describe).toList();
         return new ReportingPeriodsReport(fileId, stored, periods);
@@ -171,10 +198,10 @@ public final class ReportingPeriodOps {
         return p;
     }
 
-    private static Period describe(ReportingPeriod p) {
+    private static PeriodState describe(ReportingPeriod p) {
         String code = p.getCode();
         Interval interval = p.toInterval(LocalDate.now());
-        return new Period(code, TYPES.getOrDefault(code.charAt(0), "UNKNOWN"), params(code),
+        return new PeriodState(code, TYPES.getOrDefault(code.charAt(0), "UNKNOWN"), PeriodParams.of(params(code)),
             interval.getStart(), interval.getEnd());
     }
 

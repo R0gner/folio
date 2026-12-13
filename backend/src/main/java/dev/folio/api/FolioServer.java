@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.folio.api.mcp.McpRoutes;
+import dev.folio.api.openapi.ApiRouter;
+import dev.folio.api.openapi.OpenApiDocument;
+import dev.folio.api.openapi.RouteSpec;
 import dev.folio.core.JsonInputs;
 import dev.folio.core.CodedException;
 import dev.folio.service.AccountingRulesService;
@@ -38,6 +41,8 @@ public class FolioServer implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(FolioServer.class);
 
     private final Javalin app;
+    private final ApiRouter api;
+    private volatile String openApiJson;
 
     public FolioServer(FolioConfig config, PortfolioRegistry registry,
                        CalculationService calculations, QuoteUpdateService quoteUpdates) {
@@ -120,6 +125,8 @@ public class FolioServer implements AutoCloseable {
             }
         });
 
+        this.api = new ApiRouter(app);
+
         // Ensure SPA fallback HTML responses (e.g. /holdings, /activity) never get cached by mobile browsers/PWAs
         app.after(ctx -> {
             String path = ctx.path();
@@ -155,19 +162,24 @@ public class FolioServer implements AutoCloseable {
         app.before("/mcp", ctx -> enforceSameOrAllowedOrigin(ctx, allowedOrigins));
 
         // Auth middleware & routes
-        new AuthMiddleware(config).register(app);
-        new PortfolioRoutes(config, registry, calculations, quoteUpdates).register(app);
+        new AuthMiddleware(config).register(api);
+        new PortfolioRoutes(config, registry, calculations, quoteUpdates).register(api);
         if (quoteSources != null && notices != null) {
-            new QuoteSourceRoutes(quoteSources, notices).register(app);
+            new QuoteSourceRoutes(quoteSources, notices).register(api);
         }
         if (writeService != null) {
-            new WriteRoutes(writeService, importService).register(app);
+            new WriteRoutes(writeService, importService).register(api);
             if (accountingRules != null) {
                 new McpRoutes(mapper, config, registry, calculations, writeService, quoteUpdates, accountingRules)
                     .withNotices(notices)
                     .register(app);
             }
         }
+
+        api.raw(io.javalin.http.HandlerType.GET, "/api/v1/openapi.json", null,
+                ctx -> ctx.contentType("application/json").result(openApiJson()))
+            .binary("application/json")
+            .summary("This OpenAPI document (also committed as docs/openapi.json)");
 
         // RFC 9457 error handling (status mapping in ProblemDetail.of)
         app.exception(Exception.class, (e, ctx) -> {
@@ -261,6 +273,20 @@ public class FolioServer implements AutoCloseable {
 
     public Javalin javalin() {
         return app;
+    }
+
+    /** The REST routes with their specs, as registered. */
+    public java.util.List<RouteSpec> apiRoutes() {
+        return api.routes();
+    }
+
+    private String openApiJson() {
+        String json = openApiJson;
+        if (json == null) {
+            json = OpenApiDocument.toJson(OpenApiDocument.build(api.routes()));
+            openApiJson = json;
+        }
+        return json;
     }
 
     @Override

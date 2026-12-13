@@ -1,7 +1,8 @@
 package dev.folio.api;
 
 import dev.folio.service.FolioConfig;
-import io.javalin.Javalin;
+import dev.folio.api.openapi.ApiRouter;
+import io.javalin.http.HandlerType;
 import io.javalin.http.Context;
 import io.javalin.http.Cookie;
 import io.javalin.http.SameSite;
@@ -50,15 +51,16 @@ public class AuthMiddleware {
         }
     }
 
-    public void register(Javalin app) {
-        app.before("/api/*", this::enforceAuth);
-        app.before("/mcp", this::enforceAuth);
+    public void register(ApiRouter api) {
+        api.javalin().before("/api/*", this::enforceAuth);
+        api.javalin().before("/mcp", this::enforceAuth);
 
-        app.get("/api/v1/auth/status", ctx ->
-            ctx.json(new AuthStatusResponse(authMode, isAuthenticated(ctx))));
+        api.get("/api/v1/auth/status", AuthStatusResponse.class, ctx ->
+            new AuthStatusResponse(authMode, isAuthenticated(ctx))).publicRoute();
 
-        app.post("/api/v1/auth/login", this::handleLogin);
-        app.post("/api/v1/auth/logout", this::handleLogout);
+        api.raw(HandlerType.POST, "/api/v1/auth/login", AuthActionResponse.class, this::handleLogin)
+            .optionalBody(LoginRequest.class).publicRoute();
+        api.raw(HandlerType.POST, "/api/v1/auth/logout", AuthActionResponse.class, this::handleLogout).publicRoute();
     }
 
     private void enforceAuth(Context ctx) {

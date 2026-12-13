@@ -5,6 +5,8 @@
   "entry": ["scripts/*.mjs", "public/share-target-sw.js"],
   // An exported type used in its own file is part of that module's API (prop types, nested DTOs).
   "ignoreExportsUsedInFile": { "interface": true, "type": true },
+  // generated.ts mirrors the whole REST API (generated from the backend); the UI uses only part of it.
+  "ignoreIssues": { "src/api/generated.ts": ["types"] },
   // screenshots.mjs uses a global Playwright install on purpose (see its header), not a dependency.
   "ignoreDependencies": ["playwright"]
 }

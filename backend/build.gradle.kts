@@ -256,6 +256,27 @@ tasks.named<CreateStartScripts>("startScripts") {
     applicationName = "folio-backend"
 }
 
+// The REST contract generated from the Java routes and records: docs/openapi.json and the web UI's
+// frontend/src/api/generated.ts. OpenApiContractTest (part of `test`) fails while either is stale.
+val openApiFiles = listOf("../docs/openapi.json", "../frontend/src/api/generated.ts").map { file(it) }
+
+tasks.test {
+    inputs.files(openApiFiles).withPropertyName("openApiFiles")
+}
+
+val openApi by tasks.registering(Test::class) {
+    group = "build"
+    description = "Regenerates docs/openapi.json and frontend/src/api/generated.ts from the Java API."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    dependsOn(downloadPpLibs)
+    systemProperty("folio.fixtures.dir", rootProject.projectDir.resolve("../fixtures").canonicalPath)
+    systemProperty("folio.openapi.write", "true")
+    filter { includeTestsMatching("dev.folio.OpenApiContractTest") }
+    outputs.upToDateWhen { false }
+}
+
 // folio-fixtures: second start script in the same distribution (bin/folio-fixtures), generating the PP test
 // scenarios of fixtures/README.md. `./gradlew fixtures --args="--list"` runs it without installDist.
 val fixturesStartScripts by tasks.registering(CreateStartScripts::class) {

@@ -29,7 +29,7 @@ public final class JsonSchemas {
             Map<String, Object> prop = new LinkedHashMap<>(typeSchema(rc.getGenericType()));
             Doc doc = rc.getAnnotation(Doc.class);
             if (doc != null) {
-                prop.put("description", doc.value());
+                if (!doc.value().isBlank()) prop.put("description", doc.value());
                 if (doc.allowed().length > 0) prop.put("enum", Arrays.asList(doc.allowed()));
                 if (doc.required()) required.add(rc.getName());
             }

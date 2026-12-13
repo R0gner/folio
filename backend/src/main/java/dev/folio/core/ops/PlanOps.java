@@ -7,6 +7,7 @@ import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PpNumberUtil;
+import dev.folio.core.model.Nullable;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
@@ -74,10 +75,12 @@ public final class PlanOps {
         String name
     ) {}
 
-    public record PlanState(String name, String type, String securityUuid, String securityName, String portfolioUuid,
-                            String accountUuid, String currency, LocalDate start, Integer intervalMonths,
-                            Integer intervalWeeks, double amount, double fees, double taxes, boolean autoGenerate,
-                            String note, LocalDate lastExecution, LocalDate nextExecution, int transactionCount) {}
+    public record PlanState(
+        String name, String type, @Nullable String securityUuid, @Nullable String securityName,
+        @Nullable String portfolioUuid, @Nullable String accountUuid, @Nullable String currency, LocalDate start,
+        Integer intervalMonths, Integer intervalWeeks, double amount, double fees, double taxes, boolean autoGenerate,
+        @Nullable String note, @Nullable LocalDate lastExecution, @Nullable LocalDate nextExecution, int transactionCount
+    ) {}
 
     public record Executed(PlanState plan, List<String> createdUuids) {}
 

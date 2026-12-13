@@ -19,7 +19,7 @@ public final class ImportModels {
 
     public record ImportedFileSummary(
         String filename,
-        String extractorLabel,
+        @Nullable String extractorLabel,
         int itemCount,
         List<String> errors
     ) {}
@@ -29,16 +29,16 @@ public final class ImportModels {
         String filename,
         String type,
         LocalDate date,
-        String securityName,
-        String isin,
-        String ticker,
+        @Nullable String securityName,
+        @Nullable String isin,
+        @Nullable String ticker,
         double shares,
         double amount,
         double fees,
         double taxes,
         String currency,
         boolean duplicate,
-        String duplicateReason,
+        @Nullable String duplicateReason,
         List<String> warnings
     ) {}
 
@@ -57,7 +57,7 @@ public final class ImportModels {
         String fileId,
         boolean dryRun,
         long revision,
-        String backupId,
+        @Nullable String backupId,
         int importedCount,
         int skippedDuplicates,
         List<ImportedFileSummary> files,

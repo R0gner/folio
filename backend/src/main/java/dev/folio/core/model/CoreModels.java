@@ -1,5 +1,6 @@
 package dev.folio.core.model;
 
+import dev.folio.core.ops.Doc;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -29,17 +30,17 @@ public final class CoreModels {
     public record LedgerReport(
         String fileId,
         String uuid,
-        String kind,
+        @Doc(allowed = {"ACCOUNT", "PORTFOLIO"}) String kind,
         String name,
         String currency,
         String reportingCurrency,
         LocalDate asOf,
         boolean retired,
-        String note,
+        @Nullable String note,
         double balance,
         double balanceInReportingCurrency,
-        String referenceAccountUuid,
-        String referenceAccountName,
+        @Nullable String referenceAccountUuid,
+        @Nullable String referenceAccountName,
         List<LedgerPosition> positions,
         int totalCount,
         int limit,
@@ -50,11 +51,11 @@ public final class CoreModels {
     public record LedgerPosition(
         String securityUuid,
         String name,
-        String isin,
+        @Nullable String isin,
         String securityCurrency,
         double shares,
         double price,
-        LocalDate priceDate,
+        @Nullable LocalDate priceDate,
         double marketValue,
         double weight
     ) {}
@@ -70,18 +71,18 @@ public final class CoreModels {
         double shares,
         double fees,
         double taxes,
-        String securityUuid,
-        String securityName,
-        String counterpartyUuid,
-        String counterpartyName,
-        String note,
-        String externalId
+        @Nullable String securityUuid,
+        @Nullable String securityName,
+        @Nullable String counterpartyUuid,
+        @Nullable String counterpartyName,
+        @Nullable String note,
+        @Nullable String externalId
     ) {}
 
     public record PortfolioItem(
         String uuid,
         String name,
-        String referenceAccountUuid,
+        @Nullable String referenceAccountUuid,
         boolean retired,
         double marketValue,
         int positionsCount
@@ -128,7 +129,7 @@ public final class CoreModels {
     ) {}
 
     public record AllocationSummary(
-        String taxonomyId,
+        @Nullable String taxonomyId,
         String taxonomyName,
         List<AllocationSlice> slices
     ) {}
@@ -136,7 +137,7 @@ public final class CoreModels {
     public record AllocationSlice(
         String id,
         String name,
-        String color,
+        @Nullable String color,
         double value,
         double weight
     ) {}
@@ -156,13 +157,13 @@ public final class CoreModels {
     public record HoldingItem(
         String securityUuid,
         String name,
-        String isin,
-        String wkn,
-        String ticker,
+        @Nullable String isin,
+        @Nullable String wkn,
+        @Nullable String ticker,
         String securityCurrency,
         double shares,
         double currentPrice,
-        LocalDate currentPriceDate,
+        @Nullable LocalDate currentPriceDate,
         double marketValue,
         double costBasis,
         double averagePurchasePrice,
@@ -221,8 +222,8 @@ public final class CoreModels {
         Double irr,
         Double volatility,
         Double maxDrawdown,
-        LocalDate maxDrawdownFrom,
-        LocalDate maxDrawdownTo
+        @Nullable LocalDate maxDrawdownFrom,
+        @Nullable LocalDate maxDrawdownTo
     ) {}
 
     public record PerformancePoint(
@@ -247,24 +248,24 @@ public final class CoreModels {
     public record SecurityEventInfo(
         LocalDate date,
         String type,
-        String details
+        @Nullable String details
     ) {}
 
     public record SecurityInfo(
         String uuid,
         String name,
-        String isin,
-        String wkn,
-        String ticker,
-        String currency,
-        String feed,
-        String note,
+        @Nullable String isin,
+        @Nullable String wkn,
+        @Nullable String ticker,
+        @Nullable String currency,
+        @Nullable String feed,
+        @Nullable String note,
         boolean retired,
         Double latestPrice,
-        LocalDate latestPriceDate,
+        @Nullable LocalDate latestPriceDate,
         /** Change of the latest price against the one before it (ratio). */
         Double changePct,
-        LocalDate previousPriceDate
+        @Nullable LocalDate previousPriceDate
     ) {}
 
     public record InstrumentsListReport(
@@ -275,21 +276,21 @@ public final class CoreModels {
     public record InstrumentMetadata(
         String uuid,
         String name,
-        String isin,
-        String wkn,
-        String ticker,
-        String currency,
-        String feed,
-        String feedUrl,
-        String latestFeed,
-        String latestFeedUrl,
+        @Nullable String isin,
+        @Nullable String wkn,
+        @Nullable String ticker,
+        @Nullable String currency,
+        @Nullable String feed,
+        @Nullable String feedUrl,
+        @Nullable String latestFeed,
+        @Nullable String latestFeedUrl,
         boolean retired,
-        String note,
+        @Nullable String note,
         int priceCount,
-        LocalDate latestPriceDate,
+        @Nullable LocalDate latestPriceDate,
         List<InstrumentTaxonomyRef> taxonomies,
-        String targetCurrency,
-        String calendar
+        @Nullable String targetCurrency,
+        @Nullable String calendar
     ) {}
 
     public record InstrumentTaxonomyRef(
@@ -327,9 +328,9 @@ public final class CoreModels {
         Double grossPricePerShare,
         double fees,
         double taxes,
-        String portfolioName,
-        String accountName,
-        String note
+        @Nullable String portfolioName,
+        @Nullable String accountName,
+        @Nullable String note
     ) {}
 
     public record DividendsReport(
@@ -369,19 +370,19 @@ public final class CoreModels {
     public record SecurityDividends(
         String securityUuid,
         String name,
-        String isin,
+        @Nullable String isin,
         double totalAmount,
         int paymentsCount,
-        LocalDate lastPaymentDate
+        @Nullable LocalDate lastPaymentDate
     ) {}
 
     public record DividendPayment(
         String uuid,
         LocalDate date,
-        String securityUuid,
-        String securityName,
-        String accountUuid,
-        String accountName,
+        @Nullable String securityUuid,
+        @Nullable String securityName,
+        @Nullable String accountUuid,
+        @Nullable String accountName,
         String type,
         double grossAmount,
         double taxes,
@@ -409,7 +410,7 @@ public final class CoreModels {
     public record TaxonomyCategoryNode(
         String id,
         String name,
-        String color,
+        @Nullable String color,
         Double targetWeight,
         double actualValue,
         double actualWeight,
@@ -430,7 +431,7 @@ public final class CoreModels {
         String id,
         String uuid,
         String name,
-        String ticker,
+        @Nullable String ticker,
         String type,
         double marketValue,
         double weight
@@ -451,7 +452,7 @@ public final class CoreModels {
     public record TaxonomyHistoryCategory(
         String id,
         String name,
-        String color,
+        @Nullable String color,
         List<Double> values
     ) {}
 
@@ -478,19 +479,19 @@ public final class CoreModels {
         Double price,
         double fees,
         double taxes,
-        String securityUuid,
-        String securityName,
-        String securityIsin,
-        String portfolioUuid,
-        String portfolioName,
-        String accountUuid,
-        String accountName,
-        String note,
-        String externalId,
+        @Nullable String securityUuid,
+        @Nullable String securityName,
+        @Nullable String securityIsin,
+        @Nullable String portfolioUuid,
+        @Nullable String portfolioName,
+        @Nullable String accountUuid,
+        @Nullable String accountName,
+        @Nullable String note,
+        @Nullable String externalId,
         Double fxRate,
-        String crossTransactionUuid,
-        String counterpartyUuid,
-        String counterpartyName
+        @Nullable String crossTransactionUuid,
+        @Nullable String counterpartyUuid,
+        @Nullable String counterpartyName
     ) {}
 
     public record QuoteRefreshCoreResult(
@@ -510,7 +511,7 @@ public final class CoreModels {
         String fileId,
         String filter,
         String currency,
-        String status,
+        @Doc(allowed = {"all", "open", "closed"}) String status,
         TradesSummary summary,
         List<TradeItem> trades,
         List<String> warnings
@@ -532,12 +533,12 @@ public final class CoreModels {
         String id,
         String securityUuid,
         String securityName,
-        String ticker,
-        String portfolioName,
-        String status,
+        @Nullable String ticker,
+        @Nullable String portfolioName,
+        @Doc(allowed = {"OPEN", "CLOSED"}) String status,
         double shares,
         LocalDate entryDate,
-        LocalDate exitDate,
+        @Nullable LocalDate exitDate,
         long holdingPeriodDays,
         double entryValue,
         double exitValue,
