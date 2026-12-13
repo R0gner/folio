@@ -31,3 +31,4 @@ Preconditions:
 - Create is two calls (create file, then changeset): if the changeset fails, the empty file already exists.
 - A failing `GET /files` shows an error in the app shell, not the welcome screen.
 - A rejected upload's `detail` is just `Not a readable Portfolio Performance file.` (PP's XStream dump goes to the server log); the password-protected message names the uploaded file as picked, not the sanitised target name.
+- A name typed with its extension (`Depot.portfolio`, `Depot.xml`) creates `Depot.<ext>`; the extension picks the format instead of being doubled.

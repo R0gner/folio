@@ -46,6 +46,9 @@ public final class JsonInputErrors {
         if (e instanceof InvalidFormatException f) {
             return at + "invalid value '" + f.getValue() + "', expected " + expected(f.getTargetType()) + ".";
         }
+        if (e instanceof JsonInputs.InvalidTextException t) {
+            return at + t.getOriginalMessage();
+        }
         if (e instanceof MismatchedInputException m) {
             return at + "expected " + expected(m.getTargetType()) + ".";
         }
