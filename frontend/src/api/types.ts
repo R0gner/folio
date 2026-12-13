@@ -68,6 +68,7 @@ export type {
   TradeItem,
   TradeWarning,
   TradesReport as TradesResponse,
+  TransactionDraft,
   TransactionItem,
   TransactionsPage as TransactionsResponse,
   WatchlistEntry,

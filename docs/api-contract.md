@@ -934,6 +934,33 @@ Response (`201 Created` on commit, `200 OK` on `dryRun=true`):
 }
 ```
 
+### `GET /api/v1/files/{id}/transactions/{uuid}`
+One stored transaction in the terms of `transactions.create` / `transaction.update` (the booking edit form loads it, changes fields and sends `transaction.update`). Either side of a buy, sell or transfer can be asked for: buys and sells are described from the depot side (`portfolioUuid`, `accountUuid`), transfers from the source side (`fromAccountUuid`/`toAccountUuid`, `portfolioUuid`/`toPortfolioUuid`). `time` is `HH:mm` or `null` for midnight; `fees`, `taxes`, `shares`, `fxRate` are `null` when the booking has none. Unknown UUID: `404 TRANSACTION_NOT_FOUND`.
+Response (`200 OK`):
+```json
+{
+  "fileId": "sample",
+  "uuid": "tx-uuid-1",
+  "type": "BUY",
+  "date": "2026-03-15",
+  "time": "09:31",
+  "amount": 1005.00,
+  "currency": "EUR",
+  "shares": 4.0,
+  "fees": 5.00,
+  "taxes": null,
+  "fxRate": null,
+  "securityUuid": "sec-uuid",
+  "portfolioUuid": "depot-uuid",
+  "toPortfolioUuid": null,
+  "accountUuid": "cash-uuid",
+  "fromAccountUuid": null,
+  "toAccountUuid": null,
+  "externalId": "scalable:tx-001",
+  "note": null
+}
+```
+
 ### `DELETE /api/v1/files/{id}/transactions/{uuid}`
 Deletes the transaction and its coupled `CrossEntry` (if any) atomically under `writeLock` with a Pre-Write Snapshot and audit entry.
 Response (`200 OK`):

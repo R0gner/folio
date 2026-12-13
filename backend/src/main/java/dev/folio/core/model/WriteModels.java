@@ -82,6 +82,42 @@ public final class WriteModels {
         List<String> warnings
     ) {}
 
+    /**
+     * One stored transaction in the terms of {@code transactions.create} / {@code transaction.update}, so an
+     * edit form can load it, change fields and send them back. A buy or sell is described from its depot side,
+     * a transfer from its source side, whichever side's UUID is asked for.
+     */
+    public record TransactionDraft(
+        String fileId,
+        @Doc("UUID the draft was asked for.") String uuid,
+        @Doc(value = "Type in transactions.create terms.", allowed = {"BUY", "SELL", "DELIVERY_INBOUND",
+            "DELIVERY_OUTBOUND", "DEPOSIT", "REMOVAL", "DIVIDENDS", "INTEREST", "INTEREST_CHARGE", "FEES",
+            "FEES_REFUND", "TAXES", "TAX_REFUND", "TRANSFER", "SECURITY_TRANSFER"}) String type,
+        LocalDate date,
+        @Doc("Booking time HH:mm, null for midnight.") @Nullable String time,
+        double amount,
+        String currency,
+        Double shares,
+        Double fees,
+        Double taxes,
+        Double fxRate,
+        @Nullable String securityUuid,
+        @Nullable String portfolioUuid,
+        @Nullable String toPortfolioUuid,
+        @Nullable String accountUuid,
+        @Nullable String fromAccountUuid,
+        @Nullable String toAccountUuid,
+        @Nullable String externalId,
+        @Nullable String note
+    ) {
+        public static TransactionDraft of(String fileId, String uuid, CreateTransactionItem i) {
+            return new TransactionDraft(fileId, uuid, i.type(), i.date(),
+                i.time() == null ? null : i.time().withSecond(0).withNano(0).toString(), i.amount(), i.currency(),
+                i.shares(), i.fees(), i.taxes(), i.fxRate(), i.securityUuid(), i.portfolioUuid(), i.toPortfolioUuid(),
+                i.accountUuid(), i.fromAccountUuid(), i.toAccountUuid(), i.externalId(), i.note());
+        }
+    }
+
     public record DeleteTransactionResult(
         String fileId,
         String deletedUuid,

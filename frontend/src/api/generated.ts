@@ -1180,6 +1180,31 @@ export interface TradesSummary {
   averageHoldingPeriodDays: number | null;
 }
 
+export interface TransactionDraft {
+  fileId: string;
+  /** UUID the draft was asked for. */
+  uuid: string;
+  /** Type in transactions.create terms. */
+  type: 'BUY' | 'SELL' | 'DELIVERY_INBOUND' | 'DELIVERY_OUTBOUND' | 'DEPOSIT' | 'REMOVAL' | 'DIVIDENDS' | 'INTEREST' | 'INTEREST_CHARGE' | 'FEES' | 'FEES_REFUND' | 'TAXES' | 'TAX_REFUND' | 'TRANSFER' | 'SECURITY_TRANSFER';
+  date: IsoDate;
+  /** Booking time HH:mm, null for midnight. */
+  time: string | null;
+  amount: number;
+  currency: string;
+  shares: number | null;
+  fees: number | null;
+  taxes: number | null;
+  fxRate: number | null;
+  securityUuid: string | null;
+  portfolioUuid: string | null;
+  toPortfolioUuid: string | null;
+  accountUuid: string | null;
+  fromAccountUuid: string | null;
+  toAccountUuid: string | null;
+  externalId: string | null;
+  note: string | null;
+}
+
 export interface TransactionItem {
   uuid: string;
   date: IsoDate;

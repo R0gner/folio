@@ -34,6 +34,21 @@ class TransactionOpsTest {
             assertNotNull(tx.get("crossTransactionUuid").textValue());
             assertTrue(tx.get("dateTime").asText().contains("09:31"), tx.toString());
 
+            // The edit form's draft describes the booking in transactions.create terms from either side.
+            for (String side : new String[] {uuid, tx.get("crossTransactionUuid").asText()}) {
+                JsonNode draft = app.get("/api/v1/files/sample/transactions/" + side);
+                assertEquals("BUY", draft.get("type").asText(), draft.toString());
+                assertEquals("09:31", draft.get("time").asText());
+                assertEquals(1002.0, draft.get("amount").asDouble(), 1e-9);
+                assertEquals(4.0, draft.get("shares").asDouble(), 1e-9);
+                assertEquals(2.0, draft.get("fees").asDouble(), 1e-9);
+                assertEquals(depot, draft.get("portfolioUuid").asText());
+                assertEquals(cash, draft.get("accountUuid").asText());
+                assertEquals(sec, draft.get("securityUuid").asText());
+                assertEquals("upd-1", draft.get("externalId").asText());
+                assertEquals("first", draft.get("note").asText());
+            }
+
             JsonNode upd = app.changes("""
                 {"changes":[{"op":"transaction.update","input":{"uuid":"%s","amount":1503,"shares":6,"note":"fixed"}}]}"""
                 .formatted(tx.get("crossTransactionUuid").asText()), 200);

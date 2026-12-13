@@ -7,7 +7,8 @@
   "nav": {
     "sections": {
       "portfolio": "Portfolio",
-      "analysis": "Analysis"
+      "analysis": "Analysis",
+      "data": "Data"
     },
     "overview": "Overview",
     "holdings": "Holdings",
@@ -21,7 +22,9 @@
     "notices": "Alerts",
     "settings": "Settings",
     "primary": "Primary navigation",
-    "mobile": "Mobile navigation"
+    "mobile": "Mobile navigation",
+    "dataTransactions": "Transactions",
+    "dataAccounts": "Accounts & Depots"
   },
   "controls": {
     "skipToContent": "Skip to content",
@@ -62,7 +65,8 @@
     "apply": "Apply",
     "reset": "Reset",
     "categoriesMore": "{{first}} +{{count}}",
-    "more": "More"
+    "more": "More",
+    "pageActions": "Actions"
   },
   "timeframes": {
     "1M": "1M",
@@ -810,5 +814,28 @@
   },
   "treemap": {
     "negativeNotInChart": "Negative values not shown"
+  },
+  "data": {
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "discard": "Discard",
+    "save": "Save",
+    "create": "Create",
+    "edit": "Edit",
+    "accounts": {
+      "title": "Accounts & Depots",
+      "newAccount": "New account",
+      "newDepot": "New depot",
+      "selectHint": "Select an account or depot.",
+      "notFound": "This account or depot no longer exists.",
+      "kindAccount": "Cash account",
+      "kindDepot": "Depot",
+      "name": "Name",
+      "currency": "Currency",
+      "noReference": "None",
+      "active": "Active",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteText": "Only possible while it has no transactions. Otherwise set it inactive."
+    }
   }
 }

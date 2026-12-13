@@ -527,6 +527,22 @@ function useChangesMutation(queryKey: string) {
   });
 }
 
+/**
+ * Save of a data maintenance mask: one atomic changeset. A booking or account change can move every figure
+ * (holdings, performance, balances), so all read models refresh.
+ */
+export function useDataChangesMutation() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Change[]) => {
+      if (!selectedFileId) throw new Error('No file selected');
+      return api.applyChanges(selectedFileId, changes);
+    },
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
 /** Watchlist changes (`watchlist.create|update|delete`). */
 export function useWatchlistMutation() {
   return useChangesMutation('watchlists');
