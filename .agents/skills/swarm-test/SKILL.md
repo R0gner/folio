@@ -142,8 +142,8 @@ boundaries, sort and filter logic, write-API validation, query parameters, forma
 `tasks.json` has 17 tester tasks that cover every seed's feature without naming the bug; `seeds.json` says what each is and which regexes a
 matching finding must hit. The scorer prints recall (seeds found), a precision lower bound (findings on seeds vs.
 false or unlabeled ones; `--baseline` from the same tasks on an unseeded checkout marks pre-existing real bugs) and
-duplicates per seed. With 50 seeds the regexes are a first pass only: several seeds share words, so for a model comparison label
-every finding by hand (`--labels`, seed id or real/false) and count seeds per verified cluster too. Compare models on the same seeds; keep a tester model only if its recall and precision are
+duplicates per seed. With 50 seeds the regexes are a first pass only: several seeds share words, so for a model comparison check every
+seed match by hand, label the rest (`--labels`, real/false) and count seeds per verified cluster too. Compare models on the same seeds; keep a tester model only if its recall and precision are
 acceptable for the cost. When the code moves and a seed no longer applies (`./verify swarm` checks this),
 regenerate it: make the edit in a clean tree, `git diff > seeds/NN-name.patch`, revert.
 
