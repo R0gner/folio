@@ -1,3 +1,6 @@
+import type { RefObject } from 'react';
+import type { ECharts } from './echartsCore';
+
 export const CHART_PALETTE = [
   '#6366f1', // indigo
   '#10b981', // emerald
@@ -50,6 +53,45 @@ export function getChartThemeTokens(theme: 'dark' | 'light'): ChartThemeTokens {
   };
 }
 
+/** Tooltip edge distance (px) from the screen edges. */
+const TOOLTIP_EDGE_PX = 4;
+
+/**
+ * Tooltip positioner that keeps the line free: the tooltip's bottom edge sits halfway between the top
+ * of the plot (`gridTop`) and the highest value the chart draws (`lineMax`), so it reaches upwards out
+ * of the chart over whatever sits above it (rendered with `appendTo: 'body'`, `confine: false`).
+ * Horizontally it follows the pointer, clamped to the screen. `fullHeight` gives the height the
+ * tooltip can grow to: its top edge is placed for that height, so a shorter tooltip only ends higher
+ * and the top never jumps while scrubbing.
+ */
+export function aboveLineTooltipPosition(
+  chartRef: RefObject<ECharts | null>,
+  lineMax: number,
+  gridTop: number,
+  fullHeight?: (dom: HTMLElement, boxH: number) => number,
+) {
+  return (
+    point: [number, number],
+    _params: unknown,
+    dom: HTMLElement,
+    _rect: unknown,
+    size: { contentSize: [number, number]; viewSize: [number, number] },
+  ): [number, number] => {
+    const [boxW, boxH] = size.contentSize;
+    const chart = chartRef.current;
+    if (!chart || chart.isDisposed()) return [Math.max(0, point[0] - boxW / 2), TOOLTIP_EDGE_PX];
+    const rect = chart.getDom().getBoundingClientRect();
+    const maxPx = chart.convertToPixel({ yAxisIndex: 0 }, lineMax) as number;
+    const bottom = Number.isFinite(maxPx) ? (gridTop + maxPx) / 2 : gridTop;
+    const height = fullHeight ? Math.max(boxH, fullHeight(dom, boxH)) : boxH;
+    const y = Math.max(bottom - height, TOOLTIP_EDGE_PX - rect.top);
+    const viewW = document.documentElement.clientWidth;
+    const minX = TOOLTIP_EDGE_PX - rect.left;
+    const maxX = viewW - rect.left - boxW - TOOLTIP_EDGE_PX;
+    return [Math.max(minX, Math.min(maxX, point[0] - boxW / 2)), y];
+  };
+}
+
 /**
  * Scalable Capital-style top-pinned tooltip positioner:
  * overlaps the top edge of the chart (y = 2px) and tracks X horizontally clamped inside bounds.
@@ -65,4 +107,23 @@ export function topPinnedTooltipPosition(
   const [viewW] = size.viewSize;
   const x = Math.max(4, Math.min(viewW - boxW - 4, point[0] - boxW / 2));
   return [x, 2];
+}
+
+/**
+ * Line and area above the baseline in `positive`, below in `negative`, by value (visualMap) rather than
+ * by a gradient over the shape: the split stays right while the chart zooms (period transitions).
+ */
+const BASELINE_SPAN = 1e12;
+
+export function baselineVisualMap(baseline: number, positive: string, negative: string) {
+  return {
+    type: 'piecewise',
+    show: false,
+    seriesIndex: 0,
+    // Finite bounds: with open-ended pieces ECharts finds no gradient stops for a line and throws.
+    pieces: [
+      { gte: baseline, lte: baseline + BASELINE_SPAN, color: positive },
+      { gte: baseline - BASELINE_SPAN, lt: baseline, color: negative },
+    ],
+  };
 }

@@ -7,7 +7,7 @@ interface EChartProps {
   option: EChartsCoreOption;
   className?: string;
   ariaLabel: string;
-  /** Enable capture-phase 200ms long-press touch-scrubbing (default true). */
+  /** Enable capture-phase 100ms long-press touch-scrubbing (default true). */
   touchScrub?: boolean;
   /** Optional click handler for interactive charts (e.g. Donut drill-down). */
   onChartClick?: (params: unknown) => void;
@@ -23,8 +23,12 @@ interface EChartProps {
   onTouchTap?: (point: ChartPoint) => void;
   /** Receives the chart instance while it is mounted (e.g. for pixel math in a tooltip formatter). */
   chartRef?: RefObject<ECharts | null>;
-  /** Moves the pointer's x (chart px) while hovering or scrubbing, e.g. onto a nearby booking day. */
-  snapX?: (x: number) => number;
+  /**
+   * Category time axis: a new period zooms from the old date range to the new one (the old line stays
+   * in view and shrinks or grows into place, like a camera move) instead of morphing points. Use with
+   * `animationDurationUpdate: 0`.
+   */
+  rangeTransition?: boolean;
 }
 
 export interface ChartPoint {
@@ -34,10 +38,119 @@ export interface ChartPoint {
   height: number;
 }
 
-const LONG_PRESS_MS = 200;
+const LONG_PRESS_MS = 100;
 const MOVE_CANCEL_PX = 8;
 const COMPAT_MOUSE_MS = 800;
 const COMPAT_MOUSE_EVENTS = ['mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const;
+const RANGE_TRANSITION_MS = 300;
+
+type ZoomRange = [number, number];
+
+function categoryDates(option: EChartsCoreOption): unknown[] | null {
+  const axis = (option as { xAxis?: unknown }).xAxis;
+  const first = Array.isArray(axis) ? axis[0] : axis;
+  const data = (first as { type?: string; data?: unknown[] } | undefined)?.data;
+  return (first as { type?: string })?.type === 'category' && Array.isArray(data) && data.length > 1 ? data : null;
+}
+
+/** Old range inside the new one: zoom out (`expand`); new range inside the old one: zoom in (`shrink`). */
+function planRangeTransition(
+  prev: EChartsCoreOption,
+  next: EChartsCoreOption,
+): { kind: 'expand'; from: ZoomRange } | { kind: 'shrink'; to: ZoomRange } | null {
+  const a = categoryDates(prev);
+  const b = categoryDates(next);
+  if (!a || !b) return null;
+  const pct = (i: number, n: number) => (i / (n - 1)) * 100;
+  const i = b.indexOf(a[0]);
+  const j = b.indexOf(a[a.length - 1]);
+  if (i >= 0 && j > i && (i > 0 || j < b.length - 1)) return { kind: 'expand', from: [pct(i, b.length), pct(j, b.length)] };
+  const k = a.indexOf(b[0]);
+  const l = a.indexOf(b[b.length - 1]);
+  if (k >= 0 && l > k && (k > 0 || l < a.length - 1)) return { kind: 'shrink', to: [pct(k, a.length), pct(l, a.length)] };
+  return null;
+}
+
+/**
+ * An x-axis window the user cannot move (the chart is scrubbed, not panned). `filterMode: 'none'` keeps
+ * every point in the series, so changing the window only rescales the axis and ECharts animates each
+ * point to its new place (a camera move, no re-indexing, no criss-cross).
+ */
+function zoomWindow([start, end]: ZoomRange) {
+  return {
+    type: 'inside',
+    xAxisIndex: 0,
+    start,
+    end,
+    filterMode: 'none',
+    zoomOnMouseWheel: false,
+    moveOnMouseMove: false,
+    moveOnMouseWheel: false,
+    preventDefaultMouseMove: false,
+  };
+}
+
+type YExtent = [number, number];
+
+/** Current extent of the first value axis (ECharts has no public getter; this reads its model). */
+function yExtent(chart: ECharts): YExtent | null {
+  const model = (chart as unknown as { getModel?: () => { getComponent: (type: string, i: number) => unknown } }).getModel?.();
+  const axis = (model?.getComponent('yAxis', 0) as { axis?: { scale?: { getExtent: () => number[] } } } | undefined)?.axis;
+  const ext = axis?.scale?.getExtent();
+  return ext && Number.isFinite(ext[0]) && Number.isFinite(ext[1]) ? [ext[0], ext[1]] : null;
+}
+
+/**
+ * Into a longer period: a camera move in RANGE_TRANSITION_MS, whatever the lengths: both ends are set up
+ * synchronously (nothing is painted in between), then one animated update moves x window and y extent
+ * together, so the y axis rescales during the move instead of jumping at its end.
+ */
+function runRangeTransition(
+  chart: ECharts,
+  next: EChartsCoreOption,
+  plan: NonNullable<ReturnType<typeof planRangeTransition>>,
+): { cancel: () => void } | null {
+  if (plan.kind === 'expand') {
+    // New data, shown at the old window and y range, then zoomed out to all of it. Its y range at full
+    // width is read from the new option itself (set without painting), so the axis lands exactly there.
+    const fromY = yExtent(chart);
+    chart.setOption(next, { notMerge: true });
+    const toY = yExtent(chart);
+    const yRange = (e: YExtent | null) => [{ min: e?.[0], max: e?.[1] }];
+    chart.setOption({ dataZoom: [zoomWindow(plan.from)], yAxis: yRange(fromY) });
+    // Driven frame by frame (no ECharts animation): its own update animation skips the line's x move
+    // for some windows (1M -> YTD jumped). Window and y extent are interpolated together, so the axis
+    // never snaps to "nice" steps mid-move.
+    const t0 = performance.now();
+    const lerp = (a: number, b: number, e: number) => a + (b - a) * e;
+    let frame = 0;
+    const step = (now: number) => {
+      if (chart.isDisposed()) return;
+      const t = Math.min(1, (now - t0) / RANGE_TRANSITION_MS);
+      const e = 1 - (1 - t) ** 3;
+      chart.setOption({
+        dataZoom: [{ start: lerp(plan.from[0], 0, e), end: lerp(plan.from[1], 100, e) }],
+        // In-between extents are odd numbers: no labels at the axis ends while moving.
+        yAxis:
+          fromY && toY
+            ? [{ min: lerp(fromY[0], toY[0], e), max: lerp(fromY[1], toY[1], e), axisLabel: { showMinLabel: false, showMaxLabel: false } }]
+            : yRange(toY),
+      });
+      if (t < 1) frame = requestAnimationFrame(step);
+      // Land on the plain new option (same view), so nothing of the move stays in the chart.
+      else chart.setOption(next, { notMerge: true });
+    };
+    frame = requestAnimationFrame(step);
+    return { cancel: () => cancelAnimationFrame(frame) };
+  }
+  // Into a shorter period: the new chart replaces the old one at once, with a short fade. A zoom-in on the
+  // old data cannot be drawn cleanly (ECharts skips or distorts that update), and a late swap made the
+  // y axis jump after the move.
+  chart.setOption(next, { notMerge: true });
+  chart.getDom().animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  return null;
+}
+
 
 export function EChart({
   option,
@@ -50,16 +163,17 @@ export function EChart({
   onTouchScrub,
   onTouchTap,
   chartRef,
-  snapX,
+  rangeTransition = false,
 }: EChartProps) {
   const chartId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<ECharts | null>(null);
+  const appliedRef = useRef<EChartsCoreOption | null>(null);
+  const transitionRef = useRef<{ cancel: () => void } | null>(null);
   const onChartClickRef = useRef(onChartClick);
   const onItemHoverRef = useRef(onItemHover);
   const onTouchScrubRef = useRef(onTouchScrub);
   const onTouchTapRef = useRef(onTouchTap);
-  const snapXRef = useRef(snapX);
   const customScrub = Boolean(onTouchScrub);
 
   useEffect(() => {
@@ -67,8 +181,7 @@ export function EChart({
     onItemHoverRef.current = onItemHover;
     onTouchScrubRef.current = onTouchScrub;
     onTouchTapRef.current = onTouchTap;
-    snapXRef.current = snapX;
-  }, [onChartClick, onItemHover, onTouchScrub, onTouchTap, snapX]);
+  }, [onChartClick, onItemHover, onTouchScrub, onTouchTap]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -105,16 +218,6 @@ export function EChart({
     };
     el.addEventListener('mouseleave', handleMouseLeave);
 
-    // With a magnet the mouse pointer is placed by hand, so ECharts never sees the raw position.
-    const handleSnappedMouseMove = (e: MouseEvent) => {
-      const snap = snapXRef.current;
-      if (!snap || chart.isDisposed()) return;
-      e.stopPropagation();
-      const rect = el.getBoundingClientRect();
-      dismissAllChartTooltips(chartId);
-      chart.dispatchAction({ type: 'showTip', x: snap(e.clientX - rect.left), y: e.clientY - rect.top });
-    };
-    el.addEventListener('mousemove', handleSnappedMouseMove, { capture: true });
 
     const handleResize = () => {
       if (!chart.isDisposed()) {
@@ -130,7 +233,6 @@ export function EChart({
     return () => {
       unregisterChartTooltip(chartId);
       el.removeEventListener('mouseleave', handleMouseLeave);
-      el.removeEventListener('mousemove', handleSnappedMouseMove, { capture: true });
       observer.disconnect();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
@@ -155,7 +257,14 @@ export function EChart({
       timer = setTimeout(() => {
         const chart = instanceRef.current;
         if (!chart || chart.isDisposed()) return;
-        chart.setOption(option, { notMerge: true });
+        transitionRef.current?.cancel();
+        transitionRef.current = null;
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const prev = appliedRef.current;
+        const plan = rangeTransition && prev && !reduceMotion ? planRangeTransition(prev, option) : null;
+        appliedRef.current = option;
+        if (plan && prev) transitionRef.current = runRangeTransition(chart, option, plan);
+        else chart.setOption(option, { notMerge: true });
         applyHighlight(chart, highlightRef.current);
       });
     });
@@ -163,11 +272,11 @@ export function EChart({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [option]);
+  }, [option, rangeTransition]);
 
-  // Capture-phase 200ms long-press touch-scrubbing:
+  // Capture-phase 100ms long-press touch-scrubbing:
   // Blocks zrender from seeing raw touch/touch-pointer events so vertical swipes scroll
-  // smoothly with ZERO tooltip/crosshair; 200ms stationary hold activates scrubbing;
+  // smoothly with ZERO tooltip/crosshair; 100ms stationary hold activates scrubbing;
   // releasing the finger immediately hides BOTH tooltip AND vertical crosshair.
   useEffect(() => {
     if (!touchScrub) return;
@@ -213,8 +322,7 @@ export function EChart({
       if (!chart || chart.isDisposed()) return;
       dismissAllChartTooltips(chartId);
       const rect = el.getBoundingClientRect();
-      const rawX = Math.max(0, Math.min(rect.width, clientX - rect.left));
-      const x = snapXRef.current ? snapXRef.current(rawX) : rawX;
+      const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
       const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
       chart.dispatchAction({ type: 'showTip', x, y });
     };

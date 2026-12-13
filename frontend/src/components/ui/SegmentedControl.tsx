@@ -71,7 +71,8 @@ export function SegmentedControl<T extends string>({
             className={cn(
               'relative inline-flex items-center gap-1 rounded-full font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
               size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-xs',
-              'tap:h-11 tap:min-w-11 tap:justify-center',
+              // Small pill, 44 px tall hit area on touch via an invisible extension.
+              'tap:h-8 tap:min-w-11 tap:justify-center tap:after:absolute tap:after:inset-x-0 tap:after:-inset-y-1.5 tap:after:content-[""]',
               active ? 'text-accent' : 'text-fg-muted hover:text-fg',
             )}
           >

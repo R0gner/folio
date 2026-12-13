@@ -11,6 +11,13 @@ import { cn } from '@/lib/cn';
  */
 const TIMEFRAME_PRESETS: TimeframeKey[] = ['1M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
 
+// Minimal look: plain text, the active entry bold with an accent dash
+// underneath (::before, since ::after is the pill's enlarged touch area).
+const ACTIVE_DASH =
+  'before:absolute before:left-1/2 before:-translate-x-1/2 before:bottom-0.5 before:h-0.5 before:w-4 before:rounded-full before:bg-accent before:content-[""]';
+const itemClass = (active: boolean) =>
+  cn('relative h-8 tap:h-8 text-xs hover:bg-transparent', active ? `text-fg font-semibold ${ACTIVE_DASH}` : 'text-fg-muted hover:text-fg');
+
 interface TimeframeBarProps {
   className?: string;
   /** `grid`: equal cells on phones, inline from md (page modules); `row`: one compact inline row. */
@@ -21,8 +28,10 @@ interface TimeframeBarProps {
 export function TimeframeBar({ className, layout = 'grid' }: TimeframeBarProps) {
   const { t } = useTranslation();
   const { timeframe, setTimeframe } = usePortfolio();
+  // The fullscreen bar (layout 'row') keeps the pills.
+  const style = layout === 'grid' ? { bar: 'mt-1.5 gap-0', item: itemClass } : null;
   const pillClassName =
-    layout === 'grid' ? 'h-7 px-1 md:px-2.5 text-center justify-center' : 'h-7 px-2 shrink-0';
+    layout === 'grid' ? 'px-1 md:px-2.5 text-center justify-center' : 'px-2 shrink-0';
 
   return (
     <div
@@ -33,21 +42,22 @@ export function TimeframeBar({ className, layout = 'grid' }: TimeframeBarProps) 
           ? 'grid grid-cols-7 md:inline-flex items-center gap-1'
           : 'flex items-center gap-0.5 min-w-0',
         className,
+        style?.bar,
       )}
     >
       {TIMEFRAME_PRESETS.map((tf) => (
         <Button
           key={tf}
-          variant={timeframe === tf ? 'pillActive' : 'pill'}
-          size="sm"
+          variant={style ? 'ghost' : timeframe === tf ? 'pillActive' : 'pill'}
+          size="pill"
           onClick={() => setTimeframe(tf)}
           aria-pressed={timeframe === tf}
-          className={pillClassName}
+          className={cn(pillClassName, style?.item(timeframe === tf))}
         >
           {t(`timeframes.${tf}`)}
         </Button>
       ))}
-      <PeriodPicker pillClassName={pillClassName} />
+      <PeriodPicker pillClassName={pillClassName} pillClass={style?.item} />
     </div>
   );
 }

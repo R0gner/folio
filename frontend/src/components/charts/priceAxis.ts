@@ -2,7 +2,7 @@ import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import { isoDateDayNumber } from '@/lib/dates';
 import { INBOUND_TYPES, OUTBOUND_TYPES } from '@/lib/transactionTypes';
 
-interface MappedTrade {
+export interface MappedTrade {
   tx: InstrumentTransaction;
   kind: 'buy' | 'sell';
   /** Index and date on the time axis. */
