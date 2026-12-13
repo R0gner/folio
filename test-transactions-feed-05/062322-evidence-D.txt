@@ -1,0 +1,2 @@
+# D: amount 0.001 stored as 0
+{"externalId":"tf:esmall","type":"DEPOSIT","date":"2024-06-03","amount":0.0,"amountInReportingCurrency":0.0,"note":"TF esmall [ref:tf:esmall]"}
