@@ -21,6 +21,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       docker: ${{ steps.filter.outputs.docker }}
+      swarm: ${{ steps.filter.outputs.swarm }}
     steps:
       - name: Checkout
         if: github.event_name == 'pull_request'
@@ -35,7 +36,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
-            printf 'backend=true\nfrontend=true\ndocker=true\n' >> "$GITHUB_OUTPUT"
+            printf 'backend=true\nfrontend=true\ndocker=true\nswarm=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git diff --name-only "$BASE...$HEAD" > changed.txt
@@ -48,7 +49,21 @@ jobs:
             # Image build + smoke/E2E test only when packaging (or the E2E script) can break; Backend
             # and Frontend already compile and test the code that goes into it.
             echo "docker=$(has '^(docker/|backend/(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/)|frontend/(package(-lock)?\.json|vite\.config\.ts|index\.html|public/|scripts/e2e-)|\.github/workflows/ci\.yml$|LICENSE$|THIRD_PARTY_NOTICES\.md$)')"
+            # Swarm tooling tests (~1 s, stdlib Python) only when the skill itself changes.
+            echo "swarm=$(has '^(\.agents/skills/swarm-test/|\.github/workflows/ci\.yml$)')"
           } >> "$GITHUB_OUTPUT"
+
+  swarm:
+    name: Swarm tooling
+    needs: changes
+    if: needs.changes.outputs.swarm == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Queue, lease, budget and filing tests; calibration seeds still apply
+        run: ./verify swarm
 
   backend:
     name: Backend

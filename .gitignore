@@ -38,3 +38,6 @@ artifacts/
 
 # Optional PP test corpus (fixtures/scripts/fetch-pp-corpus.mjs), never committed
 fixtures/.pp-corpus/
+
+# Python bytecode (swarm-test tooling)
+__pycache__/

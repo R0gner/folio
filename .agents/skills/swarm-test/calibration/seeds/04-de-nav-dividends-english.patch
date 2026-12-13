@@ -1,0 +1,13 @@
+diff --git a/frontend/src/i18n/de.json b/frontend/src/i18n/de.json
+index ff25370..b3a8d69 100644
+--- a/frontend/src/i18n/de.json
++++ b/frontend/src/i18n/de.json
+@@ -13,7 +13,7 @@
+     "holdings": "Bestände",
+     "accounts": "Konten & Depots",
+     "trades": "Trades",
+-    "dividends": "Dividenden",
++    "dividends": "Dividends",
+     "taxonomies": "Allokation",
+     "transactions": "Buchungen",
+     "activity": "Protokoll",

@@ -1,0 +1,12 @@
+[
+  {"feature": "transactions-feed", "title": "Transactions list vs API", "priority": 20,
+   "spec": "Setup: launch --scenario edge-basic. 1. GET /api/v1/files/{id}/transactions (all pages) and count the bookings per type. 2. Open /transactions at 1440x900 and 375x812: the list must show every booking the API returns, newest first, with the same dates and amounts; scroll to load all pages. 3. Search and filter by type: the shown count must match the API. 4. Reload: same result."},
+  {"feature": "accounts-and-depots", "title": "Create and rename accounts and depots", "priority": 20,
+   "spec": "Setup: launch (sample.xml). Via POST /api/v1/files/{id}/changes and via the UI dialogs: create a cash account and a depot; rename both; try invalid names (empty, only spaces, a name that already exists in other letter case, 200 characters, emoji). Expected: invalid names are rejected with a visible error (UI) or a 4xx with a code (API); valid names are trimmed and saved; GET returns exactly what the UI shows; reload keeps it."},
+  {"feature": "watchlists", "title": "Watchlist lifecycle", "priority": 30,
+   "spec": "Setup: launch --scenario multi-currency. On /watchlists (desktop and phone): create a watchlist, add three securities, remove one, rename the watchlist. After EVERY step the list on screen must match GET /api/v1/files/{id}/watchlists without a reload; then reload and compare again. Try an empty and a whitespace-only name."},
+  {"feature": "dividends-and-taxonomies", "title": "Dividends page EN and DE", "priority": 30,
+   "spec": "Setup: launch --scenario multi-currency. 1. GET the dividends report; for every security compare total, number of payments and last payment date with the list of dividend bookings (GET transactions, type DIVIDENDS). 2. Open /dividends in EN and DE (settings language): every label translated, numbers and dates in the locale format, per-security rows match step 1. 3. Check the navigation labels in both languages."},
+  {"feature": "holdings-and-instrument-detail", "title": "Holdings list, order and search", "priority": 30,
+   "spec": "Setup: launch --scenario multi-currency. 1. GET holdings; note the documented default order. 2. /holdings at 1440x900 and 375x812: default order and values match the API; change sort via the list header and back. 3. On the phone: open search, type a part of a name, the header shows how many rows match ('n of m'); clear search. 4. Open a security from the list and go back: scroll position and order kept."}
+]

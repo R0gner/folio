@@ -1,0 +1,1345 @@
+#!/usr/bin/env python3
+"""Folio test swarm v2: task queue, runner, local findings, consolidation and issue filing.
+
+Python 3.11+ standard library only. All state lives in <home>/swarm.db (SQLite, WAL).
+Run `swarm.py -h` and `swarm.py <command> -h`; the workflow is in SKILL.md next to this file.
+
+Roles: planner -> tester -> reviewer (consolidation) -> fixer (optional). Testers never talk to
+GitHub: findings stay in the DB until the reviewer has verified them; only `file --execute`
+(run by the operator, not by an agent) creates issues.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import time
+import uuid
+from datetime import datetime, timezone
+
+SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
+ROLES = ("planner", "tester", "reviewer", "fixer")
+PHASE = {r: i for i, r in enumerate(ROLES)}
+SEVERITIES = ("high", "medium", "low")
+VERDICTS = ("verified", "not-reproduced", "rejected")
+REPRO_KINDS = ("api", "playwright", "fixture", "unit", "manual")
+MARK_KEY = "swarm-key:"
+MARK_RUN = "swarm-run:"
+BODY_LIMIT = 60000  # GitHub caps issue/comment bodies at 65536 characters
+
+DEFAULTS = {
+    "run": {
+        "workers": 5,
+        "task_timeout_minutes": 60,
+        "heartbeat_seconds": 60,
+        "lease_seconds": 300,
+        "max_attempts": 2,
+        "max_lease_expiries": 3,
+        "poll_seconds": 2.0,
+        "auto_consolidate": True,
+    },
+    "budget": {
+        "max_tokens": 0,  # 0 = unlimited; weighted, see cache_read_weight
+        "cache_read_weight": 0.1,
+        "max_wall_minutes": 0,
+        "max_tasks": 0,  # attempts started in this run
+    },
+    "rate_limit": {
+        "patterns": [r"rate.?limit", r"usage limit", r"too many requests", r"\b429\b", r"quota",
+                     r"overloaded", r"resource.?exhausted"],
+        "backoff_seconds": [300, 900, 1800, 3600],
+    },
+    "env": {
+        "checkout": "",  # built Folio checkout the agents test (never your dev checkout)
+        "drop": ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"],
+        "set": {},
+    },
+    "github": {"repo": "R0gner/folio", "label": "agent-found", "max_new_issues": 120},
+    "roles": {},
+}
+
+
+# ---------------------------------------------------------------- basics
+
+def now_ts() -> float:
+    return time.time()
+
+
+def iso(ts: float | None = None) -> str:
+    return datetime.fromtimestamp(ts if ts is not None else now_ts(), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def out(obj) -> None:
+    print(json.dumps(obj, indent=2, ensure_ascii=False))
+
+
+def die(msg: str, code: int = 2):
+    print(f"swarm: {msg}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def owner_id() -> str:
+    return f"{socket.gethostname()}:{os.getpid()}"
+
+
+def pid_alive(pid: int | None) -> bool:
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:  # a zombie is dead for our purposes
+        with open(f"/proc/{pid}/stat", encoding="ascii") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return True
+
+
+def slug(s: str, n: int = 40) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:n].strip("-") or "x"
+
+
+STOP_WORDS = set("the a an in on of to is and or for with when not does doesn after at by be it as from are "
+                 "shows show page wrong".split())
+
+
+def tokens(s: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP_WORDS and len(w) > 2}
+
+
+def jaccard(a: str, b: str) -> float:
+    x, y = tokens(a), tokens(b)
+    return len(x & y) / len(x | y) if x and y else 0.0
+
+
+def merge(base: dict, over: dict) -> dict:
+    res = dict(base)
+    for k, v in over.items():
+        res[k] = merge(res[k], v) if isinstance(v, dict) and isinstance(res.get(k), dict) else v
+    return res
+
+
+def load_config(path: str | None) -> dict:
+    if not path:
+        return merge(DEFAULTS, {})
+    with open(path, "rb") as f:
+        if path.endswith(".json"):
+            data = json.load(f)
+        else:
+            import tomllib
+            data = tomllib.load(f)
+    cfg = merge(DEFAULTS, data)
+    for role, rc in cfg["roles"].items():
+        if role not in ROLES:
+            die(f"config: unknown role '{role}' (known: {', '.join(ROLES)})")
+        if not rc.get("command"):
+            die(f"config: roles.{role}.command is required")
+    return cfg
+
+
+# ---------------------------------------------------------------- store
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS tasks(
+  id TEXT PRIMARY KEY, role TEXT NOT NULL, feature TEXT NOT NULL, title TEXT NOT NULL,
+  spec TEXT NOT NULL DEFAULT '', model TEXT, priority INTEGER NOT NULL DEFAULT 50,
+  status TEXT NOT NULL DEFAULT 'pending', parent TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0, rate_limit_hits INTEGER NOT NULL DEFAULT 0,
+  lease_expiries INTEGER NOT NULL DEFAULT 0,
+  claim_token TEXT, owner TEXT, agent_pid INTEGER, claimed_at REAL, heartbeat_at REAL, lease_until REAL,
+  finished_at REAL, result TEXT, created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS attempts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL, role TEXT, model TEXT, owner TEXT,
+  started_at REAL, ended_at REAL, exit_code INTEGER, outcome TEXT, workdir TEXT,
+  tokens_in INTEGER DEFAULT 0, tokens_out INTEGER DEFAULT 0, cache_read INTEGER DEFAULT 0,
+  cache_write INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS findings(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL, feature TEXT NOT NULL,
+  title TEXT NOT NULL, severity TEXT NOT NULL, layer TEXT, error_class TEXT,
+  actual TEXT, expected TEXT, steps TEXT, evidence TEXT NOT NULL DEFAULT '[]', check_hint TEXT,
+  signature TEXT, cluster_key TEXT, verdict TEXT, verdict_note TEXT, created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS clusters(
+  key TEXT PRIMARY KEY, feature TEXT NOT NULL, title TEXT NOT NULL, severity TEXT NOT NULL,
+  root_cause TEXT, verdict TEXT NOT NULL, repro_kind TEXT, repro TEXT, caught_by TEXT,
+  body TEXT, existing_issue INTEGER, finding_ids TEXT NOT NULL DEFAULT '[]', task_id TEXT,
+  imported_at REAL);
+CREATE TABLE IF NOT EXISTS filings(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, cluster_key TEXT, action TEXT, number INTEGER,
+  url TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, ts REAL, kind TEXT, text TEXT);
+"""
+
+
+class Store:
+    def __init__(self, home: str):
+        self.home = os.path.abspath(home)
+        os.makedirs(self.home, exist_ok=True)
+        self.c = sqlite3.connect(os.path.join(self.home, "swarm.db"), timeout=30, isolation_level=None)
+        self.c.row_factory = sqlite3.Row
+        self.c.execute("PRAGMA journal_mode=WAL")
+        self.c.execute("PRAGMA busy_timeout=30000")
+        self.c.executescript(SCHEMA)
+
+    @contextlib.contextmanager
+    def tx(self):
+        self.c.execute("BEGIN IMMEDIATE")
+        try:
+            yield self.c
+        except BaseException:
+            self.c.execute("ROLLBACK")
+            raise
+        self.c.execute("COMMIT")
+
+    def q(self, sql, args=()):
+        return self.c.execute(sql, args).fetchall()
+
+    def one(self, sql, args=()):
+        r = self.c.execute(sql, args).fetchone()
+        return r[0] if r else None
+
+    def meta(self, key, default=None):
+        v = self.one("SELECT value FROM meta WHERE key=?", (key,))
+        return default if v is None else v
+
+    def set_meta(self, key, value, c=None):
+        (c or self.c).execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                              (key, str(value)))
+
+    def log(self, task_id, kind, text, c=None):
+        (c or self.c).execute("INSERT INTO log(task_id,ts,kind,text) VALUES(?,?,?,?)", (task_id, now_ts(), kind, text))
+
+    def task(self, tid):
+        r = self.c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        return dict(r) if r else None
+
+    @property
+    def stop_file(self):
+        return os.path.join(self.home, "STOP")
+
+    def config(self) -> dict:
+        return load_config(self.meta("config"))
+
+
+def add_task(st: Store, role, feature, title, spec="", priority=50, parent=None, model=None, tid=None, c=None):
+    if role not in ROLES:
+        die(f"unknown role {role}")
+    c = c or st.c
+    if not tid:
+        base = f"{role[0]}-{slug(feature, 30)}"
+        n = c.execute("SELECT COUNT(*) FROM tasks WHERE id LIKE ?", (base + "-%",)).fetchone()[0]
+        tid = f"{base}-{n + 1:02d}"
+        while c.execute("SELECT 1 FROM tasks WHERE id=?", (tid,)).fetchone():
+            n += 1
+            tid = f"{base}-{n + 1:02d}"
+    c.execute("INSERT INTO tasks(id,role,feature,title,spec,model,priority,parent,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+              (tid, role, feature, title, spec, model, int(priority), parent, now_ts()))
+    return tid
+
+
+# ---------------------------------------------------------------- budget, leases, claims
+
+def tokens_used(st: Store, cfg: dict) -> int:
+    r = st.c.execute("SELECT COALESCE(SUM(tokens_in),0), COALESCE(SUM(tokens_out),0), COALESCE(SUM(cache_read),0),"
+                     " COALESCE(SUM(cache_write),0) FROM attempts").fetchone()
+    return int(r[0] + r[1] + r[3] + r[2] * float(cfg["budget"]["cache_read_weight"]))
+
+
+def gate(st: Store, cfg: dict) -> tuple[str | None, str]:
+    """Why no new task may start now: (reason, detail); reason None = go."""
+    if os.path.exists(st.stop_file):
+        return "stop", "stop file present"
+    until = float(st.meta("backoff_until", 0))
+    if until > now_ts():
+        return "backoff", f"rate-limit backoff until {iso(until)}"
+    b = cfg["budget"]
+    started = float(st.meta("run_started_at", 0) or 0)
+    if b["max_wall_minutes"] and started and now_ts() - started > b["max_wall_minutes"] * 60:
+        return "budget", "wall-clock budget used up"
+    if b["max_tokens"] and tokens_used(st, cfg) >= b["max_tokens"]:
+        return "budget", "token budget used up"
+    if b["max_tasks"] and st.one("SELECT COUNT(*) FROM attempts") >= b["max_tasks"]:
+        return "budget", "task budget used up"
+    return None, ""
+
+
+def reap_leases(st: Store, cfg: dict, c) -> list[str]:
+    """Requeue claims whose lease expired AND whose owner/agent is provably gone. Never double-runs:
+    while the owning runner or its agent process is alive on this host, the claim stays (reported as stuck)."""
+    host = socket.gethostname()
+    requeued = []
+    for t in c.execute("SELECT * FROM tasks WHERE status='claimed' AND lease_until < ?", (now_ts(),)).fetchall():
+        o_host, _, o_pid = (t["owner"] or "").rpartition(":")
+        if o_host == host and (pid_alive(int(o_pid or 0)) or pid_alive(t["agent_pid"])):
+            continue  # alive but silent: stuck, not stale
+        if o_host != host and now_ts() < t["lease_until"] + cfg["run"]["lease_seconds"]:
+            continue  # other host: give it a second lease period before taking over
+        exp = t["lease_expiries"] + 1
+        status = "failed" if exp >= cfg["run"]["max_lease_expiries"] else "pending"
+        c.execute("UPDATE tasks SET status=?, claim_token=NULL, owner=NULL, agent_pid=NULL, lease_expiries=?,"
+                  " finished_at=? WHERE id=?", (status, exp, now_ts() if status == "failed" else None, t["id"]))
+        st.log(t["id"], "lease-expired", f"owner {t['owner']} gone -> {status}", c)
+        requeued.append(t["id"])
+    return requeued
+
+
+def claim(st: Store, cfg: dict, owner: str, role: str | None = None, roles=None) -> dict:
+    """Returns {"task": row|None, "reason": go|stop|backoff|budget|waiting|empty, "detail": ...}."""
+    with st.tx() as c:
+        reap_leases(st, cfg, c)
+        reason, detail = gate(st, cfg)
+        if reason:
+            return {"task": None, "reason": reason, "detail": detail}
+        open_by_phase = {r: 0 for r in ROLES}
+        for r in c.execute("SELECT role, COUNT(*) n FROM tasks WHERE status IN ('pending','claimed') GROUP BY role"):
+            open_by_phase[r["role"]] = r["n"]
+        rows = c.execute("SELECT * FROM tasks WHERE status='pending'").fetchall()
+        rows = sorted(rows, key=lambda r: (PHASE[r["role"]], r["priority"], r["created_at"], r["id"]))
+        pick = None
+        for r in rows:
+            if (role and r["role"] != role) or (roles is not None and r["role"] not in roles):
+                continue
+            if any(open_by_phase[x] for x in ROLES[:PHASE[r["role"]]]):
+                continue  # an earlier phase still has open work
+            pick = r
+            break
+        if not pick:
+            return {"task": None, "reason": "waiting" if rows or any(open_by_phase.values()) else "empty",
+                    "detail": f"{len(rows)} pending, gated by earlier phases" if rows else "nothing pending"}
+        token = uuid.uuid4().hex
+        t = now_ts()
+        c.execute("UPDATE tasks SET status='claimed', claim_token=?, owner=?, agent_pid=NULL, claimed_at=?, heartbeat_at=?,"
+                  " lease_until=? WHERE id=?", (token, owner, t, t, t + cfg["run"]["lease_seconds"], pick["id"]))
+        st.log(pick["id"], "claimed", owner, c)
+    return {"task": st.task(pick["id"]), "reason": "go", "detail": ""}
+
+
+def heartbeat(st: Store, cfg: dict, tid: str, token: str, agent_pid: int | None = None) -> bool:
+    with st.tx() as c:
+        t = now_ts()
+        n = c.execute("UPDATE tasks SET heartbeat_at=?, lease_until=?, agent_pid=COALESCE(?, agent_pid)"
+                      " WHERE id=? AND status='claimed' AND claim_token=?",
+                      (t, t + cfg["run"]["lease_seconds"], agent_pid, tid, token)).rowcount
+    return n == 1
+
+
+def release(st: Store, cfg: dict, tid: str, token: str | None, outcome: str, note: str = "") -> str | None:
+    """Ends a claim that did not finish. outcome: rate_limited (no attempt counted, global backoff),
+    interrupted (operator stopped the runner; no attempt), error | timeout | no_result (attempt counted;
+    failed after max_attempts)."""
+    with st.tx() as c:
+        t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        if not t or t["status"] != "claimed" or (token is not None and t["claim_token"] != token):
+            return t["status"] if t else None
+        if outcome == "rate_limited":
+            hits = int(st.meta("consecutive_rate_limits", 0)) + 1
+            steps = cfg["rate_limit"]["backoff_seconds"] or [0]
+            st.set_meta("consecutive_rate_limits", hits, c)
+            st.set_meta("backoff_until", now_ts() + steps[min(hits - 1, len(steps) - 1)], c)
+            c.execute("UPDATE tasks SET status='pending', claim_token=NULL, owner=NULL, agent_pid=NULL,"
+                      " rate_limit_hits=rate_limit_hits+1 WHERE id=?", (tid,))
+            new = "pending"
+        elif outcome == "interrupted":
+            c.execute("UPDATE tasks SET status='pending', claim_token=NULL, owner=NULL, agent_pid=NULL WHERE id=?", (tid,))
+            new = "pending"
+        else:
+            att = t["attempts"] + 1
+            new = "failed" if att >= cfg["run"]["max_attempts"] else "pending"
+            c.execute("UPDATE tasks SET status=?, attempts=?, claim_token=NULL, owner=NULL, agent_pid=NULL,"
+                      " finished_at=? WHERE id=?", (new, att, now_ts() if new == "failed" else None, tid))
+        st.log(tid, "released", f"{outcome} -> {new} {note}".strip(), c)
+    return new
+
+
+def finish(st: Store, tid: str, token: str | None, status: str, text: str) -> str:
+    with st.tx() as c:
+        t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        if not t:
+            die(f"unknown task {tid}")
+        if t["status"] != "claimed":
+            die(f"task {tid} is {t['status']}, not claimed", 3)
+        if token is not None and t["claim_token"] != token:
+            die(f"task {tid} was claimed again by someone else; your claim is void", 3)
+        c.execute("UPDATE tasks SET status=?, finished_at=?, result=?, claim_token=NULL, agent_pid=NULL,"
+                  " attempts=attempts+? WHERE id=?", (status, now_ts(), text, 1 if status == "failed" else 0, tid))
+        if status == "done":
+            st.set_meta("consecutive_rate_limits", 0, c)
+        st.log(tid, status, text[:500], c)
+    return status
+
+
+# ---------------------------------------------------------------- findings
+
+def rel_evidence(st: Store, paths) -> list[str]:
+    res = []
+    for p in paths or []:
+        ap = os.path.abspath(p)
+        res.append(os.path.relpath(ap, st.home) if ap.startswith(st.home + os.sep) else p)
+    return res
+
+
+def signature(feature, error_class, title) -> str:
+    return f"{feature}|{error_class or '-'}|{' '.join(sorted(tokens(title))[:8])}"
+
+
+def add_finding(st: Store, tid: str, f: dict) -> int:
+    t = st.task(tid)
+    if not t:
+        die(f"unknown task {tid}")
+    title = (f.get("title") or "").strip()
+    if not title:
+        die("finding needs a title")
+    sev = f.get("severity", "medium")
+    if sev not in SEVERITIES:
+        die(f"severity must be one of {SEVERITIES}")
+    feature = f.get("feature") or t["feature"]
+    cur = st.c.execute(
+        "INSERT INTO findings(task_id,feature,title,severity,layer,error_class,actual,expected,steps,evidence,check_hint,"
+        "signature,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (tid, feature, title, sev, f.get("layer"), f.get("error_class"), f.get("actual"), f.get("expected"),
+         f.get("steps"), json.dumps(rel_evidence(st, f.get("evidence"))), f.get("check_hint"),
+         signature(feature, f.get("error_class"), title), now_ts()))
+    return cur.lastrowid
+
+
+def findings(st: Store, where="1=1", args=()) -> list[dict]:
+    rows = [dict(r) for r in st.q(f"SELECT * FROM findings WHERE {where} ORDER BY feature, id", args)]
+    for r in rows:
+        r["evidence"] = json.loads(r["evidence"] or "[]")
+    return rows
+
+
+# ---------------------------------------------------------------- GitHub (read for dedupe, write only on --execute)
+
+def gh(*args, input=None) -> str:
+    cmd = [os.environ.get("SWARM_GH", "gh"), *args]
+    r = subprocess.run(cmd, capture_output=True, text=True, input=input)
+    if r.returncode != 0:
+        die(f"gh {' '.join(args[:3])} failed: {r.stderr.strip()}", 4)
+    return r.stdout
+
+
+def existing_issues(cfg: dict) -> list[dict]:
+    """Every issue (open and closed) with the swarm label; paginated, no cap."""
+    repo, label = cfg["github"]["repo"], cfg["github"]["label"]
+    raw = gh("api", "--paginate", f"repos/{repo}/issues?labels={label}&state=all&per_page=100",
+             "--jq", ".[] | select(.pull_request == null) | {number, title, state, body}")
+    res = []
+    for line in raw.splitlines():
+        if line.strip():
+            i = json.loads(line)
+            m = re.search(re.escape(MARK_KEY) + r"\s*([^\s>]+)", i.get("body") or "")
+            res.append({"number": i["number"], "title": i["title"], "state": i["state"], "key": m.group(1) if m else None})
+    return res
+
+
+def load_existing(cfg: dict, path: str | None, required: bool) -> list[dict]:
+    if path:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    if not required and not shutil.which(os.environ.get("SWARM_GH", "gh")):
+        print("swarm: gh not available, dedupe against existing issues skipped (dry run only)", file=sys.stderr)
+        return []
+    try:
+        return existing_issues(cfg)
+    except SystemExit:
+        if required:
+            raise
+        print("swarm: could not list existing issues, dedupe skipped (dry run only)", file=sys.stderr)
+        return []
+
+
+SECRET_RE = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|"
+                       r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)")
+
+
+def public_text(st: Store, text: str) -> str:
+    """Issues are public: strip local paths, refuse anything that looks like a secret."""
+    if SECRET_RE.search(text):
+        die("refusing to publish text that looks like a credential; fix the cluster/finding text first", 5)
+    text = text.replace(st.home, "$SWARM_HOME")
+    home = os.path.expanduser("~")
+    if home not in ("/", ""):
+        text = text.replace(home, "~")
+    return re.sub(r"/(?:home|Users)/[^/\s]+", "~", text)
+
+
+# ---------------------------------------------------------------- consolidation
+
+def consolidate_export(st: Store, cfg: dict, outdir: str, existing: list[dict]) -> dict:
+    os.makedirs(outdir, exist_ok=True)
+    by_feature: dict[str, list[dict]] = {}
+    for f in findings(st, "verdict IS NULL"):
+        by_feature.setdefault(f["feature"], []).append(f)
+    files = {}
+    for feature, items in sorted(by_feature.items()):
+        groups: dict[str, list[int]] = {}
+        for f in items:
+            groups.setdefault(f["signature"], []).append(f["id"])
+        path = os.path.join(outdir, f"findings-{slug(feature, 60)}.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"feature": feature, "findings": items,
+                       "signature_groups": [{"signature": k, "finding_ids": v} for k, v in groups.items()]},
+                      fh, indent=2, ensure_ascii=False)
+        files[feature] = path
+    with open(os.path.join(outdir, "existing-issues.json"), "w", encoding="utf-8") as fh:
+        json.dump(existing, fh, indent=2, ensure_ascii=False)
+    return files
+
+
+def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    feature = data.get("feature")
+    errors = []
+    known = {r["id"]: r for r in st.q("SELECT id, feature FROM findings")}
+    seen: dict[int, str] = {}
+    for i, cl in enumerate(data.get("clusters", [])):
+        where = f"clusters[{i}]"
+        for k in ("key", "title", "severity", "verdict", "finding_ids"):
+            if not cl.get(k):
+                errors.append(f"{where}: '{k}' is required")
+        if cl.get("key") and not re.fullmatch(r"[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*", cl["key"]):
+            errors.append(f"{where}: key must look like 'feature-id/short-root-cause-slug'")
+        if cl.get("severity") and cl["severity"] not in SEVERITIES:
+            errors.append(f"{where}: severity must be one of {SEVERITIES}")
+        if cl.get("verdict") and cl["verdict"] not in VERDICTS:
+            errors.append(f"{where}: verdict must be one of {VERDICTS}")
+        if cl.get("verdict") == "verified":
+            if not cl.get("repro") or cl.get("repro_kind") not in REPRO_KINDS:
+                errors.append(f"{where}: a verified cluster needs 'repro' and 'repro_kind' in {REPRO_KINDS}")
+            if not cl.get("caught_by"):
+                errors.append(f"{where}: a verified cluster needs 'caught_by' (which deterministic check would have caught it)")
+        for fid in cl.get("finding_ids") or []:
+            if fid not in known:
+                errors.append(f"{where}: unknown finding {fid}")
+            elif fid in seen:
+                errors.append(f"{where}: finding {fid} already in {seen[fid]}")
+            seen[fid] = cl.get("key", where)
+    for rj in data.get("rejected", []):
+        fid = rj.get("finding_id")
+        if fid not in known:
+            errors.append(f"rejected: unknown finding {fid}")
+        elif fid in seen:
+            errors.append(f"rejected: finding {fid} is also in {seen[fid]}")
+        seen[fid] = "rejected"
+    missing = [fid for fid, r in known.items() if feature and r["feature"] == feature and fid not in seen
+               and st.one("SELECT verdict FROM findings WHERE id=?", (fid,)) is None]
+    if missing:
+        errors.append(f"findings of '{feature}' neither clustered nor rejected: {missing}")
+    if errors:
+        return {"ok": False, "errors": errors}
+    with st.tx() as c:
+        for cl in data.get("clusters", []):
+            prev = c.execute("SELECT finding_ids FROM clusters WHERE key=?", (cl["key"],)).fetchone()
+            fids = sorted(set(json.loads(prev[0]) if prev else []) | set(cl["finding_ids"]))
+            c.execute("INSERT OR REPLACE INTO clusters(key,feature,title,severity,root_cause,verdict,repro_kind,repro,caught_by,"
+                      "body,existing_issue,finding_ids,task_id,imported_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (cl["key"], cl.get("feature") or feature or cl["key"].split("/")[0], cl["title"], cl["severity"],
+                       cl.get("root_cause"), cl["verdict"], cl.get("repro_kind"), cl.get("repro"), cl.get("caught_by"),
+                       cl.get("body"), cl.get("existing_issue"), json.dumps(fids), task_id, now_ts()))
+            for fid in cl["finding_ids"]:
+                c.execute("UPDATE findings SET cluster_key=?, verdict=? WHERE id=?", (cl["key"], cl["verdict"], fid))
+        for rj in data.get("rejected", []):
+            c.execute("UPDATE findings SET verdict='rejected', verdict_note=? WHERE id=?", (rj.get("reason"), rj["finding_id"]))
+    return {"ok": True, "clusters": len(data.get("clusters", [])), "rejected": len(data.get("rejected", []))}
+
+
+# ---------------------------------------------------------------- filing
+
+def plan_filing(st: Store, cfg: dict, existing: list[dict], run_id: str) -> list[dict]:
+    """One action per verified cluster: comment on a matching existing issue, or create one."""
+    done = {(r["cluster_key"], r["action"]) for r in st.q("SELECT cluster_key, action FROM filings WHERE run_id=?", (run_id,))}
+    by_key = {i["key"]: i for i in existing if i.get("key")}
+    by_num = {i["number"]: i for i in existing}
+    plan = []
+    for cl in st.q("SELECT * FROM clusters WHERE verdict='verified' ORDER BY severity='high' DESC, severity='medium' DESC, key"):
+        cl = dict(cl)
+        if (cl["key"], "created") in done or (cl["key"], "commented") in done:
+            continue
+        target, why = None, ""
+        if cl["key"] in by_key:
+            target, why = by_key[cl["key"]], "same root-cause key"
+        elif cl["existing_issue"] and cl["existing_issue"] in by_num:
+            target, why = by_num[cl["existing_issue"]], "reviewer matched it"
+        else:
+            tag = f"[{cl['feature']}]"
+            best = max(((jaccard(cl["title"], i["title"]) + (0.1 if tag in i["title"] else 0), i) for i in existing),
+                       key=lambda x: x[0], default=(0, None))
+            if best[0] >= 0.6:
+                target, why = best[1], f"similar title ({best[0]:.2f})"
+        if target:
+            if str(target.get("state", "")).lower() == "closed":
+                why += "; issue is closed: possible regression"
+            plan.append({"action": "comment", "cluster": cl, "issue": target["number"], "why": why,
+                         "closed": str(target.get("state", "")).lower() == "closed"})
+        else:
+            plan.append({"action": "create", "cluster": cl})
+    return plan
+
+
+def issue_body(st: Store, cl: dict, run_id: str) -> str:
+    fids = json.loads(cl["finding_ids"])
+    raw = findings(st, f"id IN ({','.join('?' * len(fids))})", fids) if fids else []
+    first = raw[0] if raw else {}
+    parts = [f"**Feature:** `{cl['feature']}` · **Severity:** {cl['severity']}"]
+    if cl.get("root_cause"):
+        parts.append(f"**Root cause:** {cl['root_cause']}")
+    parts.append(cl.get("body") or "\n".join(
+        [f"## What happens\n{first.get('actual') or cl['title']}", f"## Expected\n{first.get('expected') or '-'}"]))
+    parts.append(f"## Reproduce ({cl['repro_kind']})\n```\n{cl['repro'].strip()}\n```")
+    parts.append(f"## Which check would have caught this?\n{cl['caught_by']}")
+    parts.append("## Raw findings\n" + "\n".join(f"- F{f['id']} (task `{f['task_id']}`, {f['layer'] or '?'}): {f['title']}"
+                                                 for f in raw))
+    parts.append(f"---\n<sub>Found by the agent test swarm (run `{run_id}`), reproduced by the reviewer role on "
+                 f"fixture data. Not yet triaged by a human.</sub>\n<!-- {MARK_KEY} {cl['key']} -->")
+    return public_text(st, "\n\n".join(parts))
+
+
+def seen_again_comment(cl: dict, run_id: str, closed: bool = False) -> str:
+    n = len(json.loads(cl["finding_ids"]))
+    return (f"Seen again in swarm run `{run_id}` ({n} raw finding{'s' if n != 1 else ''}, reproduced: "
+            f"{cl['repro_kind']}){' although this issue is closed: possible regression' if closed else ''}."
+            f"\n<!-- {MARK_RUN} {run_id} {MARK_KEY} {cl['key']} -->")
+
+
+def run_report(st: Store, run_id: str, plan: list[dict]) -> list[str]:
+    """The transparency issue: summary plus the full raw findings table, split into chunks that fit GitHub."""
+    target = {p["cluster"]["key"]: (f"#{p['issue']}" if p["action"] == "comment" else "new") for p in plan}
+    for r in st.q("SELECT cluster_key, number FROM filings WHERE run_id=? AND number IS NOT NULL", (run_id,)):
+        target[r["cluster_key"]] = f"#{r['number']}"
+    s = summary(st)
+    head = [f"Run `{run_id}`: {s['tasks_line']}.",
+            f"Raw findings: {s['findings']}; verified root causes: {s['clusters'].get('verified', 0)}, "
+            f"not reproduced: {s['clusters'].get('not-reproduced', 0)}, rejected findings: {s['rejected_findings']}.",
+            "", "| # | Task | Feature | Sev | Layer | Finding | Verdict | Root cause | Issue |",
+            "|---|---|---|---|---|---|---|---|---|"]
+    rows = []
+    for f in findings(st):
+        cell = lambda x: (x or "").replace("|", "\\|").replace("\n", " ")[:140]
+        rows.append(f"| F{f['id']} | `{f['task_id']}` | {f['feature']} | {f['severity']} | {f['layer'] or ''} | "
+                    f"{cell(f['title'])} | {f['verdict'] or 'unreviewed'} | {f['cluster_key'] or ''} | "
+                    f"{target.get(f['cluster_key'], '') if f['verdict'] == 'verified' else ''} |")
+    chunks, cur = [], "\n".join(head)
+    for row in rows:
+        if len(cur) + len(row) + 1 > BODY_LIMIT:
+            chunks.append(cur)
+            cur = "| # | Task | Feature | Sev | Layer | Finding | Verdict | Root cause | Issue |\n|---|---|---|---|---|---|---|---|---|"
+        cur += "\n" + row
+    chunks.append(cur)
+    chunks[0] += f"\n\n<!-- {MARK_RUN} {run_id} report -->"
+    return [public_text(st, c) for c in chunks]
+
+
+def cmd_file(a, st: Store):
+    cfg = st.config()
+    run_id = st.meta("run_id")
+    repo, label = cfg["github"]["repo"], cfg["github"]["label"]
+    existing = load_existing(cfg, a.existing, required=a.execute)
+    plan = plan_filing(st, cfg, existing, run_id)
+    creates = [p for p in plan if p["action"] == "create"]
+    cap = a.max_new if a.max_new is not None else cfg["github"]["max_new_issues"]
+    if len(creates) > cap:
+        die(f"{len(creates)} new issues planned, cap is {cap}: consolidate harder or raise --max-new", 6)
+    report_done = st.one("SELECT 1 FROM filings WHERE run_id=? AND action='report'", (run_id,))
+    report = run_report(st, run_id, plan)
+    lines = [f"# Filing plan for run `{run_id}` ({'EXECUTE' if a.execute else 'dry run'})", "",
+             f"{len(creates)} new issue(s), {len(plan) - len(creates)} 'seen again' comment(s), "
+             f"{'no' if report_done else 'one'} run-report issue ({len(report)} part(s)); "
+             f"deduped against {len(existing)} existing `{label}` issue(s).", ""]
+    for p in plan:
+        cl = p["cluster"]
+        if p["action"] == "create":
+            lines += [f"## CREATE [{cl['feature']}] {cl['title']}", f"labels: {label}, severity:{cl['severity']}", "",
+                      issue_body(st, cl, run_id), ""]
+        else:
+            lines += [f"## COMMENT on #{p['issue']} ({p['why']}): {cl['key']}", seen_again_comment(cl, run_id, p["closed"]), ""]
+    if not report_done:
+        lines += [f"## CREATE [swarm] Run report {run_id}", report[0][:3000] + ("\n..." if len(report[0]) > 3000 else "")]
+    text = "\n".join(lines)
+    os.makedirs(os.path.join(st.home, "filing"), exist_ok=True)
+    with open(os.path.join(st.home, "filing", f"plan-{'execute' if a.execute else 'dry-run'}.md"), "w", encoding="utf-8") as f:
+        f.write(text)
+    if not a.execute:
+        print(text)
+        print("\n(dry run: nothing was sent; rerun with --execute to file)", file=sys.stderr)
+        return
+    ensure_labels(repo, label)
+    for p in plan:
+        cl = p["cluster"]
+        if p["action"] == "create":
+            url = gh("issue", "create", "-R", repo, "--title", f"[{cl['feature']}] {cl['title']}", "--body-file", "-",
+                     "--label", label, "--label", f"severity:{cl['severity']}", input=issue_body(st, cl, run_id)).strip()
+            st.c.execute("INSERT INTO filings(run_id,cluster_key,action,number,url,ts) VALUES(?,?,?,?,?,?)",
+                         (run_id, cl["key"], "created", int(url.rstrip("/").rsplit("/", 1)[-1]), url, now_ts()))
+        else:
+            marker = f"{MARK_RUN} {run_id} {MARK_KEY} {cl['key']}"
+            already = gh("api", "--paginate", f"repos/{repo}/issues/{p['issue']}/comments", "--jq",
+                         f".[] | select(.body | contains({json.dumps(marker)})) | .id").strip()
+            if not already:
+                gh("issue", "comment", str(p["issue"]), "-R", repo, "--body-file", "-", input=seen_again_comment(cl, run_id, p["closed"]))
+            st.c.execute("INSERT INTO filings(run_id,cluster_key,action,number,url,ts) VALUES(?,?,?,?,?,?)",
+                         (run_id, cl["key"], "commented", p["issue"], f"https://github.com/{repo}/issues/{p['issue']}", now_ts()))
+    if not report_done:
+        report = run_report(st, run_id, plan)  # now with the new issue numbers
+        url = gh("issue", "create", "-R", repo, "--title", f"[swarm] Run report {run_id}", "--body-file", "-",
+                 "--label", label, input=report[0]).strip()
+        num = int(url.rstrip("/").rsplit("/", 1)[-1])
+        for part in report[1:]:
+            gh("issue", "comment", str(num), "-R", repo, "--body-file", "-", input=part)
+        st.c.execute("INSERT INTO filings(run_id,cluster_key,action,number,url,ts) VALUES(?,?,?,?,?,?)",
+                     (run_id, None, "report", num, url, now_ts()))
+    out({"created": len(creates), "commented": len(plan) - len(creates), "report": not report_done})
+
+
+def ensure_labels(repo, label):
+    have = {line.strip() for line in gh("label", "list", "-R", repo, "--limit", "500", "--json", "name", "--jq", ".[].name").splitlines()}
+    want = {label: ("5319e7", "Found by the agent test swarm, not yet triaged"),
+            "severity:high": ("b60205", "Broken feature, wrong numbers or data risk"),
+            "severity:medium": ("d93f0b", "Feature partly broken or clearly wrong UI"),
+            "severity:low": ("fbca04", "Cosmetic or minor")}
+    for name, (color, desc) in want.items():
+        if name not in have:
+            gh("label", "create", name, "-R", repo, "--color", color, "--description", desc)
+
+
+# ---------------------------------------------------------------- reporting
+
+def summary(st: Store) -> dict:
+    by = {}
+    for r in st.q("SELECT role, status, COUNT(*) n FROM tasks GROUP BY role, status"):
+        by.setdefault(r["role"], {})[r["status"]] = r["n"]
+    total = {s: st.one("SELECT COUNT(*) FROM tasks WHERE status=?", (s,)) for s in ("pending", "claimed", "done", "failed")}
+    clusters = {r["verdict"]: r["n"] for r in st.q("SELECT verdict, COUNT(*) n FROM clusters GROUP BY verdict")}
+    return {
+        "tasks": by, "totals": total,
+        "tasks_line": f"{total['done']} done, {total['failed']} FAILED, {total['pending']} pending, {total['claimed']} running",
+        "complete": total["pending"] == 0 and total["claimed"] == 0,
+        "findings": st.one("SELECT COUNT(*) FROM findings"),
+        "rejected_findings": st.one("SELECT COUNT(*) FROM findings WHERE verdict='rejected'"),
+        "clusters": clusters,
+    }
+
+
+def cmd_report(a, st: Store):
+    cfg = st.config()
+    s = summary(st)
+    print(f"# Swarm run report: {st.meta('run_id')}\n")
+    print(f"Tasks: {s['tasks_line']}" + ("" if s["complete"] else "  (run not complete)"))
+    for role, d in s["tasks"].items():
+        print(f"- {role}: " + ", ".join(f"{k} {v}" for k, v in sorted(d.items())))
+    failed = st.q("SELECT id, attempts, lease_expiries, result FROM tasks WHERE status='failed'")
+    if failed:
+        print("\n## Failed tasks (not covered; rerun or re-plan)")
+        for t in failed:
+            last = st.one("SELECT text FROM log WHERE task_id=? AND kind IN ('released','failed','lease-expired') ORDER BY id DESC",
+                          (t["id"],))
+            print(f"- `{t['id']}` attempts={t['attempts']} lease_expiries={t['lease_expiries']}: {last or t['result'] or ''}")
+    att = st.q("SELECT role, COUNT(*) n, SUM(tokens_in) ti, SUM(tokens_out) tout, SUM(cache_read) cr, SUM(cache_write) cw,"
+               " SUM(ended_at-started_at) secs, SUM(outcome='rate_limited') rl FROM attempts GROUP BY role")
+    print(f"\n## Usage (weighted tokens used: {tokens_used(st, cfg):,})")
+    print("| role | attempts | input | output | cache read | cache write | agent minutes | rate-limited |\n|---|---|---|---|---|---|---|---|")
+    for r in att:
+        print(f"| {r['role']} | {r['n']} | {r['ti'] or 0:,} | {r['tout'] or 0:,} | {r['cr'] or 0:,} | {r['cw'] or 0:,} | "
+              f"{(r['secs'] or 0) / 60:.0f} | {r['rl'] or 0} |")
+    print(f"\n## Findings: {s['findings']} raw, {s['rejected_findings']} rejected, clusters {s['clusters']}")
+    for r in st.q("SELECT feature, COUNT(*) n, SUM(verdict IS NULL) open FROM findings GROUP BY feature ORDER BY feature"):
+        print(f"- {r['feature']}: {r['n']} raw ({r['open'] or 0} not yet consolidated)")
+    rows = st.q("SELECT caught_by, COUNT(*) n FROM clusters WHERE verdict='verified' GROUP BY caught_by ORDER BY n DESC")
+    if rows:
+        print("\n## Retro: which deterministic check would have caught the verified bugs")
+        for r in rows:
+            print(f"- {r['n']} x {r['caught_by']}")
+    fil = st.q("SELECT action, COUNT(*) n FROM filings WHERE run_id=? GROUP BY action", (st.meta("run_id"),))
+    if fil:
+        print("\n## Filed: " + ", ".join(f"{r['action']} {r['n']}" for r in fil))
+    if a.full:
+        print("\n## Raw findings")
+        for f in findings(st):
+            print(f"- F{f['id']} [{f['feature']}/{f['severity']}/{f['verdict'] or 'open'}] {f['title']} (task {f['task_id']})")
+
+
+# ---------------------------------------------------------------- runner
+
+def role_cfg(cfg: dict, role: str) -> dict:
+    rc = cfg["roles"].get(role)
+    if not rc:
+        die(f"config has no [roles.{role}] section")
+    return rc
+
+
+def render_prompt(st: Store, cfg: dict, t: dict, workdir: str) -> str:
+    tpl_path = os.path.join(st.home, "prompts", f"{t['role']}.md")
+    if not os.path.exists(tpl_path):
+        tpl_path = os.path.join(SKILL_DIR, "prompts", f"{t['role']}.md")
+    with open(tpl_path, encoding="utf-8") as f:
+        tpl = f.read()
+    rules = os.path.join(os.path.dirname(tpl_path), "RULES.md")
+    vals = {"TASK_ID": t["id"], "ROLE": t["role"], "FEATURE": t["feature"], "TITLE": t["title"], "SPEC": t["spec"],
+            "WORKDIR": workdir, "SWARM": swarm_cmd(st), "RULES": rules, "CHECKOUT": cfg["env"]["checkout"] or "(not set)",
+            "SWARM_HOME": st.home, "RUN_ID": st.meta("run_id", "")}
+    return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: vals.get(m.group(1), m.group(0)), tpl)
+
+
+def swarm_cmd(st: Store) -> str:
+    script = os.path.join(st.home, "swarm.py")
+    if not os.path.exists(script):
+        script = os.path.abspath(__file__)
+    return f"{shlex.quote(sys.executable)} {shlex.quote(script)} --home {shlex.quote(st.home)}"
+
+
+def build_argv(rc: dict, model: str | None, prompt_file: str, workdir: str) -> tuple[list[str], bool]:
+    raw = shlex.split(rc["command"])
+    vals = {"model": model or rc.get("model", ""), "prompt_file": prompt_file, "workdir": workdir}
+    uses_file = any("{prompt_file}" in x for x in raw)
+    argv = [x.format(**vals) for x in raw]
+    return argv, not uses_file
+
+
+def parse_usage(path: str) -> dict:
+    """Sums token counts from the agent's JSON output: the last line with a `usage` object wins
+    (claude -p --output-format stream-json emits it in the final result event). Unknown formats -> zeros."""
+    res = {"tokens_in": 0, "tokens_out": 0, "cache_read": 0, "cache_write": 0}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        return res
+    for line in reversed(lines):
+        line = line.strip()
+        if not line.startswith("{") or "usage" not in line:
+            continue
+        try:
+            u = json.loads(line).get("usage")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(u, dict):
+            res["tokens_in"] = int(u.get("input_tokens", 0) or u.get("prompt_tokens", 0) or 0)
+            res["tokens_out"] = int(u.get("output_tokens", 0) or u.get("completion_tokens", 0) or 0)
+            res["cache_read"] = int(u.get("cache_read_input_tokens", 0) or u.get("cached_tokens", 0) or 0)
+            res["cache_write"] = int(u.get("cache_creation_input_tokens", 0) or 0)
+            break
+    return res
+
+
+def tail(path: str, n: int = 4000) -> str:
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - n))
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def is_rate_limited(cfg: dict, rc: int, stdout_path: str, stderr_path: str) -> bool:
+    if rc == 0:
+        return False
+    # Only the stderr tail and the last stdout lines: the transcript body may legitimately mention "429".
+    text = tail(stderr_path) + "\n" + "\n".join(tail(stdout_path, 3000).splitlines()[-3:])
+    return any(re.search(p, text, re.I) for p in cfg["rate_limit"]["patterns"])
+
+
+class Running:
+    def __init__(self, task, proc, attempt_id, workdir, started, last_hb):
+        self.task, self.proc, self.attempt_id, self.workdir = task, proc, attempt_id, workdir
+        self.started, self.last_hb, self.killed = started, last_hb, None
+
+
+def agent_env(st: Store, cfg: dict, t: dict, workdir: str) -> dict:
+    env = {k: v for k, v in os.environ.items() if k not in set(cfg["env"]["drop"])}
+    tmp = os.path.join(workdir, "tmp")
+    os.makedirs(tmp, exist_ok=True)
+    env.update({str(k): str(v) for k, v in cfg["env"]["set"].items()})
+    env.update({"SWARM": swarm_cmd(st), "SWARM_HOME": st.home, "SWARM_TASK_ID": t["id"], "SWARM_CLAIM": t["claim_token"],
+                "SWARM_ROLE": t["role"], "SWARM_FEATURE": t["feature"], "SWARM_WORKDIR": workdir, "TMPDIR": tmp,
+                "FOLIO_CHECKOUT": cfg["env"]["checkout"] or ""})
+    return env
+
+
+def start_agent(st: Store, cfg: dict, t: dict, owner: str) -> Running:
+    rc = role_cfg(cfg, t["role"])
+    model = t["model"] or rc.get("model")
+    cur = st.c.execute("INSERT INTO attempts(task_id, role, model, owner, started_at) VALUES(?,?,?,?,?)",
+                       (t["id"], t["role"], model, owner, now_ts()))
+    aid = cur.lastrowid
+    workdir = os.path.join(st.home, "runs", t["id"], f"attempt-{aid}")
+    os.makedirs(workdir, exist_ok=True)
+    st.c.execute("UPDATE attempts SET workdir=? WHERE id=?", (os.path.relpath(workdir, st.home), aid))
+    prompt_file = os.path.join(workdir, "prompt.md")
+    with open(prompt_file, "w", encoding="utf-8") as f:
+        f.write(render_prompt(st, cfg, t, workdir))
+    argv, via_stdin = build_argv(rc, model, prompt_file, workdir)
+    stdin = open(prompt_file, "rb") if via_stdin else subprocess.DEVNULL
+    try:
+        with open(os.path.join(workdir, "transcript.out"), "wb") as so, open(os.path.join(workdir, "stderr.log"), "wb") as se:
+            proc = subprocess.Popen(argv, stdin=stdin, stdout=so, stderr=se, cwd=workdir, env=agent_env(st, cfg, t, workdir),
+                                    start_new_session=True)
+    except OSError as e:
+        st.c.execute("UPDATE attempts SET ended_at=?, outcome='error' WHERE id=?", (now_ts(), aid))
+        release(st, cfg, t["id"], t["claim_token"], "error", f"could not start agent: {e}")
+        return None
+    finally:
+        if via_stdin:
+            stdin.close()
+    heartbeat(st, cfg, t["id"], t["claim_token"], proc.pid)
+    return Running(t, proc, aid, workdir, now_ts(), now_ts())
+
+
+def kill_group(proc, grace=10.0):
+    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 5.0)):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            return
+        try:
+            proc.wait(timeout=wait)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def cleanup_instances(cfg: dict, workdir: str):
+    """Stops Folio/Chrome instances the agent launched (control-folio state files under its TMPDIR)."""
+    ctrl = os.path.join(cfg["env"]["checkout"] or "", ".agents/skills/verify-folio/scripts/control-folio.mjs")
+    tmp = os.path.join(workdir, "tmp")
+    if not cfg["env"]["checkout"] or not os.path.exists(ctrl) or not os.path.isdir(tmp) or not shutil.which("node"):
+        return
+    for d in os.listdir(tmp):
+        state = os.path.join(tmp, d, "state.json")
+        if d.startswith("folio-verify-") and os.path.exists(state):
+            subprocess.run(["node", ctrl, "cleanup", "--state", state], capture_output=True, timeout=60)
+
+
+def end_agent(st: Store, cfg: dict, r: Running, rc: int):
+    t = r.task
+    so, se = os.path.join(r.workdir, "transcript.out"), os.path.join(r.workdir, "stderr.log")
+    usage = parse_usage(so)
+    cleanup_instances(cfg, r.workdir)
+    cur = st.task(t["id"])
+    if cur["status"] != "claimed" or cur["claim_token"] != t["claim_token"]:
+        # The agent finished it itself (done/fail clear the token), or the claim was lost to a lease takeover.
+        outcome = cur["status"] if cur["status"] in ("done", "failed") else "lost"
+    elif r.killed == "timeout":
+        outcome = "timeout"
+        release(st, cfg, t["id"], t["claim_token"], "timeout", f"after {cfg['run']['task_timeout_minutes']} min")
+    elif r.killed == "lost":
+        outcome = "lost"
+    elif r.killed == "interrupted":
+        outcome = "interrupted"
+        release(st, cfg, t["id"], t["claim_token"], "interrupted")
+    elif is_rate_limited(cfg, rc, so, se):
+        outcome = "rate_limited"
+        release(st, cfg, t["id"], t["claim_token"], "rate_limited", f"exit {rc}")
+    elif rc == 0 and os.path.exists(os.path.join(r.workdir, "result.md")):
+        with open(os.path.join(r.workdir, "result.md"), encoding="utf-8") as f:
+            finish(st, t["id"], t["claim_token"], "done", f.read())
+        outcome = "done"
+    else:
+        outcome = "error" if rc != 0 else "no_result"
+        release(st, cfg, t["id"], t["claim_token"], outcome, f"exit {rc}")
+    st.c.execute("UPDATE attempts SET ended_at=?, exit_code=?, outcome=?, tokens_in=?, tokens_out=?, cache_read=?, cache_write=?"
+                 " WHERE id=?", (now_ts(), rc, outcome, usage["tokens_in"], usage["tokens_out"], usage["cache_read"],
+                                 usage["cache_write"], r.attempt_id))
+    return outcome
+
+
+def maybe_consolidate(st: Store, cfg: dict, quiet=False) -> bool:
+    """When every planner/tester task is terminal: export the findings and queue one reviewer task per feature."""
+    if not cfg["run"]["auto_consolidate"] or st.meta("consolidation_queued"):
+        return False
+    if st.one("SELECT COUNT(*) FROM tasks WHERE role IN ('planner','tester') AND status IN ('pending','claimed')"):
+        return False
+    if not st.one("SELECT COUNT(*) FROM tasks WHERE role='tester'"):
+        return False
+    outdir = os.path.join(st.home, "consolidate")
+    try:
+        existing = existing_issues(cfg) if shutil.which(os.environ.get("SWARM_GH", "gh")) else []
+    except SystemExit:
+        existing = []
+        print("swarm: could not list existing issues for the reviewer; dedupe happens again at `file`", file=sys.stderr)
+    files = consolidate_export(st, cfg, outdir, existing)
+    with st.tx() as c:
+        for feature, path in files.items():
+            add_task(st, "reviewer", feature, f"Consolidate and verify findings of {feature}",
+                     spec=f"Findings: {path}\nExisting issues: {os.path.join(outdir, 'existing-issues.json')}", priority=50, c=c)
+        st.set_meta("consolidation_queued", iso(), c)
+    if not quiet:
+        print(f"swarm: consolidation queued for {len(files)} feature(s)", file=sys.stderr)
+    return True
+
+
+def cmd_run(a, st: Store):
+    cfg = st.config()
+    if a.workers:
+        cfg["run"]["workers"] = a.workers
+    poll = a.poll if a.poll is not None else cfg["run"]["poll_seconds"]
+    owner = owner_id()
+    if not st.meta("run_started_at"):
+        st.set_meta("run_started_at", now_ts())
+    running: dict[str, Running] = {}
+    stopping = None
+    timeout_s = cfg["run"]["task_timeout_minutes"] * 60
+    hb_s = cfg["run"]["heartbeat_seconds"]
+
+    def log(msg):
+        line = f"{iso()} {msg}"
+        print(line, file=sys.stderr)
+        with open(os.path.join(st.home, "runner.log"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+
+    def on_signal(signum, _):
+        nonlocal stopping
+        stopping = "signal"
+        for r in running.values():
+            r.killed = r.killed or "interrupted"
+            kill_group(r.proc, 5)
+
+    signal.signal(signal.SIGTERM, on_signal)
+    try:
+        while True:
+            for tid, r in list(running.items()):
+                rc = r.proc.poll()
+                if rc is None:
+                    if now_ts() - r.started > timeout_s:
+                        r.killed = "timeout"
+                        kill_group(r.proc)
+                        rc = r.proc.wait()
+                    elif now_ts() - r.last_hb >= hb_s:
+                        r.last_hb = now_ts()
+                        if not heartbeat(st, cfg, tid, r.task["claim_token"]):
+                            log(f"{tid}: claim lost, stopping its agent")
+                            r.killed = "lost"
+                            kill_group(r.proc)
+                            rc = r.proc.wait()
+                if rc is not None:
+                    outcome = end_agent(st, cfg, r, rc)
+                    log(f"end {tid} ({r.task['role']}) rc={rc} outcome={outcome} status={st.task(tid)['status']}")
+                    del running[tid]
+            if stopping is None:
+                maybe_consolidate(st, cfg)
+            while stopping is None and len(running) < cfg["run"]["workers"]:
+                res = claim(st, cfg, owner, roles=set(cfg["roles"]))
+                if res["task"]:
+                    t = res["task"]
+                    r = start_agent(st, cfg, t, owner)
+                    if r:
+                        running[t["id"]] = r
+                        log(f"start {t['id']} ({t['role']}, {t['model'] or role_cfg(cfg, t['role']).get('model') or '-'})")
+                    else:
+                        log(f"could not start an agent for {t['id']}; see `swarm.py report`")
+                    continue
+                if res["reason"] in ("stop", "budget"):
+                    stopping = res["reason"]
+                    log(f"no new tasks: {res['detail']}; waiting for {len(running)} running agent(s)")
+                elif res["reason"] == "backoff" and st.meta("logged_backoff") != st.meta("backoff_until"):
+                    st.set_meta("logged_backoff", st.meta("backoff_until"))
+                    log(res["detail"])
+                last_reason = res["reason"]
+                break
+            else:
+                last_reason = "busy" if stopping is None else stopping
+            if not running and (stopping or last_reason == "empty"):
+                break
+            if not running and last_reason == "waiting" and not st.one("SELECT COUNT(*) FROM tasks WHERE status='claimed'"):
+                left = sorted({r["role"] for r in st.q("SELECT role FROM tasks WHERE status='pending'")})
+                log(f"pending tasks need roles without a [roles.*] config: {', '.join(left)}")
+                break
+            time.sleep(poll)
+    except KeyboardInterrupt:
+        on_signal(signal.SIGINT, None)
+        for tid, r in list(running.items()):
+            end_agent(st, cfg, r, r.proc.wait())
+        raise
+    s = summary(st)
+    log(f"runner exits ({stopping or 'queue empty'}): {s['tasks_line']}")
+    if s["totals"]["failed"]:
+        log(f"WARNING: {s['totals']['failed']} task(s) failed; see `swarm.py report`")
+    return 0 if s["complete"] and not s["totals"]["failed"] else 1
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_init(a, st: Store):
+    if a.config:
+        cfg = load_config(a.config)
+        dst = os.path.join(st.home, "swarm.config" + (".json" if a.config.endswith(".json") else ".toml"))
+        if os.path.abspath(a.config) != dst:
+            shutil.copy(a.config, dst)
+        st.set_meta("config", dst)
+    else:
+        cfg = st.config()
+    # Freeze the tooling for this run and keep calibration answers out of the agents' reach.
+    shutil.copy(os.path.abspath(__file__), os.path.join(st.home, "swarm.py"))
+    shutil.copytree(os.path.join(SKILL_DIR, "prompts"), os.path.join(st.home, "prompts"), dirs_exist_ok=True)
+    st.set_meta("run_id", a.run_id or st.meta("run_id") or datetime.now().strftime("swarm-%Y%m%d-%H%M"))
+    added = []
+    if a.plan_features:
+        fdir = a.plan_features
+        for name in sorted(os.listdir(fdir)):
+            if not name.endswith(".md") or name == "README.md":
+                continue
+            feature = name[:-3]
+            if a.only and feature not in a.only.split(","):
+                continue
+            if st.one("SELECT 1 FROM tasks WHERE role='planner' AND feature=?", (feature,)):
+                continue
+            spec = f"Feature map: {os.path.join(fdir, name)}" + (f"\nFocus: {a.focus}" if a.focus else "")
+            added.append(add_task(st, "planner", feature, f"Plan tests for {feature}", spec))
+    out({"home": st.home, "run_id": st.meta("run_id"), "config": st.meta("config"), "planner_tasks": added,
+         "checkout": cfg["env"]["checkout"] or None})
+
+
+def read_text(text, file):
+    if file:
+        with open(file, encoding="utf-8") as f:
+            return f.read()
+    return text or ""
+
+
+def cmd_add(a, st):
+    out({"added": add_task(st, a.role, a.feature, a.title, read_text(a.spec, a.spec_file), a.priority, a.parent, a.model, a.id)})
+
+
+def cmd_plan_import(a, st):
+    with open(a.file, encoding="utf-8") as f:
+        items = json.load(f)
+    if isinstance(items, dict):
+        items = items.get("tasks", [])
+    errs = [f"tasks[{i}]: needs feature, title and spec" for i, t in enumerate(items)
+            if not (t.get("feature") and t.get("title") and t.get("spec"))]
+    errs += [f"tasks[{i}]: role {t.get('role')} unknown" for i, t in enumerate(items) if t.get("role", "tester") not in ROLES]
+    if errs:
+        out({"ok": False, "errors": errs})
+        raise SystemExit(1)
+    with st.tx() as c:
+        ids = [add_task(st, t.get("role", "tester"), t["feature"], t["title"], t["spec"], t.get("priority", 50),
+                        a.parent or os.environ.get("SWARM_TASK_ID"), t.get("model"), c=c) for t in items]
+    out({"ok": True, "added": ids})
+
+
+def token_arg(a):
+    return a.token if a.token is not None else os.environ.get("SWARM_CLAIM")
+
+
+def cmd_claim(a, st):
+    out(claim(st, st.config(), a.owner or owner_id(), a.role))
+
+
+def cmd_heartbeat(a, st):
+    ok = heartbeat(st, st.config(), a.task, token_arg(a))
+    out({"ok": ok})
+    raise SystemExit(0 if ok else 3)
+
+
+def cmd_release(a, st):
+    out({a.task: release(st, st.config(), a.task, None if a.force else token_arg(a), a.outcome, a.note or "")})
+
+
+def cmd_done(a, st, status):
+    out({a.task: finish(st, a.task, token_arg(a), status, read_text(a.text, a.file))})
+
+
+def cmd_finding_add(a, st):
+    tid = a.task or os.environ.get("SWARM_TASK_ID")
+    if not tid:
+        die("--task is required (or SWARM_TASK_ID)")
+    if a.json:
+        with open(a.json, encoding="utf-8") as f:
+            data = json.load(f)
+        ids = [add_finding(st, tid, x) for x in (data if isinstance(data, list) else [data])]
+    else:
+        ids = [add_finding(st, tid, {
+            "title": a.title, "severity": a.severity, "feature": a.feature, "layer": a.layer, "error_class": a.error_class,
+            "actual": a.actual, "expected": a.expected, "steps": read_text(a.steps, a.steps_file),
+            "evidence": a.evidence, "check_hint": a.check_hint})]
+    out({"added": ids})
+
+
+def cmd_findings(a, st):
+    where, args = ["1=1"], []
+    for col in ("task_id", "feature", "verdict"):
+        v = getattr(a, col)
+        if v:
+            where.append(f"{col}=?")
+            args.append(v)
+    rows = findings(st, " AND ".join(where), args)
+    if a.json:
+        out(rows)
+    else:
+        for f in rows:
+            print(f"F{f['id']:<4} {f['severity']:6} {f['feature']:28} {f['verdict'] or 'open':14} {f['title']}")
+
+
+def cmd_consolidate_export(a, st):
+    cfg = st.config()
+    files = consolidate_export(st, cfg, a.out or os.path.join(st.home, "consolidate"),
+                               load_existing(cfg, a.existing, required=False))
+    out({"files": files})
+
+
+def cmd_consolidate_import(a, st):
+    res = consolidate_import(st, a.file, a.task or os.environ.get("SWARM_TASK_ID"))
+    out(res)
+    raise SystemExit(0 if res["ok"] else 1)
+
+
+def cmd_status(a, st):
+    cfg = st.config()
+    s = summary(st)
+    reason, detail = gate(st, cfg)
+    s.update({"run_id": st.meta("run_id"), "gate": reason or "go", "gate_detail": detail,
+              "weighted_tokens": tokens_used(st, cfg),
+              "claimed": [{k: r[k] for k in ("id", "role", "owner", "agent_pid")} | {"heartbeat": iso(r["heartbeat_at"])}
+                          for r in st.q("SELECT * FROM tasks WHERE status='claimed'")]})
+    out(s)
+
+
+def cmd_list(a, st):
+    q, args = "SELECT * FROM tasks", []
+    if a.status:
+        q += " WHERE status=?"
+        args.append(a.status)
+    for r in st.q(q + " ORDER BY role='planner' DESC, role='tester' DESC, feature, id", args):
+        print(f"{r['status']:8} {r['role']:8} {r['id']:40} a={r['attempts']} rl={r['rate_limit_hits']} {r['title']}")
+
+
+def cmd_stop(a, st):
+    if a.clear:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(st.stop_file)
+        st.set_meta("backoff_until", 0)
+        out({"stop": False})
+    else:
+        open(st.stop_file, "w").close()
+        out({"stop": True, "file": st.stop_file})
+
+
+def cmd_doctor(a, st):
+    cfg = st.config()
+    problems, notes = [], []
+    for role in ROLES:
+        rc = cfg["roles"].get(role)
+        if not rc:
+            (notes if role == "fixer" else problems).append(f"no [roles.{role}] in config")
+            continue
+        exe = shlex.split(rc["command"])[0]
+        if not shutil.which(exe):
+            problems.append(f"roles.{role}: '{exe}' not on PATH")
+    co = cfg["env"]["checkout"]
+    if not co:
+        problems.append("env.checkout is not set (a dedicated, built Folio checkout)")
+    else:
+        for p in ("backend/build/install/folio-backend/bin/folio-backend", "backend/build/install/folio-backend/bin/folio-fixtures",
+                  "frontend/dist/index.html"):
+            if not os.path.exists(os.path.join(co, p)):
+                problems.append(f"checkout not built: {p} missing")
+        if os.path.abspath(co) == os.path.abspath(os.path.join(SKILL_DIR, "../../..")):
+            problems.append("env.checkout is the checkout this skill runs from; use a dedicated copy")
+        if not os.path.isdir(os.path.join(co, "frontend/node_modules/playwright-core")):
+            notes.append("playwright-core missing in the checkout (npm ci in frontend/): harness helpers will not run")
+        sel = os.path.join(co, ".agents/skills/swarm-test/harness/selectors.mjs")
+        if shutil.which("node") and os.path.exists(sel) and subprocess.run(["node", sel, "--check"], capture_output=True).returncode:
+            notes.append(f"selector catalog is stale: node {sel}")
+    leaked = [k for k in cfg["env"]["drop"] if os.environ.get(k)]
+    if leaked:
+        notes.append(f"dropped from agent env: {', '.join(leaked)}")
+    chrome = os.environ.get("CHROME_BIN") or ("/opt/pw-browsers/chromium" if os.path.exists("/opt/pw-browsers/chromium") else None)
+    if not chrome:
+        notes.append("no CHROME_BIN and no /opt/pw-browsers/chromium: harness helpers need one")
+    out({"ok": not problems, "problems": problems, "notes": notes})
+    raise SystemExit(0 if not problems else 1)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--home", default=os.environ.get("SWARM_HOME") or "swarm-home",
+                   help="swarm working dir (DB, runs/, STOP); default $SWARM_HOME or ./swarm-home")
+    s = p.add_subparsers(dest="cmd", required=True)
+
+    x = s.add_parser("init", help="create the swarm home, freeze tooling, optionally queue one planner per feature")
+    x.add_argument("--config"); x.add_argument("--run-id")
+    x.add_argument("--plan-features", metavar="DIR", help="features/*.md dir: one planner task per feature")
+    x.add_argument("--only", help="comma-separated feature ids"); x.add_argument("--focus")
+    x.set_defaults(f=cmd_init)
+
+    x = s.add_parser("add", help="add one task")
+    x.add_argument("--role", default="tester", choices=ROLES); x.add_argument("--feature", required=True)
+    x.add_argument("--title", required=True); x.add_argument("--spec"); x.add_argument("--spec-file")
+    x.add_argument("--priority", type=int, default=50); x.add_argument("--parent"); x.add_argument("--model"); x.add_argument("--id")
+    x.set_defaults(f=cmd_add)
+
+    x = s.add_parser("plan-import", help="add tasks from a JSON list [{feature,title,spec,priority?,role?,model?}]")
+    x.add_argument("file"); x.add_argument("--parent"); x.set_defaults(f=cmd_plan_import)
+
+    x = s.add_parser("claim", help="claim the next task (respects stop file, backoff, budget, phases)")
+    x.add_argument("--owner"); x.add_argument("--role", choices=ROLES); x.set_defaults(f=cmd_claim)
+
+    x = s.add_parser("heartbeat"); x.add_argument("task"); x.add_argument("--token"); x.set_defaults(f=cmd_heartbeat)
+    x = s.add_parser("release", help="end an unfinished claim")
+    x.add_argument("task"); x.add_argument("--token")
+    x.add_argument("--outcome", default="error", choices=["error", "timeout", "no_result", "rate_limited", "interrupted"])
+    x.add_argument("--note"); x.add_argument("--force", action="store_true", help="ignore the claim token")
+    x.set_defaults(f=cmd_release)
+    for name, status in (("done", "done"), ("fail", "failed")):
+        x = s.add_parser(name, help=f"mark your claimed task {status}")
+        x.add_argument("task"); x.add_argument("--token"); x.add_argument("--text"); x.add_argument("--file")
+        x.set_defaults(f=lambda a, st, status=status: cmd_done(a, st, status))
+
+    x = s.add_parser("finding-add", help="record a raw finding locally (never goes to GitHub directly)")
+    x.add_argument("--task"); x.add_argument("--title"); x.add_argument("--severity", default="medium", choices=SEVERITIES)
+    x.add_argument("--feature"); x.add_argument("--layer", help="api|ui|mcp|persistence|log|a11y|i18n|perf")
+    x.add_argument("--error-class", help="e.g. http-5xx, wrong-number, console-error, layout, i18n-missing")
+    x.add_argument("--actual"); x.add_argument("--expected"); x.add_argument("--steps"); x.add_argument("--steps-file")
+    x.add_argument("--evidence", nargs="*"); x.add_argument("--check-hint", help="deterministic check that could catch it")
+    x.add_argument("--json", help="file with one finding object or a list")
+    x.set_defaults(f=cmd_finding_add)
+
+    x = s.add_parser("findings", help="list raw findings")
+    x.add_argument("--task", dest="task_id"); x.add_argument("--feature"); x.add_argument("--verdict")
+    x.add_argument("--json", action="store_true"); x.set_defaults(f=cmd_findings)
+
+    x = s.add_parser("consolidate-export", help="write findings per feature + existing agent-found issues for reviewers")
+    x.add_argument("--out"); x.add_argument("--existing", help="JSON list instead of asking GitHub")
+    x.set_defaults(f=cmd_consolidate_export)
+    x = s.add_parser("consolidate-import", help="import a reviewer's clusters JSON (validated)")
+    x.add_argument("file"); x.add_argument("--task"); x.set_defaults(f=cmd_consolidate_import)
+
+    x = s.add_parser("file", help="file verified root causes + the run report (dry run unless --execute)")
+    x.add_argument("--execute", action="store_true"); x.add_argument("--existing", help="JSON list (dry run/testing)")
+    x.add_argument("--max-new", type=int); x.set_defaults(f=cmd_file)
+
+    x = s.add_parser("run", help="keep N agents busy until the queue is empty, stopped or out of budget")
+    x.add_argument("--workers", type=int); x.add_argument("--poll", type=float); x.set_defaults(f=cmd_run)
+
+    x = s.add_parser("report", help="run summary, failed tasks, usage, retro table")
+    x.add_argument("--full", action="store_true"); x.set_defaults(f=cmd_report)
+    x = s.add_parser("status"); x.set_defaults(f=cmd_status)
+    x = s.add_parser("list"); x.add_argument("--status"); x.set_defaults(f=cmd_list)
+    x = s.add_parser("stop", help="create the stop file (no new claims); --clear removes it and any backoff")
+    x.add_argument("--clear", action="store_true"); x.set_defaults(f=cmd_stop)
+    x = s.add_parser("doctor", help="check config, agent CLIs and the test checkout"); x.set_defaults(f=cmd_doctor)
+
+    a = p.parse_args(argv)
+    st = Store(a.home)
+    try:
+        return a.f(a, st) or 0
+    finally:
+        st.c.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

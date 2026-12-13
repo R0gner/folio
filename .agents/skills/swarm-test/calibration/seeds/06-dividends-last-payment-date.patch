@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/DividendReports.java b/backend/src/main/java/dev/folio/core/report/DividendReports.java
+index a723cc2..f6b018b 100644
+--- a/backend/src/main/java/dev/folio/core/report/DividendReports.java
++++ b/backend/src/main/java/dev/folio/core/report/DividendReports.java
+@@ -89,7 +89,7 @@ public final class DividendReports {
+                             k -> new SecurityDivAcc(s.getUUID(), s.getName(), blankToNull(s.getIsin())));
+                         acc.total += gross;
+                         acc.count++;
+-                        if (acc.lastDate == null || date.isAfter(acc.lastDate)) {
++                        if (acc.lastDate == null || date.isBefore(acc.lastDate)) {
+                             acc.lastDate = date;
+                         }
+                     }

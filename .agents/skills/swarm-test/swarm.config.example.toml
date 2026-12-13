@@ -1,0 +1,74 @@
+# Folio test swarm configuration. Copy it next to your swarm home, adjust, then
+#   python3 swarm.py --home <home> init --config <this file> --plan-features <checkout>/.agents/skills/verify-folio/features
+# Model names are aliases of the agent CLI, never pinned versions.
+
+[run]
+workers = 5                 # parallel agents
+task_timeout_minutes = 60   # an agent still running after this is stopped; counts as one attempt
+heartbeat_seconds = 60      # the runner renews each claim's lease this often
+lease_seconds = 300         # a claim whose lease ran out AND whose runner/agent process is gone is requeued
+max_attempts = 2            # real failures (crash, timeout, no result) before a task is `failed`
+max_lease_expiries = 3
+auto_consolidate = true     # queue one reviewer task per feature when all tester tasks are finished
+
+[budget]                    # 0 = unlimited. When a budget is used up no new task starts; running ones finish.
+max_tokens = 150_000_000    # weighted: input + output + cache writes + cache_read_weight * cache reads
+cache_read_weight = 0.1
+max_wall_minutes = 270      # stay inside a 5 h usage window with room for the consolidation round
+max_tasks = 0               # attempts started
+
+[rate_limit]
+# A non-zero exit whose stderr tail (or last output lines) matches is a rate limit: the task goes back to
+# pending WITHOUT counting an attempt and no agent starts until the backoff has passed (escalating).
+patterns = ['rate.?limit', 'usage limit', 'too many requests', '\b429\b', 'quota', 'overloaded', 'resource.?exhausted']
+backoff_seconds = [300, 900, 1800, 3600]
+
+[env]
+# Safety comes from the environment, not from CLI flags: a dedicated, built checkout that only the swarm uses
+# (git worktree or clone; `./gradlew installDist` + `npm ci && npm run build`), fixture data only, each agent's
+# TMPDIR inside its own work dir (control-folio puts instances and data there), no access to the live instance.
+checkout = "/path/to/dedicated/folio-checkout"
+# Removed from every agent's environment: agents never talk to GitHub. Add any other credential you hold.
+drop = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+
+[env.set]
+JAVA_OPTS = "-Xmx1g"
+# CHROME_BIN = "/opt/pw-browsers/chromium"
+
+[github]
+repo = "R0gner/folio"
+label = "agent-found"
+max_new_issues = 120        # `file` refuses to create more; consolidate harder instead
+
+# ---------------------------------------------------------------------------------------------------------
+# Roles. `command` is split like a shell command line; placeholders: {model}, {prompt_file}, {workdir}.
+# Without {prompt_file} the prompt is sent on stdin. The agent runs in its work dir with SWARM, SWARM_TASK_ID,
+# SWARM_CLAIM, SWARM_WORKDIR and TMPDIR set. Token usage is read from the last JSON line with a `usage`
+# object in the agent's stdout (Claude Code stream-json); other CLIs report 0 unless they print one.
+#
+# Headless agents need their CLI's non-interactive permission mode, otherwise every tool call is refused.
+# That is acceptable only because the environment above is the boundary (dedicated checkout, throwaway data,
+# no credentials); never run a swarm from your developer checkout or a machine with production access.
+
+[roles.planner]
+model = "sonnet"
+command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
+
+[roles.tester]
+model = "haiku"
+command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
+
+[roles.reviewer]
+model = "sonnet"
+command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
+
+[roles.fixer]
+model = "opus"
+command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
+
+# Other agent CLIs (unverified examples: adjust flags to your CLI version, then run the calibration first):
+# [roles.tester]
+# model = "<small model alias>"
+# command = "codex exec --model {model} -"          # adjust flags: prompt on stdin, non-interactive approvals
+# command = "gemini --model {model} --yolo"         # adjust flags: prompt on stdin
+# command = "python3 /path/to/fake_agent.py"        # canned findings, for pipeline tests (tests/fake_agent.py)
