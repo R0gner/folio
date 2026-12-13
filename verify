@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # One command for the deterministic checks, the same set CI runs (except the Docker image).
-#   ./verify            everything: frontend gate, persistence model, backend tests
+#   ./verify            everything: frontend gate, persistence model, swarm tooling, backend tests
 #   ./verify frontend   type check, lint, conventions, locale parity, knip, lib unit tests (~3 s warm)
 #   ./verify model      persistence model checker incl. self-test (~3 s)
 #   ./verify e2e [args] every route x phone/desktop x light/dark on a fixtures scenario: console errors,
 #                       failed API calls, axe-core (needs Java 21 + Chromium, ~45 s; not in `all`, CI runs it
 #                       in the Docker image job and nightly). Args go to frontend/scripts/e2e-smoke.mjs.
+#   ./verify swarm      swarm-test tooling: queue/lease/budget/filing unit tests, calibration seeds apply (~1 s)
 #   ./verify backend    JUnit suite incl. golden reports, write properties (quick, fixed seed) (needs Java 21)
 #   ./verify backend-deep  nightly-backend.yml locally: properties at 2000 tries, PIT mutation report,
 #                       Schemathesis API fuzzing (needs `pip install schemathesis`; ~15-30 min)
@@ -21,6 +22,10 @@ model() {
   echo "== persistence model"
   node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs --self-test
   node .agents/skills/verify-folio-persistence/scripts/check-persistence.mjs
+}
+swarm() {
+  echo "== swarm tooling"
+  PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .agents/skills/swarm-test/tests
 }
 backend() {
   echo "== backend"
@@ -42,10 +47,11 @@ backend_deep() {
 case "${1:-all}" in
   frontend) frontend ;;
   model) model ;;
+  swarm) swarm ;;
   backend) backend ;;
   backend-deep) backend_deep ;;
   e2e) shift; e2e "$@" ;;
-  all) frontend; model; backend ;;
-  *) echo "usage: ./verify [frontend|model|backend|backend-deep|e2e]" >&2; exit 2 ;;
+  all) frontend; model; swarm; backend ;;
+  *) echo "usage: ./verify [frontend|model|swarm|backend|backend-deep|e2e]" >&2; exit 2 ;;
 esac
 echo "verify: ok"

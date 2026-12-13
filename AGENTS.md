@@ -15,7 +15,8 @@ folio/
 └── .agents/skills/
     ├── verify-folio/            # Live verification skill + maintained Feature Map
     ├── verify-folio-persistence/ # Model checker for the save protocol (runs in CI)
-    └── maintain-verification/   # Periodic gardening & drift-audit skill
+    ├── maintain-verification/   # Periodic gardening & drift-audit skill
+    └── swarm-test/              # Agent test swarm: queue/runner, role prompts, page helpers, calibration kit
 ```
 
 Language: **All code, comments, commit messages, docs, and skills must be in English.** (The Web UI itself supports EN + DE via `react-i18next`.)
@@ -117,6 +118,7 @@ Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a l
 - **README images per minor release:** `node frontend/scripts/screenshots.mjs --url <disposable instance>` regenerates `docs/images/` (desktop + phone shots and the hero collage) from the sample portfolio; see the script header.
 - **Never weaken a check to make it pass.** If a feature or fixture lacks a precondition, report the failure honestly and document it under `Gotchas`.
 - **Periodic gardening:** After development sessions, run `.agents/skills/maintain-verification/SKILL.md` to audit source vs. feature map drift and verify every mapped feature live.
+- **Agent test swarm:** `.agents/skills/swarm-test/SKILL.md` runs planner/tester/reviewer agents (any CLI, roles mapped in a config) against a disposable instance. Raw findings stay local; only reproduced root causes become `agent-found` issues, each naming the deterministic check that would have caught it, so the retro can push it into the table below. Calibrate a new model on the planted bugs first.
 - **Formal verification:** `.agents/skills/verify-folio-persistence/` model-checks the save protocol (lost external edits, torn files, ghost mutations, pre-write snapshots, restore). Use it whenever a change touches the files in its Coverage Record.
 
 ## 6. Rules and What Enforces Them
@@ -150,4 +152,5 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Reported numbers never change silently; the API shows what PP core computes | `GoldenReportsTest`: golden files in `backend/src/test/resources/golden/` (regenerate with `./gradlew test -PupdateGolden`, review the diff) and a pp-ref differential check against PP's own snapshot/performance index — CI `Backend` |
 | No 5xx for any request the OpenAPI document allows | Schemathesis, `backend/scripts/api-fuzz.sh` on fixture data — `nightly-backend.yml` (report only) |
 | Tests catch injected bugs in the write core | PIT `./gradlew pitest` — `nightly-backend.yml` (report artifact; not a gate yet) |
+| Swarm findings reach GitHub only reproduced, deduped (all `agent-found` issues) and with a "which check would have caught this?"; the queue never double-runs a live task or counts a rate limit as a failure | `swarm.py consolidate-import` validation and `file` (dry run unless `--execute`), `tests/test_swarm.py` + seed-patch check (`./verify swarm`) — CI `Swarm tooling` (only when `.agents/skills/swarm-test/` changes) |
 | English in code, docs and commits | none (review) |
