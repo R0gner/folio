@@ -1,0 +1,16 @@
+## tools/list schema for folio_list_trades
+properties: status, security, fileId (required: fileId). filter, currency, sortBy, sortDir are not listed.
+But McpRoutes.java passes filter, currency, sortBy, sortDir to calculations.getTrades, and they work:
+  {"fileId":"sample","filter":"57ede399-7ef8-4696-a874-1f425e25d1f5"} -> totalTrades 4 (Crypto portfolio)
+
+## sortBy case handling differs between REST and MCP
+REST  GET /trades?sortBy=Shares&sortDir=ASC   -> 200 (sortBy matched case-insensitively)
+MCP   {"sortBy":"Shares","sortDir":"ASC"}     -> isError true: "Invalid sortBy 'Shares'. Expected one of: entryDate, ..., shares, ..."
+
+## MCP currency validation differs from REST
+REST  currency=XX  -> 400 problem+json
+MCP   currency=XX  -> isError false (see currency issue)
+
+## MCP correct
+status=bogus -> isError true "Invalid status 'bogus'. Expected one of: all, open, closed." (no crash)
+MCP closed+Bitcoin summary/trades identical to REST.
