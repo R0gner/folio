@@ -1204,6 +1204,7 @@ Content-Type: `multipart/form-data`
   - `source`: optional audit actor label (default `"csv-import"`)
 
 Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
+Rows PP cannot read (impossible date, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
 
 ### `POST /mcp` (Streamable HTTP MCP Server — JSON-RPC 2.0)
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
