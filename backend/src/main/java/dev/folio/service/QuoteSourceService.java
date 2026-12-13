@@ -172,19 +172,41 @@ public class QuoteSourceService implements AutoCloseable {
         return pp != null && !pp.isLoggedIn() && state.ppLoginKnown;
     }
 
+    /** One security that needs a source's credentials. */
+    public record UsedBy(String fileId, String securityUuid, String securityName) {}
+
     /** Securities per source that need credentials, summed over all portfolio files. */
     public Map<String, Integer> usageCounts() {
         Map<String, Integer> counts = new LinkedHashMap<>();
+        usage().forEach((id, list) -> counts.put(id, list.size()));
+        return counts;
+    }
+
+    /** Securities per source that need credentials, over all portfolio files, sorted by name per file. */
+    public Map<String, List<UsedBy>> usage() {
+        Map<String, List<UsedBy>> result = new LinkedHashMap<>();
         for (PortfolioRegistry.FileSummary file : registry.listFiles()) {
             try {
-                Map<String, Set<String>> usage = registry.readLocked(file.id(),
-                    m -> m.client() == null ? Map.<String, Set<String>>of() : QuoteSourceCatalog.usage(m.client()));
-                usage.forEach((id, uuids) -> counts.merge(id, uuids.size(), Integer::sum));
+                Map<String, List<UsedBy>> perFile = registry.readLocked(file.id(), m -> {
+                    Map<String, List<UsedBy>> out = new LinkedHashMap<>();
+                    if (m.client() == null) return out;
+                    Map<String, Set<String>> usage = QuoteSourceCatalog.usage(m.client());
+                    if (usage.isEmpty()) return out;
+                    Map<String, String> names = new HashMap<>();
+                    m.client().getSecurities().forEach(sec -> names.put(sec.getUUID(), sec.getName()));
+                    usage.forEach((id, uuids) -> out.put(id, uuids.stream()
+                        .map(u -> new UsedBy(file.id(), u, names.get(u)))
+                        .sorted(java.util.Comparator.comparing(UsedBy::securityName,
+                            java.util.Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                        .toList()));
+                    return out;
+                });
+                perFile.forEach((id, list) -> result.computeIfAbsent(id, k -> new ArrayList<>()).addAll(list));
             } catch (RuntimeException e) {
                 log.debug("Skipping quote source usage of '{}': {}", file.id(), e.getMessage());
             }
         }
-        return counts;
+        return result;
     }
 
     public Map<String, List<QuoteFailure>> lastRefreshFailures() {
@@ -230,12 +252,15 @@ public class QuoteSourceService implements AutoCloseable {
             .orElseThrow(() -> new ValidationException(ErrorCode.QUOTE_SOURCE_UNKNOWN, Map.of("id", String.valueOf(sourceId)),
                 "Unknown quote source with API key: " + sourceId));
         if (values == null || values.isEmpty()) throw new ValidationException(ErrorCode.QUOTE_KEY_EMPTY, Map.of(), "No key given.");
+        // Validate every entry first: a rejected request must not change anything.
+        for (String key : values.keySet()) {
+            if (!source.keys().contains(key)) {
+                throw new ValidationException(ErrorCode.QUOTE_SOURCE_UNKNOWN, Map.of("id", String.valueOf(key)),
+                    source.name() + " has no key " + key);
+            }
+        }
         synchronized (lock) {
             for (Map.Entry<String, String> e : values.entrySet()) {
-                if (!source.keys().contains(e.getKey())) {
-                    throw new ValidationException(ErrorCode.QUOTE_SOURCE_UNKNOWN, Map.of("id", e.getKey()),
-                        source.name() + " has no key " + e.getKey());
-                }
                 String v = e.getValue() == null ? "" : e.getValue().trim();
                 if (v.isEmpty()) state.keys.remove(e.getKey());
                 else state.keys.put(e.getKey(), v);
@@ -321,7 +346,7 @@ public class QuoteSourceService implements AutoCloseable {
             try {
                 runCheck(s);
             } catch (RuntimeException e) {
-                log.warn("Key check for {} failed: {}", s.id(), e.getMessage());
+                log.warn("Key check for {} failed: {}", s.id(), maskKeys(e.getMessage()));
             }
         }
     }
@@ -484,21 +509,12 @@ public class QuoteSourceService implements AutoCloseable {
 
     // ---- persistence ----------------------------------------------------------------------------
 
-    /** Provider errors often echo the request URL; never store or show a key from it. */
-    private String maskKeys(String text) {
-        if (text == null) return null;
-        String out = text;
-        synchronized (lock) {
-            for (String key : state.keys.values()) {
-                if (key.length() >= 4) out = out.replace(key, hint(key));
-            }
-        }
-        return out;
+    private static String maskKeys(String text) {
+        return QuoteSourceCatalog.redact(text);
     }
 
     static String hint(String value) {
-        String v = value.trim();
-        return v.length() <= 4 ? "••••" : "••••" + v.substring(v.length() - 4);
+        return QuoteSourceCatalog.hint(value);
     }
 
     private void saveQuietly() {

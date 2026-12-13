@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { IS_DEMO_MODE, api } from '@/api/client';
+import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
 import type { Change, CsvImportPreset, ImportFileProgress, PortfolioFileSummary, TradeSortField, TradeStatusFilter } from '@/api/types';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
@@ -267,6 +267,20 @@ export function useInfiniteTransactionsQuery(params: {
   });
 }
 
+/** Transactions under the global filter alone (no type or search): the "of N" of a filtered list. */
+export function useTransactionsTotalQuery(enabled: boolean) {
+  const { selectedFileId, filter, currency } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['transactions', selectedFileId, filter, currency, 'total'],
+    queryFn: () => api.getTransactions(selectedFileId!, { filter, currency, limit: 1, offset: 0 }),
+    select: (page) => page.totalCount,
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
+    staleTime: LIST_STALE_TIME,
+    gcTime: LIST_GC_TIME,
+  });
+}
+
 export function useTradesQuery(params: {
   status?: TradeStatusFilter;
   security?: string;
@@ -308,7 +322,7 @@ export function useRefreshQuotesMutation() {
   return useMutation({
     mutationFn: () => {
       if (!selectedFileId) throw new Error('No file selected');
-      return api.refreshQuotes(selectedFileId);
+      return failWhenOffline((signal) => api.refreshQuotes(selectedFileId, signal));
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries();

@@ -39,10 +39,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState<boolean>(true);
   const [isChecking, setIsChecking] = useState<boolean>(true);
   const [proxyAuthExpired, setProxyAuthExpired] = useState<boolean>(false);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const proxyReloadTriggeredRef = useRef<boolean>(false);
+  const signedInRef = useRef<boolean>(false);
 
   const handleUnauthorized = useCallback((reason: UnauthorizedReason) => {
     if (reason === 'folio') {
+      if (signedInRef.current) setSessionExpired(true);
+      signedInRef.current = false;
       setAuthMode('password');
       setAuthenticated(false);
       setProxyAuthExpired(false);
@@ -70,7 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const checkStatus = useCallback(async () => {
     try {
       const status = await api.getAuthStatus();
-      clearReloadTimestamp();
+      // The reload cooldown is not cleared here: a proxy that lets /auth/status through but answers
+      // 401 for data would otherwise reload the page endlessly. It runs out on its own.
+      signedInRef.current = status.authMode === 'password' && status.authenticated;
       setProxyAuthExpired(false);
       setAuthMode(status.authMode);
       setAuthenticated(status.authenticated);
@@ -101,6 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await api.login(password);
       setAuthenticated(res.authenticated);
       if (res.authenticated) {
+        signedInRef.current = true;
+        setSessionExpired(false);
         await queryClient.invalidateQueries();
       }
     },
@@ -109,6 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.logout();
+    signedInRef.current = false;
+    setSessionExpired(false);
     setAuthenticated(false);
     queryClient.clear();
   }, [queryClient]);
@@ -126,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authenticated,
         isChecking,
         proxyAuthExpired,
+        sessionExpired,
         login,
         logout,
         retryExternalAuth,

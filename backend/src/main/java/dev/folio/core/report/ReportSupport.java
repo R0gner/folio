@@ -6,12 +6,15 @@ import dev.folio.core.PpNumberUtil;
 import java.time.ZoneOffset;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
+import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
+import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
 
 /** Small mapping helpers shared by the report calculators. No financial math lives here. */
 final class ReportSupport {
@@ -59,8 +62,9 @@ final class ReportSupport {
     }
 
     /**
-     * Who a transaction belongs to: the depot (plus its reference account) for portfolio transactions,
-     * the cash account for account transactions. Null for anything else.
+     * Who a transaction belongs to: the depot plus its cash account (the one a buy/sell was booked on,
+     * otherwise the depot's reference account) for portfolio transactions, the cash account for account
+     * transactions. Null for anything else.
      */
     record TxOwner(String source, String type, String portfolioUuid, String portfolioName,
                    String accountUuid, String accountName) {
@@ -68,15 +72,20 @@ final class ReportSupport {
         static TxOwner of(TransactionPair<?> pair) {
             Transaction tx = pair.getTransaction();
             if (tx instanceof PortfolioTransaction pt) {
-                if (pair.getOwner() instanceof Portfolio p) {
-                    Account ref = p.getReferenceAccount();
+                if (pair.getOwner() instanceof Portfolio owner) {
+                    // filtered clients wrap owners in read-only copies with fresh uuids
+                    Portfolio p = ReadOnlyPortfolio.unwrap(owner);
+                    Account cash = pt.getCrossEntry() instanceof BuySellEntry e
+                        ? ReadOnlyAccount.unwrap(e.getAccount())
+                        : p.getReferenceAccount();
                     return new TxOwner("PORTFOLIO", pt.getType().name(), p.getUUID(), p.getName(),
-                        ref != null ? ref.getUUID() : null, ref != null ? ref.getName() : null);
+                        cash != null ? cash.getUUID() : null, cash != null ? cash.getName() : null);
                 }
                 return new TxOwner("PORTFOLIO", pt.getType().name(), null, null, null, null);
             }
             if (tx instanceof AccountTransaction at) {
-                if (pair.getOwner() instanceof Account a) {
+                if (pair.getOwner() instanceof Account owner) {
+                    Account a = ReadOnlyAccount.unwrap(owner);
                     return new TxOwner("ACCOUNT", at.getType().name(), null, null, a.getUUID(), a.getName());
                 }
                 return new TxOwner("ACCOUNT", at.getType().name(), null, null, null, null);

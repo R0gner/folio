@@ -32,3 +32,4 @@ Preconditions:
 - A failing `GET /files` shows an error in the app shell, not the welcome screen.
 - A rejected upload's `detail` is just `Not a readable Portfolio Performance file.` (PP's XStream dump goes to the server log); the password-protected message names the uploaded file as picked, not the sanitised target name.
 - Parallel `POST /files` (or import) with one name, even differing only in case or format, create exactly one file; the others answer 409 `file-exists`. The final name check and the move into the data folder run as one step. A double click on Create sends one request (Button repeat guard).
+- A name typed with its extension (`Depot.portfolio`, `Depot.xml`) creates `Depot.<ext>`; the extension picks the format instead of being doubled.

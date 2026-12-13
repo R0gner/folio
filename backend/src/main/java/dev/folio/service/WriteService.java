@@ -80,13 +80,24 @@ public class WriteService {
             throws IOException {
         requireWritable();
         String stem = fileName == null ? "" : fileName.trim();
+        String fmt = format == null || format.isBlank() ? null : format.trim().toLowerCase(java.util.Locale.ROOT);
+        if (fmt != null && !fmt.equals("portfolio") && !fmt.equals("xml")) {
+            throw new ValidationException("format must be 'portfolio' or 'xml'.");
+        }
+        // "Depot.xml" names the file and its format; the extension is never part of the name.
+        int dot = stem.lastIndexOf('.');
+        String ext = dot > 0 ? stem.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : "";
+        if (ext.equals("portfolio") || ext.equals("xml")) {
+            if (fmt != null && !fmt.equals(ext)) {
+                throw new ValidationException("name ends in '." + ext + "' but format is '" + fmt + "'.");
+            }
+            fmt = ext;
+            stem = stem.substring(0, dot).trim();
+        }
+        if (fmt == null) fmt = "portfolio";
         if (!FILE_NAME.matcher(stem).matches() || stem.endsWith(".")) {
             throw new ValidationException(ErrorCode.FILE_NAME_INVALID, java.util.Map.of(), "name must be 1-80 letters, digits, spaces, '_', '-' or '.', "
                 + "starting with a letter or digit.");
-        }
-        String fmt = format == null || format.isBlank() ? "portfolio" : format.trim().toLowerCase(java.util.Locale.ROOT);
-        if (!fmt.equals("portfolio") && !fmt.equals("xml")) {
-            throw new ValidationException("format must be 'portfolio' or 'xml'.");
         }
         String currency = baseCurrency == null || baseCurrency.isBlank() ? "EUR"
             : baseCurrency.trim().toUpperCase(java.util.Locale.ROOT);

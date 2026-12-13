@@ -5,6 +5,7 @@ import static dev.folio.core.CoreStrings.containsIgnoreCase;
 import static dev.folio.core.PpNumberUtil.round2;
 import static dev.folio.core.PpNumberUtil.round4;
 
+import dev.folio.core.ClientViews;
 import dev.folio.core.ExternalIds;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.TransactionItem;
@@ -18,11 +19,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
+import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.CrossEntry;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.CurrencyConverter;
 
 /** The filtered, sorted and paged list of all account and depot transactions. */
 public final class TransactionReports {
@@ -34,19 +38,28 @@ public final class TransactionReports {
                                                 Set<String> types, String securityUuid, String search,
                                                 String sortBy, String sortDir,
                                                 int limit, int offset) {
-        ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
+        String normalizedFilter = ClientViews.normalizeFilter(filter);
+        String currency = ClientViews.resolveCurrency(rawClient, requestedCurrency);
+        CurrencyConverter converter = ClientViews.createConverter(rawClient, currency);
+        // Depot/account filters list the real bookings like PP desktop; only category filters need PP's
+        // filtered client (weighted, synthetic copies).
+        Predicate<TransactionPair<?>> listed = ClientViews.listingFilter(rawClient, normalizedFilter);
+        Client client = listed != null ? rawClient : ClientViews.applyFilter(rawClient, normalizedFilter);
 
         String searchLower = search != null && !search.isBlank() ? search.trim().toLowerCase(Locale.ROOT) : null;
         List<TransactionItem> all = new ArrayList<>();
 
-        // Filtered/converted scope clients copy cross entries; resolve them on the raw model so
-        // counterparty uuids are the real, writable ones.
+        // Filtered clients copy cross entries; resolve them on the raw model so counterparty uuids are the
+        // real, writable ones.
         Map<String, Transaction> raw = new HashMap<>();
-        for (TransactionPair<?> pair : rawClient.getAllTransactions()) {
-            raw.put(pair.getTransaction().getUUID(), pair.getTransaction());
+        if (client != rawClient) {
+            for (TransactionPair<?> pair : rawClient.getAllTransactions()) {
+                raw.put(pair.getTransaction().getUUID(), pair.getTransaction());
+            }
         }
 
-        for (TransactionPair<?> pair : scope.client().getAllTransactions()) {
+        for (TransactionPair<?> pair : client.getAllTransactions()) {
+            if (listed != null && !listed.test(pair)) continue;
             Transaction tx = pair.getTransaction();
             LocalDate date = tx.getDateTime().toLocalDate();
             if (from != null && date.isBefore(from)) continue;
@@ -80,8 +93,9 @@ public final class TransactionReports {
             CrossEntry cross = rawTx.getCrossEntry();
             Party counterparty = cross != null ? Party.of(cross.getCrossOwner(rawTx)) : null;
 
+            String[] noteAndRef = ExternalIds.split(tx.getNote());
             double amount = PpNumberUtil.money(tx.getMonetaryAmount());
-            double amountInReporting = PpNumberUtil.money(scope.converter().convert(date, tx.getMonetaryAmount()));
+            double amountInReporting = PpNumberUtil.money(converter.convert(date, tx.getMonetaryAmount()));
             double shares = PpNumberUtil.shares(tx.getShares());
             Double price = shares > 0.0 ? round4(amount / shares) : null;
 
@@ -105,9 +119,11 @@ public final class TransactionReports {
                 owner.portfolioName(),
                 owner.accountUuid(),
                 owner.accountName(),
-                blankToNull(tx.getNote()),
-                ExternalIds.split(tx.getNote())[1],
-                tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(u -> u.getExchangeRate().doubleValue()).orElse(null),
+                noteAndRef[0],
+                noteAndRef[1],
+                cross instanceof AccountTransferEntry transfer
+                    ? PpNumberUtil.transferFxRate(transfer)
+                    : tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(u -> u.getExchangeRate().doubleValue()).orElse(null),
                 cross != null ? cross.getCrossTransaction(rawTx).getUUID() : null,
                 counterparty != null ? counterparty.uuid() : null,
                 counterparty != null ? counterparty.name() : null
@@ -117,7 +133,7 @@ public final class TransactionReports {
         all.sort(comparator(sortBy, sortDir));
         Page<TransactionItem> page = Page.of(all, limit, offset);
 
-        return new TransactionsPage(fileId, scope.filter(), scope.currency(),
+        return new TransactionsPage(fileId, normalizedFilter, currency,
             page.total(), page.limit(), page.offset(), page.items());
     }
 

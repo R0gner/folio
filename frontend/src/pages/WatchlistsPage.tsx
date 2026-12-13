@@ -55,7 +55,7 @@ export function WatchlistsPage() {
                 value={current?.name ?? ''}
                 onValueChange={(v) => (v === NEW_LIST ? (createOnClose.current = true) : setSelectedName(v))}
               >
-                <SelectTrigger aria-label={t('watchlists.select')} className="flex-1 md:w-52 h-10 md:h-9">
+                <SelectTrigger aria-label={t('watchlists.select')} className="flex-1 md:w-52 h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent
@@ -80,14 +80,14 @@ export function WatchlistsPage() {
                   <Button
                     variant="secondary"
                     size="icon"
-                    className="h-10 w-10 md:h-9 md:w-9 shrink-0"
+                    className="shrink-0"
                     aria-label={t('watchlists.edit')}
                     title={t('watchlists.edit')}
                     onClick={() => setEditing('rename')}
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button className="h-10 md:h-9 shrink-0" onClick={() => setAdding(true)}>
+                  <Button className="shrink-0" onClick={() => setAdding(true)}>
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span className="hidden sm:inline">{t('watchlists.addSecurity')}</span>
                     <span className="sm:hidden">{t('watchlists.add')}</span>

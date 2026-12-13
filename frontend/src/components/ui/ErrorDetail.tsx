@@ -38,7 +38,7 @@ export function ErrorDetail({ text, maxHeightClassName = 'max-h-48', className }
             setTimeout(() => setCopied(false), 1500);
           });
         }}
-        className="absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md bg-surface/80 text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        className="absolute right-1.5 top-1.5 inline-flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-md bg-surface/80 text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
       >
         {copied ? <Check className="h-3.5 w-3.5 text-positive" /> : <Copy className="h-3.5 w-3.5" />}
       </button>

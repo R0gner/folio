@@ -376,6 +376,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
             {(field) => (
               <Input
                 {...field}
+                type="password"
                 autoFocus={i === 0}
                 autoComplete="off"
                 spellCheck={false}

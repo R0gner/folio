@@ -67,6 +67,8 @@ export interface QueryLike<T> {
   data: T | undefined;
   error: unknown;
   isError: boolean;
+  /** Infinite queries: only a later page failed; the loaded pages stay and the list end shows the error. */
+  isFetchNextPageError?: boolean;
   refetch: () => unknown;
 }
 
@@ -123,7 +125,9 @@ export function QueryState<T>({
   errorClassName,
   children,
 }: QueryStateProps<T>) {
-  if (query.isError) return <QueryError query={query} className={errorClassName} />;
+  if (query.isError && !(query.isFetchNextPageError && query.data !== undefined)) {
+    return <QueryError query={query} className={errorClassName} />;
+  }
   if (query.data === undefined) return <div aria-busy="true">{loading}</div>;
   if (emptyTitle && isEmpty?.(query.data)) {
     return <EmptyState title={emptyTitle} description={emptyDescription} />;

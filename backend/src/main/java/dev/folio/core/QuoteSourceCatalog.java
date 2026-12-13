@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
@@ -81,6 +82,9 @@ public final class QuoteSourceCatalog {
 
     private static final Map<String, Consumer<String>> APPLY = new LinkedHashMap<>();
 
+    /** The credentials currently handed to PP core, so {@link #redact} can mask them in provider errors. */
+    private static final Map<String, String> APPLIED = new ConcurrentHashMap<>();
+
     static {
         APPLY.put("EOD_HISTORICAL_DATA_API_KEY", k -> {
             feed(EODHistoricalDataQuoteFeed.class).ifPresent(f -> f.setApiKey(k));
@@ -130,11 +134,33 @@ public final class QuoteSourceCatalog {
     public static void apply(String key, String value) {
         Consumer<String> setter = APPLY.get(key);
         if (setter == null) return;
+        String v = value == null || value.isBlank() ? null : value.trim();
+        if (v == null) APPLIED.remove(key);
+        else APPLIED.put(key, v);
         try {
-            setter.accept(value == null || value.isBlank() ? null : value.trim());
+            setter.accept(v);
         } catch (RuntimeException e) {
             log.warn("Could not hand {} to PP core: {}", key, e.getMessage());
         }
+    }
+
+    /**
+     * Provider errors often echo the request URL with the key (EODHD's {@code ?api_token=}); every
+     * error text that is logged, stored or returned goes through here first.
+     */
+    public static String redact(String text) {
+        if (text == null) return null;
+        String out = text;
+        for (String key : APPLIED.values()) {
+            if (key.length() >= 4) out = out.replace(key, hint(key));
+        }
+        return out;
+    }
+
+    /** The masked form of a credential shown to users: {@code ••••1234}. */
+    public static String hint(String value) {
+        String v = value.trim();
+        return v.length() <= 4 ? "••••" : "••••" + v.substring(v.length() - 4);
     }
 
     /**
@@ -198,13 +224,13 @@ public final class QuoteSourceCatalog {
             var data = feed.getHistoricalQuotes(security, false);
             if (!data.getErrors().isEmpty()) {
                 Exception e = data.getErrors().get(0);
-                return new FeedTest(security.getName(), e.getMessage() != null ? e.getMessage() : e.toString());
+                return new FeedTest(security.getName(), redact(e.getMessage() != null ? e.getMessage() : e.toString()));
             }
             return data.getPrices().isEmpty() && data.getLatestPrices().isEmpty()
                 ? new FeedTest(security.getName(), "No prices returned")
                 : new FeedTest(security.getName(), null);
         } catch (Exception e) {
-            return new FeedTest(security.getName(), e.getMessage() != null ? e.getMessage() : e.toString());
+            return new FeedTest(security.getName(), redact(e.getMessage() != null ? e.getMessage() : e.toString()));
         }
     }
 

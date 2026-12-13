@@ -61,6 +61,9 @@ public class PortfolioImportAdapter {
 
     private static final Logger LOG = LoggerFactory.getLogger(PortfolioImportAdapter.class);
 
+    /** CSV presets Folio handles itself; any other preset names a PP built-in CSV configuration. */
+    private static final List<String> OWN_PRESETS = List.of("auto", "generic", "traderepublic", "xtb");
+
     public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads,
                                       String portfolioUuid, String accountUuid,
                                       boolean dryRun, boolean skipDuplicates) throws IOException {
@@ -194,6 +197,7 @@ public class PortfolioImportAdapter {
             throw new CoreValidationException("A non-empty CSV file is required.");
         }
         String normPreset = (preset == null || preset.isBlank()) ? "auto" : preset.trim().toLowerCase(Locale.ROOT);
+        if (!OWN_PRESETS.contains(normPreset)) builtInCsvConfig(normPreset);
         String safeName = sanitizeFilename(upload.filename(), "upload.csv");
         Path tmpDir = Files.createTempDirectory("folio-csv-import-");
         try {
@@ -332,11 +336,43 @@ public class PortfolioImportAdapter {
         if ("auto".equals(preset) || "generic".equals(preset)) {
             return;
         }
-        CSVConfigManager mgr = new CSVConfigManager();
-        for (CSVConfig cfg : mgr.getBuiltInConfigurations()) {
-            if (cfg.getLabel() != null && cfg.getLabel().toLowerCase(Locale.ROOT).contains(preset)) {
-                cfg.writeTo(importer);
-                return;
+        builtInCsvConfig(preset).writeTo(importer);
+    }
+
+    /** The PP built-in CSV configuration whose label contains {@code preset}; unknown presets are an error. */
+    private static CSVConfig builtInCsvConfig(String preset) {
+        List<CSVConfig> configs = BuiltInCsvConfigs.ALL;
+        for (CSVConfig cfg : configs) {
+            if (cfg.getLabel() != null && cfg.getLabel().toLowerCase(Locale.ROOT).contains(preset)) return cfg;
+        }
+        List<String> known = new ArrayList<>(OWN_PRESETS);
+        configs.forEach(c -> known.add(c.getLabel()));
+        throw new CoreValidationException("Unknown CSV preset '" + preset + "'. Use one of: "
+            + String.join(", ", known) + ".");
+    }
+
+    /**
+     * PP's built-in CSV configurations (csv-config.json). {@link CSVConfigManager} only loads them when the
+     * Eclipse DI container calls it, so outside OSGi its list stays empty; read PP's own resource instead.
+     */
+    private static final class BuiltInCsvConfigs {
+        static final List<CSVConfig> ALL = load();
+
+        private static List<CSVConfig> load() {
+            try (var in = CSVConfigManager.class.getResourceAsStream("csv-config.json")) {
+                if (in == null) return List.of();
+                org.json.simple.JSONArray array = (org.json.simple.JSONArray) org.json.simple.JSONValue
+                    .parseWithException(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                List<CSVConfig> configs = new ArrayList<>();
+                for (Object o : array) {
+                    CSVConfig cfg = new CSVConfig();
+                    cfg.fromJSON((org.json.simple.JSONObject) o);
+                    configs.add(cfg);
+                }
+                return List.copyOf(configs);
+            } catch (IOException | org.json.simple.parser.ParseException | RuntimeException e) {
+                LOG.warn("PP built-in CSV configurations could not be read: {}", e.toString());
+                return List.of();
             }
         }
     }

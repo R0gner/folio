@@ -71,6 +71,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               'relative inline-flex items-center gap-1 rounded-full font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
               size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-xs',
+              'max-md:h-11 max-md:min-w-11 max-md:justify-center',
               active ? 'text-accent' : 'text-fg-muted hover:text-fg',
             )}
           >

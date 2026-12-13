@@ -1,16 +1,18 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/hooks/useAuth';
+import { errorMessage } from '@/lib/errors';
 
 export function LoginScreen() {
   const { t } = useTranslation();
-  const { login } = useAuth();
+  const { login, sessionExpired } = useAuth();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -22,8 +24,15 @@ export function LoginScreen() {
     setSubmitting(true);
     try {
       await login(password);
-    } catch {
-      setError(t('auth.invalidPassword'));
+    } catch (err) {
+      // Only a 401 means a wrong password; a 5xx is the server's sign-in setup, not the user's input.
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? t('auth.invalidPassword')
+          : err instanceof ApiError && err.status >= 500
+            ? t('auth.unavailable')
+            : (errorMessage(err) ?? t('auth.unavailable')),
+      );
       // Retype right away, also after a click on the button.
       passwordRef.current?.focus();
       passwordRef.current?.select();
@@ -37,8 +46,12 @@ export function LoginScreen() {
       <Card className="w-full max-w-sm p-6">
         <div className="flex flex-col items-center text-center mb-6">
           <FolioLogo className="h-11 w-11 mb-3" />
-          <h1 className="text-lg font-semibold tracking-tight text-fg">{t('auth.title')}</h1>
-          <p className="text-xs text-fg-muted mt-1">{t('auth.description')}</p>
+          <h1 className="text-lg font-semibold tracking-tight text-fg">
+            {sessionExpired ? t('auth.externalSessionExpiredTitle') : t('auth.title')}
+          </h1>
+          <p className="text-xs text-fg-muted mt-1">
+            {sessionExpired ? t('auth.externalSessionExpiredDesc') : t('auth.description')}
+          </p>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">

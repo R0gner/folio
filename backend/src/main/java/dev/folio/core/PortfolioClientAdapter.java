@@ -117,7 +117,7 @@ public class PortfolioClientAdapter {
                 QuoteFeedData data = feed.getHistoricalQuotes(security, true);
                 if (!data.getErrors().isEmpty()) {
                     failed++;
-                    String message = data.getErrors().get(0).getMessage();
+                    String message = QuoteSourceCatalog.redact(data.getErrors().get(0).getMessage());
                     log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, message);
                     errors.add(security.getName() + ": " + message);
                     failures.add(new QuoteFailure(
@@ -134,15 +134,16 @@ public class PortfolioClientAdapter {
                 }
             } catch (Exception e) {
                 failed++;
+                String message = QuoteSourceCatalog.redact(e.getMessage());
                 if (e instanceof RuntimeException) {
                     log.warn("Quote fetch crashed for '{}' (feed {})", security.getName(), feedId, e);
                     ErrorReporter.report("Quote fetch (feed " + feedId + ")", e);
                 } else {
-                    log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, e.getMessage());
+                    log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, message);
                 }
-                errors.add(security.getName() + ": " + e.getMessage());
+                errors.add(security.getName() + ": " + message);
                 failures.add(new QuoteFailure(
-                    security.getUUID(), security.getName(), feedId, e.getMessage()));
+                    security.getUUID(), security.getName(), feedId, message));
             }
         }
 
