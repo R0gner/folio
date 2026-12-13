@@ -51,7 +51,7 @@ Releases happen **only after the maintainer has tested the build and approved it
    - minor releases (X.Y.0) only: refresh README images with `node frontend/scripts/screenshots.mjs --url <disposable instance>`.
    Merge when CI is green.
 3. **Approval:** show the maintainer the notes and wait for an explicit go.
-4. **Create the GitHub release** with the maintainer's own credentials (`gh` logged in as the maintainer, or a personal access token). Sandboxed agent sessions may lack the permission, and a release made with a workflow's `GITHUB_TOKEN` does not trigger `image.yml`.
+4. **Create the GitHub release** from an environment authenticated as the maintainer: an agent or the maintainer running `gh` with the maintainer's login or personal access token. A cloud sandbox token is refused (403), and a release made with a workflow's `GITHUB_TOKEN` does not trigger `image.yml`.
    ```sh
    gh release create vX.Y.Z --target main --title "Folio vX.Y.Z — ..." --notes-file notes.md
    ```
