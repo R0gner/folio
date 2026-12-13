@@ -3,6 +3,7 @@ package dev.folio.service;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -75,7 +76,8 @@ public class QuoteSourceService implements AutoCloseable {
 
     public record LoginStart(String authorizeUrl) {}
 
-    /** Persistent state (no secrets besides the keys map). */
+    /** Persistent state (no secrets besides the keys map). Unknown fields (a newer Folio) are ignored, not fatal. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     static final class State {
         public Map<String, String> keys = new TreeMap<>();
         public String prefsFileSha256;
