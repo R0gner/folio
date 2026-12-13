@@ -26,6 +26,7 @@ import {
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useImportMutation } from '@/hooks/useQueries';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
@@ -52,6 +53,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   const importMutation = useImportMutation();
   const { mutate: mutateImport, reset: resetImport } = importMutation;
   const prevOpenRef = useRef(open);
+  const returnFocus = useReturnFocus(open);
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileKind, setFileKind] = useState<'pdf' | 'csv' | null>(null);
@@ -378,7 +380,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs" />
-        <Dialog.Content className="fixed inset-x-3 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-50 w-auto md:w-full md:max-w-3xl max-h-[90vh] flex flex-col rounded-xl border border-border bg-surface shadow-2xl focus:outline-none overflow-hidden">
+        <Dialog.Content onCloseAutoFocus={returnFocus} className="fixed inset-x-3 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-50 w-auto md:w-full md:max-w-3xl max-h-[90vh] flex flex-col rounded-xl border border-border bg-surface shadow-2xl focus:outline-none overflow-hidden">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 px-4 py-3.5 md:px-5 border-b border-border shrink-0">
             <div className="min-w-0">
@@ -390,7 +392,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
-              <Button variant="ghost" size="iconSm" aria-label="Close" className="shrink-0">
+              <Button variant="ghost" size="iconSm" aria-label={t('common.close')} className="shrink-0">
                 <X className="h-4 w-4" />
               </Button>
             </Dialog.Close>

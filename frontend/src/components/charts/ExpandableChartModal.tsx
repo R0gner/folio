@@ -1,10 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Minimize2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Button } from '@/components/ui/Button';
+import { useOverlayFocus } from '@/hooks/useReturnFocus';
 
 interface ExpandableChartModalProps {
   open: boolean;
@@ -20,6 +21,7 @@ interface ExpandableChartModalProps {
  *   keeping the sidebar and top header fully interactive, with a `Minimize2` collapse icon.
  * - Mobile (< 768px): true edge-to-edge fullscreen (`fixed inset-0 z-50 h-[100dvh]`) with
  *   2-row Portrait / 1-row Landscape header and `X` close icon.
+ * Keyboard: focus moves into the overlay, Tab stays inside, closing returns focus to the opener.
  */
 export function ExpandableChartModal({
   open,
@@ -29,6 +31,8 @@ export function ExpandableChartModal({
   children,
 }: ExpandableChartModalProps) {
   const { t } = useTranslation();
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useOverlayFocus(open, overlayRef);
 
   useEffect(() => {
     if (!open) return;
@@ -54,9 +58,12 @@ export function ExpandableChartModal({
 
   return createPortal(
     <div
-      role="region"
+      ref={overlayRef}
+      role="dialog"
+      aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 h-[100dvh] w-screen z-50 flex flex-col bg-bg pb-[env(safe-area-inset-bottom)] overflow-hidden md:top-14 md:left-[var(--folio-sidebar-width,14rem)] md:right-0 md:bottom-0 md:h-auto md:w-auto md:z-20 md:p-5 md:transition-[left] md:duration-300 md:ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+      tabIndex={-1}
+      className="focus:outline-none fixed inset-0 h-[100dvh] w-screen z-50 flex flex-col bg-bg pb-[env(safe-area-inset-bottom)] overflow-hidden md:top-14 md:left-[var(--folio-sidebar-width,14rem)] md:right-0 md:bottom-0 md:h-auto md:w-auto md:z-20 md:p-5 md:transition-[left] md:duration-300 md:ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
     >
       <div className="flex-1 min-h-0 flex flex-col bg-bg md:bg-surface md:rounded-xl md:border md:border-border overflow-hidden">
         {/* Mobile Portrait (<640px & portrait): 2 Clean Rows, zero horizontal scroll */}

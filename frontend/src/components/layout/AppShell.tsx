@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Download, EllipsisVertical, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
@@ -12,6 +12,7 @@ import { FolioLogo } from '@/components/ui/FolioLogo';
 import { useBack } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { useOverlayFocus } from '@/hooks/useReturnFocus';
 import { cn } from '@/lib/cn';
 import { useNoticesQuery } from '@/hooks/useQueries';
 import { NAV_ROUTES, NAV_SECTIONS, NOTICES_PATH, resolveRoute, type NavRoute, type NavSection } from '@/lib/routes';
@@ -106,23 +107,22 @@ function NavItem({
   const { t } = useTranslation();
   const { to, labelKey, icon: Icon, end } = route;
   const label = badge ? `${t(labelKey)} (${badge.count})` : t(labelKey);
+  // NavLink would only mark its own URL match as current; detail pages highlight their origin (`active`).
+  const isActive = Boolean(useMatch({ path: to, end: end ?? false })) || active;
   return (
-    <NavLink
+    <Link
       to={to}
-      end={end}
       onClick={onNavigate}
       title={variant === 'sidebar' && collapsed ? label : undefined}
       aria-label={badge ? label : undefined}
-      aria-current={active ? 'page' : undefined}
-      className={({ isActive }) =>
-        cn(
-          'flex items-center rounded-lg text-sm font-medium transition-colors',
-          variant === 'sidebar' ? 'gap-2.5 px-3 py-2' : 'w-full gap-3 px-3 min-h-[44px] text-left',
-          isActive || active
-            ? 'bg-accent/12 text-accent'
-            : cn('text-fg-muted hover:text-fg hover:bg-surface-hover', variant === 'drawer' && 'active:bg-surface-hover'),
-        )
-      }
+      aria-current={isActive ? 'page' : undefined}
+      className={cn(
+        'flex items-center rounded-lg text-sm font-medium transition-colors',
+        variant === 'sidebar' ? 'gap-2.5 px-3 py-2' : 'w-full gap-3 px-3 min-h-[44px] text-left',
+        isActive
+          ? 'bg-accent/12 text-accent'
+          : cn('text-fg-muted hover:text-fg hover:bg-surface-hover', variant === 'drawer' && 'active:bg-surface-hover'),
+      )}
     >
       <span className="relative shrink-0">
         <Icon className="h-4 w-4" aria-hidden="true" />
@@ -156,7 +156,7 @@ function NavItem({
           {badge.count}
         </span>
       )}
-    </NavLink>
+    </Link>
   );
 }
 
@@ -167,6 +167,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { detailTitle, largeTitleInView } = usePortfolio();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useOverlayFocus(mobileNavOpen, drawerRef);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFiles, setImportInitialFiles] = useState<File[] | undefined>(undefined);
@@ -276,10 +278,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       style={{ '--folio-sidebar-width': collapsed ? '4rem' : '14rem' } as CSSProperties}
       className="min-h-dvh flex bg-bg text-fg"
     >
+      {/* Desktop brand: one fixed element that glides between the start of the sidebar's top row
+          (expanded, collapse button at the row's right end) and the start of the header bar
+          (collapsed, the expand button then fills the narrow sidebar row), so the logo never disappears. First in the DOM so it is also the first Tab stop. */}
+      <NavLink
+        to="/"
+        style={{ transform: `translateX(${collapsed ? '5.5rem' : '1.25rem'})` }}
+        className={cn(
+          'hidden md:flex fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',
+          SIDEBAR_MOTION,
+        )}
+      >
+        <FolioLogo className="h-8 w-8" />
+        <span className="text-sm font-semibold tracking-tight text-fg">{t('app.name')}</span>
+      </NavLink>
+
       {/* Desktop Collapsible Sidebar (>= 768px). Nothing is swapped on toggle: the width animates,
           icons keep a fixed 64px column and labels fade, so collapse/expand is one continuous morph. */}
       <aside
-        aria-label="Primary navigation"
+        aria-label={t('nav.primary')}
         className={cn(
           'hidden md:flex flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-dvh transition-[width]',
           SIDEBAR_MOTION,
@@ -343,20 +360,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Desktop brand: one fixed element that glides between the start of the sidebar's top row
-          (expanded, collapse button at the row's right end) and the start of the header bar
-          (collapsed, the expand button then fills the narrow sidebar row), so the logo never disappears. */}
-      <NavLink
-        to="/"
-        style={{ transform: `translateX(${collapsed ? '5.5rem' : '1.25rem'})` }}
-        className={cn(
-          'hidden md:flex fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',
-          SIDEBAR_MOTION,
-        )}
-      >
-        <FolioLogo className="h-8 w-8" />
-        <span className="text-sm font-semibold tracking-tight text-fg">{t('app.name')}</span>
-      </NavLink>
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -492,19 +495,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-hidden="true"
         onClick={() => setMobileNavOpen(false)}
         className={cn(
-          'md:hidden fixed inset-0 z-50 bg-black/60 transition-opacity duration-200',
+          'md:hidden fixed inset-0 z-50 bg-black/60 transition-opacity duration-200 motion-reduce:transition-none',
           mobileNavOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
       />
       <div
+        ref={drawerRef}
         id="folio-mobile-nav-drawer"
+        tabIndex={-1}
         role="dialog"
         aria-modal={mobileNavOpen}
         aria-hidden={!mobileNavOpen}
-        aria-label="Mobile navigation"
+        aria-label={t('nav.mobile')}
         inert={!mobileNavOpen ? true : undefined}
         className={cn(
-          'md:hidden fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl transition-transform duration-200 ease-out will-change-transform',
+          'md:hidden fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col shadow-2xl transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none',
           mobileNavOpen
             ? 'translate-x-0 pointer-events-auto'
             : '-translate-x-full pointer-events-none',
@@ -528,7 +533,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
         <nav
-          aria-label="Mobile navigation"
+          aria-label={t('nav.mobile')}
           className="flex-1 flex flex-col p-2.5 overflow-y-auto overscroll-contain"
         >
           {SECTION_ROUTES.map(({ section, routes }) => (

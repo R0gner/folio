@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+
+const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Remembers what had focus when an overlay opened and returns focus there when it closes. Radix
+ * only restores focus to a `Dialog.Trigger`, but most sheets open from a row, a menu item or a
+ * button elsewhere; without this, closing them drops keyboard focus to `<body>`.
+ *
+ * Returns a Radix `onCloseAutoFocus` handler. Runs as a layout effect, so the opener is read before
+ * the dialog's focus scope moves focus inside.
+ */
+export function useReturnFocus(open: boolean): (event: Event) => void {
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = document.activeElement;
+    opener.current = el instanceof HTMLElement && el !== document.body ? el : null;
+  }, [open]);
+  return useCallback((event: Event) => {
+    const el = opener.current;
+    opener.current = null;
+    // Gone (a menu item, a row that was removed): keep Radix's default (its trigger, if any).
+    if (!el?.isConnected) return;
+    event.preventDefault();
+    el.focus({ preventScroll: true });
+  }, []);
+}
+
+/**
+ * Focus handling for overlays that are not Radix dialogs (mobile nav drawer, fullscreen chart):
+ * moves focus into `container` (which needs `tabIndex={-1}`) when it opens, keeps Tab inside it,
+ * and returns focus to the opener when it closes.
+ */
+export function useOverlayFocus(open: boolean, container: RefObject<HTMLElement | null>) {
+  const restore = useReturnFocus(open);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    const el = container.current;
+    if (open && el) {
+      wasOpen.current = true;
+      el.focus({ preventScroll: true });
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'Tab') return;
+        const items = [...el.querySelectorAll<HTMLElement>(TABBABLE)].filter((n) => n.getClientRects().length > 0);
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (!el.contains(active) || (e.shiftKey ? active === first || active === el : active === last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      };
+      document.addEventListener('keydown', onKeyDown);
+      return () => document.removeEventListener('keydown', onKeyDown);
+    }
+    if (!open && wasOpen.current) {
+      wasOpen.current = false;
+      // Only when focus is still in the overlay or was dropped: never steal it from where the user went.
+      const active = document.activeElement;
+      if (!active || active === document.body || el?.contains(active)) restore(new Event('close'));
+    }
+  }, [open, container, restore]);
+}

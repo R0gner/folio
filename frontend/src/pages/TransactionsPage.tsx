@@ -198,7 +198,9 @@ export function TransactionsPage() {
               onRowClick={(tx) =>
                 sheet.open({ ...tx, reporting: { amount: tx.amountInReportingCurrency, currency: activeCurrency } })
               }
-              getRowAriaLabel={(tx) => `${tx.securityName ?? tx.type} ${formatDate(tx.date, locale)}`}
+              getRowAriaLabel={(tx) =>
+                `${tx.securityName ?? t(`transactions.types.${tx.type}`, { defaultValue: tx.type })} ${formatDate(tx.date, locale)}`
+              }
               pagination={pagination}
               emptyTitle={t('transactions.empty')}
             />

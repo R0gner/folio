@@ -27,7 +27,7 @@ export function TimeframeBar({ className, layout = 'grid' }: TimeframeBarProps) 
   return (
     <div
       role="group"
-      aria-label="Timeframe"
+      aria-label={t('timeframes.label')}
       className={cn(
         layout === 'grid'
           ? 'grid grid-cols-7 md:inline-flex items-center gap-1'

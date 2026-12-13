@@ -2,6 +2,13 @@ import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
+/**
+ * Keyboard focus of a clickable row (desktop and phone): an accent outline inside the row. Outline,
+ * not ring: browsers do not reliably paint box-shadow on table rows, and it stays above the row's content.
+ */
+export const ROW_FOCUS =
+  'focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
+
 export interface DataTableColumn<T> {
   id: string;
   header: string;
@@ -73,6 +80,7 @@ export function DataTable<T>({
                 <th
                   key={col.id}
                   scope="col"
+                  aria-sort={isSortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
                   className={cn(
                     'border-b border-border font-medium whitespace-nowrap',
                     cellPx,
@@ -133,7 +141,7 @@ export function DataTable<T>({
                 aria-label={clickable ? getRowAriaLabel?.(row) : undefined}
                 className={cn(
                   'group/row transition-[background-color] duration-100',
-                  clickable && 'cursor-pointer hover:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover',
+                  clickable && cn('cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
                   getRowClassName?.(row),
                 )}
               >

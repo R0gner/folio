@@ -229,7 +229,7 @@ export function DrilldownDonut({
         <div className="h-8 flex items-center min-w-0 flex-1 overflow-hidden">
           {trail.length > 0 ? (
             <nav
-              aria-label="Allocation breadcrumb"
+              aria-label={t('taxonomies.breadcrumb')}
               className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden text-sm tracking-tight"
             >
               <button

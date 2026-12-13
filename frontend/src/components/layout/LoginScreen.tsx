@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +14,7 @@ export function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -23,6 +24,9 @@ export function LoginScreen() {
       await login(password);
     } catch {
       setError(t('auth.invalidPassword'));
+      // Retype right away, also after a click on the button.
+      passwordRef.current?.focus();
+      passwordRef.current?.select();
     } finally {
       setSubmitting(false);
     }
@@ -44,6 +48,7 @@ export function LoginScreen() {
                 <Lock className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   {...field}
+                  ref={passwordRef}
                   type="password"
                   autoComplete="current-password"
                   autoFocus

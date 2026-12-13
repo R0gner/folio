@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { usePageSwipe } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
@@ -59,11 +59,27 @@ export function PageTabs<T extends string>({
     return () => observer.disconnect();
   }, [value, tabs]);
 
+  // WAI-ARIA tabs: one Tab stop (the selected tab); arrows, Home and End select and focus another tab.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const last = tabs.length - 1;
+    const next =
+      e.key === 'ArrowRight' ? (index >= last ? 0 : index + 1)
+      : e.key === 'ArrowLeft' ? (index <= 0 ? last : index - 1)
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? last
+      : null;
+    if (next === null || next === index) return;
+    e.preventDefault();
+    onValueChange(tabs[next].value);
+    listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  };
+
   return (
     <div
       ref={listRef}
       role="tablist"
       aria-label={ariaLabel}
+      onKeyDown={onKeyDown}
       className={cn('relative flex md:gap-6 border-b border-border', className)}
     >
       {tabs.map((tab) => {
@@ -75,6 +91,7 @@ export function PageTabs<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active || index < 0 ? 0 : -1}
             onClick={() => onValueChange(tab.value)}
             className={cn(
               'flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-1.5 md:px-0.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
