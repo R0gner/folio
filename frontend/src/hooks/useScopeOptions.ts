@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { ApiError } from '@/api/client';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery } from '@/hooks/useQueries';
 
@@ -30,14 +31,23 @@ export function useScopeOptions() {
 /**
  * Falls back to "All" when the depot/account filter points at an item the file no longer offers
  * (retired or deleted), as a reload does; otherwise the scope stays applied with a blank label.
+ * Likewise the reporting currency falls back to the file's base currency when it is not offered
+ * (any more) or the server does not know it.
  */
 export function useStaleScopeReset() {
-  const { depotFilter, setDepotFilter } = usePortfolio();
-  const { portfolios, accounts, loaded } = useScopeOptions();
+  const { depotFilter, setDepotFilter, currency, setCurrency, selectedFile } = usePortfolio();
+  const { portfolios, accounts, currencies, loaded } = useScopeOptions();
+  const { error: accountsError } = useAccountsQuery();
+  const baseCurrency = selectedFile?.baseCurrency;
   useEffect(() => {
     if (!loaded || depotFilter === 'all') return;
     if (!portfolios.some((o) => o.value === depotFilter) && !accounts.some((o) => o.value === depotFilter)) {
       setDepotFilter('all');
     }
   }, [loaded, depotFilter, portfolios, accounts, setDepotFilter]);
+  useEffect(() => {
+    if (!baseCurrency || currency === baseCurrency) return;
+    const unknown = accountsError instanceof ApiError && accountsError.problem?.code === 'currency-unknown';
+    if (unknown || (loaded && !currencies.includes(currency))) setCurrency(baseCurrency);
+  }, [baseCurrency, currency, currencies, loaded, accountsError, setCurrency]);
 }

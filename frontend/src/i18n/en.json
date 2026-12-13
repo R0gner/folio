@@ -714,6 +714,7 @@
     "backup-not-found": "This backup does not exist (anymore).",
     "watchlist-exists": "A watchlist “{{name}}” already exists.",
     "watchlist-not-found": "The watchlist “{{name}}” does not exist (anymore).",
+    "currency-unknown": "“{{currency}}” is not a known currency.",
     "period-invalid": "“{{code}}” is not a valid reporting period.",
     "period-not-listed": "The reporting period is not in the list.",
     "rules-empty": "The accounting rules must not be empty.",

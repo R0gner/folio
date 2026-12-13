@@ -58,7 +58,7 @@ public final class ReportingPeriodOps {
             Operation.of("reportingPeriod.add", "Add a custom reporting period (no-op if listed).", AddInput.class,
                 "REPORTING_PERIOD_ADDED",
                 (client, in, ctx) -> {
-                    ReportingPeriod p = parse(in.code());
+                    ReportingPeriod p = parseValid(in.code());
                     List<String> codes = codes(client);
                     if (codes.contains(p.getCode())) {
                         return OpOutcome.unchanged(p.getCode(), describe(p), "Period " + p.getCode() + " already listed");
@@ -84,7 +84,7 @@ public final class ReportingPeriodOps {
                 (client, in, ctx) -> {
                     List<String> next = new ArrayList<>();
                     for (String code : Inputs.required(in.codes(), "codes")) {
-                        String c = parse(code).getCode();
+                        String c = parseValid(code).getCode();
                         if (!next.contains(c)) next.add(c);
                     }
                     if (set(client).getConfigurations().findAny().isPresent() && codes(client).equals(next)) {
@@ -139,6 +139,36 @@ public final class ReportingPeriodOps {
         }
         return p.orElseThrow(() -> new CoreValidationException(ErrorCode.PERIOD_INVALID,
             java.util.Map.of("code", String.valueOf(c)), "Not a PP reporting period code: " + c));
+    }
+
+    /**
+     * A code PP parses can still describe no usable period (L0Y0, D-1, a reversed F range, Y99999).
+     * New entries must pass the same rules as the web UI's form; removing keeps accepting any listed code.
+     */
+    private static ReportingPeriod parseValid(String code) {
+        ReportingPeriod p = parse(code);
+        String c = p.getCode();
+        Map<String, Object> params = params(c);
+        boolean valid = switch (c.charAt(0)) {
+            case 'L' -> {
+                int years = (int) params.get("years");
+                int months = (int) params.get("months");
+                yield years >= 0 && months >= 0 && months <= 11 && years + months > 0;
+            }
+            case 'D', 'T' -> (int) params.get("days") > 0;
+            case 'F' -> !LocalDate.parse((String) params.get("from")).isAfter(LocalDate.parse((String) params.get("to")));
+            case 'Y' -> {
+                int year = (int) params.get("year");
+                yield year > 1900 && year <= 9999;
+            }
+            default -> true;
+        };
+        if (!valid) {
+            throw new CoreValidationException(ErrorCode.PERIOD_INVALID, Map.of("code", c),
+                "Not a usable reporting period: " + c
+                    + " (needs years+months > 0 with months 0-11, days > 0, from on or before to, a year 1901-9999).");
+        }
+        return p;
     }
 
     private static Period describe(ReportingPeriod p) {

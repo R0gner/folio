@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.folio.api.QueryParams;
 import dev.folio.core.JsonInputErrors;
 import dev.folio.core.model.ChangeModels.ChangeRequest;
 import dev.folio.core.model.ChangeModels.ChangesetRequest;
@@ -19,14 +20,16 @@ import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
+import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import dev.folio.service.WriteService;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
+import io.javalin.http.HttpResponseException;
+import io.javalin.http.HttpStatus;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -92,6 +95,13 @@ public class McpRoutes {
         JsonNode root;
         try {
             root = mapper.readTree(ctx.body());
+        } catch (HttpResponseException e) {
+            // Javalin refuses bodies over its size limit while reading them: valid JSON, just too large.
+            writeJsonRpcError(ctx, null, -32600, e.getStatus() == HttpStatus.CONTENT_TOO_LARGE.getCode()
+                ? "Request too large: the JSON-RPC body exceeds the server's 1 MB limit. Import larger files "
+                    + "with the REST multipart upload (POST /api/v1/files/{id}/import/csv or /import/pdf)."
+                : e.getMessage());
+            return;
         } catch (Exception e) {
             writeJsonRpcError(ctx, null, -32700, "Parse error: "
                 + (e instanceof JsonProcessingException j ? JsonInputErrors.describe(j) : e.getMessage()));
@@ -127,7 +137,7 @@ public class McpRoutes {
             writeJsonRpcResult(ctx, id, result);
         } catch (MethodNotFoundException e) {
             writeJsonRpcError(ctx, id, -32601, e.getMessage());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | PortfolioNotFoundException e) {
             writeJsonRpcError(ctx, id, -32602, e.getMessage());
         } catch (Exception e) {
             writeJsonRpcError(ctx, id, -32603, e.getMessage() != null ? e.getMessage() : "Internal MCP error");
@@ -178,39 +188,57 @@ public class McpRoutes {
         return switch (name) {
             case "folio_list_files" -> Map.of("files", registry.listFiles());
             case "folio_list_accounts" -> calculations.getAccounts(
-                reqStr(args, "fileId"), optDate(args, "asOf"), optStr(args, "currency"));
+                reqStr(args, "fileId"), optDate(args, "asOf"), optCurrency(args));
             case "folio_get_ledger" -> calculations.getLedger(
-                reqStr(args, "fileId"), reqStr(args, "uuid"), optDate(args, "asOf"), optStr(args, "currency"),
-                optInt(args, "limit", 100), optInt(args, "offset", 0));
+                reqStr(args, "fileId"), reqStr(args, "uuid"), optDate(args, "asOf"), optCurrency(args),
+                optInt(args, "limit", 100, 1, QueryParams.MAX_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
             case "folio_list_holdings" -> calculations.getHoldings(
                 reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"),
-                optStr(args, "currency"), optBool(args, "includeClosed", false));
-            case "folio_get_overview" -> calculations.getOverview(
-                reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "from"),
-                optDate(args, "to"), optStr(args, "currency"));
-            case "folio_list_transactions" -> calculations.getTransactions(
-                reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "from"), optDate(args, "to"),
-                optStr(args, "currency"), optTypes(args, "type"), optStr(args, "securityUuid"),
-                optStr(args, "search"), optStr(args, "sortBy", "date"), optStr(args, "sortDir", "desc"),
-                optInt(args, "limit", 100), optInt(args, "offset", 0));
+                optCurrency(args), optBool(args, "includeClosed", false));
+            case "folio_get_overview" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getOverview(
+                    reqStr(args, "fileId"), optStr(args, "filter"), range.from(), range.to(), optCurrency(args));
+            }
+            case "folio_list_transactions" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getTransactions(
+                    reqStr(args, "fileId"), optStr(args, "filter"), range.from(), range.to(),
+                    optCurrency(args), optTypes(args, "type"), optStr(args, "securityUuid"), optStr(args, "search"),
+                    QueryParams.lowerEnum("sortBy", argText(args, "sortBy"), "date", QueryParams.TX_SORT_BY),
+                    QueryParams.lowerEnum("sortDir", argText(args, "sortDir"), "desc", QueryParams.SORT_DIR),
+                    optInt(args, "limit", 100, 1, QueryParams.MAX_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
+            }
             case "folio_list_trades" -> calculations.getTrades(
-                reqStr(args, "fileId"), optStr(args, "filter"), optStr(args, "currency"),
-                optStr(args, "status", "all"), optStr(args, "security"),
-                optStr(args, "sortBy", "entryDate"), optStr(args, "sortDir", "desc"));
+                reqStr(args, "fileId"), optStr(args, "filter"), optCurrency(args),
+                QueryParams.lowerEnum("status", argText(args, "status"), "all", QueryParams.TRADE_STATUS),
+                optStr(args, "security"),
+                QueryParams.exactEnum("sortBy", argText(args, "sortBy"), "entryDate", QueryParams.TRADE_SORT_BY),
+                QueryParams.lowerEnum("sortDir", argText(args, "sortDir"), "desc", QueryParams.SORT_DIR));
             case "folio_list_instruments" -> calculations.getInstruments(
                 reqStr(args, "fileId"), optBool(args, "includeRetired", true));
             case "folio_list_taxonomies" -> calculations.getTaxonomies(
-                reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"), optStr(args, "currency"));
-            case "folio_get_performance" -> calculations.getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
-                optDate(args, "from"), optDate(args, "to"), optStr(args, "currency"));
-            case "folio_get_instrument" -> calculations.getInstrumentDetail(reqStr(args, "fileId"),
-                reqStr(args, "uuid"), optStr(args, "filter"), optDate(args, "from"), optDate(args, "to"),
-                optStr(args, "currency"));
-            case "folio_list_dividends" -> calculations.getDividends(reqStr(args, "fileId"), optStr(args, "filter"),
-                optDate(args, "from"), optDate(args, "to"), optStr(args, "currency"));
-            case "folio_get_taxonomy_history" -> calculations.getTaxonomyHistory(reqStr(args, "fileId"),
-                reqStr(args, "taxonomyId"), optStr(args, "filter"), optDate(args, "from"), optDate(args, "to"),
-                optStr(args, "currency"));
+                reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"), optCurrency(args));
+            case "folio_get_performance" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
+            case "folio_get_instrument" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getInstrumentDetail(reqStr(args, "fileId"), reqStr(args, "uuid"),
+                    optStr(args, "filter"), range.from(), range.to(), optCurrency(args));
+            }
+            case "folio_list_dividends" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getDividends(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
+            case "folio_get_taxonomy_history" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getTaxonomyHistory(reqStr(args, "fileId"), reqStr(args, "taxonomyId"),
+                    optStr(args, "filter"), range.from(), range.to(), optCurrency(args));
+            }
             case "folio_create_file" -> writeService.createFile(reqStr(args, "name"), optStr(args, "baseCurrency"),
                 optStr(args, "format"), optStr(args, "source", "mcp"));
             case "folio_list_watchlists" -> calculations.getWatchlists(reqStr(args, "fileId"));
@@ -220,8 +248,8 @@ public class McpRoutes {
             case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"));
             case "folio_list_backups" -> Map.of("fileId", reqStr(args, "fileId"),
                 "backups", writeService.listBackups(reqStr(args, "fileId")));
-            case "folio_get_audit_log" -> writeService.listAudit(
-                reqStr(args, "fileId"), optInt(args, "limit", 50), optInt(args, "offset", 0));
+            case "folio_get_audit_log" -> writeService.listAudit(reqStr(args, "fileId"),
+                optInt(args, "limit", 50, 1, QueryParams.MAX_AUDIT_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
             case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
                 reqStr(args, "fileId"), reqText(args, "content"), optStr(args, "scope", "file"), "mcp");
@@ -414,15 +442,29 @@ public class McpRoutes {
         tools.add(tool("folio_list_accounts", "List depots (portfolios) and cash accounts in a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO currency")), List.of("fileId"))));
         tools.add(tool("folio_get_ledger", "Statement of one cash account (balance + transactions with running balance) or depot (current positions + transactions), newest first. Use it to reconcile Folio against a real broker account.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Account or depot UUID from folio_list_accounts"), "asOf", strProp("ISO date YYYY-MM-DD"), "limit", intProp("Page size (default 100)"), "offset", intProp("Offset")), List.of("fileId", "uuid"))));
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Account or depot UUID from folio_list_accounts"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO reporting currency"), "limit", intProp("Page size 1-1000 (default 100)"), "offset", intProp("Rows to skip (default 0)")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_holdings", "List open (and optionally closed) holdings and cash accounts.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "includeClosed", boolProp("Include closed positions")), List.of("fileId"))));
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date YYYY-MM-DD (default today)"), "currency", strProp("ISO reporting currency"), "includeClosed", boolProp("Include closed positions")), List.of("fileId"))));
         tools.add(tool("folio_get_overview", "Get portfolio KPIs (total value, gain, TTWROR, IRR) and allocation summary.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "from", strProp("Start date"), "to", strProp("End date"), "currency", strProp("ISO currency")), List.of("fileId"))));
         tools.add(tool("folio_list_transactions", "List paginated, filterable, sortable transactions.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "search", strProp("Substring filter"), "type", strProp("Comma-separated types"), "limit", intProp("Page size"), "offset", intProp("Offset")), List.of("fileId"))));
+            objSchema(withProps(periodProps(),
+                "type", strProp("Comma-separated transaction types (or an array), e.g. BUY,SELL"),
+                "securityUuid", strProp("Only transactions of this security"),
+                "search", strProp("Case-insensitive substring of security name, ISIN, depot/account or note"),
+                "sortBy", enumProp("Sort field (default date)", QueryParams.TX_SORT_BY),
+                "sortDir", enumProp("Sort direction (default desc)", QueryParams.SORT_DIR),
+                "limit", intProp("Page size 1-1000 (default 100)"),
+                "offset", intProp("Rows to skip (default 0)")), List.of("fileId"))));
         tools.add(tool("folio_list_trades", "List matched FIFO trades with P&L, return %, IRR, and holding period.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "status", strProp("all|open|closed"), "security", strProp("Security UUID")), List.of("fileId"))));
+            objSchema(withProps(Map.of(),
+                "fileId", strProp("Portfolio file ID"),
+                "filter", strProp(FILTER_DOC),
+                "currency", strProp("ISO reporting currency"),
+                "status", enumProp("Trade status (default all)", QueryParams.TRADE_STATUS),
+                "security", strProp("Security UUID"),
+                "sortBy", enumProp("Sort field (default entryDate)", QueryParams.TRADE_SORT_BY),
+                "sortDir", enumProp("Sort direction (default desc)", QueryParams.SORT_DIR)), List.of("fileId"))));
         tools.add(tool("folio_list_instruments", "List full metadata for all securities (identifiers, quote feeds, URLs, price counts, taxonomy paths).",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
@@ -564,8 +606,15 @@ public class McpRoutes {
     }
 
     private static Map<String, Object> withProp(Map<String, Object> props, String name, Object schema) {
-        Map<String, Object> out = new java.util.LinkedHashMap<>(props);
-        out.put(name, schema);
+        return withProps(props, name, schema);
+    }
+
+    /** {@code props} plus name/schema pairs, in order. */
+    private static Map<String, Object> withProps(Map<String, Object> props, Object... nameSchemaPairs) {
+        Map<String, Object> out = new LinkedHashMap<>(props);
+        for (int i = 0; i < nameSchemaPairs.length; i += 2) {
+            out.put((String) nameSchemaPairs[i], nameSchemaPairs[i + 1]);
+        }
         return out;
     }
 
@@ -601,6 +650,9 @@ public class McpRoutes {
     private static Map<String, Object> strProp(String desc) { return Map.of("type", "string", "description", desc); }
     private static Map<String, Object> boolProp(String desc) { return Map.of("type", "boolean", "description", desc); }
     private static Map<String, Object> intProp(String desc) { return Map.of("type", "integer", "description", desc); }
+    private static Map<String, Object> enumProp(String desc, Set<String> values) {
+        return Map.of("type", "string", "description", desc, "enum", values.stream().sorted().toList());
+    }
 
     private void writeJsonRpcResult(Context ctx, JsonNode id, Object result) {
         ObjectNode resp = mapper.createObjectNode();
@@ -645,9 +697,27 @@ public class McpRoutes {
         return s.isBlank() ? fallback : s.trim();
     }
 
+    /**
+     * An argument as the text a query string would carry, for the shared {@link QueryParams} checks:
+     * strings and numbers as written, anything else (arrays, objects, booleans) as JSON so it fails
+     * those checks instead of silently turning into a default.
+     */
+    private static String argText(JsonNode args, String field) {
+        if (args == null || !args.has(field) || args.get(field).isNull()) return null;
+        JsonNode node = args.get(field);
+        return node.isTextual() || node.isNumber() ? node.asText() : node.toString();
+    }
+
     private static LocalDate optDate(JsonNode args, String field) {
-        String s = optStr(args, field);
-        return s != null ? LocalDate.parse(s) : null;
+        return QueryParams.optionalDate(field, argText(args, field));
+    }
+
+    private static QueryParams.Range optRange(JsonNode args) {
+        return QueryParams.range(argText(args, "from"), argText(args, "to"));
+    }
+
+    private static String optCurrency(JsonNode args) {
+        return QueryParams.optionalCurrency(argText(args, "currency"));
     }
 
     private static boolean optBool(JsonNode args, String field, boolean fallback) {
@@ -655,18 +725,19 @@ public class McpRoutes {
         return args.get(field).asBoolean(fallback);
     }
 
-    private static int optInt(JsonNode args, String field, int fallback) {
-        if (args == null || !args.has(field) || args.get(field).isNull()) return fallback;
-        return args.get(field).asInt(fallback);
+    private static int optInt(JsonNode args, String field, int fallback, int min, int max) {
+        return QueryParams.optionalInt(field, argText(args, field), fallback, min, max);
     }
 
+    /** Transaction types as a comma-separated string or a JSON array of strings. */
     private static Set<String> optTypes(JsonNode args, String field) {
-        String s = optStr(args, field);
-        if (s == null) return Set.of();
-        return java.util.Arrays.stream(s.split(","))
-            .map(String::trim).filter(x -> !x.isEmpty())
-            .map(x -> x.toUpperCase(Locale.ROOT))
-            .collect(java.util.stream.Collectors.toSet());
+        JsonNode node = args != null ? args.get(field) : null;
+        if (node != null && node.isArray()) {
+            List<String> parts = new ArrayList<>();
+            node.forEach(n -> parts.add(n.asText()));
+            return QueryParams.types(String.join(",", parts));
+        }
+        return QueryParams.types(argText(args, field));
     }
 
     private static final class UnknownToolException extends RuntimeException {

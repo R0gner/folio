@@ -16,8 +16,10 @@ Error Content-Type: `application/problem+json` (RFC 9457)
 - **Common query parameters** (on `/api/v1/files/{id}/*` read endpoints):
   - `filter`: `"all"` (default), a portfolio (depot) UUID, or a cash account UUID. When a depot UUID is given, PP's `PortfolioClientFilter` (including its reference account or strictly the depot) is applied; when an account UUID is given, `AccountClientFilter` is applied. A taxonomy category, given as `<taxonomyId>:<categoryId>` (PP template category ids repeat across taxonomies), narrows further to the securities and cash accounts assigned to that category (PP's `ClientClassificationFilter`, partial weights respected, buys/sells count as transfers in/out of the category). Combine one depot/account and any number of categories comma-separated (`"<depotUuid>,<taxonomyId>:<categoryId>,..."`): categories of the same taxonomy combine with OR, different taxonomies with AND (a security's weights multiply). More than one depot/account → `400`. Like PP's classification view, category results exclude taxes and account-level fees/interest not tied to a selected security.
   - `from`: Start date `YYYY-MM-DD` (inclusive). Optional; defaults to earliest transaction date (or 1 year ago where noted).
-  - `to`: End date `YYYY-MM-DD` (inclusive). Optional; defaults to today.
-  - `currency`: 3-letter ISO 4217 reporting currency (e.g. `EUR`, `USD`). Optional; defaults to the portfolio file's `baseCurrency`.
+  - `to`: End date `YYYY-MM-DD` (inclusive). Optional; defaults to today. `from` after `to` is `400` (never rewritten).
+  - `currency`: 3-letter ISO 4217 reporting currency (e.g. `EUR`, `USD`, case-insensitive). Optional; defaults to the portfolio file's `baseCurrency`. Not three letters → `400`; a code Portfolio Performance does not know (`ZZZ`, `XXX`) → `400` with `code: currency-unknown` (`params.currency`), never unconverted totals.
+  - `limit` / `offset` on paged lists: integers within the documented range, otherwise `400` (never clamped).
+  - The MCP read tools apply exactly these rules to their arguments, with the same messages (`isError: true`); numbers may be sent as JSON numbers or numeric strings.
 
 ---
 
@@ -30,8 +32,9 @@ Controlled by `AUTH_MODE` (`none` default, or `password`) and optional `FOLIO_AP
   - `GET /api/v1/health`, `GET /api/v1/auth/status`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout` are public.
   - All other `/api/v1/*` endpoints require either:
     - A valid `folio_session` HTTP-only cookie (obtained via `POST /api/v1/auth/login`), OR
-    - An `Authorization: Bearer <token>` header matching one of `FOLIO_API_TOKENS`.
+    - An `Authorization: Bearer <token>` header matching one of `FOLIO_API_TOKENS` (the scheme name is case-insensitive: `bearer` works too).
   - Unauthenticated requests receive `401 Unauthorized` (RFC 9457 Problem JSON).
+- `FOLIO_CORS_ORIGINS` (comma-separated) lists browser origins that get CORS headers. A request from any other origin is answered normally but without CORS headers (the browser withholds it); a mutating request from a foreign origin is `403 forbidden-origin`.
 
 ### `GET /api/v1/auth/status`
 ```json
@@ -901,7 +904,7 @@ Response (`200 OK`):
 ```
 
 ### `GET /api/v1/search/securities?q=<query>`
-Searches PP Core's native `SecuritySearchProvider`s (Yahoo Finance + Portfolio Report).
+Searches PP Core's native `SecuritySearchProvider`s (Yahoo Finance + Portfolio Report). A `q` that is empty after trimming (spaces, control characters such as `%00`) is `422`; PP's "More results available" marker row is not returned as a result.
 Response (`200 OK`):
 ```json
 {
@@ -1221,9 +1224,9 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 ### `POST /mcp` (Streamable HTTP MCP Server — JSON-RPC 2.0)
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
-- JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`; failures of a known tool are a result with `isError: true`.
+- JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`, as is an unknown file id, resource or prompt; failures of a known tool are a result with `isError: true`. The request body is limited to 1 MB like every JSON body: a larger one is error `-32600` "Request too large" (import bigger CSV/PDF files with the REST multipart upload).
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative; write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
 - `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
@@ -1316,7 +1319,7 @@ Response `200`:
 | `watchlist.create` | `name` (unique; watchlists are addressed by name and a `ref` binds to it), `securityUuids[]` |
 | `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]` |
 | `watchlist.delete` | `name` |
-| `reportingPeriod.add` | `code` (PP period code, e.g. `L1Y6` last 1 year 6 months, `D30`, `T20` trading days, `S2020-03-01` since, `F2024-01-01_2024-12-31`, `Y2023`, `X` YTD, `M`/`W`/`Q` current, `A`/`B`/`C`/`Z` previous week/month/quarter/year, `P`/`E` previous (trading) day); no-op if listed. Stored in the file's `reporting-periods` settings, shared with PP desktop. While the file holds none, PP's defaults (last 1, 2, 3 years) are listed and stored with the first change |
+| `reportingPeriod.add` | `code` (PP period code, e.g. `L1Y6` last 1 year 6 months, `D30`, `T20` trading days, `S2020-03-01` since, `F2024-01-01_2024-12-31`, `Y2023`, `X` YTD, `M`/`W`/`Q` current, `A`/`B`/`C`/`Z` previous week/month/quarter/year, `P`/`E` previous (trading) day); no-op if listed. Codes that describe no usable period are `422 period-invalid`, the same rules as the web UI form: years+months > 0 with months 0–11, days > 0, `F` from on or before to, `Y` 1901–9999 (also for `reportingPeriods.set`; `remove` accepts any listed code). Stored in the file's `reporting-periods` settings, shared with PP desktop. While the file holds none, PP's defaults (last 1, 2, 3 years) are listed and stored with the first change |
 | `reportingPeriod.remove` | `code` |
 | `reportingPeriods.set` | `codes[]` (whole list in display order) |
 | `plan.create` | `name` (unique; plans are addressed by name), `type` (`PURCHASE_OR_DELIVERY`, `DEPOSIT`, `REMOVAL`, `INTEREST`), `securityUuid`, `portfolioUuid`, `accountUuid`, `start`, `intervalMonths` (1..12) or `intervalWeeks` (1..52), `amount`, `fees`, `taxes`, `autoGenerate`, `note` |

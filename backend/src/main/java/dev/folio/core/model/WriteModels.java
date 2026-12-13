@@ -67,7 +67,6 @@ public final class WriteModels {
     ) {}
 
     public record BatchTransactionCoreResult(
-        boolean dryRun,
         List<CreatedTransactionSummary> created,
         List<SkippedDuplicateItem> skippedDuplicates,
         List<String> warnings
