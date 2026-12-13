@@ -461,6 +461,7 @@
     "loading": "Loading…",
     "error": "Something went wrong",
     "retry": "Retry",
+    "reload": "Reload",
     "loadingMore": "Loading more…",
     "close": "Close",
     "copy": "Copy"
@@ -713,6 +714,7 @@
     "read-only": "Folio runs in read-only mode; changes are blocked.",
     "file-not-found": "The portfolio file “{{file}}” does not exist (anymore).",
     "file-changed": "“{{file}}” was changed outside Folio. Folio reloads it; please try again then.",
+    "revision-conflict": "Changed elsewhere in the meantime.",
     "file-missing": "“{{file}}” is gone (deleted or renamed). Folio does not write.",
     "file-unavailable": "“{{file}}” is temporarily unavailable after an error.",
     "file-exists": "A file “{{name}}” already exists.",

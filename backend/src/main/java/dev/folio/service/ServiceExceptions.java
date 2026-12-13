@@ -29,6 +29,13 @@ public final class ServiceExceptions {
         }
     }
 
+    /** A settings write based on a revision that is no longer current (see {@link SettingsStore}). */
+    public static class RevisionConflictException extends OptimisticLockConflictException {
+        public RevisionConflictException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
+    }
+
     public static class DuplicateConflictException extends CodedException {
         public DuplicateConflictException(String message) {
             super(message);

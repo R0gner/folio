@@ -184,13 +184,14 @@ public class WriteRoutes {
         }).query(ApiParam.integer("limit", "Page size", 1, QueryParams.MAX_AUDIT_LIMIT, 50), OFFSET);
 
         api.get("/api/v1/files/{id}/accounting-rules", AccountingRulesResponse.class, ctx ->
-            writeService.getAccountingRules(ctx.pathParam("id"), ctx.queryParam("lang"))
+            etag(ctx, writeService.getAccountingRules(ctx.pathParam("id"), ctx.queryParam("lang")))
         ).query(ApiParam.string("lang", "Language of the default rules (en, de)"));
 
+        // The revision travels in the body (`revision`) or, for HTTP clients, as If-Match / ETag.
         api.put("/api/v1/files/{id}/accounting-rules", AccountingRulesResponse.class, ctx -> {
             var req = parseBody(ctx, SaveAccountingRulesRequest.class);
-            return writeService.saveAccountingRules(ctx.pathParam("id"), req.content(), req.scope(),
-                ctx.queryParam("source"));
+            return etag(ctx, writeService.saveAccountingRules(ctx.pathParam("id"), req.content(), req.scope(),
+                Revisions.expected(ctx, req.revision()), ctx.queryParam("source")));
         }).query(SOURCE).body(SaveAccountingRulesRequest.class);
 
         if (importService != null) {
@@ -361,5 +362,9 @@ public class WriteRoutes {
         if ("true".equalsIgnoreCase(raw.trim())) return Boolean.TRUE;
         if ("false".equalsIgnoreCase(raw.trim())) return Boolean.FALSE;
         throw new InvalidQueryException("Invalid boolean for '" + param + "': " + raw);
+    }
+
+    private static AccountingRulesResponse etag(Context ctx, AccountingRulesResponse rules) {
+        return Revisions.etag(ctx, rules.revision(), rules);
     }
 }

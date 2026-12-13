@@ -107,7 +107,7 @@ Standard problem types:
 - `unauthorized` (401)
 - `read-only` (403 — `FOLIO_READ_ONLY=true` blocks all mutating endpoints)
 - `not-found` (404)
-- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN)
+- `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or code `revision-conflict`: a settings write based on a revision that is no longer current, see "Settings revisions")
 - `unprocessable-entity` (422 — batch transaction validation error; atomic abort with zero mutation)
 - `internal-error` (500)
 
@@ -798,15 +798,23 @@ Response (`200 OK`):
 ```
 `skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, and ones whose quote source has no API key / PP login in Folio (those also in `missingCredentials`; they are not sent to the provider and appear in the notices). Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
 
+### Settings revisions
+Settings stored beside the portfolios (accounting rules, quote source keys) carry a `revision` (opaque string) on
+every read, also as `ETag` on `GET /files/{id}/accounting-rules`. A write may send it back, as body field `revision`
+or `If-Match` header; when the setting changed since (another tab, an agent, an edit on disk), the write changes
+nothing and answers `409` with `code: "revision-conflict"` and `params.revision` = the current revision. Without a
+revision a write replaces whatever is stored (as before). Every settings write is all or nothing and replaces its
+file atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE`).
+
 ### Quote sources (credentials, instance-wide)
 PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir>/quote-sources/state.json` (API keys) and `<dataDir>/quote-sources/pp-token` (PP refresh token, PP's own format), both mode `600`. Keys are never returned, only a masked `hint` (`••••1234`).
 
 | Method & path | Body | Result |
 |---|---|---|
-| `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
-| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."}}` (empty value removes) | status; all or nothing: an unknown key name answers `422 quote-source-unknown` and changes no key |
+| `GET /api/v1/quote-sources` | | `{sources[{id,name,kind:"account"\|"api_key",required,ready,keys[{key,set,hint}],securities,helpUrl,lastCheck,revision}], ppAccount{loggedIn,expired,email,plan,lastCheckAt,lastCheckResult}, prefsFile{path,present,importedAt}}` |
+| `PUT /api/v1/quote-sources/{id}/keys` | `{"keys":{"EOD_HISTORICAL_DATA_API_KEY":"..."},"revision":"3"}` (empty value removes; `revision` optional, the source's from `GET`) | status; all or nothing: an unknown key name answers `422 quote-source-unknown` and changes no key; a stale `revision` answers `409 revision-conflict` |
 | `POST /api/v1/quote-sources/{id}/check` | | status; tries the stored key with one historical fetch for a security on that source (nothing saved) and stores `lastCheck {at, ok, security, error}`. Also runs after every key change/import. A rejected key raises a `quote-key-rejected` notice |
-| `DELETE /api/v1/quote-sources/{id}/keys` | | status |
+| `DELETE /api/v1/quote-sources/{id}/keys` | optional `If-Match: "<revision>"` | status |
 | `POST /api/v1/quote-sources/import-prefs` | multipart `file` or raw body: desktop `name.abuchen.portfolio.ui.prefs` | `{imported:[sourceId], keys:n}`; `422` when it holds no known key |
 | `POST /api/v1/quote-sources/pp/login` | | `{authorizeUrl}`: open in the browser |
 | `POST /api/v1/quote-sources/pp/login/complete` | `{"redirectUrl":"http://localhost:49968/success?code=...&state=..."}` | status; only `code`/`state` are forwarded to PP's callback server inside Folio |
@@ -1110,18 +1118,20 @@ Response (`200 OK`):
   "custom": false,
   "source": "default",
   "content": "# Portfolio Accounting Rules (Starter Template)\n...",
-  "markdown": "# Portfolio Accounting Rules (Starter Template)\n..."
+  "markdown": "# Portfolio Accounting Rules (Starter Template)\n...",
+  "revision": "0"
 }
 ```
-*Note:* `markdown` mirrors `content` for backward compatibility.
+*Note:* `markdown` mirrors `content` for backward compatibility. `revision` (also the `ETag`) identifies the rules in effect for the file (a hash of the file or global document; `"0"` for the template in any language).
 
 ### `PUT /api/v1/files/{id}/accounting-rules`
-Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other, the last one wins), respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
+Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other). With `revision` (or `If-Match`) the save is refused with `409 revision-conflict` when the rules in effect for the file changed since that revision; without it the last save wins. Respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
 Request:
 ```json
 {
   "content": "# My Portfolio Accounting Rules\n...",
-  "scope": "file"
+  "scope": "file",
+  "revision": "0"
 }
 ```
 (`scope`: `"file"` [default -> `<dataDir>/<fileId>.accounting.md`] or `"global"` [-> `<dataDir>/accounting-rules.md`]).
@@ -1132,7 +1142,8 @@ Response (`200 OK`):
   "custom": true,
   "source": "file",
   "content": "# My Portfolio Accounting Rules\n...",
-  "markdown": "# My Portfolio Accounting Rules\n..."
+  "markdown": "# My Portfolio Accounting Rules\n...",
+  "revision": "3f2a9c41d07be815"
 }
 ```
 

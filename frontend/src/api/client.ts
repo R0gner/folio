@@ -731,6 +731,7 @@ export const api = {
         source: 'default',
         content: md,
         markdown: md,
+        revision: '0',
       });
     }
     return request<AccountingRulesResponse>(
@@ -738,12 +739,13 @@ export const api = {
     );
   },
 
-  saveAccountingRules: (fileId: string, content: string, scope: 'file' | 'global' = 'file') =>
+  /** `revision`: the one the edit started from; a newer one on the server answers 409 revision-conflict. */
+  saveAccountingRules: (fileId: string, content: string, scope: 'file' | 'global', revision?: string) =>
     request<AccountingRulesResponse>(
       `/files/${encodeURIComponent(fileId)}/accounting-rules`,
       {
         method: 'PUT',
-        body: JSON.stringify({ content, scope } satisfies SaveAccountingRulesRequest),
+        body: JSON.stringify({ content, scope, revision } satisfies SaveAccountingRulesRequest),
       },
     ),
 
@@ -831,17 +833,20 @@ export const api = {
         })
       : request<QuoteSourcesStatus>('/quote-sources'),
 
-  setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>) =>
+  setQuoteSourceKeys: (sourceId: string, keys: Record<string, string>, revision?: string) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
       method: 'PUT',
-      body: JSON.stringify({ keys } satisfies KeysRequest),
+      body: JSON.stringify({ keys, revision } satisfies KeysRequest),
     }),
 
   checkQuoteSourceKey: (sourceId: string) =>
     request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/check`, { method: 'POST' }),
 
-  clearQuoteSourceKeys: (sourceId: string) =>
-    request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, { method: 'DELETE' }),
+  clearQuoteSourceKeys: (sourceId: string, revision?: string) =>
+    request<QuoteSourcesStatus>(`/quote-sources/${encodeURIComponent(sourceId)}/keys`, {
+      method: 'DELETE',
+      headers: revision ? { 'If-Match': `"${revision}"` } : undefined,
+    }),
 
   importPpPrefs: (file: File) => {
     const fd = new FormData();

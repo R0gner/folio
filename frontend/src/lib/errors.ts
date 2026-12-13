@@ -17,6 +17,11 @@ export function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
 
+/** The server refused a write based on an old revision: the data changed elsewhere since it was loaded. */
+export function isRevisionConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && error.problem?.code === 'revision-conflict';
+}
+
 /** True when trying again cannot help: the server answered that the request itself is wrong (e.g. 404). */
 export function isPermanentError(error: unknown): boolean {
   return error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 409, 429].includes(error.status);

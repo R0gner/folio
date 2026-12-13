@@ -11,6 +11,7 @@ public enum ErrorCode {
     FILE_NOT_FOUND("file-not-found"),
     FILE_CHANGED("file-changed"),
     FILE_MISSING("file-missing"),
+    REVISION_CONFLICT("revision-conflict"),
     FILE_UNAVAILABLE("file-unavailable"),
     FILE_EXISTS("file-exists"),
     FILE_NAME_INVALID("file-name-invalid"),

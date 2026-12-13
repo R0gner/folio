@@ -33,7 +33,7 @@ public final class OpenApiDocument {
         401, new ErrorResponse("Unauthorized", "Authentication required (password mode or API tokens configured)"),
         403, new ErrorResponse("Forbidden", "Cross-origin request from a non-allowed origin, or Folio runs read-only"),
         404, new ErrorResponse("NotFound", "Unknown file, object or backup"),
-        409, new ErrorResponse("Conflict", "Duplicate, or the file was changed outside Folio since it was loaded"),
+        409, new ErrorResponse("Conflict", "Duplicate, the file was changed outside Folio since it was loaded, or a settings document changed since the revision the request is based on (code revision-conflict)"),
         413, new ErrorResponse("TooLarge", "Request body exceeds the size limit"),
         422, new ErrorResponse("Unprocessable", "Well-formed input that fails validation"),
         500, new ErrorResponse("ServerError", "Unexpected server error"),

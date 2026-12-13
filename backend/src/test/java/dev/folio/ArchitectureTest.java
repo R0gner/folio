@@ -22,16 +22,17 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
-import dev.folio.service.AccountingRulesService;
 import dev.folio.service.AuditLogService;
-import dev.folio.service.ErrorLogService;
 import dev.folio.service.MutationExecutor;
 import dev.folio.service.PersistenceService;
-import dev.folio.service.QuoteSourceService;
 import dev.folio.service.QuoteUpdateService;
 import dev.folio.service.RotatingLogFile;
+import dev.folio.service.SettingsStore;
 import dev.folio.service.WriteService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
 import java.io.FileOutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.util.Set;
 import name.abuchen.portfolio.model.ClientFactory;
@@ -93,22 +94,33 @@ class ArchitectureTest {
         onlyCalledFrom(ClientFactory.class, Set.of("save", "saveAs"), PortfolioClientAdapter.class).check(MAIN);
     }
 
-    /** Raw file writes stay in the classes below, so no new code path can replace a portfolio file unguarded. */
+    /**
+     * Raw file writes stay in the classes below, so no new code path can replace a portfolio or settings file
+     * unguarded. Settings beside the portfolios (rules, quote source keys, error log) go through SettingsStore:
+     * revision check, validate-then-apply, atomic replace (#317, #343).
+     */
     @Test
     void rawFileWritesOnlyInKnownClasses() {
         DescribedPredicate<JavaClass> allowed = belongToAnyOf(
             PersistenceService.class, // the save protocol itself
+            SettingsStore.class, // the one write path for settings documents
             MutationExecutor.class, // preview copy in a fresh temp directory
             WriteService.class, // createFile: new file only, non-replacing rename
             PortfolioImportAdapter.class, // uploaded import documents in temp files
-            AuditLogService.class, ErrorLogService.class, RotatingLogFile.class, // Folio's own logs
-            // Settings files beside the portfolios, written outside MutationExecutor by design (#317)
-            AccountingRulesService.class, QuoteSourceService.class);
+            AuditLogService.class, RotatingLogFile.class); // append-only logs
         Set<String> writes = Set.of("write", "writeString", "move", "copy", "newOutputStream", "newBufferedWriter");
         noClasses().that(not(allowed))
             .should().callMethodWhere(describe("a file write on java.nio.file.Files",
                 (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(Files.class)
                     && writes.contains(call.getName())))
+            .orShould().callMethodWhere(describe("FileChannel.open",
+                (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(FileChannel.class)
+                    && call.getName().equals("open")))
+            .orShould().callMethodWhere(describe("a Jackson writeValue to a file",
+                (JavaMethodCall call) -> call.getName().equals("writeValue")
+                    && (call.getTargetOwner().isAssignableTo(ObjectMapper.class)
+                        || call.getTargetOwner().isAssignableTo(ObjectWriter.class))
+                    && call.getTarget().getRawParameterTypes().get(0).isEquivalentTo(java.io.File.class)))
             .orShould().callConstructor(FileOutputStream.class, java.io.File.class, boolean.class)
             .orShould().callConstructor(FileOutputStream.class, String.class)
             .orShould().callConstructor(FileOutputStream.class, java.io.File.class)

@@ -394,11 +394,13 @@ public class WriteService {
         return accountingRules.getRules(fileId, lang);
     }
 
+    /** {@code expectedRevision}: see {@link AccountingRulesService#saveRules}; null = no check. */
     public AccountingRulesService.AccountingRulesResponse saveAccountingRules(
-            String fileId, String content, String scope, String source) throws IOException {
+            String fileId, String content, String scope, String expectedRevision, String source) throws IOException {
         requireWritable();
         registry.require(fileId);
-        AccountingRulesService.AccountingRulesResponse saved = accountingRules.saveRules(fileId, content, scope);
+        AccountingRulesService.AccountingRulesResponse saved =
+            accountingRules.saveRules(fileId, content, scope, expectedRevision);
         auditLog.append(fileId, "ACCOUNTING_RULES_UPDATED",
             "Saved " + saved.source() + " accounting rules (" + content.length() + " chars)",
             null, List.of(), (source == null || source.isBlank()) ? "api" : source);

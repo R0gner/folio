@@ -3800,6 +3800,10 @@
           },
           "markdown" : {
             "type" : "string"
+          },
+          "revision" : {
+            "type" : "string",
+            "description" : "Revision of the rules in effect for this file; send it back as `revision` when saving, so a save based on rules that changed in the meantime is refused (409 revision-conflict) instead of overwriting them."
           }
         },
         "required" : [
@@ -3807,7 +3811,8 @@
           "custom",
           "source",
           "content",
-          "markdown"
+          "markdown",
+          "revision"
         ]
       },
       "AccountsSummary" : {
@@ -6112,6 +6117,10 @@
             "additionalProperties" : {
               "type" : "string"
             }
+          },
+          "revision" : {
+            "type" : "string",
+            "description" : "The source's `revision` the change is based on (from GET /quote-sources); omit to overwrite."
           }
         }
       },
@@ -7479,6 +7488,10 @@
           },
           "scope" : {
             "type" : "string"
+          },
+          "revision" : {
+            "type" : "string",
+            "description" : "Revision the edit is based on (from the last read). Omit to overwrite whatever is stored."
           }
         }
       },
@@ -7799,6 +7812,10 @@
                 "type" : "null"
               }
             ]
+          },
+          "revision" : {
+            "type" : "string",
+            "description" : "Revision of this source's keys; send it back when changing them, so a change made elsewhere in the meantime is not overwritten (409 revision-conflict)."
           }
         },
         "required" : [
@@ -7810,7 +7827,8 @@
           "keys",
           "securities",
           "helpUrl",
-          "lastCheck"
+          "lastCheck",
+          "revision"
         ]
       },
       "TaxonomiesReport" : {
@@ -8778,7 +8796,7 @@
         }
       },
       "Conflict" : {
-        "description" : "Duplicate, or the file was changed outside Folio since it was loaded",
+        "description" : "Duplicate, the file was changed outside Folio since it was loaded, or a settings document changed since the revision the request is based on (code revision-conflict)",
         "content" : {
           "application/problem+json" : {
             "schema" : {

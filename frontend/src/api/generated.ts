@@ -42,6 +42,8 @@ export interface AccountingRulesResponse {
   source: string;
   content: string;
   markdown: string;
+  /** Revision of the rules in effect for this file; send it back as `revision` when saving, so a save based on rules that changed in the meantime is refused (409 revision-conflict) instead of overwriting them. */
+  revision: string;
 }
 
 export interface AccountsSummary {
@@ -646,6 +648,8 @@ export interface KeyState {
 
 export interface KeysRequest {
   keys?: Record<string, string>;
+  /** The source's `revision` the change is based on (from GET /quote-sources); omit to overwrite. */
+  revision?: string;
 }
 
 export interface LedgerEntry {
@@ -971,6 +975,8 @@ export interface RestoreResult {
 export interface SaveAccountingRulesRequest {
   content?: string;
   scope?: string;
+  /** Revision the edit is based on (from the last read). Omit to overwrite whatever is stored. */
+  revision?: string;
 }
 
 export interface SecurityDividends {
@@ -1039,6 +1045,8 @@ export interface SourceStatus {
   securities: number;
   helpUrl: string | null;
   lastCheck: KeyCheck | null;
+  /** Revision of this source's keys; send it back when changing them, so a change made elsewhere in the meantime is not overwritten (409 revision-conflict). */
+  revision: string;
 }
 
 export interface TaxonomiesReport {

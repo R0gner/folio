@@ -1,6 +1,8 @@
 package dev.folio.api;
 
 import dev.folio.core.ErrorCode;
+import dev.folio.core.model.Nullable;
+import dev.folio.core.ops.Doc;
 import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.ServiceExceptions.ValidationException;
@@ -19,7 +21,10 @@ import java.util.Map;
 /** Quote source credentials (API keys, PP account) and the notices derived from them. */
 public class QuoteSourceRoutes {
 
-    public record KeysRequest(Map<String, String> keys) {}
+    public record KeysRequest(
+        Map<String, String> keys,
+        @Doc("The source's `revision` the change is based on (from GET /quote-sources); omit to overwrite.")
+        @Nullable String revision) {}
 
     public record LoginCompleteRequest(String redirectUrl) {}
 
@@ -56,14 +61,15 @@ public class QuoteSourceRoutes {
 
         api.put("/api/v1/quote-sources/{id}/keys", QuoteSourcesStatus.class, ctx -> {
             KeysRequest body = ctx.bodyAsClass(KeysRequest.class);
-            return quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys());
+            return quoteSources.setKeys(ctx.pathParam("id"), body == null ? null : body.keys(),
+                Revisions.expected(ctx, body == null ? null : body.revision()));
         }).body(KeysRequest.class);
 
         api.post("/api/v1/quote-sources/{id}/check", QuoteSourcesStatus.class,
             ctx -> quoteSources.checkKey(ctx.pathParam("id")));
 
         api.delete("/api/v1/quote-sources/{id}/keys", QuoteSourcesStatus.class,
-            ctx -> quoteSources.clearKeys(ctx.pathParam("id")));
+            ctx -> quoteSources.clearKeys(ctx.pathParam("id"), Revisions.expected(ctx, null)));
 
         api.post("/api/v1/quote-sources/import-prefs", ImportResult.class, ctx -> {
             List<UploadedFile> files = ctx.uploadedFiles();

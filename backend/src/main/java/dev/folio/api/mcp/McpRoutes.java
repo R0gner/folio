@@ -252,7 +252,8 @@ public class McpRoutes {
                 optInt(args, "limit", 50, 1, QueryParams.MAX_AUDIT_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
             case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
-                reqStr(args, "fileId"), reqText(args, "content"), optStr(args, "scope", "file"), "mcp");
+                reqStr(args, "fileId"), reqText(args, "content"), optStr(args, "scope", "file"),
+                optStr(args, "revision"), "mcp");
             case "folio_create_instrument" -> writeService.createInstrument(reqStr(args, "fileId"),
                 mapper.treeToValue(args, InstrumentOps.CreateInput.class), optStr(args, "source", "mcp"));
             case "folio_update_instrument" -> writeService.patchInstrument(reqStr(args, "fileId"),
@@ -499,8 +500,9 @@ public class McpRoutes {
                 "offset", intProp("Entries to skip, newest first (default 0); totalCount says how many exist")), List.of("fileId"))));
         tools.add(tool("folio_get_accounting_rules", "Read active accounting guidelines markdown for a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
-        tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "content", strProp("Markdown content"), "scope", strProp("file (default) or global")), List.of("fileId", "content"))));
+        tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry. Pass the `revision` from folio_get_accounting_rules so rules changed in the meantime are not overwritten (conflict error instead).",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "content", strProp("Markdown content"), "scope", strProp("file (default) or global"),
+                "revision", strProp("Revision the edit is based on (from folio_get_accounting_rules); omit to overwrite")), List.of("fileId", "content"))));
         tools.add(tool("folio_create_instrument", "Create a new security/instrument (with ISIN duplicate check and optional quote fetch).",
             opToolSchema("instrument.create", false)));
         tools.add(tool("folio_update_instrument", "Update metadata, quote feed or retired flag of an existing security. Omitted fields stay unchanged.",

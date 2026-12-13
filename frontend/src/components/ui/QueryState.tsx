@@ -5,9 +5,17 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
-import { errorMessage, isPermanentError } from '@/lib/errors';
+import { errorMessage, isPermanentError, isRevisionConflict } from '@/lib/errors';
 
-export function ErrorBanner({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+export function ErrorBanner({
+  message,
+  onRetry,
+  retryLabel,
+}: {
+  message?: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+}) {
   const { t } = useTranslation();
   return (
     <Card
@@ -25,7 +33,7 @@ export function ErrorBanner({ message, onRetry }: { message?: string; onRetry?: 
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
           <RefreshCw className="h-3.5 w-3.5" />
-          {t('common.retry')}
+          {retryLabel ?? t('common.retry')}
         </Button>
       )}
     </Card>
@@ -96,9 +104,21 @@ export function QueryError({
   );
 }
 
-/** Inline error of a failed mutation (save, restore, …); renders nothing otherwise. */
-export function MutationError({ mutation }: { mutation: { isError: boolean; error: unknown } }) {
-  return mutation.isError ? <ErrorBanner message={errorMessage(mutation.error)} /> : null;
+/**
+ * Inline error of a failed mutation (save, restore, …); renders nothing otherwise. With `onReload`, a revision
+ * conflict (changed elsewhere since the form loaded) offers a reload of the current data.
+ */
+export function MutationError({
+  mutation,
+  onReload,
+}: {
+  mutation: { isError: boolean; error: unknown };
+  onReload?: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!mutation.isError) return null;
+  const reload = onReload && isRevisionConflict(mutation.error) ? onReload : undefined;
+  return <ErrorBanner message={errorMessage(mutation.error)} onRetry={reload} retryLabel={reload && t('common.reload')} />;
 }
 
 export interface QueryStateProps<T> {

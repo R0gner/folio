@@ -567,9 +567,9 @@ export function useSaveAccountingRulesMutation() {
   const { selectedFileId } = usePortfolio();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: { content: string; scope?: 'file' | 'global' }) => {
+    mutationFn: (params: { content: string; scope?: 'file' | 'global'; revision?: string }) => {
       if (!selectedFileId) throw new Error('No file selected');
-      return api.saveAccountingRules(selectedFileId, params.content, params.scope ?? 'file');
+      return api.saveAccountingRules(selectedFileId, params.content, params.scope ?? 'file', params.revision);
     },
     onSuccess: async () => {
       await Promise.all([
