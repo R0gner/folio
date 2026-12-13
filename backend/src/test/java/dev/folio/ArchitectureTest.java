@@ -22,6 +22,7 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
+import dev.folio.core.PpBinaryZipWriter;
 import dev.folio.service.AuditLogService;
 import dev.folio.service.MutationExecutor;
 import dev.folio.service.PersistenceService;
@@ -107,6 +108,7 @@ class ArchitectureTest {
             MutationExecutor.class, // preview copy in a fresh temp directory
             WriteService.class, // createFile: new file only, non-replacing rename
             PortfolioImportAdapter.class, // uploaded import documents in temp files
+            PpBinaryZipWriter.class, // PP's compressed binary format into the save protocol's temp file (ADR 0004)
             AuditLogService.class, RotatingLogFile.class, // append-only logs
             // Renames Folio's own per-file state (audit, snapshots, rules) once at startup (#88)
             dev.folio.service.FileIdMigration.class);

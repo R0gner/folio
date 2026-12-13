@@ -58,6 +58,8 @@ public class PortfolioClientAdapter {
         } else if (targetFile.getFileName().toString().endsWith(".xml")
                 || targetFile.getFileName().toString().contains(".xml.")) {
             ClientFactory.saveAs(client, targetFile.toFile(), null, EnumSet.of(SaveFlag.XML));
+        } else if (PpBinaryZipWriter.isCompressedBinary(client)) {
+            PpBinaryZipWriter.write(client, targetFile);
         } else {
             ClientFactory.save(client, targetFile.toFile());
         }
