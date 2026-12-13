@@ -1,0 +1,14 @@
+# Account filter vs ledger (sample, Deposit Account e068fb14-2554-427e-b2d0-30dcc6e15717)
+## GET /transactions?filter=$ACC1 (types, count)
+DEPOSIT 83
+REMOVAL 8
+## GET /accounts/$ACC1/ledger (types, count)
+BUY 8
+DEPOSIT 2
+DIVIDENDS 81
+uuid overlap filtered vs ledger: 2 of 91
+## sample: dividend 85708fa1 (2024-05-09, 39.75)
+ledger:
+{"uuid":"85708fa1-f746-4fce-8e66-fe4b574e4896","type":"DIVIDENDS","amount":39.75}
+transactions?filter=ACC1:
+{"uuid":"f6eeae24-926a-4994-bb6b-9212e6870f16","type":"DEPOSIT","source":"ACCOUNT","amount":39.75,"accountUuid":"d0418947-fbd7-43b1-b10b-b800d4acdc62"}
