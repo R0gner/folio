@@ -1,0 +1,12 @@
+251:[JettyServerThreadPool-Virtual-1007] ERROR dev.folio.api.FolioServer - Unhandled error on POST /api/v1/files/sample/changes
+252-java.io.FileNotFoundException: /tmp/folio-verify-test-eod-quote-update-and-reload-04-45b/data/.sample.xml.folio.tmp (Permission denied)
+253-	at java.base/java.io.FileOutputStream.open0(Native Method)
+254-	at java.base/java.io.FileOutputStream.open(FileOutputStream.java:289)
+255-	at java.base/java.io.FileOutputStream.<init>(FileOutputStream.java:230)
+--
+376:[JettyServerThreadPool-Virtual-1181] ERROR dev.folio.api.FolioServer - Unhandled error on POST /api/v1/files/sample/changes
+377-java.io.FileNotFoundException: /tmp/folio-verify-test-eod-quote-update-and-reload-04-45b/data/.sample.xml.folio.tmp (Permission denied)
+378-	at java.base/java.io.FileOutputStream.open0(Native Method)
+379-	at java.base/java.io.FileOutputStream.open(FileOutputStream.java:289)
+380-	at java.base/java.io.FileOutputStream.<init>(FileOutputStream.java:230)
+--
