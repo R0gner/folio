@@ -33,6 +33,7 @@ Preconditions:
 
 ## Gotchas
 
+- Win Rate counts only closed trades with a result: wins / (wins + losses); the `W / L` line counts the same trades. Open and break-even trades are left out; with none decided the card shows `—` in a neutral colour.
 - A trade's `id` is built from the security, depot, dates and the UUIDs of its first (and, when closed, last) booking, so it survives a restart of the same file.
 - `TradeCollector` warnings are returned in `warnings` (`{securityUuid, securityName, reason}`) rather than failing the request. Repro: SELL 25 Amazon (20 held) via `POST /changes`. A sale of a security that was never held is not a collector error in PP (it shows as an open trade); Holdings marks that position `Negative shares` instead.
 - In `fixtures/sample.xml`, `Bitcoin` is the primary security with closed FIFO trades; ETFs in `sample.xml` have open trades only.

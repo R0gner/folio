@@ -118,13 +118,14 @@ public final class TradeReports {
         for (TradeItem t : items) {
             if ("CLOSED".equals(t.status())) {
                 closedCount++;
+                // Only closed trades have a result; break-even ones are neither won nor lost.
+                if (t.profitLoss() > 0.0) {
+                    winningCount++;
+                } else if (t.profitLoss() < 0.0) {
+                    losingCount++;
+                }
             } else {
                 openCount++;
-            }
-            if (t.profitLoss() > 0.0) {
-                winningCount++;
-            } else if (t.profitLoss() < 0.0) {
-                losingCount++;
             }
             totalProfitLoss += t.profitLoss();
             if (t.returnPct() != null) {
@@ -134,7 +135,8 @@ public final class TradeReports {
             holdingDaysSum += t.holdingPeriodDays();
         }
 
-        Double winRate = total > 0 ? PpNumberUtil.rate((double) winningCount / total) : null;
+        int decided = winningCount + losingCount;
+        Double winRate = decided > 0 ? PpNumberUtil.rate((double) winningCount / decided) : null;
         Double avgReturn = returnCount > 0 ? PpNumberUtil.rate(returnSum / returnCount) : null;
         Double avgHoldingDays = total > 0 ? round2((double) holdingDaysSum / total) : null;
 

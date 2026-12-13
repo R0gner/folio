@@ -60,7 +60,7 @@ export function AccountsList({
       {accounts.length > 0 && (
         <Section
           title={t('accounts.cashAccounts')}
-          total={formatCurrency(data.cashTotal, data.currency, locale)}
+          total={formatCurrency(showRetired ? data.cashTotal : data.activeCashTotal, data.currency, locale)}
         >
           {accounts.map((a) => (
             <Row
@@ -86,7 +86,7 @@ export function AccountsList({
       {portfolios.length > 0 && (
         <Section
           title={t('accounts.depots')}
-          total={formatCurrency(data.securitiesTotal, data.currency, locale)}
+          total={formatCurrency(showRetired ? data.securitiesTotal : data.activeSecuritiesTotal, data.currency, locale)}
         >
           {portfolios.map((p) => {
             const refName = p.referenceAccountUuid ? accountNames.get(p.referenceAccountUuid) : undefined;

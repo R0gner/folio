@@ -3829,6 +3829,14 @@
           "securitiesTotal" : {
             "type" : "number"
           },
+          "activeCashTotal" : {
+            "type" : "number",
+            "description" : "cashTotal over active (not retired) accounts only"
+          },
+          "activeSecuritiesTotal" : {
+            "type" : "number",
+            "description" : "securitiesTotal over active (not retired) depots only"
+          },
           "portfolios" : {
             "type" : "array",
             "items" : {
@@ -3848,6 +3856,8 @@
           "asOf",
           "cashTotal",
           "securitiesTotal",
+          "activeCashTotal",
+          "activeSecuritiesTotal",
           "portfolios",
           "accounts"
         ]
@@ -5673,6 +5683,13 @@
               "null"
             ]
           },
+          "sameDocumentAs" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Earlier file of the same batch with byte-identical content; such items are never booked"
+          },
           "warnings" : {
             "type" : "array",
             "items" : {
@@ -5695,6 +5712,7 @@
           "currency",
           "duplicate",
           "duplicateReason",
+          "sameDocumentAs",
           "warnings"
         ]
       },

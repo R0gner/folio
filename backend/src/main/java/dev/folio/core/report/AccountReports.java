@@ -29,6 +29,7 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.MoneyCollectors;
 import name.abuchen.portfolio.snapshot.AccountSnapshot;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.PortfolioSnapshot;
@@ -86,8 +87,17 @@ public final class AccountReports {
         }
 
         double securitiesTotal = PpNumberUtil.money(snapshot.getJointPortfolio().getValue());
+        // The "Active" view lists only active items, so its sums leave the retired ones out.
+        double activeCash = PpNumberUtil.money(snapshot.getAccounts().stream()
+            .filter(as -> !as.getAccount().isRetired())
+            .map(AccountSnapshot::getFunds)
+            .collect(MoneyCollectors.sum(currency)));
+        double activeSecurities = PpNumberUtil.money(snapshot.getPortfolios().stream()
+            .filter(ps -> !ps.getPortfolio().isRetired())
+            .map(PortfolioSnapshot::getValue)
+            .collect(MoneyCollectors.sum(currency)));
         return new AccountsSummary(fileId, currency, date, round2(ReportSupport.cashValue(snapshot)), securitiesTotal,
-            portfolios, accounts);
+            round2(activeCash), round2(activeSecurities), portfolios, accounts);
     }
 
     /**

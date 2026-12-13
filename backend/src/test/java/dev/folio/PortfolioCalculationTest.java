@@ -481,6 +481,124 @@ class PortfolioCalculationTest {
     }
 
     @Test
+    void maxPeriodCountsTheFirstDayAndTheSecurityPositionCoversAllTime() {
+        // First booking: a buy at 100 on a day that closes at 110. "Max" must keep that day's gain.
+        Client synthetic = new Client();
+        synthetic.setBaseCurrency("EUR");
+        var account = new name.abuchen.portfolio.model.Account("Cash");
+        account.setCurrencyCode("EUR");
+        var portfolio = new name.abuchen.portfolio.model.Portfolio("Depot");
+        portfolio.setReferenceAccount(account);
+        synthetic.addAccount(account);
+        synthetic.addPortfolio(portfolio);
+        var sec = new name.abuchen.portfolio.model.Security("First Day ETF", "EUR");
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2024, 2, 29),
+            name.abuchen.portfolio.money.Values.Quote.factorize(110)));
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2026, 12, 1),
+            name.abuchen.portfolio.money.Values.Quote.factorize(120)));
+        synthetic.addSecurity(sec);
+        account.addTransaction(new name.abuchen.portfolio.model.AccountTransaction(
+            LocalDate.of(2024, 2, 29).atStartOfDay(), "EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(1000), null,
+            name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
+        bookTrade(portfolio, account, sec, LocalDate.of(2024, 2, 29), name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY, 10, 1000);
+
+        OverviewReport overview = adapter.computeOverview("fd", synthetic, portfolio.getUUID(), null, null, "EUR");
+        assertEquals(LocalDate.of(2024, 2, 28), overview.from());
+        assertEquals(1200.0, overview.kpis().totalValue(), 0.01);
+        assertEquals(1000.0, overview.kpis().investedCapital(), 0.01);
+        assertEquals(200.0, overview.kpis().absoluteGain(), 0.01);
+        assertEquals(200.0, adapter.computePerformance("fd", synthetic, "all", null, null, "EUR").kpis().absoluteGain(), 0.01);
+        assertEquals(200.0, adapter.computeHoldings("fd", synthetic, "all", null, "EUR", false)
+            .holdings().get(0).unrealizedGain(), 0.01);
+
+        // The position block ignores the chart period; the period still selects prices and bookings.
+        for (LocalDate from : new LocalDate[] {null, LocalDate.now().minusMonths(1)}) {
+            InstrumentDetail detail = adapter.computeInstrumentDetail("fd", synthetic, sec.getUUID(), "all", from, null, "EUR")
+                .orElseThrow();
+            assertEquals(1000.0, detail.position().costBasis(), 0.01, "from=" + from);
+            assertEquals(200.0, detail.position().unrealizedGain(), 0.01, "from=" + from);
+            assertEquals(from == null ? 1 : 0, detail.transactions().stream()
+                .filter(tx -> "BUY".equals(tx.type())).count(), "from=" + from);
+        }
+    }
+
+    @Test
+    void activeAccountTotalsLeaveRetiredItemsOut() {
+        AccountsSummary before = adapter.computeAccounts("sample", client, null, "EUR");
+        var old = new name.abuchen.portfolio.model.Account("Old");
+        old.setCurrencyCode("EUR");
+        old.addTransaction(new name.abuchen.portfolio.model.AccountTransaction(
+            LocalDate.of(2024, 1, 2).atStartOfDay(), "EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(250), null,
+            name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
+        old.setRetired(true);
+        client.addAccount(old);
+        try {
+            AccountsSummary after = adapter.computeAccounts("sample", client, null, "EUR");
+            assertEquals(before.cashTotal() + 250.0, after.cashTotal(), 0.01);
+            assertEquals(before.activeCashTotal(), after.activeCashTotal(), 0.01);
+            assertEquals(after.securitiesTotal(), after.activeSecuritiesTotal(), 0.01, "no retired depot holds anything");
+        } finally {
+            client.removeAccount(old);
+        }
+    }
+
+    @Test
+    void winRateCountsOnlyClosedTradesWithAResult() {
+        TradesReport sample = adapter.computeTrades("sample", client, "all", "EUR", "all", null, "entryDate", "desc");
+        var s = sample.summary();
+        int decided = s.winningTrades() + s.losingTrades();
+        assertTrue(decided <= s.closedTrades(), "open trades have no result yet");
+        if (decided > 0) {
+            assertEquals((double) s.winningTrades() / decided, s.winRate(), 1e-6);
+        }
+
+        // A break-even closed trade and an open trade in profit: nothing decided, so no win rate.
+        Client synthetic = new Client();
+        synthetic.setBaseCurrency("EUR");
+        var account = new name.abuchen.portfolio.model.Account("Cash");
+        account.setCurrencyCode("EUR");
+        var portfolio = new name.abuchen.portfolio.model.Portfolio("Depot");
+        portfolio.setReferenceAccount(account);
+        synthetic.addAccount(account);
+        synthetic.addPortfolio(portfolio);
+        var sec = new name.abuchen.portfolio.model.Security("Break-even ETF", "EUR");
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2024, 2, 1),
+            name.abuchen.portfolio.money.Values.Quote.factorize(10)));
+        sec.addPrice(new name.abuchen.portfolio.model.SecurityPrice(LocalDate.of(2025, 9, 1),
+            name.abuchen.portfolio.money.Values.Quote.factorize(20)));
+        synthetic.addSecurity(sec);
+        account.addTransaction(new name.abuchen.portfolio.model.AccountTransaction(
+            LocalDate.of(2024, 1, 5).atStartOfDay(), "EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(5000), null,
+            name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
+        bookTrade(portfolio, account, sec, LocalDate.of(2024, 2, 1), name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY, 100, 1000);
+        bookTrade(portfolio, account, sec, LocalDate.of(2025, 6, 1), name.abuchen.portfolio.model.PortfolioTransaction.Type.SELL, 100, 1000);
+        bookTrade(portfolio, account, sec, LocalDate.of(2025, 7, 1), name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY, 10, 100);
+
+        var summary = adapter.computeTrades("be", synthetic, "all", "EUR", "all", null, "entryDate", "desc").summary();
+        assertEquals(1, summary.closedTrades());
+        assertEquals(1, summary.openTrades());
+        assertEquals(0, summary.winningTrades());
+        assertEquals(0, summary.losingTrades());
+        assertNull(summary.winRate());
+    }
+
+    private static void bookTrade(name.abuchen.portfolio.model.Portfolio portfolio, name.abuchen.portfolio.model.Account account,
+                                  name.abuchen.portfolio.model.Security sec, LocalDate date,
+                                  name.abuchen.portfolio.model.PortfolioTransaction.Type type, long shares, long amount) {
+        var entry = new name.abuchen.portfolio.model.BuySellEntry(portfolio, account);
+        entry.setDate(date.atStartOfDay());
+        entry.setType(type);
+        entry.setSecurity(sec);
+        entry.setShares(name.abuchen.portfolio.money.Values.Share.factorize(shares));
+        entry.setMonetaryAmount(name.abuchen.portfolio.money.Money.of("EUR",
+            name.abuchen.portfolio.money.Values.Amount.factorize(amount)));
+        entry.insert();
+    }
+
+    @Test
     void tradeSortingAlwaysPlacesNullsLastAndPerformanceExposesCashflows() {
         // Test exitDate desc puts closed trades before open (exitDate == null) trades
         TradesReport byExitDesc = adapter.computeTrades("sample", client, "all", "EUR", "all", null, "exitDate", "desc");

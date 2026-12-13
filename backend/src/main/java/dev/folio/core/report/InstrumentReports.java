@@ -4,6 +4,7 @@ import static dev.folio.core.CoreStrings.blankToNull;
 import static dev.folio.core.PpNumberUtil.round2;
 import static dev.folio.core.PpNumberUtil.round4;
 
+import dev.folio.core.ClientViews;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
 import dev.folio.core.model.CoreModels.InstrumentDetail;
@@ -76,8 +77,10 @@ public final class InstrumentReports {
             price.previousDate()
         );
 
+        // The position block covers all time like Holdings; the period only selects prices and bookings.
+        Interval positionInterval = ClientViews.allTime(client, LocalDate.now());
         LazySecurityPerformanceSnapshot secPerf =
-            LazySecurityPerformanceSnapshot.create(client, scope.converter(), interval);
+            LazySecurityPerformanceSnapshot.create(client, scope.converter(), positionInterval);
         Optional<LazySecurityPerformanceRecord> recOpt = secPerf.getRecord(security);
 
         InstrumentPosition position;

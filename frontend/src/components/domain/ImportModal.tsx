@@ -46,6 +46,11 @@ const CSV_PRESETS: CsvImportPreset[] = ['auto', 'scalable', 'traderepublic', 'xt
 // Rows the commit will skip: muted, with security and amount struck through (badge stays readable).
 const SKIPPED_ROW = 'opacity-60 [&_.skip-strike]:line-through';
 
+/** Items the commit leaves out: duplicates while skipping is on, a copy of an earlier file of the batch always. */
+function isSkipped(item: ImportPreviewItem, skipDuplicates: boolean): boolean {
+  return item.sameDocumentAs !== null || (skipDuplicates && item.duplicate);
+}
+
 export function ImportModal({ open, onOpenChange, initialFiles, initialError }: ImportModalProps) {
   const { t } = useTranslation();
   const { locale, currency, selectedFileId } = usePortfolio();
@@ -284,7 +289,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
 
   const importableCount = useMemo(() => {
     if (!preview) return 0;
-    return preview.items.filter((it) => !(skipDuplicates && it.duplicate)).length;
+    return preview.items.filter((it) => !isSkipped(it, skipDuplicates)).length;
   }, [preview, skipDuplicates]);
 
   const previewColumns = useMemo<DataTableColumn<ImportPreviewItem>[]>(
@@ -313,6 +318,11 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
             {(item.isin || item.ticker) && (
               <div className="text-[11px] text-fg-subtle truncate">
                 {[item.isin, item.ticker].filter(Boolean).join(' · ')}
+              </div>
+            )}
+            {item.sameDocumentAs && (
+              <div className="text-[11px] text-warning truncate">
+                {t('import.sameDocumentAs', { name: item.sameDocumentAs })}
               </div>
             )}
           </div>
@@ -347,7 +357,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
             )}
             <Badge
               variant={item.duplicate ? 'warning' : 'positive'}
-              title={item.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
+              title={item.sameDocumentAs ? undefined : item.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
             >
               {item.duplicate
                 ? t('import.statusDuplicate')
@@ -617,7 +627,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                         columns={previewColumns}
                         getRowKey={(it) => `${it.filename}-${it.index}`}
                         rowType="display"
-                        getRowClassName={(it) => (skipDuplicates && it.duplicate ? SKIPPED_ROW : undefined)}
+                        getRowClassName={(it) => (isSkipped(it, skipDuplicates) ? SKIPPED_ROW : undefined)}
                         compact
                         emptyTitle={t('import.noItems')}
                         renderMobileRow={(it) => ({
@@ -628,7 +638,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                                 <span className="text-fg-muted tabular-nums">{formatDate(it.date, locale, 'short')}</span>
                                 <Badge
                                   variant={it.duplicate ? 'warning' : 'positive'}
-                                  title={it.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
+                                  title={it.sameDocumentAs ? undefined : it.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
                                 >
                                   {it.duplicate ? t('import.statusDuplicate') : t('import.statusNew')}
                                 </Badge>
@@ -636,6 +646,11 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                               <div className="skip-strike font-medium text-fg truncate mt-1">
                                 {it.securityName || it.isin || '—'}
                               </div>
+                              {it.sameDocumentAs && (
+                                <div className="text-[11px] text-warning truncate">
+                                  {t('import.sameDocumentAs', { name: it.sameDocumentAs })}
+                                </div>
+                              )}
                             </div>
                           ),
                           aside: (

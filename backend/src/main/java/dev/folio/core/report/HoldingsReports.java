@@ -46,9 +46,7 @@ public final class HoldingsReports {
         double securitiesValue = PpNumberUtil.money(snapshot.getJointPortfolio().getValue());
         double cashValue = ReportSupport.cashValue(snapshot);
 
-        // PP's interval start is the valuation day before the interval, so start the day before the first
-        // booking: otherwise bookings of that day become the start value (cost = market value).
-        Interval fullInterval = Interval.of(ClientViews.earliestTransactionDate(client).minusDays(1), date);
+        Interval fullInterval = ClientViews.allTime(client, date);
         LazySecurityPerformanceSnapshot secPerf =
             LazySecurityPerformanceSnapshot.create(client, scope.converter(), fullInterval);
 

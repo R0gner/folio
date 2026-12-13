@@ -188,9 +188,23 @@ public final class ClientViews {
         return earliest != null ? earliest : LocalDate.now().minusYears(1);
     }
 
+    /**
+     * All time up to {@code end}. PP values an interval from the close of its start day, so it starts the
+     * day before the first booking: otherwise that day's bookings become the start value and the first
+     * day's gain (purchase price vs. close) drops out.
+     */
+    public static Interval allTime(Client client, LocalDate end) {
+        LocalDate start = earliestTransactionDate(client).minusDays(1);
+        return Interval.of(start.isAfter(end) ? end : start, end);
+    }
+
+    /** The requested period; without {@code from} ("Max") it is {@link #allTime}. */
     public static Interval resolveInterval(Client client, LocalDate from, LocalDate to) {
         LocalDate end = to != null ? to : LocalDate.now();
-        LocalDate start = from != null ? from : earliestTransactionDate(client);
+        if (from == null) {
+            return allTime(client, end);
+        }
+        LocalDate start = from;
         if (start.isAfter(end)) {
             start = end;
         }
