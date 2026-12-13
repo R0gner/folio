@@ -381,7 +381,7 @@ export function InstrumentDetailPage() {
                   className="h-full w-full min-h-0"
                 />
               ) : (
-                <EmptyState title={t('overview.noData')} />
+                <EmptyState title={t('instrument.noPrices')} />
               )}
             </ExpandableChartModal>
           </div>
@@ -395,7 +395,7 @@ export function InstrumentDetailPage() {
             query={detailQuery}
             loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
             isEmpty={(d) => d.prices.length === 0}
-            emptyTitle={t('overview.noData')}
+            emptyTitle={t('instrument.noPrices')}
           >
             {(d) => (
               <PriceHistoryChart

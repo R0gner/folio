@@ -35,16 +35,16 @@ export function AccountsPage() {
   });
   const data = accountsQuery.data;
 
-  // Wide screens have room for the statement, so open the first active account instead of an empty pane.
+  // Wide screens have room for the statement, so open the first listed item instead of an empty pane
+  // (under "Active" never a retired one: the list then shows its no-active hint).
   useEffect(() => {
     if (uuid || !data || !window.matchMedia(SPLIT_QUERY).matches) return;
     const first =
       data.accounts.find((a) => !a.retired) ??
       data.portfolios.find((p) => !p.retired) ??
-      data.accounts[0] ??
-      data.portfolios[0];
+      (status === 'all' ? (data.accounts[0] ?? data.portfolios[0]) : undefined);
     if (first) navigate(`/accounts/${first.uuid}`, { replace: true });
-  }, [uuid, data, navigate]);
+  }, [uuid, data, navigate, status]);
 
   const selectItem = useCallback(
     (next: string) => {
@@ -53,10 +53,6 @@ export function AccountsPage() {
     },
     [navigate, uuid],
   );
-
-  const selectedIsRetired =
-    data?.accounts.some((a) => a.uuid === uuid && a.retired) ||
-    data?.portfolios.some((p) => p.uuid === uuid && p.retired);
 
   return (
     <Page>
@@ -92,7 +88,7 @@ export function AccountsPage() {
               {(accounts) => (
                 <AccountsList
                   data={accounts}
-                  showRetired={status === 'all' || Boolean(selectedIsRetired)}
+                  showRetired={status === 'all'}
                   selectedUuid={uuid}
                   onSelect={selectItem}
                 />

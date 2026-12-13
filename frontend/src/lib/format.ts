@@ -33,9 +33,10 @@ function dateFormat(intlLocale: string, options: Intl.DateTimeFormatOptions): In
   return fmt;
 }
 
+/** A blank currency (PP indices have none) formats as a plain number without a symbol. */
 export function formatCurrency(
   value: number | null | undefined,
-  currency: string,
+  currency: string | null | undefined,
   locale: SupportedLocale,
   options?: { compact?: boolean; signed?: boolean },
 ): string {
@@ -45,15 +46,14 @@ export function formatCurrency(
   const intlLocale = resolveIntlLocale(locale);
   try {
     return numberFormat(intlLocale, {
-      style: 'currency',
-      currency: currency || 'EUR',
+      ...(currency ? { style: 'currency', currency } : {}),
       notation: options?.compact ? 'compact' : 'standard',
       signDisplay: options?.signed ? 'exceptZero' : 'auto',
       minimumFractionDigits: options?.compact ? 1 : 2,
       maximumFractionDigits: options?.compact ? 1 : 2,
     }).format(value);
   } catch {
-    return `${value.toFixed(2)} ${currency}`;
+    return `${value.toFixed(2)} ${currency ?? ''}`.trim();
   }
 }
 
@@ -111,22 +111,25 @@ export function formatIrr(
   });
 }
 
-function resolveCurrencySymbol(currency: string, intlLocale: string): string {
+function resolveCurrencySymbol(currency: string | null | undefined, intlLocale: string): string {
+  if (!currency) {
+    return '';
+  }
   try {
     const parts = numberFormat(intlLocale, {
       style: 'currency',
-      currency: currency || 'EUR',
+      currency,
       currencyDisplay: 'narrowSymbol',
     }).formatToParts(0);
     return parts.find((p) => p.type === 'currency')?.value ?? currency;
   } catch {
-    return currency || 'EUR';
+    return currency;
   }
 }
 
 export function formatCompactAxis(
   value: number | null | undefined,
-  currency: string,
+  currency: string | null | undefined,
   locale: SupportedLocale,
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -135,7 +138,7 @@ export function formatCompactAxis(
   const intlLocale = resolveIntlLocale(locale);
   const symbol = resolveCurrencySymbol(currency, intlLocale);
   if (value === 0) {
-    return locale === 'de' ? `0 ${symbol}` : `${symbol}0`;
+    return (locale === 'de' ? `0 ${symbol}` : `${symbol}0`).trim();
   }
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
@@ -158,7 +161,7 @@ export function formatCompactAxis(
       minimumFractionDigits: 0,
     }).format(abs);
   }
-  return locale === 'de' ? `${sign}${numStr} ${symbol}` : `${sign}${symbol}${numStr}`;
+  return (locale === 'de' ? `${sign}${numStr} ${symbol}` : `${sign}${symbol}${numStr}`).trim();
 }
 
 export function formatShares(

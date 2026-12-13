@@ -99,6 +99,10 @@ class HttpApiAndAuthTest {
                     }
                 }
                 assertTrue(checkedBuys > 0);
+                // Indices carry no currency in PP; their detail page must still load.
+                JsonNode dax = getJson(http, base + "/api/v1/files/sample/instruments/f52d3250-9a9f-4fd5-b4e4-5bcf705e0a15?from=2000-01-01", 200);
+                assertTrue(dax.get("security").get("currency").isNull());
+                assertTrue(dax.get("prices").size() > 0);
 
                 // Dividends
                 JsonNode divs = getJson(http, base + "/api/v1/files/sample/dividends", 200);

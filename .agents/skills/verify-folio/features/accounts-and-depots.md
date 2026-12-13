@@ -37,6 +37,7 @@ Preconditions:
 
 - The view ignores the global depot filter on purpose; it always shows every item.
 - Bookings dated in the future are included, so the newest running balance can differ from the as-of balance in that case.
-- A retired item opened by URL stays visible in the list even when `Active` is selected.
+- A retired item opened by URL stays visible in the list even when `Active` is selected; the other retired items stay hidden.
+- Under `Active` with no active item left, desktop opens nothing and the list shows the no-active hint (it no longer jumps to a retired item).
 - `sample.xml` has no retired account or depot; retire one with the switch first to see `Active | All` filtering.
 - Use `--role switch` for the toggle: a plain `--name "Active"` button click hits the `Active | All` segmented control first.

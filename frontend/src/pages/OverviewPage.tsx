@@ -47,6 +47,7 @@ export function OverviewPage() {
   const {
     currency,
     locale,
+    filter,
     setSelectedTaxonomyId,
     resolveActiveTaxonomy,
   } = usePortfolio();
@@ -411,7 +412,7 @@ export function OverviewPage() {
             {holdingsInitialLoading ? (
               <ListSkeleton className="px-3.5 md:px-0" />
             ) : topHoldings.length === 0 ? (
-              <EmptyState title={t('holdings.empty')} />
+              <EmptyState title={t(filter !== 'all' ? 'holdings.empty' : 'holdings.none')} />
             ) : (
               <div className="divide-y divide-border">
                 {topHoldings.map((h) => {

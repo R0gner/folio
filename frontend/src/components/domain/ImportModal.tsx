@@ -499,6 +499,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     </label>
                     <Select
                       value={effectivePortfolioUuid}
+                      disabled={activePortfolios.length === 0}
                       onValueChange={(val) => {
                         manualTargetRef.current = true;
                         setPortfolioUuid(val);
@@ -508,7 +509,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                       }}
                     >
                       <SelectTrigger aria-label={t('import.targetDepot')} className="w-full">
-                        <SelectValue />
+                        <SelectValue placeholder={t('import.noActiveDepot')} />
                       </SelectTrigger>
                       <SelectContent>
                         {activePortfolios.map((p) => (
@@ -526,6 +527,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                     </label>
                     <Select
                       value={effectiveAccountUuid}
+                      disabled={activeAccounts.length === 0}
                       onValueChange={(val) => {
                         manualTargetRef.current = true;
                         setAccountUuid(val);
@@ -535,7 +537,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                       }}
                     >
                       <SelectTrigger aria-label={t('import.targetAccount')} className="w-full">
-                        <SelectValue />
+                        <SelectValue placeholder={t('import.noActiveAccount')} />
                       </SelectTrigger>
                       <SelectContent>
                         {activeAccounts.map((a) => (

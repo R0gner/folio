@@ -38,4 +38,5 @@ Preconditions:
 - Never run write, import, or restore recipes against a real portfolio directory — always use `control-folio launch` against `/tmp/folio-verify-*`.
 - PP's `PDFInputFile.convertPDFtoText()` NPEs outside OSGi (`FrameworkUtil.getBundle(..)` is null), so `PortfolioImportAdapter` extracts text itself and feeds PP a `.txt` input. Unrecognized PDFs are retried without invisible (render mode 3) text: Android OCR layers ("VDI generated content") otherwise interleave every glyph twice. The PDFBox 1 legacy fallback is not available on the flat classpath.
 - Android only rebuilds the share sheet entry when the WebAPK is reinstalled or its manifest refreshes (up to ~1 day). Without an active service worker, the backend answers `POST /share-target` with `303 ./?shared=error`.
+- With every depot (or cash account) retired, the import dialog's target select is disabled and reads `No active depot` / `No active cash account`.
 - When `FOLIO_READ_ONLY=true` or `VITE_DEMO_MODE=true`, the `Import` button is hidden, `Restore` is disabled, and mutating REST/MCP calls return HTTP `403 read-only`.
