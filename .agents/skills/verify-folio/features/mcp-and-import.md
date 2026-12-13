@@ -49,3 +49,4 @@ Preconditions:
 - Writes that change nothing (same name, already retired, a quote download without new quotes) return `changed: false` and leave no audit entry, backup or revision bump. A failed save removes its pre-write snapshot again (rolled back, nothing replaced).
 - Restore entries read "Backup restored · <backupId>" (translated); entries written before this change still show the English backend summary.
 - MCP read tools validate their arguments with the REST rules and messages (shared `QueryParams`): `limit`/`offset` out of range or not an integer, unknown currency, `from` after `to` and bad dates are `isError: true`, never clamped or defaulted; `tools/list` names every argument. An unknown file id in `resources/read`/`prompts/get` is `-32602`; a JSON-RPC body over 1 MB (large base64 imports) is `-32600` "Request too large" (use the REST multipart import).
+- A double activation of Restore backup sends one restore request (`Button` repeat guard).

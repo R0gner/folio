@@ -40,3 +40,4 @@ Preconditions:
 - In the cloud container all quote/ECB hosts are blocked: expect `updatedSecurities: 0`, `failedSecurities: 15`, `saved: false`, and the button ends on `Quotes: 15 failed`.
 - Behind an external auth proxy that answers 401 for data but lets `/api/v1/auth/status` through, the app reloads once and then shows the `Session expired` card (the reload cooldown is 15 s and is not reset by a successful status call).
 - Never edit, `touch` or `quotes/refresh` against the repository's `fixtures/` directory directly — always run against the disposable copy created by `control-folio launch` in `/tmp/folio-verify-*`.
+- Repeated clicks on Refresh EoD quotes send one request: a `Button` with `busy` drops a repeat press within 500 ms, before `busy` is rendered, and ignores presses while busy.

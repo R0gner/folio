@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { saveRouteScroll } from '@/hooks/useScrollRestoration';
 import { resolveRoute, securityPath, type SecurityTab } from '@/lib/routes';
 
@@ -44,16 +45,21 @@ export function useSecurityLinkProps(): (
   );
 }
 
-/** Opens a security page from a row, chart slice or sheet action; `tab` deep-links an activity tab. */
+/**
+ * Opens a security page from a row, chart slice or sheet action; `tab` deep-links an activity tab. A double
+ * click or tap opens it once (one history entry, so Back returns to the list).
+ */
 export function useOpenSecurity(): (uuid: string, tab?: SecurityTab) => void {
   const navigate = useNavigate();
   const linkProps = useSecurityLinkProps();
+  const acceptPress = useRepeatGuard();
   return useCallback(
     (uuid: string, tab?: SecurityTab) => {
+      if (!acceptPress()) return;
       const { to, state, onNavigate } = linkProps(uuid, tab);
       onNavigate();
       navigate(to, { state });
     },
-    [navigate, linkProps],
+    [navigate, linkProps, acceptPress],
   );
 }

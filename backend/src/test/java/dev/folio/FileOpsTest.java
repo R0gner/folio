@@ -59,6 +59,34 @@ class FileOpsTest {
     }
 
     @Test
+    void concurrentCreatesWithOneNameMakeExactlyOneFile() throws Exception {
+        try (TestApp app = TestApp.startEmpty(tempDir)) {
+            int n = 8;
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+            java.util.List<java.util.concurrent.Future<Integer>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                // Differs only in case and format: still the same name.
+                String body = i % 2 == 0 ? "{\"name\":\"Race\"}" : "{\"name\":\"race\",\"format\":\"xml\"}";
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return app.send("POST", "/api/v1/files", body).statusCode();
+                }));
+            }
+            go.countDown();
+            java.util.List<Integer> codes = new java.util.ArrayList<>();
+            for (var r : results) codes.add(r.get());
+            pool.shutdown();
+            assertEquals(1, codes.stream().filter(c -> c == 201).count(), codes.toString());
+            assertEquals(n - 1, codes.stream().filter(c -> c == 409).count(), codes.toString());
+            try (var files = Files.list(tempDir)) {
+                assertEquals(1, files.filter(p -> p.getFileName().toString().toLowerCase().startsWith("race.")).count());
+            }
+            assertEquals(1, app.get("/api/v1/files").get("files").size());
+        }
+    }
+
+    @Test
     void firstStartWithoutAnyFileThenImportOne() throws Exception {
         try (TestApp app = TestApp.startEmpty(tempDir)) {
             assertEquals(0, app.get("/api/v1/files").get("files").size());

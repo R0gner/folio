@@ -25,3 +25,4 @@
 - PP watchlists have no id; they are addressed by name (unique, case-insensitive). Renaming changes the key the page persists, the page follows the new name.
 - Indices without currency (sample `Indices` watchlist) show their price without a currency sign.
 - Only securities already in the file can be added; adding a new security (online search + `instrument.create`) is not in the UI yet.
+- A double click on a row's bin removes only that row (the next row slides under the pointer; the repeat press within 500 ms is dropped). Double click or double Enter on Save in the New/Edit dialog sends one request: Enter submits through the Save button.

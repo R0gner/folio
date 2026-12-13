@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ChevronRight, CircleAlert, CircleCheck, ExternalLink, FileUp, LogIn, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -313,6 +313,8 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
   const clear = useQuoteSourceMutation(() => api.clearQuoteSourceKeys(source.id));
   const check = useQuoteSourceMutation(() => api.checkQuoteSourceKey(source.id));
   const { locale } = usePortfolio();
+  // Enter in a field submits through the Save button, so it shares the button's repeat guard.
+  const formId = useId();
   // The dialog keeps the row it was opened with; a check returns the fresh status.
   const current = check.data?.sources.find((s) => s.id === source.id) ?? source;
   const lastCheck = current.lastCheck;
@@ -345,13 +347,20 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
           <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
             {t('import.cancel')}
           </Button>
-          <Button size="sm" disabled={clear.isPending || !Object.keys(changed).length} busy={save.isPending} onClick={submit}>
+          <Button
+            type="submit"
+            form={formId}
+            size="sm"
+            disabled={clear.isPending || !Object.keys(changed).length}
+            busy={save.isPending}
+          >
             {t('watchlists.save')}
           </Button>
         </>
       }
     >
       <form
+        id={formId}
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
