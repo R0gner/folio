@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:37577/holdings",
+  "themeClass": "dark",
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 4,
+  "undersizedTouchCount": 4,
+  "contrastIssueCount": 0,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "touch-target",
+      "text": "Tap target 117x40px < 44px (\"Sort: Market Value\")",
+      "sel": "button",
+      "name": "Sort: Market Value",
+      "width": 117,
+      "height": 40
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 40x40px < 44px (\"Search\")",
+      "sel": "button",
+      "name": "Search",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 36x36px < 44px (\"List\")",
+      "sel": "button",
+      "name": "List",
+      "width": 36,
+      "height": 36
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 36x36px < 44px (\"Donut\")",
+      "sel": "button",
+      "name": "Donut",
+      "width": 36,
+      "height": 36
+    }
+  ]
+}
