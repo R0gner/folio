@@ -1769,11 +1769,11 @@ features:
   edit:
     status: partial
     since: 0.2.1
-    note: nur Presets (auto/generisch/Scalable, PP-Vorlagen per Name), kein Mapping-Assistent, keine eigenen Vorlagen
+    note: nur Presets (auto/generisch/Scalable, PP-Vorlagen per Name), Zahlenformat automatisch erkannt, kein Mapping-Assistent, keine eigenen Vorlagen
   api:
     status: partial
     since: 0.2.1
-    note: gleiche Presets
+    note: gleiche Presets; Zahlenformat aus den Werten erkannt, per numberFormat überschreibbar
   sources:
   - 'handbuch: en/reference/file/import/csv-import.md'
   - 'client: CSVImportWizard'
