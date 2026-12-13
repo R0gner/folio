@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type RefObject } from 'react';
 import { echarts, type ECharts, type EChartsCoreOption } from './echartsCore';
 import { cn } from '@/lib/cn';
 import { dismissAllChartTooltips, registerChartTooltip, unregisterChartTooltip } from './chartTooltips';
@@ -21,6 +21,8 @@ interface EChartProps {
    */
   onTouchScrub?: (point: ChartPoint | null) => void;
   onTouchTap?: (point: ChartPoint) => void;
+  /** Receives the chart instance while it is mounted (e.g. for pixel math in a tooltip formatter). */
+  chartRef?: RefObject<ECharts | null>;
 }
 
 export interface ChartPoint {
@@ -45,6 +47,7 @@ export function EChart({
   highlightIndex,
   onTouchScrub,
   onTouchTap,
+  chartRef,
 }: EChartProps) {
   const chartId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -68,6 +71,7 @@ export function EChart({
 
     const chart = echarts.init(el, undefined, { renderer: 'canvas' });
     instanceRef.current = chart;
+    if (chartRef) chartRef.current = chart;
 
     const hideTipAndCrosshair = () => {
       if (!chart.isDisposed()) {
@@ -115,8 +119,9 @@ export function EChart({
       window.removeEventListener('orientationchange', handleResize);
       chart.dispose();
       instanceRef.current = null;
+      if (chartRef) chartRef.current = null;
     };
-  }, [chartId]);
+  }, [chartId, chartRef]);
 
   const highlightRef = useRef(highlightIndex);
   useEffect(() => {
