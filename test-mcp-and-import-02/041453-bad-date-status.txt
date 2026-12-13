@@ -1,0 +1,12 @@
+POST /api/v1/files/sample/transactions with date 2025-02-29 (valid BUY otherwise):
+{"type":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Invalid JSON request body: Cannot deserialize value of type `java.time.LocalDate` from String \"2025-02-29\": Failed to deserialize java.time.LocalDate: (java.time.format.DateTimeParseException) Text '2025-02-29' could not be parsed: Invalid date 'February 29' as '2025' is not a leap year\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 39] (through reference chain: dev.folio.core.model.WriteModels$BatchTransactionRequest[\"transactions\"]->java.util.ArrayList[0]->dev.folio.core.model.WriteModels$CreateTransactionItem[\"date\"])","instance":"/api/v1/files/sample/transactions"}
+HTTP 400
+
+--- same op via POST /changes (transactions.create):
+{"type":"https://folio.local/problems/unprocessable-entity","title":"Validation failed","status":422,"detail":"invalid input: Cannot deserialize value of type `java.time.LocalDate` from String \"2025-02-29\": Failed to deserialize java.time.LocalDate: (java.time.format.DateTimeParseException) Text '2025-02-29' could not be parsed: Invalid date 'February 29' as '2025' is not a leap year","instance":"/api/v1/files/sample/changes"}
+HTTP 422
+
+--- unknown field on account.create via /changes:
+{"type":"https://folio.local/problems/unprocessable-entity","title":"Validation failed","status":422,"detail":"invalid input: Unrecognized field \"currencyy\" (class dev.folio.core.ops.AccountOps$AccountCreateInput), not marked as ignorable","instance":"/api/v1/files/sample/changes"}
+--- MCP folio_create_transactions 2025-02-29:
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"text":"Error executing folio_create_transactions: Cannot deserialize value of type `java.time.LocalDate` from String \"2025-02-29\": Failed to deserialize java.time.LocalDate: (java.time.format.DateTimeParseException) Text '2025-02-29' could not be parsed: Invalid date 'February 29' as '2025' is not a leap year\n at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: dev.folio.core.model.WriteModels$BatchTransactionRequest[\"transactions\"]->java.util.ArrayList[0]->dev.folio.core.model.WriteModels$CreateTransactionItem[\"date\"])","type":"text"}],"isError":true}}
