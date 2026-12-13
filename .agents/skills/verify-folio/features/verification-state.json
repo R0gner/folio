@@ -1,6 +1,6 @@
 {
   "_doc": "Nightly gardening state, see ../../maintain-verification/SKILL.md (Nightly mode). sources: paths whose changes make a feature due; verified: last nightly verification (UTC date + main commit). lastRun: main commit the last nightly run looked at.",
-  "lastRun": "9fb612f142168721e226474f742ea92a74894460",
+  "lastRun": "5d19751f3d887df658555dd3f215a6d7061e9d37",
   "features": {
     "accounts-and-depots": {
       "sources": [
@@ -62,7 +62,10 @@
         "backend/src/main/java/dev/folio/core/report/DividendReports.java",
         "backend/src/main/java/dev/folio/core/report/TaxonomyReports.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-13",
+        "commit": "5d19751f3d887df658555dd3f215a6d7061e9d37"
+      }
     },
     "eod-quote-update-and-reload": {
       "sources": [
@@ -73,13 +76,19 @@
         "backend/src/main/java/dev/folio/api/AuthMiddleware.java",
         "frontend/src/components/layout/LoginScreen.tsx"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-13",
+        "commit": "5d19751f3d887df658555dd3f215a6d7061e9d37"
+      }
     },
     "first-start": {
       "sources": [
         "frontend/src/components/layout/WelcomeScreen.tsx"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-13",
+        "commit": "5d19751f3d887df658555dd3f215a6d7061e9d37"
+      }
     },
     "holdings-and-instrument-detail": {
       "sources": [
@@ -88,7 +97,10 @@
         "backend/src/main/java/dev/folio/core/report/HoldingsReports.java",
         "backend/src/main/java/dev/folio/core/report/InstrumentReports.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-13",
+        "commit": "5d19751f3d887df658555dd3f215a6d7061e9d37"
+      }
     },
     "mcp-and-import": {
       "sources": [

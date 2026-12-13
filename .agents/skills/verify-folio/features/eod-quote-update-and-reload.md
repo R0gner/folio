@@ -4,13 +4,13 @@ Folio supports manual and scheduled End-of-Day quote refreshes backed by atomic 
 
 ## Sub-features
 
-- `eod-quote-refresh` triggers an EoD refresh via the header `Refresh EoD quotes` button or `POST /api/v1/files/{id}/quotes/refresh`.
-- `file-watcher-auto-reload` detects external edits in `FOLIO_DATA_DIR`, reloads the portfolio under a write lock, and increments `revision` in `GET /api/v1/files`.
-- `auth-password-and-bearer` enforces `AUTH_MODE=password` (`401` unauthenticated, `POST /api/v1/auth/login` HTTP-only cookie, `Authorization: Bearer <token>`, `POST /api/v1/auth/logout`).
+- `eod-quote-refresh` triggers an EoD refresh (ECB rates first, then every security feed) via the `Refresh EoD quotes` button or `POST /api/v1/files/{id}/quotes/refresh`. The button label cycles `Refreshing quotes…` -> `Quotes updated` (icon only below `xl`, same accessible name); it is disabled in read-only and demo mode. The nightly run is opt-in (`FOLIO_QUOTE_REFRESH_ENABLED`, hour `FOLIO_QUOTE_REFRESH_HOUR_UTC`, default 22).
+- `file-watcher-auto-reload` detects external content changes to `*.xml` / `*.portfolio` in `FOLIO_DATA_DIR` (debounced), reloads the portfolio under a write lock, and increments `revision` in `GET /api/v1/files`. Unchanged content (same SHA-256, e.g. a bare `touch`) is skipped; added files appear and deleted files disappear from the list.
+- `auth-password-and-bearer` enforces auth when `AUTH_MODE=password` (password in `FOLIO_PASSWORD`) or any `FOLIO_API_TOKENS` is set: `401` unauthenticated, `POST /api/v1/auth/login` sets the HTTP-only `folio_session` cookie, `Authorization: Bearer <token>`, `POST /api/v1/auth/logout`. The UI shows the `Sign in to Folio` screen (`Password` field, `Sign in`) and a `Sign out` button in the top bar.
 
 ## How to get to it (user POV)
 
-- Desktop header: click `Refresh EoD quotes` (or Mobile `Filters` drawer).
+- Desktop top bar: click `Refresh EoD quotes`. Mobile: tap `More` (top bar), then `Refresh EoD quotes` (the `Filters` sheet has no refresh).
 - Auth login screen: automatically shown at `/` when `AUTH_MODE=password` and the user is unauthenticated.
 - API: `POST /api/v1/files/{id}/quotes/refresh`, `GET /api/v1/auth/status`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/files`.
 
@@ -23,14 +23,19 @@ Preconditions:
 - **Verify password & Bearer auth.** Launch an auth-enabled instance: `$CTRL launch --run-id auth-check --auth-mode password --password secret-pass --api-tokens tok-123`.
   - Run `$CTRL api GET /api/v1/files --state /tmp/folio-verify-auth-check/state.json` -> HTTP `401` (`application/problem+json`).
   - Run `$CTRL api POST /api/v1/auth/login --body '{"password":"secret-pass"}' --state /tmp/folio-verify-auth-check/state.json` -> HTTP `200` with `Set-Cookie: folio_session=...`.
+  - Run `$CTRL api POST /api/v1/auth/login --body '{"password":"bad"}' --state ...` -> HTTP `401` (`Invalid credentials`); `$CTRL api GET /api/v1/auth/status --state ...` -> `{"authMode":"password","authenticated":false}`.
   - Run `$CTRL api GET /api/v1/files --token tok-123 --state /tmp/folio-verify-auth-check/state.json` -> HTTP `200` with `files.length >= 1`.
+  - UI: `$CTRL browser start --state ...`, `$CTRL browser open / --viewport 1440x900 --state ...` shows heading `Sign in to Folio`. Run `$CTRL browser fill --placeholder "Enter password" --value "secret-pass" --state ...` and `$CTRL browser click --role button --name "Sign in" --state ...` -> heading `Portfolio Overview`; `$CTRL browser click --role button --name "Sign out" --state ...` -> back to `Sign in to Folio`.
   - Clean up: `$CTRL cleanup --state /tmp/folio-verify-auth-check/state.json`.
-- **Verify file-watcher auto-reload.** On a running `AUTH_MODE=none` instance, read initial `revision` via `$CTRL api GET /api/v1/files`, touch the disposable copy (`touch "$DATA_DIR/sample.xml"`), wait 1.5s for the debounced `WatchService`, and re-run `$CTRL api GET /api/v1/files`. `revision` increments cleanly without restarting the server.
-- **Verify EoD refresh endpoint.** Run `$CTRL api POST /api/v1/files/sample/quotes/refresh`. Returns HTTP `200` JSON summarizing updated/failed securities; any save writes via sibling `.tmp` + `fsync` + atomic move and never leaves leftover `.folio.tmp` files in `FOLIO_DATA_DIR`.
+- **Verify file-watcher auto-reload.** On a running `AUTH_MODE=none` instance, read initial `revision` via `$CTRL api GET /api/v1/files`, change the content of the disposable copy (e.g. `sed -i 's#<name>iShares MSCI North America UCITS ETF</name>#<name>iShares MSCI North America UCITS ETF X</name>#' "$DATA_DIR/sample.xml"`), wait 1.5s for the debounced `WatchService`, and re-run `$CTRL api GET /api/v1/files`. `revision` increments by 1 without restarting the server and the holdings show the new name. A bare `touch` leaves `revision` unchanged (same content hash).
+- **Verify EoD refresh endpoint.** Run `$CTRL api POST /api/v1/files/sample/quotes/refresh`. Returns HTTP `200` with `fileId`, `revision`, `updatedSecurities`, `failedSecurities`, `skippedSecurities`, `saved`, `durationMs`, `errors[]`, `missingCredentials`; `saved` is `true` (and `revision` bumps) only when at least one security got new prices; any save writes via sibling `.tmp` + `fsync` + atomic move and never leaves leftover `.folio.tmp` files in `FOLIO_DATA_DIR`.
 
 ## Gotchas
 
 - ECB exchange rates live outside the portfolio file (like PP's workspace): `<dataDir>/exchange-rates/ecb_exchange_rates.pb`. Without it PP core falls back to one fixed 2015 rate per currency, so a foreign-currency holding's EUR value is wrong. Check the startup log line `ECB exchange rates updated` and that the file exists.
 
 - `POST /api/v1/files/{id}/quotes/refresh` makes live outbound HTTP calls to configured Portfolio Performance quote feeds (e.g. Yahoo Finance) unless offline or mocked; in air-gapped environments individual security feeds may report `failed > 0` while still returning a valid HTTP `200` refresh report.
-- Never run `touch` or `quotes/refresh` against the repository's `fixtures/` directory directly — always run against the disposable copy created by `control-folio launch` in `/tmp/folio-verify-*`.
+- `control-folio launch` sets `FOLIO_QUOTE_REFRESH_ENABLED=false`, so the nightly scheduler never runs in a verification instance.
+- `browser fill --name "Password"` does not find the login field (it has a `<label>`, no `aria-label`); use `--placeholder "Enter password"`.
+- In the cloud container all quote/ECB hosts are blocked: expect `updatedSecurities: 0`, `failedSecurities: 15`, `saved: false`, and the button still ends on `Quotes updated`.
+- Never edit, `touch` or `quotes/refresh` against the repository's `fixtures/` directory directly — always run against the disposable copy created by `control-folio launch` in `/tmp/folio-verify-*`.
