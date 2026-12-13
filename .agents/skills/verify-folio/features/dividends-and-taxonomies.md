@@ -40,3 +40,4 @@ Preconditions:
 - Negative positions (loan or overdrawn accounts) count like in PP desktop: their category (or `Unassigned`) shows a negative value and weight in red, other categories can exceed 100 %, all add up to 100 % of the net total. The ring draws only positive entries; a small warning line (`Negative values not in the ring` / `Negative Werte nicht im Ring`) appears above the legend when the current level has negative entries.
 - Target weights are not shown on the Allocation page (PP defaults every category to 100 %, so they only mean something in rebalancing); actual weights sum to 100 %.
 - `sample.xml` has no interest bookings, so the `Interest` legend entry and KPI sub-value do not appear with the fixture.
+- A double click or double tap on a donut slice or legend row drills one level (the repeat press within 500 ms is dropped instead of hitting the next level's row).

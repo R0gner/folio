@@ -42,3 +42,4 @@ Preconditions:
 - Under `Active` with no active item left, desktop opens nothing and the list shows the no-active hint (it no longer jumps to a retired item).
 - `sample.xml` has no retired account or depot; retire one with the switch first to see `Active | All` filtering.
 - Use `--role switch` for the toggle: a plain `--name "Active"` button click hits the `Active | All` segmented control first.
+- A double click on the Active switch toggles once with one PATCH (`Switch` drops a repeat press within 500 ms).

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Watchlist, WatchlistEntry } from '@/api/types';
@@ -278,6 +278,8 @@ function WatchlistDialog({
   const mutation = useWatchlistMutation();
   const [name, setName] = useState(mode === 'rename' ? (watchlist?.name ?? '') : '');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Enter in the field submits through the Save button, so it shares the button's repeat guard.
+  const formId = useId();
 
   const trimmed = name.trim();
   const run = (changes: Parameters<typeof mutation.mutate>[0], next: string | null) =>
@@ -320,13 +322,14 @@ function WatchlistDialog({
           <Button variant="ghost" size="sm" disabled={mutation.isPending} onClick={onClose}>
             {t('import.cancel')}
           </Button>
-          <Button size="sm" disabled={!trimmed} busy={mutation.isPending} onClick={save}>
+          <Button type="submit" form={formId} size="sm" disabled={!trimmed} busy={mutation.isPending}>
             {t('watchlists.save')}
           </Button>
         </>
       }
     >
       <form
+        id={formId}
         onSubmit={(e) => {
           e.preventDefault();
           save();
