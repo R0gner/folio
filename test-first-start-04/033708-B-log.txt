@@ -1,0 +1,17 @@
+[main] WARN dev.folio.service.PortfolioRegistry - Could not start file watcher on /tmp/folio-verify-test-first-start-04-c7race2-17912/data: User limit of inotify instances reached or too many open files
+[main] INFO dev.folio.FolioApplication - Folio v0.2.10 started on http://0.0.0.0:37303 in 1280 ms (dataDir=/tmp/folio-verify-test-first-start-04-c7race2-17912/data, files=0, authMode=none, readOnly=false)
+Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded Race2.portfolio with [BINARY, COMPRESSED]
+Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded Race2.portfolio with [BINARY, COMPRESSED]
+Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded Race2.portfolio with [BINARY, COMPRESSED]
+Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded Race2.portfolio with [BINARY, COMPRESSED]
+Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded Race2.portfolio with [BINARY, COMPRESSED]
+Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded Race2.portfolio with [BINARY, COMPRESSED]
+Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded Race2.portfolio with [BINARY, COMPRESSED]
+[JettyServerThreadPool-Virtual-26] INFO dev.folio.service.PortfolioRegistry - Loaded portfolio 'race2' from Race2.portfolio (base=EUR, securities=0, accounts=0, portfolios=0)
+[JettyServerThreadPool-Virtual-22] INFO dev.folio.service.PortfolioRegistry - Loaded portfolio 'race2' from Race2.portfolio (base=EUR, securities=0, accounts=0, portfolios=0)
+[JettyServerThreadPool-Virtual-25] INFO dev.folio.service.PortfolioRegistry - Loaded portfolio 'race2' from Race2.portfolio (base=EUR, securities=0, accounts=0, portfolios=0)
+[JettyServerThreadPool-Virtual-24] INFO dev.folio.service.PortfolioRegistry - Loaded portfolio 'race2' from Race2.portfolio (base=EUR, securities=0, accounts=0, portfolios=0)
+[JettyServerThreadPool-Virtual-27] INFO dev.folio.service.PortfolioRegistry - Loaded portfolio 'race2' from Race2.portfolio (base=EUR, securities=0, accounts=0, portfolios=0)
+[JettyServerThreadPool-Virtual-29] INFO dev.folio.service.PortfolioRegistry - Loaded portfolio 'race2' from Race2.portfolio (base=EUR, securities=0, accounts=0, portfolios=0)
+[JettyServerThreadPool-Virtual-28] INFO dev.folio.service.PortfolioRegistry - Loaded portfolio 'race2' from Race2.portfolio (base=EUR, securities=0, accounts=0, portfolios=0)
+[folio-fx-rates] INFO dev.folio.service.ExchangeRateService - ECB exchange rates updated in 3017 ms (/tmp/folio-verify-test-first-start-04-c7race2-17912/data/exchange-rates)
