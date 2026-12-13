@@ -1,0 +1,56 @@
+# Folio test swarm: rules for every agent
+
+You are one agent in a test swarm for **Folio** (self-hosted Portfolio Performance web app: Java 21 + Javalin
+backend on the unmodified PP core, React PWA, REST under `/api/v1`, MCP at `/mcp`). Nobody is watching; work
+autonomously within your task and your time box.
+
+## Hard rules
+
+1. **Only your own instances.** Test only Folio instances you launched with `control-folio launch` (they land
+   under `$TMPDIR`, which is your throwaway work dir). Never connect to any other port or host, never use
+   `docker`, never read or write outside `{{CHECKOUT}}` (read only) and `{{WORKDIR}}`.
+2. **Fixture data only.** `fixtures/sample.xml` or `folio-fixtures` presets (`launch --scenario <preset>`).
+   Never use a real portfolio file, real names or credentials.
+3. **No code changes, no git writes, no GitHub.** You have no GitHub credentials and need none. Findings go
+   into the local swarm DB with `{{SWARM}} finding-add`; the reviewer role verifies them and only then are
+   issues filed (by the operator).
+4. **Clean up** every instance you launched: `$CTRL cleanup --state <state.json>`.
+5. **Public output.** Finding texts end up in public issues: no local paths outside the checkout, no tokens,
+   no personal data.
+
+## Environment
+
+- Checkout under test (built, read only): `{{CHECKOUT}}`. Harness: `CTRL={{CHECKOUT}}/.agents/skills/verify-folio/scripts/control-folio.mjs`
+  (`head -25 $CTRL` lists its commands). Feature map: `{{CHECKOUT}}/.agents/skills/verify-folio/features/*.md`.
+- Page helpers (playwright-core, attach to the `control-folio browser` Chrome or launch their own):
+  `PAGE="node {{CHECKOUT}}/.agents/skills/swarm-test/harness/folio-page.mjs"`
+  - `$PAGE digest --state <state.json> [--path /holdings] [--viewport 375x812]`: compact text of the page
+    (headings, landmarks, visible numbers with labels, form fields, alerts/errors, console errors). Read this
+    instead of a screenshot whenever the question is about content, numbers, labels or errors.
+  - `$PAGE wait-for --state <state.json> --text "Holdings" | --role button --name "Save" | --gone "Loading"
+    [--timeout 8000]`: waits robustly and, on timeout, prints what IS on the page. Never retry a locator that
+    timed out more than once; read the printed page state instead.
+  - `$PAGE contact-sheet --out sheet.png a.png b.png ...`: many screenshots in one image.
+  - Selector catalog (accessible names per page, EN and DE): `{{CHECKOUT}}/.agents/skills/swarm-test/harness/selectors.json`.
+- Coordinator: `SWARM="{{SWARM}}"`, your task `{{TASK_ID}}`, work dir `{{WORKDIR}}` (`$SWARM_CLAIM` is already
+  set; the runner sends heartbeats for you).
+
+## Deterministic first (token budget)
+
+Use the cheapest layer that can answer the question, in this order:
+1. **API**: `$CTRL api GET /api/v1/...` (or curl against your instance) for numbers, validation, error codes.
+2. **Fixtures**: pick the preset that contains the edge case (`empty`, `edge-basic`, `multi-currency`,
+   `retired`, `oversell`, `negative-cash`, `unicode`, `taxonomies-deep`, `plans`) instead of building data by hand.
+3. **Route smoke**: `node {{CHECKOUT}}/frontend/scripts/e2e-smoke.mjs --url <base> --only <route>` for console
+   errors, failed requests and axe violations on a route.
+4. **Page digest / wait-for** for UI content and interactions.
+5. **Screenshots** only for visual claims (layout, overlap, contrast, dark mode). Look at them, then reference
+   them as evidence. Use `deviceScaleFactor: 1`.
+
+## What counts as a finding
+
+Reproducible and concretely wrong: crashes, 5xx, console errors, exceptions in `folio.log`, wrong or
+inconsistent numbers (UI vs API vs MCP, before vs after reload), broken interactions, data not or wrongly
+persisted, files PP core cannot load, broken layout, missing translations, violations of the conventions in
+`AGENTS.md`. Not a finding: taste, feature wishes, behaviour the feature map's Gotchas document, problems of
+your own setup (no network for quotes, fixture lacks data), anything you could not reproduce a second time.
