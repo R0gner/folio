@@ -1,0 +1,7 @@
+GET /api/v1/files/sample/taxonomies/assetclasses/history (DEBT category, excerpt)
+  2024-01-13  DEBT history value = 3943.72
+  2024-02-03  DEBT history value = 0
+  2024-03-16  DEBT history value = 0
+  2026-11-22  DEBT history value = 0
+  2026-12-13  DEBT history value = 0
+GET /api/v1/files/sample/taxonomies (assetclasses DEBT current actualValue) = -56.28
