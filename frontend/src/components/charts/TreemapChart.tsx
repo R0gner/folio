@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
+import { TriangleAlert } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCurrency, formatPercent } from '@/lib/format';
@@ -8,38 +10,47 @@ import { CHART_PALETTE, getChartThemeTokens } from './chartTheme';
 
 interface TreemapNode {
   name: string;
-  value: number;
-  weight: number;
+  /** Tile size; a group leaves it out so ECharts sizes it by its drawn (positive) tiles. */
+  value?: number;
+  /** The real (net) value for the tooltip; for a group it can differ from the drawn tiles. */
+  net: number;
+  weight: number | null;
   itemStyle?: { color?: string };
   children?: TreemapNode[];
 }
 
+// A treemap can't draw negative areas: negative entries are left out, but the positive tiles of a category
+// whose net value is negative still show (sized by their own values), with the real net in the tooltip.
 function toTreemapNodes(categories: TaxonomyCategory[], depth = 0): TreemapNode[] {
-  return categories
-    .filter((c) => c.actualValue > 0)
-    .map((cat, idx) => {
-      const childNodes = toTreemapNodes(cat.children, depth + 1);
-      const itemNodes: TreemapNode[] = cat.items
-        .filter((item) => item.value > 0)
-        .map((item) => ({
-          name: item.name,
-          value: item.value,
-          weight: item.weight,
-        }));
-      const children = [...childNodes, ...itemNodes];
-      return {
+  return categories.flatMap((cat, idx) => {
+    const childNodes = toTreemapNodes(cat.children, depth + 1);
+    const itemNodes: TreemapNode[] = cat.items
+      .filter((item) => item.value > 0)
+      .map((item) => ({ name: item.name, value: item.value, net: item.value, weight: item.weight }));
+    const children = [...childNodes, ...itemNodes];
+    if (children.length === 0 && cat.actualValue <= 0) return [];
+    const itemStyle =
+      depth === 0
+        ? { color: cat.color || CHART_PALETTE[idx % CHART_PALETTE.length] }
+        : cat.color
+          ? { color: cat.color }
+          : undefined;
+    return [
+      {
         name: cat.name,
-        value: cat.actualValue,
+        ...(children.length > 0 ? { children } : { value: cat.actualValue }),
+        net: cat.actualValue,
         weight: cat.actualWeight,
-        itemStyle:
-          depth === 0
-            ? { color: cat.color || CHART_PALETTE[idx % CHART_PALETTE.length] }
-            : cat.color
-              ? { color: cat.color }
-              : undefined,
-        ...(children.length > 0 ? { children } : {}),
-      };
-    });
+        itemStyle,
+      },
+    ];
+  });
+}
+
+function hasNegativeEntries(categories: TaxonomyCategory[]): boolean {
+  return categories.some(
+    (c) => c.actualValue < 0 || c.items.some((item) => item.value < 0) || hasNegativeEntries(c.children),
+  );
 }
 
 interface TreemapChartProps {
@@ -50,6 +61,7 @@ interface TreemapChartProps {
 }
 
 export function TreemapChart({ categories, currency, ariaLabel, className }: TreemapChartProps) {
+  const { t } = useTranslation();
   const { theme, locale } = usePortfolio();
 
   const option = useMemo<EChartsCoreOption>(() => {
@@ -69,10 +81,10 @@ export function TreemapChart({ categories, currency, ariaLabel, className }: Tre
         formatter: (param: unknown) => {
           const item = param as { data?: TreemapNode; name?: string; value?: number };
           const name = item.data?.name ?? item.name ?? '';
-          const value = item.data?.value ?? item.value ?? 0;
+          const value = item.data?.net ?? item.value ?? 0;
           const weight = item.data?.weight;
           const weightPart =
-            weight !== undefined
+            weight !== undefined && weight !== null
               ? ` (${formatPercent(weight, locale, { isRatio: true })})`
               : '';
           return `<div style="font-variant-numeric:tabular-nums">
@@ -117,5 +129,17 @@ export function TreemapChart({ categories, currency, ariaLabel, className }: Tre
     };
   }, [categories, currency, theme, locale]);
 
-  return <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub />;
+  const hasNegative = useMemo(() => hasNegativeEntries(categories), [categories]);
+
+  return (
+    <>
+      <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub />
+      {hasNegative && (
+        <p className="flex items-center justify-center gap-1 pt-2 text-[11px] text-warning">
+          <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+          {t('treemap.negativeNotInChart')}
+        </p>
+      )}
+    </>
+  );
 }

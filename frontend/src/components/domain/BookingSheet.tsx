@@ -6,7 +6,7 @@ import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatPrice, formatShares } from '@/lib/format';
 
 /** One booking as every list knows it (transactions, account statement, security activity). */
 export interface Booking {
@@ -102,7 +102,7 @@ export function BookingSheet({
               value:
                 b.shares !== null && b.shares !== undefined && b.shares !== 0 ? formatShares(b.shares, locale) : null,
             },
-            { label: t('sheet.price'), value: b.price ? formatCurrency(b.price, b.currency, locale) : null },
+            { label: t('sheet.price'), value: b.price ? formatPrice(b.price, b.currency, locale) : null },
             { label: t('transactions.fees'), value: money(b.fees) },
             { label: t('transactions.taxes'), value: money(b.taxes) },
             {

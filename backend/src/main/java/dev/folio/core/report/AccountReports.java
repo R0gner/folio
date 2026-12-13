@@ -157,12 +157,12 @@ public final class AccountReports {
         for (SecurityPosition pos : snap.getPositions()) {
             if (pos.getShares() == 0L) continue;
             Security sec = pos.getSecurity();
-            SecurityPrice price = pos.getPrice();
+            SecurityPrice price = ReportSupport.quoteOrNull(pos.getPrice());
             double value = PpNumberUtil.money(converter.convert(date, pos.calculateValue()));
             positions.add(new LedgerPosition(
                 sec.getUUID(), sec.getName(), blankToNull(sec.getIsin()), sec.getCurrencyCode(),
                 PpNumberUtil.shares(pos.getShares()),
-                price != null ? PpNumberUtil.quoteValue(price.getValue()) : 0.0,
+                price != null ? PpNumberUtil.quoteValue(price.getValue()) : null,
                 price != null ? price.getDate() : null,
                 value,
                 ReportSupport.share(value, total)));

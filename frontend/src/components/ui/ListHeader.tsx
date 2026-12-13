@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import type { SortState } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 
@@ -16,7 +17,7 @@ export interface SortOption<T extends string> {
 export interface ListHeaderProps<F extends string> {
   /** Left side: the row count ("12 Positionen", "3 von 12"), optionally with a key figure. */
   summary: ReactNode;
-  /** Search icon → field that replaces the header while searching. */
+  /** Phones: search icon → field that replaces the row while searching. Desktop: an inline field. */
   search?: { value: string; onChange: (value: string) => void; placeholder: string };
   /** Phones: current sort as text ("Marktwert ↓") → sheet; desktop sorts via the column heads. */
   sort?: { state: SortState<F>; options: readonly SortOption<F>[] };
@@ -35,16 +36,20 @@ export interface ListHeaderProps<F extends string> {
 }
 
 const ICON_BUTTON =
-  'relative inline-flex h-10 w-10 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent';
+  'relative inline-flex h-10 w-10 tap:h-11 tap:w-11 items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent';
 
 /**
  * The one header above a list (AGENTS.md "List header"): count on the left, then small actions —
- * search, sort, filter — each optional. On phones sort and filter open bottom sheets instead of
- * dropdowns; search takes over the whole row while it is open.
+ * sort, search, filter, view switch — each optional. On phones sort and filter open bottom sheets
+ * instead of dropdowns and search takes over the whole row while it is open; from md the search
+ * field sits inline, so the filter (and its active dot) stays next to it.
  */
 export function ListHeader<F extends string>({ summary, search, sort, filter, views, className }: ListHeaderProps<F>) {
   const { t } = useTranslation();
-  const [searching, setSearching] = useState(Boolean(search?.value));
+  // Phones (< md): search is an icon that turns the row into the field; desktop shows the field inline.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const [searchOpen, setSearching] = useState(false);
+  const searching = searchOpen || Boolean(search?.value);
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const activeSort = sort?.options.find((o) => o.value === sort.state.sortBy);
@@ -57,29 +62,45 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
     refocusSearch.current = true;
   };
 
+  const searchField = search && (
+    <div className="relative flex-1 min-w-0 md:flex-initial md:w-56 lg:w-64">
+      <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <Input
+        type="search"
+        autoFocus={!desktop}
+        value={search.value}
+        onChange={(e) => search.onChange(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && (desktop ? search.onChange('') : closeSearch())}
+        placeholder={search.placeholder}
+        aria-label={search.placeholder}
+        className={cn(
+          'pl-9 h-11 md:h-10 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden',
+          desktop && search.value && 'pr-10',
+        )}
+      />
+      {desktop && search.value && (
+        <button
+          type="button"
+          className={cn(ICON_BUTTON, 'absolute right-0 top-1/2 -translate-y-1/2')}
+          aria-label={t('list.clearSearch')}
+          title={t('list.clearSearch')}
+          onClick={() => search.onChange('')}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div
       className={cn('flex items-center gap-1 min-h-[52px] px-3.5 md:px-4 border-b border-border bg-surface', className)}
     >
-      {search && searching ? (
+      {search && searching && !desktop ? (
         <>
-          <div className="relative flex-1 min-w-0">
-            <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              type="search"
-              autoFocus
-              value={search.value}
-              onChange={(e) => search.onChange(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-              placeholder={search.placeholder}
-              aria-label={search.placeholder}
-              className="pl-9 h-11 md:h-10 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden"
-            />
-          </div>
+          {searchField}
           {/* Phones: the count joins once something is typed, so the placeholder has the row until then. */}
-          <span className={cn('px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap', !search.value && 'max-md:hidden')}>
-            {summary}
-          </span>
+          {search.value && <span className="px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap">{summary}</span>}
           <button type="button" className={ICON_BUTTON} aria-label={t('list.closeSearch')} onClick={closeSearch}>
             <X className="h-5 w-5" />
           </button>
@@ -102,7 +123,9 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
               )}
             </button>
           )}
-          {search && (
+          {/* Desktop: the field sits inline, so search, filter and view switch work together. */}
+          {search && desktop && searchField}
+          {search && !desktop && (
             <button
               type="button"
               className={ICON_BUTTON}
@@ -153,7 +176,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
                     title={opt.label}
                     onClick={() => views.onChange(opt.value)}
                     className={cn(
-                      'inline-flex h-9 w-9 max-md:h-11 max-md:w-11 items-center justify-center rounded-md cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                      'inline-flex h-9 w-9 tap:h-11 tap:w-11 items-center justify-center rounded-md cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                       active ? 'bg-accent/20 text-accent' : 'text-fg-muted hover:text-fg',
                     )}
                   >
@@ -263,7 +286,7 @@ export function FilterGroup<T extends string>({
               aria-pressed={active}
               onClick={() => toggle(chip.value)}
               className={cn(
-                'inline-flex items-center gap-1.5 h-10 max-md:h-11 px-3.5 rounded-lg border text-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                'inline-flex items-center gap-1.5 h-10 tap:h-11 px-3.5 rounded-lg border text-sm cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                 active
                   ? 'border-accent bg-accent/15 text-accent font-medium'
                   : 'border-border text-fg hover:bg-surface-hover',

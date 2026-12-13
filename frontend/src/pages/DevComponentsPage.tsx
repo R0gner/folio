@@ -167,7 +167,8 @@ export function DevComponentsPage() {
       id: 'name',
       header: 'Security',
       sortKey: 'name',
-      cell: (r) => <span className="font-medium text-fg">{r.name}</span>,
+      fill: true,
+      cell: (r) => <div className="font-medium text-fg truncate">{r.name}</div>,
     },
     {
       id: 'value',
@@ -180,6 +181,8 @@ export function DevComponentsPage() {
     {
       id: 'returnPct',
       header: 'Return %',
+      // Gallery: shows column priority (hidden below xl).
+      secondary: true,
       align: 'right',
       sortKey: 'returnPct',
       cell: (r) => (
@@ -244,7 +247,7 @@ export function DevComponentsPage() {
       <main className="max-w-5xl mx-auto px-4 py-6 lg:px-6 space-y-5">
         <p className="text-xs text-fg-muted">
           Canonical Folio building blocks. Pages are assembled from these (AGENTS.md, Page Standard): Page, PageHeader,
-          PageSection, QueryState, PagedList (+ ListHeader: count, search, sort and filter sheets; useSortState),
+          PageSection, QueryState, PagedList (secondary columns hide below xl, fill column truncates; + ListHeader: count, search inline from md, sort and filter sheets; useSortState),
           Notice, ModalDialog, BottomSheet, FormField, plus the primitives below.
         </p>
 
@@ -482,6 +485,7 @@ export function DevComponentsPage() {
               Saved.
             </Notice>
             <Notice tone="hint">Tip: start from the template.</Notice>
+            <Notice tone="warning">Trades incomplete: Example Corp sold more than held.</Notice>
             <Notice tone="warning" actions={<Button size="sm" variant="secondary">Reload</Button>}>
               Changed meanwhile.
             </Notice>

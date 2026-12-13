@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -17,7 +17,41 @@ export interface DataTableColumn<T> {
   sortKey?: string;
   headerClassName?: string;
   cellClassName?: string;
+  /**
+   * Secondary column: hidden below xl (1280 px), so the key figures (value, gain, amount, balance)
+   * stay in view on tablets and small laptops. Only for values the row's target (detail sheet,
+   * detail page, tab) also shows.
+   */
+  secondary?: boolean;
+  /**
+   * The list's name column: takes the remaining width and truncates its text (the cell content
+   * uses `truncate`), so a long name never pushes the figures out of view.
+   */
+  fill?: boolean;
   cell: (row: T) => ReactNode;
+}
+
+/** Hides a secondary column below xl (see `DataTableColumn.secondary`). */
+const SECONDARY = 'max-xl:hidden';
+
+/** True while the table can scroll further right; drives the edge shadow that hints at hidden columns. */
+function useOverflowEnd(ref: RefObject<HTMLDivElement | null>): boolean {
+  const [more, setMore] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [ref]);
+  return more;
 }
 
 export interface DataTableProps<T> {
@@ -66,107 +100,124 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const cellPy = compact ? 'py-2.5' : 'py-3';
   const cellPx = compact ? 'px-2.5 first:pl-4 last:pr-4' : 'px-4';
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const moreRight = useOverflowEnd(scrollRef);
 
   return (
-    <div className={cn('overflow-x-auto', borderedTop && 'border-t border-border', className)}>
-      <table className="w-full text-sm border-separate border-spacing-0">
-        {/* Lists without any column heading (alerts) skip the header row instead of an empty bar. */}
-        {columns.some((col) => col.header) && (
-          <thead>
-            <tr className="bg-surface-subtle text-xs">
-              {columns.map((col) => {
-                const isSortable = Boolean(col.sortKey && onSort);
-                const isActive = Boolean(col.sortKey && sortBy === col.sortKey);
-                const isRight = col.align === 'right';
-                return (
-                  <th
-                    key={col.id}
-                    scope="col"
-                    aria-sort={isSortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
-                    className={cn(
-                      'border-b border-border font-medium whitespace-nowrap',
-                      cellPx,
-                      cellPy,
-                      isActive ? 'text-fg' : 'text-fg-muted',
-                      isRight ? 'text-right' : 'text-left',
-                      col.headerClassName,
-                    )}
-                  >
-                    {isSortable && col.sortKey ? (
-                      <button
-                        type="button"
-                        onClick={() => onSort?.(col.sortKey!)}
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded hover:text-fg transition-[color] duration-100 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
-                          isRight && 'flex-row-reverse',
-                        )}
-                      >
-                        <span>{col.header}</span>
-                        {isActive ? (
-                          sortDir === 'asc' ? (
-                            <ArrowUp className="h-3.5 w-3.5 text-accent shrink-0" />
+    <div className={cn('relative', borderedTop && 'border-t border-border', className)}>
+      <div ref={scrollRef} className="folio-table-scroll overflow-x-auto">
+        <table className="w-full text-sm border-separate border-spacing-0">
+          {/* Lists without any column heading (alerts) skip the header row instead of an empty bar. */}
+          {columns.some((col) => col.header) && (
+            <thead>
+              <tr className="bg-surface-subtle text-xs">
+                {columns.map((col) => {
+                  const isSortable = Boolean(col.sortKey && onSort);
+                  const isActive = Boolean(col.sortKey && sortBy === col.sortKey);
+                  const isRight = col.align === 'right';
+                  return (
+                    <th
+                      key={col.id}
+                      scope="col"
+                      aria-sort={isSortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
+                      className={cn(
+                        'border-b border-border font-medium whitespace-nowrap',
+                        cellPx,
+                        cellPy,
+                        isActive ? 'text-fg' : 'text-fg-muted',
+                        isRight ? 'text-right' : 'text-left',
+                        isSortable && 'tap:py-0',
+                        col.secondary && SECONDARY,
+                        col.headerClassName,
+                      )}
+                    >
+                      {isSortable && col.sortKey ? (
+                        <button
+                          type="button"
+                          onClick={() => onSort?.(col.sortKey!)}
+                          className={cn(
+                            'inline-flex items-center gap-1 tap:min-h-11 tap:min-w-11 rounded hover:text-fg transition-[color] duration-100 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+                            isRight && 'flex-row-reverse',
+                          )}
+                        >
+                          <span>{col.header}</span>
+                          {isActive ? (
+                            sortDir === 'asc' ? (
+                              <ArrowUp className="h-3.5 w-3.5 text-accent shrink-0" />
+                            ) : (
+                              <ArrowDown className="h-3.5 w-3.5 text-accent shrink-0" />
+                            )
                           ) : (
-                            <ArrowDown className="h-3.5 w-3.5 text-accent shrink-0" />
-                          )
-                        ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-50 shrink-0" />
-                        )}
-                      </button>
-                    ) : (
-                      <span>{col.header}</span>
-                    )}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-        )}
-        <tbody>
-          {data.map((row) => {
-            const clickable = Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
-            return (
-              <tr
-                key={getRowKey(row)}
-                onClick={clickable ? () => onRowClick?.(row) : undefined}
-                onPointerDown={clickable && onRowPointerDown ? () => onRowPointerDown(row) : undefined}
-                onKeyDown={
-                  clickable
-                    ? (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onRowClick?.(row);
-                        }
-                      }
-                    : undefined
-                }
-                tabIndex={clickable ? 0 : undefined}
-                role={clickable ? rowRole : undefined}
-                aria-label={clickable ? getRowAriaLabel?.(row) : undefined}
-                className={cn(
-                  'group/row transition-[background-color] duration-100',
-                  clickable && cn('cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
-                  getRowClassName?.(row),
-                )}
-              >
-                {columns.map((col) => (
-                  <td
-                    key={col.id}
-                    className={cn(
-                      'border-b border-border group-last/row:border-b-0',
-                      cellPx,
-                      cellPy,
-                      col.align === 'right' ? 'text-right' : 'text-left',
-                      col.cellClassName,
-                    )}
-                  >
-                    {col.cell(row)}
-                  </td>
-                ))}
+                            <ArrowUpDown className="h-3 w-3 opacity-50 shrink-0" />
+                          )}
+                        </button>
+                      ) : (
+                        <span>{col.header}</span>
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            </thead>
+          )}
+          <tbody>
+            {data.map((row) => {
+              const clickable = Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
+              return (
+                <tr
+                  key={getRowKey(row)}
+                  onClick={clickable ? () => onRowClick?.(row) : undefined}
+                  onPointerDown={clickable && onRowPointerDown ? () => onRowPointerDown(row) : undefined}
+                  onKeyDown={
+                    clickable
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onRowClick?.(row);
+                          }
+                        }
+                      : undefined
+                  }
+                  tabIndex={clickable ? 0 : undefined}
+                  role={clickable ? rowRole : undefined}
+                  aria-label={clickable ? getRowAriaLabel?.(row) : undefined}
+                  className={cn(
+                    'group/row transition-[background-color] duration-100',
+                    clickable && cn('cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
+                    getRowClassName?.(row),
+                  )}
+                >
+                  {columns.map((col) => (
+                    <td
+                      key={col.id}
+                      className={cn(
+                        // Touch: every row is at least a 44 px tap target (`height` on a cell acts as min-height).
+                        'border-b border-border group-last/row:border-b-0 tap:h-11',
+                        cellPx,
+                        cellPy,
+                        col.align === 'right' ? 'text-right' : 'text-left',
+                        col.secondary && SECONDARY,
+                        col.fill && 'w-full max-w-0',
+                        col.cellClassName,
+                      )}
+                    >
+                      {col.cell(row)}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {/* Safety net when the columns still do not fit: a soft shadow on the right edge says "scroll". */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none print:hidden absolute inset-y-0 right-0 w-6 bg-linear-to-l from-black/10 to-transparent transition-opacity duration-150 dark:from-black/50',
+          moreRight ? 'opacity-100' : 'opacity-0',
+        )}
+      />
     </div>
   );
 }

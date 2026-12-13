@@ -11,7 +11,9 @@ import dev.folio.core.model.CoreModels.HoldingsReport;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Security;
@@ -21,6 +23,8 @@ import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.snapshot.AccountSnapshot;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
+import name.abuchen.portfolio.snapshot.PortfolioSnapshot;
+import name.abuchen.portfolio.snapshot.SecurityPosition;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
@@ -46,16 +50,26 @@ public final class HoldingsReports {
         LazySecurityPerformanceSnapshot secPerf =
             LazySecurityPerformanceSnapshot.create(client, scope.converter(), fullInterval);
 
+        // PP's consistency check flags a depot whose shares of a security went negative (sold more than held);
+        // such a position stays in the list (PP values it too) and is marked instead of silently dropping out.
+        Set<String> negativeInDepot = new HashSet<>();
+        for (PortfolioSnapshot ps : snapshot.getPortfolios()) {
+            for (SecurityPosition pos : ps.getPositions()) {
+                if (pos.getShares() < 0L) negativeInDepot.add(pos.getSecurity().getUUID());
+            }
+        }
+
         List<HoldingItem> holdings = new ArrayList<>();
         for (LazySecurityPerformanceRecord rec : secPerf.getRecords()) {
             long scaledShares = rec.getSharesHeld();
-            if (!includeZero && scaledShares <= 0L) {
+            Security sec = rec.getSecurity();
+            boolean negativeShares = negativeInDepot.contains(sec.getUUID());
+            if (!includeZero && scaledShares == 0L && !negativeShares) {
                 continue;
             }
-            Security sec = rec.getSecurity();
             double shares = PpNumberUtil.shares(scaledShares);
-            SecurityPrice latestPrice = rec.getLatestSecurityPrice();
-            double currentPrice = latestPrice != null ? PpNumberUtil.quoteValue(latestPrice.getValue()) : 0.0;
+            SecurityPrice latestPrice = ReportSupport.quoteOrNull(rec.getLatestSecurityPrice());
+            Double currentPrice = latestPrice != null ? PpNumberUtil.quoteValue(latestPrice.getValue()) : null;
             LocalDate priceDate = latestPrice != null ? latestPrice.getDate() : null;
 
             double marketValue = PpNumberUtil.money(rec.getMarketValue());
@@ -66,7 +80,8 @@ public final class HoldingsReports {
                 : null;
             double avgPrice = PpNumberUtil.quote(avgPriceQuote);
             double unrealizedGain = PpNumberUtil.money(rec.getCapitalGainsOnHoldings(CostMethod.FIFO));
-            Double unrealizedGainPct = costBasis != 0.0
+            // Without a quote PP values the position from its bookings: no gain percentage to show.
+            Double unrealizedGainPct = costBasis != 0.0 && latestPrice != null
                 ? PpNumberUtil.rate(rec.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO))
                 : null;
             double realizedGain = PpNumberUtil.money(rec.getRealizedCapitalGains(CostMethod.FIFO).getCapitalGains());
@@ -75,7 +90,7 @@ public final class HoldingsReports {
             Double irr = PpNumberUtil.rate(rec.getIrr());
             Double deltaPct = PpNumberUtil.rate(rec.getDeltaPercent());
             Double totalGainPct = deltaPct != null ? deltaPct : ttwror;
-            boolean closed = scaledShares <= 0L;
+            boolean closed = scaledShares == 0L;
             double dividendsTotal = PpNumberUtil.money(rec.getSumOfDividends());
 
             holdings.add(new HoldingItem(
@@ -101,7 +116,8 @@ public final class HoldingsReports {
                 closed,
                 ReportSupport.share(marketValue, totalValue),
                 round2(dividendsTotal),
-                sec.isRetired()
+                sec.isRetired(),
+                negativeShares
             ));
         }
         holdings.sort(Comparator.comparing(HoldingItem::closed)
@@ -134,6 +150,7 @@ public final class HoldingsReports {
             round2(totalValue),
             round2(securitiesValue),
             round2(cashValue),
+            ReportSupport.share(cashValue, totalValue),
             holdings,
             cashAccounts
         );

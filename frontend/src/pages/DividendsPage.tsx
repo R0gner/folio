@@ -169,7 +169,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
         id: 'name',
         header: t('dividends.security'),
         sortKey: 'name',
-        cellClassName: 'max-w-[320px]',
+        fill: true,
         cell: (sec) => <div className="font-medium text-fg truncate">{sec.name}</div>,
       },
       {
@@ -182,6 +182,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
       },
       {
         id: 'lastPaymentDate',
+        secondary: true,
         header: t('dividends.lastPayment'),
         align: 'right',
         sortKey: 'lastPaymentDate',

@@ -18,7 +18,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, useInfiniteLedgerQuery, usePatchAccountMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
-import { formatCurrency, formatDate, formatPercent, formatShares, formatSignedShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatSignedShares } from '@/lib/format';
 
 const selectEntries = (page: LedgerResponse) => page.entries;
 
@@ -121,16 +121,17 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
       {
         id: 'security',
         header: t('transactions.security'),
-        cellClassName: 'max-w-[280px]',
+        fill: true,
         cell: (p) => (
           <>
             <div className="font-medium text-fg truncate">{p.name}</div>
-            {p.isin && <div className="text-[11px] text-fg-subtle">{p.isin}</div>}
+            {p.isin && <div className="text-[11px] text-fg-subtle truncate">{p.isin}</div>}
           </>
         ),
       },
       {
         id: 'shares',
+        secondary: true,
         header: t('holdings.shares'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
@@ -138,12 +139,13 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
       },
       {
         id: 'price',
+        secondary: true,
         header: t('holdings.price'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
         cell: (p) => (
           <>
-            <div>{formatCurrency(p.price, p.securityCurrency, locale)}</div>
+            <div>{formatPrice(p.price, p.securityCurrency, locale)}</div>
             {p.priceDate && <div className="text-[11px] text-fg-subtle">{formatDate(p.priceDate, locale)}</div>}
           </>
         ),
@@ -188,7 +190,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
               <div className="text-sm font-medium text-fg truncate">{p.name}</div>
               <div className="text-[11px] text-fg-muted tabular-nums">
                 {t('instrument.shareCount', { count: p.shares, shares: formatShares(p.shares, locale) })} ×{' '}
-                {formatCurrency(p.price, p.securityCurrency, locale)}
+                {formatPrice(p.price, p.securityCurrency, locale)}
               </div>
             </>
           ),
@@ -237,14 +239,16 @@ function EntriesList({
       },
       {
         id: 'details',
+        secondary: true,
         header: t('accounts.details'),
-        cellClassName: 'max-w-[260px]',
+        fill: true,
         cell: (e) => <EntryDetails entry={e} />,
       },
     ];
     if (!isAccount) {
       cols.push({
         id: 'shares',
+        secondary: true,
         header: t('transactions.shares'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',

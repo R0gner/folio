@@ -123,7 +123,10 @@
     "returnPct": "Rendite %",
     "count_one": "{{count}} Position",
     "count_other": "{{count}} Positionen",
-    "depotValue": "Depotwert"
+    "totalValue": "Gesamtwert",
+    "cash": "Bargeld",
+    "negativeShares": "Negativer Bestand",
+    "noQuote": "Kein Kurs"
   },
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
@@ -246,7 +249,10 @@
     "empty": "Keine Trades entsprechen dem Filter.",
     "none": "Noch keine Trades.",
     "count_one": "{{count}} Trade",
-    "count_other": "{{count}} Trades"
+    "count_other": "{{count}} Trades",
+    "incomplete": "Trades unvollständig",
+    "sellWithoutHoldings": "mehr verkauft als im Bestand",
+    "transferWithoutHoldings": "mehr ausgebucht als im Bestand"
   },
   "auth": {
     "title": "Bei Folio anmelden",
@@ -548,6 +554,7 @@
   "list": {
     "search": "Suchen",
     "closeSearch": "Suche schließen",
+    "clearSearch": "Suche löschen",
     "sort": "Sortieren",
     "filter": "Filter",
     "filterActive": "Liste filtern ({{count}} aktiv)",
@@ -747,7 +754,7 @@
     "prefs-invalid": "Das ist keine Einstellungsdatei von Portfolio Performance.",
     "prefs-too-large": "Die Datei ist zu groß für eine Einstellungsdatei.",
     "pp-login-no-code": "In der eingefügten Adresse steht kein Login-Code (…/success?code=…&state=…).",
-    "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden. ({{reason}})",
+    "pp-login-failed": "Die Anmeldung bei Portfolio Performance hat nicht geklappt. Bitte neu anmelden.",
     "pp-login-unavailable": "Der PP-Login ist in dieser Version nicht verfügbar.",
     "credentials-not-saved": "Die Zugangsdaten konnten nicht gespeichert werden.",
     "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der API-Key prüfen lässt.",
@@ -791,5 +798,8 @@
     "reporting": "Berichte",
     "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}",
     "tabRules": "Regeln"
+  },
+  "treemap": {
+    "negativeNotInChart": "Negative Werte nicht dargestellt"
   }
 }

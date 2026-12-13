@@ -8,7 +8,8 @@ const TONES = {
   info: { icon: Info, className: 'border-border bg-surface-subtle text-fg-muted', iconClassName: 'text-accent' },
   success: { icon: CheckCircle2, className: 'border-positive/30 bg-positive/10 text-positive', iconClassName: '' },
   hint: { icon: Sparkles, className: 'border-accent/25 bg-accent/8 text-fg', iconClassName: 'text-accent' },
-  warning: { icon: TriangleAlert, className: 'border-warning/40 bg-warning/10 text-fg', iconClassName: 'text-warning' },
+  /** A state PP reports as a problem in the data (e.g. a sale without enough shares). */
+  warning: { icon: TriangleAlert, className: 'border-warning/30 bg-warning-bg text-fg', iconClassName: 'text-warning' },
 } as const;
 
 interface NoticeProps {
@@ -21,7 +22,7 @@ interface NoticeProps {
   className?: string;
 }
 
-/** Inline status line (read-only mode, "saved", tips). Errors use `ErrorBanner`/`QueryState` instead. */
+/** Inline status line (read-only mode, "saved", tips, data problems). Errors use `ErrorBanner`/`QueryState` instead. */
 export function Notice({ tone = 'info', children, onDismiss, actions, className }: NoticeProps) {
   const { t } = useTranslation();
   const { icon: Icon, className: toneClass, iconClassName } = TONES[tone];

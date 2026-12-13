@@ -172,7 +172,7 @@ export function DonutLegend<T extends DonutLegendItem>({
               onClick={() => onSelect(item)}
               onPointerEnter={(e) => e.pointerType === 'mouse' && onActiveChange(item.id)}
               className={cn(
-                'w-full flex items-center justify-between gap-2 min-h-[40px] max-md:min-h-11 py-1.5 px-1.5 rounded-lg text-left text-xs transition-colors',
+                'w-full flex items-center justify-between gap-2 min-h-[40px] tap:min-h-11 py-1.5 px-1.5 rounded-lg text-left text-xs transition-colors',
                 item.clickable ? 'cursor-pointer' : 'cursor-default',
                 item.id === activeId && 'bg-surface-hover',
               )}
@@ -188,7 +188,7 @@ export function DonutLegend<T extends DonutLegendItem>({
                 <span className="tabular-nums text-fg-muted hidden sm:@xs:inline">
                   {formatCurrency(item.value, currency, locale)}
                 </span>
-                <span className={cn('tabular-nums font-semibold w-14 text-right', item.weight < 0 ? 'text-negative' : 'text-fg')}>
+                <span className={cn('tabular-nums font-semibold w-14 text-right', (item.weight ?? 0) < 0 ? 'text-negative' : 'text-fg')}>
                   {formatPercent(item.weight, locale, { isRatio: true, fractionDigits: 1 })}
                 </span>
                 {item.clickable ? (

@@ -123,7 +123,10 @@
     "returnPct": "Return %",
     "count_one": "{{count}} position",
     "count_other": "{{count}} positions",
-    "depotValue": "Portfolio value"
+    "totalValue": "Total value",
+    "cash": "Cash",
+    "negativeShares": "Negative shares",
+    "noQuote": "No quote"
   },
   "instrument": {
     "backToHoldings": "Back to Holdings",
@@ -246,7 +249,10 @@
     "empty": "No trades match your filter.",
     "none": "No trades yet.",
     "count_one": "{{count}} trade",
-    "count_other": "{{count}} trades"
+    "count_other": "{{count}} trades",
+    "incomplete": "Trades incomplete",
+    "sellWithoutHoldings": "sold more than held",
+    "transferWithoutHoldings": "transferred out more than held"
   },
   "auth": {
     "title": "Sign in to Folio",
@@ -548,6 +554,7 @@
   "list": {
     "search": "Search",
     "closeSearch": "Close search",
+    "clearSearch": "Clear search",
     "sort": "Sort",
     "filter": "Filter",
     "filterActive": "Filter list ({{count}} active)",
@@ -747,7 +754,7 @@
     "prefs-invalid": "This is not a Portfolio Performance preferences file.",
     "prefs-too-large": "The file is too large for a preferences file.",
     "pp-login-no-code": "The pasted address contains no login code (…/success?code=…&state=…).",
-    "pp-login-failed": "Signing in to Portfolio Performance did not work. Please sign in again. ({{reason}})",
+    "pp-login-failed": "Signing in to Portfolio Performance did not work. Please sign in again.",
     "pp-login-unavailable": "The PP login is not available in this version.",
     "credentials-not-saved": "The credentials could not be saved.",
     "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with.",
@@ -791,5 +798,8 @@
     "reporting": "Reports",
     "currencyHint": "Default for every view. Base currency of the file: {{base}}",
     "tabRules": "Rules"
+  },
+  "treemap": {
+    "negativeNotInChart": "Negative values not shown"
   }
 }

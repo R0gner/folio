@@ -2373,7 +2373,7 @@ features:
   view:
     status: partial
     since: 0.1.0
-    note: Wertpapierbestände mit Einstand/Gewinn/Anteil; Kasse nicht in der Liste, geschlossene Positionen ausgeblendet
+    note: Wertpapierbestände und Konten mit Einstand/Gewinn/Anteil (Summe 100 %), negative Bestände und Positionen ohne Kurs markiert; geschlossene Positionen ausgeblendet
   edit:
     status: n/a
     since: null

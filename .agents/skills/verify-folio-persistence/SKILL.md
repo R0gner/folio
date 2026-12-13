@@ -24,7 +24,7 @@ Checker script: `.agents/skills/verify-folio-persistence/scripts/check-persisten
 
 ## One-Command Invocation
 
-Run from the repository root (`/home/pete/src/folio`):
+Run from the repository root:
 
 ```bash
 # 1. Verify the current protocol model (default bounds: ~1s, 96k states)
