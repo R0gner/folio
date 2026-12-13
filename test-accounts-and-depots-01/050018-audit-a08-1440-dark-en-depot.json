@@ -1,0 +1,249 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:35021/accounts/dc6fac85-6c6e-47f1-a968-2b5b84d90997",
+  "themeClass": "dark",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 29,
+  "undersizedTouchCount": 0,
+  "contrastIssueCount": 29,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Portfolio",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Analysis",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "IE00B4WXJJ64",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Dec 19, 2018",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "IE00B0M63177",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Dec 28, 2018",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "IE00B14X4M10",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Dec 28, 2018",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "IE00BDFL4P12",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Jan 08, 2019",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "US0231351067",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Feb 01, 2018",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "IE00B1YZSC51",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Dec 28, 2018",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "DE0007100000",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "May 21, 2024",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "LU0392495023",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Dec 28, 2018",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "US67066G1040",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Feb 01, 2022",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Foreign Currency Accounts USD",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Deposit Account",
+      "sel": "div",
+      "fontSize": 11
+    }
+  ]
+}
