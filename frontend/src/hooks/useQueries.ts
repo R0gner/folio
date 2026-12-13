@@ -337,7 +337,8 @@ export function useBackupsQuery() {
     queryKey: ['backups', selectedFileId],
     queryFn: () => api.getBackups(selectedFileId!),
     enabled: Boolean(selectedFileId) && authenticated,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -459,14 +460,24 @@ export function useRestoreBackupMutation() {
   });
 }
 
-export function useAuditLogQuery(limit = 50) {
+/**
+ * The activity log, newest first, loaded page by page. The Log lists also show writes from agents and
+ * other tabs, so they refresh whenever the window regains focus.
+ */
+export function useInfiniteAuditLogQuery(pageSize = 50) {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
-  return useQuery({
-    queryKey: ['audit', selectedFileId, limit],
-    queryFn: () => api.getAuditLog(selectedFileId!, limit),
+  return useInfiniteQuery({
+    queryKey: ['audit', selectedFileId, pageSize],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api.getAuditLog(selectedFileId!, { limit: pageSize, offset: pageParam }),
+    getNextPageParam: (lastPage) => {
+      const nextOffset = lastPage.offset + lastPage.entries.length;
+      return nextOffset < lastPage.totalCount ? nextOffset : undefined;
+    },
     enabled: Boolean(selectedFileId) && authenticated,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 }
 

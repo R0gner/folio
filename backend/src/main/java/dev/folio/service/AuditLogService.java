@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,9 +47,12 @@ public class AuditLogService {
         }
     }
 
+    /** One page of entries, newest first; {@code totalCount} counts every entry of the log. */
     public record AuditLogResponse(
         String fileId,
-        List<AuditEntry> entries
+        List<AuditEntry> entries,
+        int offset,
+        int totalCount
     ) {}
 
     private final Path dataDir;
@@ -102,14 +104,33 @@ public class AuditLogService {
     }
 
     public AuditLogResponse list(String fileId, int limit) throws IOException {
+        return list(fileId, limit, 0);
+    }
+
+    public AuditLogResponse list(String fileId, int limit, int offset) throws IOException {
         int safeLimit = Math.max(1, Math.min(limit, 500));
-        Path logFile = dataDir.resolve("audit").resolve(fileId + ".jsonl");
-        if (!Files.isRegularFile(logFile)) {
-            return new AuditLogResponse(fileId, List.of());
+        int safeOffset = Math.max(0, offset);
+        List<AuditEntry> all = readNewestFirst(fileId);
+        int from = Math.min(safeOffset, all.size());
+        int to = Math.min(from + safeLimit, all.size());
+        return new AuditLogResponse(fileId, List.copyOf(all.subList(from, to)), from, all.size());
+    }
+
+    /** The entry that names {@code backupId} (the write that took that pre-write snapshot), by backup id. */
+    public java.util.Map<String, AuditEntry> entriesByBackupId(String fileId) throws IOException {
+        java.util.Map<String, AuditEntry> byBackup = new java.util.HashMap<>();
+        for (AuditEntry e : readNewestFirst(fileId)) {
+            if (e.backupId() != null) byBackup.putIfAbsent(e.backupId(), e);
         }
+        return byBackup;
+    }
+
+    private List<AuditEntry> readNewestFirst(String fileId) throws IOException {
+        Path logFile = dataDir.resolve("audit").resolve(fileId + ".jsonl");
+        if (!Files.isRegularFile(logFile)) return List.of();
         List<String> lines = Files.readAllLines(logFile, StandardCharsets.UTF_8);
-        List<AuditEntry> entries = new ArrayList<>();
-        for (int i = lines.size() - 1; i >= 0 && entries.size() < safeLimit; i--) {
+        List<AuditEntry> entries = new ArrayList<>(lines.size());
+        for (int i = lines.size() - 1; i >= 0; i--) {
             String line = lines.get(i).trim();
             if (line.isEmpty()) continue;
             try {
@@ -118,7 +139,7 @@ public class AuditLogService {
                 log.warn("Skipping malformed audit line in {}: {}", logFile.getFileName(), e.getMessage());
             }
         }
-        return new AuditLogResponse(fileId, Collections.unmodifiableList(entries));
+        return entries;
     }
 
     private static final java.util.regex.Pattern LEGACY_CHANGESET = java.util.regex.Pattern.compile("^\\d+ changes: (.*)$");

@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { History, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
-import type { AuditEntry, BackupItem } from '@/api/types';
+import type { AuditEntry, AuditResponse, BackupItem } from '@/api/types';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
+import { usePagedRows } from '@/hooks/usePagedRows';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { ModalDialog } from '@/components/ui/Dialog';
 import { Notice } from '@/components/ui/Notice';
@@ -17,9 +18,9 @@ import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
-  useAuditLogQuery,
   useBackupsQuery,
   useHealthQuery,
+  useInfiniteAuditLogQuery,
   useRestoreBackupMutation,
 } from '@/hooks/useQueries';
 import { auditSummary, changeAmount, changeLabel } from '@/lib/auditText';
@@ -30,6 +31,7 @@ type ActivitySection = (typeof SECTIONS)[number];
 
 const LIST_SKELETON = <ListSkeleton rows={2} rowClassName="h-10" className="px-3.5 pb-4 md:px-5" />;
 const auditKey = (e: AuditEntry) => `${e.timestamp}-${e.action}-${e.backupId ?? ''}`;
+const selectEntries = (page: AuditResponse) => page.entries;
 
 export function ActivityPage() {
   const { t } = useTranslation();
@@ -41,8 +43,19 @@ export function ActivityPage() {
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
 
   const healthQuery = useHealthQuery();
-  const auditQuery = useAuditLogQuery(50);
+  const auditQuery = useInfiniteAuditLogQuery();
+  const { rows: auditEntries, firstPage: auditFirstPage, pagination: auditPagination } = usePagedRows(
+    auditQuery,
+    selectEntries,
+  );
   const backupsQuery = useBackupsQuery();
+  const { refetch: refetchAudit } = auditQuery;
+  const { refetch: refetchBackups } = backupsQuery;
+  // Agents and other tabs write too: a tab switch shows the current state.
+  const showSection = (next: ActivitySection) => {
+    setSection(next);
+    void (next === 'audit' ? refetchAudit() : refetchBackups());
+  };
   const restoreMutation = useRestoreBackupMutation();
   const { isPending: isRestoring, reset: resetRestore } = restoreMutation;
 
@@ -80,7 +93,7 @@ export function ActivityPage() {
   );
 
   // The change that triggered a pre-write snapshot names it in its audit entry.
-  const triggerOf = (b: BackupItem) => auditQuery.data?.entries.find((e) => e.backupId === b.backupId) ?? null;
+  const triggerOf = (b: BackupItem) => b.trigger ?? null;
   const triggerText = (b: BackupItem) => {
     const entry = triggerOf(b);
     return entry ? auditSummary(entry, t) : null;
@@ -137,10 +150,10 @@ export function ActivityPage() {
         tabs={
           <PageTabs
             value={section}
-            onValueChange={setSection}
+            onValueChange={showSection}
             ariaLabel={t('activity.title')}
             tabs={[
-              { value: 'audit', label: t('activity.tabAudit'), icon: History, count: auditQuery.data?.entries.length },
+              { value: 'audit', label: t('activity.tabAudit'), icon: History, count: auditFirstPage?.totalCount },
               {
                 value: 'backups',
                 label: t('activity.tabBackups'),
@@ -168,9 +181,10 @@ export function ActivityPage() {
         {section === 'audit' && (
           <PageSection>
             <QueryState query={auditQuery} loading={LIST_SKELETON} errorClassName="p-4">
-              {(audit) => (
+              {() => (
                 <PagedList
-                  rows={audit.entries}
+                  rows={auditEntries}
+                  pagination={auditPagination}
                   columns={auditColumns}
                   getRowKey={auditKey}
                   rowType="event"

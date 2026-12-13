@@ -20,6 +20,7 @@ function isSettingsTab(value: string | null): value is SettingsTab {
 /** App settings: appearance, default reporting currency, quote sources and accounting rules (`?tab=`). */
 export function SettingsPage() {
   const { t } = useTranslation();
+  const { selectedFileId } = usePortfolio();
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
   const tab: SettingsTab = isSettingsTab(raw) ? raw : 'general';
@@ -46,7 +47,7 @@ export function SettingsPage() {
       <TabPanel index={SETTINGS_TABS.indexOf(tab)}>
         {tab === 'general' && <GeneralSettings />}
         {tab === 'quote-sources' && <QuoteSourcesSettings />}
-        {tab === 'rules' && <AccountingRulesSettings />}
+        {tab === 'rules' && <AccountingRulesSettings key={selectedFileId} />}
       </TabPanel>
     </Page>
   );

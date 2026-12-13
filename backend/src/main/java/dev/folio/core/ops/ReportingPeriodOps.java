@@ -87,6 +87,9 @@ public final class ReportingPeriodOps {
                         String c = parse(code).getCode();
                         if (!next.contains(c)) next.add(c);
                     }
+                    if (set(client).getConfigurations().findAny().isPresent() && codes(client).equals(next)) {
+                        return OpOutcome.unchanged("reporting-periods", next, "Reporting periods unchanged");
+                    }
                     store(client, next);
                     return OpOutcome.changed("reporting-periods", next, "Set " + next.size() + " reporting periods");
                 })

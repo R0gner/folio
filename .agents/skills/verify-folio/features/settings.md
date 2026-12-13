@@ -7,7 +7,7 @@
 - `settings-general-appearance`: theme (`Light` / `Dark` segmented control, label `Theme`) and language (`Deutsch` / `English`, label `Language`). Both are device preferences (localStorage) and apply at once.
 - `settings-general-reporting`: default reporting currency (`Reporting currency` select, hint names the file's base currency); every view converts into it on the backend.
 - `settings-quote-sources`: PP account login and API keys, see [`quote-sources-and-notices.md`](quote-sources-and-notices.md).
-- `settings-rules`: the accounting rules Markdown (`<dataDir>/accounting-rules.md`, read by agents via MCP resource `folio://accounting-rules`) with `Preview | Edit`, save and copy. Read-only in Demo Mode / `FOLIO_READ_ONLY=true`.
+- `settings-rules`: the accounting rules Markdown of the selected file (`<dataDir>/<fileId>.accounting.md`, read by agents via `folio_get_accounting_rules` or the MCP resource `folio://files/{fileId}/accounting-rules`; `folio://accounting-rules` only serves global rules / the starter template) with `Preview | Edit`, save and copy. Read-only in Demo Mode / `FOLIO_READ_ONLY=true`.
 
 ## How to get to it (user POV)
 
@@ -33,3 +33,6 @@ Preconditions:
 
 - Segmented control options are buttons with `aria-pressed` inside a `group` named after the setting; if a name is ambiguous, check the ARIA snapshot (`$CTRL browser snapshot --aria`).
 - Theme, language and currency persist per device in localStorage; a fresh headless profile always starts with the defaults.
+- An unsaved rules draft (and the Preview/Edit mode) is kept per file in session storage, so switching Settings tabs or pages does not drop it; Save or Discard clears it.
+- The rules preview hides HTML comments (the starter template's per-section notes); Edit shows them.
+- Saves are last-write-wins: concurrent saves run one after the other, there is no conflict check between two open editors.

@@ -215,10 +215,10 @@ public class McpRoutes {
             case "folio_list_backups" -> Map.of("fileId", reqStr(args, "fileId"),
                 "backups", writeService.listBackups(reqStr(args, "fileId")));
             case "folio_get_audit_log" -> writeService.listAudit(
-                reqStr(args, "fileId"), optInt(args, "limit", 50));
+                reqStr(args, "fileId"), optInt(args, "limit", 50), optInt(args, "offset", 0));
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
             case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
-                reqStr(args, "fileId"), reqStr(args, "content"), optStr(args, "scope", "file"), "mcp");
+                reqStr(args, "fileId"), rawStr(args, "content"), optStr(args, "scope", "file"), "mcp");
             case "folio_create_instrument" -> writeService.createInstrument(reqStr(args, "fileId"),
                 mapper.treeToValue(args, InstrumentOps.CreateInput.class), optStr(args, "source", "mcp"));
             case "folio_update_instrument" -> writeService.patchInstrument(reqStr(args, "fileId"),
@@ -270,7 +270,7 @@ public class McpRoutes {
         resources.add(Map.of(
             "uri", "folio://accounting-rules",
             "name", "Folio Global Accounting Rules",
-            "description", "Global or default accounting guidelines for broker sync agents.",
+            "description", "Global accounting rules (saved with scope=global) or the starter template. Rules saved for one file, as the web UI does, are at folio://files/{fileId}/accounting-rules.",
             "mimeType", "text/markdown"
         ));
         for (PortfolioRegistry.FileSummary f : registry.listFiles()) {
@@ -446,8 +446,9 @@ public class McpRoutes {
             objSchema(Map.of("query", strProp("Search query (ISIN, ticker, or name)")), List.of("query"))));
         tools.add(tool("folio_list_backups", "List Pre-Write Snapshot Backups for a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
-        tools.add(tool("folio_get_audit_log", "Get recent append-only audit log entries for a file.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "limit", intProp("Max entries (default 50)")), List.of("fileId"))));
+        tools.add(tool("folio_get_audit_log", "Get append-only audit log entries for a file, newest first (paged with limit/offset).",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "limit", intProp("Max entries (default 50, max 500)"),
+                "offset", intProp("Entries to skip, newest first (default 0); totalCount says how many exist")), List.of("fileId"))));
         tools.add(tool("folio_get_accounting_rules", "Read active accounting guidelines markdown for a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry.",
@@ -618,6 +619,14 @@ public class McpRoutes {
         String val = optStr(args, field);
         if (val == null) throw new IllegalArgumentException("Missing required argument '" + field + "'");
         return val;
+    }
+
+    /** A required text argument kept byte for byte (Markdown content); only the blank check ignores whitespace. */
+    private static String rawStr(JsonNode args, String field) {
+        if (args == null || !args.has(field) || args.get(field).isNull() || args.get(field).asText().isBlank()) {
+            throw new IllegalArgumentException("Missing required argument '" + field + "'");
+        }
+        return args.get(field).asText();
     }
 
     private static String optStr(JsonNode args, String field) {

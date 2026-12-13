@@ -333,6 +333,8 @@
     "changes": "Changes",
     "entry": "Activity",
     "ops": {
+      "backup_restore_one": "Backup restored",
+      "backup_restore_other": "{{count}} backups restored",
       "import_pdf_one": "PDF imported",
       "import_pdf_other": "{{count}} PDF imports",
       "import_csv_one": "CSV imported",
@@ -431,7 +433,9 @@
       "latestFeed": "Quote source",
       "latestFeedUrl": "Quote source",
       "note": "Note",
-      "retired": "Active state"
+      "retired": "Active state",
+      "referenceAccount": "Reference account",
+      "securities": "Securities"
     }
   },
   "common": {

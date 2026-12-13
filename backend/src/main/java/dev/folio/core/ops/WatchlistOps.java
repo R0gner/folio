@@ -64,6 +64,8 @@ public final class WatchlistOps {
                 "WATCHLIST_UPDATED",
                 (client, in, ctx) -> {
                     Watchlist w = require(client, in.name());
+                    String nameBefore = w.getName();
+                    List<Security> before = new ArrayList<>(w.getSecurities());
                     if (in.newName() != null) {
                         String name = Inputs.required(in.newName(), "newName");
                         requireUnique(client, name, w);
@@ -81,7 +83,15 @@ public final class WatchlistOps {
                     }
                     if (in.remove() != null) w.getSecurities().removeAll(resolve(client, in.remove()));
                     WatchlistState s = state(w);
-                    return OpOutcome.changed(w.getName(), s, "Updated watchlist '" + w.getName() + "'").on(w.getName());
+                    List<String> fields = new ArrayList<>();
+                    if (!w.getName().equals(nameBefore)) fields.add("name");
+                    if (!w.getSecurities().equals(before)) fields.add("securities");
+                    if (fields.isEmpty()) {
+                        return OpOutcome.unchanged(w.getName(), s, "No change to watchlist '" + w.getName() + "'")
+                            .on(w.getName());
+                    }
+                    return OpOutcome.changed(w.getName(), s, "Updated watchlist '" + w.getName() + "'")
+                        .on(w.getName()).withFields(fields);
                 }),
             Operation.of("watchlist.delete", "Delete a watchlist (the securities stay).", DeleteInput.class,
                 "WATCHLIST_DELETED",

@@ -183,10 +183,18 @@ public final class InstrumentOps {
                     if (in.latestFeedUrl() != null) sec.setLatestFeedURL(trimToNull(in.latestFeedUrl()));
                     if (in.note() != null) sec.setNote(trimToNull(in.note()));
                     if (in.retired() != null) sec.setRetired(in.retired());
-                    boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview() && fetchHistorical(sec);
-                    return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched),
+                    boolean fetch = Boolean.TRUE.equals(in.fetchQuotes());
+                    boolean fetched = fetch && !ctx.preview() && fetchHistorical(sec);
+                    List<String> fields = changedKeys(before, masterData(sec));
+                    InstrumentResult result = new InstrumentResult(info(sec), fetched);
+                    // The preview cannot know what the feed returns, so a requested fetch counts as a change there.
+                    if (fields.isEmpty() && !fetched && !(fetch && ctx.preview())) {
+                        return OpOutcome.unchanged(sec.getUUID(), result,
+                            "No change to instrument '" + sec.getName() + "'").on(sec.getName());
+                    }
+                    return OpOutcome.changed(sec.getUUID(), result,
                         "Updated instrument '" + sec.getName() + "' (" + sec.getUUID() + ")")
-                        .on(sec.getName()).withFields(changedKeys(before, masterData(sec)));
+                        .on(sec.getName()).withFields(fields);
                 }),
             Operation.of("instrument.delete", "Delete a security that has no transactions and no savings plan. "
                     + "Its prices, events, watchlist entries and taxonomy assignments go with it.",
@@ -252,12 +260,15 @@ public final class InstrumentOps {
                     }
                     int before = sec.getPrices().size();
                     // The preview cannot know what the feed returns; it reports a change so the commit runs.
+                    // A commit that finds no new quotes is a no-op, and the executor then writes nothing.
                     boolean fetched = !ctx.preview() && fetchHistorical(sec);
                     if (!ctx.preview() && !fetched) ctx.warn("No new quotes for '" + sec.getName() + "'.");
-                    return OpOutcome.changed(sec.getUUID(),
-                        new PricesChanged(sec.getUUID(), sec.getPrices().size() - before, sec.getPrices().size()),
-                        "Refreshed quotes of '" + sec.getName() + "'")
-                        .on(sec.getName()).withCount(Math.max(0, sec.getPrices().size() - before));
+                    PricesChanged res = new PricesChanged(sec.getUUID(), sec.getPrices().size() - before,
+                        sec.getPrices().size());
+                    String summary = "Refreshed quotes of '" + sec.getName() + "'";
+                    OpOutcome out = ctx.preview() || fetched ? OpOutcome.changed(sec.getUUID(), res, summary)
+                        : OpOutcome.unchanged(sec.getUUID(), res, summary);
+                    return out.on(sec.getName()).withCount(Math.max(0, sec.getPrices().size() - before));
                 }),
             Operation.of("instrument.addEvent", "Record a stock split or a note on a security's chart.",
                 EventInput.class, "EVENT_ADDED",

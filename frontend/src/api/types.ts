@@ -566,6 +566,8 @@ export interface BackupItem {
   createdAt: string;
   sizeBytes: number;
   sha256: string;
+  /** Audit entry of the write that took this snapshot; null when the log no longer holds it. */
+  trigger: AuditEntry | null;
 }
 
 export interface BackupsResponse {
@@ -608,7 +610,10 @@ export interface AuditChange {
 
 export interface AuditResponse {
   fileId: string;
+  /** One page, newest first. */
   entries: AuditEntry[];
+  offset: number;
+  totalCount: number;
 }
 
 export interface AccountingRulesResponse {

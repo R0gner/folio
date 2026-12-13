@@ -56,7 +56,8 @@ import name.abuchen.portfolio.model.Client;
  *   <li>if the preview changed nothing (e.g. only duplicates), return without snapshot or save</li>
  *   <li>commit under the write lock: one pre-write snapshot, apply all changes to the live client,
  *       one atomic save (mtime/SHA guard); any failure restores the client from the snapshot or
- *       poisons the portfolio</li>
+ *       poisons the portfolio. A commit that turns out to change nothing (no new quotes) or that failed
+ *       without replacing the file drops its snapshot again</li>
  *   <li>invalidate caches and write one audit entry for the whole changeset</li>
  * </ol>
  */
@@ -190,6 +191,12 @@ public class MutationExecutor {
             Run committed;
             try {
                 committed = run(managed.client(), changes, false, src);
+                if (!committed.changed()) {
+                    // Only operations whose preview cannot know the outcome (quote downloads) get here; an
+                    // operation that reports no change has not touched the Client, so nothing is saved.
+                    persistence.discardSnapshotIfUnchanged(managed, backupId);
+                    return response(fileId, false, managed.revision(), null, committed);
+                }
                 persistence.saveAtomically(managed, false);
             } catch (IOException | RuntimeException e) {
                 rollbackFromSnapshotOrPoison(managed, backupId, prevMtime, prevSha, e);
@@ -341,6 +348,8 @@ public class MutationExecutor {
                 managed.path().getParent(), managed.fileId()).resolve(backupId);
             Client clean = readAdapter.load(snapshotFile, managed.password());
             managed.rollbackState(clean, prevMtime, prevSha);
+            // A write that never replaced the file leaves no restore point behind.
+            persistence.discardSnapshotIfUnchanged(managed, backupId);
         } catch (Exception rollbackErr) {
             managed.poison("Write failed (" + cause.getMessage() + ") and snapshot rollback failed ("
                 + rollbackErr.getMessage() + ").");

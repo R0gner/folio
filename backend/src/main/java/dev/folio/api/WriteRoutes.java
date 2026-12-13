@@ -5,7 +5,6 @@ import dev.folio.core.model.ChangeModels.OperationsResponse;
 import dev.folio.core.model.ImportModels.ImportResponse;
 import dev.folio.core.model.WriteModels.*;
 import dev.folio.service.ImportService;
-import dev.folio.service.PersistenceService.BackupInfo;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.WriteService;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -23,7 +22,7 @@ import java.util.List;
  */
 public class WriteRoutes {
 
-    public record BackupsListResponse(String fileId, List<BackupInfo> backups) {}
+    public record BackupsListResponse(String fileId, List<WriteService.BackupItem> backups) {}
 
     public record CreateFileRequest(String name, String baseCurrency, String format, String source) {}
 
@@ -151,7 +150,8 @@ public class WriteRoutes {
         app.get("/api/v1/files/{id}/audit", ctx -> {
             String id = ctx.pathParam("id");
             int limit = QueryParams.optionalInt(ctx, "limit", 50, 1, 500);
-            ctx.json(writeService.listAudit(id, limit));
+            int offset = QueryParams.optionalInt(ctx, "offset", 0, 0, Integer.MAX_VALUE);
+            ctx.json(writeService.listAudit(id, limit, offset));
         });
 
         app.get("/api/v1/files/{id}/accounting-rules", ctx -> {

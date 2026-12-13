@@ -677,15 +677,15 @@ export const api = {
 
   restoreBackup: (fileId: string, backupId: string) =>
     request<RestoreBackupResponse>(
-      `/files/${encodeURIComponent(fileId)}/backups/${encodeURIComponent(backupId)}/restore`,
+      `/files/${encodeURIComponent(fileId)}/backups/${encodeURIComponent(backupId)}/restore${buildQuery({ source: 'web-ui' })}`,
       { method: 'POST' },
     ),
 
-  getAuditLog: (fileId: string, limit = 50) =>
+  getAuditLog: (fileId: string, params: { limit: number; offset: number }) =>
     IS_DEMO_MODE
-      ? Promise.resolve<AuditResponse>({ fileId, entries: [] })
+      ? Promise.resolve<AuditResponse>({ fileId, entries: [], offset: 0, totalCount: 0 })
       : request<AuditResponse>(
-          `/files/${encodeURIComponent(fileId)}/audit${buildQuery({ limit })}`,
+          `/files/${encodeURIComponent(fileId)}/audit${buildQuery(params)}`,
         ),
 
   getAccountingRules: (fileId: string, lang: 'en' | 'de' = 'en') => {
