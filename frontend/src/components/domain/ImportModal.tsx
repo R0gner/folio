@@ -645,7 +645,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                               </div>
                               {it.shares !== null && it.shares !== 0 && (
                                 <div className="text-[11px] text-fg-muted">
-                                  {formatShares(it.shares, locale)} {t('instrument.shares')}
+                                  {t('instrument.shareCount', { count: it.shares, shares: formatShares(it.shares, locale) })}
                                 </div>
                               )}
                             </div>

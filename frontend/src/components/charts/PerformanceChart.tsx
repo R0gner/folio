@@ -3,7 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCompactAxis, formatCurrency, formatDate, formatPercent } from '@/lib/format';
+import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
@@ -189,7 +189,7 @@ export function PerformanceChart({
           fontSize: 10,
           formatter: (val: number) =>
             mode === 'percent'
-              ? formatPercent(val, locale, { isRatio: true, fractionDigits: 0 })
+              ? formatPercentAxis(val, locale)
               : formatCompactAxis(val, currency, locale),
         },
       },

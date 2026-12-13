@@ -6,7 +6,7 @@ When `FOLIO_DATA_DIR` holds no `*.portfolio` / `*.xml`, the web UI shows a full-
 
 - `first-start-import` drops (or chooses via `Choose file`) a Portfolio Performance file (`.portfolio` / `.xml`, first file only) onto the `Import a Portfolio Performance file` zone: `POST /api/v1/files/import` copies it into the data folder (name sanitised, e.g. `My Depot (2).xml` -> `My Depot 2.xml`), then the app opens it. Errors (not a PP file, encrypted, name taken, read-only, too large) show inline in the drop-zone card.
 - `first-start-create` `Start a new portfolio`: `Name`, `Base currency` (12 currencies, default EUR), optional `Depot` and `Cash account` (prefilled with the localized defaults, e.g. `Depot` / `Cash account` in English, `Depot` / `Verrechnungskonto` in German; empty skips them), `Create` (disabled while the name is blank). `POST /api/v1/files` creates `<Name>.portfolio`, then one changeset `account.create` + `depot.create` with the account as reference account; the app opens the new file.
-- `first-start-folder` a file put into the data folder by hand is listed by `GET /files` right away (file watcher); the open welcome screen switches on the next files refetch (window focus after the 60 s stale time, or reload). Footer hint: `Files placed in the data directory appear automatically.`
+- `first-start-folder` a file put into the data folder by hand is listed by `GET /files` right away (file watcher); the open welcome screen switches on the next files poll (every 15 s, or at once on window focus). Footer hint: `Files placed in the data directory appear automatically.`
 
 ## How to get to it (user POV)
 

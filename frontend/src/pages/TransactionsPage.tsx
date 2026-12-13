@@ -145,7 +145,7 @@ export function TransactionsPage() {
         </div>
         {tx.shares !== null && tx.shares !== 0 && (
           <div className="text-[11px] text-fg-muted tabular-nums">
-            {formatShares(tx.shares, locale)} {t('instrument.shares')}
+            {t('instrument.shareCount', { count: tx.shares, shares: formatShares(tx.shares, locale) })}
           </div>
         )}
       </>

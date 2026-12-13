@@ -42,3 +42,4 @@ Preconditions:
 - `sample.xml` has no interest bookings, so the `Interest` legend entry and KPI sub-value do not appear with the fixture.
 - A double click or double tap on a donut slice or legend row drills one level (the repeat press within 500 ms is dropped instead of hitting the next level's row).
 - PP's pseudo category `$unassigned$` arrives as `Unassigned` from every endpoint (`/overview` allocation too, with the fixed color `#94a3b8`); the web UI shows it translated (`Nicht zugeordnet`) in donut, legend, tree, treemap and Over Time. Positions inside a category are ordered by value, then name, so the order is the same after a restart.
+- The Dividend Income chart labels months per locale (`Mar 2019` / `März 2019`, last label kept inside the chart) and shows negative interest (`INTEREST_CHARGE`) as its own tooltip row and bar.

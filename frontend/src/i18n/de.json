@@ -23,6 +23,7 @@
     "mobile": "Mobile Navigation"
   },
   "controls": {
+    "skipToContent": "Zum Inhalt springen",
     "allDepots": "Alle Konten & Depots",
     "portfolioFile": "Portfolio-Datei",
     "depotFilter": "Konten & Depots",
@@ -129,7 +130,8 @@
     "buyMarker": "Kauf",
     "sellMarker": "Verkauf",
     "positionSummary": "Positionsübersicht",
-    "shares": "Stück",
+    "shareCount_one": "{{shares}} Stück",
+    "shareCount_other": "{{shares}} Stück",
     "marketValue": "Marktwert",
     "costBasis": "Einstandswert",
     "averagePrice": "Ø Einstandskurs",

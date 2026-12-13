@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -195,6 +195,18 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     staleTime: 5 * 60_000,
   });
   const reportingPeriods = useMemo(() => periodsQuery.data?.periods ?? [], [periodsQuery.data]);
+  // A selected custom period removed elsewhere (another tab, an agent) falls back to the default.
+  const knownPeriods = useRef<{ fileId: string | null; codes: Set<string> } | null>(null);
+  const customCode = typeof timeframe === 'string' ? null : timeframe.code;
+  useEffect(() => {
+    if (!periodsQuery.data) return;
+    const codes = new Set(periodsQuery.data.periods.map((p) => p.code));
+    const previous = knownPeriods.current;
+    knownPeriods.current = { fileId: activeFileId, codes };
+    if (customCode && previous?.fileId === activeFileId && previous.codes.has(customCode) && !codes.has(customCode)) {
+      setTimeframe('MAX');
+    }
+  }, [periodsQuery.data, activeFileId, customCode, setTimeframe]);
   const dateRange = useMemo(() => {
     if (typeof timeframe === 'string') return timeframeToDateRange(timeframe);
     // the file's list re-resolves relative periods each day; the stored range covers the first render

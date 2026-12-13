@@ -32,6 +32,8 @@ export interface ChartPoint {
 
 const LONG_PRESS_MS = 200;
 const MOVE_CANCEL_PX = 8;
+const COMPAT_MOUSE_MS = 800;
+const COMPAT_MOUSE_EVENTS = ['mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const;
 
 export function EChart({
   option,
@@ -200,6 +202,15 @@ export function EChart({
       }
     };
 
+    // After a tap the browser still fires compatibility mouse events (mousemove, click). ECharts shows
+    // the tooltip on that click and nothing hides it again, so they are kept away from zrender too.
+    let lastTouchEnd = 0;
+    const blockCompatMouse = (e: MouseEvent) => {
+      if (Date.now() - lastTouchEnd < COMPAT_MOUSE_MS) {
+        e.stopPropagation();
+      }
+    };
+
     const onTouchStart = (e: TouchEvent) => {
       e.stopPropagation();
       if (e.touches.length !== 1) {
@@ -241,6 +252,7 @@ export function EChart({
 
     const endScrub = (e: TouchEvent) => {
       e.stopPropagation();
+      lastTouchEnd = Date.now();
       const wasTap = !scrubbing && !moved && e.type === 'touchend';
       clearTimer();
       if (wasTap) onTouchTapRef.current?.(toPoint(startX, startY));
@@ -251,6 +263,7 @@ export function EChart({
     el.addEventListener('pointerdown', blockTouchPointer, { capture: true });
     el.addEventListener('pointermove', blockTouchPointer, { capture: true });
     el.addEventListener('pointerup', blockTouchPointer, { capture: true });
+    for (const type of COMPAT_MOUSE_EVENTS) el.addEventListener(type, blockCompatMouse, { capture: true });
     el.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     el.addEventListener('touchmove', onTouchMove, { capture: true, passive: false });
     el.addEventListener('touchend', endScrub, { capture: true, passive: true });
@@ -261,6 +274,7 @@ export function EChart({
       el.removeEventListener('pointerdown', blockTouchPointer, { capture: true });
       el.removeEventListener('pointermove', blockTouchPointer, { capture: true });
       el.removeEventListener('pointerup', blockTouchPointer, { capture: true });
+      for (const type of COMPAT_MOUSE_EVENTS) el.removeEventListener(type, blockCompatMouse, { capture: true });
       el.removeEventListener('touchstart', onTouchStart, { capture: true });
       el.removeEventListener('touchmove', onTouchMove, { capture: true });
       el.removeEventListener('touchend', endScrub, { capture: true });

@@ -92,10 +92,12 @@ export function PageTabs<T extends string>({
             role="tab"
             aria-selected={active}
             tabIndex={active || index < 0 ? 0 : -1}
+            // The badge is inline, so the computed name would run label and count together ("Trades1").
+            aria-label={tab.count !== undefined ? `${tab.label} (${tab.count})` : undefined}
             onClick={() => onValueChange(tab.value)}
             className={cn(
-              'flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-1.5 md:px-0.5 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
-              'focus:outline-none focus-visible:text-fg focus-visible:underline',
+              'flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-1.5 md:px-0.5 rounded-md text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
+              'focus:outline-none focus-visible:text-fg focus-visible:ring-2 max-md:focus-visible:ring-inset focus-visible:ring-accent/60',
               active ? 'text-fg' : 'text-fg-muted hover:text-fg',
             )}
           >
