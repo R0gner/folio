@@ -5,6 +5,8 @@ export interface AuthContextValue {
   authenticated: boolean;
   isChecking: boolean;
   proxyAuthExpired: boolean;
+  /** The password session ended while the app was open (expired or revoked), not a fresh visit or logout. */
+  sessionExpired: boolean;
   login: (password: string) => Promise<void>;
   logout: () => Promise<void>;
   retryExternalAuth: () => void;

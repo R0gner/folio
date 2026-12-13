@@ -1,4 +1,4 @@
-import { Check, LogOut, RefreshCw, Upload } from 'lucide-react';
+import { AlertTriangle, Check, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { CategoryFilter } from '@/components/domain/CategoryFilter';
@@ -21,6 +21,7 @@ import {
   useRefreshQuotesMutation,
 } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
+import { errorMessage } from '@/lib/errors';
 
 interface ControlLayoutProps {
   layout: 'desktop' | 'mobile';
@@ -101,6 +102,23 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
   const isReadOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
   const isMobile = layout === 'mobile';
 
+  const failedCount = refreshMutation.data?.failedSecurities ?? 0;
+  const refresh = refreshMutation.isPending
+    ? 'busy'
+    : refreshMutation.isError
+      ? 'failed'
+      : refreshMutation.isSuccess
+        ? failedCount > 0 ? 'partial' : 'done'
+        : 'idle';
+  const refreshLabel = {
+    busy: t('controls.refreshingQuotes'),
+    failed: t('controls.quotesRefreshFailed'),
+    partial: t('controls.quotesPartlyRefreshed', { count: failedCount }),
+    done: t('controls.quotesRefreshed'),
+    idle: t('controls.refreshQuotes'),
+  }[refresh];
+  const refreshDetail = refresh === 'failed' ? errorMessage(refreshMutation.error) : undefined;
+
   return (
     <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
       {/* Import PDF / CSV (hidden cleanly in Demo Mode or Read-Only mode) */}
@@ -119,32 +137,44 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
         </Button>
       )}
 
-      {/* Manual EoD Quote Refresh */}
-      <Button
-        variant="secondary"
-        size={isMobile ? 'lg' : 'sm'}
-        onClick={() => {
-          if (!isReadOnly) refreshMutation.mutate();
-        }}
-        disabled={isReadOnly || !selectedFileId}
-        busy={refreshMutation.isPending}
-        aria-label={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
-        title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
-        className={cn(isMobile && 'w-full h-11')}
-      >
-        {refreshMutation.isSuccess && !refreshMutation.isPending ? (
-          <Check className="h-3.5 w-3.5 text-positive" />
-        ) : (
-          <RefreshCw className="h-3.5 w-3.5" />
-        )}
-        <span className={cn(!isMobile && 'hidden xl:inline')}>
-          {refreshMutation.isPending
-            ? t('controls.refreshingQuotes')
-            : refreshMutation.isSuccess
-              ? t('controls.quotesRefreshed')
-              : t('controls.refreshQuotes')}
-        </span>
-      </Button>
+      {/* Manual EoD Quote Refresh (hidden in read-only mode like Import; the demo explains itself) */}
+      {(IS_DEMO_MODE || !isReadOnly) && (
+        <Button
+          variant="secondary"
+          size={isMobile ? 'lg' : 'sm'}
+          onClick={() => {
+            if (!isReadOnly) refreshMutation.mutate();
+          }}
+          disabled={isReadOnly || !selectedFileId}
+          busy={refreshMutation.isPending}
+          aria-label={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : t('controls.refreshQuotes')}
+          title={IS_DEMO_MODE ? t('controls.demoRefreshDisabled') : (refreshDetail ?? t('controls.refreshQuotes'))}
+          className={cn(isMobile && 'w-full h-11')}
+        >
+          {refresh === 'done' ? (
+            <Check className="h-3.5 w-3.5 text-positive" />
+          ) : refresh === 'partial' ? (
+            <AlertTriangle className="h-3.5 w-3.5 text-warning" />
+          ) : refresh === 'failed' ? (
+            <AlertTriangle className="h-3.5 w-3.5 text-negative" />
+          ) : (
+            <RefreshCw className="h-3.5 w-3.5" />
+          )}
+          <span
+            className={cn(
+              !isMobile && 'hidden xl:inline',
+              refresh === 'partial' && 'text-warning',
+              refresh === 'failed' && 'text-negative',
+            )}
+          >
+            {refreshLabel}
+          </span>
+        </Button>
+      )}
+      {/* Announces the result: the label above is hidden on narrower desktops */}
+      <span role="status" className="sr-only">
+        {refresh === 'idle' || refresh === 'busy' ? '' : [refreshLabel, refreshDetail].filter(Boolean).join(': ')}
+      </span>
 
       {/* Logout (only when password auth is active) */}
       {authMode === 'password' && (

@@ -4,8 +4,8 @@ PP core fetches every price; Folio only supplies the credentials some of PP's qu
 
 ## Sub-features
 
-- `quote-sources-page` (Settings → `Quote sources`, `/settings?tab=quote-sources`; the old `/quote-sources` redirects there): PP account block (status, sign-in in two steps, check, sign out), API key list (warning mark = used but missing, check = stored, masked `••••1234` hint), and where the desktop prefs file lives per OS.
-- `prefs-import`: upload of the desktop `name.abuchen.portfolio.ui.prefs` (header button) or the same file in the data dir / `FOLIO_PP_PREFS_FILE`, imported at start when its hash changed. Only known keys are taken; a file without one is rejected (`422`).
+- `quote-sources-page` (Settings → `Quote sources`, `/settings?tab=quote-sources`; the old `/quote-sources` redirects there): PP account block (status, sign-in in two steps, check, sign out), API key list (warning mark = used but missing, check = stored, masked `••••1234` hint; the key field is a password input), and where the desktop prefs file lives per OS.
+- `prefs-import`: upload of the desktop `name.abuchen.portfolio.ui.prefs` (header button) or the same file in the data dir / `FOLIO_PP_PREFS_FILE`, imported at start when its hash changed. Only known keys are taken; a file without one is rejected (`422`). `PUT /quote-sources/{id}/keys` is all or nothing: one unknown key name rejects the request (`422 quote-source-unknown`) and changes no stored key.
 - `pp-login`: `POST /quote-sources/pp/login` returns PP's authorize URL (PKCE, PP's own OAuth client); the browser lands on `http://localhost:4996x/success?code&state` (error page), the user pastes that address, Folio replays only `code`/`state` against PP's callback server inside the container. Token: `<dataDir>/quote-sources/pp-token` (PP format). Daily check refreshes the token; a rejected token turns the notice red (`quote-source-expired`).
 - `refresh-gate`: quote refresh skips securities whose source lacks credentials (`missingCredentials` in the result) and records per-feed failures for `quote-refresh-failed` notices.
 - `alerts` (`/notices`, nav "Alerts"/"Meldungen" in the pinned sidebar footer): tabs Warnings (state-derived, rows open a sheet with affected securities in `ErrorDetail`) and Errors (`errorLog`: unexpected failures with stack trace, "Done"/"All done"). Sidebar count is orange, red while errors are open; collapsed sidebar and mobile menu button show a dot.
@@ -24,7 +24,7 @@ Preconditions:
 - Folio is launched against a disposable copy of `fixtures/` via `control-folio launch`, `control-folio doctor` reports `ok: true`, and headless Chrome runs via `control-folio browser start`.
 
 - **No notice on the fixture.** Run `$CTRL api GET /api/v1/notices`. `sample.xml` uses PP sample symbols only, so the list is empty and the sidebar shows no badge.
-- **Missing-source notice.** Change one PP ticker (e.g. `IQQY.DE` → `IQQY.XX`) in the disposable copy, wait for the auto-reload, run `$CTRL api GET /api/v1/notices`. It returns `quote-source-missing:PP` with count 1; `$CTRL browser open /notices --viewport 1440x900` shows it under `Warnings` with the orange badge.
+- **Missing-source notice.** Change one PP ticker (e.g. `IQQY.DE` → `IQQY.XX`) in the disposable copy, wait for the auto-reload, run `$CTRL api GET /api/v1/notices`. It returns `quote-source-missing:PP` with count 1, `items` naming the security and the message `1 security uses Portfolio Performance without a login…`; the row's sheet lists it; `$CTRL browser open /notices --viewport 1440x900` shows it under `Warnings` with the orange badge.
 - **Prefs import.** Upload a prefs file containing `EOD_HISTORICAL_DATA_API_KEY=x` to `POST /api/v1/quote-sources/import-prefs`. Returns `imported: ["EODHISTORICALDATA"]`; open `/settings?tab=quote-sources`, the key list shows a masked `••••` hint.
 - **Proof.** `$CTRL browser screenshot --path "$EVIDENCE_DIR/quote-sources.png"` on the quote sources tab and `"$EVIDENCE_DIR/alerts.png"` on `/notices`.
 
@@ -32,3 +32,5 @@ Preconditions:
 
 - Never test with real API keys in screenshots.
 - Never run the PP login against a real account in automated checks; the login can only be driven up to the authorize URL.
+- Provider errors often echo the request URL with the key (EODHD `?api_token=`). Every such text (log lines of key checks and refreshes, refresh `errors[]`, notices) is masked to `••••1234` via `QuoteSourceCatalog.redact`; check with `grep` on `<dataDir>/logs/folio.log` that a fake key never appears in full.
+- `errors.json` entries without `id` or `type` (hand-edited or damaged file) are dropped on load, so the Errors tab never crashes on them.

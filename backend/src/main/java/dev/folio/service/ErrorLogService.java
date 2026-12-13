@@ -44,7 +44,10 @@ public class ErrorLogService {
         this.file = dataDir.resolve("logs").resolve("errors.json");
         try {
             if (Files.isRegularFile(file)) {
-                for (ErrorEntry e : mapper.readValue(file.toFile(), ErrorEntry[].class)) entries.put(e.id(), e);
+                for (ErrorEntry e : mapper.readValue(file.toFile(), ErrorEntry[].class)) {
+                    // Folio always writes id and type; anything else is a damaged or hand-edited file.
+                    if (e != null && e.id() != null && e.type() != null) entries.put(e.id(), e);
+                }
             }
         } catch (IOException e) {
             log.warn("Could not read error log {}: {}", file, e.getMessage());
