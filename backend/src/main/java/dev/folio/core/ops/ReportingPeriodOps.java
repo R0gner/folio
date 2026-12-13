@@ -172,6 +172,10 @@ public final class ReportingPeriodOps {
      * A code PP parses can still describe no usable period (L0Y0, D-1, a reversed F range, Y99999).
      * New entries must pass the same rules as the web UI's form; removing keeps accepting any listed code.
      */
+    /** Generous caps for "last N" periods (#76): a longer one only yields huge, empty series. */
+    static final int MAX_YEARS = 100;
+    static final int MAX_DAYS = 36_500;
+
     private static ReportingPeriod parseValid(String code) {
         ReportingPeriod p = parse(code);
         String c = p.getCode();
@@ -180,9 +184,9 @@ public final class ReportingPeriodOps {
             case 'L' -> {
                 int years = (int) params.get("years");
                 int months = (int) params.get("months");
-                yield years >= 0 && months >= 0 && months <= 11 && years + months > 0;
+                yield years >= 0 && years <= MAX_YEARS && months >= 0 && months <= 11 && years + months > 0;
             }
-            case 'D', 'T' -> (int) params.get("days") > 0;
+            case 'D', 'T' -> (int) params.get("days") > 0 && (int) params.get("days") <= MAX_DAYS;
             case 'F' -> !LocalDate.parse((String) params.get("from")).isAfter(LocalDate.parse((String) params.get("to")));
             case 'Y' -> {
                 int year = (int) params.get("year");
@@ -193,7 +197,8 @@ public final class ReportingPeriodOps {
         if (!valid) {
             throw new CoreValidationException(ErrorCode.PERIOD_INVALID, Map.of("code", c),
                 "Not a usable reporting period: " + c
-                    + " (needs years+months > 0 with months 0-11, days > 0, from on or before to, a year 1901-9999).");
+                    + " (needs years+months > 0 with years 0-" + MAX_YEARS + " and months 0-11, days 1-" + MAX_DAYS
+                    + ", from on or before to, a year 1901-9999).");
         }
         return p;
     }

@@ -9,6 +9,7 @@ import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
@@ -38,9 +39,17 @@ final class ReportSupport {
         return cls.getColor() != null && !cls.getColor().isBlank() ? cls.getColor() : fallbackColor(fallbackIndex);
     }
 
-    /** Share of {@code value} in {@code total} as a rounded weight, 0 when there is no total. */
-    static double share(double value, double total) {
-        return total > 0.0 ? PpNumberUtil.weight(value / total) : 0.0;
+    /** Share of {@code value} in {@code total} as a rounded weight; null when the total is not positive. */
+    static Double share(double value, double total) {
+        return total > 0.0 ? PpNumberUtil.weight(value / total) : null;
+    }
+
+    /**
+     * The price unless it is PP's placeholder for "no quote" (none at all, or a zero value); PP then values
+     * the position from its bookings, so the price must not be shown as a quote.
+     */
+    static SecurityPrice quoteOrNull(SecurityPrice price) {
+        return price != null && price.getValue() != 0L ? price : null;
     }
 
     static double cashValue(ClientSnapshot snapshot) {

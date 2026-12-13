@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Clock, Layers, Target, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { TRADE_SORT_FIELDS, type TradeSortField, type TradeStatusFilter } from '@/api/types';
+import { TRADE_SORT_FIELDS, type TradeSortField, type TradeStatusFilter, type TradeWarning } from '@/api/types';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TradesTable } from '@/components/domain/TradesTable';
 import { tradeSortOptions, tradeStatusFilter } from '@/components/domain/tradeSort';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Notice } from '@/components/ui/Notice';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
@@ -21,6 +22,22 @@ const STATUS_FILTERS: readonly TradeStatusFilter[] = ['all', 'open', 'closed'];
 function trend(value: number | null | undefined, threshold = 0): 'positive' | 'negative' | 'neutral' {
   if (value === null || value === undefined) return 'neutral';
   return value > threshold ? 'positive' : value < threshold ? 'negative' : 'neutral';
+}
+
+/** Securities PP's trade collector gave up on (sold or transferred out more than held): their trades are missing. */
+function TradeWarnings({ warnings }: { warnings: TradeWarning[] }) {
+  const { t } = useTranslation();
+  if (warnings.length === 0) return null;
+  return (
+    <Notice tone="warning" className="mx-3.5 mt-3 md:mx-0 md:mt-0">
+      <span className="block font-semibold">{t('trades.incomplete')}</span>
+      {warnings.map((w) => (
+        <span key={w.securityUuid} className="block">
+          {w.securityName}: {t(w.reason.endsWith('_TRANSFER') ? 'trades.transferWithoutHoldings' : 'trades.sellWithoutHoldings')}
+        </span>
+      ))}
+    </Notice>
+  );
 }
 
 export function TradesPage() {
@@ -105,6 +122,8 @@ export function TradesPage() {
           loading={isInitialLoading}
         />
       </section>
+
+      <TradeWarnings warnings={data?.warnings ?? []} />
 
       <PageSection>
         <ListHeader

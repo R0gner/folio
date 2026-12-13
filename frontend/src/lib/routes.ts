@@ -106,6 +106,10 @@ export const SECURITY_TABS = ['transactions', 'trades', 'dividends'] as const;
 export type SecurityTab = (typeof SECURITY_TABS)[number];
 
 /** The only place that knows the security detail URL. */
+export function accountPath(uuid: string): string {
+  return `/accounts/${uuid}`;
+}
+
 export function securityPath(uuid: string, tab?: SecurityTab): string {
   return tab ? `/securities/${uuid}?tab=${tab}` : `/securities/${uuid}`;
 }

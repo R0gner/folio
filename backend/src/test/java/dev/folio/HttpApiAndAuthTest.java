@@ -263,6 +263,34 @@ class HttpApiAndAuthTest {
     }
 
     @Test
+    void tokensOnlyConfigReportsTokenModeAndRefusesBrowserLogin() throws Exception {
+        Path dataDir = setupFixtureDir();
+        FolioConfig config = new FolioConfig(0, dataDir, null, "none", null, Set.of("tok-only"), Map.of(), false, 7, false, 22);
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        PersistenceService persistence = new PersistenceService(adapter, false, 7);
+        try (PortfolioRegistry registry = new PortfolioRegistry(dataDir, adapter, Map.of());
+             QuoteUpdateService quotes = new QuoteUpdateService(registry, adapter, persistence, false, 22)) {
+            registry.start();
+            try (FolioServer server = new FolioServer(config, registry, new CalculationService(registry, adapter), quotes)) {
+                String base = "http://127.0.0.1:" + server.start(0);
+                HttpClient http = HttpClient.newHttpClient();
+                JsonNode status = getJson(http, base + "/api/v1/auth/status", 200);
+                assertEquals("token", status.get("authMode").asText());
+                assertFalse(status.get("authenticated").asBoolean());
+                HttpResponse<String> login = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/auth/login"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"password\":\"x\"}")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+                assertEquals(401, login.statusCode(), login.body());
+                assertFalse(login.body().contains("\"authenticated\":true"));
+                HttpResponse<String> withToken = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/files"))
+                    .header("Authorization", "Bearer tok-only").GET().build(), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, withToken.statusCode());
+            }
+        }
+    }
+
+    @Test
     void corsAllowlistLeavesForeignOriginReadsAt200WithoutCorsHeaders() throws Exception {
         Path dataDir = setupFixtureDir();
         FolioConfig config = new FolioConfig(0, dataDir, null, "none", null, Set.of(), Map.of(), false, 7, false, 22,

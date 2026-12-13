@@ -9,11 +9,12 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ModalDialog } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { ErrorDetail } from '@/components/ui/ErrorDetail';
 import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useQuoteSourceMutation, useQuoteSourcesQuery } from '@/hooks/useQueries';
+import { useQuoteSourceMutation, useQuoteSourcesQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { formatTimestamp } from '@/lib/format';
 
@@ -68,6 +69,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
   const complete = useQuoteSourceMutation((url: string) => api.completePpLogin(url));
   const check = useQuoteSourceMutation(() => api.checkPpLogin());
   const logout = useQuoteSourceMutation(() => api.logoutPp());
+  const writeLock = useWriteLockReason();
 
   const begin = () => {
     // Open the tab inside the click (popup blockers), then point it at PP's login page.
@@ -125,6 +127,8 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
               variant="ghost"
               size="sm"
               className="text-negative hover:text-negative"
+              disabled={Boolean(writeLock)}
+              title={writeLock}
               busy={logout.isPending}
               onClick={() => {
                 setStarted(false);
@@ -138,7 +142,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
           <ol className="space-y-3">
             <li className="flex items-center gap-3">
               <StepNumber n={1} done={started} />
-              <Button size="sm" busy={start.isPending} onClick={begin}>
+              <Button size="sm" disabled={Boolean(writeLock)} title={writeLock} busy={start.isPending} onClick={begin}>
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 {t('quoteSources.login')}
               </Button>
@@ -316,6 +320,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
   const save = useQuoteSourceMutation((keys: Record<string, string>) => api.setQuoteSourceKeys(source.id, keys));
   const clear = useQuoteSourceMutation(() => api.clearQuoteSourceKeys(source.id));
   const check = useQuoteSourceMutation(() => api.checkQuoteSourceKey(source.id));
+  const writeLock = useWriteLockReason();
   const { locale } = usePortfolio();
   // Enter in a field submits through the Save button, so it shares the button's repeat guard.
   const formId = useId();
@@ -341,7 +346,8 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
               variant="ghost"
               size="sm"
               className="mr-auto text-negative hover:text-negative"
-              disabled={save.isPending}
+              disabled={Boolean(writeLock) || save.isPending}
+              title={writeLock}
               busy={clear.isPending}
               onClick={() => clear.mutate(undefined, { onSuccess: onClose })}
             >
@@ -355,7 +361,8 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
             type="submit"
             form={formId}
             size="sm"
-            disabled={clear.isPending || !Object.keys(changed).length}
+            disabled={Boolean(writeLock) || clear.isPending || !Object.keys(changed).length}
+            title={writeLock}
             busy={save.isPending}
           >
             {t('watchlists.save')}
@@ -393,19 +400,24 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
           </FormField>
         ))}
         {anySet && source.securities > 0 && (
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="secondary" size="sm" busy={check.isPending} onClick={() => check.mutate(undefined)}>
-              {t('quoteSources.check')}
-            </Button>
-            {lastCheck && (
-              <div role="status" className="min-w-0 text-[11px] text-fg-subtle">
-                <span className={cn('font-medium', lastCheck.ok ? 'text-positive' : 'text-negative')}>
-                  {lastCheck.ok ? t('quoteSources.keyWorks') : t('quoteSources.keyRejected')}
-                </span>{' '}
-                · {t('quoteSources.checkedAt', { time: formatTimestamp(lastCheck.at, locale, true) })}
-                {lastCheck.security && <> · {lastCheck.security}</>}
-                {!lastCheck.ok && lastCheck.error && <div className="text-negative break-words">{lastCheck.error}</div>}
-              </div>
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <Button type="button" variant="secondary" size="sm" busy={check.isPending} onClick={() => check.mutate(undefined)}>
+                {t('quoteSources.check')}
+              </Button>
+              {lastCheck && (
+                <div role="status" className="min-w-0 text-[11px] text-fg-subtle">
+                  <span className={cn('font-medium', lastCheck.ok ? 'text-positive' : 'text-negative')}>
+                    {lastCheck.ok ? t('quoteSources.keyWorks') : t('quoteSources.keyRejected')}
+                  </span>{' '}
+                  · {t('quoteSources.checkedAt', { time: formatTimestamp(lastCheck.at, locale, true) })}
+                  {lastCheck.security && <> · {lastCheck.security}</>}
+                </div>
+              )}
+            </div>
+            {/* The provider's raw answer (HTTP status, URL) as a copyable technical detail under the short line. */}
+            {lastCheck && !lastCheck.ok && lastCheck.error && (
+              <ErrorDetail text={lastCheck.error} maxHeightClassName="max-h-24" />
             )}
           </div>
         )}
@@ -434,6 +446,7 @@ function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
   const { locale } = usePortfolio();
   const fileInput = useRef<HTMLInputElement>(null);
   const importMutation = useQuoteSourceMutation((file: File) => api.importPpPrefs(file));
+  const writeLock = useWriteLockReason();
   const names = (ids: string[]) =>
     ids.map((id) => data.sources.find((s) => s.id === id)?.name ?? id).join(', ');
 
@@ -454,7 +467,14 @@ function PrefsImportSection({ data }: { data: QuoteSourcesStatus }) {
               e.target.value = '';
             }}
           />
-          <Button variant="secondary" size="sm" busy={importMutation.isPending} onClick={() => fileInput.current?.click()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={Boolean(writeLock)}
+            title={writeLock}
+            busy={importMutation.isPending}
+            onClick={() => fileInput.current?.click()}
+          >
             <FileUp className="h-4 w-4" aria-hidden="true" />
             {t('quoteSources.importPrefs')}
           </Button>

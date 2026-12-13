@@ -63,6 +63,30 @@ export function formatCurrency(
   }
 }
 
+/**
+ * Per-share price (quote, average purchase price, execution price): 2 to 4 fraction digits like PP's quote
+ * format, so a price of 0.0001 never reads as 0.00. Amounts use `formatCurrency` (2 digits).
+ */
+export function formatPrice(
+  value: number | null | undefined,
+  currency: string | null | undefined,
+  locale: SupportedLocale,
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  const intlLocale = resolveIntlLocale(locale);
+  try {
+    return numberFormat(intlLocale, {
+      ...(currency ? { style: 'currency', currency } : {}),
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    }).format(value);
+  } catch {
+    return `${value.toFixed(4)} ${currency ?? ''}`.trim();
+  }
+}
+
 export function formatPercent(
   value: number | null | undefined,
   locale: SupportedLocale,

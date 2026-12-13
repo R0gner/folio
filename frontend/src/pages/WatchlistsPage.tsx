@@ -18,9 +18,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useCanWrite, useInstrumentsQuery, usePrefetchSecurity, useWatchlistMutation, useWatchlistsQuery } from '@/hooks/useQueries';
+import { useCanWrite, useInstrumentsQuery, usePrefetchSecurity, useWatchlistMutation, useWatchlistsQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatDate, formatPrice } from '@/lib/format';
 
 const NEW_LIST = '__new__';
 
@@ -31,6 +31,7 @@ const NEW_LIST = '__new__';
 export function WatchlistsPage() {
   const { t } = useTranslation();
   const canWrite = useCanWrite();
+  const writeLock = useWriteLockReason();
   const query = useWatchlistsQuery();
   const [selectedName, setSelectedName] = usePersistentState('folio.watchlists.selected', '', {
     isValid: isString,
@@ -75,19 +76,20 @@ export function WatchlistsPage() {
                   {canWrite && <SelectItem value={NEW_LIST}>{t('watchlists.newList')}</SelectItem>}
                 </SelectContent>
               </Select>
-              {canWrite && current && (
+              {current && (
                 <>
                   <Button
                     variant="secondary"
                     size="icon"
                     className="shrink-0"
+                    disabled={!canWrite}
                     aria-label={t('watchlists.edit')}
-                    title={t('watchlists.edit')}
+                    title={writeLock ?? t('watchlists.edit')}
                     onClick={() => setEditing('rename')}
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button className="shrink-0" onClick={() => setAdding(true)}>
+                  <Button className="shrink-0" disabled={!canWrite} title={writeLock} onClick={() => setAdding(true)}>
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span className="hidden sm:inline">{t('watchlists.addSecurity')}</span>
                     <span className="sm:hidden">{t('watchlists.add')}</span>
@@ -106,14 +108,12 @@ export function WatchlistsPage() {
           ) : (
             <PageSection>
               <EmptyState title={t('watchlists.empty')} description={t('watchlists.emptyHint')} />
-              {canWrite && (
-                <div className="flex justify-center pb-8 -mt-4">
-                  <Button onClick={() => setEditing('create')}>
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    {t('watchlists.newList')}
-                  </Button>
-                </div>
-              )}
+              <div className="flex justify-center pb-8 -mt-4">
+                <Button disabled={!canWrite} title={writeLock} onClick={() => setEditing('create')}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  {t('watchlists.newList')}
+                </Button>
+              </div>
             </PageSection>
           )
         }
@@ -197,7 +197,7 @@ function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrit
         cellClassName: 'tabular-nums whitespace-nowrap',
         cell: (e) => (
           <>
-            <div className="text-fg">{formatCurrency(e.latestPrice, e.currency, locale)}</div>
+            <div className="text-fg">{formatPrice(e.latestPrice, e.currency, locale)}</div>
             {e.latestPriceDate && (
               <div className="text-[11px] text-fg-subtle">{formatDate(e.latestPriceDate, locale)}</div>
             )}
@@ -242,7 +242,7 @@ function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrit
           aside: (
             <>
               <div className="text-sm font-semibold tabular-nums text-fg">
-                {formatCurrency(e.latestPrice, e.currency, locale)}
+                {formatPrice(e.latestPrice, e.currency, locale)}
               </div>
               <PriceChange pct={e.changePct} previousDate={e.previousPriceDate} compact className="text-[11px]" />
             </>

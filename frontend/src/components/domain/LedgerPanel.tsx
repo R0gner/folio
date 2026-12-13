@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE } from '@/api/client';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { RowSheet } from '@/components/ui/DetailSheet';
@@ -16,10 +15,10 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePagedRows, type Pagination } from '@/hooks/usePagedRows';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useHealthQuery, useInfiniteLedgerQuery, usePatchAccountMutation } from '@/hooks/useQueries';
+import { useCanWrite, useInfiniteLedgerQuery, usePatchAccountMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
-import { formatCurrency, formatDate, formatPercent, formatShares, formatSignedShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatSignedShares } from '@/lib/format';
 
 const selectEntries = (page: LedgerResponse) => page.entries;
 
@@ -87,18 +86,19 @@ export function LedgerPanel({ uuid }: { uuid: string }) {
   );
 }
 
-/** Toggles PP's retired flag; hidden when Folio cannot write (read-only or demo). */
+/** Toggles PP's retired flag; disabled when Folio cannot write (read-only or demo). */
 function ActiveSwitch({ uuid, retired }: { uuid: string; retired: boolean }) {
   const { t } = useTranslation();
-  const { data: health } = useHealthQuery();
+  const canWrite = useCanWrite();
+  const writeLock = useWriteLockReason();
   const mutation = usePatchAccountMutation();
-  if (IS_DEMO_MODE || !health || health.readOnly) return null;
   return (
     <div className="flex flex-col items-end shrink-0">
       <Switch
         label={t('accounts.active')}
         checked={mutation.isPending ? !mutation.variables.retired : !retired}
-        disabled={mutation.isPending}
+        disabled={!canWrite || mutation.isPending}
+        title={writeLock}
         onCheckedChange={(active) => mutation.mutate({ uuid, retired: !active })}
       />
       {mutation.isError && (
@@ -121,16 +121,17 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
       {
         id: 'security',
         header: t('transactions.security'),
-        cellClassName: 'max-w-[280px]',
+        fill: true,
         cell: (p) => (
           <>
             <div className="font-medium text-fg truncate">{p.name}</div>
-            {p.isin && <div className="text-[11px] text-fg-subtle">{p.isin}</div>}
+            {p.isin && <div className="text-[11px] text-fg-subtle truncate">{p.isin}</div>}
           </>
         ),
       },
       {
         id: 'shares',
+        secondary: true,
         header: t('holdings.shares'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
@@ -138,12 +139,13 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
       },
       {
         id: 'price',
+        secondary: true,
         header: t('holdings.price'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
         cell: (p) => (
           <>
-            <div>{formatCurrency(p.price, p.securityCurrency, locale)}</div>
+            <div>{formatPrice(p.price, p.securityCurrency, locale)}</div>
             {p.priceDate && <div className="text-[11px] text-fg-subtle">{formatDate(p.priceDate, locale)}</div>}
           </>
         ),
@@ -188,7 +190,7 @@ function PositionsSection({ ledger }: { ledger: LedgerResponse }) {
               <div className="text-sm font-medium text-fg truncate">{p.name}</div>
               <div className="text-[11px] text-fg-muted tabular-nums">
                 {t('instrument.shareCount', { count: p.shares, shares: formatShares(p.shares, locale) })} ×{' '}
-                {formatCurrency(p.price, p.securityCurrency, locale)}
+                {formatPrice(p.price, p.securityCurrency, locale)}
               </div>
             </>
           ),
@@ -237,14 +239,16 @@ function EntriesList({
       },
       {
         id: 'details',
+        secondary: true,
         header: t('accounts.details'),
-        cellClassName: 'max-w-[260px]',
+        fill: true,
         cell: (e) => <EntryDetails entry={e} />,
       },
     ];
     if (!isAccount) {
       cols.push({
         id: 'shares',
+        secondary: true,
         header: t('transactions.shares'),
         align: 'right',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',

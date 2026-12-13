@@ -57,7 +57,7 @@ public final class FolioApplication {
         QuoteSourceService quoteSources = new QuoteSourceService(config.dataDir(), FolioConfig.ppPrefsFile(), registry);
         quoteSources.start(true);
         quoteUpdates.setQuoteSources(quoteSources);
-        NoticeService notices = new NoticeService(quoteSources, errorLog);
+        NoticeService notices = new NoticeService(quoteSources, errorLog, registry);
 
         AuditLogService auditLog = new AuditLogService(config.dataDir());
         AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());

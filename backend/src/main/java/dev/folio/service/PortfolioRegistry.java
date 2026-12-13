@@ -59,6 +59,8 @@ public class PortfolioRegistry implements AutoCloseable {
     private final Map<String, char[]> filePasswords;
     private final ConcurrentHashMap<String, ManagedPortfolio> portfolios = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Path, String> pathToId = new ConcurrentHashMap<>();
+    /** id -> id the pre-#88 rule gave the same file, allocated the same way (for the startup migration). */
+    private final ConcurrentHashMap<String, String> legacyIds = new ConcurrentHashMap<>();
     private final ScheduledExecutorService debounceExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "folio-watch-debounce");
         t.setDaemon(true);
@@ -79,6 +81,7 @@ public class PortfolioRegistry implements AutoCloseable {
     public void start() throws IOException {
         Files.createDirectories(dataDir);
         scanDirectory();
+        FileIdMigration.run(dataDir, renamedIds());
         startWatcher();
     }
 
@@ -190,7 +193,18 @@ public class PortfolioRegistry implements AutoCloseable {
                             managed.adoptMtime(diskMtime);
                             return;
                         }
-                        Client reloaded = adapter.load(normalized, managed.password());
+                        Client reloaded;
+                        try {
+                            reloaded = adapter.load(normalized, managed.password());
+                        } catch (Exception e) {
+                            // Keep serving the loaded state; the notice and FILE_UNREADABLE tell the user (#224).
+                            if (PersistenceService.computeSha256(normalized).equals(diskSha)) {
+                                managed.markUnreadable(e.getMessage());
+                            }
+                            log.error("Failed to reload portfolio '{}' after external change, keeping the last "
+                                + "loaded state: {}", existingId, e.getMessage());
+                            return;
+                        }
                         if (!PersistenceService.computeSha256(normalized).equals(diskSha)) {
                             return; // changed while parsing: the parse may not match diskSha; its own event reloads
                         }
@@ -208,10 +222,14 @@ public class PortfolioRegistry implements AutoCloseable {
             String diskSha = PersistenceService.computeSha256(normalized);
             String id = allocateFileId(normalized);
             boolean encrypted = adapter.isEncrypted(normalized);
+            String legacyId = allocateLegacyFileId(normalized);
             char[] password = resolvePassword(id, normalized.getFileName().toString());
+            // FOLIO_FILE_PASSWORDS may still name the file by its pre-#88 id.
+            if (password == null) password = resolvePassword(legacyId, normalized.getFileName().toString());
             Client client = adapter.load(normalized, password);
             ManagedPortfolio managed = new ManagedPortfolio(id, normalized, encrypted, password, client, diskMtime, diskSha);
             portfolios.put(id, managed);
+            legacyIds.put(id, legacyId);
             pathToId.put(normalized, id);
             log.info("Loaded portfolio '{}' from {} (base={}, securities={}, accounts={}, portfolios={})",
                 id, normalized.getFileName(), client.getBaseCurrency(),
@@ -225,6 +243,7 @@ public class PortfolioRegistry implements AutoCloseable {
         String id = pathToId.remove(path.toAbsolutePath().normalize());
         if (id != null) {
             portfolios.remove(id);
+            legacyIds.remove(id);
             log.info("Unregistered removed portfolio '{}'", id);
         }
     }
@@ -242,21 +261,57 @@ public class PortfolioRegistry implements AutoCloseable {
     }
 
     private String allocateFileId(Path path) {
+        return unique(fileIdBase(stemOf(path)), portfolios::containsKey);
+    }
+
+    /** The id the pre-#88 rule would have given this file, allocated against the files registered so far. */
+    private String allocateLegacyFileId(Path path) {
+        return unique(legacyFileIdBase(stemOf(path)), legacyIds::containsValue);
+    }
+
+    private static String stemOf(Path path) {
         String fileName = path.getFileName().toString();
         int dot = fileName.lastIndexOf('.');
-        String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
-        String base = stem.toLowerCase(Locale.ROOT)
-            .replaceAll("[^a-z0-9_-]+", "-")
-            .replaceAll("^-+|-+$", "");
-        if (base.isEmpty()) {
-            base = "portfolio";
-        }
+        return dot > 0 ? fileName.substring(0, dot) : fileName;
+    }
+
+    private static String unique(String base, java.util.function.Predicate<String> taken) {
         String candidate = base;
         int suffix = 2;
-        while (portfolios.containsKey(candidate)) {
+        while (taken.test(candidate)) {
             candidate = base + "-" + suffix++;
         }
         return candidate;
+    }
+
+    /**
+     * The id of a file in URLs and API paths: its name in lower case, German umlauts transliterated
+     * (ä -> ae, ß -> ss), other diacritics stripped (é -> e), anything else but a-z, 0-9, '_' and '-' a dash (#88).
+     */
+    static String fileIdBase(String stem) {
+        String german = stem.toLowerCase(Locale.ROOT)
+            .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
+        String ascii = java.text.Normalizer.normalize(german, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return slug(ascii);
+    }
+
+    /** The id rule before #88 (non-ASCII letters dropped); only to find state stored under the old id. */
+    static String legacyFileIdBase(String stem) {
+        return slug(stem.toLowerCase(Locale.ROOT));
+    }
+
+    private static String slug(String lower) {
+        String base = lower.replaceAll("[^a-z0-9_-]+", "-").replaceAll("^-+|-+$", "");
+        return base.isEmpty() ? "portfolio" : base;
+    }
+
+    /** Files whose id changed with the #88 rule, as new id -> old id (ids allocated in this process). */
+    public Map<String, String> renamedIds() {
+        Map<String, String> out = new java.util.TreeMap<>();
+        legacyIds.forEach((id, legacy) -> {
+            if (!id.equals(legacy)) out.put(id, legacy);
+        });
+        return out;
     }
 
     public static boolean isSupportedPortfolioFile(Path path) {
@@ -311,6 +366,12 @@ public class PortfolioRegistry implements AutoCloseable {
         }
         list.sort(Comparator.comparing(FileSummary::id));
         return list;
+    }
+
+    /** Files whose content on disk no longer loads after an external change, by id. */
+    public List<ManagedPortfolio> unreadableFiles() {
+        return portfolios.values().stream().filter(m -> m.unreadableError() != null)
+            .sorted(Comparator.comparing(ManagedPortfolio::fileId)).toList();
     }
 
     public ManagedPortfolio require(String fileId) {

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { CalendarRange, Check, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE } from '@/api/client';
 import type { ReportingPeriod } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
@@ -10,10 +9,12 @@ import { Input } from '@/components/ui/Input';
 import { MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useHealthQuery, useReportingPeriodMutation } from '@/hooks/useQueries';
+import { useReportingPeriodMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { isIsoDate } from '@/lib/dates';
 import {
+  MAX_PERIOD_DAYS,
+  MAX_PERIOD_YEARS,
   PERIOD_FORM_TYPES,
   periodCode,
   periodLabel,
@@ -39,13 +40,12 @@ function emptyDraft(): PeriodDraft {
 export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
   const { t } = useTranslation();
   const { timeframe, setTimeframe, reportingPeriods, locale } = usePortfolio();
-  const healthQuery = useHealthQuery();
   const mutation = useReportingPeriodMutation();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'list' | 'edit' | 'form'>('list');
   const [draft, setDraft] = useState<PeriodDraft>(emptyDraft);
 
-  const readOnly = IS_DEMO_MODE || Boolean(healthQuery.data?.readOnly);
+  const writeLock = useWriteLockReason();
   const activeCode = typeof timeframe === 'string' ? null : timeframe.code;
   const active = activeCode ? reportingPeriods.find((p) => p.code === activeCode) : undefined;
   const code = periodCode(draft);
@@ -96,14 +96,21 @@ export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
           {t('periods.save')}
         </Button>
       </>
-    ) : readOnly ? undefined : (
+    ) : (
       <>
         {reportingPeriods.length > 0 && (
-          <Button variant="ghost" onClick={() => setView(view === 'edit' ? 'list' : 'edit')}>
+          <Button
+            variant="ghost"
+            disabled={Boolean(writeLock)}
+            title={writeLock}
+            onClick={() => setView(view === 'edit' ? 'list' : 'edit')}
+          >
             {view === 'edit' ? t('periods.done') : t('periods.edit')}
           </Button>
         )}
         <Button
+          disabled={Boolean(writeLock)}
+          title={writeLock}
           onClick={() => {
             mutation.reset();
             setView('form');
@@ -160,8 +167,8 @@ export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
             <div className="grid grid-cols-2 gap-3">
               <FormField label={t('periods.fields.years')}>
                 {(field) => (
-                  <Input {...field} type="number" inputMode="numeric" min={0} value={draft.years}
-                    onChange={(e) => set('years', num(e.target.value))} />
+                  <Input {...field} type="number" inputMode="numeric" min={0} max={MAX_PERIOD_YEARS} value={draft.years}
+                    onChange={(e) => set('years', Math.min(MAX_PERIOD_YEARS, num(e.target.value)))} />
                 )}
               </FormField>
               <FormField label={t('periods.fields.months')}>
@@ -175,8 +182,8 @@ export function PeriodPicker({ pillClassName }: { pillClassName: string }) {
           {(draft.type === 'LAST_DAYS' || draft.type === 'LAST_TRADING_DAYS') && (
             <FormField label={t('periods.fields.days')}>
               {(field) => (
-                <Input {...field} type="number" inputMode="numeric" min={1} value={draft.days}
-                  onChange={(e) => set('days', num(e.target.value))} />
+                <Input {...field} type="number" inputMode="numeric" min={1} max={MAX_PERIOD_DAYS} value={draft.days}
+                  onChange={(e) => set('days', Math.min(MAX_PERIOD_DAYS, num(e.target.value)))} />
               )}
             </FormField>
           )}

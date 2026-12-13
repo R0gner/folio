@@ -145,8 +145,9 @@ public final class TaxonomyReports {
             ClientSnapshot snap = ClientSnapshot.create(scope.client(), scope.converter(), d);
             GroupByTaxonomy grouped = snap.groupByTaxonomy(taxonomy);
             for (AssetCategory cat : grouped.asList()) {
+                // Negative values (loans, overdrawn accounts) stay: the chart draws them below the zero line.
                 double val = PpNumberUtil.money(cat.getValuation());
-                if (val <= 0.0) continue;
+                if (val == 0.0) continue;
                 String clsId = cat.getClassification().getId();
                 if (Classification.UNASSIGNED_ID.equals(clsId)) {
                     unassignedSeries[i] += val;
@@ -167,14 +168,14 @@ public final class TaxonomyReports {
         List<TaxonomyHistoryCategory> categories = new ArrayList<>();
         for (Map.Entry<String, double[]> entry : seriesByTopId.entrySet()) {
             double[] arr = entry.getValue();
-            boolean anyPositive = false;
+            boolean anyValue = false;
             List<Double> vals = new ArrayList<>(arr.length);
             for (double v : arr) {
                 double r = round2(v);
-                if (r > 0.0) anyPositive = true;
+                if (r != 0.0) anyValue = true;
                 vals.add(r);
             }
-            if (!anyPositive) continue;
+            if (!anyValue) continue;
             CatMeta meta = metaById.get(entry.getKey());
             categories.add(new TaxonomyHistoryCategory(meta.id(), meta.name(), meta.color(), vals));
         }
@@ -278,7 +279,7 @@ public final class TaxonomyReports {
 
         double childrenValue = children.stream().mapToDouble(TaxonomyCategoryNode::actualValue).sum();
         double actualValue = directValue + childrenValue;
-        double actualWeight = ReportSupport.share(actualValue, totalValue);
+        Double actualWeight = ReportSupport.share(actualValue, totalValue);
         Double targetWeight = cls.getWeight() > 0
             ? PpNumberUtil.weight((double) cls.getWeight() / Classification.ONE_HUNDRED_PERCENT)
             : null;

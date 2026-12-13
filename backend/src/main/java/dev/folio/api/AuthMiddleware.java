@@ -2,6 +2,7 @@ package dev.folio.api;
 
 import dev.folio.service.FolioConfig;
 import dev.folio.api.openapi.ApiRouter;
+import dev.folio.core.ops.Doc;
 import io.javalin.http.HandlerType;
 import io.javalin.http.Context;
 import io.javalin.http.Cookie;
@@ -32,7 +33,8 @@ public class AuthMiddleware {
         "/api/v1/auth/logout"
     );
 
-    public record AuthStatusResponse(String authMode, boolean authenticated) {}
+    /** @param authMode effective mode: {@code token} = only Bearer API tokens (FOLIO_API_TOKENS without AUTH_MODE=password) */
+    public record AuthStatusResponse(@Doc(allowed = {"none", "password", "token"}) String authMode, boolean authenticated) {}
     public record LoginRequest(String password) {}
     public record AuthActionResponse(boolean authenticated) {}
 
@@ -49,6 +51,10 @@ public class AuthMiddleware {
         if ("password".equalsIgnoreCase(authMode) && (password == null || password.isBlank())) {
             log.warn("AUTH_MODE=password but FOLIO_PASSWORD is not set: nobody can sign in.");
         }
+        if (tokensOnly()) {
+            log.warn("FOLIO_API_TOKENS is set without AUTH_MODE=password: only API/MCP clients with a Bearer token "
+                + "can use this instance; the web UI cannot sign in.");
+        }
     }
 
     public void register(ApiRouter api) {
@@ -56,7 +62,7 @@ public class AuthMiddleware {
         api.javalin().before("/mcp", this::enforceAuth);
 
         api.get("/api/v1/auth/status", AuthStatusResponse.class, ctx ->
-            new AuthStatusResponse(authMode, isAuthenticated(ctx))).publicRoute();
+            new AuthStatusResponse(tokensOnly() ? "token" : authMode, isAuthenticated(ctx))).publicRoute();
 
         api.raw(HandlerType.POST, "/api/v1/auth/login", AuthActionResponse.class, this::handleLogin)
             .optionalBody(LoginRequest.class).publicRoute();
@@ -106,7 +112,17 @@ public class AuthMiddleware {
         return false;
     }
 
+    /** API tokens without password mode: nothing a browser can sign in with (#147). */
+    private boolean tokensOnly() {
+        return !"password".equalsIgnoreCase(authMode) && !apiTokens.isEmpty();
+    }
+
     private void handleLogin(Context ctx) {
+        if (tokensOnly()) {
+            ProblemDetail.write(ctx, 401, "unauthorized", "Token required",
+                "This instance accepts only Bearer API tokens (FOLIO_API_TOKENS); set AUTH_MODE=password for browser sign-in.");
+            return;
+        }
         if (!"password".equalsIgnoreCase(authMode)) {
             ctx.json(new AuthActionResponse(true));
             return;

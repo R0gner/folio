@@ -18,18 +18,25 @@ import java.util.Locale;
  */
 public class AccountingRulesService {
 
+    /** @param version hash of the active rules; send it back as {@code expectedVersion} to detect a concurrent save */
     public record AccountingRulesResponse(
         String fileId,
         boolean custom,
         String source,
         String content,
-        String markdown
+        String markdown,
+        String version
     ) {}
 
+    /** @param expectedVersion optional: the {@code version} the edit started from; 409 rules-changed when it moved on */
     public record SaveAccountingRulesRequest(
         String content,
-        String scope
+        String scope,
+        @dev.folio.core.model.Nullable String expectedVersion
     ) {}
+
+    /** Version of the starter template (any language): no rules saved yet. */
+    private static final String DEFAULT_VERSION = "default";
 
     private static final String STARTER_TEMPLATE_EN = """
         # Portfolio Accounting Rules (Starter Template)
@@ -185,22 +192,44 @@ public class AccountingRulesService {
         Path fileSpecific = dataDir.resolve(fileId + ".accounting.md");
         if (Files.isRegularFile(fileSpecific)) {
             String text = Files.readString(fileSpecific, StandardCharsets.UTF_8);
-            return new AccountingRulesResponse(fileId, true, "file", text, text);
+            return new AccountingRulesResponse(fileId, true, "file", text, text, version(text));
         }
         Path globalRules = dataDir.resolve("accounting-rules.md");
         if (Files.isRegularFile(globalRules)) {
             String text = Files.readString(globalRules, StandardCharsets.UTF_8);
-            return new AccountingRulesResponse(fileId, true, "global", text, text);
+            return new AccountingRulesResponse(fileId, true, "global", text, text, version(text));
         }
         boolean isGerman = lang != null && lang.trim().toLowerCase(Locale.ROOT).startsWith("de");
         String template = isGerman ? STARTER_TEMPLATE_DE : STARTER_TEMPLATE_EN;
-        return new AccountingRulesResponse(fileId, false, "default", template, template);
+        return new AccountingRulesResponse(fileId, false, "default", template, template, DEFAULT_VERSION);
+    }
+
+    private static String version(String text) {
+        return PersistenceService.sha256(text.getBytes(StandardCharsets.UTF_8)).substring(0, 16);
     }
 
     /** Serialized: concurrent saves (a double-click, two tabs) would otherwise share the sibling .tmp file. */
-    public synchronized AccountingRulesResponse saveRules(String fileId, String content, String scope) throws IOException {
+    public AccountingRulesResponse saveRules(String fileId, String content, String scope) throws IOException {
+        return saveRules(fileId, content, scope, null);
+    }
+
+    /**
+     * @param expectedVersion the {@code version} of the rules the edit started from, or null for last-write-wins
+     *                        (#317); compared with the active rules of {@code fileId} under the same lock as the save
+     */
+    public synchronized AccountingRulesResponse saveRules(String fileId, String content, String scope,
+                                                          String expectedVersion) throws IOException {
         if (content == null || content.isBlank()) {
             throw new ValidationException(ErrorCode.RULES_EMPTY, java.util.Map.of(), "Accounting rules 'content' must not be empty.");
+        }
+        if (expectedVersion != null && !expectedVersion.isBlank()) {
+            String current = getRules(fileId).version();
+            if (!current.equals(expectedVersion.trim())) {
+                throw new ServiceExceptions.OptimisticLockConflictException(ErrorCode.RULES_CHANGED,
+                    java.util.Map.of("file", fileId), "Accounting rules of '" + fileId + "' changed since version "
+                        + expectedVersion.trim() + " (now " + current + "). Reload them, or save without expectedVersion "
+                        + "to overwrite.");
+            }
         }
         String normScope = (scope == null || scope.isBlank()) ? "file" : scope.trim().toLowerCase(Locale.ROOT);
         Path target;
@@ -234,6 +263,6 @@ public class AccountingRulesService {
             Files.deleteIfExists(tmp);
         }
 
-        return new AccountingRulesResponse(fileId, true, normScope, content, content);
+        return new AccountingRulesResponse(fileId, true, normScope, content, content, version(content));
     }
 }

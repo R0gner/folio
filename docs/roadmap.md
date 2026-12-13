@@ -81,6 +81,7 @@ Collected ideas without a version yet; inspired partly by Parqet's demo.
 
 - **Privacy mode:** global toggle that hides all absolute amounts and shows only relative values (percentages, shares, returns), like the privacy switch in banking apps. Lets you show your allocation to others without revealing how much is invested.
 - **Share button per view:** a share action on individual charts and views (allocation donut with its legend table, dividends chart, performance chart on the overview, …). It opens a share screen with a generated image laid out for sharing rather than a literal screenshot: lists are expanded (up to a limit) even if the page needs scrolling. The share screen has a Privacy toggle with live preview, then copy or share the image. Rolled out view by view, each with its own layout.
+- **Wertpapier-/Firmenlogos:** show company logos on security pages and in lists. Needs source research first: free, reliable logo sources/APIs, their licensing, and caching in the data folder. PP's own built-in `Logo` image attribute serves as fallback and override.
 
 ## `v1.0` — Public Launch (announcement in the Portfolio Performance forum)
 

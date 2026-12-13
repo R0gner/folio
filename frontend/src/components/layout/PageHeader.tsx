@@ -88,11 +88,11 @@ function SectionHeader({
         padded && 'px-3.5 py-3 md:p-0',
         // Desktop: controls that do not fit next to the title move below it instead of squeezing it.
         actionsLayout === 'inline' ? 'flex-row items-center' : 'flex-col md:flex-row md:flex-wrap md:items-center',
-        !hasTopRow && 'hidden md:flex',
+        !hasTopRow && 'hidden md:flex print:flex',
       )}
     >
       <div className="min-w-0">
-        <h1 className="hidden md:block text-xl font-semibold tracking-tight text-fg break-words">{title}</h1>
+        <h1 className="hidden md:block print:block text-xl font-semibold tracking-tight text-fg break-words">{title}</h1>
         {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums md:truncate">{subtitle}</p>}
         {figure && (
           <div className="md:mt-2">
@@ -113,13 +113,13 @@ function SectionHeader({
         <div
           className={cn(
             'border-b border-border md:border-none bg-surface md:bg-transparent md:mb-1!',
-            !hasTopRow && 'hidden md:block',
+            !hasTopRow && 'hidden md:block print:block',
             className,
           )}
         >
           {topRow(true)}
         </div>
-        <div className={cn('folio-sticky-tabs sticky top-12 md:top-14 z-20 bg-surface md:bg-bg', children && 'md:mb-3!')}>{tabs}</div>
+        <div className={cn('folio-sticky-tabs sticky print:static top-12 md:top-14 z-20 bg-surface md:bg-bg', children && 'md:mb-3!')}>{tabs}</div>
         {children && (
           <div className="px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent">
             {children}
@@ -133,7 +133,7 @@ function SectionHeader({
     <div
       className={cn(
         'flex flex-col gap-2.5 px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent',
-        !hasTopRow && !children && 'hidden md:flex',
+        !hasTopRow && !children && 'hidden md:flex print:flex',
         className,
       )}
     >

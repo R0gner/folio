@@ -143,6 +143,30 @@ class CollectionOpsTest {
         }
     }
 
+    @Test
+    void sharedBuiltInAttributeIdNeedsATarget() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            int logos = 0;
+            for (JsonNode t : app.get("/api/v1/files/sample/attributes").get("types")) {
+                if ("logo".equals(t.get("id").asText())) logos++;
+            }
+            assertTrue(logos > 1, "fixture has PP's built-in logo for several targets");
+
+            JsonNode ambiguous = app.changes("""
+                {"changes":[{"op":"attributeType.update","input":{"id":"logo","name":"Logo2"}}]}""", 422);
+            assertTrue(ambiguous.get("detail").asText().contains("DEPOT"), ambiguous.toString());
+            app.changes("""
+                {"changes":[{"op":"attributeType.delete","input":{"id":"logo"}}]}""", 422);
+
+            app.changes("""
+                {"changes":[{"op":"attributeType.update","input":{"id":"logo","target":"DEPOT","name":"Depot logo"}}]}""", 200);
+            for (JsonNode t : app.get("/api/v1/files/sample/attributes").get("types")) {
+                if (!"logo".equals(t.get("id").asText())) continue;
+                assertEquals("DEPOT".equals(t.get("target").asText()) ? "Depot logo" : "Logo", t.get("name").asText(), t.toString());
+            }
+        }
+    }
+
     private static JsonNode find(JsonNode list, String name) {
         for (JsonNode n : list) if (name.equals(n.get("name").asText())) return n;
         return null;

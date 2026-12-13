@@ -9,7 +9,7 @@
  *   doctor [--state FILE]
  *   api <METHOD> <PATH> [--state FILE] [--token TOK] [--body JSON]
  *   browser start [--state FILE] [--cdp-port PORT]
- *   browser open <PATH> [--state FILE] [--viewport WxH] [--wait-ms MS]
+ *   browser open <PATH> [--state FILE] [--viewport WxH] [--touch on|off] [--wait-ms MS]   (--touch: touch screen, `pointer: coarse`)
  *   browser click [--role ROLE] [--name NAME] [--text TEXT] [--state FILE]
  *   browser select --name COMBOBOX --option TEXT [--state FILE]   (opens a Radix select and picks an option in one step)
  *   browser fill [--role ROLE] [--name NAME] [--placeholder PH] --value VAL [--state FILE]
@@ -391,6 +391,7 @@ async function getPageCdp(state) {
       });
     }
   }
+  if (state.touch) await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   return cdp;
 }
 
@@ -445,6 +446,12 @@ async function cmdBrowser(positional, flags) {
       await cdp.send('Console.enable');
       await cdp.send('Network.enable');
 
+      if (flags.touch !== undefined) {
+        // Touch tablet / touch laptop: `pointer: coarse` matches at any width (44 px tap targets).
+        state.touch = flags.touch !== 'off' && flags.touch !== 'false';
+        saveState(statePath, state);
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: state.touch, maxTouchPoints: state.touch ? 5 : 0 });
+      }
       if (flags.viewport) {
         state.viewport = String(flags.viewport);
         saveState(statePath, state);
@@ -702,7 +709,8 @@ async function cmdBrowser(positional, flags) {
         const de = document.documentElement;
         const VW = window.innerWidth;
         const VH = window.innerHeight;
-        const isMobile = VW <= 480;
+        // Touch input needs 44 px targets: phones, and touch screens at any width (\`pointer: coarse\`, \`browser open --touch on\`).
+        const isMobile = VW <= 480 || matchMedia('(pointer: coarse)').matches;
         const findings = [];
         const warnings = [];
 
@@ -783,7 +791,7 @@ async function cmdBrowser(positional, flags) {
           });
         }
 
-        // 5. Touch target sizes on mobile viewports (>= minTouch px)
+        // 5. Touch target sizes on phones and touch screens (>= minTouch px)
         const undersizedTargets = [];
         if (isMobile) {
           const INTERACTIVE = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=link], [role=tab]';

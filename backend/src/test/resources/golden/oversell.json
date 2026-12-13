@@ -47,7 +47,7 @@
       "dividendsTotal" : 4.0,
       "ttwror" : 1.34412628,
       "irr" : -0.23801633,
-      "closed" : true,
+      "closed" : false,
       "retired" : false
     } ],
     "cashAccounts" : [ {
