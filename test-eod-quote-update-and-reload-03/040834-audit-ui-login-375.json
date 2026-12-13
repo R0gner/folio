@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:40925/",
+  "themeClass": "dark",
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 1,
+  "undersizedTouchCount": 1,
+  "contrastIssueCount": 0,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "touch-target",
+      "text": "Tap target 293x36px < 44px (\"\")",
+      "sel": "input#_r_0_",
+      "name": "",
+      "width": 293,
+      "height": 36
+    }
+  ]
+}
