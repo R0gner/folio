@@ -1,0 +1,3 @@
+Before restart (P5 instance), CASH category items: [..., {"kind":"SECURITY","name":"Bitcoin"}, ..., {"name":"Lyxor MSCI Pacific UCITS ETF"}, ...] (Bitcoin first)
+After restart (RT instance, same file): Lyxor MSCI Pacific UCITS ETF first, Bitcoin after.
+Sorted with jq (walk arrays sort_by(tostring)) both responses are identical.
