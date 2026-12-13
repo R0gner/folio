@@ -33,6 +33,33 @@ class ErrorResponsesTest {
         }
     }
 
+    /** Found by Schemathesis (api-fuzz.sh): both were 500s. */
+    @Test
+    void nullJsonBodiesAndBrokenMultipartAreClientErrors() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String uuid = app.get("/api/v1/files/sample/instruments").path("instruments").get(0).path("uuid").asText();
+            for (String[] route : new String[][] {
+                    {"POST", "/api/v1/files"}, {"POST", "/api/v1/files/sample/changes"},
+                    {"POST", "/api/v1/files/sample/instruments"}, {"PATCH", "/api/v1/files/sample/instruments/" + uuid},
+                    {"PUT", "/api/v1/files/sample/accounting-rules"}}) {
+                HttpResponse<String> res = app.send(route[0], route[1], "null");
+                assertProblem(res, 400);
+                assertNoInternals(res.body());
+            }
+            for (String path : new String[] { "/api/v1/files/import", "/api/v1/files/sample/import/csv" }) {
+                HttpResponse<String> res = app.http.send(HttpRequest.newBuilder(URI.create(app.base + path))
+                    .header("Content-Type", "multipart/form-data; boundary=xyz")
+                    .POST(HttpRequest.BodyPublishers.ofString("--xyz\r\nContent-Disposition: form-data; name=\"\u001e\"\r\n\r\nx\r\n--xyz--\r\n"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+                assertProblem(res, 400);
+                res = app.http.send(HttpRequest.newBuilder(URI.create(app.base + path))
+                    .header("Content-Type", "multipart/form-data").POST(HttpRequest.BodyPublishers.noBody())
+                    .build(), HttpResponse.BodyHandlers.ofString());
+                assertProblem(res, 400);
+            }
+        }
+    }
+
     @Test
     void spaFallbackServesOnlyClientRoutesAndManifestHasAType() throws Exception {
         Path web = tempDir.resolve("web");
