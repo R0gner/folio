@@ -1,0 +1,13 @@
+diff --git a/frontend/src/pages/OverviewPage.tsx b/frontend/src/pages/OverviewPage.tsx
+index f173526..7ba4fcf 100644
+--- a/frontend/src/pages/OverviewPage.tsx
++++ b/frontend/src/pages/OverviewPage.tsx
+@@ -172,7 +172,7 @@ export function OverviewPage() {
+           />
+           <KpiCard
+             label={t('overview.ttwror')}
+-            value={formatPercent(kpis?.ttwror, locale, { signed: true, isRatio: true })}
++            value={formatPercent(kpis?.ttwror, locale, { signed: true })}
+             subValue={
+               kpis?.ttwrorAnnualized !== null && kpis?.ttwrorAnnualized !== undefined
+                 ? `${formatIrr(kpis.ttwrorAnnualized, locale)} p.a.`

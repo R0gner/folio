@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/DividendReports.java b/backend/src/main/java/dev/folio/core/report/DividendReports.java
+index a723cc2..73f790a 100644
+--- a/backend/src/main/java/dev/folio/core/report/DividendReports.java
++++ b/backend/src/main/java/dev/folio/core/report/DividendReports.java
+@@ -63,7 +63,7 @@ public final class DividendReports {
+                     continue;
+                 }
+                 LocalDate date = tx.getDateTime().toLocalDate();
+-                if (date.isBefore(interval.getStart()) || date.isAfter(interval.getEnd())) {
++                if (date.isBefore(interval.getStart()) || !date.isBefore(interval.getEnd())) {
+                     continue;
+                 }
+ 

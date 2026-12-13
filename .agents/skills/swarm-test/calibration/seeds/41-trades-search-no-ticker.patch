@@ -1,0 +1,13 @@
+diff --git a/frontend/src/pages/TradesPage.tsx b/frontend/src/pages/TradesPage.tsx
+index e477414..85834ff 100644
+--- a/frontend/src/pages/TradesPage.tsx
++++ b/frontend/src/pages/TradesPage.tsx
+@@ -65,7 +65,7 @@ export function TradesPage() {
+     const q = search.trim().toLowerCase();
+     if (!q) return list;
+     return list.filter((tr) =>
+-      [tr.securityName, tr.ticker, tr.portfolioName].some((field) => field?.toLowerCase().includes(q)),
++      [tr.securityName, tr.portfolioName].some((field) => field?.toLowerCase().includes(q)),
+     );
+   }, [data?.trades, search]);
+ 

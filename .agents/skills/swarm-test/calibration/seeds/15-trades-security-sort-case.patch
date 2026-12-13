@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/TradeReports.java b/backend/src/main/java/dev/folio/core/report/TradeReports.java
+index 7b0d683..1976732 100644
+--- a/backend/src/main/java/dev/folio/core/report/TradeReports.java
++++ b/backend/src/main/java/dev/folio/core/report/TradeReports.java
+@@ -166,7 +166,7 @@ public final class TradeReports {
+         };
+ 
+         Comparator<String> ciOrdered = Comparator.nullsLast(
+-            ascending ? String.CASE_INSENSITIVE_ORDER : String.CASE_INSENSITIVE_ORDER.reversed());
++            ascending ? Comparator.<String>naturalOrder() : Comparator.<String>reverseOrder());
+         Comparator<Double> dblOrdered = Comparator.nullsLast(
+             ascending ? Comparator.<Double>naturalOrder() : Comparator.<Double>reverseOrder());
+         Comparator<LocalDate> dateOrdered = Comparator.nullsLast(

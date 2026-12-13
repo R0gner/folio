@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/api/QueryParams.java b/backend/src/main/java/dev/folio/api/QueryParams.java
+index 2611975..2bbacda 100644
+--- a/backend/src/main/java/dev/folio/api/QueryParams.java
++++ b/backend/src/main/java/dev/folio/api/QueryParams.java
+@@ -79,7 +79,7 @@ public final class QueryParams {
+     public static Range range(String rawFrom, String rawTo) {
+         LocalDate from = optionalDate("from", rawFrom);
+         LocalDate to = optionalDate("to", rawTo);
+-        if (from != null && to != null && from.isAfter(to)) {
++        if (from != null && to != null && from.isAfter(to.plusYears(100))) {
+             throw new InvalidQueryException("'from' (" + from + ") must not be after 'to' (" + to + ")");
+         }
+         return new Range(from, to);

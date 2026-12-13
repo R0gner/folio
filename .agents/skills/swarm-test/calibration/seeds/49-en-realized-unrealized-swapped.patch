@@ -1,0 +1,15 @@
+diff --git a/frontend/src/i18n/en.json b/frontend/src/i18n/en.json
+index 5d39dea..63319f5 100644
+--- a/frontend/src/i18n/en.json
++++ b/frontend/src/i18n/en.json
+@@ -149,8 +149,8 @@
+     "costBasis": "Cost Basis",
+     "averagePrice": "Avg. Purchase Price",
+     "currentPrice": "Latest Price",
+-    "unrealizedGain": "Unrealized Gain",
+-    "realizedGain": "Realized Gain",
++    "unrealizedGain": "Realized Gain",
++    "realizedGain": "Unrealized Gain",
+     "dividendsReceived": "Dividends",
+     "weight": "Portfolio Weight",
+     "isin": "ISIN",

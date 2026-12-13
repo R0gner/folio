@@ -4,8 +4,9 @@ so the whole pipeline can be exercised. Reads the prompt on stdin like `claude -
 
 FAKE_RATE_LIMIT_ONCE=1  the first tester attempt of each task prints a rate-limit error and exits 1.
 FAKE_CRASH=<task id>    that task always exits 2 (a real failure; ends as `failed`).
+FAKE_LINGER=<seconds>   planner/reviewer wait this long after `done` before printing usage (like a CLI finishing up).
 """
-import json, os, re, shlex, subprocess, sys
+import json, os, re, shlex, subprocess, sys, time
 
 sys.stdin.read()  # the prompt
 swarm = shlex.split(os.environ["SWARM"])
@@ -33,6 +34,7 @@ if role == "planner":
         json.dump(tasks, f)
     sw("plan-import", os.path.join(wd, "tasks.json"))
     sw("done", tid, "--text", "2 tasks")
+    time.sleep(float(os.environ.get("FAKE_LINGER", 0)))
     usage(2000)
 elif role == "tester":
     marker = os.path.join(home, f"fake-rl-{tid}")
@@ -61,4 +63,5 @@ elif role == "reviewer":
         json.dump(clusters, f)
     sw("consolidate-import", os.path.join(wd, "clusters.json"))
     sw("done", tid, "--text", "1/1 verified")
+    time.sleep(float(os.environ.get("FAKE_LINGER", 0)))
     usage(5000)

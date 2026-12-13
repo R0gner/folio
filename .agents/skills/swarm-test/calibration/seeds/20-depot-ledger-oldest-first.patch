@@ -1,0 +1,12 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/AccountReports.java b/backend/src/main/java/dev/folio/core/report/AccountReports.java
+index 132d836..a633358 100644
+--- a/backend/src/main/java/dev/folio/core/report/AccountReports.java
++++ b/backend/src/main/java/dev/folio/core/report/AccountReports.java
+@@ -178,7 +178,6 @@ public final class AccountReports {
+             entries.add(ledgerEntry(tx, tx.getType().name(), PpNumberUtil.money(tx.getMonetaryAmount()), null,
+                 tx.getType().isLiquidation() ? -shares : shares, counterparty));
+         }
+-        Collections.reverse(entries);
+         Page<LedgerEntry> page = Page.of(entries, limit, offset);
+ 
+         Account ref = portfolio.getReferenceAccount();

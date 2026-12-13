@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/TransactionReports.java b/backend/src/main/java/dev/folio/core/report/TransactionReports.java
+index dee1b0e..ee4e11f 100644
+--- a/backend/src/main/java/dev/folio/core/report/TransactionReports.java
++++ b/backend/src/main/java/dev/folio/core/report/TransactionReports.java
+@@ -63,7 +63,7 @@ public final class TransactionReports {
+             Transaction tx = pair.getTransaction();
+             LocalDate date = tx.getDateTime().toLocalDate();
+             if (from != null && date.isBefore(from)) continue;
+-            if (to != null && date.isAfter(to)) continue;
++            if (to != null && !date.isBefore(to)) continue;
+ 
+             TxOwner owner = TxOwner.of(pair);
+             if (owner == null) {

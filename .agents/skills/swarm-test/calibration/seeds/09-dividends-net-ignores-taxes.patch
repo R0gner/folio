@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/report/DividendReports.java b/backend/src/main/java/dev/folio/core/report/DividendReports.java
+index a723cc2..7712d06 100644
+--- a/backend/src/main/java/dev/folio/core/report/DividendReports.java
++++ b/backend/src/main/java/dev/folio/core/report/DividendReports.java
+@@ -168,7 +168,7 @@ public final class DividendReports {
+             round2(totalDividends),
+             round2(totalInterest),
+             round2(totalTaxes),
+-            round2(totalDividends + totalInterest - totalTaxes),
++            round2(totalDividends + totalInterest),
+             byMonth,
+             byYear,
+             bySecurity,

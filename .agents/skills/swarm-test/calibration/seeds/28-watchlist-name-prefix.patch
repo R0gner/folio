@@ -1,0 +1,13 @@
+diff --git a/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java b/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java
+index cc30521..06e0283 100644
+--- a/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java
++++ b/backend/src/main/java/dev/folio/core/ops/WatchlistOps.java
+@@ -111,7 +111,7 @@ public final class WatchlistOps {
+     private static Watchlist require(Client client, String name) {
+         String n = Inputs.required(name, "name");
+         for (Watchlist w : client.getWatchlists()) {
+-            if (w.getName() != null && w.getName().trim().equalsIgnoreCase(n)) return w;
++            if (w.getName() != null && w.getName().trim().toLowerCase(java.util.Locale.ROOT).startsWith(n.toLowerCase(java.util.Locale.ROOT))) return w;
+         }
+         throw new CoreNotFoundException(ErrorCode.WATCHLIST_NOT_FOUND, java.util.Map.of("name", n),
+             "No watchlist named '" + n + "' found.");

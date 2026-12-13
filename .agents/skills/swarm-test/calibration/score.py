@@ -38,7 +38,9 @@ def score(findings, seeds, labels=None, baseline=None):
     unmatched = []
     for f in findings:
         t = text_of(f)
-        seed = next((s for s in seeds if all(re.search(p, t, re.I) for p in s["match"])), None)
+        cands = [s for s in seeds if all(re.search(p, t, re.I) for p in s["match"])]
+        # With many seeds several can match the same words: prefer one planted in the finding's feature.
+        seed = next((s for s in cands if f.get("feature") in s["features"]), cands[0] if cands else None)
         if seed:
             hits[seed["id"]].append(f["id"])
         else:

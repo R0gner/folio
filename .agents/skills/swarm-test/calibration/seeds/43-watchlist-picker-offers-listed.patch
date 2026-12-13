@@ -1,0 +1,13 @@
+diff --git a/frontend/src/pages/WatchlistsPage.tsx b/frontend/src/pages/WatchlistsPage.tsx
+index b55cd9b..919645f 100644
+--- a/frontend/src/pages/WatchlistsPage.tsx
++++ b/frontend/src/pages/WatchlistsPage.tsx
+@@ -363,7 +363,7 @@ function AddSecuritySheet({
+   const candidates = useMemo(() => {
+     const q = search.trim().toLowerCase();
+     return (instruments.data?.instruments ?? [])
+-      .filter((i) => !listed.has(i.uuid) && !i.retired)
++      .filter((i) => !i.retired)
+       .filter((i) => !q || [i.name, i.isin, i.wkn, i.ticker].some((v) => v?.toLowerCase().includes(q)))
+       .sort((a, b) => a.name.localeCompare(b.name))
+       .slice(0, 50);

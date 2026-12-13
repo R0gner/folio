@@ -230,6 +230,17 @@ class RunnerHelpersTest(Base):
                     '"cache_read_input_tokens":11,"cache_creation_input_tokens":13}}\n')
         self.assertEqual(swarm.parse_usage(p), {"tokens_in": 5, "tokens_out": 7, "cache_read": 11, "cache_write": 13})
 
+    def test_usage_parser_sums_opencode_steps(self):
+        p = os.path.join(self.home, "oc")
+        with open(p, "w") as f:
+            f.write('{"type":"step_start","part":{"type":"step-start"}}\n'
+                    '{"type":"step_finish","part":{"type":"step-finish","tokens":{"input":100,"output":10,'
+                    '"reasoning":5,"cache":{"read":1000,"write":0}}}}\n'
+                    '{"type":"text","part":{"text":"done"}}\n'
+                    '{"type":"step_finish","part":{"type":"step-finish","tokens":{"input":20,"output":3,'
+                    '"reasoning":0,"cache":{"read":2000,"write":7}}}}\n')
+        self.assertEqual(swarm.parse_usage(p), {"tokens_in": 120, "tokens_out": 18, "cache_read": 3000, "cache_write": 7})
+
     def test_build_argv(self):
         argv, stdin = swarm.build_argv({"command": "claude -p --model {model}", "model": "haiku"}, None, "/p", "/w")
         self.assertEqual((argv, stdin), (["claude", "-p", "--model", "haiku"], True))
@@ -411,7 +422,8 @@ max_tokens = 10_000_000
             os.makedirs(feats)
             for name in ("holdings.md", "README.md"):
                 open(os.path.join(feats, name), "w").close()
-            env = {"SWARM_GH": os.path.join(home, "no-gh"), "FAKE_RATE_LIMIT_ONCE": "1", "FAKE_CRASH": "t-holdings-03"}
+            env = {"SWARM_GH": os.path.join(home, "no-gh"), "FAKE_RATE_LIMIT_ONCE": "1", "FAKE_CRASH": "t-holdings-03",
+                   "FAKE_LINGER": "0.6"}
             rc, outp, _ = run_cli(home, "init", "--config", cfg, "--run-id", "fake-1", "--plan-features", feats, env=env)
             self.assertEqual(json.loads(outp)["planner_tasks"], ["p-holdings-01"])
             rc, _, _ = run_cli(home, "add", "--feature", "holdings", "--title", "crashes", "--spec", "s", "--id", "t-holdings-03")
@@ -427,6 +439,10 @@ max_tokens = 10_000_000
             self.assertEqual(tasks["r-holdings-01"]["status"], "done")
             self.assertEqual(st.one("SELECT COUNT(*) FROM findings WHERE verdict='verified'"), 2)
             self.assertGreater(swarm.tokens_used(st, swarm.load_config(cfg)), 0)
+            # Agents that mark their task done and then print their usage are not killed before the usage line.
+            for role in ("planner", "reviewer"):
+                self.assertGreater(st.one("SELECT MIN(a.tokens_in) FROM attempts a JOIN tasks t ON t.id=a.task_id"
+                                          " WHERE t.role=?", (role,)), 0, role)
             rc, report, _ = run_cli(home, "report")
             self.assertIn("1 FAILED", report)
             self.assertIn("API golden test on the overview total", report)
