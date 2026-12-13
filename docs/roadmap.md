@@ -30,17 +30,14 @@ This document tracks what has shipped in **Folio** and what is planned across up
 
 ---
 
-## `v0.3` — Analysis vs. Data Management UI (`v0.3.0` – `v0.3.3`)
+## `v0.3` — Data Maintenance
 
-*Goal: Make Folio a clean, standalone Portfolio Performance replacement for daily curation without cluttering the read-only analysis views.*
+*Goal: correct or enter everything PP users maintain by hand, in a separate data maintenance area that keeps the analysis views free of edit controls.*
 
-See the full design and phased delivery specification in **[docs/v0.3-plan.md](v0.3-plan.md)**:
+Full plan, principles and phases: **[docs/v0.3-plan.md](v0.3-plan.md)**.
 
-- **`v0.3.0` — Navigation & Information Architecture Cleanup:** Partly shipped in `v0.2.8`: sidebar groups `Portfolio` / `Analysis` with a pinned footer (`Alerts`, `Log`, `Settings`), quote sources and accounting rules in Settings. Still open: where the management pages (`Data`) go in that navigation, full-page import, non-blocking EoD staleness refresh.
-- **`v0.3.1` — Securities, Quote Feeds & Taxonomy Assignment (`/manage/data/securities`):** Filterable securities table, Security Drawer/Editor with live `POST /instruments/{uuid}/test-quote` feed check, retire flag, and taxonomy assignment.
-  - **Complete imports like PP desktop:** after a PDF/CSV import, list the securities it created and offer a quote source for each (suggestion/search, PP's own quote service as default), then fetch their prices right away, so an import never leaves securities without prices. Builds on the per-security quote source management above.
-- **`v0.3.2` — Depots, Cash Accounts & File Management (`/manage/data/accounts`, `/manage/data/files`):** `POST`/`PATCH /portfolios` and `/accounts`, `.portfolio` export (`GET /files/{id}/download`). File management page for every portfolio file in the data folder: create a new one and import a PP file (same flows as the first-start welcome screen, shipped in `v0.2`), remove a file or switch its tracking off so it leaves the analysis views. The analysis views keep only a slim file switcher in the top bar, shown only when more than one file is tracked; no desktop-style tab bar.
-- **`v0.3.3` — Manual Transaction Booking & Editing (`/manage/data/transactions`):** Atomic `PATCH /transactions/{uuid}` preserving PP cross-entry invariants, plus guided booking/edit UI for all transaction types.
+- **Phases 1–3:** maintenance area with full-screen masks (list and editor side by side on wide screens), ⋯ menu on detail pages, collapsible sidebar sections; accounts & depots; all booking types incl. edit, delete and foreign currency.
+- **Phases 4–10:** securities and quote feeds (incl. completing imports with quote sources), global security search, classifications, savings plans, file management, corporate actions.
 
 ---
 
@@ -82,6 +79,7 @@ Collected ideas without a version yet; inspired partly by Parqet's demo.
 
 - **Privacy mode:** global toggle that hides all absolute amounts and shows only relative values (percentages, shares, returns), like the privacy switch in banking apps. Lets you show your allocation to others without revealing how much is invested.
 - **Share button per view:** a share action on individual charts and views (allocation donut with its legend table, dividends chart, performance chart on the overview, …). It opens a share screen with a generated image laid out for sharing rather than a literal screenshot: lists are expanded (up to a limit) even if the page needs scrolling. The share screen has a Privacy toggle with live preview, then copy or share the image. Rolled out view by view, each with its own layout.
+- **Customizable sidebar:** reorder views, hide or show them, add, rename, reorder and delete the section headings (the shipped sections become presets). Combined with configurable dashboards (`v0.5`), every user-built dashboard becomes a page of its own in the sidebar. Curated detail pages (security, account) stay fixed.
 - **Wertpapier-/Firmenlogos:** show company logos on security pages and in lists. Needs source research first: free, reliable logo sources/APIs, their licensing, and caching in the data folder. PP's own built-in `Logo` image attribute serves as fallback and override.
 
 ## `v1.0` — Public Launch (announcement in the Portfolio Performance forum)
