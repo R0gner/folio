@@ -72,7 +72,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
           setTimeout(() => setCopied(false), 1500);
         });
       }}
-      className="inline-flex h-8 w-8 -my-1.5 -mr-2 items-center justify-center rounded-md text-fg-muted hover:text-fg hover:bg-surface-hover shrink-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+      className="inline-flex h-8 w-8 max-md:h-11 max-md:w-11 -my-1.5 max-md:-my-3 -mr-2 items-center justify-center rounded-md text-fg-muted hover:text-fg hover:bg-surface-hover shrink-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
     >
       {copied ? <Check className="h-3.5 w-3.5 text-positive" /> : <Copy className="h-3.5 w-3.5" />}
     </button>
