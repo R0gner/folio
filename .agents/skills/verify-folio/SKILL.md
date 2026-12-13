@@ -17,7 +17,7 @@ CTRL=.agents/skills/verify-folio/scripts/control-folio.mjs
 
 ## Prerequisites
 
-- Backend distribution built once: `cd backend && ./gradlew installDist` (produces `backend/build/install/folio-backend/bin/folio-backend` with 50 signature-stripped PP Core JARs).
+- Backend distribution built once: `cd backend && ./gradlew installDist` (produces `backend/build/install/folio-backend/bin/folio-backend` with 50 signature-stripped PP Core JARs, plus `bin/folio-fixtures` for `--scenario`).
 - Frontend bundle built once: `cd frontend && npm ci && npm run build` (produces `frontend/dist/`).
 - Runtime tools on PATH: Java 21 (`JAVA_HOME` or `~/.local/jdks/jdk-21`), Node 22+, `/usr/bin/google-chrome` (or `CHROME_BIN`).
 
@@ -33,6 +33,7 @@ Options:
 - `--port <port>`: pin a specific loopback port (default: ephemeral free port).
 - `--auth-mode password --password <pw> --api-tokens <tok>`: test authenticated mode and Bearer tokens.
 - `--multi-file`: copy `fixtures/sample.xml` twice (`sample.xml` and `second-portfolio.xml`) so the header File Switcher is visible.
+- `--scenario <preset>[,<preset>...] [--seed N]`: instead of copying `fixtures/`, generate the named folio-fixtures presets (`edge-basic`, `multi-currency`, `retired`, `oversell`, `negative-cash`, `unicode`, `taxonomies-deep`, `plans`, `large`, `huge`, `empty`) into the data dir, one file per preset (file id = preset name). Use them for edge cases instead of building data through the write API; presets and sizes are listed in [fixtures/README.md](../../../fixtures/README.md). Two presets also show the File Switcher.
 
 Launch copies `fixtures/*.xml` and `fixtures/*.portfolio` into `/tmp/folio-verify-<runId>/data`, sets `FOLIO_DATA_DIR` and `FOLIO_STATIC_DIR=frontend/dist`, starts `folio-backend`, waits until `GET /api/v1/health` returns `200 {"status":"ok",...}`, and writes `/tmp/folio-verify-<runId>/state.json` (also recorded in `/tmp/folio-verify-latest.state`).
 

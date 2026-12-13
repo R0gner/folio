@@ -1,0 +1,11 @@
+# Optional external corpus: test files from Portfolio Performance's own test suite
+# (github.com/portfolio-performance/portfolio, EPL-2.0). NOT vendored; fetch on demand with
+#   node fixtures/scripts/fetch-pp-corpus.mjs
+# Format: <sha256> <path relative to name.abuchen.portfolio.tests/src at the pinned tag>
+# The tag follows backend/gradle.properties ppVersion; re-pin hashes when bumping it.
+tag 0.91.0
+eef38f02dc328962da9a356c13d7abe0c36c21f54aad8cad70a1c21b68ade760 issues/Issue371PurchaseValueWithTransfers.xml
+3bb6ffe1fe2b1dc4352542b6fc8f9f70a7c4f4040e61d43b4d53a3bd109aee8b issues/IssueCurrencyGainsRoundingError.xml
+ca3c0adfa1ba5636d75b009c3e0371025c654f2f83f5f98c1b114c3aa93487f2 issues/Issue672CapitalGainsIfSecurityIsTransferred.xml
+88873059a0445e182cdf4a9f394a5f9505c68b4a8324a977a3d116cabb72030d issues/Issue1498FifoCrossPortfolio.xml
+27359e3b736565dbc3a3b82de8b6b350a218c92ac74f1659823e43cb17bb9f89 scenarios/classification_test_case.xml

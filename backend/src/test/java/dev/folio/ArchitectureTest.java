@@ -88,7 +88,8 @@ class ArchitectureTest {
         onlyCalledFrom(PersistenceService.class, Set.of("restoreBackup"), WriteService.class).check(MAIN);
         onlyCalledFrom(PortfolioClientAdapter.class, Set.of("save"), PersistenceService.class).check(MAIN);
         // createFile: a brand-new file via temp file + non-replacing rename, never an existing one
-        onlyCalledFrom(PortfolioClientAdapter.class, Set.of("saveNew"), WriteService.class).check(MAIN);
+        // FixturesCli: dev tool that writes brand-new test files, never a served portfolio.
+        onlyCalledFrom(PortfolioClientAdapter.class, Set.of("saveNew"), WriteService.class, dev.folio.fixtures.FixturesCli.class).check(MAIN);
         onlyCalledFrom(ClientFactory.class, Set.of("save", "saveAs"), PortfolioClientAdapter.class).check(MAIN);
     }
 
