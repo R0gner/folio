@@ -1,0 +1,19 @@
+# MCP vs REST limit handling (sample, http://127.0.0.1:38127)
+--- folio_list_transactions limit="abc" (wrong type)
+{"isError":false,"limit":100,"returned":100}
+REST same: {"type":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Invalid integer for 'limit': abc","instance":"/api/v1/files/sample/transactions"} [400]
+--- folio_list_transactions limit=0
+{"isError":false,"limit":1,"returned":1}
+REST: e":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Query parameter 'limit' must be between 1 and 1000","instance":"/api/v1/files/sample/transactions"} [400]
+--- folio_list_transactions limit=-1
+{"isError":false,"limit":1,"returned":1}
+REST: e":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Query parameter 'limit' must be between 1 and 1000","instance":"/api/v1/files/sample/transactions"} [400]
+--- folio_list_transactions limit=1001
+{"isError":false,"limit":1000,"returned":102}
+REST: e":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Query parameter 'limit' must be between 1 and 1000","instance":"/api/v1/files/sample/transactions"} [400]
+--- folio_list_transactions limit=100000
+{"isError":false,"limit":1000,"returned":102}
+REST: e":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Query parameter 'limit' must be between 1 and 1000","instance":"/api/v1/files/sample/transactions"} [400]
+--- folio_get_audit_log limit=0
+{"isError":false,"returned":1}
+REST: {"type":"https://folio.local/problems/bad-request","title":"Invalid request","status":400,"detail":"Query parameter 'limit' must be between 1 and 500","instance":"/api/v1/files/sample/audit"} [400]
