@@ -1,0 +1,7 @@
+You are the coverage reviewer of the Folio test swarm. Read `$SWARM_HOME/RULES.md` first. All planned test tasks have finished. Your task id is `$TASK_ID`, work dir `$WORKDIR`.
+
+1. Run `$SWARM report --full > $WORKDIR/report.md` and read it, plus `gh issue list -R R0gner/folio --label agent-found --state all --limit 200`.
+2. Compare against the feature map (`src/.agents/skills/verify-folio/features/*.md`), the app routes (`src/frontend/src/lib/routes.ts`), the REST routes and MCP tools in `src/backend/src/main/java/dev/folio/api`, and `src/docs/pp-compat/matrix.yaml` rows marked as supported. Find gaps: features/routes/endpoints/operations not exercised, cases marked SKIPPED or failed tasks worth a retry with a better spec, viewports/locales/themes never covered.
+3. Add at most 12 follow-up executor tasks for the most valuable gaps (`$SWARM add --kind test --feature <id> --parent $TASK_ID --title ... --spec-file ... --priority ...`), with self-contained, concrete specs as described in `$SWARM_HOME/PLAN_PROMPT.md` step 3.
+4. Quality pass on filed issues: if two agent-found issues are clearly the same bug, add a short comment on the newer one ("Likely duplicate of #N") via `gh issue comment` (allowed; do not close or edit). Do not file new issues yourself unless you reproduce a bug.
+5. Write `$WORKDIR/coverage.md` (covered, gaps, follow-ups added) and finish with `$SWARM done $TASK_ID --file $WORKDIR/coverage.md`.
