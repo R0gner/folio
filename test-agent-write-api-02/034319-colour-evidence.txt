@@ -1,0 +1,6 @@
+GET /api/v1/files/sample/overview -> allocation.slices[id=$unassigned$].color
+launch A (P5 file, first instance):   #99c49b
+launch B (RT, same file):             #83abbe
+launch C (RT2, same file):            #e0cafc
+within one launch, 3 consecutive requests: #83abbe x3 (stable)
+The colour is not stored in the .xml file (grep for the hex values in the file returns 0 matches).
