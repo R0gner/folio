@@ -1,0 +1,89 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:37677/watchlists",
+  "themeClass": "light",
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 9,
+  "undersizedTouchCount": 3,
+  "contrastIssueCount": 6,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "touch-target",
+      "text": "Tap target 214x40px < 44px (\"Choose watchlist\")",
+      "sel": "button[role=combobox]",
+      "name": "Choose watchlist",
+      "width": 214,
+      "height": 40
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 40x40px < 44px (\"Edit watchlist\")",
+      "sel": "button",
+      "name": "Edit watchlist",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "rule": "touch-target",
+      "text": "Tap target 77x40px < 44px (\"Add securityAdd\")",
+      "sel": "button",
+      "name": "Add securityAdd",
+      "width": 77,
+      "height": 40
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+9.15%",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "1D",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+25.27%",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "1D",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.77,
+      "need": 4.5,
+      "text": "+88.41%",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3,
+      "need": 4.5,
+      "text": "1D",
+      "sel": "span",
+      "fontSize": 10
+    }
+  ]
+}

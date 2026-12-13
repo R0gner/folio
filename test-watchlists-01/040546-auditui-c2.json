@@ -1,0 +1,105 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:37677/watchlists",
+  "themeClass": "dark",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "canvasCount": 0,
+  "findingsCount": 0,
+  "warningsCount": 11,
+  "undersizedTouchCount": 0,
+  "contrastIssueCount": 11,
+  "findings": [],
+  "warnings": [
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Portfolio",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "Auswertung",
+      "sel": "span",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "^GDAXI",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "08. Jan. 2021",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "1T",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "^DJI",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "08. Jan. 2021",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "1T",
+      "sel": "span",
+      "fontSize": 10
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "^IXIC",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "08. Jan. 2021",
+      "sel": "div",
+      "fontSize": 11
+    },
+    {
+      "rule": "contrast",
+      "ratio": 3.11,
+      "need": 4.5,
+      "text": "1T",
+      "sel": "span",
+      "fontSize": 10
+    }
+  ]
+}
