@@ -50,6 +50,7 @@
     "categoryFilter": "Kategorie",
     "allCategories": "Alle Kategorien",
     "searchCategory": "Kategorie suchen",
+    "noCategoryMatch": "Keine Kategorie passt zur Suche.",
     "expand": "{{name}} aufklappen",
     "collapse": "{{name}} zuklappen",
     "filtersActive": "Filter (aktiv)",
@@ -108,6 +109,7 @@
     "gain": "Gewinn / Verlust",
     "weight": "Anteil",
     "empty": "Keine Bestände entsprechen dem Filter.",
+    "none": "Noch keine Bestände.",
     "allocationChart": "Positions-Allokation",
     "other": "Sonstige",
     "closedBadge": "Geschlossen",
@@ -121,6 +123,7 @@
   "instrument": {
     "backToHoldings": "Zurück zu Beständen",
     "priceHistory": "Kursverlauf",
+    "noPrices": "Keine Kurse in diesem Zeitraum.",
     "buyMarker": "Kauf",
     "sellMarker": "Verkauf",
     "positionSummary": "Positionsübersicht",
@@ -189,6 +192,7 @@
     "fees": "Gebühren",
     "taxes": "Steuern",
     "empty": "Keine Buchungen entsprechen dem Filter.",
+    "none": "Noch keine Buchungen.",
     "types": {
       "BUY": "Kauf",
       "SELL": "Verkauf",
@@ -234,6 +238,7 @@
     "daysShort": "T.",
     "yearsShort": "J.",
     "empty": "Keine Trades entsprechen dem Filter.",
+    "none": "Noch keine Trades.",
     "count_one": "{{count}} Trade",
     "count_other": "{{count}} Trades"
   },
@@ -257,6 +262,8 @@
     "selectFiles": "Dateien hinzufügen",
     "targetDepot": "Ziel-Depot",
     "targetAccount": "Ziel-Verrechnungskonto",
+    "noActiveDepot": "Kein aktives Depot",
+    "noActiveAccount": "Kein aktives Verrechnungskonto",
     "csvPreset": "CSV-Vorlage",
     "presetAuto": "Automatisch",
     "presetScalable": "Scalable Capital",
@@ -721,7 +728,14 @@
     "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der Key prüfen lässt.",
     "file-invalid": "Das ist keine Portfolio-Performance-Datei (.portfolio oder .xml).",
     "file-encrypted": "„{{name}}“ ist mit Passwort geschützt. Speichere sie in Portfolio Performance ohne Passwort oder setze FOLIO_FILE_PASSWORDS auf dem Server.",
-    "file-too-large": "Die Datei ist größer als {{mb}} MB."
+    "file-too-large": "Die Datei ist größer als {{mb}} MB.",
+    "instrument-not-found": "Dieses Wertpapier gibt es nicht (mehr).",
+    "taxonomy-not-found": "Diese Klassifizierung gibt es nicht (mehr).",
+    "transaction-not-found": "Diese Buchung gibt es nicht (mehr).",
+    "request-too-large": "Die Anfrage ist zu groß für den Server.",
+    "storage-failed": "Folio konnte nicht in seinen Datenordner schreiben. Prüfe Schreibrechte und freien Speicher.",
+    "internal-error": "Unerwarteter Serverfehler. Details stehen unter Meldungen.",
+    "unreachable": "Folio ist nicht erreichbar. Prüfe die Verbindung zum Server und versuche es erneut."
   },
   "welcome": {
     "title": "Willkommen bei Folio",

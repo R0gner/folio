@@ -299,6 +299,49 @@ class McpAndImportTest {
         }
     }
 
+    private static JsonNode csvPreview(HttpClient http, String base, String preset, String csv) throws Exception {
+        HttpResponse<String> res = TestApp.postMultipart(
+            http, base + "/api/v1/files/sample/import/csv?dryRun=true&preset=" + preset,
+            "file", "upload.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+        assertEquals(200, res.statusCode(), res.body());
+        return JSON.readTree(res.body());
+    }
+
+    @Test
+    void csvImportFallsBackToTheGenericImporterAndReportsBadRowsPerLine() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String base = app.baseUrl();
+            String header = "Date;Type;Value;Transaction Currency;Note\n";
+
+            // Auto tries the Trade Republic and XTB extractors first, then PP's generic CSV importer.
+            JsonNode auto = csvPreview(http, base, "auto", header + "2026-06-15;Deposit;123.45;EUR;x\n");
+            assertEquals(1, auto.get("items").size(), auto.toString());
+            assertEquals("2026-06-15", auto.at("/items/0/date").asText());
+            for (String preset : new String[] {"traderepublic", "xtb"}) {
+                JsonNode res = csvPreview(http, base, preset, header + "2026-06-15;Deposit;123.45;EUR;x\n");
+                assertEquals(0, res.get("items").size(), res.toString());
+                assertFalse(res.at("/files/0/errors").isEmpty(), res.toString());
+            }
+
+            // A German date picks PP's dd.MM.yyyy format instead of a lenient yyyy.MM.dd rollover.
+            JsonNode german = csvPreview(http, base, "generic", header + "15.06.2026;Deposit;123.45;EUR;x\n");
+            assertEquals("2026-06-15", german.at("/items/0/date").asText(), german.toString());
+
+            // An impossible date is a line error, never another day.
+            JsonNode leap = csvPreview(http, base, "generic",
+                header + "2024-02-29;Deposit;1;EUR;ok\n2025-02-29;Deposit;7.50;EUR;bad\n");
+            assertEquals(1, leap.get("items").size(), leap.toString());
+            assertEquals("2024-02-29", leap.at("/items/0/date").asText());
+            assertEquals(1, leap.at("/files/0/errors").size(), leap.toString());
+
+            // A row shorter than the header is a file error, not a 500.
+            JsonNode shortRow = csvPreview(http, base, "generic", header + "2026-06-15;Deposit\n");
+            assertEquals(0, shortRow.get("items").size(), shortRow.toString());
+            assertFalse(shortRow.at("/files/0/errors").isEmpty(), shortRow.toString());
+        }
+    }
+
     // Text of PP's own ScalableCapital Kauf05 test case, rendered into real PDFs.
     private static final String[] SCALABLE_BUY = {
             "Scalable Capital Bank GmbH \u2022 Seitzstra\u00dfe 8e \u2022 80538 M\u00fcnchen \u2022 Deutschland",

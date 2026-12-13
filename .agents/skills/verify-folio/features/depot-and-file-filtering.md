@@ -38,6 +38,8 @@ Preconditions:
 
 - Category filtering treats buys/sells of the category's securities as transfers in/out (PP semantics), so TTWROR is the pure performance of those securities. The `$unassigned$` pseudo category is not filterable. Category figures exclude taxes (PP strips them) and account-level fees/interest, so the category gains do not add up to the unfiltered gain.
 
+- When the selected depot/account is retired or deleted (also from another client: the next rejected `400` read refreshes the list), the filter falls back to `All Accounts & Depots`, as a reload does.
+- The category sheet's search shows `No category matches your search.` when nothing matches.
 - Header selects are Radix selects: open and pick them with `$CTRL browser select` in one step; a plain `click` on the trigger opens a list that closes again when the next command attaches.
 - The File Switcher is intentionally hidden when `FOLIO_DATA_DIR` contains only one portfolio file. Always use `--multi-file` when verifying multi-file switching.
 - Currency conversion uses PP Core's embedded FX tables; if a custom currency pair lacks historical FX quotes in a fixture, PP falls back to the nearest available rate.

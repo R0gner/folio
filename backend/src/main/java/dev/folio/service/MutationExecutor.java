@@ -2,6 +2,7 @@ package dev.folio.service;
 
 import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
+import dev.folio.core.JsonInputErrors;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -37,10 +38,12 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import name.abuchen.portfolio.model.Client;
 
@@ -216,13 +219,17 @@ public class MutationExecutor {
                     Consumer<Object> progress) {
         OpContext ctx = new OpContext(preview, source, new ArrayList<>(), progress);
         Map<String, String> refs = new HashMap<>();
+        Set<String> declaredRefs = new HashSet<>();
+        for (PlannedChange c : changes) {
+            if (c.ref() != null) declaredRefs.add(c.ref());
+        }
         List<ChangeResult> results = new ArrayList<>(changes.size());
         List<OpOutcome> outcomes = new ArrayList<>(changes.size());
         boolean multi = changes.size() > 1;
         for (int i = 0; i < changes.size(); i++) {
             PlannedChange change = changes.get(i);
             String prefix = multi ? "changes[" + i + "] (" + change.op().name() + "): " : "";
-            OpOutcome out = invoke(change.op(), client, bind(change, refs, prefix), ctx, prefix);
+            OpOutcome out = invoke(change.op(), client, bind(change, refs, declaredRefs, prefix), ctx, prefix);
             if (change.ref() != null) {
                 if (out.uuid() == null) {
                     throw new ValidationException(prefix + "this operation yields no UUID to bind to ref '"
@@ -236,7 +243,7 @@ public class MutationExecutor {
         return new Run(results, outcomes, ctx.warnings());
     }
 
-    private Object bind(PlannedChange change, Map<String, String> refs, String prefix) {
+    private Object bind(PlannedChange change, Map<String, String> refs, Set<String> declaredRefs, String prefix) {
         Class<?> type = change.op().inputType();
         if (!(change.input() instanceof JsonNode node)) {
             if (!type.isInstance(change.input())) {
@@ -248,11 +255,33 @@ public class MutationExecutor {
             throw new ValidationException(prefix + "'input' must be a JSON object.");
         }
         JsonNode resolved = refs.isEmpty() ? node : substituteRefs(node.deepCopy(), refs);
+        String early = firstUnboundRef(resolved, declaredRefs);
+        if (early != null) {
+            throw new ValidationException(prefix + "ref '" + early + "' is used before the change that defines it.");
+        }
         try {
             return strict.treeToValue(resolved, type);
         } catch (JsonProcessingException e) {
-            throw new ValidationException(prefix + "invalid input: " + e.getOriginalMessage());
+            throw new ValidationException(prefix + "invalid input: " + JsonInputErrors.describe(e));
         }
+    }
+
+    /** A string value naming a ref that a later change of the changeset defines (still unbound here). */
+    private static String firstUnboundRef(JsonNode node, Set<String> declaredRefs) {
+        if (declaredRefs.isEmpty()) return null;
+        if (node.isTextual()) return declaredRefs.contains(node.asText()) ? node.asText() : null;
+        Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> f = fields.next();
+            if (declaredRefs.contains(f.getKey())) return f.getKey();
+            String found = firstUnboundRef(f.getValue(), declaredRefs);
+            if (found != null) return found;
+        }
+        for (JsonNode child : node.isArray() ? node : List.<JsonNode>of()) {
+            String found = firstUnboundRef(child, declaredRefs);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     /** Replaces every string value that equals a bound ref (e.g. "$cash") with its UUID. */

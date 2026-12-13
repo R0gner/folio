@@ -278,7 +278,8 @@ export interface InstrumentSecurity {
   isin: string | null;
   wkn: string | null;
   ticker: string | null;
-  currency: string;
+  /** Null for securities without currency (PP indices). */
+  currency: string | null;
   feed: string | null;
   note: string | null;
   retired: boolean;
@@ -725,7 +726,8 @@ export interface WatchlistEntry {
   name: string;
   isin: string | null;
   ticker: string | null;
-  currency: string;
+  /** Null for securities without currency (PP indices). */
+  currency: string | null;
   latestPrice: number | null;
   latestPriceDate: string | null;
   /** Ratio against the price before the latest one (with daily quotes: the previous trading day). */
@@ -750,7 +752,8 @@ export interface InstrumentListItem {
   isin: string | null;
   wkn: string | null;
   ticker: string | null;
-  currency: string;
+  /** Null for securities without currency (PP indices). */
+  currency: string | null;
   retired: boolean;
 }
 

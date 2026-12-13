@@ -3,6 +3,7 @@ package dev.folio.core.ops;
 import static dev.folio.core.CoreStrings.trimToNull;
 
 import dev.folio.core.CoreErrors.CoreDuplicateException;
+import dev.folio.core.ErrorCode;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.util.ArrayList;
@@ -291,7 +292,8 @@ public final class TaxonomyOps {
     static Taxonomy requireTaxonomy(Client client, String id) {
         String tid = Inputs.required(id, "taxonomyId");
         Taxonomy t = client.getTaxonomy(tid);
-        if (t == null) throw new CoreNotFoundException("No taxonomy with id '" + tid + "' found.");
+        if (t == null) throw new CoreNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND, java.util.Map.of("id", tid),
+            "No taxonomy with id '" + tid + "' found.");
         return t;
     }
 

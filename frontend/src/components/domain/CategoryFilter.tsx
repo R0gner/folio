@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
+import { EmptyState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCategoryOptions, type CategoryNode as Node } from '@/hooks/useCategoryOptions';
@@ -126,7 +127,9 @@ export function CategoryTree({
 
   return (
     <div className="-mx-5">
-      {query ? (
+      {query && matches.length === 0 ? (
+        <EmptyState title={t('controls.noCategoryMatch')} />
+      ) : query ? (
         <ul role="listbox" aria-multiselectable="true" aria-label={t('controls.categoryFilter')}>
           {matches.map((n) => (
             <li key={n.key}>

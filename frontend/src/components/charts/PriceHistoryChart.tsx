@@ -16,7 +16,7 @@ const SELL_TYPES = new Set(['SELL', 'DELIVERY_OUTBOUND']);
 interface PriceHistoryChartProps {
   prices: PricePoint[];
   transactions?: InstrumentTransaction[];
-  currency: string;
+  currency: string | null;
   securityName: string;
   className?: string;
 }
@@ -170,7 +170,8 @@ export function PriceHistoryChart({
         name: securityName,
         type: 'line',
         data: values,
-        showSymbol: false,
+        // A lone quote has no line to draw; show it as a dot.
+        showSymbol: values.length === 1,
         smooth: 0.15,
         // Years of daily closes are several points per pixel; draw a shape-preserving subset.
         sampling: 'lttb',

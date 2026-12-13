@@ -37,7 +37,11 @@ Preconditions:
 
 - Load speed with a long history: add a few thousand synthetic BUY/SELL bookings to one security of a disposable copy via `POST /changes` (`transactions.create`, at most ~400 per request or the body is rejected as too large). The security page must open in about a second on a phone viewport at 4x CPU throttling, and the activity list must start with 50 rows that grow on scroll.
 
+- Indices (PP securities without currency, e.g. `Dax` in `sample.xml`) open normally and show prices as plain numbers without a currency sign.
+- The price card says `No prices in this period.` when the window holds no quote; a single quote is drawn as a dot.
+- Empty lists say `No holdings yet.` (Holdings, Overview top holdings) when no search or global filter is active, `No holdings match your filter.` otherwise; Transactions and Trades follow the same rule.
 - The Instrument Detail frontend route is `/securities/:uuid` (alias `/holdings/:uuid`), while the REST endpoint is `/api/v1/files/{id}/instruments/{uuid}`. Navigating to `/instruments/:uuid` in the browser redirects to `/`.
 - `browser audit` on a phone-sized security page reports the nav title (e.g. `Holdings`) as `heading`, not the security name.
 - `audit-ui` at `375x812` warns (not a finding) that the open search field and `Close search` are 40 px tall, below the 44 px touch target.
 - In `fixtures/sample.xml`, historical security quotes end in late 2018 (`latestPriceDate: 2018-12-19`), so `GET /api/v1/files/sample/instruments/{uuid}` with the default 1-year window returns `prices: []` (no price chart canvas on the detail page); for `99b9419f-…` even `?from=2015-01-01` returned only 1 price on 2026-12-13.
+- An unknown security uuid (`/securities/<uuid>`, also via `/dividends/<uuid>`) shows the translated `errors.instrument-not-found` text and no Retry: query errors with a 4xx status (except 401/408/409/429) hide Retry everywhere.

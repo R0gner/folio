@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -25,6 +26,7 @@ import java.util.Set;
 import java.util.stream.IntStream;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.ImportAction;
+import name.abuchen.portfolio.datatransfer.SecurityCache;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckSecurityRelatedValuesAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckTransactionDateAction;
@@ -93,11 +95,15 @@ public class PortfolioImportAdapter {
             // Each document gets its own assistant (PP post-processing never merges across files, so
             // every file keeps its own result). Building one instantiates every bank extractor and
             // dominates the time, so documents run in parallel; they only read the client.
-            AtomicInteger done = new AtomicInteger();
+            // Counting and reporting under one lock keeps progress.done increasing in the order lines go out.
+            Object progressLock = new Object();
+            int[] done = {0};
             List<FileExtraction> perFile = IntStream.range(0, total).parallel()
                 .mapToObj(i -> {
                     FileExtraction result = extractFile(client, pdfs.get(i), names.get(i));
-                    onFile.accept(new ImportFileProgress(i, done.incrementAndGet(), total, result.summary()));
+                    synchronized (progressLock) {
+                        onFile.accept(new ImportFileProgress(i, ++done[0], total, result.summary()));
+                    }
                     return result;
                 })
                 .toList();
@@ -202,29 +208,22 @@ public class PortfolioImportAdapter {
             if ("traderepublic".equals(normPreset)) {
                 TradeRepublicCSVExtractor ext = new TradeRepublicCSVExtractor(client);
                 extractorLabel = ext.getLabel();
-                items = ext.extract(List.of(new Extractor.InputFile(csvFile)), errors);
+                items = runExtractor(client, ext, csvFile, errors);
             } else if ("xtb".equals(normPreset)) {
                 XTBCSVExtractor ext = new XTBCSVExtractor(client);
                 extractorLabel = ext.getLabel();
-                items = ext.extract(List.of(new Extractor.InputFile(csvFile)), errors);
+                items = runExtractor(client, ext, csvFile, errors);
             } else {
                 // Auto or preset ("scalable", "generic", etc.)
                 if ("auto".equals(normPreset)) {
-                    List<Exception> trErr = new ArrayList<>();
-                    TradeRepublicCSVExtractor tr = new TradeRepublicCSVExtractor(client);
-                    List<Extractor.Item> trItems = tr.extract(List.of(new Extractor.InputFile(csvFile)), trErr);
-                    if (!trItems.isEmpty()) {
-                        extractorLabel = tr.getLabel();
-                        items = trItems;
-                        errors = trErr;
-                    } else {
-                        List<Exception> xtbErr = new ArrayList<>();
-                        XTBCSVExtractor xtb = new XTBCSVExtractor(client);
-                        List<Extractor.Item> xtbItems = xtb.extract(List.of(new Extractor.InputFile(csvFile)), xtbErr);
-                        if (!xtbItems.isEmpty()) {
-                            extractorLabel = xtb.getLabel();
-                            items = xtbItems;
-                            errors = xtbErr;
+                    for (Extractor ext : List.of(new TradeRepublicCSVExtractor(client), new XTBCSVExtractor(client))) {
+                        List<Exception> extErrors = new ArrayList<>();
+                        List<Extractor.Item> extItems = runExtractor(client, ext, csvFile, extErrors);
+                        if (!extItems.isEmpty()) {
+                            extractorLabel = ext.getLabel();
+                            items = extItems;
+                            errors = extErrors;
+                            break;
                         }
                     }
                 }
@@ -232,16 +231,24 @@ public class PortfolioImportAdapter {
                 if (items.isEmpty()) {
                     CSVImporter importer = new CSVImporter(client, csvFile);
                     applyBuiltInPresetIfMatched(importer, normPreset);
-                    importer.processFile(true);
-                    // Detect best delimiter if semicolon CSV had only 1 column with default
-                    if (importer.getColumns().length <= 1 && importer.getDelimiter() != ';') {
-                        importer.setDelimiter(';');
+                    try {
                         importer.processFile(true);
+                        // Detect best delimiter if semicolon CSV had only 1 column with default
+                        if (importer.getColumns().length <= 1 && importer.getDelimiter() != ';') {
+                            importer.setDelimiter(';');
+                            importer.processFile(true);
+                        }
+                        useStrictDateFormats(importer);
+                        extractorLabel = importer.getExtractor() != null
+                            ? importer.getExtractor().getLabel()
+                            : "PP CSV Importer";
+                        items = importer.createItems(errors);
+                    } catch (ArrayIndexOutOfBoundsException e) {
+                        // PP's CSVImporter reads the first value of every mapped column without a bounds
+                        // check, so a data row shorter than the header throws while mapping columns.
+                        errors.add(new IllegalArgumentException(
+                            "CSV could not be read: a row has fewer columns than the header.", e));
                     }
-                    extractorLabel = importer.getExtractor() != null
-                        ? importer.getExtractor().getLabel()
-                        : "PP CSV Importer";
-                    items = importer.createItems(errors);
                 }
             }
 
@@ -258,6 +265,67 @@ public class PortfolioImportAdapter {
         } finally {
             deleteRecursively(tmpDir);
         }
+    }
+
+    /**
+     * Runs a file-based extractor the way PP desktop's import does (one SecurityCache, post-processing,
+     * missing security items). {@code Extractor.extract(List, List)} is a PP test helper that only knows
+     * PDF and IB Flex extractors and throws "can't evaluate client" for every other one.
+     */
+    private static List<Extractor.Item> runExtractor(Client client, Extractor extractor, File file,
+                                                     List<Exception> errors) {
+        SecurityCache securityCache = new SecurityCache(client);
+        List<Extractor.Item> items = new ArrayList<>(
+            extractor.extract(securityCache, new Extractor.InputFile(file), errors));
+        extractor.postProcessing(items);
+        Map<Extractor, List<Extractor.Item>> byExtractor = new HashMap<>();
+        byExtractor.put(extractor, items);
+        securityCache.addMissingSecurityItems(byExtractor);
+        return byExtractor.get(extractor);
+    }
+
+    /**
+     * PP guesses a date column's format from its first value with lenient SimpleDateFormats, so
+     * "15.06.2026" matches "yyyy.MM.dd" (year 15, day 2026 rolls over to 0020-12-13) and "2025-02-29"
+     * becomes 2025-03-01. PP desktop shows the guess for the user to correct; here nobody can. So pick
+     * the first of PP's own date formats that parses every value of the column strictly (else PP's guess),
+     * and parse strictly, so an impossible date becomes a line error instead of another day.
+     */
+    private static void useStrictDateFormats(CSVImporter importer) {
+        for (CSVImporter.Column column : importer.getColumns()) {
+            if (!(column.getField() instanceof CSVImporter.DateField field) || column.getFormat() == null
+                || !(column.getFormat().getFormat() instanceof SimpleDateFormat)) {
+                continue;
+            }
+            List<String> values = new ArrayList<>();
+            for (String[] row : importer.getRawValues()) {
+                int i = column.getColumnIndex();
+                if (i < row.length && row[i] != null && !row[i].isBlank()) values.add(row[i].trim());
+            }
+            CSVImporter.FieldFormat chosen = strict(column.getFormat());
+            for (CSVImporter.FieldFormat candidate : field.getAvailableFieldFormats()) {
+                CSVImporter.FieldFormat strictCandidate = strict(candidate);
+                if (strictCandidate != null && !values.isEmpty() && values.stream().allMatch(v -> parsesFully(strictCandidate, v))) {
+                    chosen = strictCandidate;
+                    break;
+                }
+            }
+            column.setFormat(chosen);
+        }
+    }
+
+    private static CSVImporter.FieldFormat strict(CSVImporter.FieldFormat format) {
+        if (!(format.getFormat() instanceof SimpleDateFormat sdf)) return null;
+        // PP shares its format instances statically; a clone is also safe for concurrent imports.
+        SimpleDateFormat copy = (SimpleDateFormat) sdf.clone();
+        copy.setLenient(false);
+        return new CSVImporter.FieldFormat(format.getCode(), format.toString(), copy);
+    }
+
+    /** Whole value only: PP's list ends with "yyyy-MM", which would otherwise match any ISO date's prefix. */
+    private static boolean parsesFully(CSVImporter.FieldFormat format, String value) {
+        ParsePosition pos = new ParsePosition(0);
+        return format.getFormat().parseObject(value, pos) != null && pos.getIndex() == value.length();
     }
 
     private static void applyBuiltInPresetIfMatched(CSVImporter importer, String preset) {

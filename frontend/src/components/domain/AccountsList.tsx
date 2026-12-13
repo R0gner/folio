@@ -17,6 +17,7 @@ export type AccountsListItem =
 
 export interface AccountsListProps {
   data: AccountsResponse;
+  /** Show retired items; the selected one stays listed either way. */
   showRetired: boolean;
   selectedUuid?: string;
   onSelect: (uuid: string) => void;
@@ -39,8 +40,9 @@ export function AccountsList({
 }: AccountsListProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const accounts = data.accounts.filter((a) => showRetired || !a.retired);
-  const portfolios = data.portfolios.filter((p) => showRetired || !p.retired);
+  const listed = (item: { uuid: string; retired: boolean }) => showRetired || !item.retired || item.uuid === selectedUuid;
+  const accounts = data.accounts.filter(listed);
+  const portfolios = data.portfolios.filter(listed);
   const accountNames = new Map(data.accounts.map((a) => [a.uuid, a.name]));
 
   if (accounts.length === 0 && portfolios.length === 0) {

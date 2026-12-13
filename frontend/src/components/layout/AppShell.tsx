@@ -11,6 +11,7 @@ import { BottomSheet, DialogClose, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { useBack } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useStaleScopeReset } from '@/hooks/useScopeOptions';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { useOverlayFocus } from '@/hooks/useReturnFocus';
 import { cn } from '@/lib/cn';
@@ -165,6 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { detailTitle, largeTitleInView } = usePortfolio();
+  useStaleScopeReset();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);

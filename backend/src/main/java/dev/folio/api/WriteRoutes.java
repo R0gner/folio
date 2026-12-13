@@ -7,6 +7,9 @@ import dev.folio.core.model.WriteModels.*;
 import dev.folio.service.ImportService;
 import dev.folio.service.PersistenceService.BackupInfo;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
+import dev.folio.service.ServiceExceptions.ValidationException;
+import dev.folio.core.JsonInputErrors;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import dev.folio.service.WriteService;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -289,8 +292,8 @@ public class WriteRoutes {
     private static <T> T bodyAs(JsonNode body, Class<T> type) {
         try {
             return LENIENT.treeToValue(body, type);
-        } catch (Exception e) {
-            throw new InvalidQueryException("Invalid JSON request body: " + e.getMessage());
+        } catch (JsonProcessingException e) {
+            throw new ValidationException(JsonInputErrors.describe(e));
         }
     }
 
@@ -299,18 +302,13 @@ public class WriteRoutes {
         return s != null && s.isTextual() ? s.asText() : null;
     }
 
+    /** Jackson and body-size errors propagate to the central mapping in {@link ProblemDetail#of}. */
     private static <T> T parseBody(Context ctx, Class<T> clazz) {
-        try {
-            T body = ctx.bodyAsClass(clazz);
-            if (body == null) {
-                throw new InvalidQueryException("Request body must not be empty.");
-            }
-            return body;
-        } catch (InvalidQueryException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new InvalidQueryException("Invalid JSON request body: " + e.getMessage());
+        T body = ctx.bodyAsClass(clazz);
+        if (body == null) {
+            throw new InvalidQueryException("Request body must not be empty.");
         }
+        return body;
     }
 
     private static Boolean parseOptionalBoolean(Context ctx, String param) {
