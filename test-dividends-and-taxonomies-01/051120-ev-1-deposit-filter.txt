@@ -1,0 +1,8 @@
+GET /api/v1/files/sample/dividends?filter=dc6fac85-6c6e-47f1-a968-2b5b84d90997 (Brokerage Account depot)
+{"totalDividends":882.59,"totalTaxes":220.61,"netEarnings":661.98,"payments":81}
+GET /api/v1/files/sample/dividends?filter=e068fb14-2554-427e-b2d0-30dcc6e15717 (Deposit Account, EUR cash account)
+{"totalDividends":0.0,"totalTaxes":0.0,"netEarnings":0.0,"payments":0}
+GET /api/v1/files/sample/dividends (all): payments grouped by accountName
+[{"account":"Deposit Account","count":81}]
+GET /api/v1/files/sample/overview?filter=e068fb14-... dividends KPI:
+{"dividends":0.0}
