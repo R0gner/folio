@@ -1,0 +1,9 @@
+51:[JettyServerThreadPool-Virtual-105] ERROR dev.folio.api.FolioServer - Unhandled error on PUT /api/v1/files/sample/accounting-rules
+52-java.nio.file.NoSuchFileException: /tmp/folio-verify-test-settings-03-16639/data/.sample.accounting.md.tmp -> /tmp/folio-verify-test-settings-03-16639/data/sample.accounting.md
+53-	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)
+54-	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
+--
+96:[JettyServerThreadPool-Virtual-104] ERROR dev.folio.api.FolioServer - Unhandled error on PUT /api/v1/files/sample/accounting-rules
+97-java.nio.file.NoSuchFileException: /tmp/folio-verify-test-settings-03-16639/data/.sample.accounting.md.tmp -> /tmp/folio-verify-test-settings-03-16639/data/sample.accounting.md
+98-	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)
+99-	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
