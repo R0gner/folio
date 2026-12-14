@@ -29,7 +29,6 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useFillViewport } from '@/hooks/useFillViewport';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 
@@ -44,7 +43,6 @@ export function TaxonomiesPage() {
   });
 
   const taxonomiesQuery = useTaxonomiesQuery();
-  useScrollRestoration(Boolean(taxonomiesQuery.data));
   const taxonomies = useMemo(() => taxonomiesQuery.data?.taxonomies ?? [], [taxonomiesQuery.data]);
   const activeCurrency = taxonomiesQuery.data?.currency ?? currency;
   const activeTaxonomy = useMemo(() => resolveActiveTaxonomy(taxonomies), [resolveActiveTaxonomy, taxonomies]);

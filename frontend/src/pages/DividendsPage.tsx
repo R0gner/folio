@@ -18,7 +18,6 @@ import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { formatCurrency, formatDate } from '@/lib/format';
 
@@ -44,7 +43,6 @@ export function DividendsPage() {
   const dividendsQuery = useDividendsQuery(dateRange);
   const data = dividendsQuery.data;
   const activeCurrency = data?.currency ?? currency;
-  useScrollRestoration(Boolean(data));
 
   const isInitialLoading = !data && dividendsQuery.isPending;
   const hasInterest = (data?.totalInterest ?? 0) > 0;

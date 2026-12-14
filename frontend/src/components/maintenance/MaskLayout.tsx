@@ -119,7 +119,11 @@ export function EditorPane({
           className="px-3.5 py-4 md:px-5 space-y-4"
         >
           {writeLock && <Notice tone="warning">{writeLock}</Notice>}
-          {children}
+          {/* While Folio takes no writes every control of every mask is disabled here, once, instead of per field
+              (#479, #483, #508, #535). */}
+          <fieldset disabled={Boolean(writeLock)} className="m-0 min-w-0 space-y-4 border-0 p-0">
+            {children}
+          </fieldset>
           <MutationError mutation={mutation} onReload={onReload} />
         </form>
         {/* Phones: the bar is fixed to the screen bottom (sticky would ride up with the page's bottom padding
