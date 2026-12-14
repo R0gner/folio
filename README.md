@@ -12,7 +12,15 @@
 
 Folio keeps **100% native compatibility** with your existing `.portfolio` and `.xml` files and delegates **all financial math** to the unmodified Portfolio Performance core — while giving you a modern, installable PWA for Desktop & Mobile, a single-container homelab footprint (~120–150 MiB RAM), and an agent-ready REST/MCP architecture.
 
-## What's in v0.2
+## What's new in v0.3
+
+- **Edit your data in Folio:** full-screen masks for bookings (every PP booking type, incl. edit, delete and foreign currency), accounts & depots, securities (master data, quote feeds, prices, events), classifications, savings plans and portfolio files. Analysis views stay free of edit controls; you reach a mask through the ⋯ menu of the page you are on.
+- **Savings plans book themselves** like in PP desktop: plans marked "book automatically" get their due executions booked.
+- **Stock splits** with a wizard that adjusts earlier bookings and prices like PP's split wizard.
+- **Watchlists v2:** list and detail side by side, columns chosen per watchlist.
+- **Log** shows every change as readable text (old → new values) and who made it (app, agent, automatic booking).
+
+## From v0.2
 
 - **Agent write access over REST and MCP:** every change to a portfolio file is an operation in one catalog (accounts, depots, securities, prices, transactions, taxonomies, watchlists, savings plans, custom attributes, files), applied as an atomic changeset (`POST /api/v1/files/{id}/changes`, MCP `folio_apply_changes`, `dryRun` preview). The native Streamable HTTP MCP server (`POST /mcp`) offers **35 tools**, accounting-rules resources and the `folio-broker-sync` prompt (`dryRun` → commit → `reconcile` → rollback) for AI agents.
 - **PDF & CSV import:** drag-and-drop or Android share target, powered by Portfolio Performance's 100+ bank extractors, with a preview, per-file progress, duplicate marking and depot preselection before anything is booked.
@@ -40,12 +48,12 @@ mkdir data   # put your .portfolio / .xml files here
 docker compose up -d
 ```
 
-Open [http://localhost:8080](http://localhost:8080). With an empty data folder Folio offers to **import** your Portfolio Performance file (drag & drop, `.portfolio` or `.xml`) or to **start a new portfolio**; files you put into the data folder yourself are picked up automatically. Health check: `GET /api/v1/health`. The container runs as UID `1000`; if your user has another UID, run `sudo chown -R 1000:1000 data`.
+Open [http://localhost:8080](http://localhost:8080). With an empty data folder Folio offers to **import** your Portfolio Performance file (drag & drop, `.portfolio` or `.xml`) or to **start a new portfolio**; files you put into the data folder yourself are picked up automatically. Folio has **no login by default** (`AUTH_MODE=none`, meant for a reverse proxy with its own login or a private network like Tailscale); if anyone else can reach the port, set `AUTH_MODE=password` and `FOLIO_PASSWORD` in `.env`. Health check: `GET /api/v1/health`. The container runs as UID `1000`; if your user has another UID, run `sudo chown -R 1000:1000 data`.
 
 | Tag | Follows |
 |---|---|
-| `0.2.8` | exactly this release (recommended: set `FOLIO_VERSION=0.2.8` in `.env`) |
-| `0.2` | the newest patch release of `0.2` |
+| `0.3.0` | exactly this release (recommended: set `FOLIO_VERSION=0.3.0` in `.env`) |
+| `0.3` | the newest patch release of `0.3` |
 | `latest` | the newest release (default) |
 | `edge` | the current `main` branch, unreleased |
 
