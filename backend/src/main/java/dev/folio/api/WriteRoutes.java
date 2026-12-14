@@ -128,6 +128,9 @@ public class WriteRoutes {
         api.get("/api/v1/files/{id}/transactions/{uuid}", TransactionDraft.class, ctx ->
             writeService.describeTransaction(ctx.pathParam("id"), ctx.pathParam("uuid")));
 
+        api.get("/api/v1/files/{id}/taxonomy-structure", dev.folio.core.ops.TaxonomyOps.TaxonomyStructure.class, ctx ->
+            writeService.describeTaxonomies(ctx.pathParam("id")));
+
         api.delete("/api/v1/files/{id}/transactions/{uuid}", DeleteTransactionResult.class, ctx ->
             writeService.deleteTransaction(ctx.pathParam("id"), ctx.pathParam("uuid"), ctx.queryParam("source"))
         ).query(SOURCE);

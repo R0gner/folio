@@ -283,6 +283,11 @@ public class WriteService {
             TransactionDraft.of(fileId, txUuid, writeAdapter.describeTransaction(managed.client(), txUuid))));
     }
 
+    public dev.folio.core.ops.TaxonomyOps.TaxonomyStructure describeTaxonomies(String fileId) {
+        return registry.readLocked(fileId, managed -> runCore(() ->
+            dev.folio.core.ops.TaxonomyOps.describe(fileId, managed.client())));
+    }
+
     public SecuritySearchResponse searchSecurities(String query, int limit) {
         return runCore(() -> writeAdapter.searchSecurities(query, limit));
     }

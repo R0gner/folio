@@ -882,7 +882,8 @@
       "tabs": {
         "master": "Master data",
         "quotes": "Quotes",
-        "events": "Events"
+        "events": "Events",
+        "classification": "Classification"
       },
       "feed": "Historical quotes",
       "latestFeed": "Latest quote",
@@ -920,6 +921,42 @@
       "removeEvent": "Remove event of {{date}}",
       "eventRemoved": "Event removed",
       "edit": "Edit security"
+    },
+    "taxonomies": {
+      "edit": "Edit classification",
+      "new": "New classification",
+      "newCategory": "New category",
+      "selectHint": "Select a category",
+      "notFound": "Classification not found.",
+      "categoryNotFound": "Category not found.",
+      "noCategories": "No categories yet",
+      "category": "Category",
+      "template": "Template",
+      "emptyTemplate": "Empty",
+      "templates": {
+        "assetclasses": "Asset classes",
+        "regions": "Regions",
+        "regions-msci": "Regions (MSCI)",
+        "industry-gics": "Industries (GICS)",
+        "industry-gics-1st-level": "Industries (GICS, sectors)",
+        "industry-simple": "Industries (simple)",
+        "kommer": "Kommer strategy",
+        "security-type": "Security type"
+      },
+      "name": "Name",
+      "nameFromTemplate": "Leave empty for the template's name",
+      "taxonomy": "Classification",
+      "deleteTaxonomyText": "The classification with all categories and assignments will be deleted.",
+      "deleteCategoryText": "The category with its sub-categories and assignments will be deleted.",
+      "color": "Colour",
+      "weight": "Target weight %",
+      "parent": "Parent",
+      "topLevel": "Top level",
+      "assigned": "Assigned",
+      "share": "Share",
+      "unassigned": "Not assigned",
+      "addAssignment": "Assign category",
+      "overAllocated": "The shares add up to more than 100 %."
     }
   }
 }
