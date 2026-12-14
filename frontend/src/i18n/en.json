@@ -24,7 +24,8 @@
     "primary": "Primary navigation",
     "mobile": "Mobile navigation",
     "dataSecurities": "Securities",
-    "dataPlans": "Savings plans"
+    "dataPlans": "Savings plans",
+    "dataFiles": "Files"
   },
   "controls": {
     "skipToContent": "Skip to content",
@@ -996,6 +997,29 @@
       "executed_one": "{{count}} booking created.",
       "executed_other": "{{count}} bookings created.",
       "deleteText": "The savings plan is deleted. Bookings it made stay."
+    },
+    "files": {
+      "title": "Files",
+      "new": "New file",
+      "selectHint": "Select a file",
+      "none": "No files",
+      "notFound": "File not found.",
+      "name": "Name",
+      "current": "Open",
+      "bookings_one": "{{count}} booking",
+      "bookings_other": "{{count}} bookings",
+      "securities": "Securities",
+      "accounts": "Accounts",
+      "depots": "Depots",
+      "bookingsLabel": "Bookings",
+      "modified": "Modified",
+      "encrypted": "Encrypted",
+      "download": "Download",
+      "open": "Open",
+      "baseCurrency": "Base currency",
+      "baseCurrencyLocked": "Can only change while the file has no bookings.",
+      "importTitle": "From Portfolio Performance",
+      "createTitle": "Empty file"
     }
   }
 }
