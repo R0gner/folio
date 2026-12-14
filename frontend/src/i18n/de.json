@@ -486,6 +486,7 @@
     }
   },
   "common": {
+    "resizePane": "Breite anpassen",
     "total": "Gesamt",
     "loading": "Wird geladen…",
     "error": "Etwas ist schiefgelaufen",
@@ -1060,8 +1061,7 @@
       "baseCurrencyLocked": "Nur änderbar, solange die Datei keine Buchungen hat.",
       "importTitle": "Aus Portfolio Performance",
       "createTitle": "Leere Datei"
-    },
-    "resizeList": "Breite der Liste"
+    }
   },
   "columns": {
     "title": "Spalten",

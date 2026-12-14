@@ -17,6 +17,7 @@ import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Snackbar } from '@/components/ui/Snackbar';
+import { SplitView } from '@/components/ui/SplitView';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
@@ -83,10 +84,17 @@ export function WatchlistsPage() {
       <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
         {() =>
           current ? (
-            <div className="lg:grid lg:grid-cols-[minmax(200px,260px)_minmax(0,1fr)] lg:gap-5 lg:items-start">
-              <PageSection className="hidden lg:block">
-                <ListsList lists={lists} current={current.name} onSelect={select} />
-              </PageSection>
+            <SplitView
+              storageKey="folio.split.watchlists"
+              width={{ initial: 240, min: 180, max: 480 }}
+              className="lg:items-start"
+              asideClassName="hidden lg:block"
+              aside={
+                <PageSection>
+                  <ListsList lists={lists} current={current.name} onSelect={select} />
+                </PageSection>
+              }
+            >
               <WatchlistPane
                 key={current.name}
                 watchlist={current}
@@ -98,7 +106,7 @@ export function WatchlistsPage() {
                 }}
                 onDialog={setDialog}
               />
-            </div>
+            </SplitView>
           ) : (
             <PageSection>
               <EmptyState title={t('watchlists.empty')} description={t('watchlists.emptyHint')} />
