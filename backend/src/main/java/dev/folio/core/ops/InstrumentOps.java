@@ -202,8 +202,7 @@ public final class InstrumentOps {
                     boolean fetch = Boolean.TRUE.equals(in.fetchQuotes());
                     boolean fetched = fetch && !ctx.preview() && fetchHistorical(sec);
                     java.util.Map<String, Object> after = masterData(sec);
-                    List<FieldChange> values = changedKeys(before, after).stream()
-                        .map(k -> FieldChange.of(k, before.get(k), after.get(k))).toList();
+                    List<FieldChange> values = FieldChange.between(before, after);
                     InstrumentResult result = new InstrumentResult(info(sec), fetched);
                     // The preview cannot know what the feed returns, so a requested fetch counts as a change there.
                     if (values.isEmpty() && !fetched && !(fetch && ctx.preview())) {
@@ -424,12 +423,6 @@ public final class InstrumentOps {
         m.put("note", sec.getNote());
         m.put("retired", sec.isRetired());
         return m;
-    }
-
-    private static List<String> changedKeys(java.util.Map<String, Object> before, java.util.Map<String, Object> after) {
-        return before.keySet().stream()
-            .filter(k -> !java.util.Objects.equals(before.get(k), after.get(k)))
-            .toList();
     }
 
     public record FeedTestInput(

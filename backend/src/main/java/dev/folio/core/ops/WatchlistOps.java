@@ -158,16 +158,26 @@ public final class WatchlistOps {
                     }
                     if (in.remove() != null) w.getSecurities().removeAll(resolve(client, in.remove()));
                     WatchlistState s = state(client, w);
-                    List<String> fields = new ArrayList<>();
-                    if (!w.getName().equals(nameBefore)) fields.add("name");
-                    if (!w.getSecurities().equals(before)) fields.add("securities");
-                    if (!s.columns().equals(columnsBefore)) fields.add("columns");
-                    if (fields.isEmpty()) {
+                    List<FieldChange> values = new ArrayList<>();
+                    if (!w.getName().equals(nameBefore)) values.add(FieldChange.of("name", nameBefore, w.getName()));
+                    List<String> namesBefore = before.stream().map(Security::getName).toList();
+                    List<String> namesAfter = w.getSecurities().stream().map(Security::getName).toList();
+                    String added = FieldChange.added(namesBefore, namesAfter);
+                    String removed = FieldChange.added(namesAfter, namesBefore);
+                    if (added != null) values.add(FieldChange.of("added", null, added));
+                    if (removed != null) values.add(FieldChange.of("removed", null, removed));
+                    if (added == null && removed == null && !namesAfter.equals(namesBefore)) {
+                        values.add(FieldChange.of("order", null, null));
+                    }
+                    if (!s.columns().equals(columnsBefore)) {
+                        values.add(FieldChange.of("columns", String.join(", ", columnsBefore), String.join(", ", s.columns())));
+                    }
+                    if (values.isEmpty()) {
                         return OpOutcome.unchanged(w.getName(), s, "No change to watchlist '" + w.getName() + "'")
                             .on(w.getName());
                     }
                     return OpOutcome.changed(w.getName(), s, "Updated watchlist '" + w.getName() + "'")
-                        .on(w.getName()).withFields(fields);
+                        .on(w.getName()).withValues(values);
                 }),
             Operation.of("watchlist.delete", "Delete a watchlist (the securities stay).", DeleteInput.class,
                 "WATCHLIST_DELETED",

@@ -24,7 +24,7 @@ import {
   useRestoreBackupMutation,
   useWriteLockReason,
 } from '@/hooks/useQueries';
-import { auditSummary, changeAmount, changeLabel } from '@/lib/auditText';
+import { auditSummary, changeAmount, changeLabel, valueLine } from '@/lib/auditText';
 import { formatBytes, formatTimestamp } from '@/lib/format';
 
 /** Channel id the backend records for REST writes without a source (AuditLogService); shown verbatim like `mcp`. */
@@ -303,8 +303,7 @@ export function ActivityPage() {
                             {c.target && <div className="text-xs text-fg-muted break-words">{c.target}</div>}
                             {c.values.map((v) => (
                               <div key={v.field} className="text-xs text-fg-muted break-words">
-                                {t(`activity.fields.${v.field}`, { defaultValue: v.field })}: {v.from || '—'} →{' '}
-                                <span className="text-fg">{v.to || '—'}</span>
+                                {valueLine(v, t)}
                               </div>
                             ))}
                             {c.diff && <DiffView diff={c.diff} />}

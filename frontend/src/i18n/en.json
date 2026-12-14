@@ -468,7 +468,9 @@
       "reportingPeriods_set_one": "Reporting periods set",
       "reportingPeriods_set_other": "Reporting periods set {{count}}×",
       "rules_save_one": "Accounting rules changed",
-      "rules_save_other": "Accounting rules changed {{count}}×"
+      "rules_save_other": "Accounting rules changed {{count}}×",
+      "instrument_split_one": "Split recorded",
+      "instrument_split_other": "{{count}} splits recorded"
     },
     "fields": {
       "name": "Name",
@@ -483,10 +485,32 @@
       "latestFeed": "Quote source",
       "latestFeedUrl": "Quote source",
       "note": "Note",
-      "retired": "Active state",
+      "retired": "Inactive",
       "referenceAccount": "Reference account",
-      "securities": "Securities"
-    }
+      "securities": "Securities",
+      "added": "Added",
+      "removed": "Removed",
+      "order": "Order",
+      "columns": "Columns",
+      "color": "Colour",
+      "weight": "Weight",
+      "parent": "Parent",
+      "position": "Position",
+      "security": "Security",
+      "depot": "Depot",
+      "account": "Account",
+      "start": "Start",
+      "interval": "Interval",
+      "amount": "Amount",
+      "fees": "Fees",
+      "taxes": "Taxes",
+      "autoGenerate": "Book automatically",
+      "columnLabel": "Column label"
+    },
+    "opWithFields": "{{op}}: {{fields}}",
+    "quoted": "“{{name}}”",
+    "yes": "Yes",
+    "no": "No"
   },
   "common": {
     "resizePane": "Adjust width",

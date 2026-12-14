@@ -97,6 +97,20 @@ public final class TaxonomyOps {
 
     public record TaxonomyState(String id, String name, String template, List<CategoryInfo> categories) {}
 
+    /** The fields {@code category.update} can change, readable, for "old → new" in the audit log. */
+    private static java.util.Map<String, Object> described(Taxonomy taxonomy, Classification c) {
+        CategoryInfo i = info(taxonomy, c);
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("name", i.name());
+        Classification parent = c.getParent();
+        m.put("parent", parent == null || parent == taxonomy.getRoot() ? taxonomy.getName() : parent.getPathName(false));
+        m.put("color", i.color());
+        m.put("note", i.note());
+        m.put("weight", i.weight() / 100.0 + " %");
+        m.put("position", c.getParent() == null ? null : c.getParent().getChildren().indexOf(c) + 1);
+        return m;
+    }
+
     public record CategoryState(String taxonomyId, CategoryInfo category) {}
 
     public record CategoryDeleted(String taxonomyId, String id, String name, int categoriesRemoved,
@@ -134,6 +148,7 @@ public final class TaxonomyOps {
             Operation.of("taxonomy.update", "Rename a taxonomy.", TaxonomyUpdateInput.class, "TAXONOMY_UPDATED",
                 (client, in, ctx) -> {
                     Taxonomy taxonomy = requireTaxonomy(client, in.id());
+                    String nameBefore = taxonomy.getName();
                     if (in.name() != null) {
                         String name = Inputs.required(in.name(), "name");
                         requireUniqueName(client, name, taxonomy);
@@ -141,7 +156,8 @@ public final class TaxonomyOps {
                         taxonomy.getRoot().setName(name);
                     }
                     TaxonomyState s = state(taxonomy, null);
-                    return OpOutcome.changed(s.id(), s, "Updated taxonomy '" + s.name() + "' (" + s.id() + ")").on(s.name());
+                    return OpOutcome.changed(s.id(), s, "Updated taxonomy '" + s.name() + "' (" + s.id() + ")").on(s.name())
+                        .withValues(FieldChange.between(java.util.Map.of("name", nameBefore), java.util.Map.of("name", s.name())));
                 }),
             Operation.of("taxonomy.delete", "Delete a taxonomy with all its categories and assignments.",
                 TaxonomyDeleteInput.class, "TAXONOMY_DELETED",
@@ -180,6 +196,7 @@ public final class TaxonomyOps {
                     Taxonomy taxonomy = requireTaxonomy(client, in.taxonomyId());
                     Classification category = requireCategory(taxonomy, in.id(), false);
                     Classification parent = category.getParent();
+                    java.util.Map<String, Object> before = described(taxonomy, category);
                     if (in.parentId() != null) {
                         String pid = Inputs.required(in.parentId(), "parentId");
                         Classification target = pid.equals(taxonomy.getId()) ? taxonomy.getRoot()
@@ -211,7 +228,8 @@ public final class TaxonomyOps {
                     if (in.position() != null) place(parent, category, in.position());
                     CategoryState s = new CategoryState(taxonomy.getId(), info(taxonomy, category));
                     return OpOutcome.changed(category.getId(), s,
-                        "Updated category '" + s.category().path() + "' in taxonomy '" + taxonomy.getName() + "'").on(s.category().path());
+                        "Updated category '" + s.category().path() + "' in taxonomy '" + taxonomy.getName() + "'").on(s.category().path())
+                        .withValues(FieldChange.between(before, described(taxonomy, category)));
                 }),
             Operation.of("category.delete", "Delete a category with its sub-categories; the securities and accounts "
                     + "in it become unassigned in this taxonomy.",

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { AuditEntry } from '@/api/types';
-import { auditSummary, changeAmount } from '@/lib/auditText';
+import { auditSummary, changeAmount, valueLine } from '@/lib/auditText';
 import { translator } from '@/lib/testI18n';
 
 const entry = (changes: AuditEntry['changes'], summary = 'backend summary'): AuditEntry => ({
@@ -26,16 +26,29 @@ const change = (op: string, target: string | null, fields: string[] = [], count:
 test('auditSummary groups changes by operation (de plurals)', async () => {
   const t = await translator('de');
   expect(auditSummary(entry([]), t)).toBe('backend summary');
-  expect(auditSummary(entry([change('instrument.update', 'ACME', ['feed', 'feedUrl'])]), t)).toBe('Kursquelle geändert · ACME');
+  expect(auditSummary(entry([change('instrument.update', 'ACME', ['feed', 'feedUrl'])]), t)).toBe(
+    'Wertpapier geändert: Kursquelle · „ACME“',
+  );
   const nine = Array.from({ length: 9 }, (_, i) => change('instrument.update', `S${i}`, ['feed']));
   const deleted = Array.from({ length: 9 }, (_, i) => change('instrument.deletePrices', `S${i}`));
   expect(auditSummary(entry([...nine, ...deleted]), t)).toBe(
     'Kursquelle von 9 Wertpapieren geändert · Kurse von 9 Wertpapieren gelöscht',
   );
   expect(auditSummary(entry([change('instrument.update', 'X', ['name']), change('instrument.deletePrices', 'X')]), t)).toBe(
-    'Name geändert · Kurse gelöscht · X',
+    'Wertpapier geändert: Name · Kurse gelöscht · „X“',
+  );
+  expect(auditSummary(entry([change('watchlist.update', 'Value', ['columns'])]), t)).toBe(
+    'Watchlist geändert: Spalten · „Value“',
   );
   expect(auditSummary(entry([change('future.op', null)]), t)).toBe('future.op summary');
+});
+
+test('valueLine shows old → new in readable words', async () => {
+  const t = await translator('de');
+  expect(valueLine({ field: 'name', from: 'ADOBE SYST. INC.', to: 'Adobe' }, t)).toBe('Name: ADOBE SYST. INC. → Adobe');
+  expect(valueLine({ field: 'retired', from: 'false', to: 'true' }, t)).toBe('Inaktiv: Nein → Ja');
+  expect(valueLine({ field: 'added', from: null, to: 'Bayer' }, t)).toBe('Hinzugefügt: Bayer');
+  expect(valueLine({ field: 'order', from: null, to: null }, t)).toBe('Reihenfolge');
 });
 
 test('changeAmount counts prices and bookings only', async () => {
