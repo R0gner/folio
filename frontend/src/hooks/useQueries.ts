@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
 import type {
   Change,
+  FeedTestInput,
   CsvImportPreset,
   ImportFileProgress,
   OverviewResponse,
@@ -543,6 +544,27 @@ export function useTransactionDraftQuery(uuid: string | undefined, live = true) 
     queryFn: () => api.getTransactionDraft(selectedFileId!, uuid!),
     enabled: live && Boolean(selectedFileId && uuid) && authenticated,
     retry: (count, error) => !isPermanentError(error) && count < 2,
+  });
+}
+
+export function useQuoteFeedsQuery() {
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['quote-feeds'],
+    queryFn: () => api.getQuoteFeeds(),
+    enabled: authenticated,
+    staleTime: Infinity,
+  });
+}
+
+/** Tries feed settings without saving them (a download for a throwaway copy of the security). */
+export function useTestQuoteFeedMutation() {
+  const { selectedFileId } = usePortfolio();
+  return useMutation({
+    mutationFn: (input: FeedTestInput) => {
+      if (!selectedFileId) throw new Error('No file selected');
+      return api.testQuoteFeed(selectedFileId, input);
+    },
   });
 }
 

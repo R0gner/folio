@@ -20,6 +20,8 @@ import name.abuchen.portfolio.online.impl.EODHistoricalDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.EODHistoricalDataSearchProvider;
 import name.abuchen.portfolio.online.impl.FinnhubQuoteFeed;
 import name.abuchen.portfolio.online.impl.FinnhubSearchProvider;
+import name.abuchen.portfolio.online.impl.GenericJSONQuoteFeed;
+import name.abuchen.portfolio.online.impl.HTMLTableQuoteFeed;
 import name.abuchen.portfolio.online.impl.LeewayQuoteFeed;
 import name.abuchen.portfolio.online.impl.LeewaySearchProvider;
 import name.abuchen.portfolio.online.impl.PortfolioPerformanceFeed;
@@ -244,5 +246,19 @@ public final class QuoteSourceCatalog {
         } catch (RuntimeException e) {
             return Optional.empty();
         }
+    }
+
+    /** A quote feed of PP core as a choice for a security's historical or latest quotes. */
+    public record QuoteFeedInfo(String id, String name, boolean urlBased) {}
+
+    public record QuoteFeedList(List<QuoteFeedInfo> feeds) {}
+
+    private static final Set<String> URL_FEEDS = Set.of(HTMLTableQuoteFeed.ID, GenericJSONQuoteFeed.ID);
+
+    /** Every quote feed PP core ships, in PP's order (manual first); `urlBased` ones need a feed URL. */
+    public static QuoteFeedList feeds() {
+        return new QuoteFeedList(Factory.getQuoteFeedProvider().stream()
+            .map(f -> new QuoteFeedInfo(f.getId(), f.getName(), URL_FEEDS.contains(f.getId())))
+            .toList());
     }
 }

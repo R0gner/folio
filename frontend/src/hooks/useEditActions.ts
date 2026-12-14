@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Landmark, Pencil, Plus, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PageAction } from '@/lib/pageActions';
-import { dataAccountPath, dataTransactionPath } from '@/lib/routes';
+import { dataAccountPath, dataSecurityPath, dataTransactionPath } from '@/lib/routes';
 import { useAccountsQuery, useCanWrite } from './useQueries';
 
 /**
@@ -38,7 +38,10 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
       case 'transactions':
         return [newBooking()];
       case 'security':
-        return [newBooking({ security: context.uuid })];
+        return [
+          newBooking({ security: context.uuid }),
+          { id: 'edit', label: t('data.securities.edit'), icon: Pencil, onSelect: () => navigate(dataSecurityPath(context.uuid)) },
+        ];
       case 'accounts': {
         const { selected } = context;
         const isDepot = Boolean(selected && accounts?.portfolios.some((p) => p.uuid === selected));

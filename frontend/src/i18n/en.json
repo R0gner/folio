@@ -22,7 +22,8 @@
     "notices": "Alerts",
     "settings": "Settings",
     "primary": "Primary navigation",
-    "mobile": "Mobile navigation"
+    "mobile": "Mobile navigation",
+    "dataSecurities": "Securities"
   },
   "controls": {
     "skipToContent": "Skip to content",
@@ -866,6 +867,59 @@
         "depotTransfer": "Depot transfer"
       }
     },
-    "newBooking": "New transaction"
+    "newBooking": "New transaction",
+    "securities": {
+      "title": "Securities",
+      "new": "New security",
+      "selectHint": "Select a security.",
+      "notFound": "This security no longer exists.",
+      "search": "Name, ISIN, WKN, ticker",
+      "none": "No securities",
+      "name": "Name",
+      "ticker": "Ticker",
+      "currency": "Currency",
+      "deleteText": "Only possible without bookings and savings plan. Otherwise set it inactive.",
+      "tabs": {
+        "master": "Master data",
+        "quotes": "Quotes",
+        "events": "Events"
+      },
+      "feed": "Historical quotes",
+      "latestFeed": "Latest quote",
+      "sameFeed": "Same as historical quotes",
+      "feedUrl": "Address (URL)",
+      "test": "Test",
+      "testNone": "No quotes found.",
+      "testResult": "{{count}} quotes from {{from}} to {{to}}, last {{last}}.",
+      "prices": "Quotes",
+      "priceCount_one": "{{count}} quote",
+      "priceCount_other": "{{count}} quotes",
+      "fetchNow": "Fetch now",
+      "date": "Date",
+      "close": "Close ({{currency}})",
+      "closeShort": "Close",
+      "setPrice": "Set",
+      "noPrices": "No quotes",
+      "deleteFrom": "Delete from",
+      "deleteTo": "to",
+      "deletePricesTitle": "Delete quotes?",
+      "deletePricesRange": "All quotes from {{from}} to {{to}} are deleted.",
+      "deletePricesAll": "All {{count}} quotes are deleted.",
+      "eventType": "Type",
+      "eventText": "Text",
+      "eventTypes": {
+        "STOCK_SPLIT": "Stock split",
+        "NOTE": "Note",
+        "DIVIDEND_PAYMENT": "Dividend (quote feed)"
+      },
+      "splitRatio": "Ratio new:old",
+      "splitHint": "e.g. 2:1. Only recorded; holdings and quotes stay.",
+      "splitInvalid": "Format new:old, e.g. 2:1",
+      "addEvent": "Add",
+      "noEvents": "No events",
+      "removeEvent": "Remove event of {{date}}",
+      "eventRemoved": "Event removed",
+      "edit": "Edit security"
+    }
   }
 }

@@ -3345,6 +3345,32 @@
         }
       }
     },
+    "/api/v1/quote-feeds" : {
+      "get" : {
+        "operationId" : "getQuoteFeeds",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteFeedList"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/quote-sources" : {
       "get" : {
         "operationId" : "getQuoteSources",
@@ -7397,6 +7423,39 @@
         },
         "required" : [
           "status"
+        ]
+      },
+      "QuoteFeedInfo" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "urlBased" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "urlBased"
+        ]
+      },
+      "QuoteFeedList" : {
+        "type" : "object",
+        "properties" : {
+          "feeds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuoteFeedInfo"
+            }
+          }
+        },
+        "required" : [
+          "feeds"
         ]
       },
       "QuoteRefreshResult" : {

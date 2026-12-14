@@ -26,6 +26,9 @@ import type {
   PrefsImportResult,
   QuoteRefreshResponse,
   QuoteSourcesStatus,
+  QuoteFeedList,
+  FeedTestInput,
+  FeedTestResult,
   RestoreBackupResponse,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
@@ -687,6 +690,17 @@ export const api = {
   /** One stored booking in the fields of `transaction.update` (booking editor). */
   getTransactionDraft: (fileId: string, uuid: string) =>
     request<TransactionDraft>(`/files/${encodeURIComponent(fileId)}/transactions/${encodeURIComponent(uuid)}`),
+
+  /** PP core's quote feeds (security mask: historical and latest quote source). */
+  getQuoteFeeds: () =>
+    IS_DEMO_MODE ? Promise.resolve<QuoteFeedList>({ feeds: [] }) : request<QuoteFeedList>('/quote-feeds'),
+
+  /** Downloads quotes for a throwaway copy of a security with the given feed settings; changes nothing. */
+  testQuoteFeed: (fileId: string, input: FeedTestInput) =>
+    request<FeedTestResult>(`/files/${encodeURIComponent(fileId)}/instruments/test-feed`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 
   /** Atomic changeset through the operation core (one backup + audit entry for all changes). */
   applyChanges: (fileId: string, changes: Change[]) =>

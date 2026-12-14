@@ -1,6 +1,7 @@
 package dev.folio.api;
 
 import dev.folio.core.ErrorCode;
+import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.ops.Doc;
 import dev.folio.service.NoticeService;
@@ -57,6 +58,7 @@ public class QuoteSourceRoutes {
         api.post("/api/v1/notices/errors/resolve", NoticeList.class, ctx -> notices.resolveError(null));
 
         api.get("/api/v1/quote-sources", QuoteSourcesStatus.class, ctx -> quoteSources.status());
+        api.get("/api/v1/quote-feeds", QuoteSourceCatalog.QuoteFeedList.class, ctx -> QuoteSourceCatalog.feeds());
 
         // The fixed /pp/... routes must come before /{id}/...: Javalin matches in registration order,
         // so /{id}/check would otherwise take /pp/check as an API key source named "pp".

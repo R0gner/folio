@@ -919,6 +919,16 @@ export interface ProblemDetail {
   params?: Record<string, unknown>;
 }
 
+export interface QuoteFeedInfo {
+  id: string;
+  name: string;
+  urlBased: boolean;
+}
+
+export interface QuoteFeedList {
+  feeds: QuoteFeedInfo[];
+}
+
 export interface QuoteRefreshResult {
   fileId: string;
   revision: number;
