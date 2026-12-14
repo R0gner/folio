@@ -23,7 +23,8 @@
     "settings": "Einstellungen",
     "primary": "Hauptnavigation",
     "mobile": "Mobile Navigation",
-    "dataSecurities": "Wertpapiere"
+    "dataSecurities": "Wertpapiere",
+    "dataPlans": "Sparpläne"
   },
   "controls": {
     "skipToContent": "Zum Inhalt springen",
@@ -957,6 +958,44 @@
       "unassigned": "Nicht zugeordnet",
       "addAssignment": "Kategorie zuordnen",
       "overAllocated": "Die Anteile ergeben mehr als 100 %."
+    },
+    "plans": {
+      "title": "Sparpläne",
+      "new": "Neuer Sparplan",
+      "selectHint": "Sparplan auswählen",
+      "none": "Keine Sparpläne",
+      "notFound": "Sparplan nicht gefunden.",
+      "name": "Name",
+      "nameTaken": "Ein Sparplan mit diesem Namen existiert schon.",
+      "type": "Art",
+      "types": {
+        "PURCHASE_OR_DELIVERY": "Wertpapier",
+        "DEPOSIT": "Einlage",
+        "REMOVAL": "Entnahme",
+        "INTEREST": "Zinsen"
+      },
+      "delivery": "Kein Konto (Einlieferung)",
+      "start": "Erste Ausführung",
+      "interval": "Intervall",
+      "intervalRange": "1–12 Monate oder 1–52 Wochen",
+      "unit": "Einheit",
+      "months": "Monate",
+      "weeks": "Wochen",
+      "everyMonths_one": "monatlich",
+      "everyMonths_other": "alle {{count}} Monate",
+      "everyWeeks_one": "wöchentlich",
+      "everyWeeks_other": "alle {{count}} Wochen",
+      "amount": "Betrag",
+      "autoGenerate": "Automatisch buchen (beim Öffnen in PP)",
+      "next": "Nächste {{date}}",
+      "last": "Letzte {{date}}",
+      "bookings_one": "{{count}} Buchung",
+      "bookings_other": "{{count}} Buchungen",
+      "execute": "Fällige buchen",
+      "nothingDue": "Nichts fällig",
+      "executed_one": "{{count}} Buchung angelegt.",
+      "executed_other": "{{count}} Buchungen angelegt.",
+      "deleteText": "Der Sparplan wird gelöscht. Bereits gebuchte Buchungen bleiben."
     }
   }
 }

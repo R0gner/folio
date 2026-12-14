@@ -36,3 +36,8 @@ jobs:
             case "$TITLE" in *"[no-docs]"*) ARGS="$ARGS --skip" ;; esac
           fi
           node .agents/skills/verify-folio/scripts/check-feature-map.mjs $ARGS
+
+      # The compat page (pages.yml) is built from these files on main only; a YAML error
+      # (e.g. an unquoted ": " in a note) must fail the PR instead of the Pages deploy.
+      - name: Compat matrix parses
+        run: python3 -c "import yaml; [yaml.safe_load(open(f'docs/pp-compat/{n}.yaml')) for n in ('matrix', 'datamodel')]"

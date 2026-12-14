@@ -23,7 +23,8 @@
     "settings": "Settings",
     "primary": "Primary navigation",
     "mobile": "Mobile navigation",
-    "dataSecurities": "Securities"
+    "dataSecurities": "Securities",
+    "dataPlans": "Savings plans"
   },
   "controls": {
     "skipToContent": "Skip to content",
@@ -957,6 +958,44 @@
       "unassigned": "Not assigned",
       "addAssignment": "Assign category",
       "overAllocated": "The shares add up to more than 100 %."
+    },
+    "plans": {
+      "title": "Savings plans",
+      "new": "New savings plan",
+      "selectHint": "Select a savings plan",
+      "none": "No savings plans",
+      "notFound": "Savings plan not found.",
+      "name": "Name",
+      "nameTaken": "A savings plan with this name already exists.",
+      "type": "Type",
+      "types": {
+        "PURCHASE_OR_DELIVERY": "Security",
+        "DEPOSIT": "Deposit",
+        "REMOVAL": "Removal",
+        "INTEREST": "Interest"
+      },
+      "delivery": "No account (delivery)",
+      "start": "First execution",
+      "interval": "Interval",
+      "intervalRange": "1–12 months or 1–52 weeks",
+      "unit": "Unit",
+      "months": "Months",
+      "weeks": "Weeks",
+      "everyMonths_one": "monthly",
+      "everyMonths_other": "every {{count}} months",
+      "everyWeeks_one": "weekly",
+      "everyWeeks_other": "every {{count}} weeks",
+      "amount": "Amount",
+      "autoGenerate": "Book automatically (when opened in PP)",
+      "next": "Next {{date}}",
+      "last": "Last {{date}}",
+      "bookings_one": "{{count}} booking",
+      "bookings_other": "{{count}} bookings",
+      "execute": "Book due",
+      "nothingDue": "Nothing due",
+      "executed_one": "{{count}} booking created.",
+      "executed_other": "{{count}} bookings created.",
+      "deleteText": "The savings plan is deleted. Bookings it made stay."
     }
   }
 }

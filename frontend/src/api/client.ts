@@ -28,6 +28,7 @@ import type {
   QuoteSourcesStatus,
   QuoteFeedList,
   TaxonomyStructure,
+  PlansReport,
   FeedTestInput,
   FeedTestResult,
   RestoreBackupResponse,
@@ -693,6 +694,7 @@ export const api = {
     request<TransactionDraft>(`/files/${encodeURIComponent(fileId)}/transactions/${encodeURIComponent(uuid)}`),
 
   /** Every taxonomy's category tree with weights, notes and all assignments (classification masks). */
+  getPlans: (fileId: string) => request<PlansReport>(`/files/${encodeURIComponent(fileId)}/plans`),
   getTaxonomyStructure: (fileId: string) =>
     request<TaxonomyStructure>(`/files/${encodeURIComponent(fileId)}/taxonomy-structure`),
 

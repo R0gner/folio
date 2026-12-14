@@ -287,7 +287,7 @@ features:
   view:
     status: done
     since: 0.3.0
-    note: Verwaltung > Wertpapiere (/data/securities): alle inkl. inaktiver, Suche nach Name/ISIN/WKN/Ticker
+    note: 'Verwaltung > Wertpapiere (/data/securities): alle inkl. inaktiver, Suche nach Name/ISIN/WKN/Ticker'
   edit:
     status: n/a
     since: null
@@ -354,7 +354,7 @@ features:
   edit:
     status: done
     since: 0.3.0
-    note: Neues Wertpapier: Name, ISIN, WKN, Ticker, Währung, Notiz
+    note: 'Neues Wertpapier: Name, ISIN, WKN, Ticker, Währung, Notiz'
   api:
     status: done
     since: 0.2.0
@@ -587,7 +587,7 @@ features:
   edit:
     status: done
     since: 0.3.0
-    note: Ereignisse-Tab: Notiz und Split vermerken, entfernen mit Rückgängig
+    note: 'Ereignisse-Tab: Notiz und Split vermerken, entfernen mit Rückgängig'
   api:
     status: done
     since: 0.2.8
@@ -694,7 +694,7 @@ features:
   edit:
     status: done
     since: 0.3.0
-    note: Kurse-Tab: aktueller Kurs eigene Quelle oder wie historisch
+    note: 'Kurse-Tab: aktueller Kurs eigene Quelle oder wie historisch'
   api:
     status: partial
     since: 0.2.2
@@ -782,7 +782,7 @@ features:
   edit:
     status: done
     since: 0.3.0
-    note: Kurse-Tab: jede PP-Kursquelle, Testen vor dem Speichern, Jetzt laden
+    note: 'Kurse-Tab: jede PP-Kursquelle, Testen vor dem Speichern, Jetzt laden'
   api:
     status: partial
     since: 0.2.0
@@ -914,7 +914,7 @@ features:
   edit:
     status: done
     since: 0.3.0
-    note: Kurse-Tab: Tabelle, Kurs setzen/überschreiben, Zeitraum oder alle löschen
+    note: 'Kurse-Tab: Tabelle, Kurs setzen/überschreiben, Zeitraum oder alle löschen'
   api:
     status: done
     since: 0.2.8
@@ -1991,9 +1991,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: GET /plans seit 0.2.8; UI geplant v0.6+
+    status: partial
+    since: 0.3.0
+    note: Liste in der Sparplan-Maske (Name, Wertpapier/Art, Intervall, Betrag; nächste/letzte Ausführung im Editor)
   edit:
     status: n/a
     since: null
@@ -2016,8 +2016,9 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
+    note: Sparplan-Maske (Verwaltung) zum Anlegen,, alle Felder ändern, löschen; Typ nachträglich nicht änderbar (wie API)
   api:
     status: done
     since: 0.2.8
@@ -2034,8 +2035,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
+    note: Sparplan-Maske, Fällige buchen (plan.execute)
   edit:
     status: n/a
     since: null

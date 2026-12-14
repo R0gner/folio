@@ -1,0 +1,28 @@
+# Savings Plans
+
+The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP investment plans. No view shows plans elsewhere, so it has its own entry in the "Manage" / "Verwaltung" sidebar section. It is hidden in read-only and demo mode. PP plans have no id: the mask addresses a plan by its unique name (`/data/plans/{name}`).
+
+## Sub-features
+
+- `plans-list` lists plans by name with security (or type), interval and amount. From 1024 px the list sits left and the editor right; below that, one pane at a time.
+- `plan-edit` edits name, type (only when creating: security, deposit, removal, interest), security, depot, cash account ("No account" makes a security plan a delivery plan), first execution, interval (1–12 months or 1–52 weeks), amount, fees, taxes, "book automatically" (PP's auto-generate flag, applied when PP opens the file) and note. The header shows next and last execution and the number of bookings. Delete keeps the bookings already made. Ops: `plan.create|update|delete`; read: `GET /api/v1/files/{id}/plans`.
+- `plan-execute` (`Book due` / `Fällige buchen`) books every execution due up to today (`plan.execute`) and reports how many bookings it created. It is disabled when nothing is due or the form has unsaved changes.
+
+## How to get to it (user POV)
+
+- Sidebar: `Manage` / `Verwaltung` → `Savings plans` / `Sparpläne`.
+- Deep links: `/data/plans/{name}` (URL-encoded) and `/data/plans/new`.
+
+## Driving it with control-folio
+
+Preconditions: Folio is launched via `control-folio launch` on a disposable fixture copy, and the browser is started.
+
+- **New.** Open `/data/plans --viewport 1440x900`, press `New savings plan`, enter a name, pick a security, enter `Amount` `100` and `First execution` three months ago, then press `Create`. The URL becomes `/data/plans/{name}`; `GET /plans` lists the plan.
+- **Book due.** Press `Book due`. A notice reports the created bookings, `transactionCount` in `GET /plans` matches, and the button turns disabled.
+- **Validation.** A duplicate name shows an error under Name; interval `13` months or an empty amount blocks Save.
+- **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. A deep link shows the read-only notice and no Save or Book due.
+
+## Gotchas
+
+- Renaming changes the URL, because the name is the plan's address.
+- `autoGenerate` is only stored; Folio does not book automatically (PP does when it opens the file).
