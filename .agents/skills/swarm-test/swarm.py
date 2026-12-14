@@ -33,6 +33,10 @@ SEVERITIES = ("high", "medium", "low")
 VERDICTS = ("verified", "not-reproduced", "rejected")
 REPRO_KINDS = ("api", "playwright", "fixture", "unit", "manual")
 MARK_KEY = "swarm-key:"
+# v3: `caught_by` starts with one of these classes in brackets, so the retro counts classes, not symptoms
+# (v2: nearly every caught_by was "an e2e test for exactly this case"). Keep in sync with prompts/reviewer.md.
+CHECK_CLASSES = ("api-types", "api-roundtrip", "number-input", "shared-rules", "write-guard", "route-smoke",
+                 "error-code", "doc-sync", "scroll", "layout", "drafts", "architecture", "unit", "e2e", "new-class")
 MARK_RUN = "swarm-run:"
 BODY_LIMIT = 60000  # GitHub caps issue/comment bodies at 65536 characters
 
@@ -417,15 +421,23 @@ def claim(st: Store, cfg: dict, owner: str, role: str | None = None, roles=None)
         if reason:
             return {"task": None, "reason": reason, "detail": detail}
         open_by_phase = {r: 0 for r in ROLES}
-        for r in c.execute("SELECT role, COUNT(*) n FROM tasks WHERE status IN ('pending','claimed') GROUP BY role"):
-            open_by_phase[r["role"]] = r["n"]
+        open_planners = set()  # features whose plan is not in yet
+        for r in c.execute("SELECT role, feature, COUNT(*) n FROM tasks WHERE status IN ('pending','claimed') GROUP BY role, feature"):
+            open_by_phase[r["role"]] += r["n"]
+            if r["role"] == "planner":
+                open_planners.add(r["feature"])
         rows = c.execute("SELECT * FROM tasks WHERE status='pending'").fetchall()
         rows = sorted(rows, key=lambda r: (PHASE[r["role"]], r["priority"], r["created_at"], r["id"]))
         pick, blocked = None, {}
         for r in rows:
             if (role and r["role"] != role) or (roles is not None and r["role"] not in roles):
                 continue
-            if any(open_by_phase[x] for x in ROLES[:PHASE[r["role"]]]):
+            if r["role"] == "tester":
+                # v3: a feature's testers start as soon as that feature's plan is in, not when every planner
+                # is done (v2 run 2: one rate-limited planner held 24 testers on another provider for 2 h 20 min).
+                if r["feature"] in open_planners:
+                    continue
+            elif any(open_by_phase[x] for x in ROLES[:PHASE[r["role"]]]):
                 continue  # an earlier phase still has open work
             g = limit_group(cfg, r["role"])
             if g not in blocked:
@@ -653,6 +665,9 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
                 errors.append(f"{where}: a verified cluster needs 'repro' and 'repro_kind' in {REPRO_KINDS}")
             if not cl.get("caught_by"):
                 errors.append(f"{where}: a verified cluster needs 'caught_by' (which deterministic check would have caught it)")
+            elif check_class(cl["caught_by"]) is None:
+                errors.append(f"{where}: 'caught_by' must start with a check class in brackets, one of "
+                              + ", ".join(f"[{c}]" for c in CHECK_CLASSES))
         for fid in cl.get("finding_ids") or []:
             if fid not in known:
                 errors.append(f"{where}: unknown finding {fid}")
@@ -690,12 +705,17 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
 
 # ---------------------------------------------------------------- filing
 
+def check_class(caught_by: str | None) -> str | None:
+    m = re.match(r"\s*\[([a-z-]+)\]", caught_by or "")
+    return m.group(1) if m and m.group(1) in CHECK_CLASSES else None
+
+
 def plan_filing(st: Store, cfg: dict, existing: list[dict], run_id: str) -> list[dict]:
     """One action per verified cluster: comment on a matching existing issue, or create one."""
     done = {(r["cluster_key"], r["action"]) for r in st.q("SELECT cluster_key, action FROM filings WHERE run_id=?", (run_id,))}
     by_key = {i["key"]: i for i in existing if i.get("key")}
     by_num = {i["number"]: i for i in existing}
-    plan = []
+    plan, created = [], []
     for cl in st.q("SELECT * FROM clusters WHERE verdict='verified' ORDER BY severity='high' DESC, severity='medium' DESC, key"):
         cl = dict(cl)
         if (cl["key"], "created") in done or (cl["key"], "commented") in done:
@@ -711,6 +731,14 @@ def plan_filing(st: Store, cfg: dict, existing: list[dict], run_id: str) -> list
                        key=lambda x: x[0], default=(0, None))
             if best[0] >= 0.6:
                 target, why = best[1], f"similar title ({best[0]:.2f})"
+        if not target:
+            # v3: the same root cause found under two features (v2 run 2 filed ~9 such duplicates) becomes a
+            # comment on the issue this run creates for the first one.
+            twin = max(((similar(cl, o), o) for o in created), key=lambda x: x[0], default=(0, None))
+            if twin[0] >= SAME_RUN_SIMILARITY:
+                plan.append({"action": "comment", "cluster": cl, "issue": None, "into": twin[1]["key"],
+                             "why": f"same run, same root cause as {twin[1]['key']} ({twin[0]:.2f})", "closed": False})
+                continue
         if target:
             if str(target.get("state", "")).lower() == "closed":
                 why += "; issue is closed: possible regression"
@@ -718,7 +746,28 @@ def plan_filing(st: Store, cfg: dict, existing: list[dict], run_id: str) -> list
                          "closed": str(target.get("state", "")).lower() == "closed"})
         else:
             plan.append({"action": "create", "cluster": cl})
+            created.append(cl)
     return plan
+
+
+SAME_RUN_SIMILARITY = 0.45
+
+
+def similar(a: dict, b: dict) -> float:
+    """Root-cause similarity of two clusters: title words, plus the root cause text when both have one."""
+    t = jaccard(a["title"], b["title"])
+    if a.get("root_cause") and b.get("root_cause"):
+        t = max(t, jaccard(a["root_cause"], b["root_cause"]))
+        # Two code identifiers in common (TaxonomyForm + MaskLayout, text-fg-subtle + bg-accent/10) name the same spot.
+        if len(code_idents(a["root_cause"]) & code_idents(b["root_cause"])) >= 2:
+            t = max(t, SAME_RUN_SIMILARITY)
+    return t
+
+
+def code_idents(text: str) -> set[str]:
+    """CamelCase, dotted, dashed or slashed words of a root cause: the names of the code it points at."""
+    words = re.findall(r"[A-Za-z_][\w./-]*", text)
+    return {w.rstrip(".,") for w in words if len(w) > 4 and re.search(r"[a-z][A-Z]|[./-]\w", w)}
 
 
 def issue_body(st: Store, cl: dict, run_id: str) -> str:
@@ -796,7 +845,8 @@ def cmd_file(a, st: Store):
             lines += [f"## CREATE [{cl['feature']}] {cl['title']}", f"labels: {label}, severity:{cl['severity']}", "",
                       issue_body(st, cl, run_id), ""]
         else:
-            lines += [f"## COMMENT on #{p['issue']} ({p['why']}): {cl['key']}", seen_again_comment(cl, run_id, p["closed"]), ""]
+            on = f"#{p['issue']}" if p["issue"] else f"the new issue for {p['into']}"
+            lines += [f"## COMMENT on {on} ({p['why']}): {cl['key']}", seen_again_comment(cl, run_id, p["closed"]), ""]
     if not report_done:
         lines += [f"## CREATE [swarm] Run report {run_id}", report[0][:3000] + ("\n..." if len(report[0]) > 3000 else "")]
     text = "\n".join(lines)
@@ -816,6 +866,9 @@ def cmd_file(a, st: Store):
             st.c.execute("INSERT INTO filings(run_id,cluster_key,action,number,url,ts) VALUES(?,?,?,?,?,?)",
                          (run_id, cl["key"], "created", int(url.rstrip("/").rsplit("/", 1)[-1]), url, now_ts()))
         else:
+            if p["issue"] is None:  # same-run twin: the issue was created a few lines above
+                p["issue"] = st.one("SELECT number FROM filings WHERE run_id=? AND cluster_key=? AND action='created'",
+                                    (run_id, p["into"]))
             marker = f"{MARK_RUN} {run_id} {MARK_KEY} {cl['key']}"
             already = gh("api", "--paginate", f"repos/{repo}/issues/{p['issue']}/comments", "--jq",
                          f".[] | select(.body | contains({json.dumps(marker)})) | .id").strip()
@@ -888,11 +941,14 @@ def cmd_report(a, st: Store):
     print(f"\n## Findings: {s['findings']} raw, {s['rejected_findings']} rejected, clusters {s['clusters']}")
     for r in st.q("SELECT feature, COUNT(*) n, SUM(verdict IS NULL) open FROM findings GROUP BY feature ORDER BY feature"):
         print(f"- {r['feature']}: {r['n']} raw ({r['open'] or 0} not yet consolidated)")
-    rows = st.q("SELECT caught_by, COUNT(*) n FROM clusters WHERE verdict='verified' GROUP BY caught_by ORDER BY n DESC")
+    rows = st.q("SELECT caught_by FROM clusters WHERE verdict='verified'")
     if rows:
-        print("\n## Retro: which deterministic check would have caught the verified bugs")
+        print("\n## Retro: which deterministic check class would have caught the verified bugs")
+        by_class: dict[str, list[str]] = {}
         for r in rows:
-            print(f"- {r['n']} x {r['caught_by']}")
+            by_class.setdefault(check_class(r["caught_by"]) or "unclassified", []).append(r["caught_by"])
+        for cls, items in sorted(by_class.items(), key=lambda kv: -len(kv[1])):
+            print(f"- {len(items)} x [{cls}]" + "".join(f"\n  - {x}" for x in items))
     fil = st.q("SELECT action, COUNT(*) n FROM filings WHERE run_id=? GROUP BY action", (st.meta("run_id"),))
     if fil:
         print("\n## Filed: " + ", ".join(f"{r['action']} {r['n']}" for r in fil))
@@ -1097,6 +1153,16 @@ def end_agent(st: Store, cfg: dict, r: Running, rc: int):
     elif r.killed == "interrupted":
         outcome = "interrupted"
         release(st, cfg, t["id"], t["claim_token"], "interrupted")
+    elif t["role"] == "planner" and st.one("SELECT COUNT(*) FROM tasks WHERE parent=?", (t["id"],)):
+        # The plan is imported; whatever the CLI did afterwards (rate limit, missing result.md) must not re-run it.
+        finish(st, t["id"], t["claim_token"], "done", f"plan imported (exit {rc})")
+        outcome = "done"
+        if is_rate_limited(cfg, rc, so, se):  # still pause the provider until its reset
+            reset_at = parse_reset(tail(se) + "\n" + "\n".join(tail(so, 3000).splitlines()[-3:]))
+            until = (reset_at + float(cfg["rate_limit"]["reset_margin_seconds"]) if reset_at and reset_at > now_ts()
+                     else now_ts() + (cfg["rate_limit"]["backoff_seconds"] or [0])[0])
+            st.set_meta(f"backoff_until:{limit_group(cfg, t['role'])}", until)
+            st.log(t["id"], "released", f"plan imported, then rate limited: {limit_group(cfg, t['role'])} paused until {iso(until)}")
     elif is_rate_limited(cfg, rc, so, se):
         outcome = "rate_limited"
         msg = tail(se) + "\n" + "\n".join(tail(so, 3000).splitlines()[-3:])
@@ -1257,6 +1323,15 @@ def cmd_init(a, st: Store):
     shutil.copytree(os.path.join(SKILL_DIR, "prompts"), os.path.join(st.home, "prompts"), dirs_exist_ok=True)
     st.set_meta("run_id", a.run_id or st.meta("run_id") or datetime.now().strftime("swarm-%Y%m%d-%H%M"))
     added = []
+    changed: list[str] | None = None
+    if a.since:
+        # v3 delta mode: only features whose feature map page changed since the ref. The docs guard makes every
+        # feature PR touch its page, so the page is a reliable marker; the changed files go into the spec.
+        res = subprocess.run(["git", "-C", cfg["env"]["checkout"] or ".", "diff", "--name-only", f"{a.since}...HEAD"],
+                             capture_output=True, text=True)
+        if res.returncode != 0:
+            die(f"git diff {a.since}...HEAD failed: {res.stderr.strip()}")
+        changed = [x for x in res.stdout.splitlines() if x.strip()]
     if a.plan_features:
         fdir = a.plan_features
         for name in sorted(os.listdir(fdir)):
@@ -1265,10 +1340,31 @@ def cmd_init(a, st: Store):
             feature = name[:-3]
             if a.only and feature not in a.only.split(","):
                 continue
+            if changed is not None and not any(x.endswith(f"/features/{name}") for x in changed):
+                continue
             if st.one("SELECT 1 FROM tasks WHERE role='planner' AND feature=?", (feature,)):
                 continue
             spec = f"Feature map: {os.path.join(fdir, name)}" + (f"\nFocus: {a.focus}" if a.focus else "")
+            if changed is not None:
+                code = [x for x in changed if not x.endswith(".md")][:60]
+                spec += (f"\nDelta run: test what changed since {a.since} and its direct neighbours, not the whole "
+                         f"feature. Changed files:\n" + "\n".join(f"- {x}" for x in code))
             added.append(add_task(st, "planner", feature, f"Plan tests for {feature}", spec))
+    if a.regression:
+        # v3: one regression task for the whole run instead of a re-check sweep in every planner's plan
+        # (v2 run 2: 5 planners planned overlapping sweeps, ~8 of 24 tester tasks, and filed the same bug twice).
+        nums = [n.strip().lstrip("#") for n in a.regression.split(",") if n.strip()]
+        # Agents have no GitHub access: the operator's gh fetches the issue texts once, here.
+        path = os.path.join(st.home, "regression-issues.md")
+        with open(path, "w", encoding="utf-8") as f:
+            for n in nums:
+                issue = json.loads(gh("issue", "view", n, "-R", cfg["github"]["repo"], "--json", "title,body"))
+                f.write(f"# #{n} {issue['title']}\n\n{issue['body'].strip()}\n\n")
+        added.append(add_task(st, "tester", "regression", "Regression replay of fixed issues",
+                              f"Replay the exact `Repro` section of each issue in {path} against this checkout. "
+                              "Deterministic first: API/curl and fixture repros before any browser step. One finding per "
+                              "issue that still reproduces, with the issue number in the title. Issues: "
+                              + ", ".join(f"#{n}" for n in nums), priority=20))
     out({"home": st.home, "run_id": st.meta("run_id"), "config": st.meta("config"), "planner_tasks": added,
          "checkout": cfg["env"]["checkout"] or None})
 
@@ -1448,6 +1544,8 @@ def main(argv=None):
     x.add_argument("--config"); x.add_argument("--run-id")
     x.add_argument("--plan-features", metavar="DIR", help="features/*.md dir: one planner task per feature")
     x.add_argument("--only", help="comma-separated feature ids"); x.add_argument("--focus")
+    x.add_argument("--since", metavar="REF", help="delta run: only features whose feature map page changed since REF")
+    x.add_argument("--regression", metavar="N,N,...", help="one tester task that replays these fixed issues' repros")
     x.set_defaults(f=cmd_init)
 
     x = s.add_parser("add", help="add one task")
