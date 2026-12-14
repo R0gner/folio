@@ -1,30 +1,17 @@
-import type { TFunction } from "i18next";
-import type { AuditChange, AuditEntry } from "@/api/types";
+import type { TFunction } from 'i18next';
+import type { AuditChange, AuditEntry } from '@/api/types';
 
 /** i18n key of an operation, e.g. `instrument.setPrices` -> `activity.ops.instrument_setPrices`. */
-const opKey = (op: string) => `activity.ops.${op.replace(/\./g, "_")}`;
+const opKey = (op: string) => `activity.ops.${op.replace(/\./g, '_')}`;
 
 /** Operations whose `count` is a number of prices / transactions (shown in the detail sheet). */
-const PRICE_OPS = new Set([
-  "instrument.setPrices",
-  "instrument.deletePrices",
-  "instrument.refreshQuotes",
-]);
-const SECURITY_OPS = new Set(["quotes.refresh"]);
-const BOOKING_OPS = new Set([
-  "transactions.create",
-  "import.pdf",
-  "import.csv",
-  "plan.execute",
-]);
+const PRICE_OPS = new Set(['instrument.setPrices', 'instrument.deletePrices', 'instrument.refreshQuotes']);
+const SECURITY_OPS = new Set(['quotes.refresh']);
+const BOOKING_OPS = new Set(['transactions.create', 'import.pdf', 'import.csv', 'plan.execute']);
 
 /** Localized names of the changed fields, deduplicated (feed + feedUrl both read "quote source"). */
 function fieldLabels(fields: string[], t: TFunction): string[] {
-  return [
-    ...new Set(
-      fields.map((f) => t(`activity.fields.${f}`, { defaultValue: f })),
-    ),
-  ];
+  return [...new Set(fields.map((f) => t(`activity.fields.${f}`, { defaultValue: f })))];
 }
 
 /** One operation (or a group of the same operation) as a short phrase: "Kursquelle von 13 Wertpapieren geändert". */
@@ -37,13 +24,11 @@ function opPhrase(op: string, items: AuditChange[], t: TFunction): string {
     t,
   );
   // Several securities read best by field ("Quote source of 13 securities changed").
-  if (count > 1 && op === "instrument.update" && labels.length <= 2) {
-    return t("activity.fieldsChanged", { count, fields: labels.join(", ") });
+  if (count > 1 && op === 'instrument.update' && labels.length <= 2) {
+    return t('activity.fieldsChanged', { count, fields: labels.join(', ') });
   }
   // One change names the object kind and the fields: "Watchlist geändert: Spalten".
-  return count === 1
-    ? t("activity.opWithFields", { op: label, fields: labels.join(", ") })
-    : label;
+  return count === 1 ? t('activity.opWithFields', { op: label, fields: labels.join(', ') }) : label;
 }
 
 /**
@@ -57,19 +42,15 @@ export function auditSummary(entry: AuditEntry, t: TFunction): string {
   if (changes.length === 1) {
     const c = changes[0];
     const phrase = opPhrase(c.op, [c], t);
-    return c.target
-      ? `${phrase} · ${t("activity.quoted", { name: c.target })}`
-      : phrase;
+    return c.target ? `${phrase} · ${t('activity.quoted', { name: c.target })}` : phrase;
   }
   const groups = new Map<string, AuditChange[]>();
   for (const c of changes) groups.set(c.op, [...(groups.get(c.op) ?? []), c]);
-  const line = [...groups]
-    .map(([op, items]) => opPhrase(op, items, t))
-    .join(" · ");
+  const line = [...groups].map(([op, items]) => opPhrase(op, items, t)).join(' · ');
   // Several operations on one entity (update + delete prices + fetch prices) name it once.
   const target = changes[0].target;
   return target && changes.every((c) => c.target === target)
-    ? `${line} · ${t("activity.quoted", { name: target })}`
+    ? `${line} · ${t('activity.quoted', { name: target })}`
     : line;
 }
 
@@ -79,17 +60,9 @@ export function changeLabel(change: AuditChange, t: TFunction): string {
 }
 
 /** One recorded field as "Name: old → new", "Hinzugefügt: Bayer" (no old value) or just the label. */
-export function valueLine(
-  v: AuditChange["values"][number],
-  t: TFunction,
-): string {
+export function valueLine(v: AuditChange['values'][number], t: TFunction): string {
   const label = t(`activity.fields.${v.field}`, { defaultValue: v.field });
-  const show = (s: string | null) =>
-    s === "true"
-      ? t("activity.yes")
-      : s === "false"
-        ? t("activity.no")
-        : s || "—";
+  const show = (s: string | null) => (s === 'true' ? t('activity.yes') : s === 'false' ? t('activity.no') : s || '—');
   if (v.from == null && v.to == null) return label;
   if (v.from == null) return `${label}: ${show(v.to)}`;
   return `${label}: ${show(v.from)} → ${show(v.to)}`;
@@ -97,11 +70,8 @@ export function valueLine(
 
 export function changeAmount(change: AuditChange, t: TFunction): string | null {
   if (change.count == null) return null;
-  if (PRICE_OPS.has(change.op))
-    return t("activity.priceCount", { count: change.count });
-  if (BOOKING_OPS.has(change.op))
-    return t("activity.bookingCount", { count: change.count });
-  if (SECURITY_OPS.has(change.op))
-    return t("activity.securityCount", { count: change.count });
+  if (PRICE_OPS.has(change.op)) return t('activity.priceCount', { count: change.count });
+  if (BOOKING_OPS.has(change.op)) return t('activity.bookingCount', { count: change.count });
+  if (SECURITY_OPS.has(change.op)) return t('activity.securityCount', { count: change.count });
   return null;
 }
