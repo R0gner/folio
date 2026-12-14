@@ -414,11 +414,15 @@ public class WriteService {
             String fileId, String content, String scope, String expectedVersion, String source) throws IOException {
         requireWritable();
         registry.require(fileId);
+        AccountingRulesService.AccountingRulesResponse previous = accountingRules.getRules(fileId);
         AccountingRulesService.AccountingRulesResponse saved =
             accountingRules.saveRules(fileId, content, scope, expectedVersion);
-        auditLog.append(fileId, "ACCOUNTING_RULES_UPDATED",
-            "Saved " + saved.source() + " accounting rules (" + content.length() + " chars)",
-            null, List.of(), (source == null || source.isBlank()) ? "api" : source);
+        String summary = "Saved " + saved.source() + " accounting rules (" + content.length() + " chars)";
+        String diff = dev.folio.core.TextDiff.lines(previous.custom() ? previous.content() : "", saved.content());
+        auditLog.append(fileId, "ACCOUNTING_RULES_UPDATED", summary, null, List.of(),
+            (source == null || source.isBlank()) ? "api" : source, List.of("rules.save"),
+            List.of(new AuditLogService.ChangeDetail("rules.save", null, List.of(), null, summary,
+                List.of(), diff)));
         return saved;
     }
 

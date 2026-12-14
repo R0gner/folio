@@ -19,6 +19,8 @@ const change = (op: string, target: string | null, fields: string[] = [], count:
   fields,
   count,
   summary: `${op} summary`,
+  values: [],
+  diff: null,
 });
 
 test('auditSummary groups changes by operation (de plurals)', async () => {

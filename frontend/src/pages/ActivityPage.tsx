@@ -37,6 +37,27 @@ const LIST_SKELETON = <ListSkeleton rows={2} rowClassName="h-10" className="px-3
 const auditKey = (e: AuditEntry) => `${e.timestamp}-${e.action}-${e.backupId ?? ''}`;
 const selectEntries = (page: AuditResponse) => page.entries;
 
+/** Line diff of a text document (accounting rules), colored per line. */
+function DiffView({ diff }: { diff: string }) {
+  return (
+    <pre className="mt-2 max-h-80 overflow-auto rounded-md border border-border p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+      {diff
+        .replace(/\n$/, '')
+        .split('\n')
+        .map((line, i) => (
+          <div
+            key={i}
+            className={
+              line.startsWith('+ ') ? 'text-positive' : line.startsWith('- ') ? 'text-negative' : 'text-fg-muted'
+            }
+          >
+            {line || ' '}
+          </div>
+        ))}
+    </pre>
+  );
+}
+
 export function ActivityPage() {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
@@ -280,6 +301,13 @@ export function ActivityPage() {
                           <div className="min-w-0">
                             <div className="text-fg">{changeLabel(c, t)}</div>
                             {c.target && <div className="text-xs text-fg-muted break-words">{c.target}</div>}
+                            {c.values.map((v) => (
+                              <div key={v.field} className="text-xs text-fg-muted break-words">
+                                {t(`activity.fields.${v.field}`, { defaultValue: v.field })}: {v.from || '—'} →{' '}
+                                <span className="text-fg">{v.to || '—'}</span>
+                              </div>
+                            ))}
+                            {c.diff && <DiffView diff={c.diff} />}
                           </div>
                           <span className="shrink-0 text-xs text-fg-muted tabular-nums">{changeAmount(c, t)}</span>
                         </li>

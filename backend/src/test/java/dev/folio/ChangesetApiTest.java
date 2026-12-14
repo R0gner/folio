@@ -87,6 +87,8 @@ class ChangesetApiTest {
             JsonNode update = app.get("/api/v1/files/sample/audit?limit=1").get("entries").get(0).get("changes").get(0);
             assertEquals("instrument.update", update.get("op").asText());
             assertEquals(List.of("feed"), texts(update.get("fields")));
+            assertEquals("feed", update.get("values").get(0).get("field").asText());
+            assertEquals("YAHOO", update.get("values").get(0).get("to").asText());
 
             // Replaying the same changeset is no longer a no-op for the security (ISIN exists) -> 409, nothing written
             int backupsAfter = app.backupCount();

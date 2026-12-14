@@ -4607,6 +4607,18 @@
           },
           "summary" : {
             "type" : "string"
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldChange"
+            }
+          },
+          "diff" : {
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -4614,7 +4626,9 @@
           "target",
           "fields",
           "count",
-          "summary"
+          "summary",
+          "values",
+          "diff"
         ]
       },
       "ChangeRequest" : {
@@ -5281,6 +5295,31 @@
           "lastDate",
           "lastPrices",
           "errors"
+        ]
+      },
+      "FieldChange" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "to" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "field",
+          "from",
+          "to"
         ]
       },
       "FileSummary" : {

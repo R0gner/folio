@@ -415,7 +415,7 @@ public class MutationExecutor {
             OpOutcome o = run.outcomes().get(i);
             if (!o.changed()) continue;
             details.add(new AuditLogService.ChangeDetail(changes.get(i).op().name(), o.target(), o.fields(),
-                o.count(), o.summary()));
+                o.count(), o.summary(), o.values(), null));
         }
         auditLog.append(fileId, action, summary, backupId, uuids, source, ops, details);
     }

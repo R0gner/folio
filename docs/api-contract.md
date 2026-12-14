@@ -1129,7 +1129,7 @@ Response (`200 OK`):
 
 ### `GET /api/v1/files/{id}/audit?limit=50&offset=0`
 Returns entries from `<dataDir>/audit/<fileId>.jsonl`, newest first, one page at a time (`limit` 1..500, default 50; `offset` entries to skip). `totalCount` counts every entry, so a client pages until `offset + entries.length == totalCount`.
-Each entry carries `changes`: one item per applied operation (`op`, `target` display name, `fields` whose value changed for update operations, `count` of touched items such as prices or transactions, English `summary`). Entries written before this field existed are rebuilt from `operations` + the joined summary when both line up, otherwise `changes` is empty.
+Each entry carries `changes`: one item per applied operation (`op`, `target` display name, `fields` whose value changed for update operations, `count` of touched items such as prices or transactions, English `summary`, `values` = `[{field, from, to}]` with old and new value per changed field where the operation records them (today `instrument.update`; values cut to 200 characters), `diff` = line diff for text documents: `ACCOUNTING_RULES_UPDATED` has one change `rules.save` whose `diff` lists changed lines prefixed `+ ` / `- ` with two context lines, `…` for skipped stretches). Entries written before this field existed are rebuilt from `operations` + the joined summary when both line up, otherwise `changes` is empty.
 Response (`200 OK`):
 ```json
 {
@@ -1167,7 +1167,7 @@ Response (`200 OK`):
 *Note:* `markdown` mirrors `content` for backward compatibility. `version` identifies the rules in effect for the file (a hash of the file or global document, so an edit of the `.md` on disk changes it too; `default` for the starter template in any language).
 
 ### `PUT /api/v1/files/{id}/accounting-rules`
-Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other). Optional `expectedVersion` (the `version` the edit started from): when the file's active rules have another version by now, nothing is saved and the answer is `409 rules-changed` with `params.version` = the current version (the web UI then offers "reload" / "save anyway"); without it the last write wins. MCP `folio_save_accounting_rules` takes the same optional `expectedVersion`. Respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
+Saves custom accounting rules byte for byte (REST and MCP alike), atomically (`.tmp` -> `fsync` -> `ATOMIC_MOVE` + parent dir fsync; concurrent saves run one after the other). Optional `expectedVersion` (the `version` the edit started from): when the file's active rules have another version by now, nothing is saved and the answer is `409 rules-changed` with `params.version` = the current version (the web UI then offers "reload" / "save anyway"); without it the last write wins. MCP `folio_save_accounting_rules` takes the same optional `expectedVersion` and an optional `source` (audit actor label, default `mcp`). Respects `FOLIO_READ_ONLY` (`403 read-only`), and records an `ACCOUNTING_RULES_UPDATED` audit entry.
 Request:
 ```json
 {
