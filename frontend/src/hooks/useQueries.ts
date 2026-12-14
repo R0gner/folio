@@ -20,6 +20,7 @@ import type {
   TradeSortField,
   TradeStatusFilter,
 } from '@/api/types';
+import { isPermanentError } from '@/lib/errors';
 import { localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
@@ -539,7 +540,21 @@ export function useDataChangesMutation() {
       if (!selectedFileId) throw new Error('No file selected');
       return api.applyChanges(selectedFileId, changes);
     },
-    onSuccess: () => queryClient.invalidateQueries(),
+    // Booking drafts are left out: a save re-books under a new UUID (or deletes), so the open draft's UUID is
+    // gone and refetching it would only 404; the editor moves to the new UUID instead.
+    onSuccess: () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'transaction-draft' }),
+  });
+}
+
+/** One booking in the fields of `transaction.update`, for the booking editor. */
+export function useTransactionDraftQuery(uuid: string | undefined) {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['transaction-draft', selectedFileId, uuid],
+    queryFn: () => api.getTransactionDraft(selectedFileId!, uuid!),
+    enabled: Boolean(selectedFileId && uuid) && authenticated,
+    retry: (count, error) => !isPermanentError(error) && count < 2,
   });
 }
 

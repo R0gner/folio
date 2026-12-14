@@ -1059,9 +1059,11 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.2.8
-    note: nur beim Erststart (erstes Konto + Depot)
+    status: done
+    since: 0.3.0
+    history:
+    - v: 0.2.8
+      status: partial
   api:
     status: done
     since: 0.2.8
@@ -1082,9 +1084,9 @@ features:
     since: 0.2.7
     note: Konto-/Depotdetail zeigt Name, Währung, Referenzkonto (Depot) und Notiz; Depotliste zeigt Referenzkonto
   edit:
-    status: open
-    since: null
-    note: Nur Aktiv/Inaktiv-Schalter (retired); Name, Währung, Referenzkonto, Notiz nicht im UI änderbar
+    status: partial
+    since: 0.3.0
+    note: Name, Währung, Referenzkonto, Aktiv in der Datenpflege; Notiz noch nicht
   api:
     status: done
     since: 0.2.8
@@ -1132,8 +1134,8 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.8
@@ -1302,9 +1304,8 @@ features:
     status: done
     since: 0.1.0
   edit:
-    status: open
-    since: null
-    note: nur via API
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.8
@@ -1327,8 +1328,8 @@ features:
     status: done
     since: 0.1.0
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.0
@@ -1351,8 +1352,8 @@ features:
     status: done
     since: 0.1.0
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.0
@@ -1375,8 +1376,8 @@ features:
     status: done
     since: 0.1.0
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: partial
     since: 0.1.0
@@ -1397,9 +1398,8 @@ features:
     since: 0.1.0
     note: Zinsen/Zinsbelastung in Listen mit Badge sichtbar; Zinsbelastung fehlt im Typfilter
   edit:
-    status: open
-    since: null
-    note: Kein Buchungsdialog im UI
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.0
@@ -1423,9 +1423,8 @@ features:
     since: 0.1.0
     note: Gebühren/Steuern/Erstattungen sichtbar; Erstattungen (FEES_REFUND, TAX_REFUND) fehlen im Typfilter
   edit:
-    status: open
-    since: null
-    note: Kein Buchungsdialog im UI
+    status: done
+    since: 0.3.0
   api:
     status: partial
     since: 0.1.0
@@ -1446,8 +1445,8 @@ features:
     since: 0.1.0
     note: Gegenkonto ab 0.2.8
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.0
@@ -1470,8 +1469,8 @@ features:
     status: done
     since: 0.1.0
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.8
@@ -1495,8 +1494,9 @@ features:
     since: 0.2.8
     note: fxRate im Detail; kein Forex-Bruttobetrag
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.0
+    note: Wechselkurs je Buchung; Bruttobetrag in Fremdwährung wird nicht separat angezeigt
   api:
     status: partial
     since: 0.2.0
@@ -1516,8 +1516,8 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.8
@@ -1537,8 +1537,8 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: done
     since: 0.2.0
@@ -1557,8 +1557,8 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   api:
     status: open
     since: null
@@ -1576,8 +1576,9 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.0
+    note: Typ innerhalb der Gruppe änderbar (Kauf↔Verkauf, Einlage↔Entnahme …); kein Umkehren von Umbuchungen
   api:
     status: open
     since: null
@@ -1595,9 +1596,8 @@ features:
     since: 0.1.0
     note: Notiz in Buchungsliste (ab 0.1.0), Kontoauszug (0.2.7) und Buchungsdetail (0.2.8); PP-Quelle (Dateiname) wird nicht gezeigt
   edit:
-    status: open
-    since: null
-    note: Kein Bearbeiten von Buchungen im UI
+    status: done
+    since: 0.3.0
   api:
     status: partial
     since: 0.1.0
@@ -1617,8 +1617,9 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.0
+    note: PP-Warnungen werden nach dem Speichern angezeigt, nicht vorab
   api:
     status: open
     since: null

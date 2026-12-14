@@ -5,6 +5,7 @@ import {
   Coins,
   Eye,
   History,
+  ListOrdered,
   Landmark,
   LayoutDashboard,
   Wallet,
@@ -43,6 +44,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
+  { to: '/data/transactions', labelKey: 'nav.dataTransactions', icon: ListOrdered, section: 'data', writeOnly: true },
   { to: '/data/accounts', labelKey: 'nav.dataAccounts', icon: Wallet, section: 'data', writeOnly: true },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
@@ -127,4 +129,11 @@ export function accountPath(uuid: string): string {
 
 export function securityPath(uuid: string, tab?: SecurityTab): string {
   return tab ? `/securities/${uuid}?tab=${tab}` : `/securities/${uuid}`;
+}
+
+/** Booking editor in data maintenance; `new` creates one (`params` preselect fields, e.g. `security`). */
+export function dataTransactionPath(target?: string, params?: Record<string, string>): string {
+  const base = target ? `/data/transactions/${target}` : '/data/transactions';
+  const query = params ? new URLSearchParams(params).toString() : '';
+  return query ? `${base}?${query}` : base;
 }
