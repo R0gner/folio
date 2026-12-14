@@ -959,6 +959,7 @@
         "depotTransfer": "Depot transfer"
       }
     },
+    "newDividend": "New dividend",
     "newBooking": "New transaction",
     "securities": {
       "title": "Securities",

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Download, FolderOpen, Plus } from 'lucide-react';
+import { Download, FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PortfolioFileSummary } from '@/api/types';
 import { EditorPane, FieldRow, MaskLayout } from '@/components/maintenance/MaskLayout';
@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/Input';
 import { PagedList } from '@/components/ui/PagedList';
 import { MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAddPortfolioFileMutation, useDataChangesMutation, useWriteLockReason } from '@/hooks/useQueries';
@@ -43,10 +44,7 @@ export function DataFilesPage() {
         title={t('data.files.title')}
         actionsLayout="inline"
         actions={
-          <Button variant="secondary" size="sm" onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('data.files.new')}
-          </Button>
+          <PrimaryAction label={t('data.files.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
         }
         className={target ? 'hidden lg:flex' : undefined}
       />
@@ -64,6 +62,7 @@ export function DataFilesPage() {
           )
         }
       />
+      {!target && <FabSpacer />}
     </Page>
   );
 }

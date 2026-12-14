@@ -10,7 +10,7 @@ import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
-import { Fab, FabSpacer } from '@/components/ui/Fab';
+import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { FormField } from '@/components/ui/FormField';
 import { InfiniteScrollSentinel } from '@/components/ui/InfiniteScrollSentinel';
 import { Input } from '@/components/ui/Input';
@@ -294,10 +294,13 @@ function WatchlistPane({
               }
               subtitle={<p className="mt-0.5 text-xs text-fg-muted tabular-nums">{t('watchlists.count', { count: rows.length })}</p>}
               actions={
-                <Button size="sm" className="hidden md:inline-flex" disabled={!canWrite} title={writeLock} onClick={() => onDialog('add')}>
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('watchlists.addSecurity')}
-                </Button>
+                <PrimaryAction
+                  label={t('watchlists.addSecurity')}
+                  disabled={!canWrite}
+                  title={writeLock}
+                  fab={canWrite && !pending}
+                  onClick={() => onDialog('add')}
+                />
               }
             />
           )}
@@ -319,7 +322,6 @@ function WatchlistPane({
           compact
           borderedTop
         />
-        {canWrite && !pending && <Fab label={t('watchlists.addSecurity')} onClick={() => onDialog('add')} />}
         <Snackbar
           message={pending && t('watchlists.removed', { name: pending.name })}
           actionLabel={t('watchlists.undo')}

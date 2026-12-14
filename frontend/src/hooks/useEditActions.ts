@@ -14,6 +14,8 @@ import { useAccountsQuery, useCanWrite } from './useQueries';
 export type EditContext =
   /** Bookings list (and other views of all bookings): a new booking. */
   | { kind: 'transactions' }
+  /** Dividends view: a new booking preset to type dividend. */
+  | { kind: 'dividends' }
   /** Accounts & depots view, `selected` = the account or depot whose statement is open. */
   | { kind: 'accounts'; selected?: string }
   /** Security detail page. */
@@ -39,6 +41,8 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
     switch (context.kind) {
       case 'transactions':
         return [newBooking()];
+      case 'dividends':
+        return [{ ...newBooking({ type: 'DIVIDENDS' }), id: 'new-dividend', label: t('data.newDividend') }];
       case 'security':
         return [
           newBooking({ security: context.uuid }),

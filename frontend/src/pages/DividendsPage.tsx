@@ -15,6 +15,8 @@ import { ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { useEditActions } from '@/hooks/useEditActions';
+import { usePageActions } from '@/hooks/usePageActions';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
@@ -36,6 +38,7 @@ const BY_TOTAL_DESC: Comparator<DividendBySecurity> = (a, b) => b.totalAmount - 
 export function DividendsPage() {
   const { t } = useTranslation();
   const { currency, locale, dateRange } = usePortfolio();
+  usePageActions(useEditActions({ kind: 'dividends' }));
   const [groupMode, setGroupMode] = usePersistentState<GroupMode>('folio.dividends.group', 'monthly', {
     isValid: isOneOf(GROUP_MODES),
   });

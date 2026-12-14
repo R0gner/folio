@@ -1,4 +1,5 @@
 import { Plus, type LucideIcon } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
 /**
@@ -23,6 +24,7 @@ export function Fab({
   return (
     <button
       type="button"
+      data-fab
       aria-label={label}
       title={title ?? label}
       disabled={disabled}
@@ -40,4 +42,36 @@ export function Fab({
 /** Room under a page's last row for the `Fab` (phones only). */
 export function FabSpacer() {
   return <div aria-hidden="true" className="h-20 md:hidden" />;
+}
+
+/**
+ * The main action of a page whose purpose is editing (AGENTS.md §3.15: watchlist, the Verwaltung masks):
+ * a filled accent button in the page header from md, the floating `Fab` on phones. `fab={false}` hides the
+ * floating button while the phone shows something else (e.g. an open editor). Analysis pages never use it:
+ * their "New …" lives in the top bar actions.
+ */
+export function PrimaryAction({
+  label,
+  icon: Icon = Plus,
+  onClick,
+  disabled,
+  title,
+  fab = true,
+}: {
+  label: string;
+  icon?: LucideIcon;
+  onClick: () => void;
+  disabled?: boolean;
+  title?: string;
+  fab?: boolean;
+}) {
+  return (
+    <>
+      <Button data-primary-action size="sm" className="hidden md:inline-flex" onClick={onClick} disabled={disabled} title={title}>
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        {label}
+      </Button>
+      {fab && <Fab label={label} icon={Icon} onClick={onClick} disabled={disabled} title={title} />}
+    </>
+  );
 }
