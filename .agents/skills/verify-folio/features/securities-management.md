@@ -8,9 +8,11 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 - `security-master` (tab `Master data` / `Stammdaten`) edits name, ISIN, WKN, ticker, currency (the server refuses it once bookings exist), note and the active flag. `New security` creates one with MANUAL quotes. `Delete` removes a security that has no bookings and no savings plan, after a confirmation. Ops: `instrument.create|update|delete`.
 - `security-feeds` (tab `Quotes` / `Kurse`, `?tab=quotes`) picks the historical and latest quote feed from PP core's list (`GET /api/v1/quote-feeds`; latest can be "same as historical"). URL-based feeds (HTML table, JSON) get a URL field. `Test` downloads with the unsaved settings and changes nothing (`POST /instruments/test-feed`). Save writes `instrument.update` with `fetchQuotes`.
 - `security-prices` lists the stored prices newest first:
-  - `Set` adds or overwrites one close (`instrument.setPrices`).
+  - The `Add price` / `Kurs hinzufügen` row adds one close (`instrument.setPrices`). On a date that already has a price, a hint says it will be overwritten and the button reads `Overwrite` / `Überschreiben`.
+  - Clicking a close edits it in place: Enter or leaving the field saves, Escape cancels.
+  - The bin on a row (swipe on phones) deletes that one price, with `Undo` in a snackbar.
   - The bottom row deletes a date range, or all prices, after a confirmation (`instrument.deletePrices`).
-  - `Fetch now` downloads from the feed (`instrument.refreshQuotes`, only for non-manual feeds).
+  - `Refresh EoD quotes` / `Kurse aktualisieren` downloads from the feed for this security only, the same action as the global button (`instrument.refreshQuotes`, only for non-manual feeds).
 - `security-events` (tab `Events` / `Ereignisse`, `?tab=events`) adds notes and stock splits (`new:old`). A split with `Adjust holdings and prices` on (default) works like PP's split wizard after a confirmation: shares of every booking and every price (latest quote included) before the date are converted and the event is recorded (`instrument.split`); switched off, the split is only recorded. The ratio needs two different positive sides; a decimal comma is sent as a point. A delete range with `From` after `To` cannot be confirmed. Swiping an event (or the bin on hover) removes it, with `Undo` in a snackbar (`instrument.addEvent|deleteEvent`).
 
 ## How to get to it (user POV)
@@ -25,7 +27,7 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 
 - **List.** Open `/data/securities --viewport 1440x900`. The list shows every fixture security, including indices such as `Dax` that have no holding. Type `NVDA` into the search: only NVIDIA remains.
 - **Master data.** Select `NVIDIA Corp.`, change `Ticker` to `NVDA` and press `Save`. `GET /instruments/{uuid}` shows `ticker: "NVDA"`.
-- **Price.** On the `Quotes` tab, enter date `2026-12-01` and close `150.5` (EN), then press `Set`. The table's first row is 2026-12-01 / 150.50, and `GET /instruments/{uuid}` lists the price.
+- **Price.** On the `Quotes` tab, enter date `2026-12-01` and close `150.5` (EN), then press `Add`. The table's first row is 2026-12-01 / 150.50, and `GET /instruments/{uuid}` lists the price.
 - **Event.** On the `Events` tab, enter date `2026-06-01`, type `Note` and text `Test`, then press `Add`. The row appears; removing it shows `Undo`, which restores it.
 - **Split.** On the `Events` tab of a held security, enter a date after its last booking, type `Stock split`, ratio `2:1`, press `Apply split` and confirm. `GET /holdings` shows twice the shares at half the price and the same market value.
 - **New.** Open `/data/securities/new`, enter Name `Test AG` and ISIN `DE0001234567`, then press `Create`. The URL becomes `/data/securities/{new uuid}`.

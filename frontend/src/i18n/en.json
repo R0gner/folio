@@ -926,11 +926,10 @@
       "prices": "Quotes",
       "priceCount_one": "{{count}} quote",
       "priceCount_other": "{{count}} quotes",
-      "fetchNow": "Fetch now",
       "date": "Date",
       "close": "Close ({{currency}})",
       "closeShort": "Close",
-      "setPrice": "Set",
+      "setPrice": "Add",
       "noPrices": "No quotes",
       "deleteFrom": "Delete from",
       "deleteTo": "to",
@@ -956,7 +955,13 @@
       "applySplit": "Apply split",
       "splitConfirmTitle": "Apply split {{ratio}} to “{{name}}”?",
       "splitConfirmText": "Shares of all bookings and all prices before {{date}} are converted. Undo via backups.",
-      "rangeReversed": "\"From\" is after \"To\""
+      "rangeReversed": "\"From\" is after \"To\"",
+      "addPrice": "Add price",
+      "overwrites": "This date already has a price: it will be overwritten.",
+      "overwrite": "Overwrite",
+      "editPrice": "Edit price of {{date}}",
+      "removePrice": "Delete price of {{date}}",
+      "priceRemoved": "Price of {{date}} deleted"
     },
     "taxonomies": {
       "edit": "Edit classification",
@@ -992,7 +997,8 @@
       "share": "Share",
       "unassigned": "Not assigned",
       "addAssignment": "Assign category",
-      "overAllocated": "The shares add up to more than 100 %."
+      "overAllocated": "The shares add up to more than 100 %.",
+      "zeroShare": "Each assignment needs a share above 0 %."
     },
     "plans": {
       "title": "Savings plans",
@@ -1054,7 +1060,8 @@
       "baseCurrencyLocked": "Can only change while the file has no bookings.",
       "importTitle": "From Portfolio Performance",
       "createTitle": "Empty file"
-    }
+    },
+    "resizeList": "List width"
   },
   "columns": {
     "title": "Columns",
