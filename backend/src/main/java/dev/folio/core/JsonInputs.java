@@ -32,6 +32,7 @@ public final class JsonInputs {
      */
     public static ObjectMapper applyTo(ObjectMapper mapper) {
         mapper.coercionConfigFor(LogicalType.Boolean).setCoercion(CoercionInputShape.Integer, CoercionAction.Fail);
+        mapper.coercionConfigFor(LogicalType.Boolean).setCoercion(CoercionInputShape.String, CoercionAction.Fail);
         mapper.registerModule(new SimpleModule("folio-input").addDeserializer(String.class, new TextDeserializer()));
         return mapper;
     }

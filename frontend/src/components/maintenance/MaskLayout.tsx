@@ -5,12 +5,18 @@ import { PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useWriteLockReason } from '@/hooks/useQueries';
+import { parseNumber } from '@/lib/bookingForm';
 import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { cn } from '@/lib/cn';
 
 /**
  * Two-pane layout of a data maintenance mask: the list on the left, the editor of the selected object on
- * the right (tablet and desktop, from md). Phones show one pane at a time: the list on the mask's route,
+ * the right (from lg, 1024 px, where the sidebar leaves room for both). Phones show one pane at a time: the list on the mask's route,
  * the editor on its detail route (`selected`), with the shell's back button.
  */
 export function MaskLayout({
@@ -27,9 +33,9 @@ export function MaskLayout({
   emptyHint: string;
 }) {
   return (
-    <div className="md:grid md:grid-cols-[minmax(240px,340px)_minmax(0,1fr)] md:gap-5 md:items-start">
-      <PageSection className={cn(selected && 'hidden md:block')}>{list}</PageSection>
-      <div className={cn('min-w-0', !selected && 'hidden md:block')}>
+    <div className="lg:grid lg:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] lg:gap-5 lg:items-start">
+      <PageSection className={cn(selected && 'hidden lg:block')}>{list}</PageSection>
+      <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
         {selected ? (
           editor
         ) : (
@@ -83,6 +89,8 @@ export function EditorPane({
   variant?: 'pane' | 'detail';
 }) {
   const { t } = useTranslation();
+  // A mask reached by link while Folio takes no writes (read-only, demo) shows why and saves nothing.
+  const writeLock = useWriteLockReason();
   return (
     <>
       {variant === 'detail' && <PageHeader variant="detail" title={title} subtitle={subtitle} />}
@@ -98,10 +106,11 @@ export function EditorPane({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            if (!saving && canSave && (dirty || isNew)) onSubmit();
+            if (!writeLock && !saving && canSave && (dirty || isNew)) onSubmit();
           }}
           className="px-3.5 py-4 md:px-5 space-y-4"
         >
+          {writeLock && <Notice tone="warning">{writeLock}</Notice>}
           {children}
           <MutationError mutation={mutation} onReload={onReload} />
         </form>
@@ -109,20 +118,20 @@ export function EditorPane({
             once scrolled to the end); this spacer keeps the last field clear of it. */}
         <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-border bg-surface px-3.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:sticky md:inset-x-auto md:z-10 md:px-5 md:py-2.5 md:rounded-b-xl">
-          {onDelete && !isNew && (
+          {onDelete && !isNew && !writeLock && (
             <Button type="button" variant="ghost" onClick={onDelete} className="text-negative hover:text-negative">
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               {t('data.delete')}
             </Button>
           )}
-          {extraActions}
+          {!writeLock && extraActions}
           <div className="ml-auto flex items-center gap-2">
             {(dirty || isNew) && (
               <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving}>
                 {isNew ? t('data.cancel') : t('data.discard')}
               </Button>
             )}
-            <Button type="submit" form={formId} busy={saving} disabled={!canSave || (!dirty && !isNew)}>
+            <Button type="submit" form={formId} busy={saving} disabled={Boolean(writeLock) || !canSave || (!dirty && !isNew)} title={writeLock}>
               {isNew ? t('data.create') : t('data.save')}
             </Button>
           </div>
@@ -135,4 +144,52 @@ export function EditorPane({
 /** Two fields side by side from sm, stacked on narrow phones. */
 export function FieldRow({ children }: { children: ReactNode }) {
   return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
+}
+
+/** Decimal input in the UI language's format (`1,5` in German); flags text that is no number. */
+export function NumberField({
+  label,
+  value,
+  onChange,
+  className,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const invalid = value.trim() !== '' && parseNumber(value, locale) === null;
+  return (
+    <FormField label={label} error={invalid ? t('data.transactions.notANumber') : null}>
+      {(field) => (
+        <Input
+          {...field}
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn('tabular-nums text-right', className)}
+        />
+      )}
+    </FormField>
+  );
+}
+
+/** Multi-line free text (notes). */
+export function NoteField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <FormField label={label}>
+      {(field) => (
+        <textarea
+          {...field}
+          rows={2}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:border-accent"
+        />
+      )}
+    </FormField>
+  );
 }

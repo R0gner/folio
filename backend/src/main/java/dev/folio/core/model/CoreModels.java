@@ -490,6 +490,7 @@ public final class CoreModels {
         String currency,
         double amountInReportingCurrency,
         double shares,
+        /** Price per share in the booking currency, fees and taxes excluded (PP's "Kurs"). */
         Double price,
         double fees,
         double taxes,
