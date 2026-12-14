@@ -35,6 +35,7 @@ import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { Switch } from '@/components/ui/Switch';
 import { PageMenu } from '@/components/ui/PageMenu';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { SplitView } from '@/components/ui/SplitView';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { asIsoDate } from '@/lib/dates';
@@ -473,6 +474,21 @@ export function DevComponentsPage() {
           />
           <Fab label="Add" onClick={() => setColumnsOpen(true)} />
         </PageSection>
+
+        <SplitView
+          storageKey="folio.split.gallery"
+          width={{ initial: 260, min: 180, max: 480 }}
+          className="lg:items-start"
+          aside={
+            <PageSection title="SplitView (side pane)">
+              <CardContent className="text-xs text-fg-muted">Drag the edge on the right (lg and up).</CardContent>
+            </PageSection>
+          }
+        >
+          <PageSection title="Main pane">
+            <CardContent className="text-xs text-fg-muted">Takes the rest of the width.</CardContent>
+          </PageSection>
+        </SplitView>
 
         <PageSection title="ProgressBar (determinate, e.g. files analyzed)">
           <CardContent className="space-y-2">

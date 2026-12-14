@@ -9,7 +9,7 @@ import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
-import { usePersistentState } from '@/hooks/usePersistentState';
+import { SplitView } from '@/components/ui/SplitView';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWriteLockReason } from '@/hooks/useQueries';
 import { parseNumber } from '@/lib/bookingForm';
@@ -34,19 +34,14 @@ export function MaskLayout({
   /** Shown in the editor pane while nothing is selected (wide screens only). */
   emptyHint: string;
 }) {
-  const [width, setWidth] = usePersistentState<number>('folio.mask.listWidth', LIST_WIDTH.initial, {
-    storage: 'local',
-    isValid: (v) => typeof v === 'number' && v >= LIST_WIDTH.min && v <= LIST_WIDTH.max,
-  });
   return (
-    <div
-      className="lg:grid lg:gap-5 lg:items-start"
-      style={{ gridTemplateColumns: `${width}px minmax(0,1fr)` }}
+    <SplitView
+      storageKey="folio.mask.listWidth"
+      width={{ initial: 300, min: 220, max: 640 }}
+      className="lg:items-start"
+      asideClassName={cn(selected && 'hidden lg:block')}
+      aside={<PageSection>{list}</PageSection>}
     >
-      <div className={cn('relative min-w-0', selected && 'hidden lg:block')}>
-        <PageSection>{list}</PageSection>
-        <ResizeHandle width={width} onChange={setWidth} />
-      </div>
       <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
         {selected ? (
           editor
@@ -56,55 +51,7 @@ export function MaskLayout({
           </Card>
         )}
       </div>
-    </div>
-  );
-}
-
-const LIST_WIDTH = { min: 220, initial: 300, max: 640 };
-
-/**
- * Drag handle between list and editor (wide screens): pointer drag or arrow keys change the list width,
- * which is remembered for every mask.
- */
-function ResizeHandle({ width, onChange }: { width: number; onChange: (width: number) => void }) {
-  const { t } = useTranslation();
-  const clamp = (w: number) => Math.round(Math.min(LIST_WIDTH.max, Math.max(LIST_WIDTH.min, w)));
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={t('data.resizeList')}
-      aria-valuemin={LIST_WIDTH.min}
-      aria-valuemax={LIST_WIDTH.max}
-      aria-valuenow={width}
-      tabIndex={0}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        const startX = e.clientX;
-        const startWidth = width;
-        const target = e.currentTarget;
-        target.setPointerCapture(e.pointerId);
-        const move = (ev: PointerEvent) => onChange(clamp(startWidth + ev.clientX - startX));
-        const up = () => {
-          target.removeEventListener('pointermove', move);
-          target.removeEventListener('pointerup', up);
-          target.removeEventListener('pointercancel', up);
-        };
-        target.addEventListener('pointermove', move);
-        target.addEventListener('pointerup', up);
-        target.addEventListener('pointercancel', up);
-      }}
-      onDoubleClick={() => onChange(LIST_WIDTH.initial)}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          e.preventDefault();
-          onChange(clamp(width + (e.key === 'ArrowRight' ? 24 : -24)));
-        }
-      }}
-      className="hidden lg:block absolute top-0 -right-5 bottom-0 w-5 cursor-col-resize group/handle touch-none focus-visible:outline-none"
-    >
-      <span className="absolute left-1/2 top-3 bottom-3 w-px -translate-x-1/2 bg-transparent group-hover/handle:bg-accent/60 group-focus-visible/handle:bg-accent transition-colors" />
-    </div>
+    </SplitView>
   );
 }
 

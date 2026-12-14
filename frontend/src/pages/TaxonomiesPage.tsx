@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { SplitView } from '@/components/ui/SplitView';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { useEditActions } from '@/hooks/useEditActions';
 import { usePageActions } from '@/hooks/usePageActions';
@@ -115,14 +116,28 @@ export function TaxonomiesPage() {
       >
         {() =>
           activeTaxonomy && (
-            <div
+            <SplitView
               ref={fillRef}
               style={{ height: fillHeight }}
+              storageKey="folio.split.taxonomyTree"
+              width={{ initial: 360, min: 260, max: 640 }}
+              asideEnd
+              asideClassName="lg:flex lg:flex-col"
               className={cn(
                 'grid grid-cols-1 gap-0 md:gap-5',
-                treePanel && 'lg:grid-cols-[minmax(0,1fr)_360px]',
                 fillHeight !== undefined && 'grid-rows-[minmax(0,1fr)]',
               )}
+              aside={
+                treePanel && (
+                  <PageSection title={t('taxonomies.categories')} className="lg:flex lg:flex-col lg:flex-1">
+                    <div className="relative lg:flex-1">
+                      <div className="max-h-[60vh] overflow-y-auto px-2 pb-3 lg:max-h-none lg:absolute lg:inset-0">
+                        <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} />
+                      </div>
+                    </div>
+                  </PageSection>
+                )
+              }
             >
               <PageSection className={cn('overflow-visible', fillHeight !== undefined && 'flex flex-col')}>
                 {viewMode === 'donut' ? (
@@ -188,16 +203,7 @@ export function TaxonomiesPage() {
                 )}
               </PageSection>
 
-              {treePanel && (
-                <PageSection title={t('taxonomies.categories')} className="lg:flex lg:flex-col">
-                  <div className="relative lg:flex-1">
-                    <div className="max-h-[60vh] overflow-y-auto px-2 pb-3 lg:max-h-none lg:absolute lg:inset-0">
-                      <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} />
-                    </div>
-                  </div>
-                </PageSection>
-              )}
-            </div>
+            </SplitView>
           )
         }
       </QueryState>

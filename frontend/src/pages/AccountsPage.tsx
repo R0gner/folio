@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SplitView } from '@/components/ui/SplitView';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
@@ -89,20 +90,26 @@ export function AccountsPage() {
       {accountsQuery.isError ? (
         <QueryError query={accountsQuery} />
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:gap-5 lg:items-start">
-          <PageSection className={cn(uuid && 'hidden lg:block')}>
-            <QueryState query={accountsQuery} loading={<ListSkeleton className="p-3.5" />}>
-              {(accounts) => (
-                <AccountsList
-                  data={accounts}
-                  showRetired={status === 'all'}
-                  selectedUuid={uuid}
-                  onSelect={selectItem}
-                />
-              )}
-            </QueryState>
-          </PageSection>
-
+        <SplitView
+          storageKey="folio.split.accounts"
+          width={{ initial: 300, min: 220, max: 640 }}
+          className="lg:items-start"
+          asideClassName={cn(uuid && 'hidden lg:block')}
+          aside={
+            <PageSection>
+              <QueryState query={accountsQuery} loading={<ListSkeleton className="p-3.5" />}>
+                {(accounts) => (
+                  <AccountsList
+                    data={accounts}
+                    showRetired={status === 'all'}
+                    selectedUuid={uuid}
+                    onSelect={selectItem}
+                  />
+                )}
+              </QueryState>
+            </PageSection>
+          }
+        >
           <div className={cn('min-w-0', !uuid && 'hidden lg:block')}>
             {uuid ? (
               <LedgerPanel key={uuid} uuid={uuid} />
@@ -112,7 +119,7 @@ export function AccountsPage() {
               </Card>
             )}
           </div>
-        </div>
+        </SplitView>
       )}
     </Page>
   );

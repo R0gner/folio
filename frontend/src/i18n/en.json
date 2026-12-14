@@ -486,6 +486,7 @@
     }
   },
   "common": {
+    "resizePane": "Adjust width",
     "total": "Total",
     "loading": "Loading…",
     "error": "Something went wrong",
@@ -1060,8 +1061,7 @@
       "baseCurrencyLocked": "Can only change while the file has no bookings.",
       "importTitle": "From Portfolio Performance",
       "createTitle": "Empty file"
-    },
-    "resizeList": "List width"
+    }
   },
   "columns": {
     "title": "Columns",
