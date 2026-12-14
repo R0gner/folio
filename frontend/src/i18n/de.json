@@ -916,13 +916,17 @@
         "DIVIDEND_PAYMENT": "Dividende (Kursquelle)"
       },
       "splitRatio": "Verhältnis neu:alt",
-      "splitHint": "z. B. 2:1. Wird nur vermerkt, Bestände und Kurse bleiben.",
+      "splitHint": "z. B. 2:1 (neue Stücke je alte)",
       "splitInvalid": "Format neu:alt, z. B. 2:1",
       "addEvent": "Hinzufügen",
       "noEvents": "Keine Ereignisse",
       "removeEvent": "Ereignis vom {{date}} entfernen",
       "eventRemoved": "Ereignis entfernt",
-      "edit": "Wertpapier bearbeiten"
+      "edit": "Wertpapier bearbeiten",
+      "splitAdjust": "Bestände und Kurse anpassen (wie PP-Assistent)",
+      "applySplit": "Split anwenden",
+      "splitConfirmTitle": "Split {{ratio}} für „{{name}}“ anwenden?",
+      "splitConfirmText": "Stückzahlen aller Buchungen und alle Kurse vor dem {{date}} werden umgerechnet. Rückgängig über die Sicherungen."
     },
     "taxonomies": {
       "edit": "Klassifizierung bearbeiten",

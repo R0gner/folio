@@ -916,13 +916,17 @@
         "DIVIDEND_PAYMENT": "Dividend (quote feed)"
       },
       "splitRatio": "Ratio new:old",
-      "splitHint": "e.g. 2:1. Only recorded; holdings and quotes stay.",
+      "splitHint": "e.g. 2:1 (new shares per old)",
       "splitInvalid": "Format new:old, e.g. 2:1",
       "addEvent": "Add",
       "noEvents": "No events",
       "removeEvent": "Remove event of {{date}}",
       "eventRemoved": "Event removed",
-      "edit": "Edit security"
+      "edit": "Edit security",
+      "splitAdjust": "Adjust holdings and prices (like PP's wizard)",
+      "applySplit": "Apply split",
+      "splitConfirmTitle": "Apply split {{ratio}} to “{{name}}”?",
+      "splitConfirmText": "Shares of all bookings and all prices before {{date}} are converted. Undo via backups."
     },
     "taxonomies": {
       "edit": "Edit classification",

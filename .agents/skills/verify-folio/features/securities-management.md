@@ -11,7 +11,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
   - `Set` adds or overwrites one close (`instrument.setPrices`).
   - The bottom row deletes a date range, or all prices, after a confirmation (`instrument.deletePrices`).
   - `Fetch now` downloads from the feed (`instrument.refreshQuotes`, only for non-manual feeds).
-- `security-events` (tab `Events` / `Ereignisse`, `?tab=events`) adds notes and stock splits (`new:old`, recorded only, as in PP's event list). Swiping an event (or the bin on hover) removes it, with `Undo` in a snackbar (`instrument.addEvent|deleteEvent`).
+- `security-events` (tab `Events` / `Ereignisse`, `?tab=events`) adds notes and stock splits (`new:old`). A split with `Adjust holdings and prices` on (default) works like PP's split wizard after a confirmation: shares of every booking and every price (latest quote included) before the date are converted and the event is recorded (`instrument.split`); switched off, the split is only recorded. Swiping an event (or the bin on hover) removes it, with `Undo` in a snackbar (`instrument.addEvent|deleteEvent`).
 
 ## How to get to it (user POV)
 
@@ -27,6 +27,7 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 - **Master data.** Select `NVIDIA Corp.`, change `Ticker` to `NVDA` and press `Save`. `GET /instruments/{uuid}` shows `ticker: "NVDA"`.
 - **Price.** On the `Quotes` tab, enter date `2026-12-01` and close `150.5` (EN), then press `Set`. The table's first row is 2026-12-01 / 150.50, and `GET /instruments/{uuid}` lists the price.
 - **Event.** On the `Events` tab, enter date `2026-06-01`, type `Note` and text `Test`, then press `Add`. The row appears; removing it shows `Undo`, which restores it.
+- **Split.** On the `Events` tab of a held security, enter a date after its last booking, type `Stock split`, ratio `2:1`, press `Apply split` and confirm. `GET /holdings` shows twice the shares at half the price and the same market value.
 - **New.** Open `/data/securities/new`, enter Name `Test AG` and ISIN `DE0001234567`, then press `Create`. The URL becomes `/data/securities/{new uuid}`.
 - **From the security page.** Open `/securities/{uuid}`, then ⋯ (`Actions`) → `Edit security`. The URL becomes `/data/securities/{uuid}`.
 - **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. A deep link shows the read-only notice; there is no Save, no price form and no event form.
@@ -35,4 +36,4 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 
 - Feed names come from PP core in the server's language.
 - `Test` needs the feed's host to be reachable from the server. Sandboxes without internet report errors there.
-- A stock split event only records the split, as PP's event list does. Adjusting holdings and prices is the corporate action wizard (phase 10).
+- `Undo` after a split goes through the backups: the event row's removal only deletes the event, not the conversion.

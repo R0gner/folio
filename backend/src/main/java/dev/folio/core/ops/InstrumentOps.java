@@ -100,6 +100,21 @@ public final class InstrumentOps {
         @Doc("Details: the ratio new:old shares for a split (e.g. '2:1'), or the note text.") String details
     ) {}
 
+    public record SplitInput(
+        @Doc(value = "Security UUID.", required = true) String uuid,
+        @Doc(value = "Ex-date of the split: bookings and prices before this date are adjusted.", required = true)
+        LocalDate date,
+        @Doc(value = "New shares per old shares, e.g. newShares 4 and oldShares 1 for a 4:1 split. Reverse splits "
+            + "swap the sides (1:10).", required = true)
+        Double newShares,
+        @Doc(value = "Old shares of the ratio.", required = true) Double oldShares,
+        @Doc("Multiply the shares of every booking of the security before the ex-date (PP wizard default: true).")
+        Boolean adjustTransactions,
+        @Doc("Divide every historical price before the ex-date (PP wizard default: true).") Boolean adjustPrices
+    ) {}
+
+    public record SplitResult(String uuid, LocalDate date, String ratio, int transactionsAdjusted, int pricesAdjusted) {}
+
     public record DeleteEventInput(
         @Doc(value = "Security UUID.", required = true) String uuid,
         @Doc(value = "Event date.", required = true) LocalDate date,
@@ -288,6 +303,48 @@ public final class InstrumentOps {
                     return OpOutcome.changed(sec.getUUID(), eventState(sec, event),
                         "Added " + type.name() + " event on " + in.date() + " to '" + sec.getName() + "'").on(sec.getName());
                 }),
+            Operation.of("instrument.split", "Apply a stock split like PP's split wizard: adjusts the shares of "
+                    + "bookings and the historical prices before the ex-date and records a STOCK_SPLIT event.",
+                SplitInput.class, "SECURITY_SPLIT",
+                (client, in, ctx) -> {
+                    Security sec = require(client, in.uuid());
+                    LocalDate exDate = Inputs.required(in.date(), "date");
+                    java.math.BigDecimal newShares = ratioPart(in.newShares(), "newShares");
+                    java.math.BigDecimal oldShares = ratioPart(in.oldShares(), "oldShares");
+                    if (newShares.compareTo(oldShares) == 0) {
+                        throw new CoreValidationException("newShares and oldShares must differ.");
+                    }
+                    int txCount = 0;
+                    if (!Boolean.FALSE.equals(in.adjustTransactions())) {
+                        for (var pair : sec.getTransactions(client)) {
+                            var tx = pair.getTransaction();
+                            if (!tx.getDateTime().toLocalDate().isBefore(exDate) || tx.getShares() == 0) continue;
+                            tx.setShares(java.math.BigDecimal.valueOf(tx.getShares()).multiply(newShares)
+                                .divide(oldShares, Values.MC).setScale(0, java.math.RoundingMode.HALF_UP).longValue());
+                            txCount++;
+                        }
+                    }
+                    int priceCount = 0;
+                    if (!Boolean.FALSE.equals(in.adjustPrices())) {
+                        for (SecurityPrice price : sec.getPrices()) {
+                            if (!price.getDate().isBefore(exDate)) continue;
+                            price.setValue(java.math.BigDecimal.valueOf(price.getValue()).multiply(oldShares)
+                                .divide(newShares, Values.MC).setScale(0, java.math.RoundingMode.HALF_UP).longValue());
+                            priceCount++;
+                        }
+                        // The latest quote from before the split is on the old basis too.
+                        var latest = sec.getLatest();
+                        if (latest != null && latest.getDate() != null && latest.getDate().isBefore(exDate)) {
+                            latest.setValue(java.math.BigDecimal.valueOf(latest.getValue()).multiply(oldShares)
+                                .divide(newShares, Values.MC).setScale(0, java.math.RoundingMode.HALF_UP).longValue());
+                        }
+                    }
+                    String ratio = newShares.stripTrailingZeros().toPlainString() + ":" + oldShares.stripTrailingZeros().toPlainString();
+                    sec.addEvent(new SecurityEvent(exDate, SecurityEvent.Type.STOCK_SPLIT, ratio));
+                    return OpOutcome.changed(sec.getUUID(), new SplitResult(sec.getUUID(), exDate, ratio, txCount, priceCount),
+                        "Split '" + sec.getName() + "' " + ratio + " on " + exDate + " (" + txCount + " bookings, "
+                            + priceCount + " prices adjusted)").on(sec.getName()).withCount(txCount + priceCount);
+                }),
             Operation.of("instrument.deleteEvent", "Delete a security event, identified by date, type and details.",
                 DeleteEventInput.class, "EVENT_DELETED",
                 (client, in, ctx) -> {
@@ -440,6 +497,13 @@ public final class InstrumentOps {
         java.util.regex.Matcher m = details == null ? null : SPLIT_RATIO.matcher(details);
         return m != null && m.matches() && new java.math.BigDecimal(m.group(1)).signum() > 0
             && new java.math.BigDecimal(m.group(2)).signum() > 0;
+    }
+
+    private static java.math.BigDecimal ratioPart(Double value, String field) {
+        if (value == null || !Double.isFinite(value) || value <= 0) {
+            throw new CoreValidationException("'" + field + "' must be a number > 0.");
+        }
+        return java.math.BigDecimal.valueOf(value);
     }
 
     private static SecurityEvent.Type eventType(String raw) {
