@@ -400,6 +400,7 @@ function HoldingsDonut({
   emptyTitle: string;
 }) {
   const { t } = useTranslation();
+  const { locale } = usePortfolio();
 
   const slices: DonutSliceInput[] = useMemo(() => {
     const open = data.holdings.filter((h) => h.marketValue > 0).sort(BY_VALUE_DESC);
@@ -449,36 +450,33 @@ function HoldingsDonut({
   }
 
   return (
-    <CardContent className="pt-4">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-6 space-y-2">
-          <DonutChart
-            slices={slices}
-            currency={currency}
-            ariaLabel={t('holdings.allocationChart')}
-            className="h-[260px] sm:h-[320px] lg:h-[400px]"
-            radius={['58%', '88%']}
-            onSelectSlice={select}
-            activeId={activeId}
-            onActiveChange={setActiveId}
-          />
-          {hasNegative && (
-            <p className="flex items-center justify-center gap-1 text-[11px] text-warning">
-              <TriangleAlert className="h-3 w-3" aria-hidden="true" />
-              {t('donut.negativeNotInChart')}
-            </p>
-          )}
-        </div>
-        <div className="lg:col-span-6">
-          <DonutLegend
-            items={legendItems}
-            currency={currency}
-            activeId={activeId}
-            onActiveChange={setActiveId}
-            onSelect={select}
-          />
-        </div>
-      </div>
+    <CardContent className="pt-4 space-y-3">
+      <DonutChart
+        slices={slices}
+        currency={currency}
+        ariaLabel={t('holdings.allocationChart')}
+        className="h-[260px] sm:h-[320px] lg:h-[520px]"
+        radius={['58%', '88%']}
+        centerValue={formatCurrency(data.totalValue, currency, locale)}
+        centerLabel={t('common.total')}
+        onSelectSlice={select}
+        activeId={activeId}
+        onActiveChange={setActiveId}
+      />
+      {hasNegative && (
+        <p className="flex items-center justify-center gap-1 text-[11px] text-warning">
+          <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+          {t('donut.negativeNotInChart')}
+        </p>
+      )}
+      <DonutLegend
+        items={legendItems}
+        currency={currency}
+        activeId={activeId}
+        onActiveChange={setActiveId}
+        onSelect={select}
+        columns={2}
+      />
     </CardContent>
   );
 }

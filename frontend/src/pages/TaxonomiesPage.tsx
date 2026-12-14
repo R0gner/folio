@@ -52,8 +52,6 @@ export function TaxonomiesPage() {
   // Persistent slice labels need the width of a desktop card; phones keep the legend below the ring.
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const treePanel = isDesktop && showTree;
-  // The open category tree takes 360px of that card, so labels then wait for a wider screen.
-  const wide = useMediaQuery(treePanel ? '(min-width: 1280px)' : '(min-width: 1024px)');
   const [treeSheetOpen, setTreeSheetOpen] = useState(false);
   // Phones: the donut view fills the screen and only its legend scrolls (no scroll inside a scrolling page).
   const fillRef = useRef<HTMLDivElement | null>(null);
@@ -144,8 +142,6 @@ export function TaxonomiesPage() {
                     currency={activeCurrency}
                     rootTitle={activeTaxonomy.name}
                     chartClassName="h-[240px] sm:h-[280px] lg:h-[520px]"
-                    labels={wide}
-                    radius={wide ? ['46%', '72%'] : undefined}
                     legendClassName={fillHeight !== undefined ? 'flex-1 min-h-0' : 'max-h-[220px] lg:max-h-[264px]'}
                     legendColumns={2}
                     fill={fillHeight !== undefined}
