@@ -515,7 +515,7 @@ public final class InstrumentOps {
         java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?):(\\d+(?:\\.\\d+)?)");
 
     /** PP's stock split wizard records "new:old" shares, e.g. "2:1" or "3:2"; both sides must be positive. */
-    private static boolean isSplitRatio(String details) {
+    static boolean isSplitRatio(String details) {
         java.util.regex.Matcher m = details == null ? null : SPLIT_RATIO.matcher(details);
         if (m == null || !m.matches()) return false;
         java.math.BigDecimal a = new java.math.BigDecimal(m.group(1));

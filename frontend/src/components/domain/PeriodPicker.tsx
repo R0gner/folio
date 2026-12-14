@@ -12,6 +12,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useReportingPeriodMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { isIsoDate } from '@/lib/dates';
+import { parseWholeNumber } from '@/lib/numberInput';
 import {
   MAX_PERIOD_DAYS,
   MAX_PERIOD_YEARS,
@@ -95,7 +96,7 @@ export function PeriodPicker({
 
   const set = <K extends keyof PeriodDraft>(key: K, value: PeriodDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
-  const num = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
+  const num = (value: string) => Math.max(0, parseWholeNumber(value) ?? 0);
 
   const footer =
     view === 'form' ? (
