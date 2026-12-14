@@ -173,6 +173,16 @@ class WriteNoOpAndAuditTest {
             String content = "  # MCP rules\n\n- line\n\n";
             app.tool("folio_save_accounting_rules", "{\"fileId\":\"sample\",\"content\":\"  # MCP rules\\n\\n- line\\n\\n\"}");
             assertEquals(content, Files.readString(tempDir.resolve("sample.accounting.md"), StandardCharsets.UTF_8));
+
+            // The audit entry carries the source label and a line diff against the rules before
+            app.tool("folio_save_accounting_rules",
+                "{\"fileId\":\"sample\",\"source\":\"agent-x\",\"content\":\"  # MCP rules\\n\\n- changed\\n\\n\"}");
+            JsonNode entry = lastAudit(app);
+            assertEquals("agent-x", entry.get("source").asText());
+            JsonNode change = entry.get("changes").get(0);
+            assertEquals("rules.save", change.get("op").asText());
+            String diff = change.get("diff").asText();
+            assertTrue(diff.contains("- - line\n") && diff.contains("+ - changed\n"), diff);
         }
     }
 

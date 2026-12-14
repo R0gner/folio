@@ -208,6 +208,8 @@ export interface ChangeDetail {
   fields: string[];
   count: number | null;
   summary: string;
+  values: FieldChange[];
+  diff: string | null;
 }
 
 export interface ChangeRequest {
@@ -412,6 +414,12 @@ export interface FeedTestResult {
   lastDate: IsoDate | null;
   lastPrices: PriceInput[];
   errors: string[];
+}
+
+export interface FieldChange {
+  field: string;
+  from: string | null;
+  to: string | null;
 }
 
 export interface FileSummary {

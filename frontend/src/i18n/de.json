@@ -466,7 +466,9 @@
       "reportingPeriod_remove_one": "Berichtszeitraum entfernt",
       "reportingPeriod_remove_other": "{{count}} Berichtszeiträume entfernt",
       "reportingPeriods_set_one": "Berichtszeiträume gesetzt",
-      "reportingPeriods_set_other": "Berichtszeiträume {{count}}× gesetzt"
+      "reportingPeriods_set_other": "Berichtszeiträume {{count}}× gesetzt",
+      "rules_save_one": "Buchungsregeln geändert",
+      "rules_save_other": "Buchungsregeln {{count}}× geändert"
     },
     "fields": {
       "name": "Name",

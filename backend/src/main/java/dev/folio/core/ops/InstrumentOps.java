@@ -201,16 +201,18 @@ public final class InstrumentOps {
                     if (in.retired() != null) sec.setRetired(in.retired());
                     boolean fetch = Boolean.TRUE.equals(in.fetchQuotes());
                     boolean fetched = fetch && !ctx.preview() && fetchHistorical(sec);
-                    List<String> fields = changedKeys(before, masterData(sec));
+                    java.util.Map<String, Object> after = masterData(sec);
+                    List<FieldChange> values = changedKeys(before, after).stream()
+                        .map(k -> FieldChange.of(k, before.get(k), after.get(k))).toList();
                     InstrumentResult result = new InstrumentResult(info(sec), fetched);
                     // The preview cannot know what the feed returns, so a requested fetch counts as a change there.
-                    if (fields.isEmpty() && !fetched && !(fetch && ctx.preview())) {
+                    if (values.isEmpty() && !fetched && !(fetch && ctx.preview())) {
                         return OpOutcome.unchanged(sec.getUUID(), result,
                             "No change to instrument '" + sec.getName() + "'").on(sec.getName());
                     }
                     return OpOutcome.changed(sec.getUUID(), result,
                         "Updated instrument '" + sec.getName() + "' (" + sec.getUUID() + ")")
-                        .on(sec.getName()).withFields(fields);
+                        .on(sec.getName()).withValues(values);
                 }),
             Operation.of("instrument.delete", "Delete a security that has no transactions and no savings plan. "
                     + "Its prices, events, watchlist entries and taxonomy assignments go with it.",

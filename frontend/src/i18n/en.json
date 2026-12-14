@@ -466,7 +466,9 @@
       "reportingPeriod_remove_one": "Reporting period removed",
       "reportingPeriod_remove_other": "{{count}} reporting periods removed",
       "reportingPeriods_set_one": "Reporting periods set",
-      "reportingPeriods_set_other": "Reporting periods set {{count}}×"
+      "reportingPeriods_set_other": "Reporting periods set {{count}}×",
+      "rules_save_one": "Accounting rules changed",
+      "rules_save_other": "Accounting rules changed {{count}}×"
     },
     "fields": {
       "name": "Name",

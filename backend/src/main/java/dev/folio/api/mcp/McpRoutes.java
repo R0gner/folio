@@ -254,7 +254,7 @@ public class McpRoutes {
             case "folio_get_accounting_rules" -> writeService.getAccountingRules(reqStr(args, "fileId"));
             case "folio_save_accounting_rules" -> writeService.saveAccountingRules(
                 reqStr(args, "fileId"), reqText(args, "content"), optStr(args, "scope", "file"),
-                optStr(args, "expectedVersion", null), "mcp");
+                optStr(args, "expectedVersion", null), optStr(args, "source", "mcp"));
             case "folio_create_instrument" -> writeService.createInstrument(reqStr(args, "fileId"),
                 mapper.treeToValue(args, InstrumentOps.CreateInput.class), optStr(args, "source", "mcp"));
             case "folio_update_instrument" -> writeService.patchInstrument(reqStr(args, "fileId"),
@@ -504,7 +504,8 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_save_accounting_rules", "Atomically save custom accounting rules markdown (file or global scope) with audit log entry. Pass expectedVersion (the version from folio_get_accounting_rules) to fail with rules-changed instead of overwriting a concurrent edit.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "content", strProp("Markdown content"), "scope", strProp("file (default) or global"),
-                "expectedVersion", strProp("Optional: version the edit is based on; omitted = last write wins")), List.of("fileId", "content"))));
+                "expectedVersion", strProp("Optional: version the edit is based on; omitted = last write wins"),
+                "source", strProp("Optional: audit actor label shown in the activity log (default 'mcp')")), List.of("fileId", "content"))));
         tools.add(tool("folio_create_instrument", "Create a new security/instrument (with ISIN duplicate check and optional quote fetch).",
             opToolSchema("instrument.create", false)));
         tools.add(tool("folio_update_instrument", "Update metadata, quote feed or retired flag of an existing security. Omitted fields stay unchanged.",

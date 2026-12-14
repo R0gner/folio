@@ -41,10 +41,18 @@ public class AuditLogService {
      * @param fields  input fields whose value changed (update operations)
      * @param count   items touched (prices, transactions, ...), null when not countable
      * @param summary English one-liner, as in the entry's summary
+     * @param values  old and new value per changed field, where the operation records them
+     * @param diff    line diff for text documents (accounting rules), see {@link dev.folio.core.TextDiff}
      */
-    public record ChangeDetail(String op, @Nullable String target, List<String> fields, Integer count, String summary) {
+    public record ChangeDetail(String op, @Nullable String target, List<String> fields, Integer count, String summary,
+                               List<dev.folio.core.ops.FieldChange> values, @Nullable String diff) {
         public ChangeDetail {
             fields = fields == null ? List.of() : List.copyOf(fields);
+            values = values == null ? List.of() : List.copyOf(values);
+        }
+
+        public ChangeDetail(String op, @Nullable String target, List<String> fields, Integer count, String summary) {
+            this(op, target, fields, count, summary, List.of(), null);
         }
     }
 
