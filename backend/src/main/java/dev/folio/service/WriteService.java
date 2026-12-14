@@ -116,7 +116,8 @@ public class WriteService {
             java.nio.file.Files.deleteIfExists(tmp);
         }
         return registerNew(target, "FILE_CREATED", "Created empty file " + target.getFileName() + " (base currency "
-            + currency + ")", source);
+            + currency + ")", source, "file.create",
+            List.of(dev.folio.core.ops.FieldChange.of("baseCurrency", null, currency)));
     }
 
     /**
@@ -163,7 +164,10 @@ public class WriteService {
             moveIntoPlace(tmp, target);
             return registerNew(target, "FILE_IMPORTED", "Imported " + target.getFileName() + " ("
                 + client.getAccounts().size() + " accounts, " + client.getPortfolios().size() + " depots, "
-                + client.getSecurities().size() + " securities)", source);
+                + client.getSecurities().size() + " securities)", source, "file.import",
+                List.of(dev.folio.core.ops.FieldChange.of("accounts", null, client.getAccounts().size()),
+                    dev.folio.core.ops.FieldChange.of("depots", null, client.getPortfolios().size()),
+                    dev.folio.core.ops.FieldChange.of("securities", null, client.getSecurities().size())));
         } finally {
             java.nio.file.Files.deleteIfExists(tmp);
         }
@@ -225,10 +229,13 @@ public class WriteService {
     }
 
     private PortfolioRegistry.FileSummary registerNew(java.nio.file.Path target, String action, String summary,
-                                                      String source) throws IOException {
+                                                      String source, String op,
+                                                      List<dev.folio.core.ops.FieldChange> values) throws IOException {
         String id = registry.register(target);
         if (id == null) throw new IOException("Wrote " + target.getFileName() + " but could not load it.");
-        auditLog.append(id, action, summary, null, List.of(), source == null || source.isBlank() ? "api" : source.trim());
+        auditLog.append(id, action, summary, null, List.of(), source == null || source.isBlank() ? "api" : source.trim(),
+            List.of(op), List.of(new AuditLogService.ChangeDetail(op, target.getFileName().toString(),
+                values.stream().map(dev.folio.core.ops.FieldChange::field).toList(), null, summary, values, null)));
         return registry.summary(id);
     }
 

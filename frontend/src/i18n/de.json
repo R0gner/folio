@@ -470,7 +470,11 @@
       "rules_save_one": "Buchungsregeln geändert",
       "rules_save_other": "Buchungsregeln {{count}}× geändert",
       "instrument_split_one": "Split gebucht",
-      "instrument_split_other": "{{count}} Splits gebucht"
+      "instrument_split_other": "{{count}} Splits gebucht",
+      "file_create_one": "Datei angelegt",
+      "file_create_other": "{{count}} Dateien angelegt",
+      "file_import_one": "Datei importiert",
+      "file_import_other": "{{count}} Dateien importiert"
     },
     "fields": {
       "name": "Name",
@@ -505,14 +509,41 @@
       "fees": "Gebühren",
       "taxes": "Steuern",
       "autoGenerate": "Automatisch buchen",
-      "columnLabel": "Spaltentitel"
+      "columnLabel": "Spaltentitel",
+      "accounts": "Konten",
+      "attribute": "Attribut",
+      "baseCurrency": "Basiswährung",
+      "category": "Kategorie",
+      "date": "Datum",
+      "depots": "Depots",
+      "details": "Text",
+      "end": "Ende",
+      "eventType": "Art",
+      "firstDate": "Erster Kurs",
+      "fromAccount": "Von Konto",
+      "lastDate": "Letzter Kurs",
+      "ratio": "Verhältnis",
+      "shares": "Stück",
+      "toAccount": "An Konto",
+      "toDepot": "An Depot",
+      "type": "Buchungsart"
     },
     "opWithFields": "{{op}}: {{fields}}",
     "quoted": "„{{name}}“",
     "yes": "Ja",
     "no": "Nein",
     "watchlistAdded": "{{names}} zur Watchlist „{{list}}“ hinzugefügt",
-    "watchlistRemoved": "{{names}} aus Watchlist „{{list}}“ entfernt"
+    "watchlistRemoved": "{{names}} aus Watchlist „{{list}}“ entfernt",
+    "topLevel": "oberste Ebene",
+    "intervalMonths_one": "monatlich",
+    "intervalMonths_other": "alle {{count}} Monate",
+    "intervalWeeks_one": "wöchentlich",
+    "intervalWeeks_other": "alle {{count}} Wochen",
+    "eventTypes": {
+      "STOCK_SPLIT": "Split",
+      "NOTE": "Notiz",
+      "DIVIDEND_PAYMENT": "Dividende"
+    }
   },
   "common": {
     "resizePane": "Breite anpassen",

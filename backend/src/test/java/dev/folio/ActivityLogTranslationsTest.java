@@ -24,9 +24,9 @@ import org.junit.jupiter.api.Test;
 class ActivityLogTranslationsTest {
 
     /** Changes recorded outside the operation catalog. */
-    private static final List<String> EXTRA_OPS = List.of("rules.save", "backup.restore", "quotes.refresh");
+    private static final List<String> EXTRA_OPS = List.of("rules.save", "backup.restore", "quotes.refresh", "file.create", "file.import");
     /** Field names as the operations record them: m.put("x", ...), FieldChange.of("x", ...), fields.add("x"). */
-    private static final Pattern FIELD = Pattern.compile("(?:m\\.put|before\\.put|FieldChange\\.of|fields\\.add)\\(\"([a-zA-Z]+)\"");
+    private static final Pattern FIELD = Pattern.compile("(?:m\\.put|before\\.put|FieldChange\\.of|fields\\.add|add\\.accept)\\(\"([a-zA-Z]+)\"");
 
     @Test
     void everyOperationAndFieldHasALabelInEveryLocale() throws Exception {
@@ -34,8 +34,12 @@ class ActivityLogTranslationsTest {
         new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter()).all().stream()
             .map(Operation::name).forEach(ops::add);
         TreeSet<String> fields = new TreeSet<>();
+        List<Path> sources = new ArrayList<>(List.of(Path.of("src/main/java/dev/folio/service/WriteService.java")));
         try (Stream<Path> files = Files.list(Path.of("src/main/java/dev/folio/core/ops"))) {
-            for (Path f : files.toList()) {
+            sources.addAll(files.toList());
+        }
+        {
+            for (Path f : sources) {
                 Matcher m = FIELD.matcher(Files.readString(f));
                 while (m.find()) fields.add(m.group(1));
             }

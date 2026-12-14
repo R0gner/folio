@@ -92,7 +92,8 @@ public final class ReportingPeriodOps {
                     }
                     codes.add(p.getCode());
                     store(client, codes);
-                    return OpOutcome.changed(p.getCode(), describe(p), "Added reporting period " + p.getCode());
+                    return OpOutcome.changed(p.getCode(), describe(p), "Added reporting period " + p.getCode())
+                        .on(p.getCode()).withValues(span(p, false));
                 }),
             Operation.of("reportingPeriod.remove", "Remove a custom reporting period.", RemoveInput.class,
                 "REPORTING_PERIOD_REMOVED",
@@ -104,7 +105,8 @@ public final class ReportingPeriodOps {
                             "No reporting period " + p.getCode() + " listed.");
                     }
                     store(client, codes);
-                    return OpOutcome.changed(p.getCode(), describe(p), "Removed reporting period " + p.getCode());
+                    return OpOutcome.changed(p.getCode(), describe(p), "Removed reporting period " + p.getCode())
+                        .on(p.getCode()).withValues(span(p, true));
                 }),
             Operation.of("reportingPeriods.set", "Replace the list of custom reporting periods.", SetInput.class,
                 "REPORTING_PERIODS_SET",
@@ -201,6 +203,13 @@ public final class ReportingPeriodOps {
                     + ", from on or before to, a year 1901-9999).");
         }
         return p;
+    }
+
+    /** The period's current start and end date; {@code removed} puts them on the old side. */
+    private static List<FieldChange> span(ReportingPeriod p, boolean removed) {
+        Interval i = p.toInterval(LocalDate.now());
+        return List.of(removed ? FieldChange.of("start", i.getStart(), null) : FieldChange.of("start", null, i.getStart()),
+            removed ? FieldChange.of("end", i.getEnd(), null) : FieldChange.of("end", null, i.getEnd()));
     }
 
     private static PeriodState describe(ReportingPeriod p) {

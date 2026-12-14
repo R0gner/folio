@@ -7,7 +7,7 @@ const opKey = (op: string) => `activity.ops.${op.replace(/\./g, '_')}`;
 
 /** Operations whose `count` is a number of prices / transactions (shown in the detail sheet). */
 const PRICE_OPS = new Set(['instrument.setPrices', 'instrument.deletePrices', 'instrument.refreshQuotes']);
-const SECURITY_OPS = new Set(['quotes.refresh']);
+const SECURITY_OPS = new Set(['quotes.refresh', 'taxonomy.assign']);
 const BOOKING_OPS = new Set(['transactions.create', 'import.pdf', 'import.csv', 'plan.execute']);
 
 /** Localized names of the changed fields, deduplicated (feed + feedUrl both read "quote source"). */
@@ -90,16 +90,33 @@ export function changeLabel(change: AuditChange, t: TFunction): string {
   return watchlistMembership(change, t) ?? opPhrase(change.op, [change], t);
 }
 
+/** A watchlist column id ("price", "change:1D") as the Watchlists page names it. */
+function columnName(id: string, t: TFunction): string {
+  if (id === 'price') return t('watchlists.price');
+  const change = /^change:(.+)$/.exec(id);
+  if (change) return t('watchlists.changeLong', { period: t(`watchlists.periodLong.${change[1]}`) });
+  return id;
+}
+
 /** One recorded field as "Name: old → new", "Hinzugefügt: Bayer" (no old value) or just the label. */
 export function valueLine(v: AuditChange['values'][number], t: TFunction, locale = 'de'): string {
   const label = t(`activity.fields.${v.field}`, { defaultValue: v.field });
   const show = (s: string | null) => {
     if (s === 'true') return t('activity.yes');
     if (s === 'false') return t('activity.no');
+    if (v.field === 'parent' && s === '') return t('activity.topLevel');
     if (!s) return '—';
+    // Ids the backend records as PP stores them: show the names the rest of the UI uses.
+    if (v.field === 'type') return t(`transactions.types.${s}`, { defaultValue: s });
+    if (v.field === 'eventType') return t(`activity.eventTypes.${s}`, { defaultValue: s });
+    if (v.field === 'columns') return s.split(', ').map((id) => columnName(id, t)).join(', ');
+    const interval = /^(\d+) (m|w)$/.exec(s);
+    if (v.field === 'interval' && interval) {
+      return t(interval[2] === 'm' ? 'activity.intervalMonths' : 'activity.intervalWeeks', { count: Number(interval[1]) });
+    }
     // Dates and plain numbers come as ISO / Java strings; show them in the UI language.
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseIsoDate(s as IsoDate).toLocaleDateString(locale);
-    const n = /^(-?\d+(?:\.\d+)?)( %)?$/.exec(s);
+    const n = /^(-?\d+(?:\.\d+)?)( %| [A-Z]{3})?$/.exec(s);
     if (n) return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(n[1])) + (n[2] ?? '');
     return s;
   };

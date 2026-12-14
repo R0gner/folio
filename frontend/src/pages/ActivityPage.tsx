@@ -305,8 +305,8 @@ export function ActivityPage() {
                           <div className="min-w-0">
                             <div className="text-fg">{changeLabel(c, t)}</div>
                             {c.target && <div className="text-xs text-fg-muted break-words">{c.target}</div>}
-                            {c.values.map((v) => (
-                              <div key={v.field} className="text-xs text-fg-muted break-words">
+                            {c.values.map((v, vi) => (
+                              <div key={`${v.field}-${vi}`} className="text-xs text-fg-muted break-words">
                                 {valueLine(v, t, locale)}
                               </div>
                             ))}

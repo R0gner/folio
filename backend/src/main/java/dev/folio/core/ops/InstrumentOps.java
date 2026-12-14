@@ -259,7 +259,7 @@ public final class InstrumentOps {
                     for (SecurityPrice p : parsed) sec.addPrice(p, true);
                     return OpOutcome.changed(sec.getUUID(), new PricesChanged(sec.getUUID(), parsed.size(), sec.getPrices().size()),
                         "Set " + parsed.size() + " price(s) of '" + sec.getName() + "'")
-                        .on(sec.getName()).withCount(parsed.size());
+                        .on(sec.getName()).withCount(parsed.size()).withValues(priceRange(parsed));
                 }),
             Operation.of("instrument.deletePrices", "Delete historical prices in a date range, or all of them.",
                 DeletePricesInput.class, "PRICES_DELETED",
@@ -274,7 +274,7 @@ public final class InstrumentOps {
                     String summary = "Deleted " + doomed.size() + " price(s) of '" + sec.getName() + "'";
                     OpOutcome out = doomed.isEmpty() ? OpOutcome.unchanged(sec.getUUID(), res, summary)
                         : OpOutcome.changed(sec.getUUID(), res, summary);
-                    return out.on(sec.getName()).withCount(doomed.size());
+                    return out.on(sec.getName()).withCount(doomed.size()).withValues(priceRange(doomed));
                 }),
             Operation.of("instrument.refreshQuotes", "Download historical quotes of one security from its feed now.",
                 UuidInput.class, "QUOTES_REFRESHED",
@@ -314,7 +314,8 @@ public final class InstrumentOps {
                     SecurityEvent event = new SecurityEvent(Inputs.required(in.date(), "date"), type, details);
                     sec.addEvent(event);
                     return OpOutcome.changed(sec.getUUID(), eventState(sec, event),
-                        "Added " + type.name() + " event on " + in.date() + " to '" + sec.getName() + "'").on(sec.getName());
+                        "Added " + type.name() + " event on " + in.date() + " to '" + sec.getName() + "'").on(sec.getName())
+                        .withValues(eventValues(event, false));
                 }),
             Operation.of("instrument.split", "Apply a stock split like PP's split wizard: adjusts the shares of "
                     + "bookings and the historical prices before the ex-date and records a STOCK_SPLIT event.",
@@ -368,7 +369,8 @@ public final class InstrumentOps {
                     sec.addEvent(new SecurityEvent(exDate, SecurityEvent.Type.STOCK_SPLIT, ratio));
                     return OpOutcome.changed(sec.getUUID(), new SplitResult(sec.getUUID(), exDate, ratio, txCount, priceCount),
                         "Split '" + sec.getName() + "' " + ratio + " on " + exDate + " (" + txCount + " bookings, "
-                            + priceCount + " prices adjusted)").on(sec.getName()).withCount(txCount + priceCount);
+                            + priceCount + " prices adjusted)").on(sec.getName()).withCount(txCount + priceCount)
+                        .withValues(List.of(FieldChange.of("date", null, exDate), FieldChange.of("ratio", null, ratio)));
                 }),
             Operation.of("instrument.deleteEvent", "Delete a security event, identified by date, type and details.",
                 DeleteEventInput.class, "EVENT_DELETED",
@@ -391,7 +393,8 @@ public final class InstrumentOps {
                     }
                     sec.removeEvent(matches.get(0));
                     return OpOutcome.changed(sec.getUUID(), eventState(sec, matches.get(0)),
-                        "Deleted " + type.name() + " event on " + in.date() + " of '" + sec.getName() + "'").on(sec.getName());
+                        "Deleted " + type.name() + " event on " + in.date() + " of '" + sec.getName() + "'").on(sec.getName())
+                        .withValues(eventValues(matches.get(0), true));
                 }),
             Operation.of("instrument.classify", "Assign a security to taxonomy categories (weight 10000 = 100%).",
                 ClassifyInput.class, "TAXONOMY_ASSIGNED",
@@ -401,9 +404,38 @@ public final class InstrumentOps {
                         new AssignTaxonomiesRequest(null, null, in.assignments()), false);
                     return OpOutcome.changed(uuid, new Classified(uuid, assigned),
                         "Assigned " + assigned.size() + " taxonomy classification(s) for instrument " + uuid)
-                        .on(require(client, uuid).getName()).withCount(assigned.size());
+                        .on(require(client, uuid).getName()).withCount(assigned.size())
+                        .withValues(assigned.stream().map(a -> FieldChange.of("category", null, a.taxonomyName() + ": "
+                            + a.categoryPath() + " (" + (a.weight() / 100.0) + " %)")).toList());
                 })
         );
+    }
+
+    /** First and last date of the prices an operation set or deleted. */
+    private static List<FieldChange> priceRange(List<SecurityPrice> prices) {
+        if (prices.isEmpty()) return List.of();
+        LocalDate first = prices.stream().map(SecurityPrice::getDate).min(LocalDate::compareTo).orElseThrow();
+        LocalDate last = prices.stream().map(SecurityPrice::getDate).max(LocalDate::compareTo).orElseThrow();
+        return List.of(FieldChange.of("firstDate", null, first), FieldChange.of("lastDate", null, last));
+    }
+
+    /** An event's date, type and text; {@code removed} puts them on the old side. */
+    private static List<FieldChange> eventValues(SecurityEvent e, boolean removed) {
+        List<FieldChange> out = new ArrayList<>();
+        java.util.function.BiConsumer<String, Object> add = (k, v) -> {
+            if (v != null) out.add(removed ? FieldChange.of(k, v, null) : FieldChange.of(k, null, v));
+        };
+        add.accept("date", e.getDate());
+        add.accept("eventType", e.getType().name());
+        add.accept("details", e.getDetails());
+        return out;
+    }
+
+    /** The feed's display name ("Yahoo Finance") for the audit log; the id when PP does not know it. */
+    private static String feedName(String id) {
+        if (id == null) return null;
+        QuoteFeed feed = Factory.getQuoteFeedProvider(id);
+        return feed != null ? feed.getName() : id;
     }
 
     /** Master data compared before/after {@code instrument.update} to record which fields changed. */
@@ -416,9 +448,9 @@ public final class InstrumentOps {
         m.put("currency", sec.getCurrencyCode());
         m.put("targetCurrency", sec.getTargetCurrencyCode());
         m.put("calendar", sec.getCalendar());
-        m.put("feed", sec.getFeed());
+        m.put("feed", feedName(sec.getFeed()));
         m.put("feedUrl", sec.getFeedURL());
-        m.put("latestFeed", sec.getLatestFeed());
+        m.put("latestFeed", feedName(sec.getLatestFeed()));
         m.put("latestFeedUrl", sec.getLatestFeedURL());
         m.put("note", sec.getNote());
         m.put("retired", sec.isRetired());

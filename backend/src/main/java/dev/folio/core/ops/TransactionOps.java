@@ -90,7 +90,16 @@ public final class TransactionOps {
                     OpOutcome out = uuids.isEmpty()
                         ? OpOutcome.unchanged(uuid, res, summary)
                         : OpOutcome.changed(uuid, res, summary);
-                    return out.withAffected(uuids).withCount(uuids.size());
+                    out = out.withAffected(uuids).withCount(uuids.size());
+                    if (res.created().size() == 1) {
+                        // One booking: name it and list what was booked ("Kauf · SAP: Betrag 1.000 EUR ...").
+                        CreateTransactionItem item = in.transactions().get(res.created().get(0).index());
+                        java.util.Map<String, Object> booked = described(client, item);
+                        out = out.on(targetOf(booked)).withValues(booked.entrySet().stream()
+                            .filter(e -> e.getValue() != null).map(e -> FieldChange.of(e.getKey(), null, e.getValue()))
+                            .toList());
+                    }
+                    return out;
                 }),
             Operation.of("transaction.update",
                 "Change a transaction. Omitted fields keep their value. It is re-booked through the same validation "
@@ -98,25 +107,71 @@ public final class TransactionOps {
                 UpdateInput.class, "TRANSACTION_UPDATED",
                 (client, in, ctx) -> {
                     String uuid = Inputs.required(in.uuid(), "uuid");
-                    CreateTransactionItem next = overlay(adapter.describeTransaction(client, uuid), in);
+                    CreateTransactionItem prev = adapter.describeTransaction(client, uuid);
+                    java.util.Map<String, Object> before = described(client, prev);
+                    CreateTransactionItem next = overlay(prev, in);
                     adapter.deleteTransaction(client, uuid);
                     BatchTransactionCoreResult res = adapter.applyTransactionBatch(client,
                         new BatchTransactionRequest(null, false, ctx.source(), List.of(next)));
                     res.warnings().forEach(ctx::warn);
                     String newUuid = res.created().get(0).uuid();
                     return OpOutcome.changed(newUuid, new Updated(uuid, newUuid, next, res.warnings()),
-                        "Updated transaction " + uuid + " (now " + newUuid + ")").withAffected(List.of(uuid, newUuid));
+                        "Updated transaction " + uuid + " (now " + newUuid + ")").withAffected(List.of(uuid, newUuid))
+                        .on(targetOf(before)).withValues(FieldChange.between(before, described(client, next)));
                 }),
             Operation.of("transaction.delete",
                 "Delete a transaction together with its coupled cross entry.",
                 DeleteInput.class, "TRANSACTION_DELETED",
                 (client, in, ctx) -> {
                     String uuid = Inputs.required(in.uuid(), "uuid");
+                    java.util.Map<String, Object> gone = described(client, adapter.describeTransaction(client, uuid));
                     boolean cross = adapter.deleteTransaction(client, uuid);
                     return OpOutcome.changed(uuid, new Deleted(uuid, cross),
                         "Deleted transaction " + uuid + (cross ? " (with coupled cross-entry)" : ""))
-                        .withAffected(List.of(uuid));
+                        .withAffected(List.of(uuid)).on(targetOf(gone))
+                        .withValues(gone.entrySet().stream().filter(e -> e.getValue() != null)
+                            .map(e -> FieldChange.of(e.getKey(), e.getValue(), null)).toList());
                 })
         );
+    }
+
+    /** A booking in readable form for the audit log: type, date, amounts and names instead of UUIDs. */
+    static java.util.Map<String, Object> described(name.abuchen.portfolio.model.Client client, CreateTransactionItem t) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("type", t.type());
+        m.put("date", t.date());
+        m.put("amount", t.amount() == null ? null : t.amount() + (t.currency() != null ? " " + t.currency() : ""));
+        m.put("shares", t.shares());
+        m.put("fees", t.fees());
+        m.put("taxes", t.taxes());
+        m.put("security", nameOf(client.getSecurities(), t.securityUuid()));
+        m.put("depot", nameOf(client.getPortfolios(), t.portfolioUuid()));
+        m.put("toDepot", nameOf(client.getPortfolios(), t.toPortfolioUuid()));
+        m.put("account", nameOf(client.getAccounts(), t.accountUuid()));
+        m.put("fromAccount", nameOf(client.getAccounts(), t.fromAccountUuid()));
+        m.put("toAccount", nameOf(client.getAccounts(), t.toAccountUuid()));
+        m.put("note", t.note());
+        return m;
+    }
+
+    private static String nameOf(List<? extends name.abuchen.portfolio.model.Named> items, String uuid) {
+        if (uuid == null) return null;
+        return items.stream().filter(n -> uuid.equals(uuidOf(n)))
+            .map(name.abuchen.portfolio.model.Named::getName).findFirst().orElse(null);
+    }
+
+    private static String uuidOf(Object o) {
+        if (o instanceof name.abuchen.portfolio.model.Security s) return s.getUUID();
+        if (o instanceof name.abuchen.portfolio.model.Account a) return a.getUUID();
+        if (o instanceof name.abuchen.portfolio.model.Portfolio p) return p.getUUID();
+        return null;
+    }
+
+    /** The booking's object: its security, else its (source) account. */
+    private static String targetOf(java.util.Map<String, Object> booked) {
+        for (String k : List.of("security", "account", "fromAccount", "depot")) {
+            if (booked.get(k) != null) return booked.get(k).toString();
+        }
+        return null;
     }
 }

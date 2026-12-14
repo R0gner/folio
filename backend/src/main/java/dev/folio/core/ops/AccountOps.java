@@ -72,7 +72,8 @@ public final class AccountOps {
                     account.setNote(trimToNull(in.note()));
                     client.addAccount(account);
                     AccountState s = state(account);
-                    return OpOutcome.changed(s.uuid(), s, "Created cash account '" + name + "' (" + s.uuid() + ")").on(name);
+                    return OpOutcome.changed(s.uuid(), s, "Created cash account '" + name + "' (" + s.uuid() + ")").on(name)
+                        .withValues(created(described(client, s)));
                 }),
             Operation.of("account.update", "Rename a cash account, change its note, currency or retired flag. "
                     + "Omitted fields stay unchanged.",
@@ -132,7 +133,8 @@ public final class AccountOps {
                     depot.setNote(trimToNull(in.note()));
                     client.addPortfolio(depot);
                     AccountState s = state(depot);
-                    return OpOutcome.changed(s.uuid(), s, "Created depot '" + name + "' (" + s.uuid() + ")").on(name);
+                    return OpOutcome.changed(s.uuid(), s, "Created depot '" + name + "' (" + s.uuid() + ")").on(name)
+                        .withValues(created(described(client, s)));
                 }),
             Operation.of("depot.update", "Rename a depot, change its reference account, note or retired flag. "
                     + "Omitted fields stay unchanged.",
@@ -183,6 +185,13 @@ public final class AccountOps {
         String state = fields.contains("retired") ? (after.retired() ? ", inactive" : ", active") : "";
         return OpOutcome.changed(after.uuid(), after, "Updated " + label + " '" + after.name() + "' ("
             + after.uuid() + ")" + state).on(after.name()).withValues(values);
+    }
+
+    /** A new object's set fields as "field: value" lines (no old side; name and the default flag left out). */
+    private static List<FieldChange> created(java.util.Map<String, Object> fields) {
+        return fields.entrySet().stream()
+            .filter(e -> e.getValue() != null && !"name".equals(e.getKey()) && !"retired".equals(e.getKey()))
+            .map(e -> FieldChange.of(e.getKey(), null, e.getValue())).toList();
     }
 
     /** The fields an update can change, readable (reference account by name), for "old → new" in the audit log. */

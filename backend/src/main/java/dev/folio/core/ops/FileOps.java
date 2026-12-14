@@ -35,7 +35,8 @@ public final class FileOps {
                     String summary = "Base currency " + client.getBaseCurrency();
                     return client.getBaseCurrency().equals(before)
                         ? OpOutcome.unchanged(null, new FileState(before), summary)
-                        : OpOutcome.changed(null, new FileState(client.getBaseCurrency()), summary);
+                        : OpOutcome.changed(null, new FileState(client.getBaseCurrency()), summary)
+                            .withValues(List.of(FieldChange.of("baseCurrency", before, client.getBaseCurrency())));
                 })
         );
     }
