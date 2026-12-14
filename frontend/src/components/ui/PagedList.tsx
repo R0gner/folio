@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { DataTable, ROW_FOCUS, type DataTableColumn } from '@/components/ui/DataTable';
+import { DataTable, ROW_FOCUS, RowLabel, type DataTableColumn } from '@/components/ui/DataTable';
 import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
 import type { SortState } from '@/hooks/useSort';
@@ -158,10 +158,10 @@ export function PagedList<T>(props: PagedListProps<T>) {
           {shown.map((row) => {
             const { main, aside } = renderMobileRow(row);
             const isClickable = clickable(row);
-            const rowProps: ComponentProps<'li'> = {
+            // The row's role sits on a div inside the <li>, so the list keeps its list items (axe `list`).
+            const rowProps: ComponentProps<'div'> = {
               role: isClickable ? rowRole : undefined,
               tabIndex: isClickable ? 0 : undefined,
-              'aria-label': isClickable ? getRowAriaLabel?.(row) : undefined,
               onClick: isClickable ? () => onRowClick?.(row) : undefined,
               onPointerDown: isClickable && prefetchRow ? () => prefetchRow(row) : undefined,
               onKeyDown: isClickable ? (e) => activate(e, () => onRowClick?.(row)) : undefined,
@@ -172,7 +172,10 @@ export function PagedList<T>(props: PagedListProps<T>) {
               ),
               children: (
                 <>
-                  <div className="min-w-0 flex-1">{main}</div>
+                  <div className="min-w-0 flex-1">
+                    {isClickable && <RowLabel label={getRowAriaLabel?.(row)} />}
+                    {main}
+                  </div>
                   {aside !== undefined && <div className="text-right shrink-0">{aside}</div>}
                   {isClickable && (
                     <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 -ml-0.5" aria-hidden="true" />
@@ -183,12 +186,14 @@ export function PagedList<T>(props: PagedListProps<T>) {
             return removable ? (
               <SwipeRow
                 key={getRowKey(row)}
-                {...rowProps}
+                row={rowProps}
                 onRemove={() => removable.onRemove(row)}
                 removeLabel={removable.label(row)}
               />
             ) : (
-              <li key={getRowKey(row)} {...rowProps} />
+              <li key={getRowKey(row)}>
+                <div {...rowProps} />
+              </li>
             );
           })}
         </ul>
@@ -223,14 +228,14 @@ function removeColumn<T>(removable: NonNullable<PagedListProps<T>['removable']>)
   };
 }
 
-type SwipeRowProps = ComponentProps<'li'> & { onRemove: () => void; removeLabel: string };
+type SwipeRowProps = { row: ComponentProps<'div'>; onRemove: () => void; removeLabel: string };
 
 /**
  * Phone card that can be pulled left to remove it: a red bin shows behind it; past 40 % of the
  * width it slides out and collapses, otherwise it springs back. Vertical scrolling stays native
  * (`touch-action: pan-y`), and the page-tab swipe ignores it (`data-swipe-ignore`).
  */
-function SwipeRow({ onRemove, removeLabel, children, className, onClickCapture, ...li }: SwipeRowProps) {
+function SwipeRow({ row: { className, children, ...row }, onRemove, removeLabel }: SwipeRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const drag = useRef({ x0: 0, y0: 0, dx: 0, mode: null as 'h' | 'v' | null });
@@ -244,11 +249,9 @@ function SwipeRow({ onRemove, removeLabel, children, className, onClickCapture, 
 
   return (
     <li
-      {...li}
       ref={rowRef}
       data-swipe-ignore=""
-      aria-description={removeLabel}
-      className={cn('relative overflow-hidden touch-pan-y', ROW_FOCUS)}
+      className="relative overflow-hidden touch-pan-y"
       onTouchStart={(e) => {
         drag.current = { x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, mode: null };
       }}
@@ -284,15 +287,13 @@ function SwipeRow({ onRemove, removeLabel, children, className, onClickCapture, 
           e.stopPropagation();
           e.preventDefault();
           drag.current.mode = null;
-          return;
         }
-        onClickCapture?.(e);
       }}
     >
       <div className="absolute inset-0 flex items-center justify-end pr-6 bg-negative text-white" aria-hidden="true">
         <Trash2 className="h-5 w-5" />
       </div>
-      <div ref={contentRef} className={cn('relative bg-surface', className)}>
+      <div {...row} ref={contentRef} aria-description={removeLabel} className={cn('relative bg-surface', className)}>
         {children}
       </div>
     </li>

@@ -590,6 +590,20 @@ export function useTestQuoteFeedMutation() {
   });
 }
 
+/**
+ * Sends a changeset while the page goes away (reload, tab closed): a keepalive request the browser
+ * finishes after unload. For writes that were deferred (undo window) and must not be lost.
+ */
+export function useSendChangesOnUnload(): (changes: Change[]) => void {
+  const { selectedFileId } = usePortfolio();
+  return useCallback(
+    (changes: Change[]) => {
+      if (selectedFileId) void api.applyChanges(selectedFileId, changes, { keepalive: true }).catch(() => undefined);
+    },
+    [selectedFileId],
+  );
+}
+
 /** Watchlist changes (`watchlist.create|update|delete`). */
 export function useWatchlistMutation() {
   return useChangesMutation('watchlists');

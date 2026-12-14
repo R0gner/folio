@@ -9,6 +9,15 @@ import { cn } from '@/lib/cn';
 export const ROW_FOCUS =
   'focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
 
+/**
+ * A clickable row's name for screen readers. It comes first in the row's content instead of an
+ * `aria-label`: an aria-label would hide the visible cells from the row's name (WCAG 2.5.3, axe
+ * `label-content-name-mismatch`), so voice control could not reach a row by what it shows.
+ */
+export function RowLabel({ label }: { label: string | undefined }) {
+  return label ? <span className="sr-only">{label} </span> : null;
+}
+
 export interface DataTableColumn<T> {
   id: string;
   header: string;
@@ -180,14 +189,13 @@ export function DataTable<T>({
                   }
                   tabIndex={clickable ? 0 : undefined}
                   role={clickable ? rowRole : undefined}
-                  aria-label={clickable ? getRowAriaLabel?.(row) : undefined}
                   className={cn(
                     'group/row transition-[background-color] duration-100',
                     clickable && cn('cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
                     getRowClassName?.(row),
                   )}
                 >
-                  {columns.map((col) => (
+                  {columns.map((col, i) => (
                     <td
                       key={col.id}
                       className={cn(
@@ -201,6 +209,7 @@ export function DataTable<T>({
                         col.cellClassName,
                       )}
                     >
+                      {i === 0 && clickable && <RowLabel label={getRowAriaLabel?.(row)} />}
                       {col.cell(row)}
                     </td>
                   ))}

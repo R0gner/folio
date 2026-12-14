@@ -23,7 +23,15 @@ import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useCanWrite, useInstrumentsQuery, usePrefetchSecurity, useWatchlistMutation, useWatchlistsQuery, useWriteLockReason } from '@/hooks/useQueries';
+import {
+  useCanWrite,
+  useInstrumentsQuery,
+  usePrefetchSecurity,
+  useSendChangesOnUnload,
+  useWatchlistMutation,
+  useWatchlistsQuery,
+  useWriteLockReason,
+} from '@/hooks/useQueries';
 import { useRevealedRows } from '@/hooks/useRevealedRows';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPrice } from '@/lib/format';
@@ -236,8 +244,25 @@ function WatchlistPane({
     pendingRef.current = { entry, list: watchlist.name };
     setPending(entry);
   };
-  // Leaving the page (or switching lists) does not drop a pending removal.
+  // Leaving the page (or switching lists) does not drop a pending removal; nor does a reload or closing
+  // the tab inside the undo window (keepalive request, the page is gone before a normal one finishes).
   useEffect(() => commit, [commit]);
+  const sendOnUnload = useSendChangesOnUnload();
+  useEffect(() => {
+    const flush = () => {
+      const p = pendingRef.current;
+      if (!p) return;
+      pendingRef.current = null;
+      sendOnUnload([{ op: 'watchlist.update', input: { name: p.list, remove: [p.entry.uuid] } }]);
+    };
+    // beforeunload for reloads (some engines skip pagehide there), pagehide for mobile tab discards.
+    window.addEventListener('beforeunload', flush);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [sendOnUnload]);
   const rows = useMemo(
     () => watchlist.securities.filter((s) => s.uuid !== pending?.uuid && !writing.has(s.uuid)),
     [watchlist, pending, writing],

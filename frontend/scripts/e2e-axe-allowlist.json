@@ -11,8 +11,6 @@
     "/taxonomies"
   ],
   "label-content-name-mismatch": [
-    "/accounts",
-    "/accounts/:uuid",
     "/activity",
     "/data/files",
     "/data/files/:id",
@@ -20,25 +18,9 @@
     "/data/securities",
     "/data/securities/:uuid",
     "/dev/components",
-    "/dividends",
-    "/holdings",
     "/notices",
     "/securities/:uuid",
-    "/securities/:uuid?tab=dividends",
-    "/settings?tab=quote-sources",
-    "/trades",
-    "/transactions"
-  ],
-  "list": [
-    "/accounts/:uuid",
-    "/dev/components",
-    "/dividends",
-    "/holdings",
-    "/securities/:uuid",
-    "/securities/:uuid?tab=dividends",
-    "/settings?tab=quote-sources",
-    "/trades",
-    "/transactions"
+    "/securities/:uuid?tab=dividends"
   ],
   "scrollable-region-focusable": [
     "/",
