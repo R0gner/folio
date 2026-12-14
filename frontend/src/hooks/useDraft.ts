@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { usePersistentState } from './usePersistentState';
+import { persistentStore, usePersistentState } from './usePersistentState';
 
 export interface Draft<T extends object> {
   /** Stored values with the unsaved edits laid over them. */
@@ -33,6 +33,10 @@ export function useDraft<T extends object>(key: string, stored: T): Draft<T> {
     <K extends keyof T>(field: K, value: T[K]) => setEdits((prev) => ({ ...prev, [field]: value })),
     [setEdits],
   );
-  const reset = useCallback(() => setEdits({}), [setEdits]);
+  // Clears the stored entry right away: a save that navigates elsewhere (new key) must not leave it behind.
+  const reset = useCallback(() => {
+    persistentStore.write(key, undefined);
+    setEdits({});
+  }, [key, setEdits]);
   return { values, set, changed, dirty: Object.keys(changed).length > 0, reset };
 }

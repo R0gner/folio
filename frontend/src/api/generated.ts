@@ -1187,7 +1187,7 @@ export interface TransactionDraft {
   /** Type in transactions.create terms. */
   type: 'BUY' | 'SELL' | 'DELIVERY_INBOUND' | 'DELIVERY_OUTBOUND' | 'DEPOSIT' | 'REMOVAL' | 'DIVIDENDS' | 'INTEREST' | 'INTEREST_CHARGE' | 'FEES' | 'FEES_REFUND' | 'TAXES' | 'TAX_REFUND' | 'TRANSFER' | 'SECURITY_TRANSFER';
   date: IsoDate;
-  /** Booking time HH:mm, null for midnight. */
+  /** Booking time HH:mm, or HH:mm:ss when it has seconds; null for midnight. */
   time: string | null;
   amount: number;
   currency: string;

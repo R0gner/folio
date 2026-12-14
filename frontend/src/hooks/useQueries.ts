@@ -63,7 +63,10 @@ export function useRevisionSync(files: PortfolioFileSummary[] | undefined) {
       files.filter((f) => previous.has(f.id) && previous.get(f.id) !== f.revision).map((f) => f.id),
     );
     if (changed.size === 0) return;
-    void queryClient.invalidateQueries({ predicate: (q) => changed.has(q.queryKey[1] as string) });
+    // Booking drafts stay: an own save re-books under a new UUID, and refetching the old one would only 404.
+    void queryClient.invalidateQueries({
+      predicate: (q) => changed.has(q.queryKey[1] as string) && q.queryKey[0] !== 'transaction-draft',
+    });
   }, [files, queryClient]);
 }
 
@@ -531,14 +534,14 @@ export function useDataChangesMutation() {
   });
 }
 
-/** One booking in the fields of `transaction.update`, for the booking editor. */
-export function useTransactionDraftQuery(uuid: string | undefined) {
+/** One booking as edit draft; `live` false stops refetching (after a save re-booked it under a new UUID). */
+export function useTransactionDraftQuery(uuid: string | undefined, live = true) {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
     queryKey: ['transaction-draft', selectedFileId, uuid],
     queryFn: () => api.getTransactionDraft(selectedFileId!, uuid!),
-    enabled: Boolean(selectedFileId && uuid) && authenticated,
+    enabled: live && Boolean(selectedFileId && uuid) && authenticated,
     retry: (count, error) => !isPermanentError(error) && count < 2,
   });
 }

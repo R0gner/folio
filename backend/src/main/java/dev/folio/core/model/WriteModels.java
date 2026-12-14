@@ -94,7 +94,7 @@ public final class WriteModels {
             "DELIVERY_OUTBOUND", "DEPOSIT", "REMOVAL", "DIVIDENDS", "INTEREST", "INTEREST_CHARGE", "FEES",
             "FEES_REFUND", "TAXES", "TAX_REFUND", "TRANSFER", "SECURITY_TRANSFER"}) String type,
         LocalDate date,
-        @Doc("Booking time HH:mm, null for midnight.") @Nullable String time,
+        @Doc("Booking time HH:mm, or HH:mm:ss when it has seconds; null for midnight.") @Nullable String time,
         double amount,
         String currency,
         Double shares,
@@ -112,7 +112,7 @@ public final class WriteModels {
     ) {
         public static TransactionDraft of(String fileId, String uuid, CreateTransactionItem i) {
             return new TransactionDraft(fileId, uuid, i.type(), i.date(),
-                i.time() == null ? null : i.time().withSecond(0).withNano(0).toString(), i.amount(), i.currency(),
+                i.time() == null ? null : i.time().withNano(0).toString(), i.amount(), i.currency(),
                 i.shares(), i.fees(), i.taxes(), i.fxRate(), i.securityUuid(), i.portfolioUuid(), i.toPortfolioUuid(),
                 i.accountUuid(), i.fromAccountUuid(), i.toAccountUuid(), i.externalId(), i.note());
         }

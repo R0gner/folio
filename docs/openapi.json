@@ -8570,7 +8570,7 @@
               "string",
               "null"
             ],
-            "description" : "Booking time HH:mm, null for midnight."
+            "description" : "Booking time HH:mm, or HH:mm:ss when it has seconds; null for midnight."
           },
           "amount" : {
             "type" : "number"

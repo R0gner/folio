@@ -97,7 +97,8 @@ public final class TransactionReports {
             double amount = PpNumberUtil.money(tx.getMonetaryAmount());
             double amountInReporting = PpNumberUtil.money(converter.convert(date, tx.getMonetaryAmount()));
             double shares = PpNumberUtil.shares(tx.getShares());
-            Double price = shares > 0.0 ? round4(amount / shares) : null;
+            // Unit price like PP's "Kurs": gross value per share, fees and taxes excluded (the booking mask's price).
+            Double price = shares > 0.0 ? round4(PpNumberUtil.money(tx.getGrossValue()) / shares) : null;
 
             all.add(new TransactionItem(
                 tx.getUUID(),

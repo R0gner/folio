@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, InstrumentsResponse, TransactionDraft } from '@/api/types';
-import { EditorPane, FieldRow } from '@/components/maintenance/MaskLayout';
+import { EditorPane, FieldRow, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
@@ -36,7 +36,6 @@ import {
   parseNumber,
   toChanges,
 } from '@/lib/bookingForm';
-import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
 import { dataTransactionPath } from '@/lib/routes';
 
@@ -115,7 +114,9 @@ function BookingEditor({
   const { t } = useTranslation();
   const isNew = target === NEW;
   const source = isNew ? (params.get('from') ?? undefined) : target;
-  const draftQuery = useTransactionDraftQuery(source);
+  // Once saved or deleted the stored booking is gone (an update re-books it under a new UUID): stop refetching it.
+  const [finished, setFinished] = useState(false);
+  const draftQuery = useTransactionDraftQuery(source, !finished);
   const form = (stored: TransactionDraft | null) => (
     <BookingForm
       target={target}
@@ -124,8 +125,14 @@ function BookingEditor({
       accounts={accounts}
       instruments={instruments}
       warnings={warnings}
-      onSaved={onSaved}
-      onClosed={onClosed}
+      onSaved={(uuid, w) => {
+        setFinished(true);
+        onSaved(uuid, w);
+      }}
+      onClosed={() => {
+        setFinished(true);
+        onClosed();
+      }}
       onDuplicate={onDuplicate}
       title={isNew ? t('data.transactions.new') : undefined}
     />
@@ -162,36 +169,41 @@ function BookingForm({
   title?: string;
 }) {
   const { t } = useTranslation();
-  const { locale, selectedFileId } = usePortfolio();
+  const { locale, selectedFileId, selectedFile } = usePortfolio();
   const mutation = useDataChangesMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isNew = target === NEW;
 
   const initial = useMemo<BookingValues>(() => {
     if (stored) return { ...fromDraft(stored, locale), ...(isNew ? { date: todayIso(), time: '' } : {}) };
-    const depot = params.get('depot') ?? '';
+    const known = <T extends { uuid: string }>(items: readonly T[], uuid: string | null) => (uuid && items.some((i) => i.uuid === uuid) ? uuid : '');
+    const depot = known(accounts.portfolios, params.get('depot')) || (accounts.portfolios.find((p) => !p.retired)?.uuid ?? '');
     const reference = accounts.portfolios.find((p) => p.uuid === depot)?.referenceAccountUuid ?? '';
     const type = (params.get('type') as BookingType | null) ?? 'BUY';
     return {
       ...EMPTY_BOOKING,
       type: BOOKING_GROUPS.some((g) => g.types.includes(type)) ? type : 'BUY',
       date: todayIso(),
-      securityUuid: params.get('security') ?? '',
-      portfolioUuid: depot || (accounts.portfolios.find((p) => !p.retired)?.uuid ?? ''),
-      accountUuid: params.get('account') ?? reference,
+      securityUuid: known(instruments.instruments, params.get('security')),
+      portfolioUuid: depot,
+      accountUuid: known(accounts.accounts, params.get('account')) || reference,
     };
-  }, [stored, isNew, locale, params, accounts.portfolios]);
+  }, [stored, isNew, locale, params, accounts.portfolios, accounts.accounts, instruments.instruments]);
 
-  const draft = useDraft<BookingValues>(`folio.draft.${selectedFileId}.tx.${target}${isNew ? `.${params.toString()}` : ''}`, initial);
+  // Numbers are kept as typed, so the key carries the UI language: another language starts from the stored values.
+  const draft = useDraft<BookingValues>(`folio.draft.${selectedFileId}.tx.${locale}.${target}${isNew ? `.${params.toString()}` : ''}`, initial);
   const v = draft.values;
   const f = fieldsOf(v.type);
 
   const accountsByUuid = useMemo(() => new Map(accounts.accounts.map((a) => [a.uuid, a])), [accounts.accounts]);
   const security = instruments.instruments.find((i) => i.uuid === v.securityUuid);
   const bookingAccount = accountsByUuid.get(f.fromToAccount ? v.fromAccountUuid : v.accountUuid);
-  const bookingCurrency = bookingAccount?.currency ?? stored?.currency ?? security?.currency ?? '';
+  // Same rule as the server: the cash account's currency, else the depot's reference account's, else the file's.
+  const depotReference = accountsByUuid.get(accounts.portfolios.find((p) => p.uuid === v.portfolioUuid)?.referenceAccountUuid ?? '');
+  const bookingCurrency =
+    (f.account || f.fromToAccount ? bookingAccount?.currency : depotReference?.currency) ?? selectedFile?.baseCurrency ?? stored?.currency ?? '';
   const needsFx =
-    (f.security && f.account && Boolean(security?.currency) && Boolean(bookingAccount) && security?.currency !== bookingAccount?.currency) ||
+    (f.security && !f.toDepot && Boolean(security?.currency) && Boolean(bookingCurrency) && security?.currency !== bookingCurrency) ||
     (f.fromToAccount && accountsByUuid.get(v.toAccountUuid)?.currency !== undefined && accountsByUuid.get(v.toAccountUuid)?.currency !== bookingAccount?.currency) ||
     Boolean(parseNumber(v.fxRate, locale));
 
@@ -428,17 +440,7 @@ function BookingForm({
           className="font-semibold"
         />
 
-        <FormField label={t('sheet.note')}>
-          {(field) => (
-            <textarea
-              {...field}
-              rows={2}
-              value={v.note}
-              onChange={(e) => setField('note', e.target.value)}
-              className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:border-accent"
-            />
-          )}
-        </FormField>
+        <NoteField label={t('sheet.note')} value={v.note} onChange={(next) => setField('note', next)} />
       </EditorPane>
 
       <ModalDialog
@@ -499,32 +501,3 @@ function AccountSelect({
   );
 }
 
-function NumberField({
-  label,
-  value,
-  onChange,
-  className,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  className?: string;
-}) {
-  const { t } = useTranslation();
-  const { locale } = usePortfolio();
-  const invalid = value.trim() !== '' && parseNumber(value, locale) === null;
-  return (
-    <FormField label={label} error={invalid ? t('data.transactions.notANumber') : null}>
-      {(field) => (
-        <Input
-          {...field}
-          inputMode="decimal"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={cn('tabular-nums text-right', className)}
-        />
-      )}
-    </FormField>
-  );
-}

@@ -11,6 +11,25 @@ describe('parseNumber', () => {
     expect(parseNumber('abc', 'de')).toBeNull();
     expect(parseNumber('1,2,3', 'de')).toBeNull();
   });
+
+  test('rejects the other language format instead of misreading it', () => {
+    expect(parseNumber('1.234,5', 'en')).toBeNull();
+    expect(parseNumber('1,234.5', 'de')).toBeNull();
+    expect(parseNumber('1.23', 'de')).toBeNull();
+    expect(parseNumber('12.34', 'de')).toBeNull();
+    expect(parseNumber('1.234', 'de')).toBe(1234);
+    expect(parseNumber('-0,5', 'de')).toBe(-0.5);
+    expect(parseNumber(',5', 'de')).toBe(0.5);
+    expect(parseNumber('-', 'de')).toBeNull();
+  });
+});
+
+test('an unreadable price, fee or rate blocks saving', () => {
+  const buy = { ...EMPTY_BOOKING, type: 'BUY' as const, date: '2026-01-02', securityUuid: 's', portfolioUuid: 'p', accountUuid: 'a', shares: '2', price: '10', amount: '20' };
+  expect(missingField(buy, 'en')).toBeNull();
+  expect(missingField({ ...buy, fees: 'abc' }, 'en')).toBe('fees');
+  expect(missingField({ ...buy, price: '1.234,5' }, 'en')).toBe('price');
+  expect(missingField({ ...buy, fxRate: 'x' }, 'en')).toBe('fxRate');
 });
 
 describe('trade math like PP', () => {
