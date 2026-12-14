@@ -12,29 +12,29 @@
 
 Folio keeps **100% native compatibility** with your existing `.portfolio` and `.xml` files and delegates **all financial math** to the unmodified Portfolio Performance core — while giving you a modern, installable PWA for Desktop & Mobile, a single-container homelab footprint (~120–150 MiB RAM), and an agent-ready REST/MCP architecture.
 
-## What's new in v0.3
+## Highlights
 
-- **Edit your data in Folio:** full-screen masks for bookings (every PP booking type, incl. edit, delete and foreign currency), accounts & depots, securities (master data, quote feeds, prices, events), classifications, savings plans and portfolio files. Analysis views stay free of edit controls; you reach a mask through the ⋯ menu of the page you are on.
-- **Savings plans book themselves** like in PP desktop: plans marked "book automatically" get their due executions booked.
-- **Stock splits** with a wizard that adjusts earlier bookings and prices like PP's split wizard.
-- **Watchlists v2:** list and detail side by side, columns chosen per watchlist.
-- **Log** shows every change as readable text (old → new values) and who made it (app, agent, automatic booking).
+- **Your PP file, in the browser and on your phone:** the same `.portfolio` / `.xml` file the desktop app uses, read and written by the unmodified PP core. Desktop and Folio can work on it side by side.
+- **Every number from PP itself:** TTWROR, IRR, FIFO cost basis, multi-currency, taxes and fees come straight from the core, so the results match the desktop app.
+- **Built for people who don't want to type bookings:** PDF and CSV import with PP's 100+ bank extractors, and an AI agent can maintain the portfolio over MCP. Masks are there for the corrections.
+- **Installable app (PWA)** for desktop and mobile, dark and light, English and German, in one small container (~150 MiB RAM).
+- **Safe writes:** a backup before every change, atomic saves that respect edits from the desktop app, and a log of every change with one-tap restore.
 
-## From v0.2
+## Features
 
-- **Agent write access over REST and MCP:** every change to a portfolio file is an operation in one catalog (accounts, depots, securities, prices, transactions, taxonomies, watchlists, savings plans, custom attributes, files), applied as an atomic changeset (`POST /api/v1/files/{id}/changes`, MCP `folio_apply_changes`, `dryRun` preview). The native Streamable HTTP MCP server (`POST /mcp`) offers **35 tools**, accounting-rules resources and the `folio-broker-sync` prompt (`dryRun` → commit → `reconcile` → rollback) for AI agents.
-- **PDF & CSV import:** drag-and-drop or Android share target, powered by Portfolio Performance's 100+ bank extractors, with a preview, per-file progress, duplicate marking and depot preselection before anything is booked.
-- **Quote sources:** sign in with your Portfolio Performance account for PP's quote service, add API keys (EODHD, Alpha Vantage, Finnhub, ...) or import them from the desktop `.prefs` file; ECB exchange rates included.
-- **Alerts and Log:** missing quote sources, expired logins and backend errors show up under *Alerts* with a badge; *Log* lists every change with its operations, and a backup before each write allows a one-tap restore.
-- **Safe persistence:** atomic writes with `mtime`/hash guard next to PP desktop, tiered backup retention, and a BFS model checker (`.agents/skills/verify-folio-persistence/`) that verifies the save protocol in CI.
+- **Analysis:** overview with performance chart, period KPIs and PP's custom reporting periods; holdings as list or donut; bookings; accounts and depots; dividends by month and year; open and closed trades; allocation by any PP classification (donut, over time, treemap). One page per security with chart, buy/sell markers, bookings, trades and dividends.
+- **Global filter:** account, depot or classification categories, applied to every view; any reporting currency.
+- **Data maintenance:** create, edit and delete bookings of every PP type, accounts and depots, securities with quote feeds and prices, classifications, savings plans (with automatic booking like PP) and stock splits. Analysis pages stay clean; masks open from the ⋯ menu.
+- **Import:** PDF and CSV via drag and drop or the Android share menu, with preview and duplicate check.
+- **Quotes:** PP's own quote service (with your PP account), API-key sources (EODHD, Alpha Vantage, Finnhub, ...) imported from the desktop settings, ECB exchange rates, optional nightly updates.
+- **Watchlists** with columns chosen per list.
+- **Alerts and Log:** missing quote sources, expired logins and errors show up under *Alerts*; *Log* shows every change as readable old → new values and who made it.
+- **Agents & API:** REST API and a built-in MCP server (35 tools) that applies changes as one atomic changeset with a dry run, plus a broker-sync prompt for AI agents.
+- **Several portfolio files**, optional password protection and a read-only mode.
 
-## Views
+### How much of Portfolio Performance is covered?
 
-- **Overview:** total value, period KPIs (gain, TTWROR, IRR, cash), performance chart (`Value` / `Return %`, timeframes plus PP's custom reporting periods), allocation donut and top holdings.
-- **Holdings, Transactions, Accounts & Depots, Watchlist:** positions as list or donut, infinite-scroll bookings, cash accounts with running balance and depots with positions, PP watchlists with prices. One security page shows position, chart with buy/sell markers, bookings, trades and dividends.
-- **Allocation, Dividends, Trades:** taxonomy donut / over time / treemap, monthly and annual dividends, FIFO-matched open and closed trades.
-- **Global filter:** account or depot and taxonomy categories (multi-select), applied to every view; reporting currency in *Settings*.
-- **Settings:** theme, language, currency, quote sources and accounting rules. Dark and light theme, English and German, installable PWA, multiple portfolio files, first start without a file.
+The [PP compatibility matrix](https://r0gner.github.io/folio/compat/) tracks 183 desktop features one by one. As of v0.3.0 Folio covers about **52 %** of them weighted by everyday use (44 % unweighted), and **61 %** are usable through the API. Desktop-only features such as the update check are not counted; the page shows what is done, partial and open per area.
 
 ## Quickstart (Docker)
 
