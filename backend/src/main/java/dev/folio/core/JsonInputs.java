@@ -33,7 +33,15 @@ public final class JsonInputs {
     public static ObjectMapper applyTo(ObjectMapper mapper) {
         mapper.coercionConfigFor(LogicalType.Boolean).setCoercion(CoercionInputShape.Integer, CoercionAction.Fail);
         mapper.coercionConfigFor(LogicalType.Boolean).setCoercion(CoercionInputShape.String, CoercionAction.Fail);
-        mapper.registerModule(new SimpleModule("folio-input").addDeserializer(String.class, new TextDeserializer()));
+        // Numbers must be JSON numbers: "2" for 2 hides client bugs and lets an unchecked string write (#513).
+        for (LogicalType t : new LogicalType[] {LogicalType.Integer, LogicalType.Float}) {
+            mapper.coercionConfigFor(t).setCoercion(CoercionInputShape.String, CoercionAction.Fail);
+        }
+        // A fraction for a whole-number field (e.g. a weight of 12.5) must fail, not be truncated (#503).
+        mapper.coercionConfigFor(LogicalType.Integer).setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
+        mapper.registerModule(new SimpleModule("folio-input")
+            .addDeserializer(String.class, new TextDeserializer())
+            .addDeserializer(java.time.LocalDate.class, new DateDeserializer()));
         return mapper;
     }
 
@@ -56,6 +64,33 @@ public final class JsonInputs {
             i += Character.charCount(cp);
         }
         return null;
+    }
+
+    /**
+     * Dates are strings "YYYY-MM-DD" only: Jackson would read a JSON number as epoch days (#501) and
+     * a date-time by dropping its time of day (#534).
+     */
+    private static final class DateDeserializer extends StdScalarDeserializer<java.time.LocalDate> {
+        private static final java.util.regex.Pattern ISO = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+        DateDeserializer() {
+            super(java.time.LocalDate.class);
+        }
+
+        @Override
+        public java.time.LocalDate deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+            if (p.currentToken() != com.fasterxml.jackson.core.JsonToken.VALUE_STRING) {
+                throw MismatchedInputException.from(p, java.time.LocalDate.class,
+                    "a date must be a string YYYY-MM-DD");
+            }
+            String text = p.getText().trim();
+            try {
+                if (ISO.matcher(text).matches()) return java.time.LocalDate.parse(text);
+            } catch (java.time.format.DateTimeParseException e) {
+                // falls through: reported like any unreadable date, with the value
+            }
+            throw ctxt.weirdStringException(text, java.time.LocalDate.class, "expected a date (YYYY-MM-DD)");
+        }
     }
 
     private static final class TextDeserializer extends StdScalarDeserializer<String> {

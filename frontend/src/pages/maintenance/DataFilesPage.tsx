@@ -92,7 +92,7 @@ function FileList({ files, selected, onSelect }: { files: readonly PortfolioFile
                 <span className="font-medium text-fg truncate">{f.name}</span>
                 {f.id === selectedFileId && <Badge className="shrink-0">{t('data.files.current')}</Badge>}
               </div>
-              <div className="text-[11px] text-fg-subtle truncate">
+              <div className="text-[11px] text-fg-muted truncate">
                 {[f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')}
               </div>
             </>
@@ -108,6 +108,7 @@ function FileEditor({ file }: { file: PortfolioFileSummary }) {
   const navigate = useNavigate();
   const { selectedFileId, setSelectedFileId, locale } = usePortfolio();
   const mutation = useDataChangesMutation(file.id);
+  const writeLock = useWriteLockReason();
   const stored = useMemo(() => ({ baseCurrency: file.baseCurrency }), [file.baseCurrency]);
   const draft = useDraft(`folio.draft.${file.id}.file`, stored);
   const empty = file.transactionsCount === 0;
@@ -171,7 +172,7 @@ function FileEditor({ file }: { file: PortfolioFileSummary }) {
       </dl>
       <FormField label={t('data.files.baseCurrency')} hint={empty ? undefined : t('data.files.baseCurrencyLocked')}>
         {(f) => (
-          <Select value={draft.values.baseCurrency} onValueChange={(next) => draft.set('baseCurrency', next)} disabled={!empty}>
+          <Select value={draft.values.baseCurrency} onValueChange={(next) => draft.set('baseCurrency', next)} disabled={!empty || Boolean(writeLock)}>
             <SelectTrigger {...f} className="w-full h-9 text-sm">
               <SelectValue />
             </SelectTrigger>
@@ -191,6 +192,7 @@ function FileEditor({ file }: { file: PortfolioFileSummary }) {
 
 function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel: () => void }) {
   const { t } = useTranslation();
+  const writeLock = useWriteLockReason();
   const create = useAddPortfolioFileMutation();
   const importFile = useAddPortfolioFileMutation();
   const [name, setName] = useState('');
@@ -201,19 +203,22 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
 
   return (
     <div className="space-y-0 md:space-y-5">
-      <PageSection detached title={t('data.files.importTitle')} className="pb-3.5 md:pb-5">
-        <div className="px-3.5 md:px-5 space-y-3">
-          <DropZone
-            accept=".portfolio,.xml"
-            onFiles={(files) => importFile.mutate(files[0], { onSuccess: (f) => onCreated(f.id) })}
-            title={t('welcome.importTitle')}
-            hint={t('welcome.importHint')}
-            buttonLabel={t('welcome.choose')}
-            busy={importFile.isPending}
-          />
-          <MutationError mutation={importFile} />
-        </div>
-      </PageSection>
+      {/* Read-only: no import; the create form below shows the read-only notice (#508). */}
+      {!writeLock && (
+        <PageSection detached title={t('data.files.importTitle')} className="pb-3.5 md:pb-5">
+          <div className="px-3.5 md:px-5 space-y-3">
+            <DropZone
+              accept=".portfolio,.xml"
+              onFiles={(files) => importFile.mutate(files[0], { onSuccess: (f) => onCreated(f.id) })}
+              title={t('welcome.importTitle')}
+              hint={t('welcome.importHint')}
+              buttonLabel={t('welcome.choose')}
+              busy={importFile.isPending}
+            />
+            <MutationError mutation={importFile} />
+          </div>
+        </PageSection>
+      )}
       <EditorPane
         formId="file-new"
         title={t('data.files.createTitle')}

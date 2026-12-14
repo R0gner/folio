@@ -20,7 +20,7 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 - **Detail.** Open `/data/files/sample --viewport 1440x900`. The counts match `GET /files`. `Download` delivers `sample.xml`.
 - **New.** Press `New file`, enter `Zweite Datei`, press `Create`. The URL becomes `/data/files/zweite-datei`, the header switcher appears, and the new file is open with one depot and one account.
 - **Base currency.** On the new, empty file change `Base currency` to `USD` and save; `GET /files` shows USD. On `sample` the field is disabled.
-- **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone.
+- **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. Deep links show the read-only notice, no import drop zone and a disabled base currency.
 
 ## Gotchas
 

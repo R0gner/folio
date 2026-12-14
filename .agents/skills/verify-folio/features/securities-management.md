@@ -11,7 +11,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
   - `Set` adds or overwrites one close (`instrument.setPrices`).
   - The bottom row deletes a date range, or all prices, after a confirmation (`instrument.deletePrices`).
   - `Fetch now` downloads from the feed (`instrument.refreshQuotes`, only for non-manual feeds).
-- `security-events` (tab `Events` / `Ereignisse`, `?tab=events`) adds notes and stock splits (`new:old`). A split with `Adjust holdings and prices` on (default) works like PP's split wizard after a confirmation: shares of every booking and every price (latest quote included) before the date are converted and the event is recorded (`instrument.split`); switched off, the split is only recorded. Swiping an event (or the bin on hover) removes it, with `Undo` in a snackbar (`instrument.addEvent|deleteEvent`).
+- `security-events` (tab `Events` / `Ereignisse`, `?tab=events`) adds notes and stock splits (`new:old`). A split with `Adjust holdings and prices` on (default) works like PP's split wizard after a confirmation: shares of every booking and every price (latest quote included) before the date are converted and the event is recorded (`instrument.split`); switched off, the split is only recorded. The ratio needs two different positive sides; a decimal comma is sent as a point. A delete range with `From` after `To` cannot be confirmed. Swiping an event (or the bin on hover) removes it, with `Undo` in a snackbar (`instrument.addEvent|deleteEvent`).
 
 ## How to get to it (user POV)
 

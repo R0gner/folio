@@ -926,7 +926,8 @@
       "splitAdjust": "Adjust holdings and prices (like PP's wizard)",
       "applySplit": "Apply split",
       "splitConfirmTitle": "Apply split {{ratio}} to “{{name}}”?",
-      "splitConfirmText": "Shares of all bookings and all prices before {{date}} are converted. Undo via backups."
+      "splitConfirmText": "Shares of all bookings and all prices before {{date}} are converted. Undo via backups.",
+      "rangeReversed": "\"From\" is after \"To\""
     },
     "taxonomies": {
       "edit": "Edit classification",
