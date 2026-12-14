@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CalendarClock, CandlestickChart, Download, FileText, FlaskConical, Plus } from 'lucide-react';
+import { CalendarClock, CandlestickChart, Download, FileText, FlaskConical, PieChart, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
+import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -181,6 +182,7 @@ function SecurityEditor({
     { value: 'master' as const, label: t('data.securities.tabs.master'), icon: FileText },
     { value: 'quotes' as const, label: t('data.securities.tabs.quotes'), icon: CandlestickChart },
     { value: 'events' as const, label: t('data.securities.tabs.events'), icon: CalendarClock },
+    { value: 'classification' as const, label: t('data.securities.tabs.classification'), icon: PieChart },
   ];
   const index = tabs.findIndex((x) => x.value === tab);
   return (
@@ -200,6 +202,7 @@ function SecurityEditor({
         {tab === 'master' && <MasterForm target={target} security={security} instruments={instruments} onCreated={onCreated} onDeleted={onDeleted} />}
         {tab === 'quotes' && security && <QuotesTab security={security} />}
         {tab === 'events' && security && <EventsTab security={security} />}
+        {tab === 'classification' && security && <ClassificationTab uuid={security.uuid} />}
       </TabPanel>
     </div>
   );

@@ -77,6 +77,7 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/data\/transactions\/.+/, parent: '/transactions' },
   { pattern: /^\/data\/accounts(\/.*)?$/, parent: '/accounts' },
   { pattern: /^\/data\/securities\/.+/, parent: '/data/securities' },
+  { pattern: /^\/data\/taxonomies\/.+/, parent: '/taxonomies' },
 ];
 
 /** Sidebar sections that start collapsed (rarely used): management views without an analysis counterpart. */
@@ -139,11 +140,20 @@ export function dataTransactionPath(target: string, params?: Record<string, stri
 }
 
 /** Tabs of the security editor; `?tab=` selects one. */
-export const SECURITY_EDIT_TABS = ['master', 'quotes', 'events'] as const;
+export const SECURITY_EDIT_TABS = ['master', 'quotes', 'events', 'classification'] as const;
 export type SecurityEditTab = (typeof SECURITY_EDIT_TABS)[number];
 
 /** Securities management; `new` creates one. */
 export function dataSecurityPath(target?: string, tab?: SecurityEditTab): string {
   if (!target) return '/data/securities';
   return tab && tab !== 'master' ? `/data/securities/${target}?tab=${tab}` : `/data/securities/${target}`;
+}
+
+/** Classification mask of one taxonomy (`new` creates one); `category` opens a category (`new` adds one under `parent`). */
+export function dataTaxonomyPath(target: string, category?: string, parent?: string): string {
+  const query = new URLSearchParams();
+  if (category) query.set('category', category);
+  if (parent) query.set('parent', parent);
+  const q = query.toString();
+  return q ? `/data/taxonomies/${target}?${q}` : `/data/taxonomies/${target}`;
 }

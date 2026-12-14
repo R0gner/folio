@@ -547,6 +547,16 @@ export function useTransactionDraftQuery(uuid: string | undefined, live = true) 
   });
 }
 
+export function useTaxonomyStructureQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['taxonomy-structure', selectedFileId],
+    queryFn: () => api.getTaxonomyStructure(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+  });
+}
+
 export function useQuoteFeedsQuery() {
   const { authenticated } = useAuth();
   return useQuery({

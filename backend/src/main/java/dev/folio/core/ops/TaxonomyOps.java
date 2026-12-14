@@ -394,4 +394,38 @@ public final class TaxonomyOps {
         }
         return new TaxonomyState(taxonomy.getId(), taxonomy.getName(), template, cats);
     }
+
+    /** One assigned security or cash account of a category, weight 1..10000. */
+    public record StructureAssignment(String uuid, String name, String kind, int weight) {}
+
+    /** A category with its target weight (0..10000 of its parent), note, sub-categories and assignments. */
+    public record StructureCategory(String id, String name, @dev.folio.core.model.Nullable String color,
+                               @dev.folio.core.model.Nullable String note, int weight,
+                               List<StructureCategory> children, List<StructureAssignment> assignments) {}
+
+    /** A taxonomy as edited (not valued): its category tree and every assignment, held or not. */
+    public record StructureTaxonomy(String id, String name, String rootId, List<StructureCategory> categories) {}
+
+    public record TaxonomyStructure(String fileId, List<StructureTaxonomy> taxonomies) {}
+
+    /** The editable structure of every taxonomy of the file (the classification mask reads this). */
+    public static TaxonomyStructure describe(String fileId, Client client) {
+        return new TaxonomyStructure(fileId, client.getTaxonomies().stream()
+            .map(tx -> new StructureTaxonomy(tx.getId(), tx.getName(), tx.getRoot().getId(),
+                tx.getRoot().getChildren().stream().map(TaxonomyOps::describe).toList()))
+            .toList());
+    }
+
+    private static StructureCategory describe(Classification c) {
+        List<StructureAssignment> assignments = c.getAssignments().stream()
+            .map(a -> {
+                InvestmentVehicle v = a.getInvestmentVehicle();
+                return new StructureAssignment(v.getUUID(), v.getName(), v instanceof Security ? "SECURITY" : "ACCOUNT",
+                    a.getWeight());
+            })
+            .sorted(Comparator.comparing(StructureAssignment::name, String.CASE_INSENSITIVE_ORDER))
+            .toList();
+        return new StructureCategory(c.getId(), c.getName(), c.getColor(), trimToNull(c.getNote()), c.getWeight(),
+            c.getChildren().stream().map(TaxonomyOps::describe).toList(), assignments);
+    }
 }

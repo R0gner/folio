@@ -882,7 +882,8 @@
       "tabs": {
         "master": "Stammdaten",
         "quotes": "Kurse",
-        "events": "Ereignisse"
+        "events": "Ereignisse",
+        "classification": "Klassifizierung"
       },
       "feed": "Historische Kurse",
       "latestFeed": "Aktueller Kurs",
@@ -920,6 +921,42 @@
       "removeEvent": "Ereignis vom {{date}} entfernen",
       "eventRemoved": "Ereignis entfernt",
       "edit": "Wertpapier bearbeiten"
+    },
+    "taxonomies": {
+      "edit": "Klassifizierung bearbeiten",
+      "new": "Neue Klassifizierung",
+      "newCategory": "Neue Kategorie",
+      "selectHint": "Kategorie auswählen",
+      "notFound": "Klassifizierung nicht gefunden.",
+      "categoryNotFound": "Kategorie nicht gefunden.",
+      "noCategories": "Noch keine Kategorien",
+      "category": "Kategorie",
+      "template": "Vorlage",
+      "emptyTemplate": "Leer",
+      "templates": {
+        "assetclasses": "Anlageklassen",
+        "regions": "Regionen",
+        "regions-msci": "Regionen (MSCI)",
+        "industry-gics": "Branchen (GICS)",
+        "industry-gics-1st-level": "Branchen (GICS, Sektoren)",
+        "industry-simple": "Branchen (vereinfacht)",
+        "kommer": "Kommer-Strategie",
+        "security-type": "Wertpapierart"
+      },
+      "name": "Name",
+      "nameFromTemplate": "Leer lassen für den Namen der Vorlage",
+      "taxonomy": "Klassifizierung",
+      "deleteTaxonomyText": "Die Klassifizierung mit allen Kategorien und Zuordnungen wird gelöscht.",
+      "deleteCategoryText": "Die Kategorie mit Unterkategorien und Zuordnungen wird gelöscht.",
+      "color": "Farbe",
+      "weight": "Zielgewicht %",
+      "parent": "Übergeordnet",
+      "topLevel": "Oberste Ebene",
+      "assigned": "Zugeordnet",
+      "share": "Anteil",
+      "unassigned": "Nicht zugeordnet",
+      "addAssignment": "Kategorie zuordnen",
+      "overAllocated": "Die Anteile ergeben mehr als 100 %."
     }
   }
 }

@@ -22,6 +22,8 @@ import {
 } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
+import { useEditActions } from '@/hooks/useEditActions';
+import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
@@ -45,6 +47,7 @@ export function TaxonomiesPage() {
   const taxonomies = useMemo(() => taxonomiesQuery.data?.taxonomies ?? [], [taxonomiesQuery.data]);
   const activeCurrency = taxonomiesQuery.data?.currency ?? currency;
   const activeTaxonomy = useMemo(() => resolveActiveTaxonomy(taxonomies), [resolveActiveTaxonomy, taxonomies]);
+  usePageActions(useEditActions({ kind: 'taxonomies', selected: activeTaxonomy?.id }));
   const historyQuery = useTaxonomyHistoryQuery(viewMode === 'history' ? activeTaxonomy?.id : null);
   const [showTree, setShowTree] = usePersistentState('folio.taxonomies.tree', false, { storage: 'local' });
   // Persistent slice labels need the width of a desktop card; phones keep the legend below the ring.

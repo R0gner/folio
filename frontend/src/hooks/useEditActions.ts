@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Landmark, Pencil, Plus, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PageAction } from '@/lib/pageActions';
-import { dataAccountPath, dataSecurityPath, dataTransactionPath } from '@/lib/routes';
+import { dataAccountPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath } from '@/lib/routes';
 import { useAccountsQuery, useCanWrite } from './useQueries';
 
 /**
@@ -17,7 +17,9 @@ export type EditContext =
   /** Accounts & depots view, `selected` = the account or depot whose statement is open. */
   | { kind: 'accounts'; selected?: string }
   /** Security detail page. */
-  | { kind: 'security'; uuid: string };
+  | { kind: 'security'; uuid: string }
+  /** Allocation view, `selected` = the taxonomy on screen. */
+  | { kind: 'taxonomies'; selected?: string };
 
 export function useEditActions(context: EditContext): readonly PageAction[] {
   const { t } = useTranslation();
@@ -42,6 +44,15 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
           newBooking({ security: context.uuid }),
           { id: 'edit', label: t('data.securities.edit'), icon: Pencil, onSelect: () => navigate(dataSecurityPath(context.uuid)) },
         ];
+      case 'taxonomies': {
+        const items: PageAction[] = [];
+        if (context.selected) {
+          const id = context.selected;
+          items.push({ id: 'edit', label: t('data.taxonomies.edit'), icon: Pencil, group: 'item', onSelect: () => navigate(dataTaxonomyPath(id)) });
+        }
+        items.push({ id: 'new-taxonomy', label: t('data.taxonomies.new'), icon: Plus, onSelect: () => navigate(dataTaxonomyPath('new')) });
+        return items;
+      }
       case 'accounts': {
         const { selected } = context;
         const isDepot = Boolean(selected && accounts?.portfolios.some((p) => p.uuid === selected));

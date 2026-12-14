@@ -27,6 +27,7 @@ import type {
   QuoteRefreshResponse,
   QuoteSourcesStatus,
   QuoteFeedList,
+  TaxonomyStructure,
   FeedTestInput,
   FeedTestResult,
   RestoreBackupResponse,
@@ -690,6 +691,10 @@ export const api = {
   /** One stored booking in the fields of `transaction.update` (booking editor). */
   getTransactionDraft: (fileId: string, uuid: string) =>
     request<TransactionDraft>(`/files/${encodeURIComponent(fileId)}/transactions/${encodeURIComponent(uuid)}`),
+
+  /** Every taxonomy's category tree with weights, notes and all assignments (classification masks). */
+  getTaxonomyStructure: (fileId: string) =>
+    request<TaxonomyStructure>(`/files/${encodeURIComponent(fileId)}/taxonomy-structure`),
 
   /** PP core's quote feeds (security mask: historical and latest quote source). */
   getQuoteFeeds: () =>

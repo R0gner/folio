@@ -1069,6 +1069,30 @@ export interface SourceStatus {
   version: string;
 }
 
+export interface StructureAssignment {
+  uuid: string;
+  name: string;
+  kind: string;
+  weight: number;
+}
+
+export interface StructureCategory {
+  id: string;
+  name: string;
+  color: string | null;
+  note: string | null;
+  weight: number;
+  children: StructureCategory[];
+  assignments: StructureAssignment[];
+}
+
+export interface StructureTaxonomy {
+  id: string;
+  name: string;
+  rootId: string;
+  categories: StructureCategory[];
+}
+
 export interface TaxonomiesReport {
   fileId: string;
   filter: string;
@@ -1133,6 +1157,11 @@ export interface TaxonomyPositionItem {
   type: string;
   marketValue: number;
   weight: number | null;
+}
+
+export interface TaxonomyStructure {
+  fileId: string;
+  taxonomies: StructureTaxonomy[];
 }
 
 export interface TaxonomyTree {

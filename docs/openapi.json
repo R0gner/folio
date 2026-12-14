@@ -2650,6 +2650,49 @@
         }
       }
     },
+    "/api/v1/files/{id}/taxonomy-structure" : {
+      "get" : {
+        "operationId" : "getFilesByIdTaxonomyStructure",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaxonomyStructure"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/trades" : {
       "get" : {
         "operationId" : "getFilesByIdTrades",
@@ -8072,6 +8115,104 @@
           "version"
         ]
       },
+      "StructureAssignment" : {
+        "type" : "object",
+        "properties" : {
+          "uuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "weight" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "uuid",
+          "name",
+          "kind",
+          "weight"
+        ]
+      },
+      "StructureCategory" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "color" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "note" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "weight" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StructureCategory"
+            }
+          },
+          "assignments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StructureAssignment"
+            }
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "color",
+          "note",
+          "weight",
+          "children",
+          "assignments"
+        ]
+      },
+      "StructureTaxonomy" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rootId" : {
+            "type" : "string"
+          },
+          "categories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StructureCategory"
+            }
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "rootId",
+          "categories"
+        ]
+      },
       "TaxonomiesReport" : {
         "type" : "object",
         "properties" : {
@@ -8336,6 +8477,24 @@
           "type",
           "marketValue",
           "weight"
+        ]
+      },
+      "TaxonomyStructure" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "taxonomies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StructureTaxonomy"
+            }
+          }
+        },
+        "required" : [
+          "fileId",
+          "taxonomies"
         ]
       },
       "TaxonomyTree" : {

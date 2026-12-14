@@ -1,0 +1,166 @@
+import { useMemo, useState } from 'react';
+import { Plus, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { StructureTaxonomy } from '@/api/types';
+import { PageSection } from '@/components/layout/Page';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useDataChangesMutation, useTaxonomyStructureQuery, useWriteLockReason } from '@/hooks/useQueries';
+import { flattenCategories, fromPercent, toPercent } from '@/lib/taxonomyForm';
+
+interface Row {
+  categoryId: string;
+  weight: string;
+}
+
+/**
+ * Classification of one security or cash account: per taxonomy its categories with their shares (PP's
+ * "Klassifizierung" tab in the security dialog). Saving replaces the vehicle's assignments in that
+ * taxonomy (taxonomy.assign); shares add up to at most 100 %.
+ */
+export function ClassificationTab({ uuid }: { uuid: string }) {
+  const structure = useTaxonomyStructureQuery();
+  return (
+    <QueryState query={structure} loading={<ListSkeleton className="p-3.5" rows={4} />}>
+      {(data) => (
+        <div className="space-y-0 md:space-y-5">
+          {data.taxonomies.map((taxonomy) => (
+            <TaxonomyAssignment key={taxonomy.id} taxonomy={taxonomy} uuid={uuid} />
+          ))}
+        </div>
+      )}
+    </QueryState>
+  );
+}
+
+function TaxonomyAssignment({ taxonomy, uuid }: { taxonomy: StructureTaxonomy; uuid: string }) {
+  const { locale } = usePortfolio();
+  const flat = useMemo(() => flattenCategories(taxonomy.categories), [taxonomy.categories]);
+  const initial = useMemo<Row[]>(
+    () =>
+      flat.flatMap((c) =>
+        c.node.assignments.filter((a) => a.uuid === uuid).map((a) => ({ categoryId: c.node.id, weight: toPercent(a.weight, locale) })),
+      ),
+    [flat, uuid, locale],
+  );
+  // Remount on server changes so the form starts from the saved state.
+  return <AssignmentForm key={JSON.stringify(initial)} taxonomy={taxonomy} uuid={uuid} flat={flat} initial={initial} />;
+}
+
+function AssignmentForm({
+  taxonomy,
+  uuid,
+  flat,
+  initial,
+}: {
+  taxonomy: StructureTaxonomy;
+  uuid: string;
+  flat: ReturnType<typeof flattenCategories>;
+  initial: Row[];
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const mutation = useDataChangesMutation();
+  const writeLock = useWriteLockReason();
+  const [rows, setRows] = useState<Row[]>(initial);
+  const weights = rows.map((r) => fromPercent(r.weight, locale));
+  const sum = weights.reduce<number>((s, w) => s + (w ?? 0), 0);
+  const valid =
+    rows.every((r, i) => r.categoryId && weights[i] !== null && (weights[i] ?? 0) > 0) &&
+    new Set(rows.map((r) => r.categoryId)).size === rows.length &&
+    sum <= 10000;
+  const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
+  const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  const free = Math.max(0, 10000 - sum);
+
+  return (
+    <PageSection detached title={taxonomy.name} aside={rows.length > 0 ? `${toPercent(sum, locale)} %` : undefined}>
+      <div className="px-3.5 pb-3 md:px-5 space-y-2">
+        {rows.length === 0 && <p className="text-sm text-fg-muted py-1">{t('data.taxonomies.unassigned')}</p>}
+        {rows.map((r, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <Select value={r.categoryId} onValueChange={(next) => update(i, { categoryId: next })} disabled={Boolean(writeLock)}>
+              <SelectTrigger aria-label={t('data.taxonomies.category')} className="flex-1 min-w-0 h-9 text-sm">
+                <SelectValue placeholder={t('data.taxonomies.category')} />
+              </SelectTrigger>
+              <SelectContent>
+                {flat.map((c) => (
+                  <SelectItem key={c.node.id} value={c.node.id}>
+                    {c.path}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              aria-label={t('data.taxonomies.share')}
+              inputMode="decimal"
+              autoComplete="off"
+              value={r.weight}
+              disabled={Boolean(writeLock)}
+              onChange={(e) => update(i, { weight: e.target.value })}
+              className="w-20 tabular-nums text-right"
+            />
+            <span className="text-sm text-fg-muted" aria-hidden="true">
+              %
+            </span>
+            {!writeLock && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('data.delete')}
+                onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))}
+                className="h-8 w-8 tap:h-9 tap:w-9 text-fg-muted"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        ))}
+        {!writeLock && (
+          <div className="flex items-center gap-2 pt-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={free === 0 || flat.length === 0}
+              onClick={() => setRows((rs) => [...rs, { categoryId: '', weight: toPercent(free, locale) }])}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('data.taxonomies.addAssignment')}
+            </Button>
+            <span className="flex-1" />
+            {dirty && (
+              <>
+                <Button variant="secondary" size="sm" onClick={() => setRows(initial)}>
+                  {t('data.discard')}
+                </Button>
+                <Button
+                  size="sm"
+                  busy={mutation.isPending}
+                  disabled={!valid}
+                  onClick={() =>
+                    mutation.mutate([
+                      {
+                        op: 'taxonomy.assign',
+                        input: {
+                          taxonomyId: taxonomy.id,
+                          assignments: [{ uuid, categories: rows.map((r, i) => ({ categoryId: r.categoryId, weight: weights[i] ?? 10000 })) }],
+                        },
+                      },
+                    ])
+                  }
+                >
+                  {t('data.save')}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+        {sum > 10000 && <p className="text-xs text-negative">{t('data.taxonomies.overAllocated')}</p>}
+        <MutationError mutation={mutation} />
+      </div>
+    </PageSection>
+  );
+}

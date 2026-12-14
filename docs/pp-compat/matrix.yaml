@@ -2253,8 +2253,9 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.0
+    note: Anlegen (leer/Vorlage), umbenennen, löschen in der Klassifizierungsmaske; kein Kopieren, keine Reihenfolge
   api:
     status: partial
     since: 0.2.8
@@ -2275,8 +2276,9 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.0
+    note: Anlegen, umbenennen, färben, Zielgewicht, verschieben (Elternkategorie), löschen; Sortieren nur per API
   api:
     status: done
     since: 0.2.8
@@ -2297,9 +2299,9 @@ features:
     since: 0.1.0
     note: Zuordnungen nur als Positionen im Donut-Drilldown (nur gehaltene); Zuordnungsgewicht nicht sichtbar; Baum (0.2.10) zeigt nur Kategorien
   edit:
-    status: open
-    since: null
-    note: kein Drag & Drop/Dialog
+    status: partial
+    since: 0.3.0
+    note: Wertpapiermaske, Reiter Klassifizierung (Kategorien mit Anteil je Klassifizierung); Konten nur per API
   api:
     status: partial
     since: 0.1.0
