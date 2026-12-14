@@ -49,8 +49,11 @@ jobs:
             # Image build + smoke/E2E test only when packaging (or the E2E script) can break; Backend
             # and Frontend already compile and test the code that goes into it.
             echo "docker=$(has '^(docker/|backend/(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/)|frontend/(package(-lock)?\.json|vite\.config\.ts|index\.html|public/|scripts/e2e-)|\.github/workflows/ci\.yml$|LICENSE$|THIRD_PARTY_NOTICES\.md$)')"
-            # Swarm tooling tests (~1 s, stdlib Python) only when the skill itself changes.
-            echo "swarm=$(has '^(\.agents/skills/swarm-test/|\.github/workflows/ci\.yml$)')"
+            # Swarm tooling tests (~1 s, stdlib Python) when the skill changes or a file a calibration
+            # seed patches changes (otherwise a code PR silently breaks a seed).
+            seeds=$(sed -n 's|^+++ b/||p' .agents/skills/swarm-test/calibration/seeds/*.patch | sort -u)
+            if grep -qE '^(\.agents/skills/swarm-test/|\.github/workflows/ci\.yml$)' changed.txt \
+              || grep -qxFf <(printf '%s\n' "$seeds") changed.txt; then echo swarm=true; else echo swarm=false; fi
           } >> "$GITHUB_OUTPUT"
 
   swarm:
