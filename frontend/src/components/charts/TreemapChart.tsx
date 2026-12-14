@@ -58,9 +58,11 @@ interface TreemapChartProps {
   currency: string;
   ariaLabel: string;
   className?: string;
+  /** Desktop: grow to fill the window (see `EChart` `fillViewport`). */
+  fillViewport?: boolean;
 }
 
-export function TreemapChart({ categories, currency, ariaLabel, className }: TreemapChartProps) {
+export function TreemapChart({ categories, currency, ariaLabel, className, fillViewport }: TreemapChartProps) {
   const { t } = useTranslation();
   const { theme, locale } = usePortfolio();
 
@@ -133,7 +135,7 @@ export function TreemapChart({ categories, currency, ariaLabel, className }: Tre
 
   return (
     <>
-      <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub />
+      <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub fillViewport={fillViewport} />
       {hasNegative && (
         <p className="flex items-center justify-center gap-1 pt-2 text-[11px] text-warning">
           <TriangleAlert className="h-3 w-3" aria-hidden="true" />

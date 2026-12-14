@@ -175,6 +175,7 @@ export function TaxonomiesPage() {
                                 currency={history.currency}
                                 ariaLabel={activeTaxonomy.name}
                                 className="h-[250px] sm:h-[300px]"
+                                fillViewport
                               />
                               <div className="px-1.5 pt-2 border-t border-border/60 flex justify-center md:justify-start">
                                 <TimeframeBar className="w-full md:w-auto" />
@@ -190,6 +191,7 @@ export function TaxonomiesPage() {
                           currency={activeCurrency}
                           ariaLabel={activeTaxonomy.name}
                           className="h-[260px] sm:h-[320px]"
+                          fillViewport
                         />
                       )}
                     </CardContent>

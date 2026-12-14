@@ -100,6 +100,24 @@ function executablePath() {
 }
 
 /** Visits every route in one browser context; returns problems and axe violations per route. */
+/**
+ * The visible viewport-filling chart (`EChart fillViewport`): its height and how far the page's end misses
+ * the window bottom. A chart held at its clamp bound (short or huge window) counts as filling.
+ */
+async function chartFill(page) {
+  return page.evaluate(() => {
+    const el = [...document.querySelectorAll('#folio-main [data-fill-viewport]')].find((e) => e.getClientRects().length);
+    const main = document.querySelector('#folio-main');
+    const content = main?.firstElementChild;
+    if (!el || !content) return null;
+    const height = el.getBoundingClientRect().height;
+    const [min, max] = (el.style.height.match(/clamp\((\d+)px,.*,\s*(\d+)px\)/) ?? []).slice(1).map(Number);
+    const end = content.getBoundingClientRect().bottom + window.scrollY + parseFloat(getComputedStyle(main).paddingBottom);
+    const clamped = height <= min + 1 || height >= max - 1;
+    return { height: Math.round(height), gap: clamped ? 0 : Math.round(Math.abs(end - window.innerHeight)) };
+  });
+}
+
 async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, theme) {
   const viewport = VIEWPORTS[viewportName];
   const phone = viewportName === 'phone';
@@ -178,6 +196,22 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           document.querySelector('#e2e-spacer')?.remove();
           window.scrollTo(0, 0);
         });
+      }
+    }
+    // Desktop: a page's main chart fills the window down to the bottom (within its clamp) instead of a fixed
+    // height. The taxonomy views History and Treemap are such charts; they are reached via the chart type switch.
+    if (!phone && route === '/taxonomies') {
+      const types = page.getByRole('group', { name: 'Chart type' });
+      if (await types.count()) {
+        for (const view of ['Over Time', 'Treemap']) {
+          await types.getByRole('button', { name: view }).click();
+          await settle('[aria-busy="true"]');
+          await page.waitForTimeout(100);
+          const fill = await chartFill(page);
+          if (!fill) problems.push(`taxonomies ${view}: no viewport-filling chart ([data-fill-viewport])`);
+          else if (fill.gap > 2) problems.push(`taxonomies ${view}: chart ${fill.height}px leaves the page ${fill.gap}px off the window bottom`);
+        }
+        await types.getByRole('button', { name: 'Donut' }).click();
       }
     }
     // The read-only pass checks write guards only; axe runs in the normal pass (the read-only notice badge differs).
