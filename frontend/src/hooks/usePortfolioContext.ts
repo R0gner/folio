@@ -65,6 +65,9 @@ export interface PortfolioContextValue {
   /** Whether the page's large title (PageHeader) is on screen; null when the page has none. */
   largeTitleInView: boolean | null;
   setLargeTitleInView: (inView: boolean | null) => void;
+  /** An overview page's title (PageHeader `section`, desktop) once it has scrolled out of view; else null. */
+  scrolledSectionTitle: string | null;
+  setScrolledSectionTitle: (title: string | null) => void;
   theme: ThemeMode;
   toggleTheme: () => void;
   locale: SupportedLocale;

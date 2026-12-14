@@ -211,7 +211,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { detailTitle, largeTitleInView } = usePortfolio();
+  const { detailTitle, largeTitleInView, scrolledSectionTitle } = usePortfolio();
   useStaleScopeReset();
   // Every route restores its scroll position on Back/Forward once its data is in (#475, #488, #504): owned
   // here so a new page or mask cannot forget it.
@@ -264,7 +264,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   // that large title has scrolled away. Until the header has mounted (loading, lazy chunk) the bar
   // stays empty too, otherwise it would flash a title and fade it out again on every open.
   const largeTitleShown = isDetailSubView && largeTitleInView !== false;
-  const compactDetailTitle = isDetailSubView && largeTitleInView === false ? detailTitle : null;
+  // Desktop: the bar takes over the page title once the content's title has scrolled away, for detail
+  // pages (their name) and overview pages (the section name) alike.
+  const compactDetailTitle = isDetailSubView
+    ? largeTitleInView === false
+      ? detailTitle
+      : null
+    : scrolledSectionTitle;
   // The bar text only changes while it is visible: a title arriving while the bar fades out (the
   // detail name replacing "Bestände") would otherwise blink through the fade.
   const [barTitle, setBarTitle] = useState(mobileTitle);
@@ -514,6 +520,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Desktop compact title of a detail page, once its large title has scrolled away */}
           <div className="hidden md:flex flex-1 min-w-0">
             <span
+              data-compact-title
               aria-hidden={!compactDetailTitle || undefined}
               className={cn(
                 'text-sm font-semibold tracking-tight text-fg truncate',

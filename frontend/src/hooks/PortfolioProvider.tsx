@@ -78,6 +78,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [taxonomyByFile, setTaxonomyByFile] = useState<Record<string, string>>({});
   const [detailTitle, setDetailTitle] = useState<string | null>(null);
   const [largeTitleInView, setLargeTitleInView] = useState<boolean | null>(null);
+  const [scrolledSectionTitle, setScrolledSectionTitle] = useState<string | null>(null);
 
   const locale: SupportedLocale = i18n.language.startsWith('de') ? 'de' : 'en';
 
@@ -238,6 +239,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setDetailTitle,
       largeTitleInView,
       setLargeTitleInView,
+      scrolledSectionTitle,
+      setScrolledSectionTitle,
       theme,
       toggleTheme,
       locale,
@@ -263,6 +266,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       resolveActiveTaxonomy,
       detailTitle,
       largeTitleInView,
+      scrolledSectionTitle,
       theme,
       toggleTheme,
       locale,

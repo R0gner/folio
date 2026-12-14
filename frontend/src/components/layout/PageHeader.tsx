@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -80,6 +80,9 @@ function SectionHeader({
   figure,
   className,
 }: PageHeaderProps) {
+  const { setScrolledSectionTitle } = usePortfolio();
+  const reportInView = useCallback((inView: boolean | null) => setScrolledSectionTitle(inView === false ? title : null), [title, setScrolledSectionTitle]);
+  const titleRef = useTitleInView(reportInView);
   const hasTopRow = Boolean(subtitle || actions || figure);
   const topRow = (padded: boolean) => (
     <div
@@ -92,7 +95,7 @@ function SectionHeader({
       )}
     >
       <div className="min-w-0">
-        <h1 className="hidden md:block print:block text-xl font-semibold tracking-tight text-fg break-words">{title}</h1>
+        <h1 ref={titleRef} data-page-title className="hidden md:block print:block text-xl font-semibold tracking-tight text-fg break-words">{title}</h1>
         {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums md:truncate">{subtitle}</p>}
         {figure && (
           <div className="md:mt-2">
@@ -146,6 +149,27 @@ function SectionHeader({
 // Top bar height (h-14 on desktop; the 48px mobile bar hides the title slightly early, which reads fine).
 const TOP_BAR_OFFSET = '-56px 0px 0px 0px';
 
+/**
+ * Reports whether the page title is visible below the top bar, so the bar can take the title over once it
+ * has scrolled away (null once the header unmounts). Every page title goes through this: the top bar's
+ * compact title depends on it.
+ */
+function useTitleInView(report: (inView: boolean | null) => void) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    report(true);
+    const observer = new IntersectionObserver(([entry]) => report(entry.isIntersecting), { rootMargin: TOP_BAR_OFFSET });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      report(null);
+    };
+  }, [report]);
+  return titleRef;
+}
+
 function LargeTitleHeader({
   framed,
   title,
@@ -155,27 +179,13 @@ function LargeTitleHeader({
   className,
 }: PageHeaderProps & { framed: boolean }) {
   const { setDetailTitle, setLargeTitleInView } = usePortfolio();
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useTitleInView(setLargeTitleInView);
   const Heading = framed ? 'h1' : 'h2';
 
   useEffect(() => {
     setDetailTitle(title);
   }, [title, setDetailTitle]);
-
-  useEffect(() => {
-    const el = titleRef.current;
-    if (!el) return;
-    setLargeTitleInView(true);
-    const observer = new IntersectionObserver(([entry]) => setLargeTitleInView(entry.isIntersecting), {
-      rootMargin: TOP_BAR_OFFSET,
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      setLargeTitleInView(null);
-      setDetailTitle(null);
-    };
-  }, [setDetailTitle, setLargeTitleInView]);
+  useEffect(() => () => setDetailTitle(null), [setDetailTitle]);
 
   const header = (
     <div className={cn('flex items-start justify-between gap-3', !framed && className)}>
@@ -183,6 +193,7 @@ function LargeTitleHeader({
         <div className="flex items-center gap-2 min-w-0">
           <Heading
             ref={titleRef}
+            data-page-title
             className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words"
           >
             {title}

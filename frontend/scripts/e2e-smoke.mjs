@@ -143,6 +143,29 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       const writes = await page.locator('#folio-main button:enabled').filter({ hasText: /^(New|Create|Save|Delete|Import)\b/ }).count();
       if (writes) problems.push(`read-only: ${writes} enabled write button(s)`);
     }
+    // Desktop: once the page title has scrolled under the top bar, the bar shows it (overview and detail pages alike).
+    if (!phone && route !== '/dev/components') {
+      // A master/detail page may hand over its open pane's title instead of the page title.
+      const titles = (await page.locator('#folio-main [data-page-title]:visible').allInnerTexts()).map((t) => t.trim());
+      const title = titles[0];
+      if (title) {
+        // A spacer makes every page scrollable, however little data the scenario has.
+        await page.evaluate(() => {
+          const spacer = Object.assign(document.createElement('div'), { id: 'e2e-spacer' });
+          spacer.style.height = '200vh';
+          document.querySelector('#folio-main')?.append(spacer);
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+        await page.waitForTimeout(250);
+        const bar = page.locator('header [data-compact-title]');
+        const shown = (await bar.count()) && (await bar.getAttribute('aria-hidden')) !== 'true' ? (await bar.innerText()).trim() : '';
+        if (!titles.includes(shown)) problems.push(`top bar title after scrolling: "${shown}", expected one of ${JSON.stringify(titles)}`);
+        await page.evaluate(() => {
+          document.querySelector('#e2e-spacer')?.remove();
+          window.scrollTo(0, 0);
+        });
+      }
+    }
     // The read-only pass checks write guards only; axe runs in the normal pass (the read-only notice badge differs).
     const axe = READ_ONLY ? { violations: [] } : await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     const violations = axe.violations
