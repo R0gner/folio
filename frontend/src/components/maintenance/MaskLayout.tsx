@@ -85,8 +85,9 @@ export function EditorPane({
   canSave?: boolean;
   /** More buttons next to Delete (e.g. Duplicate). */
   extraActions?: ReactNode;
-  /** `detail` when the editor is the whole page (its title is the page's large title), `pane` next to a list. */
-  variant?: 'pane' | 'detail';
+  /** `detail` when the editor is the whole page (its title is the page's large title), `pane` next to a list,
+   *  `embedded` below a header of its own (e.g. a tab of a larger editor; `title` then only names the form). */
+  variant?: 'pane' | 'detail' | 'embedded';
 }) {
   const { t } = useTranslation();
   // A mask reached by link while Folio takes no writes (read-only, demo) shows why and saves nothing.
@@ -95,7 +96,7 @@ export function EditorPane({
     <>
       {variant === 'detail' && <PageHeader variant="detail" title={title} subtitle={subtitle} />}
       {/* overflow-visible: on wide screens the action bar sticks to the viewport bottom, not inside a clipping card. */}
-      <PageSection className="overflow-visible">
+      <PageSection className="overflow-visible" aria-label={variant === 'embedded' ? title : undefined}>
         {variant === 'pane' && (
           <div className="px-3.5 pt-3 md:px-5 md:pt-4">
             <PageHeader variant="pane" title={title} subtitle={subtitle} />

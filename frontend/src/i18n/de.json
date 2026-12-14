@@ -22,7 +22,8 @@
     "notices": "Meldungen",
     "settings": "Einstellungen",
     "primary": "Hauptnavigation",
-    "mobile": "Mobile Navigation"
+    "mobile": "Mobile Navigation",
+    "dataSecurities": "Wertpapiere"
   },
   "controls": {
     "skipToContent": "Zum Inhalt springen",
@@ -866,6 +867,59 @@
         "depotTransfer": "Depotwechsel"
       }
     },
-    "newBooking": "Neue Buchung"
+    "newBooking": "Neue Buchung",
+    "securities": {
+      "title": "Wertpapiere",
+      "new": "Neues Wertpapier",
+      "selectHint": "Wertpapier auswählen.",
+      "notFound": "Dieses Wertpapier gibt es nicht mehr.",
+      "search": "Name, ISIN, WKN, Ticker",
+      "none": "Keine Wertpapiere",
+      "name": "Name",
+      "ticker": "Ticker",
+      "currency": "Währung",
+      "deleteText": "Nur möglich ohne Buchungen und Sparplan. Sonst auf inaktiv setzen.",
+      "tabs": {
+        "master": "Stammdaten",
+        "quotes": "Kurse",
+        "events": "Ereignisse"
+      },
+      "feed": "Historische Kurse",
+      "latestFeed": "Aktueller Kurs",
+      "sameFeed": "Wie historische Kurse",
+      "feedUrl": "Adresse (URL)",
+      "test": "Testen",
+      "testNone": "Keine Kurse gefunden.",
+      "testResult": "{{count}} Kurse von {{from}} bis {{to}}, zuletzt {{last}}.",
+      "prices": "Kurse",
+      "priceCount_one": "{{count}} Kurs",
+      "priceCount_other": "{{count}} Kurse",
+      "fetchNow": "Jetzt laden",
+      "date": "Datum",
+      "close": "Schlusskurs ({{currency}})",
+      "closeShort": "Schlusskurs",
+      "setPrice": "Übernehmen",
+      "noPrices": "Keine Kurse",
+      "deleteFrom": "Löschen von",
+      "deleteTo": "bis",
+      "deletePricesTitle": "Kurse löschen?",
+      "deletePricesRange": "Alle Kurse von {{from}} bis {{to}} werden gelöscht.",
+      "deletePricesAll": "Alle {{count}} Kurse werden gelöscht.",
+      "eventType": "Art",
+      "eventText": "Text",
+      "eventTypes": {
+        "STOCK_SPLIT": "Aktiensplit",
+        "NOTE": "Notiz",
+        "DIVIDEND_PAYMENT": "Dividende (Kursquelle)"
+      },
+      "splitRatio": "Verhältnis neu:alt",
+      "splitHint": "z. B. 2:1. Wird nur vermerkt, Bestände und Kurse bleiben.",
+      "splitInvalid": "Format neu:alt, z. B. 2:1",
+      "addEvent": "Hinzufügen",
+      "noEvents": "Keine Ereignisse",
+      "removeEvent": "Ereignis vom {{date}} entfernen",
+      "eventRemoved": "Ereignis entfernt",
+      "edit": "Wertpapier bearbeiten"
+    }
   }
 }

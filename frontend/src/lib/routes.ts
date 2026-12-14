@@ -7,6 +7,7 @@ import {
   History,
   Landmark,
   LayoutDashboard,
+  Layers,
   PieChart,
   Settings,
   TrendingUp,
@@ -42,6 +43,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
+  { to: '/data/securities', labelKey: 'nav.dataSecurities', icon: Layers, section: 'data', writeOnly: true },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
@@ -74,6 +76,7 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   // Masks without an analysis counterpart of their own: opened from ⋯ menus, they belong to the view they edit.
   { pattern: /^\/data\/transactions\/.+/, parent: '/transactions' },
   { pattern: /^\/data\/accounts(\/.*)?$/, parent: '/accounts' },
+  { pattern: /^\/data\/securities\/.+/, parent: '/data/securities' },
 ];
 
 /** Sidebar sections that start collapsed (rarely used): management views without an analysis counterpart. */
@@ -133,4 +136,14 @@ export function dataTransactionPath(target: string, params?: Record<string, stri
   const base = `/data/transactions/${target}`;
   const query = params ? new URLSearchParams(params).toString() : '';
   return query ? `${base}?${query}` : base;
+}
+
+/** Tabs of the security editor; `?tab=` selects one. */
+export const SECURITY_EDIT_TABS = ['master', 'quotes', 'events'] as const;
+export type SecurityEditTab = (typeof SECURITY_EDIT_TABS)[number];
+
+/** Securities management; `new` creates one. */
+export function dataSecurityPath(target?: string, tab?: SecurityEditTab): string {
+  if (!target) return '/data/securities';
+  return tab && tab !== 'master' ? `/data/securities/${target}?tab=${tab}` : `/data/securities/${target}`;
 }

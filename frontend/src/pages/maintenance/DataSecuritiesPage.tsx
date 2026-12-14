@@ -1,0 +1,752 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { CalendarClock, CandlestickChart, Download, FileText, FlaskConical, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { Change, InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
+import { EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
+import { Page, PageSection } from '@/components/layout/Page';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
+import { ListHeader } from '@/components/ui/ListHeader';
+import { Notice } from '@/components/ui/Notice';
+import { PagedList } from '@/components/ui/PagedList';
+import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
+import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { Snackbar } from '@/components/ui/Snackbar';
+import { Switch } from '@/components/ui/Switch';
+import { useDraft } from '@/hooks/useDraft';
+import { isString, usePersistentState } from '@/hooks/usePersistentState';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import {
+  useDataChangesMutation,
+  useInstrumentDetailQuery,
+  useInstrumentsQuery,
+  useQuoteFeedsQuery,
+  useTestQuoteFeedMutation,
+  useWriteLockReason,
+} from '@/hooks/useQueries';
+import { parseNumber } from '@/lib/bookingForm';
+import { currencyOptions } from '@/lib/currencies';
+import { asIsoDate } from '@/lib/dates';
+import { formatDate, formatPrice } from '@/lib/format';
+import { SECURITY_EDIT_TABS, dataSecurityPath, type SecurityEditTab } from '@/lib/routes';
+
+const NEW = 'new';
+/** Select value for "latest quote from the historical feed" (PP stores an empty latest feed). */
+const SAME_FEED = '__same';
+const MANUAL = 'MANUAL';
+
+const byName = (a: InstrumentMetadata, b: InstrumentMetadata) =>
+  Number(a.retired) - Number(b.retired) || a.name.localeCompare(b.name);
+
+/**
+ * Securities management: every security of the file with its master data, quote feeds, prices and events.
+ * There is no view of all securities elsewhere (holdings show positions only), so this mask has its own
+ * sidebar entry. List on the left, the editor of the selected security on the right from 1024 px.
+ */
+export function DataSecuritiesPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { target } = useParams<{ target: string }>();
+  const [params] = useSearchParams();
+  const tabParam = params.get('tab');
+  const tab: SecurityEditTab = SECURITY_EDIT_TABS.includes(tabParam as SecurityEditTab) ? (tabParam as SecurityEditTab) : 'master';
+  const instrumentsQuery = useInstrumentsQuery();
+  const writeLock = useWriteLockReason();
+  // Switching securities on wide screens replaces the entry, so Back leaves the mask instead of stepping through rows.
+  const open = (next: string, nextTab?: SecurityEditTab) =>
+    navigate(dataSecurityPath(next, nextTab), { replace: Boolean(target) });
+
+  return (
+    <Page>
+      <PageHeader
+        title={t('data.securities.title')}
+        actionsLayout="inline"
+        actions={
+          <Button variant="secondary" size="sm" onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('data.securities.new')}
+          </Button>
+        }
+        className={target ? 'hidden lg:flex' : undefined}
+      />
+      <QueryState query={instrumentsQuery} loading={<ListSkeleton className="p-3.5" />}>
+        {(data) => (
+          <MaskLayout
+            selected={Boolean(target)}
+            emptyHint={t('data.securities.selectHint')}
+            list={<SecurityList instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}
+            editor={
+              target && (
+                <SecurityEditor
+                  key={target}
+                  target={target}
+                  tab={target === NEW ? 'master' : tab}
+                  onTab={(next) => navigate(dataSecurityPath(target, next), { replace: true })}
+                  instruments={data.instruments}
+                  onCreated={(uuid) => navigate(dataSecurityPath(uuid), { replace: true })}
+                  onDeleted={() => navigate(dataSecurityPath(), { replace: true })}
+                />
+              )
+            }
+          />
+        )}
+      </QueryState>
+    </Page>
+  );
+}
+
+function SecurityList({
+  instruments,
+  selectedUuid,
+  onSelect,
+}: {
+  instruments: readonly InstrumentMetadata[];
+  selectedUuid?: string;
+  onSelect: (uuid: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [search, setSearch] = usePersistentState('folio.data.securities.search', '', { isValid: isString });
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const hit = (i: InstrumentMetadata) =>
+      !q || [i.name, i.isin, i.wkn, i.ticker].some((v) => v?.toLowerCase().includes(q));
+    return instruments.filter(hit).sort(byName);
+  }, [instruments, search]);
+
+  return (
+    <>
+      <ListHeader
+        summary={null}
+        search={{ value: search, onChange: setSearch, placeholder: t('data.securities.search') }}
+      />
+      <PagedList
+        rows={rows}
+        getRowKey={(i) => i.uuid}
+        rowType="object"
+        onRowClick={(i) => onSelect(i.uuid)}
+        getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')].filter(Boolean).join(' ')}
+        getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}
+        emptyTitle={t('data.securities.none')}
+        columns={[
+          {
+            id: 'name',
+            header: t('data.securities.name'),
+            fill: true,
+            cell: (i) => (
+              <>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-medium text-fg truncate">{i.name}</span>
+                  {i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+                </div>
+                <div className="text-[11px] text-fg-subtle truncate">
+                  {[i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')}
+                </div>
+              </>
+            ),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+function SecurityEditor({
+  target,
+  tab,
+  onTab,
+  instruments,
+  onCreated,
+  onDeleted,
+}: {
+  target: string;
+  tab: SecurityEditTab;
+  onTab: (tab: SecurityEditTab) => void;
+  instruments: readonly InstrumentMetadata[];
+  onCreated: (uuid: string) => void;
+  onDeleted: () => void;
+}) {
+  const { t } = useTranslation();
+  const isNew = target === NEW;
+  const security = instruments.find((i) => i.uuid === target);
+  if (!isNew && !security) {
+    return <MutationError mutation={{ isError: true, error: new Error(t('data.securities.notFound')) }} />;
+  }
+  const tabs = [
+    { value: 'master' as const, label: t('data.securities.tabs.master'), icon: FileText },
+    { value: 'quotes' as const, label: t('data.securities.tabs.quotes'), icon: CandlestickChart },
+    { value: 'events' as const, label: t('data.securities.tabs.events'), icon: CalendarClock },
+  ];
+  const index = tabs.findIndex((x) => x.value === tab);
+  return (
+    <div className="space-y-0 md:space-y-5">
+      {security && (
+        <PageSection className="px-3.5 pt-3 md:px-5 md:pt-4">
+          <PageHeader
+            variant="pane"
+            title={security.name}
+            adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+            subtitle={<p className="text-xs text-fg-muted mt-0.5">{[security.isin, security.wkn, security.currency].filter(Boolean).join(' · ')}</p>}
+          />
+          <PageTabs value={tab} onValueChange={onTab} tabs={tabs} ariaLabel={t('data.securities.title')} swipe={false} className="mt-2" />
+        </PageSection>
+      )}
+      <TabPanel index={index}>
+        {tab === 'master' && <MasterForm target={target} security={security} instruments={instruments} onCreated={onCreated} onDeleted={onDeleted} />}
+        {tab === 'quotes' && security && <QuotesTab security={security} />}
+        {tab === 'events' && security && <EventsTab security={security} />}
+      </TabPanel>
+    </div>
+  );
+}
+
+interface MasterValues {
+  name: string;
+  isin: string;
+  wkn: string;
+  ticker: string;
+  currency: string;
+  note: string;
+  active: boolean;
+}
+
+function MasterForm({
+  target,
+  security,
+  instruments,
+  onCreated,
+  onDeleted,
+}: {
+  target: string;
+  security?: InstrumentMetadata;
+  instruments: readonly InstrumentMetadata[];
+  onCreated: (uuid: string) => void;
+  onDeleted: () => void;
+}) {
+  const { t } = useTranslation();
+  const { selectedFile, selectedFileId } = usePortfolio();
+  const mutation = useDataChangesMutation();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const isNew = !security;
+  const baseCurrency = selectedFile?.baseCurrency ?? 'EUR';
+
+  const stored = useMemo<MasterValues>(
+    () => ({
+      name: security?.name ?? '',
+      isin: security?.isin ?? '',
+      wkn: security?.wkn ?? '',
+      ticker: security?.ticker ?? '',
+      currency: security?.currency ?? baseCurrency,
+      note: security?.note ?? '',
+      active: !(security?.retired ?? false),
+    }),
+    [security, baseCurrency],
+  );
+  const draft = useDraft<MasterValues>(`folio.draft.${selectedFileId}.security.${target}`, stored);
+  const v = draft.values;
+  const currencies = useMemo(
+    () => currencyOptions([baseCurrency, ...instruments.map((i) => i.currency ?? '').filter(Boolean)]),
+    [baseCurrency, instruments],
+  );
+
+  const save = () => {
+    let change: Change;
+    if (isNew) {
+      const input: Record<string, unknown> = { name: v.name.trim(), currency: v.currency };
+      for (const field of ['isin', 'wkn', 'ticker', 'note'] as const) if (v[field].trim()) input[field] = v[field].trim();
+      change = { op: 'instrument.create', input };
+    } else {
+      const input: Record<string, unknown> = { uuid: target };
+      const c = draft.changed;
+      for (const field of ['name', 'isin', 'wkn', 'ticker', 'currency', 'note'] as const) {
+        if (c[field] !== undefined) input[field] = v[field].trim();
+      }
+      if (c.active !== undefined) input.retired = !v.active;
+      change = { op: 'instrument.update', input };
+    }
+    mutation.mutate([change], {
+      onSuccess: (res) => {
+        draft.reset();
+        const uuid = res.results[0]?.uuid;
+        if (isNew && uuid) onCreated(uuid);
+      },
+    });
+  };
+
+  const remove = () =>
+    mutation.mutate([{ op: 'instrument.delete', input: { uuid: target } }], {
+      onSuccess: () => {
+        draft.reset();
+        setConfirmDelete(false);
+        onDeleted();
+      },
+      onError: () => setConfirmDelete(false),
+    });
+
+  const text = (field: 'name' | 'isin' | 'wkn' | 'ticker', label: string, extra?: { autoFocus?: boolean; maxLength?: number }) => (
+    <FormField label={label}>
+      {(f) => (
+        <Input
+          {...f}
+          autoFocus={extra?.autoFocus}
+          maxLength={extra?.maxLength ?? 200}
+          autoComplete="off"
+          value={v[field]}
+          onChange={(e) => draft.set(field, e.target.value)}
+        />
+      )}
+    </FormField>
+  );
+
+  return (
+    <>
+      <EditorPane
+        formId="security-master"
+        variant={isNew ? 'pane' : 'embedded'}
+        title={isNew ? t('data.securities.new') : stored.name}
+        onSubmit={save}
+        dirty={draft.dirty}
+        isNew={isNew}
+        saving={mutation.isPending}
+        onDiscard={() => {
+          draft.reset();
+          mutation.reset();
+          if (isNew) onDeleted();
+        }}
+        onDelete={() => setConfirmDelete(true)}
+        mutation={mutation}
+        canSave={v.name.trim().length > 0}
+      >
+        {text('name', t('data.securities.name'), { autoFocus: isNew })}
+        <FieldRow>
+          {text('isin', 'ISIN', { maxLength: 12 })}
+          {text('wkn', 'WKN', { maxLength: 12 })}
+        </FieldRow>
+        <FieldRow>
+          {text('ticker', t('data.securities.ticker'))}
+          <FormField label={t('data.securities.currency')}>
+            {(f) => (
+              <Select value={v.currency} onValueChange={(next) => draft.set('currency', next)}>
+                <SelectTrigger {...f} className="w-full h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {currencies.map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        </FieldRow>
+        <NoteField label={t('sheet.note')} value={v.note} onChange={(next) => draft.set('note', next)} />
+        {!isNew && <Switch checked={v.active} onCheckedChange={(next) => draft.set('active', next)} label={t('data.accounts.active')} />}
+      </EditorPane>
+
+      <ModalDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        size="sm"
+        title={t('data.accounts.deleteTitle', { name: stored.name })}
+        description={t('data.securities.deleteText')}
+        footer={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary">{t('data.cancel')}</Button>
+            </DialogClose>
+            <Button busy={mutation.isPending} onClick={remove} className="bg-negative text-white">
+              {t('data.delete')}
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </ModalDialog>
+    </>
+  );
+}
+
+interface FeedValues {
+  feed: string;
+  feedUrl: string;
+  latestFeed: string;
+  latestFeedUrl: string;
+}
+
+/** Quote feeds (with a test download before saving) and the stored prices. */
+function QuotesTab({ security }: { security: InstrumentMetadata }) {
+  const { t } = useTranslation();
+  const { selectedFileId, locale } = usePortfolio();
+  const feedsQuery = useQuoteFeedsQuery();
+  const mutation = useDataChangesMutation();
+  const test = useTestQuoteFeedMutation();
+  const writeLock = useWriteLockReason();
+  const feeds = feedsQuery.data?.feeds ?? [];
+
+  const stored = useMemo<FeedValues>(
+    () => ({
+      feed: security.feed || MANUAL,
+      feedUrl: security.feedUrl ?? '',
+      latestFeed: security.latestFeed || SAME_FEED,
+      latestFeedUrl: security.latestFeedUrl ?? '',
+    }),
+    [security],
+  );
+  const draft = useDraft<FeedValues>(`folio.draft.${selectedFileId}.feed.${security.uuid}`, stored);
+  const v = draft.values;
+  const urlBased = (id: string) => feeds.find((f) => f.id === id)?.urlBased ?? false;
+  // Saved feeds that PP no longer ships still show by their id.
+  const choices = (current: string) => (feeds.some((f) => f.id === current) || current === SAME_FEED ? feeds : [...feeds, { id: current, name: current, urlBased: false }]);
+
+  const save = () => {
+    const c = draft.changed;
+    const input: Record<string, unknown> = { uuid: security.uuid, fetchQuotes: v.feed !== MANUAL };
+    if (c.feed !== undefined) input.feed = v.feed;
+    if (c.feedUrl !== undefined || c.feed !== undefined) input.feedUrl = urlBased(v.feed) ? v.feedUrl.trim() : '';
+    if (c.latestFeed !== undefined) input.latestFeed = v.latestFeed === SAME_FEED ? '' : v.latestFeed;
+    if (c.latestFeedUrl !== undefined || c.latestFeed !== undefined) input.latestFeedUrl = urlBased(v.latestFeed) ? v.latestFeedUrl.trim() : '';
+    mutation.mutate([{ op: 'instrument.update', input }], { onSuccess: () => draft.reset() });
+  };
+
+  const feedSelect = (field: 'feed' | 'latestFeed', label: string) => (
+    <FormField label={label}>
+      {(f) => (
+        <Select
+          value={v[field]}
+          onValueChange={(next) => {
+            draft.set(field, next);
+            test.reset();
+          }}
+        >
+          <SelectTrigger {...f} className="w-full h-9 text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {field === 'latestFeed' && <SelectItem value={SAME_FEED}>{t('data.securities.sameFeed')}</SelectItem>}
+            {choices(v[field]).map((feed) => (
+              <SelectItem key={feed.id} value={feed.id}>
+                {feed.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </FormField>
+  );
+  const urlField = (field: 'feedUrl' | 'latestFeedUrl') => (
+    <FormField label={t('data.securities.feedUrl')}>
+      {(f) => (
+        <Input {...f} type="url" autoComplete="off" value={v[field]} onChange={(e) => draft.set(field, e.target.value)} />
+      )}
+    </FormField>
+  );
+
+  return (
+    <>
+      <EditorPane
+        formId="security-feed"
+        variant="embedded"
+        title={t('data.securities.tabs.quotes')}
+        onSubmit={save}
+        dirty={draft.dirty}
+        isNew={false}
+        saving={mutation.isPending}
+        onDiscard={() => {
+          draft.reset();
+          mutation.reset();
+          test.reset();
+        }}
+        mutation={mutation}
+        extraActions={
+          v.feed !== MANUAL && (
+            <Button
+              type="button"
+              variant="ghost"
+              busy={test.isPending}
+              onClick={() =>
+                test.mutate({ uuid: security.uuid, feed: v.feed, feedUrl: urlBased(v.feed) ? v.feedUrl.trim() : undefined })
+              }
+            >
+              <FlaskConical className="h-4 w-4" aria-hidden="true" />
+              {t('data.securities.test')}
+            </Button>
+          )
+        }
+      >
+        <FieldRow>
+          {feedSelect('feed', t('data.securities.feed'))}
+          {feedSelect('latestFeed', t('data.securities.latestFeed'))}
+        </FieldRow>
+        {(urlBased(v.feed) || urlBased(v.latestFeed)) && (
+          <FieldRow>
+            {urlBased(v.feed) ? urlField('feedUrl') : <div />}
+            {urlBased(v.latestFeed) ? urlField('latestFeedUrl') : <div />}
+          </FieldRow>
+        )}
+        {test.isSuccess &&
+          (test.data.errors.length > 0 || test.data.priceCount === 0 ? (
+            <Notice tone="warning">
+              <p>{t('data.securities.testNone')}</p>
+              {test.data.errors.map((e) => (
+                <p key={e} className="break-words">{e}</p>
+              ))}
+            </Notice>
+          ) : (
+            <Notice tone="success">
+              {t('data.securities.testResult', {
+                count: test.data.priceCount,
+                from: formatDate(test.data.firstDate, locale),
+                to: formatDate(test.data.lastDate, locale),
+                last: formatPrice(test.data.lastPrices.at(-1)?.close, security.currency, locale),
+              })}
+            </Notice>
+          ))}
+        <MutationError mutation={test} />
+      </EditorPane>
+      <PriceTable security={security} writeLock={writeLock} />
+    </>
+  );
+}
+
+function PriceTable({ security, writeLock }: { security: InstrumentMetadata; writeLock?: string }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const detail = useInstrumentDetailQuery(security.uuid);
+  const mutation = useDataChangesMutation();
+  const [date, setDate] = useState('');
+  const [close, setClose] = useState('');
+  const [range, setRange] = useState({ from: '', to: '' });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const closeValue = parseNumber(close, locale);
+  const rows = useMemo(() => [...(detail.data?.prices ?? [])].reverse(), [detail.data]);
+
+  const add = () =>
+    mutation.mutate([{ op: 'instrument.setPrices', input: { uuid: security.uuid, prices: [{ date, close: closeValue }] } }], {
+      onSuccess: () => setClose(''),
+    });
+  const removeRange = () =>
+    mutation.mutate(
+      [{ op: 'instrument.deletePrices', input: { uuid: security.uuid, from: range.from || undefined, to: range.to || undefined } }],
+      {
+        onSettled: () => setConfirmDelete(false),
+        onSuccess: () => setRange({ from: '', to: '' }),
+      },
+    );
+  const refresh = () => mutation.mutate([{ op: 'instrument.refreshQuotes', input: { uuid: security.uuid } }]);
+
+  return (
+    <PageSection
+      detached
+      title={t('data.securities.prices')}
+      aside={
+        security.feed && security.feed !== MANUAL && !writeLock ? (
+          <Button variant="ghost" size="sm" onClick={refresh} busy={mutation.isPending}>
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('data.securities.fetchNow')}
+          </Button>
+        ) : (
+          t('data.securities.priceCount', { count: security.priceCount })
+        )
+      }
+    >
+      {!writeLock && (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (date && closeValue !== null && closeValue > 0) add();
+          }}
+          className="px-3.5 py-3 md:px-5 grid gap-3 grid-cols-[1fr_1fr_auto] items-end border-b border-border"
+        >
+          <FormField label={t('data.securities.date')}>
+            {(f) => <Input {...f} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+          </FormField>
+          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} />
+          <Button type="submit" variant="secondary" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
+            {t('data.securities.setPrice')}
+          </Button>
+        </form>
+      )}
+      <MutationError mutation={mutation} />
+      <QueryState query={detail} loading={<ListSkeleton rows={4} className="p-3.5" />}>
+        {() => (
+          <PagedList<PricePoint>
+            rows={rows}
+            rowType="display"
+            getRowKey={(p) => p.date}
+            emptyTitle={t('data.securities.noPrices')}
+            compact
+            columns={[
+              { id: 'date', header: t('data.securities.date'), cell: (p) => formatDate(p.date, locale), fill: true },
+              { id: 'close', header: t('data.securities.closeShort'), align: 'right', cellClassName: 'tabular-nums', cell: (p) => formatPrice(p.close, security.currency, locale) },
+            ]}
+          />
+        )}
+      </QueryState>
+      {!writeLock && rows.length > 0 && (
+        <div className="px-3.5 py-3 md:px-5 grid gap-3 grid-cols-[1fr_1fr_auto] items-end border-t border-border">
+          <FormField label={t('data.securities.deleteFrom')}>
+            {(f) => <Input {...f} type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />}
+          </FormField>
+          <FormField label={t('data.securities.deleteTo')}>
+            {(f) => <Input {...f} type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />}
+          </FormField>
+          <Button type="button" variant="ghost" className="text-negative hover:text-negative" onClick={() => setConfirmDelete(true)}>
+            {t('data.delete')}
+          </Button>
+        </div>
+      )}
+      <ModalDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        size="sm"
+        title={t('data.securities.deletePricesTitle')}
+        description={
+          range.from || range.to
+            ? t('data.securities.deletePricesRange', {
+                from: range.from ? formatDate(asIsoDate(range.from), locale) : formatDate(rows.at(-1)?.date, locale),
+                to: range.to ? formatDate(asIsoDate(range.to), locale) : formatDate(rows[0]?.date, locale),
+              })
+            : t('data.securities.deletePricesAll', { count: rows.length })
+        }
+        footer={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary">{t('data.cancel')}</Button>
+            </DialogClose>
+            <Button busy={mutation.isPending} onClick={removeRange} className="bg-negative text-white">
+              {t('data.delete')}
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </ModalDialog>
+    </PageSection>
+  );
+}
+
+const EVENT_TYPES = ['STOCK_SPLIT', 'NOTE'] as const;
+
+/** Chart events: stock splits (recorded only, like PP's event list) and notes; feed dividends can be removed. */
+function EventsTab({ security }: { security: InstrumentMetadata }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const detail = useInstrumentDetailQuery(security.uuid);
+  const mutation = useDataChangesMutation();
+  const writeLock = useWriteLockReason();
+  const [form, setForm] = useState({ date: '', type: 'NOTE' as (typeof EVENT_TYPES)[number], details: '' });
+  const [removed, setRemoved] = useState<SecurityEventInfo | null>(null);
+  const events = useMemo(
+    () => [...(detail.data?.events ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
+    [detail.data],
+  );
+  const splitOk = form.type !== 'STOCK_SPLIT' || /^\d+(?:[.,]\d+)?:\d+(?:[.,]\d+)?$/.test(form.details.trim());
+
+  const addEvent = (e: SecurityEventInfo) =>
+    mutation.mutate([{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: e.date, type: e.type, details: e.details ?? '' } }]);
+  const removeEvent = useCallback(
+    (e: SecurityEventInfo) =>
+      mutation.mutate(
+        [{ op: 'instrument.deleteEvent', input: { uuid: security.uuid, date: e.date, type: e.type, details: e.details ?? undefined } }],
+        { onSuccess: () => setRemoved(e) },
+      ),
+    [mutation, security.uuid],
+  );
+  const typeLabel = (type: string) => t(`data.securities.eventTypes.${type}`, { defaultValue: type });
+
+  return (
+    <PageSection detached>
+      {!writeLock && (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!form.date || !splitOk || (form.type === 'NOTE' && !form.details.trim())) return;
+            mutation.mutate(
+              [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details: form.details.trim() } }],
+              { onSuccess: () => setForm((f) => ({ ...f, details: '' })) },
+            );
+          }}
+          className="px-3.5 py-3 md:px-5 space-y-3 border-b border-border"
+        >
+          <FieldRow>
+            <FormField label={t('data.securities.date')}>
+              {(f) => <Input {...f} type="date" value={form.date} onChange={(e) => setForm((x) => ({ ...x, date: e.target.value }))} />}
+            </FormField>
+            <FormField label={t('data.securities.eventType')}>
+              {(f) => (
+                <Select value={form.type} onValueChange={(next) => setForm((x) => ({ ...x, type: next as (typeof EVENT_TYPES)[number] }))}>
+                  <SelectTrigger {...f} className="w-full h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EVENT_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {typeLabel(type)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+          </FieldRow>
+          <FormField
+            label={form.type === 'STOCK_SPLIT' ? t('data.securities.splitRatio') : t('data.securities.eventText')}
+            hint={form.type === 'STOCK_SPLIT' ? t('data.securities.splitHint') : undefined}
+            error={splitOk ? null : t('data.securities.splitInvalid')}
+          >
+            {(f) => (
+              <Input
+                {...f}
+                autoComplete="off"
+                value={form.details}
+                maxLength={500}
+                onChange={(e) => setForm((x) => ({ ...x, details: e.target.value }))}
+              />
+            )}
+          </FormField>
+          <div className="flex justify-end">
+            <Button type="submit" variant="secondary" busy={mutation.isPending} disabled={!form.date || !splitOk || !form.details.trim()}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('data.securities.addEvent')}
+            </Button>
+          </div>
+        </form>
+      )}
+      <MutationError mutation={mutation} />
+      <QueryState query={detail} loading={<ListSkeleton rows={3} className="p-3.5" />}>
+        {() => (
+          <PagedList<SecurityEventInfo>
+            rows={events}
+            rowType="display"
+            getRowKey={(e) => `${e.date}:${e.type}:${e.details ?? ''}`}
+            emptyTitle={t('data.securities.noEvents')}
+            removable={writeLock ? undefined : { onRemove: removeEvent, label: (e) => t('data.securities.removeEvent', { date: formatDate(e.date, locale) }) }}
+            columns={[
+              { id: 'date', header: t('data.securities.date'), cellClassName: 'whitespace-nowrap tabular-nums', cell: (e) => formatDate(e.date, locale) },
+              { id: 'type', header: t('data.securities.eventType'), cellClassName: 'whitespace-nowrap', cell: (e) => typeLabel(e.type) },
+              { id: 'details', header: t('data.securities.eventText'), fill: true, cell: (e) => <span className="truncate">{e.details ?? ''}</span> },
+            ]}
+          />
+        )}
+      </QueryState>
+      <Snackbar
+        message={removed ? t('data.securities.eventRemoved') : null}
+        actionLabel={t('watchlists.undo')}
+        onAction={() => {
+          if (removed) addEvent(removed);
+          setRemoved(null);
+        }}
+        onTimeout={() => setRemoved(null)}
+      />
+    </PageSection>
+  );
+}
