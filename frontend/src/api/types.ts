@@ -49,6 +49,7 @@ export type {
   PatchAccountRequest,
   PerformancePoint as PerformanceSeriesPoint,
   PerformanceReport as PerformanceResponse,
+  PeriodChange,
   PortfolioItem as PortfolioAccountSummary,
   PeriodState as ReportingPeriod,
   PricePoint,

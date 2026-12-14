@@ -23,6 +23,21 @@ public record PriceChange(SecurityPrice latest, SecurityPrice previous) {
         return new PriceChange(last, null);
     }
 
+    /**
+     * Latest price as of {@code asOf} against the last price on or before {@code reference}; no change when
+     * the security has no price that old.
+     */
+    public static PriceChange since(Security security, LocalDate asOf, LocalDate reference) {
+        SecurityPrice last = security.getSecurityPrice(asOf);
+        if (last == null || last.getValue() == 0) return new PriceChange(null, null);
+        SecurityPrice ref = security.getSecurityPrice(reference);
+        // PP returns the first price for a date before it: that is no price "as of" the reference.
+        if (ref == null || ref.getValue() == 0 || ref.getDate().isAfter(reference) || !ref.getDate().isBefore(last.getDate())) {
+            return new PriceChange(last, null);
+        }
+        return new PriceChange(last, ref);
+    }
+
     public Double latestValue() {
         return latest != null ? PpNumberUtil.quoteValue(latest.getValue()) : null;
     }

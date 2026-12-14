@@ -7129,6 +7129,45 @@
           "cashflows"
         ]
       },
+      "PeriodChange" : {
+        "type" : "object",
+        "properties" : {
+          "period" : {
+            "type" : "string",
+            "enum" : [
+              "1D",
+              "1W",
+              "1M",
+              "3M",
+              "6M",
+              "YTD",
+              "1Y",
+              "3Y",
+              "5Y"
+            ],
+            "description" : "Period code."
+          },
+          "pct" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Ratio, e.g. 0.0082 for +0.82 %; null without a price that old."
+          },
+          "since" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          }
+        },
+        "required" : [
+          "period",
+          "pct",
+          "since"
+        ]
+      },
       "PeriodParams" : {
         "type" : "object",
         "properties" : {
@@ -9242,6 +9281,12 @@
               "null"
             ],
             "format" : "date"
+          },
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodChange"
+            }
           }
         },
         "required" : [
@@ -9253,7 +9298,8 @@
           "latestPrice",
           "latestPriceDate",
           "changePct",
-          "previousPriceDate"
+          "previousPriceDate",
+          "changes"
         ]
       },
       "WatchlistState" : {
@@ -9261,6 +9307,13 @@
         "properties" : {
           "name" : {
             "type" : "string"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Table columns in display order (defaults until set, see watchlist.update `columns`)."
           },
           "securities" : {
             "type" : "array",
@@ -9271,6 +9324,7 @@
         },
         "required" : [
           "name",
+          "columns",
           "securities"
         ]
       },
