@@ -10,14 +10,12 @@ import { Badge } from '@/components/ui/Badge';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
-import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePagedRows, type Pagination } from '@/hooks/usePagedRows';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useCanWrite, useInfiniteLedgerQuery, usePatchAccountMutation, useWriteLockReason } from '@/hooks/useQueries';
+import { useInfiniteLedgerQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatSignedShares } from '@/lib/format';
 
 const selectEntries = (page: LedgerResponse) => page.entries;
@@ -43,7 +41,6 @@ export function LedgerPanel({ uuid }: { uuid: string }) {
                 variant="pane"
                 title={first.name}
                 adornment={first.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-                actions={<ActiveSwitch uuid={first.uuid} retired={first.retired} />}
               />
               <div className="mt-3 text-xs font-medium text-fg-muted">
                 {isAccount ? t('accounts.balance') : t('accounts.marketValue')}
@@ -83,30 +80,6 @@ export function LedgerPanel({ uuid }: { uuid: string }) {
         );
       }}
     </QueryState>
-  );
-}
-
-/** Toggles PP's retired flag; disabled when Folio cannot write (read-only or demo). */
-function ActiveSwitch({ uuid, retired }: { uuid: string; retired: boolean }) {
-  const { t } = useTranslation();
-  const canWrite = useCanWrite();
-  const writeLock = useWriteLockReason();
-  const mutation = usePatchAccountMutation();
-  return (
-    <div className="flex flex-col items-end shrink-0">
-      <Switch
-        label={t('accounts.active')}
-        checked={mutation.isPending ? !mutation.variables.retired : !retired}
-        disabled={!canWrite || mutation.isPending}
-        title={writeLock}
-        onCheckedChange={(active) => mutation.mutate({ uuid, retired: !active })}
-      />
-      {mutation.isError && (
-        <p role="alert" className="text-[11px] text-negative max-w-[180px] text-right break-words">
-          {errorMessage(mutation.error) ?? t('common.error')}
-        </p>
-      )}
-    </div>
   );
 }
 

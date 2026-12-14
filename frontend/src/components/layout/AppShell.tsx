@@ -526,7 +526,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {t('controls.demoBadge')}
               </Badge>
             )}
-            <PageMenu actions={pageActions} />
             <GlobalControls
               layout="desktop"
               onOpenImport={() => {
@@ -534,11 +533,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 setImportModalOpen(true);
               }}
             />
+            <PageMenu actions={pageActions} className="-ml-1" />
           </div>
 
           {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}
           <div className="flex md:hidden items-center gap-0.5 shrink-0">
-            <PageMenu actions={pageActions} />
             <MobileFilterSheet onOpen={dismissAllChartTooltips} />
 
             <BottomSheet
@@ -552,6 +551,29 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Button>
               }
             >
+              {/* One ⋯ on phones: the page's own actions (edit, new …) above the app-wide ones. */}
+              {pageActions.length > 0 && (
+                <div className="-mx-1 mb-3 pb-3 border-b border-border space-y-0.5">
+                  {pageActions.map(({ id, label, icon: Icon, onSelect, group }, i) => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-action={id}
+                      onClick={() => {
+                        setSettingsDrawerOpen(false);
+                        onSelect();
+                      }}
+                      className={cn(
+                        'w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-left text-fg hover:bg-surface-hover active:bg-surface-hover cursor-pointer',
+                        i > 0 && group !== pageActions[i - 1]?.group && 'mt-1.5',
+                      )}
+                    >
+                      {Icon && <Icon className="h-4 w-4 text-fg-muted shrink-0" aria-hidden="true" />}
+                      <span className="truncate">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <SettingsControls
                 layout="mobile"
                 onOpenImport={() => {

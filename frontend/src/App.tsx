@@ -170,7 +170,6 @@ function FolioRoutes() {
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="/notices" element={<NoticesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/data/transactions" element={<DataTransactionsPage />} />
           <Route path="/data/transactions/:target" element={<DataTransactionsPage />} />
           <Route path="/data/accounts" element={<DataAccountsPage />} />
           <Route path="/data/accounts/:target" element={<DataAccountsPage />} />

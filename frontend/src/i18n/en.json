@@ -8,7 +8,7 @@
     "sections": {
       "portfolio": "Portfolio",
       "analysis": "Analysis",
-      "data": "Data"
+      "data": "Manage"
     },
     "overview": "Overview",
     "holdings": "Holdings",
@@ -22,9 +22,7 @@
     "notices": "Alerts",
     "settings": "Settings",
     "primary": "Primary navigation",
-    "mobile": "Mobile navigation",
-    "dataTransactions": "Transactions",
-    "dataAccounts": "Accounts & Depots"
+    "mobile": "Mobile navigation"
   },
   "controls": {
     "skipToContent": "Skip to content",
@@ -837,7 +835,9 @@
       "noReference": "None",
       "active": "Active",
       "deleteTitle": "Delete “{{name}}”?",
-      "deleteText": "Only possible while it has no transactions. Otherwise set it inactive."
+      "deleteText": "Only possible while it has no transactions. Otherwise set it inactive.",
+      "editAccount": "Edit account",
+      "editDepot": "Edit depot"
     },
     "transactions": {
       "title": "Transactions",

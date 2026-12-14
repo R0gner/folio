@@ -8,7 +8,7 @@ The Accounts & Depots view lists every cash account with its current balance and
 - `account-statement` shows balance, as-of date, and bookings (newest first) with signed amount and running balance; the newest booking's balance equals the account balance.
 - `depot-statement` shows depot value, reference account, positions (shares, latest price, value, weight) and bookings with signed share deltas.
 - `statement-paging` loads 50 bookings at a time and fetches the next page automatically while scrolling.
-- `active-switch` toggles the PP retired flag of the open account/depot (`PATCH /accounts/{uuid}`, pre-write backup, audit `ACCOUNT_UPDATED`); shown disabled (tooltip with the reason) in read-only and demo mode.
+- `menu` (⋯ in the top bar, phones: in the ⋯ sheet) offers New booking and Edit account/depot for the open item plus New account / New depot, each opening the maintenance mask (see `data-maintenance.md`); hidden in read-only and demo mode. The statement itself has no edit controls.
 - `layout` is a side-by-side split from 1024px (first active account auto-selected); below that the list (`/accounts`) and statement (`/accounts/:uuid`) are separate screens, phones get the header back button.
 
 ## How to get to it (user POV)
@@ -29,7 +29,7 @@ Preconditions:
 - **Open a depot.** Click the list button whose name starts with `Brokerage Account`. A `Positions` card and a `Bookings` card render; position values sum to the depot value (`12163.4`, ledger `positions[].marketValue` vs. `balanceInReportingCurrency`).
 - **Mobile 375x812.** Run `$CTRL browser open /accounts --viewport 375x812`, click the list button whose name starts with `Deposit Account` (`heading` becomes `"Deposit Account"`), then the header `Back` button (`heading` back to `"Accounts & Depots"`). Statement and list are separate screens, `horizontalOverflow` is `false`.
 - **API consistency.** Run `$CTRL api GET "/api/v1/files/sample/accounts/<accountUuid>/ledger?limit=5"`. HTTP `200`, `kind: "ACCOUNT"`, `balance` equals the account's `balance` from `/accounts`, `entries[0].balance === balance`.
-- **Toggle active.** On a disposable copy, run `$CTRL browser click --role switch --name "Active"` in the statement header. The `Inactive` badge appears, the item disappears from the list under `Active` after leaving it (back under `All`), `GET /accounts` shows `retired: true`, and `GET /audit?limit=1` shows `ACCOUNT_UPDATED` (source `web-ui`, with a `backupId`). Toggle back.
+- **Toggle active.** The active flag lives in the mask: open ⋯ → Edit account (`$CTRL browser click --name "Actions"` on desktop), switch `Active` off, Save. The `Inactive` badge appears on the statement, the item disappears from the list under `Active` (back under `All`), `GET /accounts` shows `retired: true`.
 - **Unknown item.** `$CTRL api GET "/api/v1/files/sample/accounts/nope/ledger"` returns HTTP `404`.
 - **Proof.** Capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/accounts.aria.txt"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/accounts.png"`.
 
@@ -42,7 +42,5 @@ Preconditions:
 - Notes show without Folio's `[ref:…]` marker; the API returns it separately as `externalId`.
 - A retired item opened by URL stays visible in the list even when `Active` is selected; the other retired items stay hidden.
 - Under `Active` with no active item left, desktop opens nothing and the list shows the no-active hint (it no longer jumps to a retired item).
-- `sample.xml` has no retired account or depot; retire one with the switch first to see `Active | All` filtering.
-- Use `--role switch` for the toggle: a plain `--name "Active"` button click hits the `Active | All` segmented control first.
-- A double click on the Active switch toggles once with one PATCH (`Switch` drops a repeat press within 500 ms).
+- `sample.xml` has no retired account or depot; retire one in the mask first to see `Active | All` filtering.
 - Back from a statement on phones restores the list's scroll position (`useScrollRestoration`); the header summary line wraps on phones instead of cutting the depot total.

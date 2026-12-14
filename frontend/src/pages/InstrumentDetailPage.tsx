@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Coins, Maximize2, Minimize2, Plus, Share2, TrendingUp, TriangleAlert } from 'lucide-react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeftRight, Coins, Maximize2, Minimize2, Share2, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   TRADE_SORT_FIELDS,
@@ -35,11 +35,12 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
-import { useCanWrite, useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
+import { useEditActions } from '@/hooks/useEditActions';
+import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
-import { SECURITY_TABS, dataTransactionPath, type SecurityTab } from '@/lib/routes';
+import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 
 const TX_FIELDS = ['date', 'type', 'portfolio', 'account', 'shares', 'fees', 'taxes', 'amount'] as const;
 type TxSortField = (typeof TX_FIELDS)[number];
@@ -78,22 +79,7 @@ export function InstrumentDetailPage() {
   const requestedTab = SECURITY_TABS.find((tab) => tab === searchParams.get('tab'));
   const [activeTab, setActiveTab] = useState<SecurityTab>(requestedTab ?? 'transactions');
   const sheet = useRowSheet<Booking>();
-  const navigate = useNavigate();
-  const canWrite = useCanWrite();
-  const pageActions = useMemo(
-    () =>
-      uuid && canWrite
-        ? [
-            {
-              id: 'new-booking',
-              label: t('data.newBooking'),
-              icon: Plus,
-              onSelect: () => navigate(dataTransactionPath('new', { security: uuid })),
-            },
-          ]
-        : [],
-    [uuid, canWrite, t, navigate],
-  );
+  const pageActions = useEditActions({ kind: 'security', uuid: uuid ?? '' });
   usePageActions(pageActions);
   const activityRef = useRef<HTMLDivElement>(null);
   const txSort = useSortState<TxSortField>({

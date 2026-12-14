@@ -8,7 +8,7 @@
     "sections": {
       "portfolio": "Portfolio",
       "analysis": "Auswertung",
-      "data": "Datenpflege"
+      "data": "Verwaltung"
     },
     "overview": "Übersicht",
     "holdings": "Bestände",
@@ -22,9 +22,7 @@
     "notices": "Meldungen",
     "settings": "Einstellungen",
     "primary": "Hauptnavigation",
-    "mobile": "Mobile Navigation",
-    "dataTransactions": "Buchungen",
-    "dataAccounts": "Konten & Depots"
+    "mobile": "Mobile Navigation"
   },
   "controls": {
     "skipToContent": "Zum Inhalt springen",
@@ -837,7 +835,9 @@
       "noReference": "Keines",
       "active": "Aktiv",
       "deleteTitle": "„{{name}}“ löschen?",
-      "deleteText": "Nur möglich, solange es keine Buchungen hat. Sonst auf inaktiv setzen."
+      "deleteText": "Nur möglich, solange es keine Buchungen hat. Sonst auf inaktiv setzen.",
+      "editAccount": "Konto bearbeiten",
+      "editDepot": "Depot bearbeiten"
     },
     "transactions": {
       "title": "Buchungen",
