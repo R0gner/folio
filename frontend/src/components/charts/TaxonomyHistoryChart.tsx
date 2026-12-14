@@ -12,6 +12,8 @@ interface TaxonomyHistoryChartProps {
   currency: string;
   ariaLabel: string;
   className?: string;
+  /** Desktop: grow to fill the window (see `EChart` `fillViewport`). */
+  fillViewport?: boolean;
 }
 
 export function TaxonomyHistoryChart({
@@ -20,6 +22,7 @@ export function TaxonomyHistoryChart({
   currency,
   ariaLabel,
   className,
+  fillViewport,
 }: TaxonomyHistoryChartProps) {
   const { theme, locale } = usePortfolio();
 
@@ -108,5 +111,5 @@ export function TaxonomyHistoryChart({
     };
   }, [dates, categories, currency, theme, locale]);
 
-  return <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub />;
+  return <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub fillViewport={fillViewport} />;
 }

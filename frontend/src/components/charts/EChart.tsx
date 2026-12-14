@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { echarts, type ECharts, type EChartsCoreOption } from './echartsCore';
 import { cn } from '@/lib/cn';
+import { useFillChartHeight } from '@/hooks/useFillViewport';
+import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { dismissAllChartTooltips, registerChartTooltip, unregisterChartTooltip } from './chartTooltips';
 
 interface EChartProps {
@@ -29,6 +31,11 @@ interface EChartProps {
    * when a period change brings other days; use with `animationDurationUpdate: 0`.
    */
   fadeOnChange?: boolean;
+  /**
+   * Desktop: the chart is the page's main block and grows so the page ends at the bottom of the window
+   * (clamped, see `useFillChartHeight`). Phones keep the height from `className`.
+   */
+  fillViewport?: boolean;
 }
 
 export interface ChartPoint {
@@ -63,9 +70,12 @@ export function EChart({
   onTouchTap,
   chartRef,
   fadeOnChange = false,
+  fillViewport = false,
 }: EChartProps) {
   const chartId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const fillHeight = useFillChartHeight(containerRef, fillViewport && isDesktop);
   const instanceRef = useRef<ECharts | null>(null);
   const drawnRef = useRef(false);
   const onChartClickRef = useRef(onChartClick);
@@ -317,6 +327,8 @@ export function EChart({
       ref={containerRef}
       role="img"
       aria-label={ariaLabel}
+      data-fill-viewport={fillHeight !== undefined ? '' : undefined}
+      style={fillHeight !== undefined ? { height: fillHeight } : undefined}
       className={cn(
         'relative z-0 w-full h-full min-h-[180px] select-none',
         className,
