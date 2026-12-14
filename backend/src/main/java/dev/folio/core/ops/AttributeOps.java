@@ -137,6 +137,9 @@ public final class AttributeOps {
                 TypeUpdateInput.class, "ATTRIBUTE_TYPE_UPDATED",
                 (client, in, ctx) -> {
                     AttributeType t = requireType(client, in.id(), target(in.target()));
+                    java.util.Map<String, Object> before = new java.util.LinkedHashMap<>();
+                    before.put("name", t.getName());
+                    before.put("columnLabel", t.getColumnLabel());
                     if (in.name() != null) {
                         String name = Inputs.required(in.name(), "name");
                         requireUnique(client, name, Target.of(t), t);
@@ -144,7 +147,11 @@ public final class AttributeOps {
                     }
                     if (in.columnLabel() != null) t.setColumnLabel(Inputs.required(in.columnLabel(), "columnLabel"));
                     TypeState s = state(t);
-                    return OpOutcome.changed(t.getId(), s, "Updated attribute '" + t.getName() + "'").on(t.getName());
+                    java.util.Map<String, Object> after = new java.util.LinkedHashMap<>();
+                    after.put("name", t.getName());
+                    after.put("columnLabel", t.getColumnLabel());
+                    return OpOutcome.changed(t.getId(), s, "Updated attribute '" + t.getName() + "'").on(t.getName())
+                        .withValues(FieldChange.between(before, after));
                 }),
             Operation.of("attributeType.delete", "Delete an attribute and all its values.", TypeDeleteInput.class,
                 "ATTRIBUTE_TYPE_DELETED",

@@ -38,4 +38,17 @@ class AuditLogLegacyChangesTest {
         assertTrue(e.changes().isEmpty());
         assertTrue(AuditLogService.withLegacyChanges(legacy("Saved rules", List.of())).changes().isEmpty());
     }
+
+    @Test
+    void mapsOlderActionsWithoutOperationNames() {
+        AuditEntry rules = AuditLogService.withLegacyChanges(new AuditEntry(Instant.EPOCH, "ACCOUNTING_RULES_UPDATED",
+            "Saved file accounting rules (3909 chars)", null, List.of(), "mcp", List.of(), null));
+        assertEquals("rules.save", rules.changes().get(0).op());
+        assertNull(rules.changes().get(0).target());
+        AuditEntry account = AuditLogService.withLegacyChanges(new AuditEntry(Instant.EPOCH, "ACCOUNT_UPDATED",
+            "Marked inactive: Commerzbank VerKto (5a19)", null, List.of(), "web-ui", List.of(), null));
+        assertEquals("account.update", account.changes().get(0).op());
+        assertEquals("Commerzbank VerKto", account.changes().get(0).target());
+        assertEquals(List.of("retired"), account.changes().get(0).fields());
+    }
 }

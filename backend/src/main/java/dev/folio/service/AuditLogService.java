@@ -153,6 +153,15 @@ public class AuditLogService {
 
     private static final java.util.regex.Pattern LEGACY_CHANGESET = java.util.regex.Pattern.compile("^\\d+ changes: (.*)$");
     private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("'(.*?)'(?=\\s\\(|$|,|\\s(?:in|from)\\s)");
+    private static final java.util.regex.Pattern MARKED = java.util.regex.Pattern.compile("^Marked (?:in)?active: (.+) \\(");
+    /** Actions logged without operation names by older versions, mapped to the operation they stand for. */
+    private static final java.util.Map<String, String> LEGACY_ACTIONS = java.util.Map.of(
+        "ACCOUNTING_RULES_UPDATED", "rules.save",
+        "ACCOUNT_UPDATED", "account.update",
+        "PDF_IMPORTED", "import.pdf",
+        "CSV_IMPORTED", "import.csv",
+        "TAXONOMY_ASSIGNED", "instrument.classify",
+        "BACKUP_RESTORED", "backup.restore");
     private static final java.util.regex.Pattern PRICE_COUNT = java.util.regex.Pattern.compile("(\\d+) price\\(s\\)");
 
     /**
@@ -164,7 +173,14 @@ public class AuditLogService {
         if (e.changes() != null && !e.changes().isEmpty()) return e;
         List<String> ops = e.operations() == null ? List.of() : e.operations();
         List<ChangeDetail> changes = List.of();
-        if (!ops.isEmpty() && e.summary() != null) {
+        String legacyOp = ops.isEmpty() ? LEGACY_ACTIONS.get(e.action()) : null;
+        if (legacyOp != null && e.summary() != null) {
+            java.util.regex.Matcher q = QUOTED.matcher(e.summary());
+            java.util.regex.Matcher marked = MARKED.matcher(e.summary());
+            String target = marked.find() ? marked.group(1) : q.find() && !"rules.save".equals(legacyOp) ? q.group(1) : null;
+            changes = List.of(new ChangeDetail(legacyOp, target,
+                marked.find(0) ? List.of("retired") : List.of(), null, e.summary()));
+        } else if (!ops.isEmpty() && e.summary() != null) {
             java.util.regex.Matcher m = LEGACY_CHANGESET.matcher(e.summary());
             List<String> parts = m.matches() ? List.of(m.group(1).split("; ")) : List.of(e.summary());
             if (parts.size() == ops.size()) {

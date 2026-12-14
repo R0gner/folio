@@ -45,10 +45,11 @@ public record OpOutcome(String uuid, Object result, boolean changed, String summ
         return new OpOutcome(uuid, result, changed, summary, affected, target, changedFields, count, values);
     }
 
-    /** Records old and new values; also sets {@code fields} to their names. */
+    /** Records old and new values; their names join {@code fields}. */
     public OpOutcome withValues(List<FieldChange> changes) {
-        return new OpOutcome(uuid, result, changed, summary, affected, target,
-            changes.stream().map(FieldChange::field).toList(), count, changes);
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>(fields);
+        changes.forEach(c -> names.add(c.field()));
+        return new OpOutcome(uuid, result, changed, summary, affected, target, List.copyOf(names), count, changes);
     }
 
     public OpOutcome withCount(int n) {

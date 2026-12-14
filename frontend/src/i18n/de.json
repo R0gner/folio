@@ -468,7 +468,9 @@
       "reportingPeriods_set_one": "Berichtszeiträume gesetzt",
       "reportingPeriods_set_other": "Berichtszeiträume {{count}}× gesetzt",
       "rules_save_one": "Buchungsregeln geändert",
-      "rules_save_other": "Buchungsregeln {{count}}× geändert"
+      "rules_save_other": "Buchungsregeln {{count}}× geändert",
+      "instrument_split_one": "Split gebucht",
+      "instrument_split_other": "{{count}} Splits gebucht"
     },
     "fields": {
       "name": "Name",
@@ -483,10 +485,32 @@
       "latestFeed": "Kursquelle",
       "latestFeedUrl": "Kursquelle",
       "note": "Notiz",
-      "retired": "Aktiv-Status",
+      "retired": "Inaktiv",
       "referenceAccount": "Verrechnungskonto",
-      "securities": "Wertpapiere"
-    }
+      "securities": "Wertpapiere",
+      "added": "Hinzugefügt",
+      "removed": "Entfernt",
+      "order": "Reihenfolge",
+      "columns": "Spalten",
+      "color": "Farbe",
+      "weight": "Gewichtung",
+      "parent": "Übergeordnet",
+      "position": "Position",
+      "security": "Wertpapier",
+      "depot": "Depot",
+      "account": "Konto",
+      "start": "Start",
+      "interval": "Intervall",
+      "amount": "Betrag",
+      "fees": "Gebühren",
+      "taxes": "Steuern",
+      "autoGenerate": "Automatisch buchen",
+      "columnLabel": "Spaltentitel"
+    },
+    "opWithFields": "{{op}}: {{fields}}",
+    "quoted": "„{{name}}“",
+    "yes": "Ja",
+    "no": "Nein"
   },
   "common": {
     "resizePane": "Breite anpassen",

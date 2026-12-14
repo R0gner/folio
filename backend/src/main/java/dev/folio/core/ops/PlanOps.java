@@ -119,6 +119,7 @@ public final class PlanOps {
                 "PLAN_UPDATED",
                 (client, in, ctx) -> {
                     InvestmentPlan plan = require(client, in.name());
+                    java.util.Map<String, Object> before = described(plan);
                     if (in.newName() != null) {
                         String name = Inputs.required(in.newName(), "newName");
                         requireUnique(client, name, plan);
@@ -141,7 +142,8 @@ public final class PlanOps {
                     if (in.note() != null) plan.setNote(trimToNull(in.note()));
                     validate(plan);
                     PlanState s = state(plan);
-                    return OpOutcome.changed(plan.getName(), s, "Updated savings plan '" + plan.getName() + "'").on(plan.getName());
+                    return OpOutcome.changed(plan.getName(), s, "Updated savings plan '" + plan.getName() + "'").on(plan.getName())
+                        .withValues(FieldChange.between(before, described(plan)));
                 }),
             Operation.of("plan.delete", "Delete a savings plan; transactions it booked stay.", DeleteInput.class,
                 "PLAN_DELETED",
@@ -237,6 +239,25 @@ public final class PlanOps {
                 throw new CoreValidationException(type + " plans book cash only; leave securityUuid/portfolioUuid out.");
             }
         }
+    }
+
+    /** The fields {@code plan.update} can change, readable, for "old → new" in the audit log. */
+    private static java.util.Map<String, Object> described(InvestmentPlan p) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("name", p.getName());
+        m.put("security", p.getSecurity() != null ? p.getSecurity().getName() : null);
+        m.put("depot", p.getPortfolio() != null ? p.getPortfolio().getName() : null);
+        m.put("account", p.getAccount() != null ? p.getAccount().getName() : null);
+        m.put("start", p.getStart());
+        int interval = p.getInterval();
+        m.put("interval", interval > InvestmentPlan.WEEKS_THRESHOLD
+            ? (interval - InvestmentPlan.WEEKS_THRESHOLD) + " w" : interval + " m");
+        m.put("amount", PpNumberUtil.amount(p.getAmount()));
+        m.put("fees", PpNumberUtil.amount(p.getFees()));
+        m.put("taxes", PpNumberUtil.amount(p.getTaxes()));
+        m.put("autoGenerate", p.isAutoGenerate());
+        m.put("note", p.getNote());
+        return m;
     }
 
     private static PlanState state(InvestmentPlan p) {

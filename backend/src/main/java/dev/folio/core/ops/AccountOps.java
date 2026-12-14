@@ -98,7 +98,7 @@ public final class AccountOps {
                     String note = in.note() == null ? account.getNote() : trimToNull(in.note());
                     if (!Objects.equals(note, account.getNote())) account.setNote(note);
                     if (in.retired() != null && in.retired() != account.isRetired()) account.setRetired(in.retired());
-                    return updated(before, state(account));
+                    return updated(client, before, state(account));
                 }),
             Operation.of("account.delete", "Delete a cash account that has no transactions and is no depot's "
                     + "reference account.",
@@ -153,7 +153,7 @@ public final class AccountOps {
                     String note = in.note() == null ? depot.getNote() : trimToNull(in.note());
                     if (!Objects.equals(note, depot.getNote())) depot.setNote(note);
                     if (in.retired() != null && in.retired() != depot.isRetired()) depot.setRetired(in.retired());
-                    return updated(before, state(depot));
+                    return updated(client, before, state(depot));
                 }),
             Operation.of("depot.delete", "Delete a depot that has no transactions.",
                 DeleteInput.class, "DEPOT_DELETED",
@@ -172,13 +172,9 @@ public final class AccountOps {
     }
 
     /** Records the fields that changed; an update that changes nothing is a no-op (nothing is written). */
-    private static OpOutcome updated(AccountState before, AccountState after) {
-        List<String> fields = new ArrayList<>();
-        if (!Objects.equals(before.name(), after.name())) fields.add("name");
-        if (!Objects.equals(before.currency(), after.currency()) && "ACCOUNT".equals(after.kind())) fields.add("currency");
-        if (!Objects.equals(before.referenceAccountUuid(), after.referenceAccountUuid())) fields.add("referenceAccount");
-        if (!Objects.equals(before.note(), after.note())) fields.add("note");
-        if (before.retired() != after.retired()) fields.add("retired");
+    private static OpOutcome updated(Client client, AccountState before, AccountState after) {
+        List<FieldChange> values = FieldChange.between(described(client, before), described(client, after));
+        List<String> fields = values.stream().map(FieldChange::field).toList();
         String label = "ACCOUNT".equals(after.kind()) ? "cash account" : "depot";
         if (fields.isEmpty()) {
             return OpOutcome.unchanged(after.uuid(), after, "No change to " + label + " '" + after.name() + "'")
@@ -186,7 +182,19 @@ public final class AccountOps {
         }
         String state = fields.contains("retired") ? (after.retired() ? ", inactive" : ", active") : "";
         return OpOutcome.changed(after.uuid(), after, "Updated " + label + " '" + after.name() + "' ("
-            + after.uuid() + ")" + state).on(after.name()).withFields(fields);
+            + after.uuid() + ")" + state).on(after.name()).withValues(values);
+    }
+
+    /** The fields an update can change, readable (reference account by name), for "old → new" in the audit log. */
+    private static java.util.Map<String, Object> described(Client client, AccountState s) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("name", s.name());
+        if ("ACCOUNT".equals(s.kind())) m.put("currency", s.currency());
+        m.put("referenceAccount", client.getAccounts().stream()
+            .filter(a -> a.getUUID().equals(s.referenceAccountUuid())).map(Account::getName).findFirst().orElse(null));
+        m.put("note", s.note());
+        m.put("retired", s.retired());
+        return m;
     }
 
     private static AccountState state(Account a) {
