@@ -99,7 +99,9 @@ export function ActivityPage() {
         id: 'source',
         header: t('activity.source'),
         cellClassName: 'whitespace-nowrap',
-        cell: (entry) => <Badge variant="accent">{entry.source || DEFAULT_AUDIT_SOURCE}</Badge>,
+        cell: (entry) => <Badge variant="accent" className="max-w-[10rem] truncate">
+{entry.source || DEFAULT_AUDIT_SOURCE}
+</Badge>,
       },
       {
         id: 'summary',
@@ -222,7 +224,9 @@ export function ActivityPage() {
                     main: (
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <Badge variant="accent">{entry.source || DEFAULT_AUDIT_SOURCE}</Badge>
+                          <Badge variant="accent" className="max-w-[10rem] truncate">
+{entry.source || DEFAULT_AUDIT_SOURCE}
+</Badge>
                           <span className="text-fg-muted tabular-nums shrink-0">
                             {formatTimestamp(entry.timestamp, locale)}
                           </span>
@@ -303,7 +307,7 @@ export function ActivityPage() {
                             {c.target && <div className="text-xs text-fg-muted break-words">{c.target}</div>}
                             {c.values.map((v) => (
                               <div key={v.field} className="text-xs text-fg-muted break-words">
-                                {valueLine(v, t)}
+                                {valueLine(v, t, locale)}
                               </div>
                             ))}
                             {c.diff && <DiffView diff={c.diff} />}

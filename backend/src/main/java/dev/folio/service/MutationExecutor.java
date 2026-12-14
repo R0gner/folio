@@ -408,7 +408,7 @@ public class MutationExecutor {
         } else {
             action = "CHANGESET_APPLIED";
             List<String> parts = run.outcomes().stream().filter(OpOutcome::changed).map(OpOutcome::summary).toList();
-            summary = changes.size() + " changes: " + String.join("; ", parts);
+            summary = parts.size() + " changes: " + String.join("; ", parts);
         }
         List<AuditLogService.ChangeDetail> details = new ArrayList<>();
         for (int i = 0; i < changes.size(); i++) {
