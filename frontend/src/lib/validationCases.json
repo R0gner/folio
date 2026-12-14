@@ -1,0 +1,20 @@
+{
+  "_doc": "Input rules that the forms and the server both enforce, as one table (swarm retro: client and server drifted, #515 #516 #523 #527). vitest (lib/validationCases.test.ts) and JUnit (SharedValidationCasesTest) both run every case. Add a case here when a rule exists on both sides.",
+  "splitRatio": [
+    { "input": "2:1", "valid": true, "sent": "2:1" },
+    { "input": " 1:10 ", "valid": true, "sent": "1:10" },
+    { "input": "3:2", "valid": true, "sent": "3:2" },
+    { "input": "2,5:1", "valid": true, "sent": "2.5:1" },
+    { "input": "2.5:1", "valid": true, "sent": "2.5:1" },
+    { "input": "1:1", "valid": false },
+    { "input": "2,0:2", "valid": false },
+    { "input": "0:1", "valid": false },
+    { "input": "1:0", "valid": false },
+    { "input": "0:0", "valid": false },
+    { "input": "-2:1", "valid": false },
+    { "input": "2", "valid": false },
+    { "input": "2:1:1", "valid": false },
+    { "input": "a:b", "valid": false },
+    { "input": "", "valid": false }
+  ]
+}

@@ -12,7 +12,8 @@
  * Without --url it needs `frontend/dist` (npm run build) and the backend distribution
  * (`cd backend && ./gradlew installDist`); it starts Folio through control-folio with
  * `--scenario <presets>` (default multi-currency, generated data only) and stops it afterwards. It checks
- * the first file (or --file <id>, or --all-files).
+ * the first file (or --file <id>, or --all-files). --read-only starts Folio read-only and also fails any
+ * /data/* route that offers an enabled form control or New/Create/Save/Delete/Import button.
  * Chromium: CHROME_BIN, else the Playwright browser in /opt/pw-browsers, else Playwright's own.
  * --write-allowlist records the current violations (adds to the list; with --all-files it also drops
  * entries no scenario needs); review the diff.
@@ -38,6 +39,8 @@ const VIEWPORTS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, 
 const THEMES = ['light', 'dark'];
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = new Set(['serious', 'critical']);
+const READ_ONLY = flag('--read-only');
+if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) process.env.FOLIO_READ_ONLY = 'true';
 
 /** Nav routes straight from lib/routes.ts (the single source), plus detail views, tabs and the gallery. */
 function routes(ids) {
@@ -52,12 +55,18 @@ function routes(ids) {
     ...(ids.account ? [`/accounts/${ids.account}`] : []),
     ...(ids.depot ? [`/accounts/${ids.depot}`] : []),
     ...(ids.security ? [`/securities/${ids.security}`, `/securities/${ids.security}?tab=dividends`] : []),
+    // Mask editors (#492): new and existing objects, so a broken or unguarded editor fails here.
+    '/data/transactions/new',
+    '/data/plans/new',
+    ...(ids.account ? [`/data/accounts/${ids.account}`] : []),
+    ...(ids.security ? [`/data/securities/${ids.security}`] : []),
+    ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),
     '/dev/components',
   ];
 }
 
 /** Route with ids replaced, so allowlist entries survive a different seed. */
-const routeKey = (route) => route.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':uuid');
+const routeKey = (route) => route.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':uuid').replace(/^\/data\/files\/[^/?]+/, '/data/files/:id');
 
 function launch() {
   const run = (cmd) => spawnSync('node', [CTRL, ...cmd], { encoding: 'utf8' });
@@ -76,7 +85,7 @@ async function api(baseUrl, p) {
 /** First account, depot and held security of a file, for the detail routes. */
 async function detailIds(baseUrl, fileId) {
   const [accounts, holdings] = await Promise.all([api(baseUrl, `/files/${fileId}/accounts`), api(baseUrl, `/files/${fileId}/holdings`)]);
-  return { account: accounts.accounts[0]?.uuid, depot: accounts.portfolios[0]?.uuid, security: holdings.holdings[0]?.securityUuid };
+  return { account: accounts.accounts[0]?.uuid, depot: accounts.portfolios[0]?.uuid, security: holdings.holdings[0]?.securityUuid, file: fileId };
 }
 
 function executablePath() {
@@ -127,7 +136,15 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     // The app shell's main (not the welcome/login screen); the gallery renders standalone.
     const shell = route === '/dev/components' ? 'main' : '#folio-main';
     if (!(await page.locator(shell).count())) problems.push(`${shell} not rendered`);
-    const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    // --read-only (instance started with FOLIO_READ_ONLY=true): no mask may offer an enabled control (#479, #483, #508, #535).
+    if (READ_ONLY && route.startsWith('/data/')) {
+      const enabled = await page.locator('#folio-main form :is(input, textarea, select, button):enabled').count();
+      if (enabled) problems.push(`read-only: ${enabled} enabled form control(s)`);
+      const writes = await page.locator('#folio-main button:enabled').filter({ hasText: /^(New|Create|Save|Delete|Import)\b/ }).count();
+      if (writes) problems.push(`read-only: ${writes} enabled write button(s)`);
+    }
+    // The read-only pass checks write guards only; axe runs in the normal pass (the read-only notice badge differs).
+    const axe = READ_ONLY ? { violations: [] } : await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     const violations = axe.violations
       .filter((v) => BLOCKING.has(v.impact))
       .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, target: v.nodes[0]?.target.join(' ') }));

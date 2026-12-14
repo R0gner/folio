@@ -7,13 +7,11 @@ import dev.folio.core.Invariants;
 import dev.folio.core.JsonInputErrors;
 import dev.folio.core.JsonInputs;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
@@ -86,10 +84,7 @@ public class MutationExecutor {
     private final CalculationService calculations;
     private final AuditLogService auditLog;
     private final OperationCatalog catalog;
-    private final ObjectMapper strict = JsonInputs.applyTo(new ObjectMapper()
-        .registerModule(new JavaTimeModule())
-        .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-        .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES));
+    private final ObjectMapper strict = JsonInputs.operationInputMapper();
 
     public MutationExecutor(FolioConfig config, PortfolioRegistry registry, PortfolioClientAdapter readAdapter,
                             PersistenceService persistence, CalculationService calculations,

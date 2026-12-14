@@ -15,7 +15,13 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
    a failing unit test idea. If it does not reproduce twice, verdict `not-reproduced`.
 4. For each verified root cause name **which deterministic check would have caught it** (`caught_by`), at the
    highest level that works: type/architecture rule > lint or convention rule > unit/golden/API test > e2e
-   route smoke > nothing (say why). This feeds the retro and CI.
+   route smoke > nothing (say why). This feeds the retro and CI. Start `caught_by` with its **check class** in
+   brackets, one of: `[api-types]` (wrongly typed JSON accepted), `[api-roundtrip]` (stored value differs from
+   the sent one), `[number-input]` (typed number parsed wrong), `[shared-rules]` (form and server disagree),
+   `[write-guard]` (writable while read-only), `[route-smoke]` (a route the smoke never visits), `[error-code]`,
+   `[doc-sync]`, `[scroll]`, `[layout]`, `[drafts]`, `[architecture]`, `[unit]`, `[e2e]`, `[new-class]` (a class
+   none of these covers: say which check would own it). Then say whether that check exists already and why it
+   missed this case: a miss of an existing check is the most valuable thing you can report.
 5. If an existing issue (open or closed) has the same root cause, set `existing_issue` to its number (the
    filer then adds a one-line "seen again" comment instead of a new issue). Reuse an earlier `key` when it is
    the same root cause.
@@ -25,7 +31,7 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
     "clusters": [{"key": "{{FEATURE}}/short-root-cause-slug", "title": "Precise issue title", "severity": "high|medium|low",
                   "verdict": "verified|not-reproduced|rejected", "root_cause": "one sentence (file/function if known)",
                   "repro_kind": "api|playwright|fixture|unit|manual", "repro": "exact commands from a fresh launch",
-                  "caught_by": "e.g. API contract test on GET /api/v1/... asserting ...",
+                  "caught_by": "[api-roundtrip] e.g. WriteRoundTripTest lacks field X; add it with values ...",
                   "body": "## What happens\n...\n## Expected\n...", "existing_issue": null, "finding_ids": [1, 4]}],
     "rejected": [{"finding_id": 7, "reason": "setup problem: no network for quotes"}]}
    ```

@@ -58,7 +58,7 @@ elif role == "reviewer":
         "key": f"{feature}/total-zero-after-reload", "title": "Total shows zero after reload", "severity": "high",
         "verdict": "verified", "root_cause": "cache key misses the file revision", "repro_kind": "api",
         "repro": "control-folio launch --scenario edge-basic\ncurl $BASE/api/v1/files/<id>/overview",
-        "caught_by": "API golden test on the overview total", "finding_ids": [f["id"] for f in items]}]}
+        "caught_by": "[api-roundtrip] API golden test on the overview total", "finding_ids": [f["id"] for f in items]}]}
     with open(os.path.join(wd, "clusters.json"), "w") as f:
         json.dump(clusters, f)
     sw("consolidate-import", os.path.join(wd, "clusters.json"))

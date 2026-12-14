@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { useIsFetching } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
@@ -13,6 +14,7 @@ import { PageMenu } from '@/components/ui/PageMenu';
 import type { PageAction } from '@/lib/pageActions';
 import { PageActionsContext } from '@/hooks/usePageActions';
 import { useBack } from '@/hooks/useAppNavigation';
+import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useStaleScopeReset } from '@/hooks/useScopeOptions';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
@@ -210,6 +212,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { detailTitle, largeTitleInView } = usePortfolio();
   useStaleScopeReset();
+  // Every route restores its scroll position on Back/Forward once its data is in (#475, #488, #504): owned
+  // here so a new page or mask cannot forget it.
+  useScrollRestoration(useIsFetching() === 0);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);

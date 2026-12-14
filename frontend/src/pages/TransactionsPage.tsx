@@ -17,7 +17,6 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useEditActions } from '@/hooks/useEditActions';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { useSortState } from '@/hooks/useSort';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { TRANSACTION_TYPE_FILTERS } from '@/lib/transactionTypes';
@@ -54,7 +53,6 @@ export function TransactionsPage() {
   const listFiltered = selectedTypes.length > 0 || search.trim() !== '';
   const total = useTransactionsTotalQuery(listFiltered).data;
   const activeCurrency = firstPage?.currency ?? currency;
-  useScrollRestoration(Boolean(txQuery.data));
 
   const columns = useMemo<DataTableColumn<TransactionItem>[]>(
     () => [

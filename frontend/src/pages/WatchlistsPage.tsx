@@ -33,7 +33,6 @@ import {
   useWriteLockReason,
 } from '@/hooks/useQueries';
 import { useRevealedRows } from '@/hooks/useRevealedRows';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPrice } from '@/lib/format';
 import type { PageAction } from '@/lib/pageActions';
@@ -61,7 +60,6 @@ export function WatchlistsPage() {
   });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [renaming, setRenaming] = useState(false);
-  useScrollRestoration(Boolean(query.data));
 
   const lists = useMemo(() => query.data?.watchlists ?? [], [query.data]);
   const current = lists.find((w) => w.name === selectedName) ?? lists[0] ?? null;
