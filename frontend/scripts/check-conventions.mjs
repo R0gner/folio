@@ -119,6 +119,13 @@ const RULES = [
     allow: under('components/layout/PageHeader.tsx'),
     message: 'Titles come from <PageHeader>.',
   },
+  {
+    id: 'raw-number-parse',
+    pattern: /\b(?:Number\.)?(?:parseFloat|parseInt)\(|\bNumber\((?:e\.target\.)?(?:value|text)\)/,
+    scope: under('pages/', 'components/'),
+    allow: under('components/charts/', GALLERY),
+    message: 'Parse typed numbers with parseNumber/parseWholeNumber (lib/numberInput): locale-aware, refuse instead of truncate.',
+  },
 ];
 
 const violations = [];

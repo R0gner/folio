@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useDataChangesMutation, useInstrumentsQuery, usePlansQuery, useWriteLockReason } from '@/hooks/useQueries';
-import { formatNumberInput, parseNumber } from '@/lib/bookingForm';
+import { formatNumberInput, parseNumber, parseWholeNumber } from '@/lib/numberInput';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { dataPlanPath } from '@/lib/routes';
 
@@ -208,8 +208,8 @@ function PlanEditor({
   }
 
   const securityPlan = v.type === 'PURCHASE_OR_DELIVERY';
-  const every = Number.parseInt(v.every, 10);
-  const everyOk = Number.isInteger(every) && every >= 1 && every <= (v.unit === 'weeks' ? 52 : 12);
+  const every = parseWholeNumber(v.every);
+  const everyOk = every !== null && every >= 1 && every <= (v.unit === 'weeks' ? 52 : 12);
   const amount = parseNumber(v.amount, locale);
   const fees = v.fees.trim() ? parseNumber(v.fees, locale) : 0;
   const taxes = v.taxes.trim() ? parseNumber(v.taxes, locale) : 0;
