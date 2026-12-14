@@ -95,7 +95,7 @@ test('no summary or detail shows raw keys, in any language', async () => {
           const where = `${lng} ${op} ${field}: "${text}"`;
           expect(text, where).not.toMatch(/\{\{|activity\.|summary/);
           expect(text.includes(op), where).toBe(false);
-          if (label.toLowerCase() !== field.toLowerCase()) expect(new RegExp(`\\b${field}\\b`).test(text), where).toBe(false);
+          if (!label.toLowerCase().split(/\W+/).includes(field.toLowerCase())) expect(new RegExp(`\\b${field}\\b`).test(text), where).toBe(false);
         }
       }
     }
@@ -119,4 +119,14 @@ test('counts objects, names each entity, formats values for the language', async
   );
   expect(valueLine({ field: 'amount', from: '100.5', to: '250.0' }, t, 'de')).toBe('Betrag: 100,5 → 250');
   expect(valueLine({ field: 'weight', from: '40.0 %', to: '12.5 %' }, t, 'de')).toBe('Gewichtung: 40 % → 12,5 %');
+});
+
+test('ids and machine values read as the rest of the UI names them', async () => {
+  const t = await translator('de');
+  expect(valueLine({ field: 'type', from: null, to: 'BUY' }, t)).toBe('Buchungsart: Kauf');
+  expect(valueLine({ field: 'eventType', from: null, to: 'STOCK_SPLIT' }, t)).toBe('Art: Split');
+  expect(valueLine({ field: 'columns', from: 'price', to: 'price, change:1D' }, t)).not.toMatch(/price|change:/);
+  expect(valueLine({ field: 'interval', from: '1 m', to: '2 w' }, t)).toBe('Intervall: monatlich → alle 2 Wochen');
+  expect(valueLine({ field: 'parent', from: 'Tech', to: '' }, t)).toBe('Übergeordnet: Tech → oberste Ebene');
+  expect(valueLine({ field: 'amount', from: null, to: '1000.5 EUR' }, t, 'de')).toBe('Betrag: 1.000,5 EUR');
 });

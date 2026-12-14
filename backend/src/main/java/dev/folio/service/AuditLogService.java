@@ -161,7 +161,9 @@ public class AuditLogService {
         "PDF_IMPORTED", "import.pdf",
         "CSV_IMPORTED", "import.csv",
         "TAXONOMY_ASSIGNED", "instrument.classify",
-        "BACKUP_RESTORED", "backup.restore");
+        "BACKUP_RESTORED", "backup.restore",
+        "FILE_CREATED", "file.create",
+        "FILE_IMPORTED", "file.import");
     private static final java.util.regex.Pattern PRICE_COUNT = java.util.regex.Pattern.compile("(\\d+) price\\(s\\)");
 
     /**

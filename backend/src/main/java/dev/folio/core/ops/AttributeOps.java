@@ -189,14 +189,21 @@ public final class AttributeOps {
                         }
                         planned.put(t, value(t, e.getValue()));
                     }
+                    List<FieldChange> values = new ArrayList<>();
                     for (Map.Entry<AttributeType, Object> e : planned.entrySet()) {
+                        Object old = owner.getAttributes().get(e.getKey());
+                        if (!java.util.Objects.equals(old, e.getValue())) {
+                            String label = e.getKey().getName() + " = ";
+                            values.add(FieldChange.of("attribute", old == null ? null : label + old,
+                                e.getValue() == null ? label + "—" : label + e.getValue()));
+                        }
                         if (e.getValue() == null) owner.getAttributes().remove(e.getKey());
                         else owner.getAttributes().put(e.getKey(), e.getValue());
                     }
                     EntityValues s = values(client, owner);
                     String id = owner instanceof InvestmentPlan p ? p.getName() : uuidOf(owner);
                     return OpOutcome.changed(id, s, "Set " + planned.size() + " attribute(s) on " + targetOf(owner)
-                        + " '" + s.name() + "'").on(s.name()).withCount(planned.size());
+                        + " '" + s.name() + "'").on(s.name()).withCount(planned.size()).withValues(values);
                 })
         );
     }

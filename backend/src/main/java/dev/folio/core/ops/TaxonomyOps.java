@@ -103,7 +103,7 @@ public final class TaxonomyOps {
         java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("name", i.name());
         Classification parent = c.getParent();
-        m.put("parent", parent == null || parent == taxonomy.getRoot() ? taxonomy.getName() : parent.getPathName(false));
+        m.put("parent", parent == null || parent == taxonomy.getRoot() ? "" : parent.getPathName(false));
         m.put("color", i.color());
         m.put("note", i.note());
         m.put("weight", i.weight() / 100.0 + " %");

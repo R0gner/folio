@@ -79,6 +79,9 @@ class ChangesetApiTest {
             assertEquals("Changeset ETF", details.get(0).get("target").asText());
             assertEquals("transactions.create", details.get(1).get("op").asText());
             assertEquals(1, details.get(1).get("count").asInt());
+            // A single booking names its security and lists what was booked (type, date, amount, ...)
+            assertEquals("Changeset ETF", details.get(1).get("target").asText());
+            assertEquals("BUY", details.get(1).get("values").get(0).get("to").asText());
 
             // instrument.update records only the fields whose value actually changed
             app.changes("""
@@ -88,7 +91,7 @@ class ChangesetApiTest {
             assertEquals("instrument.update", update.get("op").asText());
             assertEquals(List.of("feed"), texts(update.get("fields")));
             assertEquals("feed", update.get("values").get(0).get("field").asText());
-            assertEquals("YAHOO", update.get("values").get(0).get("to").asText());
+            assertEquals("Yahoo Finance", update.get("values").get(0).get("to").asText());
 
             // Replaying the same changeset is no longer a no-op for the security (ISIN exists) -> 409, nothing written
             int backupsAfter = app.backupCount();

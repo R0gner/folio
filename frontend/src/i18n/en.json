@@ -470,7 +470,11 @@
       "rules_save_one": "Accounting rules changed",
       "rules_save_other": "Accounting rules changed {{count}}×",
       "instrument_split_one": "Split recorded",
-      "instrument_split_other": "{{count}} splits recorded"
+      "instrument_split_other": "{{count}} splits recorded",
+      "file_create_one": "File created",
+      "file_create_other": "{{count}} files created",
+      "file_import_one": "File imported",
+      "file_import_other": "{{count}} files imported"
     },
     "fields": {
       "name": "Name",
@@ -505,14 +509,41 @@
       "fees": "Fees",
       "taxes": "Taxes",
       "autoGenerate": "Book automatically",
-      "columnLabel": "Column label"
+      "columnLabel": "Column label",
+      "accounts": "Accounts",
+      "attribute": "Attribute",
+      "baseCurrency": "Base currency",
+      "category": "Category",
+      "date": "Date",
+      "depots": "Depots",
+      "details": "Text",
+      "end": "End",
+      "eventType": "Type",
+      "firstDate": "First price",
+      "fromAccount": "From account",
+      "lastDate": "Last price",
+      "ratio": "Ratio",
+      "shares": "Shares",
+      "toAccount": "To account",
+      "toDepot": "To depot",
+      "type": "Booking type"
     },
     "opWithFields": "{{op}}: {{fields}}",
     "quoted": "“{{name}}”",
     "yes": "Yes",
     "no": "No",
     "watchlistAdded": "{{names}} added to watchlist “{{list}}”",
-    "watchlistRemoved": "{{names}} removed from watchlist “{{list}}”"
+    "watchlistRemoved": "{{names}} removed from watchlist “{{list}}”",
+    "topLevel": "top level",
+    "intervalMonths_one": "monthly",
+    "intervalMonths_other": "every {{count}} months",
+    "intervalWeeks_one": "weekly",
+    "intervalWeeks_other": "every {{count}} weeks",
+    "eventTypes": {
+      "STOCK_SPLIT": "Split",
+      "NOTE": "Note",
+      "DIVIDEND_PAYMENT": "Dividend"
+    }
   },
   "common": {
     "resizePane": "Adjust width",
