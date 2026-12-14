@@ -9,22 +9,21 @@
     {"route":"/taxonomies","role":"link","en":"Allocation","de":"Allokation","key":"nav.taxonomies"},
     {"route":"/dividends","role":"link","en":"Dividends","de":"Dividenden","key":"nav.dividends"},
     {"route":"/trades","role":"link","en":"Trades","de":"Trades","key":"nav.trades"},
+    {"route":"/data/securities","role":"link","en":"Securities","de":"Wertpapiere","key":"nav.dataSecurities"},
+    {"route":"/data/plans","role":"link","en":"Savings plans","de":"Sparpläne","key":"nav.dataPlans"},
+    {"route":"/data/files","role":"link","en":"Files","de":"Dateien","key":"nav.dataFiles"},
     {"route":"/notices","role":"link","en":"Alerts","de":"Meldungen","key":"nav.notices"},
     {"route":"/activity","role":"link","en":"Log","de":"Protokoll","key":"nav.activity"},
     {"route":"/settings","role":"link","en":"Settings","de":"Einstellungen","key":"nav.settings"}
   ],
   "files": {
-    "components/charts/ExpandableChartModal.tsx": [
-      {"role":"button","en":"Close fullscreen","de":"Vollbild schließen","key":"overview.closeFullscreen","on":"Button"}
-    ],
     "components/domain/AccountingRulesSettings.tsx": [
       {"role":"textbox","en":"Rules","de":"Regeln","key":"activity.tabRules","on":"textarea"},
       {"role":"textbox","en":"Write your portfolio accounting rules in Markdown…","de":"Buchungsregeln im Markdown-Format schreiben…","key":"activity.rulesEditorPlaceholder","on":"textarea"}
     ],
     "components/domain/AccountsList.tsx": [
       {"role":"text","en":"Cash accounts","de":"Konten","key":"accounts.cashAccounts","on":"Section"},
-      {"role":"text","en":"Depots","de":"Depots","key":"accounts.depots","on":"Section"},
-      {"role":"button","en":"Open {{name}}","de":"{{name}} öffnen","key":"accounts.openItem","on":"button"}
+      {"role":"text","en":"Depots","de":"Depots","key":"accounts.depots","on":"Section"}
     ],
     "components/domain/CategoryFilter.tsx": [
       {"role":"searchbox","en":"Search category","de":"Kategorie suchen","key":"controls.searchCategory","on":"SearchInput"},
@@ -50,7 +49,6 @@
     ],
     "components/domain/LedgerPanel.tsx": [
       {"role":"text","en":"Bookings","de":"Umsätze","key":"accounts.bookings","on":"PageSection"},
-      {"role":"switch","en":"Active","de":"Aktiv","key":"accounts.active","on":"Switch"},
       {"role":"text","en":"Positions","de":"Bestand","key":"accounts.positions","on":"PageSection"}
     ],
     "components/domain/PeriodPicker.tsx": [
@@ -60,7 +58,8 @@
       {"role":"textbox","en":"Days","de":"Tage","key":"periods.fields.days","on":"FormField"},
       {"role":"textbox","en":"Year","de":"Jahr","key":"periods.fields.year","on":"FormField"},
       {"role":"textbox","en":"To","de":"Bis","key":"periods.fields.to","on":"FormField"},
-      {"role":"listbox","en":"Period","de":"Zeitraum","key":"periods.title","on":"ul"}
+      {"role":"list","en":"Period","de":"Zeitraum","key":"periods.title","on":"ul"},
+      {"role":"button","en":"Remove {{label}}","de":"{{label}} entfernen","key":"periods.remove","on":"Button"}
     ],
     "components/domain/QuoteSourcesSettings.tsx": [
       {"role":"text","en":"Portfolio Performance account","de":"Portfolio Performance Konto","key":"quoteSources.ppAccount","on":"PageSection"},
@@ -91,7 +90,7 @@
       {"role":"combobox","en":"Accounts & depots","de":"Konten & Depots","key":"controls.depotFilter","on":"SelectTrigger"},
       {"role":"text","en":"All Accounts & Depots","de":"Alle Konten & Depots","key":"controls.allDepots","on":"SelectValue"},
       {"role":"button","en":"Import","de":"Importieren","key":"controls.import","on":"Button"},
-      {"role":"button","en":"Import PDF / CSV","de":"PDF / CSV importieren","key":"import.title","on":"Button"},
+      {"role":"button","en":"Refresh EoD quotes","de":"Kurse aktualisieren","key":"controls.refreshQuotes","on":"Button"},
       {"role":"button","en":"Sign out","de":"Abmelden","key":"controls.logout","on":"Button"}
     ],
     "components/layout/LoginScreen.tsx": [
@@ -111,6 +110,21 @@
       {"role":"textbox","en":"Depot","de":"Depot","key":"welcome.depot","on":"FormField"},
       {"role":"textbox","en":"Cash account","de":"Verrechnungskonto","key":"welcome.account","on":"FormField"}
     ],
+    "components/maintenance/ClassificationTab.tsx": [
+      {"role":"combobox","en":"Category","de":"Kategorie","key":"data.taxonomies.category","on":"SelectTrigger"},
+      {"role":"text","en":"Category","de":"Kategorie","key":"data.taxonomies.category","on":"SelectValue"},
+      {"role":"textbox","en":"Share","de":"Anteil","key":"data.taxonomies.share","on":"Input"},
+      {"role":"button","en":"Delete","de":"Löschen","key":"data.delete","on":"Button"}
+    ],
+    "components/maintenance/MaskLayout.tsx": [
+      {"role":"separator","en":"List width","de":"Breite der Liste","key":"data.resizeList","on":"div"},
+      {"role":"text","en":"Choose","de":"Auswählen","key":"data.transactions.choose","on":"SelectValue"}
+    ],
+    "components/ui/ColumnsEditor.tsx": [
+      {"role":"text","en":"Shown columns","de":"Angezeigte Spalten","key":"columns.shown","on":"ol"},
+      {"role":"button","en":"Move {{name}} (arrow keys)","de":"{{name}} verschieben (Pfeiltasten)","key":"columns.move","on":"button"},
+      {"role":"button","en":"Hide {{name}}","de":"{{name}} ausblenden","key":"columns.hide","on":"Button"}
+    ],
     "components/ui/Dialog.tsx": [
       {"role":"button","en":"Close","de":"Schließen","key":"common.close","on":"Button"}
     ],
@@ -118,6 +132,7 @@
       {"role":"button","en":"Copy","de":"Kopieren","key":"common.copy","on":"button"}
     ],
     "components/ui/ListHeader.tsx": [
+      {"role":"button","en":"Clear search","de":"Suche löschen","key":"list.clearSearch","on":"button"},
       {"role":"button","en":"Close search","de":"Suche schließen","key":"list.closeSearch","on":"button"},
       {"role":"button","en":"Search","de":"Suchen","key":"list.search","on":"button"},
       {"role":"button","en":"Filter list","de":"Liste filtern","key":"list.filterList","on":"button"},
@@ -151,12 +166,11 @@
       {"role":"heading","en":"Holdings","de":"Bestände","key":"holdings.title","on":"PageHeader"}
     ],
     "pages/InstrumentDetailPage.tsx": [
+      {"role":"button","en":"Share chart (coming soon)","de":"Chart teilen (kommt bald)","key":"overview.shareChart","on":"Button"},
       {"role":"region","en":"Position Summary","de":"Positionsübersicht","key":"instrument.positionSummary","on":"section"},
       {"role":"text","en":"Market Value","de":"Marktwert","key":"instrument.marketValue","on":"KpiCard"},
       {"role":"text","en":"Cost Basis","de":"Einstandswert","key":"instrument.costBasis","on":"KpiCard"},
       {"role":"text","en":"Dividends","de":"Dividenden","key":"instrument.dividendsReceived","on":"KpiCard"},
-      {"role":"button","en":"Fullscreen chart","de":"Vollbild-Diagramm","key":"overview.expandChart","on":"Button"},
-      {"role":"text","en":"No prices in this period.","de":"Keine Kurse in diesem Zeitraum.","key":"instrument.noPrices","on":"EmptyState"},
       {"role":"text","en":"Total P&L","de":"Gesamt-G/V","key":"trades.totalPnl","on":"span"},
       {"role":"text","en":"Status","de":"Status","key":"trades.status","on":"FilterGroup"}
     ],
@@ -168,14 +182,13 @@
     ],
     "pages/OverviewPage.tsx": [
       {"role":"heading","en":"Portfolio Overview","de":"Portfolio-Übersicht","key":"overview.title","on":"PageHeader"},
+      {"role":"text","en":"No portfolio data available for this selection.","de":"Für diese Auswahl sind keine Portfoliodaten verfügbar.","key":"overview.noData","on":"EmptyState"},
       {"role":"region","en":"Performance","de":"Wertentwicklung","key":"overview.performanceChart","on":"section"},
       {"role":"text","en":"Total Gain","de":"Gesamtgewinn","key":"overview.totalGain","on":"KpiCard"},
       {"role":"text","en":"TTWROR","de":"TTWROR","key":"overview.ttwror","on":"KpiCard"},
       {"role":"text","en":"IRR (Annualized)","de":"IZF (p. a.)","key":"overview.irr","on":"KpiCard"},
       {"role":"text","en":"Cash","de":"Barbestand","key":"overview.cash","on":"KpiCard"},
-      {"role":"button","en":"Fullscreen chart","de":"Vollbild-Diagramm","key":"overview.expandChart","on":"Button"},
-      {"role":"text","en":"Performance","de":"Wertentwicklung","key":"overview.performanceChart","on":"ExpandableChartModal"},
-      {"role":"text","en":"No portfolio data available for this selection.","de":"Für diese Auswahl sind keine Portfoliodaten verfügbar.","key":"overview.noData","on":"EmptyState"},
+      {"role":"text","en":"Performance","de":"Wertentwicklung","key":"overview.performanceChart","on":"FullscreenCard"},
       {"role":"combobox","en":"Select allocation taxonomy","de":"Allokations-Klassifizierung wählen","key":"overview.allocationTaxonomy","on":"SelectTrigger"}
     ],
     "pages/SettingsPage.tsx": [
@@ -209,14 +222,98 @@
     ],
     "pages/WatchlistsPage.tsx": [
       {"role":"heading","en":"Watchlist","de":"Watchlist","key":"watchlists.title","on":"PageHeader"},
-      {"role":"combobox","en":"Choose watchlist","de":"Watchlist wählen","key":"watchlists.select","on":"SelectTrigger"},
-      {"role":"button","en":"Edit watchlist","de":"Watchlist bearbeiten","key":"watchlists.edit","on":"Button"},
       {"role":"text","en":"No watchlist yet","de":"Noch keine Watchlist","key":"watchlists.empty","on":"EmptyState"},
-      {"role":"textbox","en":"Name","de":"Name","key":"watchlists.name","on":"FormField"},
+      {"role":"button","en":"Switch watchlist","de":"Watchlist wechseln","key":"watchlists.switch","on":"Button"},
+      {"role":"text","en":"Add security","de":"Wertpapier hinzufügen","key":"watchlists.addSecurity","on":"Fab"},
+      {"role":"textbox","en":"Name","de":"Name","key":"watchlists.name","on":"Input"},
+      {"role":"dialog","en":"Watchlists","de":"Watchlists","key":"watchlists.lists","on":"BottomSheet"},
+      {"role":"list","en":"Watchlists","de":"Watchlists","key":"watchlists.lists","on":"ul"},
+      {"role":"dialog","en":"New watchlist","de":"Neue Watchlist","key":"watchlists.newList","on":"ModalDialog"},
+      {"role":"dialog","en":"Delete watchlist?","de":"Watchlist löschen?","key":"watchlists.deleteTitle","on":"ModalDialog"},
       {"role":"dialog","en":"Add to “{{name}}”","de":"Zu „{{name}}“ hinzufügen","key":"watchlists.addTo","on":"BottomSheet"},
       {"role":"searchbox","en":"Search security","de":"Wertpapier suchen","key":"watchlists.searchSecurity","on":"SearchInput"},
       {"role":"text","en":"No matching securities in this file","de":"Keine passenden Wertpapiere in dieser Datei","key":"watchlists.noCandidates","on":"EmptyState"},
       {"role":"list","en":"Search security","de":"Wertpapier suchen","key":"watchlists.searchSecurity","on":"ul"}
+    ],
+    "pages/maintenance/DataAccountsPage.tsx": [
+      {"role":"heading","en":"Accounts & Depots","de":"Konten & Depots","key":"data.accounts.title","on":"PageHeader"},
+      {"role":"textbox","en":"Name","de":"Name","key":"data.accounts.name","on":"FormField"},
+      {"role":"textbox","en":"Currency","de":"Währung","key":"data.accounts.currency","on":"FormField"},
+      {"role":"textbox","en":"Reference account","de":"Referenzkonto","key":"accounts.referenceAccount","on":"FormField"},
+      {"role":"switch","en":"Active","de":"Aktiv","key":"data.accounts.active","on":"Switch"},
+      {"role":"dialog","en":"Delete “{{name}}”?","de":"„{{name}}“ löschen?","key":"data.accounts.deleteTitle","on":"ModalDialog"}
+    ],
+    "pages/maintenance/DataFilesPage.tsx": [
+      {"role":"heading","en":"Files","de":"Dateien","key":"data.files.title","on":"PageHeader"},
+      {"role":"textbox","en":"Base currency","de":"Basiswährung","key":"data.files.baseCurrency","on":"FormField"},
+      {"role":"text","en":"From Portfolio Performance","de":"Aus Portfolio Performance","key":"data.files.importTitle","on":"PageSection"},
+      {"role":"text","en":"Import a Portfolio Performance file","de":"Portfolio-Performance-Datei importieren","key":"welcome.importTitle","on":"DropZone"},
+      {"role":"text","en":"Empty file","de":"Leere Datei","key":"data.files.createTitle","on":"EditorPane"},
+      {"role":"textbox","en":"Name","de":"Name","key":"data.files.name","on":"FormField"},
+      {"role":"textbox","en":"Depot","de":"Depot","key":"welcome.depot","on":"FormField"},
+      {"role":"textbox","en":"Cash account","de":"Verrechnungskonto","key":"welcome.account","on":"FormField"}
+    ],
+    "pages/maintenance/DataPlansPage.tsx": [
+      {"role":"heading","en":"Savings plans","de":"Sparpläne","key":"data.plans.title","on":"PageHeader"},
+      {"role":"textbox","en":"Name","de":"Name","key":"data.plans.name","on":"FormField"},
+      {"role":"textbox","en":"Type","de":"Art","key":"data.plans.type","on":"FormField"},
+      {"role":"text","en":"Security","de":"Wertpapier","key":"transactions.security","on":"AccountSelect"},
+      {"role":"text","en":"Depot","de":"Depot","key":"transactions.portfolio","on":"AccountSelect"},
+      {"role":"textbox","en":"First execution","de":"Erste Ausführung","key":"data.plans.start","on":"FormField"},
+      {"role":"textbox","en":"Interval","de":"Intervall","key":"data.plans.interval","on":"FormField"},
+      {"role":"combobox","en":"Unit","de":"Einheit","key":"data.plans.unit","on":"SelectTrigger"},
+      {"role":"text","en":"Fees","de":"Gebühren","key":"transactions.fees","on":"NumberField"},
+      {"role":"text","en":"Taxes","de":"Steuern","key":"transactions.taxes","on":"NumberField"},
+      {"role":"switch","en":"Book automatically (when opened in PP)","de":"Automatisch buchen (beim Öffnen in PP)","key":"data.plans.autoGenerate","on":"Switch"},
+      {"role":"text","en":"Note","de":"Notiz","key":"sheet.note","on":"NoteField"},
+      {"role":"dialog","en":"Delete “{{name}}”?","de":"„{{name}}“ löschen?","key":"data.accounts.deleteTitle","on":"ModalDialog"}
+    ],
+    "pages/maintenance/DataSecuritiesPage.tsx": [
+      {"role":"heading","en":"Securities","de":"Wertpapiere","key":"data.securities.title","on":"PageHeader"},
+      {"role":"textbox","en":"Currency","de":"Währung","key":"data.securities.currency","on":"FormField"},
+      {"role":"text","en":"Note","de":"Notiz","key":"sheet.note","on":"NoteField"},
+      {"role":"switch","en":"Active","de":"Aktiv","key":"data.accounts.active","on":"Switch"},
+      {"role":"dialog","en":"Delete “{{name}}”?","de":"„{{name}}“ löschen?","key":"data.accounts.deleteTitle","on":"ModalDialog"},
+      {"role":"textbox","en":"Address (URL)","de":"Adresse (URL)","key":"data.securities.feedUrl","on":"FormField"},
+      {"role":"text","en":"Quotes","de":"Kurse","key":"data.securities.tabs.quotes","on":"EditorPane"},
+      {"role":"text","en":"Quotes","de":"Kurse","key":"data.securities.prices","on":"PageSection"},
+      {"role":"textbox","en":"Date","de":"Datum","key":"data.securities.date","on":"FormField"},
+      {"role":"text","en":"Close ({{currency}})","de":"Schlusskurs ({{currency}})","key":"data.securities.close","on":"NumberField"},
+      {"role":"text","en":"Edit price of {{date}}","de":"Kurs vom {{date}} bearbeiten","key":"data.securities.editPrice","on":"PriceInput"},
+      {"role":"button","en":"Edit price of {{date}}","de":"Kurs vom {{date}} bearbeiten","key":"data.securities.editPrice","on":"button"},
+      {"role":"textbox","en":"Delete from","de":"Löschen von","key":"data.securities.deleteFrom","on":"FormField"},
+      {"role":"textbox","en":"to","de":"bis","key":"data.securities.deleteTo","on":"FormField"},
+      {"role":"dialog","en":"Delete quotes?","de":"Kurse löschen?","key":"data.securities.deletePricesTitle","on":"ModalDialog"},
+      {"role":"textbox","en":"Type","de":"Art","key":"data.securities.eventType","on":"FormField"},
+      {"role":"switch","en":"Adjust holdings and prices (like PP's wizard)","de":"Bestände und Kurse anpassen (wie PP-Assistent)","key":"data.securities.splitAdjust","on":"Switch"},
+      {"role":"dialog","en":"Apply split {{ratio}} to “{{name}}”?","de":"Split {{ratio}} für „{{name}}“ anwenden?","key":"data.securities.splitConfirmTitle","on":"ModalDialog"}
+    ],
+    "pages/maintenance/DataTaxonomiesPage.tsx": [
+      {"role":"text","en":"New classification","de":"Neue Klassifizierung","key":"data.taxonomies.new","on":"EditorPane"},
+      {"role":"textbox","en":"Template","de":"Vorlage","key":"data.taxonomies.template","on":"FormField"},
+      {"role":"textbox","en":"Name","de":"Name","key":"data.taxonomies.name","on":"FormField"},
+      {"role":"text","en":"Classification","de":"Klassifizierung","key":"data.taxonomies.taxonomy","on":"EditorPane"},
+      {"role":"text","en":"Delete “{{name}}”?","de":"„{{name}}“ löschen?","key":"data.accounts.deleteTitle","on":"ConfirmDelete"},
+      {"role":"textbox","en":"Colour","de":"Farbe","key":"data.taxonomies.color","on":"FormField"},
+      {"role":"text","en":"Target weight %","de":"Zielgewicht %","key":"data.taxonomies.weight","on":"NumberField"},
+      {"role":"textbox","en":"Parent","de":"Übergeordnet","key":"data.taxonomies.parent","on":"FormField"},
+      {"role":"text","en":"Note","de":"Notiz","key":"sheet.note","on":"NoteField"},
+      {"role":"text","en":"Assigned","de":"Zugeordnet","key":"data.taxonomies.assigned","on":"PageSection"}
+    ],
+    "pages/maintenance/DataTransactionsPage.tsx": [
+      {"role":"textbox","en":"Type","de":"Typ","key":"transactions.type","on":"FormField"},
+      {"role":"textbox","en":"Date","de":"Datum","key":"transactions.date","on":"FormField"},
+      {"role":"textbox","en":"Time","de":"Uhrzeit","key":"data.transactions.time","on":"FormField"},
+      {"role":"textbox","en":"Security","de":"Wertpapier","key":"transactions.security","on":"FormField"},
+      {"role":"text","en":"Choose","de":"Auswählen","key":"data.transactions.choose","on":"SelectValue"},
+      {"role":"text","en":"To depot","de":"Nach Depot","key":"data.transactions.toDepot","on":"AccountSelect"},
+      {"role":"text","en":"From account","de":"Von Konto","key":"data.transactions.fromAccount","on":"AccountSelect"},
+      {"role":"text","en":"To account","de":"Nach Konto","key":"data.transactions.toAccount","on":"AccountSelect"},
+      {"role":"text","en":"Shares","de":"Stück","key":"transactions.shares","on":"NumberField"},
+      {"role":"text","en":"Fees","de":"Gebühren","key":"transactions.fees","on":"NumberField"},
+      {"role":"text","en":"Taxes","de":"Steuern","key":"transactions.taxes","on":"NumberField"},
+      {"role":"text","en":"Note","de":"Notiz","key":"sheet.note","on":"NoteField"},
+      {"role":"dialog","en":"Delete transaction?","de":"Buchung löschen?","key":"data.transactions.deleteTitle","on":"ModalDialog"}
     ]
   }
 }
