@@ -12,6 +12,7 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { Fab, FabSpacer } from '@/components/ui/Fab';
 import { FormField } from '@/components/ui/FormField';
+import { InfiniteScrollSentinel } from '@/components/ui/InfiniteScrollSentinel';
 import { Input } from '@/components/ui/Input';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
@@ -22,6 +23,7 @@ import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, useInstrumentsQuery, usePrefetchSecurity, useWatchlistMutation, useWatchlistsQuery, useWriteLockReason } from '@/hooks/useQueries';
+import { useRevealedRows } from '@/hooks/useRevealedRows';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPrice } from '@/lib/format';
@@ -585,9 +587,9 @@ function AddSecuritySheet({
     return (instruments.data?.instruments ?? [])
       .filter((i) => !listed.has(i.uuid) && !i.retired)
       .filter((i) => !q || [i.name, i.isin, i.wkn, i.ticker].some((v) => v?.toLowerCase().includes(q)))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .slice(0, 50);
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [instruments.data, listed, search]);
+  const { shown, sentinel } = useRevealedRows(candidates, search);
 
   return (
     <BottomSheet
@@ -604,8 +606,9 @@ function AddSecuritySheet({
             candidates.length === 0 ? (
               <EmptyState title={t('watchlists.noCandidates')} />
             ) : (
+              <>
               <ul className="divide-y divide-border -mx-5" aria-label={t('watchlists.searchSecurity')}>
-                {candidates.map((i) => (
+                {shown.map((i) => (
                   <li key={i.uuid}>
                     <button
                       type="button"
@@ -626,6 +629,8 @@ function AddSecuritySheet({
                   </li>
                 ))}
               </ul>
+              <InfiniteScrollSentinel {...sentinel} />
+              </>
             )
           }
         </QueryState>

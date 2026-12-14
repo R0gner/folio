@@ -111,12 +111,18 @@ export function SheetShell({
             'folio-sheet fixed z-50 flex flex-col bg-surface shadow-2xl focus:outline-none',
             'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t border-border',
             // Top edge pinned below the app bar: opening the keyboard only moves the bottom edge.
-            tall && 'top-16 max-h-none md:top-auto md:max-h-[85dvh] md:min-h-[60vh]',
-            panel &&
-              'folio-sheet-panel md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[420px] md:rounded-none md:border-t-0 md:border-l',
+            tall && 'top-16 max-h-none',
+            // Bottom sheets are a phone pattern: from md a sheet is a centered dialog of fixed width
+            // (search sheets keep one height, so results never make it jump), or a side panel.
+            panel
+              ? cn('folio-sheet-panel md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[420px] md:rounded-none md:border-t-0 md:border-l', tall && 'md:top-0')
+              : cn(
+                  'folio-sheet-dialog md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[28rem] md:max-h-[80vh] md:rounded-xl md:border',
+                  tall && 'md:h-[min(40rem,80vh)]',
+                ),
           )}
         >
-          <div className={cn('flex justify-center pt-2 pb-1', panel && 'md:hidden')} aria-hidden="true">
+          <div className="flex justify-center pt-2 pb-1 md:hidden" aria-hidden="true">
             <span className="h-1 w-10 rounded-full bg-border-strong" />
           </div>
           {onBack ? (
@@ -154,7 +160,7 @@ export function SheetShell({
   );
 }
 
-/** Mobile bottom sheet (filters, settings, pickers, and on phones the home of v0.3's edit forms). */
+/** Bottom sheet on phones (filters, settings, pickers); a centered dialog of fixed width from md (`panel`: side panel). */
 export function BottomSheet(
   props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall' | 'footer' | 'panel' | 'onBack' | 'phoneOnly'>,
 ) {

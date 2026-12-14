@@ -217,6 +217,12 @@ html body[data-scroll-locked] {
   .folio-sheet-panel[data-state='closed'] {
     animation-name: folio-sheet-out-x;
   }
+  .folio-sheet-dialog[data-state='open'] {
+    animation: folio-fade-in 150ms ease-out;
+  }
+  .folio-sheet-dialog[data-state='closed'] {
+    animation: folio-fade-out 120ms ease-in forwards;
+  }
 }
 .folio-overlay[data-state='open'] {
   animation: folio-fade-in 200ms ease-out;
