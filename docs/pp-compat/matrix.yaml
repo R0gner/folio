@@ -1638,15 +1638,17 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
+    note: 'Splits in der Ereignisliste der Wertpapiermaske'
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
+    note: 'Wertpapiermaske, Ereignisse: Split mit Umrechnung von Buchungen und Kursen vor dem Stichtag (instrument.split), mit Bestätigung'
   api:
-    status: partial
-    since: 0.2.8
-    note: Split-Ereignis wird nur erfasst, Bestände/Kurse nicht angepasst
+    status: done
+    since: 0.3.0
+    note: 'instrument.split'
   sources:
   - 'handbuch: en/how-to/recording-stock-split.md'
   - 'client: StockSplitWizard, StockSplitModel'

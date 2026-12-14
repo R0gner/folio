@@ -646,6 +646,9 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
   const mutation = useDataChangesMutation();
   const writeLock = useWriteLockReason();
   const [form, setForm] = useState({ date: '', type: 'NOTE' as (typeof EVENT_TYPES)[number], details: '' });
+  // A split adjusts bookings and prices like PP's split wizard unless switched off; it is confirmed first.
+  const [adjust, setAdjust] = useState(true);
+  const [confirmSplit, setConfirmSplit] = useState(false);
   const [removed, setRemoved] = useState<SecurityEventInfo | null>(null);
   const events = useMemo(
     () => [...(detail.data?.events ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
@@ -673,6 +676,10 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!form.date || !splitOk || (form.type === 'NOTE' && !form.details.trim())) return;
+            if (form.type === 'STOCK_SPLIT' && adjust) {
+              setConfirmSplit(true);
+              return;
+            }
             mutation.mutate(
               [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details: form.details.trim() } }],
               { onSuccess: () => setForm((f) => ({ ...f, details: '' })) },
@@ -716,10 +723,13 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
               />
             )}
           </FormField>
+          {form.type === 'STOCK_SPLIT' && (
+            <Switch checked={adjust} onCheckedChange={setAdjust} label={t('data.securities.splitAdjust')} />
+          )}
           <div className="flex justify-end">
             <Button type="submit" variant="secondary" busy={mutation.isPending} disabled={!form.date || !splitOk || !form.details.trim()}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('data.securities.addEvent')}
+              {form.type === 'STOCK_SPLIT' && adjust ? t('data.securities.applySplit') : t('data.securities.addEvent')}
             </Button>
           </div>
         </form>
@@ -741,6 +751,34 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
           />
         )}
       </QueryState>
+      <ModalDialog
+        open={confirmSplit}
+        onOpenChange={setConfirmSplit}
+        size="sm"
+        title={t('data.securities.splitConfirmTitle', { ratio: form.details.trim(), name: security.name })}
+        description={t('data.securities.splitConfirmText', { date: form.date ? formatDate(asIsoDate(form.date), locale) : '' })}
+        footer={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary">{t('data.cancel')}</Button>
+            </DialogClose>
+            <Button
+              busy={mutation.isPending}
+              onClick={() => {
+                const [newShares, oldShares] = form.details.trim().replace(/,/g, '.').split(':').map(Number);
+                mutation.mutate([{ op: 'instrument.split', input: { uuid: security.uuid, date: form.date, newShares, oldShares } }], {
+                  onSuccess: () => setForm((f) => ({ ...f, details: '' })),
+                  onSettled: () => setConfirmSplit(false),
+                });
+              }}
+            >
+              {t('data.securities.applySplit')}
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </ModalDialog>
       <Snackbar
         message={removed ? t('data.securities.eventRemoved') : null}
         actionLabel={t('watchlists.undo')}
