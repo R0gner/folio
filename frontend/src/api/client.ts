@@ -710,10 +710,12 @@ export const api = {
     }),
 
   /** Atomic changeset through the operation core (one backup + audit entry for all changes). */
-  applyChanges: (fileId: string, changes: Change[]) =>
+  /** `keepalive`: the request outlives the page (a write sent while the tab closes or reloads). */
+  applyChanges: (fileId: string, changes: Change[], opts?: { keepalive?: boolean }) =>
     request<ChangesResponse>(`/files/${encodeURIComponent(fileId)}/changes`, {
       method: 'POST',
       body: JSON.stringify({ source: 'web-ui', changes } satisfies ChangesetRequest),
+      keepalive: opts?.keepalive,
     }),
 
   restoreBackup: (fileId: string, backupId: string) =>
