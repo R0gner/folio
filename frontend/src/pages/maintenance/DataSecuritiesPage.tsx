@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CalendarClock, CandlestickChart, Download, FileText, FlaskConical, PieChart, Plus } from 'lucide-react';
+import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
@@ -31,7 +31,7 @@ import {
   useTestQuoteFeedMutation,
   useWriteLockReason,
 } from '@/hooks/useQueries';
-import { parseNumber } from '@/lib/bookingForm';
+import { formatNumberInput, parseNumber } from '@/lib/bookingForm';
 import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
 import { splitRatio } from '@/lib/splitRatio';
@@ -531,10 +531,19 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
   const closeValue = parseNumber(close, locale);
   const rows = useMemo(() => [...(detail.data?.prices ?? [])].reverse(), [detail.data]);
 
-  const add = () =>
-    mutation.mutate([{ op: 'instrument.setPrices', input: { uuid: security.uuid, prices: [{ date, close: closeValue }] } }], {
-      onSuccess: () => setClose(''),
-    });
+  const [editing, setEditing] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<PricePoint | null>(null);
+  const exists = rows.some((p) => p.date === date);
+  const setPrice = (day: string, value: number, onSuccess?: () => void) =>
+    mutation.mutate([{ op: 'instrument.setPrices', input: { uuid: security.uuid, prices: [{ date: day, close: value }] } }], { onSuccess });
+  const add = () => setPrice(date, closeValue ?? 0, () => setClose(''));
+  const removeOne = useCallback(
+    (p: PricePoint) =>
+      mutation.mutate([{ op: 'instrument.deletePrices', input: { uuid: security.uuid, from: p.date, to: p.date } }], {
+        onSuccess: () => setRemoved(p),
+      }),
+    [mutation, security.uuid],
+  );
   const removeRange = () =>
     mutation.mutate(
       [{ op: 'instrument.deletePrices', input: { uuid: security.uuid, from: range.from || undefined, to: range.to || undefined } }],
@@ -552,8 +561,8 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
       aside={
         security.feed && security.feed !== MANUAL && !writeLock ? (
           <Button variant="ghost" size="sm" onClick={refresh} busy={mutation.isPending}>
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('data.securities.fetchNow')}
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('controls.refreshQuotes')}
           </Button>
         ) : (
           t('data.securities.priceCount', { count: security.priceCount })
@@ -567,14 +576,15 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
             e.preventDefault();
             if (date && closeValue !== null && closeValue > 0) add();
           }}
-          className="px-3.5 py-3 md:px-5 grid gap-3 grid-cols-[1fr_1fr_auto] items-end border-b border-border"
+          className="px-3.5 py-3 md:px-5 grid gap-x-3 gap-y-2 grid-cols-[1fr_1fr_auto] items-end border-b border-border"
         >
-          <FormField label={t('data.securities.date')}>
+          <p className="col-span-3 text-xs font-medium text-fg-muted">{t('data.securities.addPrice')}</p>
+          <FormField label={t('data.securities.date')} hint={exists ? t('data.securities.overwrites') : undefined}>
             {(f) => <Input {...f} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
           </FormField>
           <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} />
           <Button type="submit" variant="secondary" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
-            {t('data.securities.setPrice')}
+            {exists ? t('data.securities.overwrite') : t('data.securities.setPrice')}
           </Button>
         </form>
       )}
@@ -587,13 +597,52 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
             getRowKey={(p) => p.date}
             emptyTitle={t('data.securities.noPrices')}
             compact
+            removable={writeLock ? undefined : { onRemove: removeOne, label: (p) => t('data.securities.removePrice', { date: formatDate(p.date, locale) }) }}
             columns={[
               { id: 'date', header: t('data.securities.date'), cell: (p) => formatDate(p.date, locale), fill: true },
-              { id: 'close', header: t('data.securities.closeShort'), align: 'right', cellClassName: 'tabular-nums', cell: (p) => formatPrice(p.close, security.currency, locale) },
+              {
+                id: 'close',
+                header: t('data.securities.closeShort'),
+                align: 'right',
+                cellClassName: 'tabular-nums',
+                // Like PP's price table: a close is edited in place; Enter or leaving the field saves.
+                cell: (p) =>
+                  editing === p.date ? (
+                    <PriceInput
+                      initial={formatNumberInput(p.close, locale, 6)}
+                      onDone={(text) => {
+                        setEditing(null);
+                        const value = text === null ? null : parseNumber(text, locale);
+                        if (value !== null && value > 0 && value !== p.close) setPrice(p.date, value);
+                      }}
+                      label={t('data.securities.editPrice', { date: formatDate(p.date, locale) })}
+                    />
+                  ) : writeLock ? (
+                    formatPrice(p.close, security.currency, locale)
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setEditing(p.date)}
+                      aria-label={t('data.securities.editPrice', { date: formatDate(p.date, locale) })}
+                      className="rounded px-1.5 -mx-1.5 py-0.5 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-text"
+                    >
+                      {formatPrice(p.close, security.currency, locale)}
+                    </button>
+                  ),
+              },
             ]}
           />
         )}
       </QueryState>
+      <Snackbar
+        message={removed ? t('data.securities.priceRemoved', { date: formatDate(removed.date, locale) }) : null}
+        actionLabel={t('watchlists.undo')}
+        onAction={() => {
+          if (removed) setPrice(removed.date, removed.close);
+          setRemoved(null);
+        }}
+        onTimeout={() => setRemoved(null)}
+      />
       {!writeLock && rows.length > 0 && (
         <div className="px-3.5 py-3 md:px-5 grid gap-3 grid-cols-[1fr_1fr_auto] items-end border-t border-border">
           <FormField label={t('data.securities.deleteFrom')}>
@@ -803,3 +852,30 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
   );
 }
 
+/** In-place editor of one close: Enter or blur saves, Escape cancels (`onDone(null)`). */
+function PriceInput({ initial, onDone, label }: { initial: string; onDone: (text: string | null) => void; label: string }) {
+  const [text, setText] = useState(initial);
+  const done = useRef(false);
+  const finish = (value: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(value);
+  };
+  return (
+    <Input
+      autoFocus
+      aria-label={label}
+      inputMode="decimal"
+      autoComplete="off"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onFocus={(e) => e.currentTarget.select()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') finish(text);
+        if (e.key === 'Escape') finish(null);
+      }}
+      onBlur={() => finish(text)}
+      className="h-7 w-32 ml-auto tabular-nums text-right"
+    />
+  );
+}

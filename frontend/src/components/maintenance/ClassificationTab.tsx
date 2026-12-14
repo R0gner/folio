@@ -131,7 +131,7 @@ function AssignmentForm({
             <Button
               variant="ghost"
               size="sm"
-              disabled={free === 0 || flat.length === 0}
+              disabled={flat.length === 0}
               onClick={() => setRows((rs) => [...rs, { categoryId: '', weight: toPercent(free, locale) }])}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -166,6 +166,7 @@ function AssignmentForm({
           </div>
         )}
         {sum > 10000 && <p className="text-xs text-negative">{t('data.taxonomies.overAllocated')}</p>}
+        {weights.some((w) => w === 0) && <p className="text-xs text-fg-muted">{t('data.taxonomies.zeroShare')}</p>}
         <MutationError mutation={mutation} />
       </div>
     </PageSection>
