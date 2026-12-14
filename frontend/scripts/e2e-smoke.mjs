@@ -42,10 +42,16 @@ const BLOCKING = new Set(['serious', 'critical']);
 const READ_ONLY = flag('--read-only');
 if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) process.env.FOLIO_READ_ONLY = 'true';
 
+/** Nav routes whose purpose is editing (`editing: true`): their New is a PrimaryAction; filled by `routes()`. */
+const EDITING = [];
+const NAV = [];
+
 /** Nav routes straight from lib/routes.ts (the single source), plus detail views, tabs and the gallery. */
 function routes(ids) {
   const src = fs.readFileSync(path.join(root, 'frontend/src/lib/routes.ts'), 'utf8');
   const nav = [...src.matchAll(/\{ to: '([^']+)'/g)].map((m) => m[1]);
+  NAV.push(...nav);
+  EDITING.push(...[...src.matchAll(/\{ to: '([^']+)'[^}\n]*editing: true/g)].map((m) => m[1]));
   if (nav.length < 5) throw new Error('Could not read NAV_ROUTES from lib/routes.ts');
   return [
     ...nav,
@@ -142,6 +148,14 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       if (enabled) problems.push(`read-only: ${enabled} enabled form control(s)`);
       const writes = await page.locator('#folio-main button:enabled').filter({ hasText: /^(New|Create|Save|Delete|Import)\b/ }).count();
       if (writes) problems.push(`read-only: ${writes} enabled write button(s)`);
+    }
+    // Button concept (AGENTS.md §3.15): editing pages show their New as a filled button (desktop) or FAB
+    // (phone); analysis pages never float a button. Only nav routes, only with write access.
+    if (!READ_ONLY && NAV.includes(route)) {
+      const editing = EDITING.includes(route);
+      const primary = await page.locator(phone ? '[data-fab]:visible' : '[data-primary-action]:visible').count();
+      if (editing && !primary) problems.push(`editing page without its ${phone ? 'FAB' : 'filled primary action'}`);
+      if (!editing && primary) problems.push(`analysis page floats a ${phone ? 'FAB' : 'primary action'}: use the top bar actions`);
     }
     // Desktop: once the page title has scrolled under the top bar, the bar shows it (overview and detail pages alike).
     if (!phone && route !== '/dev/components') {

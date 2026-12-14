@@ -30,6 +30,12 @@ export interface NavRoute {
   section: NavSection | 'footer';
   /** Management page: hidden while the server takes no writes (read-only, demo). */
   writeOnly?: boolean;
+  /**
+   * The page exists to edit what it shows (AGENTS.md §3.15): its "New …" is a `PrimaryAction` (filled
+   * button, FAB on phones). Every other page is analysis-first and keeps "New …" in the top bar actions.
+   * The e2e smoke checks both ways.
+   */
+  editing?: true;
 }
 
 /** Headed sidebar sections, in display order. */
@@ -41,13 +47,13 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true, section: 'portfolio' },
   { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight, section: 'portfolio' },
   { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark, section: 'portfolio' },
-  { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye, section: 'portfolio' },
+  { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye, section: 'portfolio', editing: true },
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
-  { to: '/data/securities', labelKey: 'nav.dataSecurities', icon: Layers, section: 'data', writeOnly: true },
-  { to: '/data/plans', labelKey: 'nav.dataPlans', icon: CalendarSync, section: 'data', writeOnly: true },
-  { to: '/data/files', labelKey: 'nav.dataFiles', icon: FolderOpen, section: 'data', writeOnly: true },
+  { to: '/data/securities', labelKey: 'nav.dataSecurities', icon: Layers, section: 'data', writeOnly: true, editing: true },
+  { to: '/data/plans', labelKey: 'nav.dataPlans', icon: CalendarSync, section: 'data', writeOnly: true, editing: true },
+  { to: '/data/files', labelKey: 'nav.dataFiles', icon: FolderOpen, section: 'data', writeOnly: true, editing: true },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },

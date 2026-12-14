@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Play, Plus } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, Change, InstrumentsResponse, PlanState } from '@/api/types';
 import { AccountSelect, EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
@@ -15,6 +15,7 @@ import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
+import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useDataChangesMutation, useInstrumentsQuery, usePlansQuery, useWriteLockReason } from '@/hooks/useQueries';
@@ -60,10 +61,7 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
         title={t('data.plans.title')}
         actionsLayout="inline"
         actions={
-          <Button variant="secondary" size="sm" onClick={create} disabled={Boolean(writeLock)} title={writeLock}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('data.plans.new')}
-          </Button>
+          <PrimaryAction label={t('data.plans.new')} onClick={create} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
         }
         className={target ? 'hidden lg:flex' : undefined}
       />
@@ -92,6 +90,7 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
       ) : (
         <ListSkeleton className="p-3.5" rows={4} />
       )}
+      {!target && <FabSpacer />}
     </Page>
   );
 }

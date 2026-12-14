@@ -20,6 +20,7 @@ import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QuerySt
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
+import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -70,10 +71,7 @@ export function DataSecuritiesPage() {
         title={t('data.securities.title')}
         actionsLayout="inline"
         actions={
-          <Button variant="secondary" size="sm" onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('data.securities.new')}
-          </Button>
+          <PrimaryAction label={t('data.securities.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
         }
         className={target ? 'hidden lg:flex' : undefined}
       />
@@ -99,6 +97,7 @@ export function DataSecuritiesPage() {
           />
         )}
       </QueryState>
+      {!target && <FabSpacer />}
     </Page>
   );
 }
@@ -583,7 +582,7 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
             {(f) => <Input {...f} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
           </FormField>
           <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} />
-          <Button type="submit" variant="secondary" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
+          <Button type="submit" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
             {exists ? t('data.securities.overwrite') : t('data.securities.setPrice')}
           </Button>
         </form>
@@ -786,7 +785,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
             <Switch checked={adjust} onCheckedChange={setAdjust} label={t('data.securities.splitAdjust')} />
           )}
           <div className="flex justify-end">
-            <Button type="submit" variant="secondary" busy={mutation.isPending} disabled={!form.date || !splitOk || !form.details.trim()}>
+            <Button type="submit" busy={mutation.isPending} disabled={!form.date || !splitOk || !form.details.trim()}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {form.type === 'STOCK_SPLIT' && adjust ? t('data.securities.applySplit') : t('data.securities.addEvent')}
             </Button>
