@@ -32,6 +32,21 @@ function opPhrase(op: string, items: AuditChange[], t: TFunction): string {
 }
 
 /**
+ * Securities put on or taken off a watchlist read as what happened, not as changed fields:
+ * "Bayer zur Watchlist „Tech“ hinzugefügt". Null for any other change.
+ */
+function watchlistMembership(c: AuditChange, t: TFunction): string | null {
+  if (c.op !== 'watchlist.update' || c.values.length === 0) return null;
+  if (!c.values.every((v) => v.field === 'added' || v.field === 'removed')) return null;
+  const list = c.target ?? '';
+  return c.values
+    .map((v) =>
+      t(v.field === 'added' ? 'activity.watchlistAdded' : 'activity.watchlistRemoved', { names: v.to ?? '', list }),
+    )
+    .join(' · ');
+}
+
+/**
  * One line for an activity row: the changes grouped by operation in their order,
  * e.g. "Kursquelle von 9 Wertpapieren geändert · Kurse von 9 Wertpapieren gelöscht".
  * Changes of a single entity name it. Entries without details keep the backend summary.
@@ -41,6 +56,8 @@ export function auditSummary(entry: AuditEntry, t: TFunction): string {
   if (changes.length === 0) return entry.summary;
   if (changes.length === 1) {
     const c = changes[0];
+    const membership = watchlistMembership(c, t);
+    if (membership) return membership;
     const phrase = opPhrase(c.op, [c], t);
     return c.target ? `${phrase} · ${t('activity.quoted', { name: c.target })}` : phrase;
   }
@@ -56,7 +73,7 @@ export function auditSummary(entry: AuditEntry, t: TFunction): string {
 
 /** The detail line of one change in the sheet: what changed and how much. */
 export function changeLabel(change: AuditChange, t: TFunction): string {
-  return opPhrase(change.op, [change], t);
+  return watchlistMembership(change, t) ?? opPhrase(change.op, [change], t);
 }
 
 /** One recorded field as "Name: old → new", "Hinzugefügt: Bayer" (no old value) or just the label. */
