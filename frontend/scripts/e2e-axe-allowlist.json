@@ -14,7 +14,6 @@
     "/accounts",
     "/accounts/:uuid",
     "/activity",
-    "/data/transactions",
     "/dev/components",
     "/dividends",
     "/holdings",
