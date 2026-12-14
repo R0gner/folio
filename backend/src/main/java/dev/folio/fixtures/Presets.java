@@ -45,7 +45,7 @@ public final class Presets {
         add("empty", "No accounts, depots or securities; base currency EUR.", true, (b, s) -> { });
         add("edge-basic", "One EUR account + depot: deposit, buy, daily price moves, dividend on 2024-02-29, partial sell, removal.",
             true, Presets::edgeBasic);
-        add("multi-currency", "EUR reporting with USD/GBP/CHF/JPY accounts and securities, FX transfers, FX buys and dividends.",
+        add("multi-currency", "EUR reporting with USD/GBP/CHF/JPY accounts and securities, FX transfers, FX buys and dividends, two watchlists.",
             true, Presets::multiCurrency);
         add("retired", "Retired accounts, depot and securities (some with balances/holdings) next to active ones.",
             true, Presets::retired);
@@ -154,6 +154,20 @@ public final class Presets {
         b.interest(usd, LocalDate.of(2024, 12, 31), 120, 18);
         b.cash(jpy, AccountTransaction.Type.FEES, LocalDate.of(2025, 1, 31), 1_100, "Custody fee");
         b.securityTransfer(main, us, usDiv, LocalDate.of(2025, 4, 1), 10);
+
+        // Watchlists, so the route smoke sees real rows on /watchlists: with no fixture watchlist the
+        // axe row-name violation #552 could not show up in any CI or nightly scenario.
+        name.abuchen.portfolio.model.Watchlist tech = new name.abuchen.portfolio.model.Watchlist();
+        tech.setName("Tech & Dividends");
+        tech.addSecurity(usTech);
+        tech.addSecurity(usDiv);
+        tech.addSecurity(jpCo);
+        b.client.addWatchlist(tech);
+        name.abuchen.portfolio.model.Watchlist europe = new name.abuchen.portfolio.model.Watchlist();
+        europe.setName("Europe");
+        europe.addSecurity(eurEtf);
+        europe.addSecurity(ukCo);
+        b.client.addWatchlist(europe);
     }
 
     private static void retired(FixtureBuilder b, double scale) {

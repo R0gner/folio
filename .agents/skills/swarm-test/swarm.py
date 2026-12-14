@@ -780,7 +780,9 @@ def issue_body(st: Store, cl: dict, run_id: str) -> str:
     parts.append(cl.get("body") or "\n".join(
         [f"## What happens\n{first.get('actual') or cl['title']}", f"## Expected\n{first.get('expected') or '-'}"]))
     parts.append(f"## Reproduce ({cl['repro_kind']})\n```\n{cl['repro'].strip()}\n```")
-    parts.append(f"## Which check would have caught this?\n{cl['caught_by']}")
+    parts.append(f"## Which check would have caught this?\n{cl['caught_by']}\n\n"
+                 "_The fix PR adds or extends this check (or closes the gap that kept an existing one silent), "
+                 "not just the code: AGENTS.md section 6._")
     parts.append("## Raw findings\n" + "\n".join(f"- F{f['id']} (task `{f['task_id']}`, {f['layer'] or '?'}): {f['title']}"
                                                  for f in raw))
     parts.append(f"---\n<sub>Found by the agent test swarm (run `{run_id}`), reproduced by the reviewer role on "
