@@ -12,7 +12,7 @@
  *   browser open <PATH> [--state FILE] [--viewport WxH] [--touch on|off] [--wait-ms MS]   (--touch: touch screen, `pointer: coarse`)
  *   browser click [--role ROLE] [--name NAME] [--text TEXT] [--state FILE]
  *   browser select --name COMBOBOX --option TEXT [--state FILE]   (opens a Radix select and picks an option in one step)
- *   browser fill [--role ROLE] [--name NAME] [--placeholder PH] --value VAL [--state FILE]
+ *   browser fill [--role ROLE] [--name NAME (aria-label, name, id or <label>)] [--placeholder PH] --value VAL [--state FILE]
  *   browser snapshot --aria --path OUT [--state FILE]
  *   browser screenshot --path OUT [--full-page] [--state FILE]
  *   browser audit [--state FILE]
@@ -619,7 +619,8 @@ async function cmdBrowser(positional, flags) {
           const ph = (el.getAttribute('placeholder') || '').toLowerCase();
           const nm = (el.getAttribute('name') || '').toLowerCase();
           const id = (el.getAttribute('id') || '').toLowerCase();
-          if (name && (aria.includes(name.toLowerCase()) || nm.includes(name.toLowerCase()) || id.includes(name.toLowerCase()))) return true;
+          const label = [...(el.labels || [])].map((l) => l.textContent || '').join(' ').trim().toLowerCase();
+          if (name && (aria.includes(name.toLowerCase()) || nm.includes(name.toLowerCase()) || id.includes(name.toLowerCase()) || label.includes(name.toLowerCase()))) return true;
           if (placeholder && ph.includes(placeholder.toLowerCase())) return true;
           return false;
         });

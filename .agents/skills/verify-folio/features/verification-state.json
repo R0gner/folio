@@ -1,6 +1,6 @@
 {
   "_doc": "Nightly gardening state, see ../../maintain-verification/SKILL.md (Nightly mode). sources: paths whose changes make a feature due; verified: last nightly verification (UTC date + main commit). lastRun: main commit the last nightly run looked at.",
-  "lastRun": "5d19751f3d887df658555dd3f215a6d7061e9d37",
+  "lastRun": "60713531b2e0056361753bb0127b68df7915090b",
   "features": {
     "accounts-and-depots": {
       "sources": [
@@ -111,7 +111,10 @@
         "backend/src/main/java/dev/folio/service/AuditLogService.java",
         "backend/src/main/java/dev/folio/api/mcp/"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-14",
+        "commit": "60713531b2e0056361753bb0127b68df7915090b"
+      }
     },
     "quote-sources-and-notices": {
       "sources": [
@@ -122,7 +125,10 @@
         "backend/src/main/java/dev/folio/service/ErrorLogService.java",
         "backend/src/main/java/dev/folio/api/QuoteSourceRoutes.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-14",
+        "commit": "60713531b2e0056361753bb0127b68df7915090b"
+      }
     },
     "settings": {
       "sources": [
@@ -141,7 +147,10 @@
         "frontend/src/components/domain/TradesTable.tsx",
         "backend/src/main/java/dev/folio/core/report/TradeReports.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-14",
+        "commit": "60713531b2e0056361753bb0127b68df7915090b"
+      }
     },
     "transactions-feed": {
       "sources": [
@@ -149,7 +158,10 @@
         "frontend/src/components/domain/BookingSheet.tsx",
         "backend/src/main/java/dev/folio/core/report/TransactionReports.java"
       ],
-      "verified": null
+      "verified": {
+        "date": "2026-12-14",
+        "commit": "60713531b2e0056361753bb0127b68df7915090b"
+      }
     },
     "watchlists": {
       "sources": [

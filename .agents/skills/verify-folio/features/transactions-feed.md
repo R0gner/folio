@@ -4,15 +4,15 @@ The Transactions view provides a searchable, type-filterable, paginated feed of 
 
 ## Sub-features
 
-- `transactions-list` renders a smooth infinite-scroll (`useInfiniteQuery` + `600px` background prefetch, zero scroll jump) feed with unified `TransactionBadge` types, dates, security/account names, shares, and formatted amounts.
-- `transactions-search-filter-and-sort` filters by text search, transaction type (`BUY`, `SELL`, `DIVIDENDS`, `DEPOSIT`, etc.), and global depot/account filter, and supports deterministic sorting via `sortBy` (`date`, `type`, `security`, `account`, `shares`, `amount`, `fees`, `taxes`) and `sortDir` (`asc` | `desc`) through sortable Desktop column headers (with purple active arrows), Mobile sort selector (`md:hidden`), and client-side sorting in Demo Mode.
-- `transactions-detail-sheet` opens a booking detail sheet (all fields, `To security` when the booking has one) on a row tap; rows hold no links.
+- `transactions-list` renders a smooth infinite-scroll (`useInfiniteQuery` + `600px` background prefetch, zero scroll jump) feed (50 per page) with unified `TransactionBadge` types, dates, security/account names, shares, and formatted amounts.
+- `transactions-search-filter-and-sort` filters by text search, transaction type (`BUY`, `SELL`, `DIVIDENDS`, `DEPOSIT`, etc.), and global depot/account filter, and supports deterministic sorting via `sortBy` and `sortDir` (`asc` | `desc`): the UI offers `date`, `type`, `security`, `account`, `shares`, `amount` (sortable Desktop column headers with `text-accent` active arrows, Mobile sort sheet `Sort: <field>`); the API also accepts `fees` and `taxes`; an unknown `sortBy` is `400`. Demo Mode sorts client-side.
+- `transactions-detail-sheet` opens a booking detail sheet (all fields, `To security` when the booking has one, `Edit` when writable) on a row tap; rows hold no links (row name `<security or type> <date>`, e.g. `Deposit Jan 01, 2019`).
 - `transactions-pagination` auto-loads pages via `limit` and `offset` while displaying the true total count (e.g. `102 transactions`; `14 of 102` while a type filter or search is active). A page that fails to load shows its error with Retry at the end of the list; the loaded rows stay.
-- `list-header` (shared): a `ListHeader` row above the list shows the count ("3 von 12" while searching/filtering); on phones the search icon turns the row into a field with ✕, from `md` the search field sits inline next to filter and view switch (✕ `Clear search`, Esc clears), so a search and a filter combine and the filter's active dot stays visible; the sort label (e.g. "Marktwert ↓") opens a sort sheet on phones (tap the active field again to flip), and the sliders icon opens a filter sheet (chips, "Zurücksetzen"/"Fertig"; side panel on desktop) where the list has filters.
+- `list-header` (shared): a `ListHeader` row above the list shows the count ("3 of 12" / "3 von 12" while searching/filtering); on phones the search icon turns the row into a field with ✕, from `md` the search field sits inline next to filter and view switch (✕ `Clear search`, Esc clears), so a search and a filter combine and the filter's active dot stays visible; the sort label (e.g. "Marktwert ↓") opens a sort sheet on phones (tap the active field again to flip), and the sliders icon opens a filter sheet (button `Filter list`, `Filter list (1 active)` once a filter is set; `<button aria-pressed>` chips, `Reset`/`Done` (DE "Zurücksetzen"/"Fertig"); side panel on desktop) where the list has filters.
 
 ## How to get to it (user POV)
 
-- Choose `Transactions` (German UI: `Buchungen`, as in PP's German UI; code, API and MCP keep `transaction`) in the desktop sidebar or mobile bottom nav (route `/transactions`).
+- Choose `Transactions` (German UI: `Buchungen`, as in PP's German UI; code, API and MCP keep `transaction`) in the desktop sidebar or mobile slide-out drawer (`Mobile navigation`) (route `/transactions`).
 - API: `GET /api/v1/files/{id}/transactions?limit=50&offset=0&type=...&search=...`.
 
 ## Driving it with control-folio
@@ -23,9 +23,11 @@ Preconditions:
 - Headless Chrome is running via `control-folio browser start`.
 
 - **Open Transactions (Desktop).** Run `$CTRL browser open /transactions --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Transactions"`, `horizontalOverflow` is `false`, `errors` is `[]`.
+- **Search.** `$CTRL browser fill --placeholder "Search security, account, or note" --value "Mercedes"`: count reads `4 of 102`; `$CTRL browser click --role button --name "Clear search"` restores it. Search matches security, account and note, not type labels (`dividend` gives `0 of 102`).
+- **Sort and sheet.** `$CTRL browser click --role button --name "Date"` flips the sort; `$CTRL browser click --role row --name "Deposit Jan 01, 2019"` opens the sheet with `Edit`.
 - **Verify Mobile 375x812.** Run `$CTRL browser open /transactions --viewport 375x812` and `$CTRL browser audit`. `viewport.width` is `375`, `horizontalOverflow` is `false`, `errors` is `[]`.
 - **Verify API pagination & count.** Run `$CTRL api GET "/api/v1/files/sample/transactions?limit=5&offset=0"`. Returns HTTP `200` with `totalCount: 102` and `transactions.length === 5`.
-- **Verify API type filtering.** Run `$CTRL api GET "/api/v1/files/sample/transactions?type=DIVIDENDS&limit=10"`. Returns HTTP `200` where every item has `type: "DIVIDENDS"`.
+- **Verify API type filtering.** Run `$CTRL api GET "/api/v1/files/sample/transactions?type=DIVIDENDS&limit=10"`. Returns HTTP `200` where every item has `type: "DIVIDENDS"`; `sortBy=bogus` is `400`.
 - **Proof.** Capture `$CTRL browser snapshot --aria --path "$EVIDENCE_DIR/transactions.aria.txt"` and `$CTRL browser screenshot --path "$EVIDENCE_DIR/transactions.png"`.
 
 ## Gotchas
