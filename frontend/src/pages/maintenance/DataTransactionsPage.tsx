@@ -202,10 +202,10 @@ function BookingForm({
   const depotReference = accountsByUuid.get(accounts.portfolios.find((p) => p.uuid === v.portfolioUuid)?.referenceAccountUuid ?? '');
   const bookingCurrency =
     (f.account || f.fromToAccount ? bookingAccount?.currency : depotReference?.currency) ?? selectedFile?.baseCurrency ?? stored?.currency ?? '';
-  const needsFx =
+  const currenciesDiffer =
     (f.security && !f.toDepot && Boolean(security?.currency) && Boolean(bookingCurrency) && security?.currency !== bookingCurrency) ||
-    (f.fromToAccount && accountsByUuid.get(v.toAccountUuid)?.currency !== undefined && accountsByUuid.get(v.toAccountUuid)?.currency !== bookingAccount?.currency) ||
-    Boolean(parseNumber(v.fxRate, locale));
+    (f.fromToAccount && accountsByUuid.get(v.toAccountUuid)?.currency !== undefined && accountsByUuid.get(v.toAccountUuid)?.currency !== bookingAccount?.currency);
+  const needsFx = currenciesDiffer || Boolean(parseNumber(v.fxRate, locale));
 
   /** Sets a field; trade inputs keep total and price in step like PP. */
   const setField = <K extends keyof BookingValues>(field: K, value: BookingValues[K]) => {
@@ -224,10 +224,13 @@ function BookingForm({
   const setDepot = (uuid: string) => {
     setField('portfolioUuid', uuid);
     const reference = accounts.portfolios.find((p) => p.uuid === uuid)?.referenceAccountUuid;
-    if (reference && f.account && !v.accountUuid) draft.set('accountUuid', reference);
+    const previous = accounts.portfolios.find((p) => p.uuid === v.portfolioUuid)?.referenceAccountUuid;
+    // Like PP: the cash account follows the depot's reference account unless the user picked another one.
+    if (reference && f.account && (!v.accountUuid || v.accountUuid === previous)) draft.set('accountUuid', reference);
   };
 
-  const missing = missingField(v, locale);
+  // Different currencies need a rate: without one the total would be computed at 1 (#518).
+  const missing = missingField(v, locale) ?? (currenciesDiffer && !((parseNumber(v.fxRate, locale) ?? 0) > 0) ? 'fxRate' : null);
   const save = () =>
     mutation.mutate(toChanges(v, locale, isNew ? undefined : target), {
       onSuccess: (res) => {
@@ -323,7 +326,7 @@ function BookingForm({
               {(field) => <Input {...field} type="date" value={v.date} onChange={(e) => setField('date', e.target.value)} />}
             </FormField>
             <FormField label={t('data.transactions.time')}>
-              {(field) => <Input {...field} type="time" value={v.time} onChange={(e) => setField('time', e.target.value)} />}
+              {(field) => <Input {...field} type="time" step={v.time.length > 5 ? 1 : 60} value={v.time} onChange={(e) => setField('time', e.target.value)} />}
             </FormField>
           </div>
         </FieldRow>

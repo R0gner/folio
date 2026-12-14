@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { StructureTaxonomy } from '@/api/types';
@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { Notice } from '@/components/ui/Notice';
+import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDataChangesMutation, useTaxonomyStructureQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { flattenCategories, fromPercent, toPercent } from '@/lib/taxonomyForm';
@@ -23,10 +25,12 @@ interface Row {
  */
 export function ClassificationTab({ uuid }: { uuid: string }) {
   const structure = useTaxonomyStructureQuery();
+  const writeLock = useWriteLockReason();
   return (
     <QueryState query={structure} loading={<ListSkeleton className="p-3.5" rows={4} />}>
       {(data) => (
         <div className="space-y-0 md:space-y-5">
+          {writeLock && <Notice className="mt-3 md:mt-0">{writeLock}</Notice>}
           {data.taxonomies.map((taxonomy) => (
             <TaxonomyAssignment key={taxonomy.id} taxonomy={taxonomy} uuid={uuid} />
           ))}
@@ -46,8 +50,7 @@ function TaxonomyAssignment({ taxonomy, uuid }: { taxonomy: StructureTaxonomy; u
       ),
     [flat, uuid, locale],
   );
-  // Remount on server changes so the form starts from the saved state.
-  return <AssignmentForm key={JSON.stringify(initial)} taxonomy={taxonomy} uuid={uuid} flat={flat} initial={initial} />;
+  return <AssignmentForm taxonomy={taxonomy} uuid={uuid} flat={flat} initial={initial} />;
 }
 
 function AssignmentForm({
@@ -62,17 +65,21 @@ function AssignmentForm({
   initial: Row[];
 }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
+  const { locale, selectedFileId } = usePortfolio();
   const mutation = useDataChangesMutation();
   const writeLock = useWriteLockReason();
-  const [rows, setRows] = useState<Row[]>(initial);
+  // Unsaved shares survive tab and security switches and reloads like every mask draft (#522).
+  const stored = useMemo(() => ({ rows: JSON.stringify(initial) }), [initial]);
+  const draft = useDraft(`folio.draft.${selectedFileId}.assign.${taxonomy.id}.${uuid}.${locale}`, stored);
+  const rows = JSON.parse(draft.values.rows) as Row[];
+  const setRows = (next: Row[] | ((rs: Row[]) => Row[])) => draft.set('rows', JSON.stringify(typeof next === 'function' ? next(rows) : next));
   const weights = rows.map((r) => fromPercent(r.weight, locale));
   const sum = weights.reduce<number>((s, w) => s + (w ?? 0), 0);
   const valid =
     rows.every((r, i) => r.categoryId && weights[i] !== null && (weights[i] ?? 0) > 0) &&
     new Set(rows.map((r) => r.categoryId)).size === rows.length &&
     sum <= 10000;
-  const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
+  const dirty = draft.dirty;
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const free = Math.max(0, 10000 - sum);
 
@@ -133,7 +140,7 @@ function AssignmentForm({
             <span className="flex-1" />
             {dirty && (
               <>
-                <Button variant="secondary" size="sm" onClick={() => setRows(initial)}>
+                <Button variant="secondary" size="sm" onClick={() => draft.reset()}>
                   {t('data.discard')}
                 </Button>
                 <Button
@@ -149,7 +156,7 @@ function AssignmentForm({
                           assignments: [{ uuid, categories: rows.map((r, i) => ({ categoryId: r.categoryId, weight: weights[i] ?? 10000 })) }],
                         },
                       },
-                    ])
+                    ], { onSuccess: () => draft.reset() })
                   }
                 >
                   {t('data.save')}

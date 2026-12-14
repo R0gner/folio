@@ -245,6 +245,9 @@ public final class InstrumentOps {
                         if (p == null || p.date() == null || p.close() == null || p.close() <= 0) {
                             throw new CoreValidationException("prices[" + i + "]: 'date' and 'close' > 0 are required.");
                         }
+                        if (!Double.isFinite(p.close()) || p.close() > MAX_QUOTE) {
+                            throw new CoreValidationException("prices[" + i + "]: 'close' is larger than a portfolio file can store.");
+                        }
                         parsed.add(new SecurityPrice(p.date(), Values.Quote.factorize(p.close())));
                     }
                     for (SecurityPrice p : parsed) sec.addPrice(p, true);
@@ -296,7 +299,11 @@ public final class InstrumentOps {
                     }
                     String details = trimToNull(in.details());
                     if (type == SecurityEvent.Type.STOCK_SPLIT && !isSplitRatio(details)) {
-                        throw new CoreValidationException("STOCK_SPLIT details must be the ratio new:old shares, e.g. '2:1'.");
+                        throw new CoreValidationException("STOCK_SPLIT details must be the ratio new:old shares with "
+                            + "two different sides, e.g. '2:1'.");
+                    }
+                    if (type == SecurityEvent.Type.NOTE && details == null) {
+                        throw new CoreValidationException("A NOTE event needs a text in 'details'.");
                     }
                     SecurityEvent event = new SecurityEvent(Inputs.required(in.date(), "date"), type, details);
                     sec.addEvent(event);
@@ -316,11 +323,23 @@ public final class InstrumentOps {
                     }
                     int txCount = 0;
                     if (!Boolean.FALSE.equals(in.adjustTransactions())) {
+                        // Plan all changes first: a reverse split that rounds a booking to 0 shares would flip the
+                        // position (#533), so it is rejected before anything is written.
+                        List<Object[]> planned = new ArrayList<>();
                         for (var pair : sec.getTransactions(client)) {
                             var tx = pair.getTransaction();
                             if (!tx.getDateTime().toLocalDate().isBefore(exDate) || tx.getShares() == 0) continue;
-                            tx.setShares(java.math.BigDecimal.valueOf(tx.getShares()).multiply(newShares)
-                                .divide(oldShares, Values.MC).setScale(0, java.math.RoundingMode.HALF_UP).longValue());
+                            long shares = java.math.BigDecimal.valueOf(tx.getShares()).multiply(newShares)
+                                .divide(oldShares, Values.MC).setScale(0, java.math.RoundingMode.HALF_UP).longValue();
+                            if (shares <= 0) {
+                                throw new CoreValidationException("The ratio " + newShares.stripTrailingZeros().toPlainString() + ":"
+                                    + oldShares.stripTrailingZeros().toPlainString() + " leaves the booking of "
+                                    + tx.getDateTime().toLocalDate() + " with 0 shares.");
+                            }
+                            planned.add(new Object[] {tx, shares});
+                        }
+                        for (Object[] p : planned) {
+                            ((name.abuchen.portfolio.model.Transaction) p[0]).setShares((Long) p[1]);
                             txCount++;
                         }
                     }
@@ -489,14 +508,19 @@ public final class InstrumentOps {
         return code;
     }
 
+    /** Largest close a portfolio file can store (PP keeps quotes as long with 8 decimals). */
+    private static final double MAX_QUOTE = (double) Long.MAX_VALUE / Values.Quote.factorize(1);
+
     private static final java.util.regex.Pattern SPLIT_RATIO =
         java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?):(\\d+(?:\\.\\d+)?)");
 
     /** PP's stock split wizard records "new:old" shares, e.g. "2:1" or "3:2"; both sides must be positive. */
     private static boolean isSplitRatio(String details) {
         java.util.regex.Matcher m = details == null ? null : SPLIT_RATIO.matcher(details);
-        return m != null && m.matches() && new java.math.BigDecimal(m.group(1)).signum() > 0
-            && new java.math.BigDecimal(m.group(2)).signum() > 0;
+        if (m == null || !m.matches()) return false;
+        java.math.BigDecimal a = new java.math.BigDecimal(m.group(1));
+        java.math.BigDecimal b = new java.math.BigDecimal(m.group(2));
+        return a.signum() > 0 && b.signum() > 0 && a.compareTo(b) != 0;
     }
 
     private static java.math.BigDecimal ratioPart(Double value, String field) {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, StructureCategory, StructureTaxonomy } from '@/api/types';
 import { EditorPane, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
@@ -25,6 +25,8 @@ const TOP = TOP_LEVEL;
 /** PP's taxonomy templates (TaxonomyOps), in PP's menu order. */
 const TEMPLATES = ['assetclasses', 'regions', 'regions-msci', 'industry-gics', 'industry-gics-1st-level', 'industry-simple', 'kommer', 'security-type'] as const;
 const EMPTY = '__empty';
+/** `?category=` value that opens the taxonomy itself (rename, delete) instead of a category. */
+const TAXONOMY = '__taxonomy';
 
 /**
  * Classification mask: one taxonomy's category tree on the left, the selected category on the right (name,
@@ -56,18 +58,32 @@ export function DataTaxonomiesPage() {
         const taxonomy = data.taxonomies.find((x) => x.id === target);
         if (!taxonomy) return <MutationError mutation={{ isError: true, error: new Error(t('data.taxonomies.notFound')) }} />;
         const flat = flattenCategories(taxonomy.categories);
+        // Switching between open items replaces the entry; opening one from the list pushes it, so Back on
+        // a phone returns to the list instead of leaving the mask (#520).
         const open = (next?: string, nextParent?: string) =>
-          navigate(dataTaxonomyPath(target, next, nextParent), { replace: true });
+          navigate(dataTaxonomyPath(target, next, nextParent), { replace: Boolean(category) });
         return (
           <Page>
             <PageHeader
               variant="detail"
               title={taxonomy.name}
               actions={
-                <Button variant="secondary" size="sm" onClick={() => open(NEW, category && category !== NEW ? category : undefined)} disabled={Boolean(writeLock)} title={writeLock}>
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('data.taxonomies.newCategory')}
-                </Button>
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => open(TAXONOMY)}>
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('data.taxonomies.taxonomy')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => open(NEW, category && category !== NEW && category !== TAXONOMY ? category : undefined)}
+                    disabled={Boolean(writeLock)}
+                    title={writeLock}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('data.taxonomies.newCategory')}
+                  </Button>
+                </>
               }
             />
             <MaskLayout
@@ -98,7 +114,9 @@ export function DataTaxonomiesPage() {
                 />
               }
               editor={
-                category ? (
+                category === TAXONOMY ? (
+                  <TaxonomyForm key={taxonomy.id} taxonomy={taxonomy} onDeleted={back} />
+                ) : category ? (
                   <CategoryEditor
                     key={`${category}:${parent ?? ''}`}
                     taxonomy={taxonomy}
@@ -108,9 +126,7 @@ export function DataTaxonomiesPage() {
                     onSaved={(id) => open(id)}
                     onDeleted={() => open()}
                   />
-                ) : (
-                  <TaxonomyForm key={taxonomy.id} taxonomy={taxonomy} onDeleted={back} />
-                )
+                ) : null
               }
             />
           </Page>
@@ -357,7 +373,13 @@ function CategoryEditor({
         <NoteField label={t('sheet.note')} value={v.note} onChange={(next) => draft.set('note', next)} />
       </EditorPane>
       {node && node.assignments.length > 0 && (
-        <PageSection detached title={t('data.taxonomies.assigned')} aside={String(node.assignments.length)}>
+        // Room below the list for the phone's fixed Delete/Save bar (#519).
+        <PageSection
+          detached
+          title={t('data.taxonomies.assigned')}
+          aside={String(node.assignments.length)}
+          className="mb-[calc(3.5rem+env(safe-area-inset-bottom))] md:mb-0"
+        >
           <PagedList
             rows={node.assignments}
             rowType="display"

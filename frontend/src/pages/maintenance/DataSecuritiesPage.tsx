@@ -34,6 +34,7 @@ import {
 import { parseNumber } from '@/lib/bookingForm';
 import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
+import { splitRatio } from '@/lib/splitRatio';
 import { formatDate, formatPrice } from '@/lib/format';
 import { SECURITY_EDIT_TABS, dataSecurityPath, type SecurityEditTab } from '@/lib/routes';
 
@@ -145,7 +146,7 @@ function SecurityList({
                   <span className="font-medium text-fg truncate">{i.name}</span>
                   {i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
                 </div>
-                <div className="text-[11px] text-fg-subtle truncate">
+                <div className="text-[11px] text-fg-muted truncate">
                   {[i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')}
                 </div>
               </>
@@ -601,7 +602,14 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
           <FormField label={t('data.securities.deleteTo')}>
             {(f) => <Input {...f} type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />}
           </FormField>
-          <Button type="button" variant="ghost" className="text-negative hover:text-negative" onClick={() => setConfirmDelete(true)}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-negative hover:text-negative"
+            disabled={Boolean(range.from && range.to && range.from > range.to)}
+            title={range.from && range.to && range.from > range.to ? t('data.securities.rangeReversed') : undefined}
+            onClick={() => setConfirmDelete(true)}
+          >
             {t('data.delete')}
           </Button>
         </div>
@@ -654,7 +662,10 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
     () => [...(detail.data?.events ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
     [detail.data],
   );
-  const splitOk = form.type !== 'STOCK_SPLIT' || /^\d+(?:[.,]\d+)?:\d+(?:[.,]\d+)?$/.test(form.details.trim());
+  const ratio = splitRatio(form.details);
+  const splitOk = form.type !== 'STOCK_SPLIT' || ratio !== null;
+  // Sent as "new:old" with a decimal point, the form the server and PP store (#516).
+  const details = form.type === 'STOCK_SPLIT' && ratio ? `${ratio[0]}:${ratio[1]}` : form.details.trim();
 
   const addEvent = (e: SecurityEventInfo) =>
     mutation.mutate([{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: e.date, type: e.type, details: e.details ?? '' } }]);
@@ -681,7 +692,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
               return;
             }
             mutation.mutate(
-              [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details: form.details.trim() } }],
+              [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details } }],
               { onSuccess: () => setForm((f) => ({ ...f, details: '' })) },
             );
           }}
@@ -711,7 +722,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
           <FormField
             label={form.type === 'STOCK_SPLIT' ? t('data.securities.splitRatio') : t('data.securities.eventText')}
             hint={form.type === 'STOCK_SPLIT' ? t('data.securities.splitHint') : undefined}
-            error={splitOk ? null : t('data.securities.splitInvalid')}
+            error={splitOk || !form.details.trim() ? null : t('data.securities.splitInvalid')}
           >
             {(f) => (
               <Input
@@ -755,7 +766,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
         open={confirmSplit}
         onOpenChange={setConfirmSplit}
         size="sm"
-        title={t('data.securities.splitConfirmTitle', { ratio: form.details.trim(), name: security.name })}
+        title={t('data.securities.splitConfirmTitle', { ratio: details, name: security.name })}
         description={t('data.securities.splitConfirmText', { date: form.date ? formatDate(asIsoDate(form.date), locale) : '' })}
         footer={
           <>
@@ -765,7 +776,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
             <Button
               busy={mutation.isPending}
               onClick={() => {
-                const [newShares, oldShares] = form.details.trim().replace(/,/g, '.').split(':').map(Number);
+                const [newShares, oldShares] = ratio ?? [0, 0];
                 mutation.mutate([{ op: 'instrument.split', input: { uuid: security.uuid, date: form.date, newShares, oldShares } }], {
                   onSuccess: () => setForm((f) => ({ ...f, details: '' })),
                   onSettled: () => setConfirmSplit(false),
@@ -791,3 +802,4 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
     </PageSection>
   );
 }
+

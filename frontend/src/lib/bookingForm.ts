@@ -179,7 +179,10 @@ export function missingField(v: BookingValues, locale: string): keyof BookingVal
     if ((field === 'fxRate' || f[field]) && typed(field)) return field;
   }
   if (f.shares && groupOf(v.type).id !== 'dividend' && !(parseNumber(v.shares, locale) ?? 0)) return 'shares';
-  if (parseNumber(v.amount, locale) === null) return 'amount';
+  // '0' and '-0' parse but book nothing (#502); only deliveries and depot transfers may carry no value.
+  const amount = parseNumber(v.amount, locale);
+  const zeroOk = v.type === 'DELIVERY_INBOUND' || v.type === 'DELIVERY_OUTBOUND' || v.type === 'SECURITY_TRANSFER';
+  if (amount === null || amount < 0 || (amount === 0 && !zeroOk)) return 'amount';
   return null;
 }
 

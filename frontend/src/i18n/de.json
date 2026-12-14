@@ -926,7 +926,8 @@
       "splitAdjust": "Bestände und Kurse anpassen (wie PP-Assistent)",
       "applySplit": "Split anwenden",
       "splitConfirmTitle": "Split {{ratio}} für „{{name}}“ anwenden?",
-      "splitConfirmText": "Stückzahlen aller Buchungen und alle Kurse vor dem {{date}} werden umgerechnet. Rückgängig über die Sicherungen."
+      "splitConfirmText": "Stückzahlen aller Buchungen und alle Kurse vor dem {{date}} werden umgerechnet. Rückgängig über die Sicherungen.",
+      "rangeReversed": "„Von“ liegt nach „Bis“"
     },
     "taxonomies": {
       "edit": "Klassifizierung bearbeiten",

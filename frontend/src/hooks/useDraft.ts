@@ -12,6 +12,7 @@ export interface Draft<T extends object> {
   reset: () => void;
 }
 
+const isEmpty = (value: unknown): boolean => isObject(value) && Object.keys(value as object).length === 0;
 const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
@@ -20,7 +21,8 @@ const isObject = (value: unknown): boolean => typeof value === 'object' && value
  * stored, so a reload of the stored object shows its new values everywhere else.
  */
 export function useDraft<T extends object>(key: string, stored: T): Draft<T> {
-  const [edits, setEdits] = usePersistentState<Partial<T>>(key, {}, { isValid: isObject });
+  // No edits = no entry: an empty draft must not stay behind under a saved object's key (#490).
+  const [edits, setEdits] = usePersistentState<Partial<T>>(key, {}, { isValid: isObject, removeWhen: isEmpty });
   const values = useMemo(() => ({ ...stored, ...edits }), [stored, edits]);
   const changed = useMemo(() => {
     const out: Partial<T> = {};

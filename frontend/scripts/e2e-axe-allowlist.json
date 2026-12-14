@@ -15,6 +15,7 @@
     "/accounts/:uuid",
     "/activity",
     "/data/files",
+    "/data/plans",
     "/data/securities",
     "/dev/components",
     "/dividends",

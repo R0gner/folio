@@ -1,6 +1,6 @@
 # Savings Plans
 
-The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP investment plans. No view shows plans elsewhere, so it has its own entry in the "Manage" / "Verwaltung" sidebar section. It is hidden in read-only and demo mode. PP plans have no id: the mask addresses a plan by its unique name (`/data/plans/{name}`).
+The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP investment plans. No view shows plans elsewhere, so it has its own entry in the "Manage" / "Verwaltung" sidebar section. It is hidden in read-only and demo mode. PP plans have no id: the mask addresses a plan by its unique name (`/data/plans/edit/{name}`), so a plan named `new` still opens; `/data/plans/new` creates one.
 
 ## Sub-features
 
@@ -11,13 +11,13 @@ The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP inves
 ## How to get to it (user POV)
 
 - Sidebar: `Manage` / `Verwaltung` → `Savings plans` / `Sparpläne`.
-- Deep links: `/data/plans/{name}` (URL-encoded) and `/data/plans/new`.
+- Deep links: `/data/plans/edit/{name}` (URL-encoded) and `/data/plans/new`.
 
 ## Driving it with control-folio
 
 Preconditions: Folio is launched via `control-folio launch` on a disposable fixture copy, and the browser is started.
 
-- **New.** Open `/data/plans --viewport 1440x900`, press `New savings plan`, enter a name, pick a security, enter `Amount` `100` and `First execution` three months ago, then press `Create`. The URL becomes `/data/plans/{name}`; `GET /plans` lists the plan.
+- **New.** Open `/data/plans --viewport 1440x900`, press `New savings plan`, enter a name, pick a security, enter `Amount` `100` and `First execution` three months ago, then press `Create`. The URL becomes `/data/plans/edit/{name}`; `GET /plans` lists the plan.
 - **Book due.** Press `Book due`. A notice reports the created bookings, `transactionCount` in `GET /plans` matches, and the button turns disabled.
 - **Validation.** A duplicate name shows an error under Name; interval `13` months or an empty amount blocks Save.
 - **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. A deep link shows the read-only notice and no Save or Book due.

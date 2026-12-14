@@ -180,7 +180,8 @@ function FolioRoutes() {
           <Route path="/data/files" element={<DataFilesPage />} />
           <Route path="/data/files/:target" element={<DataFilesPage />} />
           <Route path="/data/plans" element={<DataPlansPage />} />
-          <Route path="/data/plans/:target" element={<DataPlansPage />} />
+          <Route path="/data/plans/new" element={<DataPlansPage creating />} />
+          <Route path="/data/plans/edit/:target" element={<DataPlansPage />} />
           <Route path="/data/taxonomies/:target" element={<DataTaxonomiesPage />} />
           <Route path="/data/accounts" element={<DataAccountsPage />} />
           <Route path="/data/accounts/:target" element={<DataAccountsPage />} />

@@ -160,9 +160,11 @@ export function dataFilePath(target?: string): string {
   return target ? `/data/files/${encodeURIComponent(target)}` : '/data/files';
 }
 
-/** Savings plan mask; plans are addressed by their unique name (`new` creates one). */
-export function dataPlanPath(target?: string): string {
-  return target ? `/data/plans/${encodeURIComponent(target)}` : '/data/plans';
+/** Savings plan mask; plans are addressed by their unique name under `edit/`, so a plan named "new" still
+ *  opens (#512); `new` creates one. */
+export function dataPlanPath(name?: string, create = false): string {
+  if (create) return '/data/plans/new';
+  return name ? `/data/plans/edit/${encodeURIComponent(name)}` : '/data/plans';
 }
 
 /** Classification mask of one taxonomy (`new` creates one); `category` opens a category (`new` adds one under `parent`). */

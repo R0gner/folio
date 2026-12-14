@@ -5,6 +5,8 @@ export interface PersistentStateOptions {
   storage?: 'session' | 'local';
   /** Rejects stale or foreign stored values; the fallback is used instead. */
   isValid?: (value: unknown) => boolean;
+  /** Removes the stored entry instead of writing this value (e.g. an empty draft). */
+  removeWhen?: (value: unknown) => boolean;
 }
 
 function storageFor(kind: 'session' | 'local'): Storage | null {
@@ -62,10 +64,13 @@ export function usePersistentState<T>(
   useEffect(() => {
     if (key === null) return;
     try {
-      storageFor(storage)?.setItem(key, JSON.stringify(value));
+      if (opts.removeWhen?.(value)) storageFor(storage)?.removeItem(key);
+      else storageFor(storage)?.setItem(key, JSON.stringify(value));
     } catch {
       // quota or privacy mode: state still works for this session
     }
+    // removeWhen is a pure predicate; re-running on its identity is not needed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, storage, value]);
 
   return [value, setValue];

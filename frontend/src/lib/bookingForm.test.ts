@@ -80,3 +80,12 @@ test('a new deposit needs account and amount only', () => {
     },
   ]);
 });
+
+describe('missingField amount', () => {
+  test('refuses a zero or negative amount except for deliveries', () => {
+    const base = { ...EMPTY_BOOKING, type: 'DEPOSIT' as const, date: '2026-01-01', accountUuid: 'a' };
+    expect(missingField({ ...base, amount: '0' }, 'en')).toBe('amount');
+    expect(missingField({ ...base, amount: '-0' }, 'en')).toBe('amount');
+    expect(missingField({ ...base, amount: '5' }, 'en')).toBeNull();
+  });
+});

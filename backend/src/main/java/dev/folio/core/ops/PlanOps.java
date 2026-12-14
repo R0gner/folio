@@ -219,7 +219,10 @@ public final class PlanOps {
         if (positive ? value <= 0 : value < 0) {
             throw new CoreValidationException(field + " must be " + (positive ? "> 0" : ">= 0") + ".");
         }
-        return Values.Amount.factorize(value);
+        long amount = Values.Amount.factorize(value);
+        // 0.004 rounds to 0.00: a plan that books zero amounts (#510).
+        if (positive && amount <= 0) throw new CoreValidationException(field + " must be at least 0.01.");
+        return amount;
     }
 
     private static void validate(InvestmentPlan plan) {

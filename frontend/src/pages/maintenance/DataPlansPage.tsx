@@ -37,15 +37,17 @@ const todayIso = () => {
  * Savings plans (PP investment plans): list on the left, the plan's editor on the right from 1024 px. No view
  * lists plans elsewhere, so the mask has its own entry in the Manage section. PP addresses plans by name.
  */
-export function DataPlansPage() {
+export function DataPlansPage({ creating = false }: { creating?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { target } = useParams<{ target: string }>();
+  const { target: name } = useParams<{ target: string }>();
+  const target = creating ? NEW : name;
   const plansQuery = usePlansQuery();
   const accountsQuery = useAccountsQuery();
   const instrumentsQuery = useInstrumentsQuery();
   const writeLock = useWriteLockReason();
   const open = (next?: string) => navigate(dataPlanPath(next), { replace: Boolean(target) });
+  const create = () => navigate(dataPlanPath(undefined, true), { replace: Boolean(target) });
 
   const plans = plansQuery.data?.plans;
   const accounts = accountsQuery.data;
@@ -58,7 +60,7 @@ export function DataPlansPage() {
         title={t('data.plans.title')}
         actionsLayout="inline"
         actions={
-          <Button variant="secondary" size="sm" onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock}>
+          <Button variant="secondary" size="sm" onClick={create} disabled={Boolean(writeLock)} title={writeLock}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {t('data.plans.new')}
           </Button>
@@ -71,13 +73,13 @@ export function DataPlansPage() {
         <MaskLayout
           selected={Boolean(target)}
           emptyHint={t('data.plans.selectHint')}
-          list={<PlanList plans={plans} selected={target} onSelect={open} />}
+          list={<PlanList plans={plans} selected={creating ? undefined : target} onSelect={open} />}
           editor={
             target && (
               <PlanEditor
                 key={target}
                 target={target}
-                plan={plans.find((p) => p.name === target)}
+                plan={creating ? undefined : plans.find((p) => p.name === target)}
                 plans={plans}
                 accounts={accounts}
                 instruments={instruments}
@@ -117,7 +119,7 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
           cell: (p) => (
             <>
               <div className="font-medium text-fg truncate">{p.name}</div>
-              <div className="text-[11px] text-fg-subtle truncate">{subtitle(p)}</div>
+              <div className="text-[11px] text-fg-muted truncate">{subtitle(p)}</div>
             </>
           ),
         },
@@ -177,7 +179,7 @@ function PlanEditor({
   const writeLock = useWriteLockReason();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [booked, setBooked] = useState<number | null>(null);
-  const isNew = target === NEW;
+  const isNew = !plan && target === NEW;
 
   const firstDepot = accounts.portfolios.find((p) => !p.retired);
   const stored = useMemo<PlanValues>(
@@ -228,7 +230,9 @@ function PlanEditor({
   const securities = [...instruments.instruments].sort((a, b) => a.name.localeCompare(b.name, locale));
   const security = instruments.instruments.find((i) => i.uuid === v.securityUuid);
   const account = accounts.accounts.find((a) => a.uuid === v.accountUuid);
-  const currency = securityPlan && (!account || v.accountUuid === NONE) ? security?.currency : account?.currency;
+  // A delivery plan (no account) books in the depot's reference account currency, like the server (#509).
+  const depotAccount = accounts.accounts.find((a) => a.uuid === accounts.portfolios.find((p) => p.uuid === v.portfolioUuid)?.referenceAccountUuid);
+  const currency = securityPlan && (!account || v.accountUuid === NONE) ? (depotAccount?.currency ?? security?.currency) : account?.currency;
 
   const save = () => {
     const accountUuid = v.accountUuid === NONE ? '' : v.accountUuid;

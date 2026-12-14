@@ -1402,6 +1402,7 @@ Response `200`:
 | `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |
 | `instrument.refreshQuotes` | `uuid` (download historical quotes from the security's feed now) |
 | `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` (a split needs the ratio new:old shares, e.g. `2:1`) |
+| `instrument.split` | `uuid`, `date` (ex-date), `newShares`, `oldShares`, optional `adjustTransactions`, `adjustPrices` (both default true): converts the shares of bookings and the prices before the ex-date like PP's split wizard and records the `STOCK_SPLIT` event; a ratio that leaves a booking with 0 shares is refused |
 | `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` (needed only when events with different details match; of identical events one is deleted) |
 | `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |
 | `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
