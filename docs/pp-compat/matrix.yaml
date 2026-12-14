@@ -627,14 +627,14 @@ features:
   view:
     status: partial
     since: 0.2.8
-    note: nur Tagesänderung (Detailseite, Watchlist)
+    note: Tagesänderung (Detailseite, Watchlist) und Änderung über 1W bis 5J und YTD (Watchlist-Spalten); kein ATH, SMA, Kursspanne
   edit:
     status: n/a
     since: null
   api:
     status: partial
     since: 0.2.8
-    note: nur changePct/previousPriceDate; kein ATH, SMA, Kursspanne
+    note: changePct/previousPriceDate, Watchlist-Einträge mit changes je Zeitraum; kein ATH, SMA, Kursspanne
   sources:
   - 'handbuch: en/concepts/portfolio-performance-terminology.md'
   - 'client: views/columns/*'
@@ -2102,14 +2102,14 @@ features:
   view:
     status: done
     since: 0.2.8
-    note: keine konfigurierbaren Spalten
+    note: Spalten je Watchlist wählbar, sortier- und verschiebbar (Kurs, Änderung 1T bis 5J, YTD)
   edit:
     status: n/a
     since: null
   api:
     status: done
     since: 0.2.8
-    note: Einträge mit Kurs, Datum, Tagesänderung
+    note: Einträge mit Kurs, Datum, Änderung je Zeitraum; Spalten per watchlist.update columns
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: SecurityListView(Watchlist)'

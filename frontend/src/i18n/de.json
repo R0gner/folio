@@ -535,9 +535,7 @@
   },
   "watchlists": {
     "title": "Watchlist",
-    "select": "Watchlist wählen",
     "newList": "Neue Watchlist",
-    "edit": "Watchlist bearbeiten",
     "addSecurity": "Wertpapier hinzufügen",
     "add": "Hinzufügen",
     "addTo": "Zu „{{name}}“ hinzufügen",
@@ -546,11 +544,10 @@
     "noEntries": "Diese Watchlist ist leer. Füge Wertpapiere hinzu.",
     "count_one": "{{count}} Wertpapier",
     "count_other": "{{count}} Wertpapiere",
-    "change": "Veränderung (1T)",
     "name": "Name",
     "save": "Speichern",
     "delete": "Watchlist löschen",
-    "deleteConfirm": "Wirklich löschen?",
+    "deleteConfirm": "Löschen",
     "searchSecurity": "Wertpapier suchen",
     "noCandidates": "Keine passenden Wertpapiere in dieser Datei",
     "defaultName": "Watchlist",
@@ -559,7 +556,39 @@
     "createWith": "Watchlist „{{name}}“ anlegen und hinzufügen",
     "removeEntry": "Von der Watchlist entfernen: {{name}}",
     "removed": "{{name}} entfernt",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "lists": "Watchlists",
+    "switch": "Watchlist wechseln",
+    "rename": "Umbenennen",
+    "columns": "Spalten anpassen",
+    "create": "Anlegen",
+    "deleteTitle": "Watchlist löschen?",
+    "deleteDesc": "„{{name}}“ wird gelöscht. Die Wertpapiere bleiben in der Datei.",
+    "price": "Kurs",
+    "changeGroup": "Kursänderung",
+    "changeLong": "Kursänderung {{period}}",
+    "period": {
+      "1D": "1T",
+      "1W": "1W",
+      "1M": "1M",
+      "3M": "3M",
+      "6M": "6M",
+      "YTD": "YTD",
+      "1Y": "1J",
+      "3Y": "3J",
+      "5Y": "5J"
+    },
+    "periodLong": {
+      "1D": "1 Tag",
+      "1W": "1 Woche",
+      "1M": "1 Monat",
+      "3M": "3 Monate",
+      "6M": "6 Monate",
+      "YTD": "seit Jahresbeginn",
+      "1Y": "1 Jahr",
+      "3Y": "3 Jahre",
+      "5Y": "5 Jahre"
+    }
   },
   "priceChange": {
     "day": "1T",
@@ -1033,5 +1062,13 @@
       "createTitle": "Leere Datei"
     },
     "resizeList": "Breite der Liste"
+  },
+  "columns": {
+    "title": "Spalten",
+    "shown": "Angezeigte Spalten",
+    "move": "{{name}} verschieben (Pfeiltasten)",
+    "hide": "{{name}} ausblenden",
+    "reset": "Standard",
+    "apply": "Übernehmen"
   }
 }

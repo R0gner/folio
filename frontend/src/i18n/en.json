@@ -535,9 +535,7 @@
   },
   "watchlists": {
     "title": "Watchlist",
-    "select": "Choose watchlist",
     "newList": "New watchlist",
-    "edit": "Edit watchlist",
     "addSecurity": "Add security",
     "add": "Add",
     "addTo": "Add to “{{name}}”",
@@ -546,11 +544,10 @@
     "noEntries": "This watchlist is empty. Add securities.",
     "count_one": "{{count}} security",
     "count_other": "{{count}} securities",
-    "change": "Change (1D)",
     "name": "Name",
     "save": "Save",
     "delete": "Delete watchlist",
-    "deleteConfirm": "Really delete?",
+    "deleteConfirm": "Delete",
     "searchSecurity": "Search security",
     "noCandidates": "No matching securities in this file",
     "defaultName": "Watchlist",
@@ -559,7 +556,39 @@
     "createWith": "Create watchlist “{{name}}” and add",
     "removeEntry": "Remove from watchlist: {{name}}",
     "removed": "{{name}} removed",
-    "undo": "Undo"
+    "undo": "Undo",
+    "lists": "Watchlists",
+    "switch": "Switch watchlist",
+    "rename": "Rename",
+    "columns": "Customize columns",
+    "create": "Create",
+    "deleteTitle": "Delete watchlist?",
+    "deleteDesc": "“{{name}}” will be deleted. The securities stay in the file.",
+    "price": "Price",
+    "changeGroup": "Price change",
+    "changeLong": "Price change {{period}}",
+    "period": {
+      "1D": "1D",
+      "1W": "1W",
+      "1M": "1M",
+      "3M": "3M",
+      "6M": "6M",
+      "YTD": "YTD",
+      "1Y": "1Y",
+      "3Y": "3Y",
+      "5Y": "5Y"
+    },
+    "periodLong": {
+      "1D": "1 day",
+      "1W": "1 week",
+      "1M": "1 month",
+      "3M": "3 months",
+      "6M": "6 months",
+      "YTD": "year to date",
+      "1Y": "1 year",
+      "3Y": "3 years",
+      "5Y": "5 years"
+    }
   },
   "priceChange": {
     "day": "1D",
@@ -1033,5 +1062,13 @@
       "createTitle": "Empty file"
     },
     "resizeList": "List width"
+  },
+  "columns": {
+    "title": "Columns",
+    "shown": "Shown columns",
+    "move": "Move {{name}} (arrow keys)",
+    "hide": "Hide {{name}}",
+    "reset": "Default",
+    "apply": "Apply"
   }
 }

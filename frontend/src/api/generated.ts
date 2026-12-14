@@ -838,6 +838,14 @@ export interface PerformanceReport {
   cashflows: CashflowDay[];
 }
 
+export interface PeriodChange {
+  /** Period code. */
+  period: '1D' | '1W' | '1M' | '3M' | '6M' | 'YTD' | '1Y' | '3Y' | '5Y';
+  /** Ratio, e.g. 0.0082 for +0.82 %; null without a price that old. */
+  pct: number | null;
+  since: IsoDate | null;
+}
+
 export interface PeriodParams {
   years?: number;
   months?: number;
@@ -1334,10 +1342,13 @@ export interface WatchlistEntry {
   latestPriceDate: IsoDate | null;
   changePct: number | null;
   previousPriceDate: IsoDate | null;
+  changes: PeriodChange[];
 }
 
 export interface WatchlistState {
   name: string;
+  /** Table columns in display order (defaults until set, see watchlist.update `columns`). */
+  columns: string[];
   securities: WatchlistEntry[];
 }
 

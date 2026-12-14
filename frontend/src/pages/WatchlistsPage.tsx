@@ -1,32 +1,43 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Check, ChevronDown, Columns3, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Watchlist, WatchlistEntry } from '@/api/types';
+import type { PeriodChange, Watchlist, WatchlistEntry } from '@/api/types';
 import { PriceChange } from '@/components/domain/PriceChange';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
+import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
+import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
+import { Fab, FabSpacer } from '@/components/ui/Fab';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Snackbar } from '@/components/ui/Snackbar';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, useInstrumentsQuery, usePrefetchSecurity, useWatchlistMutation, useWatchlistsQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
+import { cn } from '@/lib/cn';
 import { formatDate, formatPrice } from '@/lib/format';
+import type { PageAction } from '@/lib/pageActions';
 
-const NEW_LIST = '__new__';
+/** Columns until a watchlist has its own (same as the backend's default). */
+const DEFAULT_COLUMNS = ['price', 'change:1D'];
+const PERIODS: readonly PeriodChange['period'][] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y'];
+
+type Dialog = 'create' | 'delete' | 'columns' | 'switch' | 'add' | null;
 
 /**
- * Portfolio Performance's watchlists. Entries are object rows to the security page; removing a
- * security happens there (star), one level deeper, so rows stay a single action.
+ * Portfolio Performance's watchlists. Wide screens: the lists on the left, the open one on the right;
+ * narrower ones show the open list, its name switches lists. Entries are object rows to the security
+ * page; removing is a swipe (phone) or the bin on hover (desktop). List actions (columns, rename,
+ * delete, new) are in the top bar's ⋯; adding a security is the page's primary action (FAB on phones).
  */
 export function WatchlistsPage() {
   const { t } = useTranslation();
@@ -37,79 +48,62 @@ export function WatchlistsPage() {
     isValid: isString,
     storage: 'local',
   });
-  const [editing, setEditing] = useState<'create' | 'rename' | null>(null);
-  const [adding, setAdding] = useState(false);
-  const createOnClose = useRef(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [renaming, setRenaming] = useState(false);
   useScrollRestoration(Boolean(query.data));
 
-  const lists = query.data?.watchlists ?? [];
+  const lists = useMemo(() => query.data?.watchlists ?? [], [query.data]);
   const current = lists.find((w) => w.name === selectedName) ?? lists[0] ?? null;
+  const select = useCallback(
+    (name: string) => {
+      setRenaming(false);
+      setSelectedName(name);
+    },
+    [setSelectedName],
+  );
+
+  const actions = useMemo<PageAction[]>(() => {
+    if (!canWrite) return [];
+    const items: PageAction[] = [];
+    if (current) {
+      items.push(
+        { id: 'columns', group: 'item', label: t('watchlists.columns'), icon: Columns3, onSelect: () => setDialog('columns') },
+        { id: 'rename', group: 'item', label: t('watchlists.rename'), icon: Pencil, onSelect: () => setRenaming(true) },
+        { id: 'delete', group: 'item', label: t('watchlists.delete'), icon: Trash2, onSelect: () => setDialog('delete') },
+      );
+    }
+    items.push({ id: 'new-watchlist', label: t('watchlists.newList'), icon: Plus, onSelect: () => setDialog('create') });
+    return items;
+  }, [canWrite, current, t]);
+  usePageActions(actions);
 
   return (
     <Page>
-      <PageHeader
-        title={t('watchlists.title')}
-        actions={
-          lists.length > 0 && (
-            <div className="flex items-center gap-2">
-              <Select
-                value={current?.name ?? ''}
-                onValueChange={(v) => (v === NEW_LIST ? (createOnClose.current = true) : setSelectedName(v))}
-              >
-                <SelectTrigger aria-label={t('watchlists.select')} className="flex-1 md:w-52 h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent
-                  onCloseAutoFocus={() => {
-                    // Open the dialog only after the menu has put focus back on its trigger: the dialog
-                    // then focuses its Name field and returns to the trigger when it closes.
-                    if (!createOnClose.current) return;
-                    createOnClose.current = false;
-                    setEditing('create');
-                  }}
-                >
-                  {lists.map((w) => (
-                    <SelectItem key={w.name} value={w.name}>
-                      {w.name}
-                    </SelectItem>
-                  ))}
-                  {canWrite && <SelectItem value={NEW_LIST}>{t('watchlists.newList')}</SelectItem>}
-                </SelectContent>
-              </Select>
-              {current && (
-                <>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="shrink-0"
-                    disabled={!canWrite}
-                    aria-label={t('watchlists.edit')}
-                    title={writeLock ?? t('watchlists.edit')}
-                    onClick={() => setEditing('rename')}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button className="shrink-0" disabled={!canWrite} title={writeLock} onClick={() => setAdding(true)}>
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden sm:inline">{t('watchlists.addSecurity')}</span>
-                    <span className="sm:hidden">{t('watchlists.add')}</span>
-                  </Button>
-                </>
-              )}
-            </div>
-          )
-        }
-      />
-
+      <PageHeader title={t('watchlists.title')} />
       <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
         {() =>
           current ? (
-            <EntriesSection watchlist={current} canWrite={canWrite} />
+            <div className="lg:grid lg:grid-cols-[minmax(200px,260px)_minmax(0,1fr)] lg:gap-5 lg:items-start">
+              <PageSection className="hidden lg:block">
+                <ListsList lists={lists} current={current.name} onSelect={select} />
+              </PageSection>
+              <WatchlistPane
+                key={current.name}
+                watchlist={current}
+                canSwitch={lists.length > 1 || canWrite}
+                renaming={renaming}
+                onRenamed={(name) => {
+                  setRenaming(false);
+                  if (name) setSelectedName(name);
+                }}
+                onDialog={setDialog}
+              />
+            </div>
           ) : (
             <PageSection>
               <EmptyState title={t('watchlists.empty')} description={t('watchlists.emptyHint')} />
               <div className="flex justify-center pb-8 -mt-4">
-                <Button disabled={!canWrite} title={writeLock} onClick={() => setEditing('create')}>
+                <Button disabled={!canWrite} title={writeLock} onClick={() => setDialog('create')}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   {t('watchlists.newList')}
                 </Button>
@@ -119,31 +113,95 @@ export function WatchlistsPage() {
         }
       </QueryState>
 
-      {editing && (
-        <WatchlistDialog
-          key={`${editing}:${current?.name ?? ''}`}
-          mode={editing}
-          watchlist={editing === 'rename' ? current : null}
-          onClose={() => setEditing(null)}
-          onSaved={(name) => setSelectedName(name ?? '')}
+      {dialog === 'create' && (
+        <CreateDialog
+          onClose={() => setDialog(null)}
+          onCreated={(name) => {
+            setDialog(null);
+            select(name);
+          }}
         />
       )}
-      {current && <AddSecuritySheet open={adding} onOpenChange={setAdding} watchlist={current} />}
+      {current && (
+        <>
+          <SwitchSheet
+            open={dialog === 'switch'}
+            onOpenChange={(open) => setDialog(open ? 'switch' : null)}
+            lists={lists}
+            current={current.name}
+            onSelect={(name) => {
+              setDialog(null);
+              select(name);
+            }}
+            onCreate={canWrite ? () => setDialog('create') : undefined}
+          />
+          <DeleteDialog
+            open={dialog === 'delete'}
+            onClose={() => setDialog(null)}
+            watchlist={current}
+            onDeleted={() => {
+              setDialog(null);
+              setSelectedName('');
+            }}
+          />
+          <ColumnsDialog open={dialog === 'columns'} onClose={() => setDialog(null)} watchlist={current} />
+          <AddSecuritySheet open={dialog === 'add'} onOpenChange={(open) => setDialog(open ? 'add' : null)} watchlist={current} />
+        </>
+      )}
     </Page>
   );
 }
 
-/**
- * Entries of one watchlist. Removing (swipe left on phones, bin on hover on desktop) hides the row at
- * once and offers undo for 5 s; only then the change is written (one backup, no undo write needed).
- */
-function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrite: boolean }) {
+/** Wide screens: every watchlist with its size; the open one is highlighted. */
+function ListsList({ lists, current, onSelect }: { lists: readonly Watchlist[]; current: string; onSelect: (name: string) => void }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
+  const columns = useMemo<DataTableColumn<Watchlist>[]>(
+    () => [
+      { id: 'name', header: t('watchlists.lists'), fill: true, cell: (w) => <span className="block truncate font-medium text-fg">{w.name}</span> },
+      { id: 'count', header: '', align: 'right', cellClassName: 'tabular-nums text-fg-muted', cell: (w) => w.securities.length },
+    ],
+    [t],
+  );
+  return (
+    <PagedList
+      rows={lists}
+      columns={columns}
+      getRowKey={(w) => w.name}
+      rowType="object"
+      onRowClick={(w) => onSelect(w.name)}
+      getRowAriaLabel={(w) => w.name}
+      getRowClassName={(w) => (w.name === current ? 'bg-surface-hover' : undefined)}
+      compact
+    />
+  );
+}
+
+/**
+ * The open watchlist: its name (tap to switch lists below 1024 px; inline field while renaming), the
+ * count, and the entries in the list's own columns.
+ */
+function WatchlistPane({
+  watchlist,
+  canSwitch,
+  renaming,
+  onRenamed,
+  onDialog,
+}: {
+  watchlist: Watchlist;
+  canSwitch: boolean;
+  renaming: boolean;
+  onRenamed: (name: string | null) => void;
+  onDialog: (dialog: Dialog) => void;
+}) {
+  const { t } = useTranslation();
+  const canWrite = useCanWrite();
+  const writeLock = useWriteLockReason();
   const openSecurity = useOpenSecurity();
   const prefetchSecurity = usePrefetchSecurity();
   const mutation = useWatchlistMutation();
   const { mutate } = mutation;
+  const fixed = useNameColumn();
+  const defs = useColumnDefs();
   const [pending, setPending] = useState<WatchlistEntry | null>(null);
   const pendingRef = useRef<{ entry: WatchlistEntry; list: string } | null>(null);
   // Removed entries stay hidden while their write runs and the list refetches (no flash back).
@@ -171,159 +229,249 @@ function EntriesSection({ watchlist, canWrite }: { watchlist: Watchlist; canWrit
     setPending(entry);
   };
   // Leaving the page (or switching lists) does not drop a pending removal.
-  useEffect(() => commit, [commit, watchlist.name]);
+  useEffect(() => commit, [commit]);
   const rows = useMemo(
     () => watchlist.securities.filter((s) => s.uuid !== pending?.uuid && !writing.has(s.uuid)),
     [watchlist, pending, writing],
   );
 
-  const columns = useMemo<DataTableColumn<WatchlistEntry>[]>(
-    () => [
-      {
-        id: 'name',
-        header: t('transactions.security'),
-        cellClassName: 'max-w-[360px]',
-        cell: (e) => (
-          <>
-            <div className="font-medium text-fg truncate">{e.name}</div>
-            <div className="text-[11px] text-fg-subtle">{[e.ticker, e.isin].filter(Boolean).join(' · ')}</div>
-          </>
-        ),
-      },
-      {
-        id: 'price',
-        header: t('holdings.price'),
-        align: 'right',
-        cellClassName: 'tabular-nums whitespace-nowrap',
-        cell: (e) => (
-          <>
-            <div className="text-fg">{formatPrice(e.latestPrice, e.currency, locale)}</div>
-            {e.latestPriceDate && (
-              <div className="text-[11px] text-fg-subtle">{formatDate(e.latestPriceDate, locale)}</div>
-            )}
-          </>
-        ),
-      },
-      {
-        id: 'change',
-        header: t('watchlists.change'),
-        align: 'right',
-        cellClassName: 'tabular-nums whitespace-nowrap',
-        cell: (e) => <PriceChange pct={e.changePct} previousDate={e.previousPriceDate} compact />,
-      },
-    ],
-    [t, locale],
-  );
-
   return (
-    <PageSection title={watchlist.name} aside={t('watchlists.count', { count: rows.length })}>
-      <MutationError mutation={mutation} />
-      <PagedList
-        rows={rows}
-        removable={
-          canWrite ? { onRemove: remove, label: (e) => t('watchlists.removeEntry', { name: e.name }) } : undefined
-        }
-        columns={columns}
-        getRowKey={(e) => e.uuid}
-        rowType="object"
-        onRowClick={(e) => openSecurity(e.uuid)}
-        prefetchRow={(e) => prefetchSecurity(e.uuid)}
-        getRowAriaLabel={(e) => e.name}
-        emptyTitle={t('watchlists.noEntries')}
-        compact
-        borderedTop
-        renderMobileRow={(e) => ({
-          main: (
-            <>
-              <div className="text-sm font-medium text-fg truncate">{e.name}</div>
-              <div className="text-[11px] text-fg-muted truncate">{e.ticker ?? e.isin ?? e.currency}</div>
-            </>
-          ),
-          aside: (
-            <>
-              <div className="text-sm font-semibold tabular-nums text-fg">
-                {formatPrice(e.latestPrice, e.currency, locale)}
-              </div>
-              <PriceChange pct={e.changePct} previousDate={e.previousPriceDate} compact className="text-[11px]" />
-            </>
-          ),
-        })}
-      />
-      <Snackbar
-        message={pending && t('watchlists.removed', { name: pending.name })}
-        actionLabel={t('watchlists.undo')}
-        onAction={() => {
-          pendingRef.current = null;
-          setPending(null);
-        }}
-        onTimeout={commit}
-      />
-    </PageSection>
+    <>
+      <PageSection className="min-w-0">
+        <div className="px-3.5 pt-3 pb-3 md:px-5 md:pt-4">
+          {renaming ? (
+            <RenameForm watchlist={watchlist} onDone={onRenamed} />
+          ) : (
+            <PageHeader
+              variant="pane"
+              title={watchlist.name}
+              adornment={
+                canSwitch && (
+                  <Button
+                    variant="ghost"
+                    size="iconSm"
+                    className="lg:hidden shrink-0"
+                    aria-label={t('watchlists.switch')}
+                    title={t('watchlists.switch')}
+                    onClick={() => onDialog('switch')}
+                  >
+                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                )
+              }
+              subtitle={<p className="mt-0.5 text-xs text-fg-muted tabular-nums">{t('watchlists.count', { count: rows.length })}</p>}
+              actions={
+                <Button size="sm" className="hidden md:inline-flex" disabled={!canWrite} title={writeLock} onClick={() => onDialog('add')}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('watchlists.addSecurity')}
+                </Button>
+              }
+            />
+          )}
+        </div>
+        <MutationError mutation={mutation} />
+        <ConfigurableList
+          rows={rows}
+          fixed={fixed}
+          defs={defs}
+          columnIds={watchlist.columns}
+          sortKey="folio.watchlists.sort"
+          removable={canWrite ? { onRemove: remove, label: (e) => t('watchlists.removeEntry', { name: e.name }) } : undefined}
+          getRowKey={(e) => e.uuid}
+          rowType="object"
+          onRowClick={(e) => openSecurity(e.uuid)}
+          prefetchRow={(e) => prefetchSecurity(e.uuid)}
+          getRowAriaLabel={(e) => e.name}
+          emptyTitle={t('watchlists.noEntries')}
+          compact
+          borderedTop
+        />
+        {canWrite && !pending && <Fab label={t('watchlists.addSecurity')} onClick={() => onDialog('add')} />}
+        <Snackbar
+          message={pending && t('watchlists.removed', { name: pending.name })}
+          actionLabel={t('watchlists.undo')}
+          onAction={() => {
+            pendingRef.current = null;
+            setPending(null);
+          }}
+          onTimeout={commit}
+        />
+      </PageSection>
+      {canWrite && <FabSpacer />}
+    </>
   );
 }
 
-/** Create a watchlist, or rename / delete the current one (mounted per open, so the form starts fresh). */
-function WatchlistDialog({
-  mode,
-  watchlist,
-  onClose,
-  onSaved,
-}: {
-  mode: 'create' | 'rename';
-  watchlist: Watchlist | null;
-  onClose: () => void;
-  onSaved: (name: string | null) => void;
-}) {
+function useNameColumn(): FixedColumn<WatchlistEntry> {
+  const { t } = useTranslation();
+  return useMemo(
+    () => ({
+      header: t('transactions.security'),
+      sortValue: (e) => e.name,
+      cell: (e) => (
+        <>
+          <div className="font-medium text-fg truncate">{e.name}</div>
+          <div className="text-[11px] text-fg-subtle truncate">{[e.ticker, e.isin].filter(Boolean).join(' · ')}</div>
+        </>
+      ),
+      mobile: (e) => (
+        <>
+          <div className="text-sm font-medium text-fg truncate">{e.name}</div>
+          <div className="text-[11px] text-fg-muted truncate">{e.ticker ?? e.isin ?? e.currency}</div>
+        </>
+      ),
+    }),
+    [t],
+  );
+}
+
+const changeOf = (e: WatchlistEntry, period: PeriodChange['period']) => e.changes.find((c) => c.period === period);
+
+/** Every column a watchlist can show: the latest price and its change over each period. */
+function useColumnDefs(): ColumnDef<WatchlistEntry>[] {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  return useMemo(() => {
+    const changeGroup = t('watchlists.changeGroup');
+    return [
+      {
+        id: 'price',
+        label: t('watchlists.price'),
+        header: t('watchlists.price'),
+        group: t('watchlists.price'),
+        sortValue: (e) => e.latestPrice,
+        cell: (e) => (
+          <>
+            <div className="text-fg">{formatPrice(e.latestPrice, e.currency, locale)}</div>
+            {e.latestPriceDate && <div className="text-[11px] text-fg-subtle">{formatDate(e.latestPriceDate, locale)}</div>}
+          </>
+        ),
+        compact: (e) => formatPrice(e.latestPrice, e.currency, locale),
+      },
+      ...PERIODS.map((period): ColumnDef<WatchlistEntry> => {
+        const change = (e: WatchlistEntry) => {
+          const c = changeOf(e, period);
+          return c ? <PriceChange pct={c.pct} previousDate={c.since} /> : null;
+        };
+        return {
+          id: `change:${period}`,
+          label: t('watchlists.changeLong', { period: t(`watchlists.periodLong.${period}`) }),
+          short: t(`watchlists.period.${period}`),
+          header: t(`watchlists.period.${period}`),
+          group: changeGroup,
+          sortValue: (e) => changeOf(e, period)?.pct ?? null,
+          cell: change,
+          compact: change,
+        };
+      }),
+    ];
+  }, [t, locale]);
+}
+
+/** Renames in place of the title: Enter saves, Escape cancels. */
+function RenameForm({ watchlist, onDone }: { watchlist: Watchlist; onDone: (name: string | null) => void }) {
   const { t } = useTranslation();
   const mutation = useWatchlistMutation();
-  const [name, setName] = useState(mode === 'rename' ? (watchlist?.name ?? '') : '');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [name, setName] = useState(watchlist.name);
+  const trimmed = name.trim();
+  const save = () => {
+    if (!trimmed || trimmed === watchlist.name) return onDone(null);
+    mutation.mutate([{ op: 'watchlist.update', input: { name: watchlist.name, newName: trimmed } }], {
+      onSuccess: () => onDone(trimmed),
+    });
+  };
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <Input
+          autoFocus
+          aria-label={t('watchlists.name')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && !mutation.isPending && onDone(null)}
+          className="h-9 text-base font-semibold max-w-md"
+        />
+        <Button type="button" variant="ghost" size="sm" disabled={mutation.isPending} onClick={() => onDone(null)}>
+          {t('import.cancel')}
+        </Button>
+        <Button type="submit" size="sm" disabled={!trimmed} busy={mutation.isPending}>
+          {t('watchlists.save')}
+        </Button>
+      </div>
+      <MutationError mutation={mutation} />
+    </form>
+  );
+}
+
+/** Below 1024 px: the watchlists to switch to, and a new one. */
+function SwitchSheet({
+  open,
+  onOpenChange,
+  lists,
+  current,
+  onSelect,
+  onCreate,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  lists: readonly Watchlist[];
+  current: string;
+  onSelect: (name: string) => void;
+  onCreate?: () => void;
+}) {
+  const { t } = useTranslation();
+  const row =
+    'w-full flex items-center gap-3 min-h-[48px] px-5 py-2 text-left text-sm hover:bg-surface-hover active:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover cursor-pointer';
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={t('watchlists.lists')} phoneOnly>
+      <ul className="divide-y divide-border -mx-5" aria-label={t('watchlists.lists')}>
+        {lists.map((w) => (
+          <li key={w.name}>
+            <button type="button" className={row} aria-current={w.name === current || undefined} onClick={() => onSelect(w.name)}>
+              <span className={cn('flex-1 min-w-0 truncate', w.name === current ? 'font-semibold text-fg' : 'text-fg')}>{w.name}</span>
+              <span className="text-xs text-fg-muted tabular-nums">{w.securities.length}</span>
+              <Check className={cn('h-4 w-4 text-accent shrink-0', w.name !== current && 'invisible')} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+        {onCreate && (
+          <li>
+            <button type="button" className={cn(row, 'text-accent font-medium')} onClick={onCreate}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t('watchlists.newList')}
+            </button>
+          </li>
+        )}
+      </ul>
+    </BottomSheet>
+  );
+}
+
+function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (name: string) => void }) {
+  const { t } = useTranslation();
+  const mutation = useWatchlistMutation();
+  const [name, setName] = useState('');
   // Enter in the field submits through the Save button, so it shares the button's repeat guard.
   const formId = useId();
-
   const trimmed = name.trim();
-  const run = (changes: Parameters<typeof mutation.mutate>[0], next: string | null) =>
-    mutation.mutate(changes, {
-      onSuccess: () => {
-        onSaved(next);
-        onClose();
-      },
-    });
-  const save = () => {
-    if (!trimmed) return;
-    if (mode === 'create') run([{ op: 'watchlist.create', input: { name: trimmed } }], trimmed);
-    else if (watchlist && trimmed !== watchlist.name)
-      run([{ op: 'watchlist.update', input: { name: watchlist.name, newName: trimmed } }], trimmed);
-    else onClose();
-  };
-
   return (
     <ModalDialog
       open
       onOpenChange={(open) => !open && !mutation.isPending && onClose()}
-      title={mode === 'create' ? t('watchlists.newList') : t('watchlists.edit')}
+      title={t('watchlists.newList')}
       footer={
         <>
-          {mode === 'rename' && watchlist && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mr-auto text-negative hover:text-negative"
-              disabled={mutation.isPending}
-              onClick={() =>
-                confirmDelete
-                  ? run([{ op: 'watchlist.delete', input: { name: watchlist.name } }], null)
-                  : setConfirmDelete(true)
-              }
-            >
-              {confirmDelete ? t('watchlists.deleteConfirm') : t('watchlists.delete')}
-            </Button>
-          )}
           <Button variant="ghost" size="sm" disabled={mutation.isPending} onClick={onClose}>
             {t('import.cancel')}
           </Button>
           <Button type="submit" form={formId} size="sm" disabled={!trimmed} busy={mutation.isPending}>
-            {t('watchlists.save')}
+            {t('watchlists.create')}
           </Button>
         </>
       }
@@ -332,7 +480,7 @@ function WatchlistDialog({
         id={formId}
         onSubmit={(e) => {
           e.preventDefault();
-          save();
+          if (trimmed) mutation.mutate([{ op: 'watchlist.create', input: { name: trimmed } }], { onSuccess: () => onCreated(trimmed) });
         }}
       >
         <FormField label={t('watchlists.name')}>
@@ -341,6 +489,78 @@ function WatchlistDialog({
       </form>
       <MutationError mutation={mutation} />
     </ModalDialog>
+  );
+}
+
+function DeleteDialog({
+  open,
+  onClose,
+  watchlist,
+  onDeleted,
+}: {
+  open: boolean;
+  onClose: () => void;
+  watchlist: Watchlist;
+  onDeleted: () => void;
+}) {
+  const { t } = useTranslation();
+  const mutation = useWatchlistMutation();
+  return (
+    <ModalDialog
+      open={open}
+      onOpenChange={(o) => !o && !mutation.isPending && onClose()}
+      title={t('watchlists.deleteTitle')}
+      description={t('watchlists.deleteDesc', { name: watchlist.name })}
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" size="sm" disabled={mutation.isPending} onClick={onClose}>
+            {t('import.cancel')}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="text-negative hover:text-negative"
+            busy={mutation.isPending}
+            onClick={() => mutation.mutate([{ op: 'watchlist.delete', input: { name: watchlist.name } }], { onSuccess: onDeleted })}
+          >
+            {t('watchlists.deleteConfirm')}
+          </Button>
+        </>
+      }
+    >
+      <MutationError mutation={mutation} />
+    </ModalDialog>
+  );
+}
+
+/** The open watchlist's columns; saved in the file with the list (PP keeps column setups there too). */
+function ColumnsDialog({ open, onClose, watchlist }: { open: boolean; onClose: () => void; watchlist: Watchlist }) {
+  const mutation = useWatchlistMutation();
+  const defs = useColumnDefs();
+  const options = useMemo(() => defs.map(({ id, label, short, group }) => ({ id, label, short, group })), [defs]);
+  return (
+    <ColumnsEditor
+      open={open}
+      onOpenChange={(o) => {
+        if (o) return;
+        mutation.reset();
+        onClose();
+      }}
+      options={options}
+      value={watchlist.columns}
+      defaults={DEFAULT_COLUMNS}
+      busy={mutation.isPending}
+      error={<MutationError mutation={mutation} />}
+      onApply={(columns) =>
+        mutation.mutate([{ op: 'watchlist.update', input: { name: watchlist.name, columns } }], {
+          onSuccess: () => {
+            mutation.reset();
+            onClose();
+          },
+        })
+      }
+    />
   );
 }
 

@@ -14,7 +14,10 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
+import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
+import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import { DropZone } from '@/components/ui/DropZone';
+import { Fab } from '@/components/ui/Fab';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
@@ -90,6 +93,18 @@ const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
   },
 ];
 
+const GALLERY_FIXED: FixedColumn<SampleRow> = {
+  header: 'Security',
+  sortValue: (r) => r.name,
+  cell: (r) => <div className="font-medium text-fg truncate">{r.name}</div>,
+  mobile: (r) => <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
+};
+const GALLERY_DEFS: ColumnDef<SampleRow>[] = [
+  { id: 'value', label: 'Value', header: 'Value', group: 'Figures', sortValue: (r) => r.value, cell: (r) => r.value.toFixed(2), compact: (r) => r.value.toFixed(2) },
+  { id: 'return', label: 'Return', header: 'Return', group: 'Figures', sortValue: (r) => r.returnPct, cell: (r) => `${(r.returnPct * 100).toFixed(1)} %`, compact: (r) => `${(r.returnPct * 100).toFixed(1)} %` },
+  { id: 'id', label: 'Row id', short: 'Id', header: 'Id', group: 'Other', cell: (r) => r.id, compact: (r) => r.id },
+];
+
 interface SampleRow {
   id: string;
   name: string;
@@ -162,6 +177,8 @@ export function DevComponentsPage() {
   const [filterKinds, setFilterKinds] = useState<('etf' | 'bond' | 'stock')[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
+  const [galleryColumns, setGalleryColumns] = useState<string[]>(['value', 'return']);
+  const [columnsOpen, setColumnsOpen] = useState(false);
 
   const columns: DataTableColumn<SampleRow>[] = [
     {
@@ -417,6 +434,44 @@ export function DevComponentsPage() {
               ),
             })}
           />
+        </PageSection>
+
+        <PageSection
+          title="ConfigurableList + ColumnsEditor + Fab"
+          aside={
+            <Button variant="secondary" size="sm" onClick={() => setColumnsOpen(true)}>
+              Columns
+            </Button>
+          }
+        >
+          <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
+            <code>ConfigurableList</code>: a <code>PagedList</code> whose value columns come from ids (name stays first; heads
+            sort, third click restores the order; phones show the first two). <code>ColumnsEditor</code> picks and orders
+            them (drag or arrow keys). <code>Fab</code>: the page&apos;s primary action on phones (bottom right).
+          </p>
+          <ConfigurableList
+            rows={loaded.slice(0, 4)}
+            fixed={GALLERY_FIXED}
+            defs={GALLERY_DEFS}
+            columnIds={galleryColumns}
+            sortKey="folio.gallery.configurable"
+            getRowKey={(r) => r.id}
+            rowType="display"
+            compact
+            borderedTop
+          />
+          <ColumnsEditor
+            open={columnsOpen}
+            onOpenChange={setColumnsOpen}
+            options={GALLERY_DEFS}
+            value={galleryColumns}
+            defaults={['value', 'return']}
+            onApply={(ids) => {
+              setGalleryColumns(ids);
+              setColumnsOpen(false);
+            }}
+          />
+          <Fab label="Add" onClick={() => setColumnsOpen(true)} />
         </PageSection>
 
         <PageSection title="ProgressBar (determinate, e.g. files analyzed)">

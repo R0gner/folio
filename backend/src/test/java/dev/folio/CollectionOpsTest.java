@@ -48,6 +48,50 @@ class CollectionOpsTest {
     }
 
     @Test
+    void watchlistColumnsArePerListAndFollowRenameAndDelete() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String a = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
+            app.changes("""
+                {"changes":[{"op":"watchlist.create","input":{"name":"Ideas","securityUuids":["%s"]}},
+                            {"op":"watchlist.create","input":{"name":"Other"}}]}""".formatted(a), 200);
+            JsonNode ideas = find(app.get("/api/v1/files/sample/watchlists").get("watchlists"), "Ideas");
+            assertEquals("[\"price\",\"change:1D\"]", ideas.get("columns").toString(), "defaults until set");
+            JsonNode changes = ideas.get("securities").get(0).get("changes");
+            assertEquals(9, changes.size(), "every period");
+            assertEquals("1D", changes.get(0).get("period").asText());
+            assertEquals(ideas.get("securities").get(0).get("changePct").asDouble(), changes.get(0).get("pct").asDouble());
+
+            app.changes("""
+                {"changes":[{"op":"watchlist.update","input":{"name":"Ideas","columns":["change:1y","price"]}}]}""", 200);
+            JsonNode lists = app.get("/api/v1/files/sample/watchlists").get("watchlists");
+            assertEquals("[\"change:1Y\",\"price\"]", find(lists, "Ideas").get("columns").toString());
+            assertEquals("[\"price\",\"change:1D\"]", find(lists, "Other").get("columns").toString(), "per list");
+
+            app.changes("""
+                {"changes":[{"op":"watchlist.update","input":{"name":"Ideas","columns":["nope"]}}]}""", 422);
+            app.changes("""
+                {"changes":[{"op":"watchlist.update","input":{"name":"Ideas","columns":["price","price"]}}]}""", 422);
+
+            app.changes("""
+                {"changes":[{"op":"watchlist.update","input":{"name":"Ideas","newName":"Later"}}]}""", 200);
+            assertEquals("[\"change:1Y\",\"price\"]",
+                find(app.get("/api/v1/files/sample/watchlists").get("watchlists"), "Later").get("columns").toString(),
+                "columns follow a rename");
+
+            app.changes("""
+                {"changes":[{"op":"watchlist.delete","input":{"name":"Later"}},
+                            {"op":"watchlist.create","input":{"name":"later"}}]}""", 200);
+            assertEquals("[\"price\",\"change:1D\"]",
+                find(app.get("/api/v1/files/sample/watchlists").get("watchlists"), "later").get("columns").toString(),
+                "a deleted list's columns do not come back with a new list of that name");
+
+            app.changes("""
+                {"changes":[{"op":"watchlist.update","input":{"name":"Other","columns":[]}}]}""", 200);
+            assertEquals(0, find(app.get("/api/v1/files/sample/watchlists").get("watchlists"), "Other").get("columns").size());
+        }
+    }
+
+    @Test
     void savingsPlansCreateExecuteAndProtectReferencedAccounts() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
             String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
