@@ -94,8 +94,8 @@ features:
   pp_since: vor 2021
   view:
     status: partial
-    since: 0.1.0
-    note: Dateiumschalter ab 2 Dateien; keine Tabs/Nebeneinander, Schließen/Entfernen fehlt (geplant v0.3.2)
+    since: 0.3.0
+    note: 'Dateiumschalter ab 2 Dateien; Verwaltung > Dateien mit Öffnen und Herunterladen; Schließen/Entfernen fehlt'
   edit:
     status: n/a
     since: null
@@ -119,8 +119,8 @@ features:
     since: null
   edit:
     status: partial
-    since: 0.2.8
-    note: nur beim Erststart (Basiswährung, erstes Konto+Depot); keine Vorlagen-/Wertpapierauswahl
+    since: 0.3.0
+    note: 'Verwaltung > Dateien, Neue Datei (Basiswährung, erstes Konto und Depot) oder PP-Datei importieren; keine Vorlagen-/Wertpapierauswahl'
   api:
     status: done
     since: 0.2.8

@@ -521,13 +521,15 @@ function useChangesMutation(queryKey: string) {
  * Save of a data maintenance mask: one atomic changeset. A booking or account change can move every figure
  * (holdings, performance, balances), so all read models refresh.
  */
-export function useDataChangesMutation() {
+/** Writes a changeset to the selected file, or to `fileId` (the files mask edits any file). */
+export function useDataChangesMutation(fileId?: string) {
   const { selectedFileId } = usePortfolio();
   const queryClient = useQueryClient();
+  const target = fileId ?? selectedFileId;
   return useMutation({
     mutationFn: (changes: Change[]) => {
-      if (!selectedFileId) throw new Error('No file selected');
-      return api.applyChanges(selectedFileId, changes);
+      if (!target) throw new Error('No file selected');
+      return api.applyChanges(target, changes);
     },
     // Booking drafts are left out: a save re-books under a new UUID (or deletes), so the open draft's UUID is
     // gone and refetching it would only 404; the editor moves to the new UUID instead.

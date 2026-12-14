@@ -24,7 +24,8 @@
     "primary": "Hauptnavigation",
     "mobile": "Mobile Navigation",
     "dataSecurities": "Wertpapiere",
-    "dataPlans": "Sparpläne"
+    "dataPlans": "Sparpläne",
+    "dataFiles": "Dateien"
   },
   "controls": {
     "skipToContent": "Zum Inhalt springen",
@@ -996,6 +997,29 @@
       "executed_one": "{{count}} Buchung angelegt.",
       "executed_other": "{{count}} Buchungen angelegt.",
       "deleteText": "Der Sparplan wird gelöscht. Bereits gebuchte Buchungen bleiben."
+    },
+    "files": {
+      "title": "Dateien",
+      "new": "Neue Datei",
+      "selectHint": "Datei auswählen",
+      "none": "Keine Dateien",
+      "notFound": "Datei nicht gefunden.",
+      "name": "Name",
+      "current": "Geöffnet",
+      "bookings_one": "{{count}} Buchung",
+      "bookings_other": "{{count}} Buchungen",
+      "securities": "Wertpapiere",
+      "accounts": "Konten",
+      "depots": "Depots",
+      "bookingsLabel": "Buchungen",
+      "modified": "Geändert",
+      "encrypted": "Verschlüsselt",
+      "download": "Herunterladen",
+      "open": "Öffnen",
+      "baseCurrency": "Basiswährung",
+      "baseCurrencyLocked": "Nur änderbar, solange die Datei keine Buchungen hat.",
+      "importTitle": "Aus Portfolio Performance",
+      "createTitle": "Leere Datei"
     }
   }
 }
