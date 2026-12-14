@@ -7,7 +7,8 @@
 #                       failed API calls, axe-core (needs Java 21 + Chromium, ~45 s; not in `all`, CI runs it
 #                       in the Docker image job and nightly). Args go to frontend/scripts/e2e-smoke.mjs.
 #   ./verify swarm      swarm-test tooling: queue/lease/budget/filing unit tests, calibration seeds apply (~1 s)
-#   ./verify backend    JUnit suite incl. golden reports, write properties (quick, fixed seed) (needs Java 21)
+#   ./verify backend    JUnit suite incl. golden reports, write properties, operation input types and
+#                       write round-trips (quick, fixed seed) (needs Java 21)
 #   ./verify backend-deep  nightly-backend.yml locally: properties at 2000 tries, PIT mutation report,
 #                       Schemathesis API fuzzing (needs `pip install schemathesis`; ~15-30 min)
 # Run the narrowest part while iterating and `./verify` before opening a PR.

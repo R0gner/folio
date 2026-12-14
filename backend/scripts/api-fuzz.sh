@@ -28,3 +28,16 @@ schemathesis --config-file scripts/schemathesis.toml run "http://127.0.0.1:$port
   --exclude-path-regex '/quote-sources/|/quotes/refresh|/instruments/test-feed|/search/securities' \
   --report junit,pytest --report-dir "$reports" --generation-database build/schemathesis-db \
   --no-color
+
+# Writes only: schema-violating input must get a 4xx (negative_data_rejection). Read endpoints are left out on
+# purpose: they read an empty query value ("?to=") as "not given". Known, open write leniencies: login accepts a
+# non-string password shape, reconcile reads a null tolerance as the default, PDF import ignores a malformed
+# `stream` flag.
+schemathesis --config-file scripts/schemathesis.toml run "http://127.0.0.1:$port/api/v1/openapi.json" \
+  --checks negative_data_rejection \
+  --mode negative \
+  --include-method POST --include-method PUT --include-method PATCH --include-method DELETE \
+  --max-examples "$examples" \
+  --exclude-path-regex '/quote-sources/|/quotes/refresh|/instruments/test-feed|/search/securities|/auth/login|/reconcile|/import/pdf' \
+  --report junit --report-dir "$reports/negative" \
+  --no-color

@@ -248,7 +248,12 @@ public final class InstrumentOps {
                         if (!Double.isFinite(p.close()) || p.close() > MAX_QUOTE) {
                             throw new CoreValidationException("prices[" + i + "]: 'close' is larger than a portfolio file can store.");
                         }
-                        parsed.add(new SecurityPrice(p.date(), Values.Quote.factorize(p.close())));
+                        long scaled = Values.Quote.factorize(p.close());
+                        if (PpNumberUtil.quoteValue(scaled) <= 0) {
+                            // stored, it would read back (and chart) as a price of 0
+                            throw new CoreValidationException("prices[" + i + "]: 'close' rounds to 0 at 6 decimals.");
+                        }
+                        parsed.add(new SecurityPrice(p.date(), scaled));
                     }
                     for (SecurityPrice p : parsed) sec.addPrice(p, true);
                     return OpOutcome.changed(sec.getUUID(), new PricesChanged(sec.getUUID(), parsed.size(), sec.getPrices().size()),
