@@ -2,14 +2,3 @@
 [parameters]
 "path.id" = "edge-basic"
 
-# negative_data_rejection (schema-violating input must get a 4xx) covers the write API. Read endpoints
-# deliberately read an empty query value ("?to=") as "not given", so the check is off for GET.
-[[operations]]
-include-method = "GET"
-checks.negative_data_rejection.enabled = false
-
-# Known leniencies, open (swarm retro follow-up): login accepts a non-string password field shape,
-# reconcile reads a null tolerance as the default, PDF import ignores a malformed `stream` flag.
-[[operations]]
-include-path-regex = "/auth/login$|/reconcile$|/import/pdf$"
-checks.negative_data_rejection.enabled = false
