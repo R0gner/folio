@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +60,6 @@ interface DrilldownDonutProps {
   /** Optional right-side header slot (e.g. taxonomy selector dropdown on Overview). */
   headerRight?: ReactNode;
   chartClassName?: string;
-  labels?: ComponentProps<typeof DonutChart>['labels'];
   radius?: [string, string];
   /** Extra classes for the legend list (e.g. its max height). */
   legendClassName?: string;
@@ -75,7 +74,6 @@ export function DrilldownDonut({
   rootTitle,
   headerRight,
   chartClassName = 'h-[200px]',
-  labels,
   radius,
   legendClassName = 'max-h-[220px]',
   legendColumns = 1,
@@ -282,7 +280,6 @@ export function DrilldownDonut({
               : entryCountLabel
           }
           onSelectSlice={handleSelectSlice}
-          labels={labels}
           radius={radius}
           activeId={activeId}
           onActiveChange={setActiveId}

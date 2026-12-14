@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
@@ -21,13 +21,17 @@ interface DonutChartProps {
   currency: string;
   ariaLabel: string;
   className?: string;
+  /** Ring radii without outside labels; with labels the ring shrinks to leave room for them. */
   radius?: [string, string];
   centerValue?: string;
   centerLabel?: string;
   /** Small line under the center value, e.g. the number of positions on this level. */
   centerNote?: string;
   onSelectSlice?: (slice: DonutSliceInput) => void;
-  /** Persistent name + percent labels outside the ring (desktop); slices too thin for one stay hover-only. */
+  /**
+   * Persistent name + percent labels outside the ring; slices too thin for one stay hover-only. By default
+   * they appear whenever the chart has room for them (desktop-sized containers), so every donut looks alike.
+   */
   labels?: boolean;
   /**
    * The emphasized slice, shared with a legend (`DonutLegend`). Without it the chart tracks hover and
@@ -47,12 +51,12 @@ export function DonutChart({
   currency,
   ariaLabel,
   className,
-  radius = ['58%', '86%'],
+  radius: ringRadius = ['58%', '86%'],
   centerValue,
   centerLabel,
   centerNote,
   onSelectSlice,
-  labels = false,
+  labels: labelsProp,
   activeId,
   onActiveChange,
 }: DonutChartProps) {
@@ -66,6 +70,12 @@ export function DonutChart({
     },
     [onActiveChange],
   );
+  const containerRef = useRef<HTMLDivElement>(null);
+  const roomy = useRoomForLabels(containerRef, labelsProp === undefined);
+  const labels = labelsProp ?? roomy === true;
+  // Wait for the first measurement so the chart starts in its final style.
+  const measured = labelsProp !== undefined || roomy !== null;
+  const radius = labels ? LABELLED_RADIUS : ringRadius;
   const startAngle = useMemo(() => (labels ? labelFriendlyStartAngle(slices) : 90), [labels, slices]);
   const lastTapRef = useRef(0);
 
@@ -156,17 +166,21 @@ export function DonutChart({
       : null;
 
   return (
-    <div className={cn('relative w-full', className)}>
-      <EChart
-        option={option}
-        className="w-full h-full min-h-0"
-        ariaLabel={ariaLabel}
-        onChartClick={onSelectSlice ? handleChartClick : undefined}
-        onItemHover={handleHover}
-        highlightIndex={activeIndex}
-        onTouchScrub={handleScrub}
-        onTouchTap={handleTap}
-      />
+    <div ref={containerRef} className={cn('relative w-full', className)}>
+      {measured && (
+        <EChart
+          // ECharts drops the outside labels when they are switched on in place, so a size change redraws.
+          key={labels ? 'labelled' : 'plain'}
+          option={option}
+          className="w-full h-full min-h-0"
+          ariaLabel={ariaLabel}
+          onChartClick={onSelectSlice ? handleChartClick : undefined}
+          onItemHover={handleHover}
+          highlightIndex={activeIndex}
+          onTouchScrub={handleScrub}
+          onTouchTap={handleTap}
+        />
+      )}
       {center && (
         <div
           aria-hidden="true"
@@ -204,6 +218,26 @@ export function DonutChart({
       )}
     </div>
   );
+}
+
+const LABELLED_RADIUS: [string, string] = ['46%', '72%'];
+/** Smallest container that fits outside labels next to a readable ring. */
+const LABELS_MIN_WIDTH = 560;
+const LABELS_MIN_HEIGHT = 360;
+
+/** Whether the container fits outside labels; null until measured. */
+function useRoomForLabels(ref: RefObject<HTMLDivElement | null>, enabled: boolean): boolean | null {
+  const [roomy, setRoomy] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return;
+    const update = () => setRoomy(el.clientWidth >= LABELS_MIN_WIDTH && el.clientHeight >= LABELS_MIN_HEIGHT);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, enabled]);
+  return roomy;
 }
 
 function outsideLabels(tokens: ReturnType<typeof getChartThemeTokens>, locale: SupportedLocale) {
