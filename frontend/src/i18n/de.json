@@ -1057,7 +1057,7 @@
       "everyWeeks_one": "wöchentlich",
       "everyWeeks_other": "alle {{count}} Wochen",
       "amount": "Betrag",
-      "autoGenerate": "Automatisch buchen (beim Öffnen in PP)",
+      "autoGenerate": "Automatisch buchen",
       "next": "Nächste {{date}}",
       "last": "Letzte {{date}}",
       "bookings_one": "{{count}} Buchung",
