@@ -41,7 +41,6 @@ import {
   useTaxonomiesQuery,
 } from '@/hooks/useQueries';
 import { useSecurityLinkProps } from '@/hooks/useAppNavigation';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { formatCurrency, formatDate, formatIrr, formatPercent } from '@/lib/format';
 
 export function OverviewPage() {
@@ -65,7 +64,6 @@ export function OverviewPage() {
   const holdingsQuery = useHoldingsQuery(false, periodEnd);
   const taxonomiesQuery = useTaxonomiesQuery(periodEnd);
 
-  useScrollRestoration(Boolean(overviewQuery.data && holdingsQuery.data));
 
   const overviewInitialLoading = !overviewQuery.data && overviewQuery.isPending;
   const performanceInitialLoading = !performanceQuery.data && performanceQuery.isPending;

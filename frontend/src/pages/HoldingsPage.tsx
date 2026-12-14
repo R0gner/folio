@@ -17,7 +17,6 @@ import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatPercent, formatPrice, formatShares } from '@/lib/format';
@@ -109,7 +108,6 @@ export function HoldingsPage() {
   const holdingsQuery = useHoldingsQuery(false);
   const data = holdingsQuery.data;
   const activeCurrency = data?.currency ?? currency;
-  useScrollRestoration(Boolean(data));
 
   const query = search.trim().toLowerCase();
   const filtered = useMemo(() => {

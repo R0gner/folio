@@ -13,7 +13,6 @@ import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTradesQuery } from '@/hooks/useQueries';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { useSortState } from '@/hooks/useSort';
 import { formatCurrency, formatDurationDays, formatPercent } from '@/lib/format';
 
@@ -58,7 +57,6 @@ export function TradesPage() {
   const tradesQuery = useTradesQuery({ status, sortBy: sort.sortBy, sortDir: sort.sortDir });
   const data = tradesQuery.data;
   const activeCurrency = data?.currency ?? currency;
-  useScrollRestoration(Boolean(data));
 
   const filteredTrades = useMemo(() => {
     const list = data?.trades ?? [];

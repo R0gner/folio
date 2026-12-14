@@ -14,7 +14,6 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useAccountsQuery } from '@/hooks/useQueries';
 import { useEditActions } from '@/hooks/useEditActions';
-import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { accountPath } from '@/lib/routes';
@@ -39,7 +38,6 @@ export function AccountsPage() {
     isValid: isOneOf(STATUS_FILTERS),
   });
   const data = accountsQuery.data;
-  useScrollRestoration(Boolean(data));
   const actions = useEditActions({ kind: 'accounts', selected: uuid });
   usePageActions(actions);
 

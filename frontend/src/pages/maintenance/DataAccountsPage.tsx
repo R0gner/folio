@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/Switch';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useAccountsQuery, useDataChangesMutation } from '@/hooks/useQueries';
+import { useAccountsQuery, useCanWrite, useDataChangesMutation } from '@/hooks/useQueries';
 import { currencyOptions } from '@/lib/currencies';
 import { dataAccountPath } from '@/lib/routes';
 
@@ -35,6 +35,7 @@ export function DataAccountsPage() {
   const accountsQuery = useAccountsQuery();
   // Switching objects on wide screens replaces the entry, so Back leaves the mask instead of stepping through rows.
   const open = (next: string) => navigate(dataAccountPath(next), { replace: Boolean(target) });
+  const canWrite = useCanWrite();
 
   return (
     <Page>
@@ -42,7 +43,7 @@ export function DataAccountsPage() {
         title={t('data.accounts.title')}
         actionsLayout="inline"
         actions={
-          <div className="flex items-center gap-1.5">
+          canWrite && <div className="flex items-center gap-1.5">
             <Button variant="secondary" size="sm" onClick={() => open(NEW_ACCOUNT)}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {t('data.accounts.newAccount')}
