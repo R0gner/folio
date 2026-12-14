@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { Pencil } from 'lucide-react';
+import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AccountsList } from '@/components/domain/AccountsList';
@@ -12,11 +11,12 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
-import { useAccountsQuery, useCanWrite } from '@/hooks/useQueries';
+import { useAccountsQuery } from '@/hooks/useQueries';
+import { useEditActions } from '@/hooks/useEditActions';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
-import { accountPath, dataAccountPath } from '@/lib/routes';
+import { accountPath } from '@/lib/routes';
 
 const STATUS_FILTERS = ['active', 'all'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -39,14 +39,7 @@ export function AccountsPage() {
   });
   const data = accountsQuery.data;
   useScrollRestoration(Boolean(data));
-  const canWrite = useCanWrite();
-  const actions = useMemo(
-    () =>
-      uuid && canWrite
-        ? [{ id: 'edit', label: t('data.edit'), icon: Pencil, onSelect: () => navigate(dataAccountPath(uuid)) }]
-        : [],
-    [uuid, canWrite, t, navigate],
-  );
+  const actions = useEditActions({ kind: 'accounts', selected: uuid });
   usePageActions(actions);
 
   // Wide screens have room for the statement, so open the first listed item instead of an empty pane

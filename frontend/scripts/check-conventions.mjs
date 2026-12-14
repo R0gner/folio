@@ -135,11 +135,12 @@ for (const rule of RULES) {
   }
 }
 
-// Every route page is <Page> + <PageHeader>.
+// Every route page is <Page> + <PageHeader> (a maintenance mask's header is its <EditorPane>'s).
 for (const f of code) {
   if (!f.path.startsWith('pages/') || f.path === GALLERY) continue;
   for (const tag of ['<Page>', '<PageHeader']) {
-    if (!f.text.includes(tag) && !f.text.includes(tag.replace('>', ' '))) {
+    const mask = tag === '<PageHeader' && f.path.startsWith('pages/maintenance/') && f.text.includes('<EditorPane');
+    if (!mask && !f.text.includes(tag) && !f.text.includes(tag.replace('>', ' '))) {
       report(f.path, 1, 'page-skeleton', `Missing ${tag}: every page is <Page> → <PageHeader> → <PageSection>s.`);
     }
   }

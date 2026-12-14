@@ -85,7 +85,7 @@ export function BookingSheet({
                 variant="secondary"
                 onClick={() => {
                   onClose();
-                  navigate(dataTransactionPath(b.uuid));
+                  if (b.uuid) navigate(dataTransactionPath(b.uuid));
                 }}
               >
                 <Pencil className="h-4 w-4" aria-hidden="true" />

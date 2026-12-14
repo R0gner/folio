@@ -468,21 +468,6 @@ export function useAddPortfolioFileMutation() {
   });
 }
 
-/** Toggles PP's retired ("inactive") flag of a cash account or depot. */
-export function usePatchAccountMutation() {
-  const { selectedFileId } = usePortfolio();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ uuid, retired }: { uuid: string; retired: boolean }) => {
-      if (!selectedFileId) throw new Error('No file selected');
-      return api.patchAccount(selectedFileId, uuid, { retired, source: 'web-ui' });
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries();
-    },
-  });
-}
-
 export function useWatchlistsQuery() {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();

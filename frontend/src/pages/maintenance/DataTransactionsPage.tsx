@@ -1,30 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Copy, Plus } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { AccountsResponse, InstrumentsResponse, TransactionDraft, TransactionItem, TransactionsResponse } from '@/api/types';
-import { EditorPane, FieldRow, MaskLayout } from '@/components/maintenance/MaskLayout';
+import type { AccountsResponse, InstrumentsResponse, TransactionDraft } from '@/api/types';
+import { EditorPane, FieldRow } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
-import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
-import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-import { ListHeader } from '@/components/ui/ListHeader';
 import { Notice } from '@/components/ui/Notice';
-import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/Select';
-import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { useBack } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
-import { usePagedRows } from '@/hooks/usePagedRows';
-import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useAccountsQuery,
   useDataChangesMutation,
-  useInfiniteTransactionsQuery,
   useInstrumentsQuery,
   useTransactionDraftQuery,
 } from '@/hooks/useQueries';
@@ -44,135 +37,54 @@ import {
   toChanges,
 } from '@/lib/bookingForm';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { dataTransactionPath } from '@/lib/routes';
 
 const NEW = 'new';
-const selectTransactions = (page: TransactionsResponse) => page.transactions;
 
 /**
- * Data maintenance: bookings. Searchable list on the left, the booking editor on the right; `new` opens an
- * empty editor (`?security=`, `?account=`, `?depot=` preselect, `?from=<uuid>` duplicates a booking).
+ * Booking mask: the editor of one booking, opened from a ⋯ menu ("New booking") or a booking sheet
+ * ("Edit"). `new` opens an empty editor (`?security=`, `?account=`, `?depot=`, `?type=` preselect,
+ * `?from=<uuid>` duplicates a booking). Saving or deleting returns to where the mask was opened from.
  */
 export function DataTransactionsPage() {
-  const { t } = useTranslation();
   const navigate = useNavigate();
-  const { target } = useParams<{ target: string }>();
+  const back = useBack();
+  const { target = NEW } = useParams<{ target: string }>();
   const [params] = useSearchParams();
   const [warnings, setWarnings] = useState<string[]>([]);
   const accountsQuery = useAccountsQuery();
   const instrumentsQuery = useInstrumentsQuery();
-  const open = (next: string, query?: Record<string, string>) => {
-    setWarnings([]);
-    navigate(dataTransactionPath(next, query), { replace: Boolean(target) });
-  };
 
   const accounts = accountsQuery.data;
   const instruments = instrumentsQuery.data;
 
   return (
-    <Page>
-      <PageHeader
-        title={t('data.transactions.title')}
-        actionsLayout="inline"
-        actions={
-          <Button variant="secondary" size="sm" onClick={() => open(NEW)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('data.transactions.new')}
-          </Button>
-        }
-        className={target ? 'hidden md:flex' : undefined}
-      />
-      <MaskLayout
-        selected={Boolean(target)}
-        emptyHint={t('data.transactions.selectHint')}
-        list={<BookingList selectedUuid={target} onSelect={(uuid) => open(uuid)} />}
-        editor={
-          target &&
-          (accounts && instruments ? (
-            <BookingEditor
-              key={`${target}:${params.toString()}`}
-              target={target}
-              params={params}
-              accounts={accounts}
-              instruments={instruments}
-              warnings={warnings}
-              onSaved={(uuid, w) => {
-                setWarnings(w);
-                navigate(dataTransactionPath(uuid), { replace: true });
-              }}
-              onClosed={() => navigate(dataTransactionPath(), { replace: true })}
-              onDuplicate={(uuid) => open(NEW, { from: uuid })}
-            />
-          ) : (
-            <ListSkeleton className="p-5" rows={6} />
-          ))
-        }
-      />
+    <Page className="md:max-w-3xl">
+      {accounts && instruments ? (
+        <BookingEditor
+          key={`${target}:${params.toString()}`}
+          target={target}
+          params={params}
+          accounts={accounts}
+          instruments={instruments}
+          warnings={warnings}
+          onSaved={(uuid, w) => {
+            // Warnings stay readable on the saved booking; otherwise the mask is done.
+            if (w.length === 0) return back();
+            setWarnings(w);
+            navigate(dataTransactionPath(uuid), { replace: true });
+          }}
+          onClosed={back}
+          onDuplicate={(uuid) => {
+            setWarnings([]);
+            navigate(dataTransactionPath(NEW, { from: uuid }), { replace: true });
+          }}
+        />
+      ) : (
+        <ListSkeleton className="p-5" rows={6} />
+      )}
     </Page>
-  );
-}
-
-function BookingList({ selectedUuid, onSelect }: { selectedUuid?: string; onSelect: (uuid: string) => void }) {
-  const { t } = useTranslation();
-  const { locale, currency } = usePortfolio();
-  const [search, setSearch] = usePersistentState('folio.data.transactions.search', '', { isValid: isString });
-  const txQuery = useInfiniteTransactionsQuery({ search: search.trim() || undefined, sortBy: 'date', sortDir: 'desc', pageSize: 50 });
-  const { rows, firstPage, pagination } = usePagedRows(txQuery, selectTransactions);
-  const activeCurrency = firstPage?.currency ?? currency;
-
-  const name = (tx: TransactionItem) =>
-    tx.securityName ?? tx.counterpartyName ?? tx.accountName ?? t(`transactions.types.${tx.type}`, { defaultValue: tx.type });
-  const columns = useMemo<DataTableColumn<TransactionItem>[]>(
-    () => [
-      {
-        id: 'booking',
-        header: t('data.transactions.booking'),
-        fill: true,
-        cell: (tx) => (
-          <>
-            <div className="flex items-center gap-1.5">
-              <TransactionBadge type={tx.type} compact />
-              <span className="text-[11px] text-fg-muted tabular-nums">{formatDate(tx.date, locale)}</span>
-            </div>
-            <div className="mt-0.5 text-sm font-medium text-fg truncate">{name(tx)}</div>
-          </>
-        ),
-      },
-      {
-        id: 'amount',
-        header: t('transactions.amount'),
-        align: 'right',
-        cellClassName: 'tabular-nums font-medium text-fg whitespace-nowrap',
-        cell: (tx) => formatCurrency(tx.amountInReportingCurrency, activeCurrency, locale),
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- name() only reads t
-    [t, locale, activeCurrency],
-  );
-
-  return (
-    <>
-      <ListHeader
-        summary={null}
-        search={{ value: search, onChange: setSearch, placeholder: t('transactions.searchPlaceholder') }}
-      />
-      <QueryState query={txQuery} loading={<ListSkeleton rows={6} className="p-3.5 md:p-0" />}>
-        {() => (
-          <PagedList
-            rows={rows}
-            columns={columns}
-            getRowKey={(tx) => tx.uuid}
-            rowType="object"
-            onRowClick={(tx) => onSelect(tx.uuid)}
-            getRowAriaLabel={(tx) => `${name(tx)} ${formatDate(tx.date, locale)}`}
-            getRowClassName={(tx) => (tx.uuid === selectedUuid || tx.crossTransactionUuid === selectedUuid ? 'bg-accent/10' : undefined)}
-            pagination={pagination}
-            emptyTitle={t(search.trim() ? 'transactions.empty' : 'transactions.none')}
-          />
-        )}
-      </QueryState>
-    </>
   );
 }
 
@@ -337,6 +249,7 @@ function BookingForm({
     <>
       <EditorPane
         formId="booking-editor"
+        variant="detail"
         title={title ?? `${t(`transactions.types.${v.type}`)} · ${security?.name ?? bookingAccount?.name ?? ''}`}
         subtitle={
           !isNew && (

@@ -18,7 +18,9 @@ describe('resolveRoute', () => {
     expect(resolveRoute('/securities/u1')).toMatchObject({ isDetail: true, navRoot: '/holdings', sharedEntity: true });
     expect(resolveRoute('/holdings/u1').isDetail).toBe(true);
     expect(resolveRoute('/securities/').isDetail).toBe(false);
-    expect(resolveRoute('/data/accounts/u1')).toMatchObject({ isDetail: true, navRoot: '/data/accounts' });
+    expect(resolveRoute('/data/accounts/u1')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
+    expect(resolveRoute('/data/accounts')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
+    expect(resolveRoute('/data/transactions/new')).toMatchObject({ isDetail: true, navRoot: '/transactions' });
   });
   test('a shared entity follows the list it was opened from', () => {
     expect(resolveRoute('/securities/u1', { fromTab: '/watchlists' }).navRoot).toBe('/watchlists');

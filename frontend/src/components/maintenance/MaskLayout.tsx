@@ -61,6 +61,7 @@ export function EditorPane({
   onReload,
   canSave = true,
   extraActions,
+  variant = 'pane',
 }: {
   formId: string;
   title: string;
@@ -78,46 +79,56 @@ export function EditorPane({
   canSave?: boolean;
   /** More buttons next to Delete (e.g. Duplicate). */
   extraActions?: ReactNode;
+  /** `detail` when the editor is the whole page (its title is the page's large title), `pane` next to a list. */
+  variant?: 'pane' | 'detail';
 }) {
   const { t } = useTranslation();
   return (
-    // overflow-visible: the action bar sticks to the viewport bottom, not inside a clipping card.
-    <PageSection className="overflow-visible">
-      <div className="px-3.5 pt-3 md:px-5 md:pt-4">
-        <PageHeader variant="pane" title={title} subtitle={subtitle} />
-      </div>
-      <form
-        id={formId}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!saving && canSave && (dirty || isNew)) onSubmit();
-        }}
-        className="px-3.5 py-4 md:px-5 space-y-4"
-      >
-        {children}
-        <MutationError mutation={mutation} onReload={onReload} />
-      </form>
-      <div className="sticky bottom-0 z-10 flex items-center gap-2 border-t border-border bg-surface px-3.5 py-2.5 md:px-5 rounded-b-xl">
-        {onDelete && !isNew && (
-          <Button type="button" variant="ghost" onClick={onDelete} className="text-negative hover:text-negative">
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            {t('data.delete')}
-          </Button>
+    <>
+      {variant === 'detail' && <PageHeader variant="detail" title={title} subtitle={subtitle} />}
+      {/* overflow-visible: on wide screens the action bar sticks to the viewport bottom, not inside a clipping card. */}
+      <PageSection className="overflow-visible">
+        {variant === 'pane' && (
+          <div className="px-3.5 pt-3 md:px-5 md:pt-4">
+            <PageHeader variant="pane" title={title} subtitle={subtitle} />
+          </div>
         )}
-        {extraActions}
-        <div className="ml-auto flex items-center gap-2">
-          {(dirty || isNew) && (
-            <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving}>
-              {isNew ? t('data.cancel') : t('data.discard')}
+        <form
+          id={formId}
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!saving && canSave && (dirty || isNew)) onSubmit();
+          }}
+          className="px-3.5 py-4 md:px-5 space-y-4"
+        >
+          {children}
+          <MutationError mutation={mutation} onReload={onReload} />
+        </form>
+        {/* Phones: the bar is fixed to the screen bottom (sticky would ride up with the page's bottom padding
+            once scrolled to the end); this spacer keeps the last field clear of it. */}
+        <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-border bg-surface px-3.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:sticky md:inset-x-auto md:z-10 md:px-5 md:py-2.5 md:rounded-b-xl">
+          {onDelete && !isNew && (
+            <Button type="button" variant="ghost" onClick={onDelete} className="text-negative hover:text-negative">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              {t('data.delete')}
             </Button>
           )}
-          <Button type="submit" form={formId} busy={saving} disabled={!canSave || (!dirty && !isNew)}>
-            {isNew ? t('data.create') : t('data.save')}
-          </Button>
+          {extraActions}
+          <div className="ml-auto flex items-center gap-2">
+            {(dirty || isNew) && (
+              <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving}>
+                {isNew ? t('data.cancel') : t('data.discard')}
+              </Button>
+            )}
+            <Button type="submit" form={formId} busy={saving} disabled={!canSave || (!dirty && !isNew)}>
+              {isNew ? t('data.create') : t('data.save')}
+            </Button>
+          </div>
         </div>
-      </div>
-    </PageSection>
+      </PageSection>
+    </>
   );
 }
 

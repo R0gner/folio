@@ -14,6 +14,8 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePagedRows } from '@/hooks/usePagedRows';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useEditActions } from '@/hooks/useEditActions';
+import { usePageActions } from '@/hooks/usePageActions';
 import { useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { useSortState } from '@/hooks/useSort';
@@ -29,6 +31,7 @@ export function TransactionsPage() {
   const { t } = useTranslation();
   const { currency, locale, filter } = usePortfolio();
   const sheet = useRowSheet<Booking>();
+  usePageActions(useEditActions({ kind: 'transactions' }));
   const [search, setSearch] = usePersistentState('folio.transactions.search', '', { isValid: isString });
   const [selectedTypes, setSelectedTypes] = usePersistentState<string[]>('folio.transactions.types', [], {
     isValid: (v) => Array.isArray(v) && v.every((x) => (TRANSACTION_TYPE_FILTERS as readonly unknown[]).includes(x)),

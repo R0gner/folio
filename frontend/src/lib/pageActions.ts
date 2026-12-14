@@ -7,4 +7,6 @@ export interface PageAction {
   label: string;
   icon?: LucideIcon;
   onSelect: () => void;
+  /** Entries of another group start after a divider (e.g. the open item's actions, then the collection's). */
+  group?: string;
 }

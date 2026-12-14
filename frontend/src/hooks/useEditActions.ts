@@ -1,0 +1,66 @@
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Landmark, Pencil, Plus, Wallet } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { PageAction } from '@/lib/pageActions';
+import { dataAccountPath, dataTransactionPath } from '@/lib/routes';
+import { useAccountsQuery, useCanWrite } from './useQueries';
+
+/**
+ * The ⋯ menu entries that lead from a view into a maintenance mask, in one place: pages and sections only
+ * say what they show, so moving an entry between the top bar and a section menu stays a one-line change.
+ * Without write access every list is empty (no menu).
+ */
+export type EditContext =
+  /** Bookings list (and other views of all bookings): a new booking. */
+  | { kind: 'transactions' }
+  /** Accounts & depots view, `selected` = the account or depot whose statement is open. */
+  | { kind: 'accounts'; selected?: string }
+  /** Security detail page. */
+  | { kind: 'security'; uuid: string };
+
+export function useEditActions(context: EditContext): readonly PageAction[] {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const canWrite = useCanWrite();
+  const accounts = useAccountsQuery().data;
+  const key = JSON.stringify(context);
+
+  return useMemo(() => {
+    if (!canWrite) return [];
+    const newBooking = (params?: Record<string, string>): PageAction => ({
+      id: 'new-booking',
+      label: t('data.newBooking'),
+      icon: Plus,
+      onSelect: () => navigate(dataTransactionPath('new', params)),
+    });
+    switch (context.kind) {
+      case 'transactions':
+        return [newBooking()];
+      case 'security':
+        return [newBooking({ security: context.uuid })];
+      case 'accounts': {
+        const { selected } = context;
+        const isDepot = Boolean(selected && accounts?.portfolios.some((p) => p.uuid === selected));
+        const isAccount = Boolean(selected && accounts?.accounts.some((a) => a.uuid === selected));
+        const items: PageAction[] = [];
+        if (selected && (isDepot || isAccount)) {
+          items.push({ ...newBooking(isDepot ? { depot: selected } : { account: selected }), group: 'item' });
+          items.push({
+            group: 'item',
+            id: 'edit',
+            label: t(isDepot ? 'data.accounts.editDepot' : 'data.accounts.editAccount'),
+            icon: Pencil,
+            onSelect: () => navigate(dataAccountPath(selected)),
+          });
+        }
+        items.push(
+          { id: 'new-account', label: t('data.accounts.newAccount'), icon: Wallet, onSelect: () => navigate(dataAccountPath('new-account')) },
+          { id: 'new-depot', label: t('data.accounts.newDepot'), icon: Landmark, onSelect: () => navigate(dataAccountPath('new-depot')) },
+        );
+        return items;
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for the context's contents
+  }, [key, canWrite, accounts, t, navigate]);
+}

@@ -5,10 +5,8 @@ import {
   Coins,
   Eye,
   History,
-  ListOrdered,
   Landmark,
   LayoutDashboard,
-  Wallet,
   PieChart,
   Settings,
   TrendingUp,
@@ -27,7 +25,7 @@ export interface NavRoute {
   end?: boolean;
   /** Navigation section: the headed sections on top, `footer` in the pinned area at the bottom. */
   section: NavSection | 'footer';
-  /** Data maintenance page: hidden while the server takes no writes (read-only, demo). */
+  /** Management page: hidden while the server takes no writes (read-only, demo). */
   writeOnly?: boolean;
 }
 
@@ -44,8 +42,6 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
-  { to: '/data/transactions', labelKey: 'nav.dataTransactions', icon: ListOrdered, section: 'data', writeOnly: true },
-  { to: '/data/accounts', labelKey: 'nav.dataAccounts', icon: Wallet, section: 'data', writeOnly: true },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
@@ -75,11 +71,12 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/securities\/.+/, parent: '/holdings', sharedEntity: true },
   { pattern: /^\/holdings\/.+/, parent: '/holdings', sharedEntity: true },
   { pattern: /^\/accounts\/.+/, parent: '/accounts' },
-  { pattern: /^\/data\/transactions\/.+/, parent: '/data/transactions' },
-  { pattern: /^\/data\/accounts\/.+/, parent: '/data/accounts' },
+  // Masks without an analysis counterpart of their own: opened from ⋯ menus, they belong to the view they edit.
+  { pattern: /^\/data\/transactions\/.+/, parent: '/transactions' },
+  { pattern: /^\/data\/accounts(\/.*)?$/, parent: '/accounts' },
 ];
 
-/** Sidebar sections that start collapsed (rarely used): data maintenance. */
+/** Sidebar sections that start collapsed (rarely used): management views without an analysis counterpart. */
 export const NAV_SECTIONS_COLLAPSED_BY_DEFAULT: readonly NavSection[] = ['data'];
 
 /** Editor of a cash account or depot in data maintenance; `new-account` / `new-depot` create one. */
@@ -132,8 +129,8 @@ export function securityPath(uuid: string, tab?: SecurityTab): string {
 }
 
 /** Booking editor in data maintenance; `new` creates one (`params` preselect fields, e.g. `security`). */
-export function dataTransactionPath(target?: string, params?: Record<string, string>): string {
-  const base = target ? `/data/transactions/${target}` : '/data/transactions';
+export function dataTransactionPath(target: string, params?: Record<string, string>): string {
+  const base = `/data/transactions/${target}`;
   const query = params ? new URLSearchParams(params).toString() : '';
   return query ? `${base}?${query}` : base;
 }
