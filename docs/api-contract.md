@@ -1424,7 +1424,7 @@ Response `200`:
 | `plan.create` | `name` (unique; plans are addressed by name), `type` (`PURCHASE_OR_DELIVERY`, `DEPOSIT`, `REMOVAL`, `INTEREST`), `securityUuid`, `portfolioUuid`, `accountUuid`, `start`, `intervalMonths` (1..12) or `intervalWeeks` (1..52), `amount`, `fees`, `taxes`, `autoGenerate`, `note` |
 | `plan.update` | `name`, `newName` + any field of `plan.create` except `type` (`accountUuid: ""` removes the account) |
 | `plan.delete` | `name` (booked transactions stay) |
-| `plan.execute` | `name`: books every execution due up to today (no-op when nothing is due) |
+| `plan.execute` | `name`: books every execution due up to today (no-op when nothing is due). Folio runs it on its own, shortly after start and then hourly, for every plan with `autoGenerate` (source `savings-plan-auto`; never in read-only mode) |
 | `attributeType.create` | `name` (unique per target), `columnLabel`, `target` (`SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `kind` (`TEXT`, `NUMBER`, `AMOUNT`, `PERCENT` as fraction, `SHARES`, `DATE`, `BOOLEAN`) |
 | `attributeType.update` | `id`, `target` (optional: `SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `name`, `columnLabel`. PP's built-in `logo` uses one id for several targets: an id that exists for more than one target needs `target`, else `422` naming the targets |
 | `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |

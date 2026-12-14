@@ -14,6 +14,7 @@ import dev.folio.service.NoticeService;
 import dev.folio.service.RotatingLogFile;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PersistenceService;
+import dev.folio.service.PlanAutoBookingService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.ExchangeRateService;
 import dev.folio.service.QuoteUpdateService;
@@ -64,6 +65,9 @@ public final class FolioApplication {
         WriteService writeService = new WriteService(
             config, registry, adapter, writeAdapter, persistence, calculations, auditLog, accountingRules);
         ImportService importService = new ImportService(writeService.executor());
+        // Like PP desktop on open: plans flagged "create transactions automatically" book their due executions.
+        PlanAutoBookingService planAutoBooking = new PlanAutoBookingService(registry, writeService.executor(), config.readOnly());
+        planAutoBooking.start();
 
         FolioServer server = new FolioServer(
             config, registry, calculations, quoteUpdates, writeService, importService, accountingRules,
@@ -73,6 +77,7 @@ public final class FolioApplication {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutting down Folio...");
             quoteUpdates.close();
+            planAutoBooking.close();
             exchangeRates.close();
             quoteSources.close();
             server.close();

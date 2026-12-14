@@ -45,7 +45,7 @@ public final class PlanOps {
         Double amount,
         @Doc("Fees per execution.") Double fees,
         @Doc("Taxes per execution.") Double taxes,
-        @Doc("PP books due executions automatically when the file is opened in PP. Default false.") Boolean autoGenerate,
+        @Doc("Book due executions automatically: Folio does so hourly, PP when it opens the file. Default false.") Boolean autoGenerate,
         @Doc("Free-text note.") String note
     ) {}
 
@@ -61,7 +61,7 @@ public final class PlanOps {
         @Doc("Amount per execution.") Double amount,
         @Doc("Fees per execution.") Double fees,
         @Doc("Taxes per execution.") Double taxes,
-        @Doc("Automatic booking in PP.") Boolean autoGenerate,
+        @Doc("Automatic booking of due executions (Folio hourly, PP on open).") Boolean autoGenerate,
         @Doc("Note; empty string clears it.") String note
     ) {}
 

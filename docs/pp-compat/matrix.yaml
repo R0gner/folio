@@ -2059,18 +2059,18 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: autoGenerate-Flag wird gespeichert, aber nie ausgeführt
+    status: done
+    since: 0.3.0
+    note: 'Folio bucht Pläne mit autoGenerate-Flag selbst (kurz nach Start, dann stündlich), Quelle savings-plan-auto'
   edit:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
+    status: done
+    since: 0.3.0
   sources:
   - 'client: CreateInvestmentPlanTxJob'
-  - 'folio: PlanOps'
+  - 'folio: PlanOps, PlanAutoBookingService'
 - id: SPA-05
   area: SPA
   name: Generierte Sparplan-Buchungen anzeigen
