@@ -39,10 +39,27 @@ public final class JsonInputs {
         }
         // A fraction for a whole-number field (e.g. a weight of 12.5) must fail, not be truncated (#503).
         mapper.coercionConfigFor(LogicalType.Integer).setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
+        // Text must be a JSON string: true or 12 for a name or uuid is a client bug, not a value.
+        for (CoercionInputShape shape : new CoercionInputShape[] {
+                CoercionInputShape.Boolean, CoercionInputShape.Integer, CoercionInputShape.Float}) {
+            mapper.coercionConfigFor(LogicalType.Textual).setCoercion(shape, CoercionAction.Fail);
+        }
         mapper.registerModule(new SimpleModule("folio-input")
             .addDeserializer(String.class, new TextDeserializer())
             .addDeserializer(java.time.LocalDate.class, new DateDeserializer()));
         return mapper;
+    }
+
+    /**
+     * The mapper that reads operation inputs (changesets, REST writes, MCP): strict types, unknown
+     * fields and nulls for primitives fail. {@code OperationInputTypesTest} runs every operation's
+     * input record through it with wrongly typed values.
+     */
+    public static ObjectMapper operationInputMapper() {
+        return applyTo(new ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES));
     }
 
     /** For text that does not pass through Jackson's string deserializer (e.g. a JSON node value). */

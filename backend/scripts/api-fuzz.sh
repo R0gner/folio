@@ -23,7 +23,8 @@ server=$!
 # Network-bound routes (quote feeds, the PP login) would fuzz third-party services, not Folio.
 schemathesis --config-file scripts/schemathesis.toml run "http://127.0.0.1:$port/api/v1/openapi.json" \
   --wait-for-schema 60 \
-  --checks not_a_server_error,response_schema_conformance,content_type_conformance \
+  --checks not_a_server_error,response_schema_conformance,content_type_conformance,negative_data_rejection \
+  --mode all \
   --max-examples "$examples" \
   --exclude-path-regex '/quote-sources/|/quotes/refresh|/instruments/test-feed|/search/securities' \
   --report junit,pytest --report-dir "$reports" --generation-database build/schemathesis-db \
