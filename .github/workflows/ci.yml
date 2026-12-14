@@ -89,8 +89,20 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          # MIT-licensed cache provider; the default one is proprietary.
-          cache-provider: basic
+          # Caching is done by the step below.
+          cache-disabled: true
+
+      # Own key, written only by this job. The shared `basic` key was first
+      # written by the Pages build (`installDist -x test`), so test
+      # dependencies were never cached and every push fetched them from
+      # Maven Central in parallel with the other workflows (HTTP 429).
+      - name: Cache Gradle dependencies (incl. test classpath)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-ci-backend-${{ runner.os }}-${{ hashFiles('backend/*.gradle.kts', 'backend/gradle.properties', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Cache Portfolio Performance Core JARs
         uses: actions/cache@v6
