@@ -591,7 +591,8 @@ def load_existing(cfg: dict, path: str | None, required: bool) -> list[dict]:
         return []
 
 
-SECRET_RE = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|"
+# The prefixes must start a token: "mask-list-scroll-..." in a cluster key is not an "sk-" key.
+SECRET_RE = re.compile(r"(?<![A-Za-z0-9_-])(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|"
                        r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)")
 
 

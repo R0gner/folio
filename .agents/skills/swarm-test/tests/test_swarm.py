@@ -165,6 +165,11 @@ class QueueTest(Base):
         self.assertEqual(swarm.group_block(self.st, self.cfg, "claude")[0], "budget")
         # other groups are not affected
         self.assertEqual(swarm.group_block(self.st, self.cfg, "opencode"), (None, ""))
+    def test_secret_check_ignores_slugs_containing_key_prefixes(self):
+        self.assertIsNone(swarm.SECRET_RE.search("data-maintenance/mask-list-scroll-not-restored-after-back"))
+        self.assertIsNotNone(swarm.SECRET_RE.search("token sk-" + "a" * 24))
+        self.assertIsNotNone(swarm.SECRET_RE.search("ghp_" + "b" * 30))
+
     def test_parse_reset(self):
         now = 1_800_000_000.0  # fixed clock
         self.assertEqual(swarm.parse_reset("Claude AI usage limit reached|1800003600", now), 1800003600)
