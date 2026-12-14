@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { AuditEntry } from '@/api/types';
-import { auditSummary, changeAmount, valueLine } from '@/lib/auditText';
+import de from '@/i18n/de.json';
+import { auditSummary, changeAmount, changeLabel, valueLine } from '@/lib/auditText';
 import { translator } from '@/lib/testI18n';
 
 const entry = (changes: AuditEntry['changes'], summary = 'backend summary'): AuditEntry => ({
@@ -57,4 +58,46 @@ test('changeAmount counts prices and bookings only', async () => {
   expect(changeAmount(change('import.pdf', null, [], 1), t)).toBe('1 transaction');
   expect(changeAmount(change('account.update', null, [], 3), t)).toBeNull();
   expect(changeAmount(change('import.pdf', null), t)).toBeNull();
+});
+
+test('watchlist membership reads as what happened', async () => {
+  const de = await translator('de');
+  const en = await translator('en');
+  const added = { ...change('watchlist.update', 'Tech', ['added']), values: [{ field: 'added', from: null, to: 'Bayer' }] };
+  expect(auditSummary(entry([added]), de)).toBe('Bayer zur Watchlist „Tech“ hinzugefügt');
+  const removed = { ...change('watchlist.update', 'Value', ['removed']), values: [{ field: 'removed', from: null, to: 'SAP' }] };
+  expect(auditSummary(entry([removed]), en)).toBe('SAP removed from watchlist “Value”');
+});
+
+/**
+ * Every operation x every recorded field (ActivityLogTranslationsTest keeps both lists complete against the backend)
+ * renders without raw keys, placeholders or operation ids, in the row, the sheet title and the value line.
+ */
+test('no summary or detail shows raw keys, in any language', async () => {
+  const ops = [...new Set(Object.keys(de.activity.ops).map((k) => k.replace(/_(one|other)$/, '').replace(/_/g, '.')))];
+  const fields = Object.keys(de.activity.fields);
+  for (const lng of ['de', 'en'] as const) {
+    const t = await translator(lng);
+    for (const op of ops) {
+      for (const field of fields) {
+        const c = { ...change(op, 'Obj', [field]), values: [{ field, from: 'Alt', to: 'Neu' }] };
+        const fresh = { ...c, values: [{ field, from: null, to: 'Neu' }] };
+        const texts = [
+          auditSummary(entry([c]), t),
+          auditSummary(entry([fresh]), t),
+          auditSummary(entry([c, { ...c, target: 'Obj2' }]), t),
+          changeLabel(c, t),
+          valueLine(c.values[0], t),
+          valueLine(fresh.values[0], t),
+        ];
+        const label = t(`activity.fields.${field}`);
+        for (const text of texts) {
+          const where = `${lng} ${op} ${field}: "${text}"`;
+          expect(text, where).not.toMatch(/\{\{|activity\.|summary/);
+          expect(text.includes(op), where).toBe(false);
+          if (label.toLowerCase() !== field.toLowerCase()) expect(new RegExp(`\\b${field}\\b`).test(text), where).toBe(false);
+        }
+      }
+    }
+  }
 });

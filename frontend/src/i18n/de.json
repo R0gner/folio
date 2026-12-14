@@ -510,7 +510,9 @@
     "opWithFields": "{{op}}: {{fields}}",
     "quoted": "„{{name}}“",
     "yes": "Ja",
-    "no": "Nein"
+    "no": "Nein",
+    "watchlistAdded": "{{names}} zur Watchlist „{{list}}“ hinzugefügt",
+    "watchlistRemoved": "{{names}} aus Watchlist „{{list}}“ entfernt"
   },
   "common": {
     "resizePane": "Breite anpassen",
