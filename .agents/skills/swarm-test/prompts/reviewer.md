@@ -21,7 +21,10 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
    `[write-guard]` (writable while read-only), `[route-smoke]` (a route the smoke never visits), `[error-code]`,
    `[doc-sync]`, `[scroll]`, `[layout]`, `[drafts]`, `[architecture]`, `[unit]`, `[e2e]`, `[new-class]` (a class
    none of these covers: say which check would own it). Then say whether that check exists already and why it
-   missed this case: a miss of an existing check is the most valuable thing you can report.
+   missed this case: a miss of an existing check is the most valuable thing you can report. Never write "check
+   X already catches it" without running X the way CI runs it (PR gate, main push or nightly, on its fixture
+   scenarios) and saying where and why it stayed silent: e.g. the route smoke runs on main/nightly, but no
+   fixture had a watchlist, so /watchlists was empty (#552). `caught_by` then names the gap to close.
 5. If an existing issue (open or closed) has the same root cause, set `existing_issue` to its number (the
    filer then adds a one-line "seen again" comment instead of a new issue). Reuse an earlier `key` when it is
    the same root cause.

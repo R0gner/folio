@@ -120,6 +120,12 @@ const RULES = [
     message: 'Titles come from <PageHeader>.',
   },
   {
+    id: 'row-aria-label',
+    pattern: /<(?:li|tr)\b[^>]*\saria-label=|role="row"[^>]*\saria-label=|\saria-label=[^>]*role="row"/,
+    scope: under('pages/', 'components/'),
+    message: 'Rows get their name from their visible cells; an aria-label hides them (axe label-content-name-mismatch, #511, #552). Use RowLabel (components/ui/DataTable).',
+  },
+  {
     id: 'raw-number-parse',
     pattern: /\b(?:Number\.)?(?:parseFloat|parseInt)\(|\bNumber\((?:e\.target\.)?(?:value|text)\)/,
     scope: under('pages/', 'components/'),
