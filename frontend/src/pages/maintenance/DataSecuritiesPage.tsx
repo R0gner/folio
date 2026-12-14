@@ -653,8 +653,7 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
           </FormField>
           <Button
             type="button"
-            variant="ghost"
-            className="text-negative hover:text-negative"
+            variant="danger"
             disabled={Boolean(range.from && range.to && range.from > range.to)}
             title={range.from && range.to && range.from > range.to ? t('data.securities.rangeReversed') : undefined}
             onClick={() => setConfirmDelete(true)}

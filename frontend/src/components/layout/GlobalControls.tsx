@@ -13,29 +13,38 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { useAuth } from '@/hooks/useAuth';
+import { useHasUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useRefreshQuotesMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
+import type { TopBarScope } from '@/lib/routes';
 
 interface ControlLayoutProps {
   layout: 'desktop' | 'mobile';
   onOpenImport?: () => void;
+  /** Desktop top bar: which portfolio controls the page gets (`topBarScope`); default all. */
+  scope?: TopBarScope;
 }
 
 /** Desktop header filters; phones get the same choices as levels of `MobileFilterSheet`. */
-function FilterControls() {
+function FilterControls({ filters }: { filters: boolean }) {
   const { t } = useTranslation();
   const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter } = usePortfolio();
   const { portfolios, accounts } = useScopeOptions();
+  const unsaved = useHasUnsavedEdits();
 
   return (
     <div className="flex items-center gap-2">
       {/* File switcher: rendered ONLY when >1 portfolio file exists */}
       {files.length > 1 && selectedFileId && (
-        <Select value={selectedFileId} onValueChange={setSelectedFileId}>
-          <SelectTrigger aria-label={t('controls.portfolioFile')} className="max-w-[170px]">
+        <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
+          <SelectTrigger
+            aria-label={t('controls.portfolioFile')}
+            title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
+            className="max-w-[170px]"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -48,6 +57,8 @@ function FilterControls() {
         </Select>
       )}
 
+      {filters && (
+      <>
       <Select value={depotFilter} onValueChange={setDepotFilter}>
         <SelectTrigger aria-label={t('controls.depotFilter')} className="max-w-[200px]">
           <SelectValue placeholder={t('controls.allDepots')} />
@@ -84,11 +95,13 @@ function FilterControls() {
       </Select>
 
       <CategoryFilter />
+      </>
+      )}
     </div>
   );
 }
 
-export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
+export function SettingsControls({ layout, onOpenImport, scope = 'analysis' }: ControlLayoutProps) {
   const { t } = useTranslation();
   const { authMode, logout } = useAuth();
   const { selectedFileId } = usePortfolio();
@@ -119,8 +132,8 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
 
   return (
     <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
-      {/* Import PDF / CSV (disabled in demo / read-only mode, never hidden) */}
-      {onOpenImport && (
+      {/* Import PDF / CSV (disabled in demo / read-only mode, never hidden on portfolio pages) */}
+      {onOpenImport && scope !== 'app' && (
         <Button
           variant="secondary"
           size={isMobile ? 'lg' : 'sm'}
@@ -136,6 +149,7 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
       )}
 
       {/* Manual EoD Quote Refresh (disabled in demo / read-only mode) */}
+      {scope !== 'app' && (
       <Button
         variant="secondary"
         size={isMobile ? 'lg' : 'sm'}
@@ -161,6 +175,7 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
           {refresh === 'failed' ? refreshLabel : t('controls.refreshQuotes')}
         </span>
       </Button>
+      )}
       {/* Announces the result: the label above stays fixed (and is hidden on narrower desktops) */}
       <span role="status" className="sr-only">
         {refresh === 'idle' || refresh === 'busy' ? '' : [refreshLabel, refreshDetail].filter(Boolean).join(': ')}
@@ -184,7 +199,7 @@ export function SettingsControls({ layout, onOpenImport }: ControlLayoutProps) {
   );
 }
 
-export function GlobalControls({ layout, onOpenImport }: ControlLayoutProps) {
+export function GlobalControls({ layout, onOpenImport, scope = 'analysis' }: ControlLayoutProps) {
   return (
     <div
       className={cn(
@@ -193,13 +208,13 @@ export function GlobalControls({ layout, onOpenImport }: ControlLayoutProps) {
           : 'flex items-center gap-3 flex-wrap justify-end',
       )}
     >
-      {layout === 'desktop' && (
+      {layout === 'desktop' && scope !== 'app' && (
         <>
-          <FilterControls />
+          <FilterControls filters={scope === 'analysis'} />
           <div className="h-4 w-px bg-border" aria-hidden="true" />
         </>
       )}
-      <SettingsControls layout={layout} onOpenImport={onOpenImport} />
+      <SettingsControls layout={layout} onOpenImport={onOpenImport} scope={scope} />
     </div>
   );
 }

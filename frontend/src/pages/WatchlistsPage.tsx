@@ -551,9 +551,8 @@ function DeleteDialog({
             {t('import.cancel')}
           </Button>
           <Button
-            variant="secondary"
+            variant="danger"
             size="sm"
-            className="text-negative hover:text-negative"
             busy={mutation.isPending}
             onClick={() => mutation.mutate([{ op: 'watchlist.delete', input: { name: watchlist.name } }], { onSuccess: onDeleted })}
           >

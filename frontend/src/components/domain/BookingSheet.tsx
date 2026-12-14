@@ -82,7 +82,7 @@ export function BookingSheet({
           <>
             {b.uuid && canWrite && (
               <Button
-                variant="secondary"
+                variant="edit"
                 onClick={() => {
                   onClose();
                   if (b.uuid) navigate(dataTransactionPath(b.uuid));

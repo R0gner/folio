@@ -10,7 +10,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        // Colour by role (AGENTS.md §3.15): default = the one main action of an area (Save, New …),
+        // edit = Edit (light accent), danger = Delete (red text only); everything else stays neutral.
         default: 'bg-accent text-accent-fg hover:opacity-90',
+        edit: 'border border-accent/40 bg-accent/15 text-accent hover:bg-accent/25',
+        danger: 'text-negative hover:bg-negative-bg',
         secondary:
           'bg-surface border border-border text-fg hover:bg-surface-hover hover:border-border-strong',
         ghost: 'text-fg-muted hover:text-fg hover:bg-surface-hover',
