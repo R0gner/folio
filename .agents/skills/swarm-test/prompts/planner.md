@@ -21,5 +21,8 @@ models with no other context than the rules and the spec you write: tell them ex
 4. Write `{{WORKDIR}}/tasks.json`: a JSON list of 3 to 6 tasks of about 30 minutes each:
    `[{"feature": "{{FEATURE}}", "title": "...", "priority": 10-90, "spec": "setup (launch flags/preset), numbered cases with exact steps, layer and expected result"}]`
    Then `{{SWARM}} plan-import {{WORKDIR}}/tasks.json`.
+Do not plan re-checks of earlier issues: the operator queues one regression task for the whole run
+(`init --regression`). Plan only tasks for **{{FEATURE}}**, with `"feature": "{{FEATURE}}"`.
+
 5. Finish with `{{SWARM}} done {{TASK_ID}} --text "<n> tasks, one-line summary"`. Do not record findings yourself
    unless you stumbled over a clear bug (then `finding-add` as in the tester prompt).

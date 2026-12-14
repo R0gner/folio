@@ -213,6 +213,55 @@ class QueueTest(Base):
         self.assertEqual(self.st.task(tid)["attempts"], 0)
 
 
+class V3Test(Base):
+    def test_testers_wait_only_for_their_own_features_planner(self):
+        p_a = swarm.add_task(self.st, "planner", "a", "plan a", "spec")
+        swarm.add_task(self.st, "planner", "b", "plan b", "spec")
+        swarm.add_task(self.st, "tester", "a", "test a", "spec", parent=p_a)
+        swarm.add_task(self.st, "tester", "b", "test b", "spec")
+        first = self.claim()
+        self.assertEqual(first["task"]["feature"], "a")
+        swarm.finish(self.st, first["task"]["id"], first["task"]["claim_token"], "done", "ok")
+        # planner b is still open (claimed, e.g. paused by a rate limit): a's tester may start anyway
+        pb = self.claim()
+        self.assertEqual((pb["task"]["role"], pb["task"]["feature"]), ("planner", "b"))
+        ta = self.claim()
+        self.assertEqual((ta["task"]["role"], ta["task"]["feature"]), ("tester", "a"))
+        self.assertIsNone(self.claim()["task"])  # b's tester waits for b's plan
+
+    def test_planner_with_imported_plan_is_done_despite_rate_limit(self):
+        pid = swarm.add_task(self.st, "planner", "a", "plan a", "spec")
+        t = self.claim()["task"]
+        swarm.add_task(self.st, "tester", "a", "test a", "spec", parent=pid)
+        work = tempfile.mkdtemp()
+        with open(os.path.join(work, "stderr.log"), "w") as f:
+            f.write("Error: usage limit reached, resets 5pm (Europe/Berlin)")
+        open(os.path.join(work, "transcript.out"), "w").close()
+
+        class R:
+            task, workdir, killed, attempt_id = t, work, None, 0
+        self.st.c.execute("INSERT INTO attempts(id, task_id) VALUES(0, ?)", (t["id"],))
+        self.assertEqual(swarm.end_agent(self.st, self.cfg, R(), 1), "done")
+        self.assertEqual(self.st.task(pid)["status"], "done")
+        self.assertIsNotNone(self.st.meta("backoff_until:" + swarm.limit_group(self.cfg, "planner")))
+
+    def test_check_class(self):
+        self.assertEqual(swarm.check_class("[api-types] OperationInputTypesTest"), "api-types")
+        self.assertIsNone(swarm.check_class("e2e test for exactly this"))
+        self.assertIsNone(swarm.check_class("[made-up] x"))
+
+    def test_same_run_twins_become_one_issue(self):
+        a = {"key": "x/weight", "title": "category.create truncates a fractional weight", "root_cause": "TaxonomyOps casts weight", "feature": "x"}
+        b = {"key": "y/weight", "title": "category.update accepts a fractional weight and truncates it", "root_cause": "TaxonomyOps casts weight", "feature": "y"}
+        c = {"key": "y/form", "title": "Taxonomy form never rendered", "root_cause": "MaskLayout hides TaxonomyForm", "feature": "y"}
+        d = {"key": "z/form", "title": "Rename taxonomy unreachable", "root_cause": "DataTaxonomiesPage passes selected so MaskLayout drops TaxonomyForm", "feature": "z"}
+        e = {"key": "z/note", "title": "Blank note event accepted", "root_cause": "InstrumentOps.addEvent skips notes", "feature": "z"}
+        f = {"key": "z/split", "title": "1:1 split event accepted", "root_cause": "InstrumentOps.addEvent checks only the format", "feature": "z"}
+        self.assertGreaterEqual(swarm.similar(a, b), swarm.SAME_RUN_SIMILARITY)
+        self.assertGreaterEqual(swarm.similar(c, d), swarm.SAME_RUN_SIMILARITY)
+        self.assertLess(swarm.similar(e, f), swarm.SAME_RUN_SIMILARITY)
+
+
 class LeaseTest(Base):
     def expire(self, tid, owner, agent_pid=None):
         self.st.c.execute("UPDATE tasks SET lease_until=?, owner=?, agent_pid=? WHERE id=?",
@@ -347,7 +396,7 @@ class Seeded(Base):
     def cluster(self, **kw):
         c = {"key": "holdings/sort-arrow", "title": "Sort arrow points the wrong way", "severity": "low",
              "verdict": "verified", "repro_kind": "playwright", "repro": "digest /holdings",
-             "caught_by": "convention rule", "finding_ids": [self.f1, self.f2]}
+             "caught_by": "[architecture] convention rule", "finding_ids": [self.f1, self.f2]}
         c.update(kw)
         return c
 

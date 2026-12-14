@@ -4,10 +4,11 @@ description: "Run a model- and vendor-neutral agent test swarm against a disposa
 disable-model-invocation: true
 ---
 
-# Swarm test (v2)
+# Swarm test (v3)
 
 A swarm is a queue of agent tasks in SQLite (`swarm.py`, Python 3.11+ stdlib only) and a runner that keeps N agent
-CLIs busy. Phases run in order; a task of a later phase starts only when the earlier phases have no open work:
+CLIs busy. Phases run in order per feature: a feature's testers start as soon as that feature's plan is imported;
+reviewers start when every planner and tester is finished:
 
 ```text
 plan (planner) → test (tester) → consolidate (reviewer) → file (operator) → retro (operator)
@@ -68,6 +69,11 @@ setsid nohup $S run > ~/swarm/run-1/runner.out 2>&1 &
 $S status                     # gate (go/stop/backoff/budget), totals, running claims
 $S stop / $S stop --clear     # stop file: no new claims, running agents finish
 ```
+
+**Delta run** (v3): `init ... --since <git ref>` queues planners only for features whose feature map page changed
+since the ref (the docs guard makes every feature PR touch its page) and puts the changed files into their specs.
+**Regression** (v3): `init ... --regression 471,474,479` fetches those issues with your `gh` once and queues one
+tester task that replays their repros; planners no longer plan their own re-check sweeps.
 
 `init` copies `swarm.py` and `prompts/` into the home (frozen for the run; the calibration answers stay out of
 reach). Instead of planners you can `plan-import tasks.json` or `add` tasks directly.
@@ -160,6 +166,17 @@ regenerate it: make the edit in a clean tree, `git diff > seeds/NN-name.patch`, 
 
 `tests/fake_agent.py` plays planner, tester (rate-limited once per task) and reviewer with canned output; point
 every role's `command` at it to rehearse a run end to end (the unit tests do exactly that).
+
+## What v3 fixes from v2
+
+v2 (two runs on 2026-12-14: 121 raw findings, 79 verified root causes, 60 issues, 0 failed tasks) left three gaps:
+a Claude planner that hit the 5-hour limit after importing its plan held all 24 OpenCode testers for 2 h 20 min
+(global phase barrier); ~9 issues were the same root cause found under two features (per-feature reviewers);
+and nearly every `caught_by` named "an e2e test for this case", so fixes covered symptoms and 6 came back.
+v3: per-feature pipeline, a planner with an imported plan is done whatever its CLI does next (its provider still
+pauses), same-run twins (title or root-cause words, or two shared code identifiers) become a comment on the first
+issue, `caught_by` starts with a check class from `CHECK_CLASSES` (the report counts classes), one regression task
+per run, delta runs.
 
 ## What v2 fixes from v1
 
