@@ -59,6 +59,8 @@ export type {
   StructureCategory,
   StructureTaxonomy,
   TaxonomyStructure,
+  PlanState,
+  PlansReport,
   InstrumentMetadata,
   SecurityEventInfo,
   FeedTestInput,

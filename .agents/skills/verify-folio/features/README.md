@@ -54,6 +54,7 @@ Keep implementation details out of the map. Document only user paths, stable han
 - [`data-maintenance.md`](data-maintenance.md) — Maintenance masks (v0.3): entry through ⋯ menus, accounts & depots and bookings masks with drafts.
 - [`securities-management.md`](securities-management.md) — Securities mask (v0.3): all securities, master data, quote feeds with test, price table, events, classification tab.
 - [`taxonomy-management.md`](taxonomy-management.md) — Classification mask (v0.3): taxonomies from templates, category tree, weights, assignments.
+- [`savings-plans.md`](savings-plans.md) — Savings plan mask (v0.3): list, create/edit/delete, book due executions.
 - [`agent-write-api.md`](agent-write-api.md) — Operation catalog and atomic changesets over REST (`/changes`) and MCP (`folio_apply_changes`), one backup per batch.
 - [`mcp-and-import.md`](mcp-and-import.md) — Streamable HTTP MCP server (`/mcp`), safe atomic Write & Reconciliation API, PDF/CSV import modal with per-file progress, and `/activity` (Log: activity entries with their operations, Backups + Restore).
 - [`eod-quote-update-and-reload.md`](eod-quote-update-and-reload.md) — EoD quote refresh, atomic save, external file-watcher auto-reload, and password/Bearer auth.

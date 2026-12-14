@@ -547,6 +547,16 @@ export function useTransactionDraftQuery(uuid: string | undefined, live = true) 
   });
 }
 
+export function usePlansQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['plans', selectedFileId],
+    queryFn: () => api.getPlans(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+  });
+}
+
 export function useTaxonomyStructureQuery() {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();

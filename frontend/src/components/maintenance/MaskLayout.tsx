@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWriteLockReason } from '@/hooks/useQueries';
 import { parseNumber } from '@/lib/bookingForm';
@@ -190,6 +191,42 @@ export function NoteField({ label, value, onChange }: { label: string; value: st
           onChange={(e) => onChange(e.target.value)}
           className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:border-accent"
         />
+      )}
+    </FormField>
+  );
+}
+
+/** Picks an account, depot or security by UUID; `withCurrency` appends the currency. */
+export function AccountSelect({
+  label,
+  value,
+  onChange,
+  options,
+  withCurrency = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (uuid: string) => void;
+  options: readonly { uuid: string; name: string; currency?: string }[];
+  withCurrency?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <FormField label={label}>
+      {(field) => (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger {...field} className="w-full h-9 text-sm">
+            <SelectValue placeholder={t('data.transactions.choose')} />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((o) => (
+              <SelectItem key={o.uuid} value={o.uuid}>
+                {o.name}
+                {withCurrency && o.currency ? ` · ${o.currency}` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
     </FormField>
   );

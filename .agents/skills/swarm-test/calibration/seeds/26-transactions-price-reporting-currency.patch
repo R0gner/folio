@@ -1,13 +1,13 @@
 diff --git a/backend/src/main/java/dev/folio/core/report/TransactionReports.java b/backend/src/main/java/dev/folio/core/report/TransactionReports.java
-index dee1b0e..685e515 100644
+index 5ff724f..5c2d581 100644
 --- a/backend/src/main/java/dev/folio/core/report/TransactionReports.java
 +++ b/backend/src/main/java/dev/folio/core/report/TransactionReports.java
-@@ -97,7 +97,7 @@ public final class TransactionReports {
-             double amount = PpNumberUtil.money(tx.getMonetaryAmount());
+@@ -98,7 +98,7 @@ public final class TransactionReports {
              double amountInReporting = PpNumberUtil.money(converter.convert(date, tx.getMonetaryAmount()));
              double shares = PpNumberUtil.shares(tx.getShares());
--            Double price = shares > 0.0 ? round4(amount / shares) : null;
-+            Double price = shares > 0.0 ? round4(amountInReporting / shares) : null;
+             // Unit price like PP's "Kurs": gross value per share, fees and taxes excluded (the booking mask's price).
+-            Double price = shares > 0.0 ? round4(PpNumberUtil.money(tx.getGrossValue()) / shares) : null;
++            Double price = shares > 0.0 ? round4(PpNumberUtil.money(converter.convert(date, tx.getGrossValue())) / shares) : null;
  
              all.add(new TransactionItem(
                  tx.getUUID(),

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, InstrumentsResponse, TransactionDraft } from '@/api/types';
-import { EditorPane, FieldRow, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
+import { AccountSelect, EditorPane, FieldRow, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
@@ -463,41 +463,6 @@ function BookingForm({
         {null}
       </ModalDialog>
     </>
-  );
-}
-
-function AccountSelect({
-  label,
-  value,
-  onChange,
-  options,
-  withCurrency = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (uuid: string) => void;
-  options: readonly { uuid: string; name: string; currency?: string }[];
-  withCurrency?: boolean;
-}) {
-  const { t } = useTranslation();
-  return (
-    <FormField label={label}>
-      {(field) => (
-        <Select value={value} onValueChange={onChange}>
-          <SelectTrigger {...field} className="w-full h-9 text-sm">
-            <SelectValue placeholder={t('data.transactions.choose')} />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((o) => (
-              <SelectItem key={o.uuid} value={o.uuid}>
-                {o.name}
-                {withCurrency && o.currency ? ` · ${o.currency}` : ''}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-    </FormField>
   );
 }
 

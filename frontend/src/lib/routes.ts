@@ -8,6 +8,7 @@ import {
   Landmark,
   LayoutDashboard,
   Layers,
+  CalendarSync,
   PieChart,
   Settings,
   TrendingUp,
@@ -44,6 +45,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
   { to: '/data/securities', labelKey: 'nav.dataSecurities', icon: Layers, section: 'data', writeOnly: true },
+  { to: '/data/plans', labelKey: 'nav.dataPlans', icon: CalendarSync, section: 'data', writeOnly: true },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
@@ -77,6 +79,7 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/data\/transactions\/.+/, parent: '/transactions' },
   { pattern: /^\/data\/accounts(\/.*)?$/, parent: '/accounts' },
   { pattern: /^\/data\/securities\/.+/, parent: '/data/securities' },
+  { pattern: /^\/data\/plans\/.+/, parent: '/data/plans' },
   { pattern: /^\/data\/taxonomies\/.+/, parent: '/taxonomies' },
 ];
 
@@ -147,6 +150,11 @@ export type SecurityEditTab = (typeof SECURITY_EDIT_TABS)[number];
 export function dataSecurityPath(target?: string, tab?: SecurityEditTab): string {
   if (!target) return '/data/securities';
   return tab && tab !== 'master' ? `/data/securities/${target}?tab=${tab}` : `/data/securities/${target}`;
+}
+
+/** Savings plan mask; plans are addressed by their unique name (`new` creates one). */
+export function dataPlanPath(target?: string): string {
+  return target ? `/data/plans/${encodeURIComponent(target)}` : '/data/plans';
 }
 
 /** Classification mask of one taxonomy (`new` creates one); `category` opens a category (`new` adds one under `parent`). */
