@@ -897,11 +897,10 @@
       "prices": "Kurse",
       "priceCount_one": "{{count}} Kurs",
       "priceCount_other": "{{count}} Kurse",
-      "fetchNow": "Jetzt laden",
       "date": "Datum",
       "close": "Schlusskurs ({{currency}})",
       "closeShort": "Schlusskurs",
-      "setPrice": "Übernehmen",
+      "setPrice": "Hinzufügen",
       "noPrices": "Keine Kurse",
       "deleteFrom": "Löschen von",
       "deleteTo": "bis",
@@ -927,7 +926,13 @@
       "applySplit": "Split anwenden",
       "splitConfirmTitle": "Split {{ratio}} für „{{name}}“ anwenden?",
       "splitConfirmText": "Stückzahlen aller Buchungen und alle Kurse vor dem {{date}} werden umgerechnet. Rückgängig über die Sicherungen.",
-      "rangeReversed": "„Von“ liegt nach „Bis“"
+      "rangeReversed": "„Von“ liegt nach „Bis“",
+      "addPrice": "Kurs hinzufügen",
+      "overwrites": "Für dieses Datum gibt es schon einen Kurs: er wird überschrieben.",
+      "overwrite": "Überschreiben",
+      "editPrice": "Kurs vom {{date}} bearbeiten",
+      "removePrice": "Kurs vom {{date}} löschen",
+      "priceRemoved": "Kurs vom {{date}} gelöscht"
     },
     "taxonomies": {
       "edit": "Klassifizierung bearbeiten",
@@ -963,7 +968,8 @@
       "share": "Anteil",
       "unassigned": "Nicht zugeordnet",
       "addAssignment": "Kategorie zuordnen",
-      "overAllocated": "Die Anteile ergeben mehr als 100 %."
+      "overAllocated": "Die Anteile ergeben mehr als 100 %.",
+      "zeroShare": "Jede Zuordnung braucht einen Anteil über 0 %."
     },
     "plans": {
       "title": "Sparpläne",
@@ -1025,6 +1031,7 @@
       "baseCurrencyLocked": "Nur änderbar, solange die Datei keine Buchungen hat.",
       "importTitle": "Aus Portfolio Performance",
       "createTitle": "Leere Datei"
-    }
+    },
+    "resizeList": "Breite der Liste"
   }
 }
