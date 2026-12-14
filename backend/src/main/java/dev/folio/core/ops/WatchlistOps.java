@@ -167,7 +167,7 @@ public final class WatchlistOps {
                     if (added != null) values.add(FieldChange.of("added", null, added));
                     if (removed != null) values.add(FieldChange.of("removed", null, removed));
                     if (added == null && removed == null && !namesAfter.equals(namesBefore)) {
-                        values.add(FieldChange.of("order", null, null));
+                        values.add(FieldChange.of("order", String.join(", ", namesBefore), String.join(", ", namesAfter)));
                     }
                     if (!s.columns().equals(columnsBefore)) {
                         values.add(FieldChange.of("columns", String.join(", ", columnsBefore), String.join(", ", s.columns())));

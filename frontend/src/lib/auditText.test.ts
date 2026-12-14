@@ -101,3 +101,22 @@ test('no summary or detail shows raw keys, in any language', async () => {
     }
   }
 });
+
+test('counts objects, names each entity, formats values for the language', async () => {
+  const t = await translator('de');
+  // Two changes on one watchlist are one watchlist; one booking is singular.
+  const wl = { ...change('watchlist.update', 'Tech', ['name']), values: [] };
+  expect(auditSummary(entry([wl, change('instrument.delete', 'Tech')]), t)).not.toMatch(/2 Watchlists/);
+  expect(auditSummary(entry([change('transactions.create', null, [], 1), change('instrument.delete', 'X')]), t)).toMatch(
+    /^Buchung angelegt/,
+  );
+  // Different entities keep their names per phrase.
+  expect(auditSummary(entry([change('attributeType.create', 'Rating'), change('attributes.set', 'SAP')]), t)).toBe(
+    'Attribut angelegt „Rating“ · Attributwerte gesetzt „SAP“',
+  );
+  expect(valueLine({ field: 'start', from: '2025-01-15', to: '2025-02-01' }, t, 'de')).toBe(
+    'Start: 15.1.2025 → 1.2.2025',
+  );
+  expect(valueLine({ field: 'amount', from: '100.5', to: '250.0' }, t, 'de')).toBe('Betrag: 100,5 → 250');
+  expect(valueLine({ field: 'weight', from: '40.0 %', to: '12.5 %' }, t, 'de')).toBe('Gewichtung: 40 % → 12,5 %');
+});

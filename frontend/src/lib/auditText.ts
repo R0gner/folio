@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
-import type { AuditChange, AuditEntry } from '@/api/types';
+import { parseIsoDate } from '@/lib/dates';
+import type { AuditChange, AuditEntry, IsoDate } from '@/api/types';
 
 /** i18n key of an operation, e.g. `instrument.setPrices` -> `activity.ops.instrument_setPrices`. */
 const opKey = (op: string) => `activity.ops.${op.replace(/\./g, '_')}`;
@@ -16,7 +17,12 @@ function fieldLabels(fields: string[], t: TFunction): string[] {
 
 /** One operation (or a group of the same operation) as a short phrase: "Kursquelle von 13 Wertpapieren geändert". */
 function opPhrase(op: string, items: AuditChange[], t: TFunction): string {
-  const count = items.length;
+  // Count objects, not changes: bookings by their number, everything else by distinct targets.
+  const counts = items.map((c) => c.count);
+  const count =
+    BOOKING_OPS.has(op) && counts.every((n) => n != null)
+      ? counts.reduce<number>((a, n) => a + (n ?? 0), 0)
+      : new Set(items.map((c, i) => c.target ?? `#${i}`)).size;
   const label = t(opKey(op), { count, defaultValue: items[0]?.summary ?? op });
   if (!items.every((c) => c.fields.length > 0)) return label;
   const labels = fieldLabels(
@@ -63,12 +69,20 @@ export function auditSummary(entry: AuditEntry, t: TFunction): string {
   }
   const groups = new Map<string, AuditChange[]>();
   for (const c of changes) groups.set(c.op, [...(groups.get(c.op) ?? []), c]);
-  const line = [...groups].map(([op, items]) => opPhrase(op, items, t)).join(' · ');
   // Several operations on one entity (update + delete prices + fetch prices) name it once.
   const target = changes[0].target;
-  return target && changes.every((c) => c.target === target)
-    ? `${line} · ${t('activity.quoted', { name: target })}`
-    : line;
+  if (target && changes.every((c) => c.target === target)) {
+    const line = [...groups].map(([op, items]) => opPhrase(op, items, t)).join(' · ');
+    return `${line} · ${t('activity.quoted', { name: target })}`;
+  }
+  // Different entities: a group that touches one entity keeps its name.
+  return [...groups]
+    .map(([op, items]) => {
+      const phrase = opPhrase(op, items, t);
+      const only = items[0].target;
+      return only && items.every((c) => c.target === only) ? `${phrase} ${t('activity.quoted', { name: only })}` : phrase;
+    })
+    .join(' · ');
 }
 
 /** The detail line of one change in the sheet: what changed and how much. */
@@ -77,9 +91,18 @@ export function changeLabel(change: AuditChange, t: TFunction): string {
 }
 
 /** One recorded field as "Name: old → new", "Hinzugefügt: Bayer" (no old value) or just the label. */
-export function valueLine(v: AuditChange['values'][number], t: TFunction): string {
+export function valueLine(v: AuditChange['values'][number], t: TFunction, locale = 'de'): string {
   const label = t(`activity.fields.${v.field}`, { defaultValue: v.field });
-  const show = (s: string | null) => (s === 'true' ? t('activity.yes') : s === 'false' ? t('activity.no') : s || '—');
+  const show = (s: string | null) => {
+    if (s === 'true') return t('activity.yes');
+    if (s === 'false') return t('activity.no');
+    if (!s) return '—';
+    // Dates and plain numbers come as ISO / Java strings; show them in the UI language.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseIsoDate(s as IsoDate).toLocaleDateString(locale);
+    const n = /^(-?\d+(?:\.\d+)?)( %)?$/.exec(s);
+    if (n) return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(n[1])) + (n[2] ?? '');
+    return s;
+  };
   if (v.from == null && v.to == null) return label;
   if (v.from == null) return `${label}: ${show(v.to)}`;
   return `${label}: ${show(v.from)} → ${show(v.to)}`;
