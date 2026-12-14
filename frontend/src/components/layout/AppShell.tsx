@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet, DialogClose, ModalDialog } from '@/components/ui/Dialog';
 import { FolioLogo } from '@/components/ui/FolioLogo';
-import { PageMenu } from '@/components/ui/PageMenu';
+import { PageActionBar } from '@/components/ui/PageMenu';
 import type { PageAction } from '@/lib/pageActions';
 import { PageActionsContext } from '@/hooks/usePageActions';
 import { useBack } from '@/hooks/useAppNavigation';
@@ -28,6 +28,7 @@ import {
   NAV_SECTIONS_COLLAPSED_BY_DEFAULT,
   NOTICES_PATH,
   resolveRoute,
+  topBarScope,
   type NavRoute,
   type NavSection,
 } from '@/lib/routes';
@@ -533,12 +534,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             <GlobalControls
               layout="desktop"
+              scope={topBarScope(location.pathname)}
               onOpenImport={() => {
                 dismissAllChartTooltips();
                 setImportModalOpen(true);
               }}
             />
-            <PageMenu actions={pageActions} className="-ml-1" />
+            <PageActionBar actions={pageActions} />
           </div>
 
           {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}

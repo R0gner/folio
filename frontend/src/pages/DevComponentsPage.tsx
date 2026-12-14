@@ -475,6 +475,15 @@ export function DevComponentsPage() {
           <Fab label="Add" onClick={() => setColumnsOpen(true)} />
         </PageSection>
 
+        <PageSection title="Button roles: main action (default), Edit (edit), Delete (danger), neutral (secondary)">
+          <CardContent className="flex flex-wrap gap-2">
+            <Button size="sm">Save</Button>
+            <Button size="sm" variant="edit">Edit</Button>
+            <Button size="sm" variant="danger">Delete</Button>
+            <Button size="sm" variant="secondary">To security</Button>
+          </CardContent>
+        </PageSection>
+
         <SplitView
           storageKey="folio.split.gallery"
           width={{ initial: 260, min: 180, max: 480 }}

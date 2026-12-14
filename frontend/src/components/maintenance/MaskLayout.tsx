@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { SplitView } from '@/components/ui/SplitView';
+import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWriteLockReason } from '@/hooks/useQueries';
 import { parseNumber } from '@/lib/bookingForm';
@@ -96,6 +97,7 @@ export function EditorPane({
    *  `embedded` below a header of its own (e.g. a tab of a larger editor; `title` then only names the form). */
   variant?: 'pane' | 'detail' | 'embedded';
 }) {
+  useReportUnsavedEdits(dirty || Boolean(isNew));
   const { t } = useTranslation();
   // A mask reached by link while Folio takes no writes (read-only, demo) shows why and saves nothing.
   const writeLock = useWriteLockReason();
@@ -131,7 +133,7 @@ export function EditorPane({
         <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-border bg-surface px-3.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:sticky md:inset-x-auto md:z-10 md:px-5 md:py-2.5 md:rounded-b-xl">
           {onDelete && !isNew && !writeLock && (
-            <Button type="button" variant="ghost" onClick={onDelete} className="text-negative hover:text-negative">
+            <Button type="button" variant="danger" onClick={onDelete}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               {t('data.delete')}
             </Button>

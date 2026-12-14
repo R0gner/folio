@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import type { PageAction } from '@/lib/pageActions';
+
+/** Up to this many page actions stand as buttons in the desktop top bar; more all go into the ⋯ menu. */
+const INLINE_MAX = 2;
 import { suppressNextClick } from '@/lib/suppressClick';
 
 /**
@@ -51,5 +54,32 @@ export function PageMenu({ actions, label, className }: { actions: readonly Page
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+  );
+}
+
+/**
+ * The page's actions in the desktop top bar: up to two as buttons after a divider (Edit light accent, the
+ * first New filled), more than two all in one ⋯ menu without a divider.
+ */
+export function PageActionBar({ actions }: { actions: readonly PageAction[] }) {
+  if (actions.length === 0) return null;
+  if (actions.length > INLINE_MAX) return <PageMenu actions={actions} className="-ml-1" />;
+  const primary = actions.find((a) => a.id !== 'edit')?.id;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-4 w-px bg-border" aria-hidden="true" />
+      {actions.map(({ id, label, icon: Icon, onSelect }) => (
+        <Button
+          key={id}
+          data-action={id}
+          size="sm"
+          variant={id === 'edit' ? 'edit' : id === primary ? 'default' : 'secondary'}
+          onClick={onSelect}
+        >
+          {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+          {label}
+        </Button>
+      ))}
+    </div>
   );
 }

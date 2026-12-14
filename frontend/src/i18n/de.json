@@ -28,6 +28,7 @@
     "dataFiles": "Dateien"
   },
   "controls": {
+    "fileLockedUnsaved": "Ungespeicherte Änderungen: erst speichern oder verwerfen",
     "skipToContent": "Zum Inhalt springen",
     "allDepots": "Alle Konten & Depots",
     "portfolioFile": "Portfolio-Datei",

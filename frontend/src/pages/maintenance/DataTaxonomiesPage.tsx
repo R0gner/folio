@@ -69,7 +69,7 @@ export function DataTaxonomiesPage() {
               title={taxonomy.name}
               actions={
                 <>
-                  <Button variant="ghost" size="sm" onClick={() => open(TAXONOMY)}>
+                  <Button variant="edit" size="sm" onClick={() => open(TAXONOMY)}>
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     {t('data.taxonomies.taxonomy')}
                   </Button>

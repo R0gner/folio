@@ -105,6 +105,21 @@ export interface ResolvedRoute {
   sharedEntity: boolean;
 }
 
+/**
+ * Which global controls the desktop top bar shows (AGENTS.md §3.15): analysis views get the file switcher
+ * and both filters; object pages and masks only the file switcher (filters change nothing there); pages
+ * about the app itself (settings, log, notices) none of the portfolio controls.
+ */
+export type TopBarScope = 'analysis' | 'object' | 'app';
+const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', '/accounts', '/taxonomies', '/dividends', '/trades'];
+const APP_PATHS = ['/settings', '/activity', NOTICES_PATH];
+
+export function topBarScope(pathname: string): TopBarScope {
+  const under = (base: string) => (base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(`${base}/`));
+  if (APP_PATHS.some(under)) return 'app';
+  return ANALYSIS_PATHS.some(under) ? 'analysis' : 'object';
+}
+
 function navFor(path: string): NavRoute | undefined {
   return NAV_ROUTES.find((r) => (r.to === '/' ? path === '/' : path === r.to || path.startsWith(`${r.to}/`)));
 }

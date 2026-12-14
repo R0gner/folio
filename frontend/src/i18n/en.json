@@ -28,6 +28,7 @@
     "dataFiles": "Files"
   },
   "controls": {
+    "fileLockedUnsaved": "Unsaved changes: save or discard them first",
     "skipToContent": "Skip to content",
     "allDepots": "All Accounts & Depots",
     "portfolioFile": "Portfolio file",

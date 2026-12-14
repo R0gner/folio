@@ -124,9 +124,8 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
               {t('quoteSources.check')}
             </Button>
             <Button
-              variant="ghost"
+              variant="danger"
               size="sm"
-              className="text-negative hover:text-negative"
               disabled={Boolean(writeLock)}
               title={writeLock}
               busy={logout.isPending}
