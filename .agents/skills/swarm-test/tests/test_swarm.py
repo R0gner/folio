@@ -457,6 +457,16 @@ class FilingTest(Seeded):
         self.assertEqual(plan["holdings/sort-arrow"]["action"], "create")
         self.assertEqual(list(plan)[0], "holdings/total-cent")  # high severity first
 
+    def test_issue_closed_as_not_planned_is_never_filed_again(self):
+        self.existing[1].update(state="closed", intended=True)
+        plan = {p["cluster"]["key"]: p for p in swarm.plan_filing(self.st, self.cfg, self.existing, "run-1")}
+        self.assertEqual((plan["holdings/legend-overlap"]["action"], plan["holdings/legend-overlap"]["issue"]), ("skip", 9))
+        rc, outp, _ = run_cli(self.home, "file", "--existing", self.write(self.existing))
+        self.assertEqual(rc, 0)
+        self.assertIn("## SKIP holdings/legend-overlap: matches #9", outp)
+        self.assertNotIn("## COMMENT on #9", outp)
+        self.assertIn("1 skipped as intended behaviour", outp)
+
     def test_dry_run_prints_and_sends_nothing(self):
         ex = os.path.join(self.home, "existing.json")
         with open(ex, "w") as f:

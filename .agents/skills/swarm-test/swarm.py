@@ -577,13 +577,16 @@ def existing_issues(cfg: dict) -> list[dict]:
     """Every issue (open and closed) with the swarm label; paginated, no cap."""
     repo, label = cfg["github"]["repo"], cfg["github"]["label"]
     raw = gh("api", "--paginate", f"repos/{repo}/issues?labels={label}&state=all&per_page=100",
-             "--jq", ".[] | select(.pull_request == null) | {number, title, state, body}")
+             "--jq", ".[] | select(.pull_request == null) | {number, title, state, state_reason, body}")
     res = []
     for line in raw.splitlines():
         if line.strip():
             i = json.loads(line)
             m = re.search(re.escape(MARK_KEY) + r"\s*([^\s>]+)", i.get("body") or "")
-            res.append({"number": i["number"], "title": i["title"], "state": i["state"], "key": m.group(1) if m else None})
+            # closed as "not planned" = the behaviour is deliberate (e.g. like PP): never file or comment it again
+            intended = i["state"] == "closed" and i.get("state_reason") == "not_planned"
+            res.append({"number": i["number"], "title": i["title"], "state": i["state"], "intended": intended,
+                        "key": m.group(1) if m else None})
     return res
 
 
@@ -739,6 +742,10 @@ def plan_filing(st: Store, cfg: dict, existing: list[dict], run_id: str) -> list
                 plan.append({"action": "comment", "cluster": cl, "issue": None, "into": twin[1]["key"],
                              "why": f"same run, same root cause as {twin[1]['key']} ({twin[0]:.2f})", "closed": False})
                 continue
+        if target and target.get("intended"):
+            plan.append({"action": "skip", "cluster": cl, "issue": target["number"],
+                         "why": f"{why}; closed as not planned: intended behaviour"})
+            continue
         if target:
             if str(target.get("state", "")).lower() == "closed":
                 why += "; issue is closed: possible regression"
@@ -799,7 +806,8 @@ def seen_again_comment(cl: dict, run_id: str, closed: bool = False) -> str:
 
 def run_report(st: Store, run_id: str, plan: list[dict]) -> list[str]:
     """The transparency issue: summary plus the full raw findings table, split into chunks that fit GitHub."""
-    target = {p["cluster"]["key"]: (f"#{p['issue']}" if p["action"] == "comment" else "new") for p in plan}
+    target = {p["cluster"]["key"]: ("new" if p["action"] == "create" else
+                                     f"#{p['issue']}" + (" (intended)" if p["action"] == "skip" else "")) for p in plan}
     for r in st.q("SELECT cluster_key, number FROM filings WHERE run_id=? AND number IS NOT NULL", (run_id,)):
         target[r["cluster_key"]] = f"#{r['number']}"
     s = summary(st)
@@ -832,13 +840,16 @@ def cmd_file(a, st: Store):
     existing = load_existing(cfg, a.existing, required=a.execute)
     plan = plan_filing(st, cfg, existing, run_id)
     creates = [p for p in plan if p["action"] == "create"]
+    comments = [p for p in plan if p["action"] == "comment"]
+    skips = [p for p in plan if p["action"] == "skip"]
     cap = a.max_new if a.max_new is not None else cfg["github"]["max_new_issues"]
     if len(creates) > cap:
         die(f"{len(creates)} new issues planned, cap is {cap}: consolidate harder or raise --max-new", 6)
     report_done = st.one("SELECT 1 FROM filings WHERE run_id=? AND action='report'", (run_id,))
     report = run_report(st, run_id, plan)
     lines = [f"# Filing plan for run `{run_id}` ({'EXECUTE' if a.execute else 'dry run'})", "",
-             f"{len(creates)} new issue(s), {len(plan) - len(creates)} 'seen again' comment(s), "
+             f"{len(creates)} new issue(s), {len(comments)} 'seen again' comment(s), "
+             f"{len(skips)} skipped as intended behaviour, "
              f"{'no' if report_done else 'one'} run-report issue ({len(report)} part(s)); "
              f"deduped against {len(existing)} existing `{label}` issue(s).", ""]
     for p in plan:
@@ -846,6 +857,8 @@ def cmd_file(a, st: Store):
         if p["action"] == "create":
             lines += [f"## CREATE [{cl['feature']}] {cl['title']}", f"labels: {label}, severity:{cl['severity']}", "",
                       issue_body(st, cl, run_id), ""]
+        elif p["action"] == "skip":
+            lines += [f"## SKIP {cl['key']}: matches #{p['issue']} ({p['why']})", ""]
         else:
             on = f"#{p['issue']}" if p["issue"] else f"the new issue for {p['into']}"
             lines += [f"## COMMENT on {on} ({p['why']}): {cl['key']}", seen_again_comment(cl, run_id, p["closed"]), ""]
@@ -862,6 +875,8 @@ def cmd_file(a, st: Store):
     ensure_labels(repo, label)
     for p in plan:
         cl = p["cluster"]
+        if p["action"] == "skip":
+            continue
         if p["action"] == "create":
             url = gh("issue", "create", "-R", repo, "--title", f"[{cl['feature']}] {cl['title']}", "--body-file", "-",
                      "--label", label, "--label", f"severity:{cl['severity']}", input=issue_body(st, cl, run_id)).strip()
@@ -887,7 +902,7 @@ def cmd_file(a, st: Store):
             gh("issue", "comment", str(num), "-R", repo, "--body-file", "-", input=part)
         st.c.execute("INSERT INTO filings(run_id,cluster_key,action,number,url,ts) VALUES(?,?,?,?,?,?)",
                      (run_id, None, "report", num, url, now_ts()))
-    out({"created": len(creates), "commented": len(plan) - len(creates), "report": not report_done})
+    out({"created": len(creates), "commented": len(comments), "skipped_intended": len(skips), "report": not report_done})
 
 
 def ensure_labels(repo, label):

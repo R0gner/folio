@@ -135,7 +135,10 @@ repro, "Which check would have caught this?", raw finding ids, a hidden `swarm-k
 issue** with the full raw findings table (split into comments past GitHub's size limit). A root cause that
 matches an existing issue (same key, the reviewer's `existing_issue`, or a very similar title) gets a one-line
 "seen again in run X" comment instead, once per run (checked against the issue's comments), flagged as a possible
-regression when that issue is closed. Text is scrubbed of local paths; anything that looks like a credential
+regression when that issue is closed. An issue **closed as "not planned"** marks deliberate behaviour (e.g. "works
+like PP"): reviewers reject findings with its root cause, and the filer skips a cluster that still matches it
+(`SKIP` in the dry run) instead of commenting. So close a finding you decide to keep as is with
+`gh issue close N --reason "not planned"` and note it on the feature's map page. Text is scrubbed of local paths; anything that looks like a credential
 stops the filing. Re-running `file --execute` never files twice.
 
 **Retro**: take the `caught_by` table from `report` and push each class of bug to the highest deterministic level

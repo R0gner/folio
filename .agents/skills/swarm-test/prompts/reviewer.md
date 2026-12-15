@@ -27,7 +27,9 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
    fixture had a watchlist, so /watchlists was empty (#552). `caught_by` then names the gap to close.
 5. If an existing issue (open or closed) has the same root cause, set `existing_issue` to its number (the
    filer then adds a one-line "seen again" comment instead of a new issue). Reuse an earlier `key` when it is
-   the same root cause.
+   the same root cause. An issue with `"intended": true` was closed as not planned: that behaviour is
+   deliberate (often "works like PP"), so a finding with its root cause is not a bug. Put it in `rejected` with
+   reason `intended (#N)`, never in a cluster.
 6. Write `{{WORKDIR}}/clusters.json` and import it (it is validated; fix and re-import on errors):
    ```json
    {"feature": "{{FEATURE}}",
