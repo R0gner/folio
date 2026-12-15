@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
+import { ColorPicker } from '@/components/ui/ColorPicker';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DropZone } from '@/components/ui/DropZone';
@@ -181,6 +182,7 @@ export function DevComponentsPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmDangerOpen, setConfirmDangerOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
+  const [colorValue, setColorValue] = useState('#f59e0b');
   const [galleryColumns, setGalleryColumns] = useState<string[]>(['value', 'return']);
   const [columnsOpen, setColumnsOpen] = useState(false);
 
@@ -576,13 +578,26 @@ export function DevComponentsPage() {
             <ErrorDetail
               text={`Download error (attempt 1) for ticker AR4.DE: 404 Not Found --> https://query1.finance.yahoo.com/v8/finance/chart/AR4.DE?range=5y&interval=1d\n${'<li><a>DAX 40 Werte</a> <span>(<a>Realtime</a>)</span></li> '.repeat(40)}`}
             />
-            <div className="max-w-xs">
-              <FormField
-                label="Shares"
-                hint="Fractional shares allowed"
-                error={/^\d+([.,]\d+)?$/.test(fieldValue) ? null : 'Enter a number'}
-              >
-                {(field) => <Input {...field} value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} />}
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="max-w-xs flex-1 min-w-44">
+                <FormField
+                  label="Shares"
+                  hint="Fractional shares allowed"
+                  error={/^\d+([.,]\d+)?$/.test(fieldValue) ? null : 'Enter a number'}
+                >
+                  {(field) => <Input {...field} value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} />}
+                </FormField>
+              </div>
+              <FormField label="Category colour" hint="Popover on desktop, BottomSheet on mobile">
+                {(field) => (
+                  <ColorPicker
+                    {...field}
+                    value={colorValue}
+                    onChange={setColorValue}
+                    parentColor="#818cf8"
+                    usedColors={['#818cf8', '#34d399', '#f59e0b']}
+                  />
+                )}
               </FormField>
             </div>
             <div className="flex flex-wrap gap-2">

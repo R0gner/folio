@@ -15,3 +15,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** Tailwind `md` breakpoint: desktop table layouts. */
 export const DESKTOP_QUERY = '(min-width: 768px)';
+
+/** Tailwind `lg` breakpoint: two-pane split layouts (`SplitView` / `MaskLayout`). */
+export const SPLIT_QUERY = '(min-width: 1024px)';

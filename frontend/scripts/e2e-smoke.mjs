@@ -37,6 +37,11 @@ const ALLOWLIST = fileURLToPath(new URL('e2e-axe-allowlist.json', import.meta.ur
 const CTRL = path.join(root, '.agents/skills/verify-folio/scripts/control-folio.mjs');
 
 const VIEWPORTS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
+/** Mask detail single-header guard (below lg / 1024 px): phone and portrait tablet widths. */
+const MASK_HEADER_VIEWPORTS = [
+  { name: 'phone-375', width: 375, height: 812, isMobile: true },
+  { name: 'tablet-768', width: 768, height: 1024, isMobile: false },
+];
 const THEMES = ['light', 'dark'];
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = new Set(['serious', 'critical']);
@@ -70,9 +75,15 @@ function routes(ids) {
     ...(ids.account ? [`/data/accounts/${ids.account}`] : []),
     ...(ids.security ? [`/data/securities/${ids.security}`] : []),
     ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),
+    ...(ids.taxonomy && ids.category ? [`/data/taxonomies/${ids.taxonomy}?category=${ids.category}`] : []),
     '/dev/components',
   ];
 }
+
+/** True when a route opens a selected item inside a maintenance mask (single pane below lg). */
+const isMaskDetailRoute = (route) =>
+  /^\/data\/(?:accounts|securities|files|plans|transactions)\/[^/?]+/.test(route) ||
+  (/^\/data\/taxonomies\/[^/?]+/.test(route) && /[?&]category=/.test(route));
 
 /** Route with ids replaced, so allowlist entries survive a different seed. */
 const routeKey = (route) => route.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':uuid').replace(/^\/data\/files\/[^/?]+/, '/data/files/:id');
@@ -91,10 +102,22 @@ async function api(baseUrl, p) {
   return res.json();
 }
 
-/** First account, depot and held security of a file, for the detail routes. */
+/** First account, depot, held security, and taxonomy category of a file, for the detail routes. */
 async function detailIds(baseUrl, fileId) {
-  const [accounts, holdings] = await Promise.all([api(baseUrl, `/files/${fileId}/accounts`), api(baseUrl, `/files/${fileId}/holdings`)]);
-  return { account: accounts.accounts[0]?.uuid, depot: accounts.portfolios[0]?.uuid, security: holdings.holdings[0]?.securityUuid, file: fileId };
+  const [accounts, holdings, structure] = await Promise.all([
+    api(baseUrl, `/files/${fileId}/accounts`),
+    api(baseUrl, `/files/${fileId}/holdings`),
+    api(baseUrl, `/files/${fileId}/taxonomy-structure`),
+  ]);
+  const tax = structure.taxonomies?.find((t) => t.categories?.length > 0);
+  return {
+    account: accounts.accounts[0]?.uuid,
+    depot: accounts.portfolios[0]?.uuid,
+    security: holdings.holdings[0]?.securityUuid,
+    taxonomy: tax?.id,
+    category: tax?.categories[0]?.id,
+    file: fileId,
+  };
 }
 
 function executablePath() {
@@ -185,6 +208,17 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       if (editing && !primary) problems.push(`editing page without its ${phone ? 'FAB' : 'filled primary action'}`);
       if (!editing && primary) problems.push(`analysis page floats a ${phone ? 'FAB' : 'primary action'}: use the top bar actions`);
     }
+    // Mask detail views below lg (phones and portrait tablets) must show exactly one page title:
+    // the parent collection header must unmount while an editor pane is open.
+    if (viewport.width < 1024 && isMaskDetailRoute(route)) {
+      const totalTitles = await page.locator('#folio-main [data-page-title]').count();
+      const visibleTitles = await page.locator('#folio-main [data-page-title]:visible').count();
+      if (visibleTitles !== 1 || totalTitles !== 1) {
+        problems.push(
+          `mask detail header below lg: found ${visibleTitles} visible (${totalTitles} total) [data-page-title] element(s), expected exactly 1`,
+        );
+      }
+    }
     // Desktop: once the page title has scrolled under the top bar, the bar shows it (overview and detail pages alike).
     if (!phone && route !== '/dev/components') {
       // A master/detail page may hand over its open pane's title instead of the page title.
@@ -255,6 +289,57 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
   return results;
 }
 
+/** Fast focused check on mask detail routes at 375x812 (phone) and 768x1024 (portrait tablet). */
+async function checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes) {
+  if (!maskRoutes.length) return [];
+  const results = [];
+  for (const vp of MASK_HEADER_VIEWPORTS) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      isMobile: vp.isMobile,
+      hasTouch: vp.isMobile,
+      locale: 'en-US',
+      colorScheme: 'light',
+      reducedMotion: 'reduce',
+    });
+    await context.addInitScript(
+      ([f]) => {
+        localStorage.setItem('folio.theme', 'light');
+        localStorage.setItem('folio.fileId', f);
+      },
+      [fileId],
+    );
+    const page = await context.newPage();
+    let problems = [];
+    page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+    let pending = 0;
+    page.on('request', (r) => r.url().includes('/api/') && (pending += 1));
+    for (const done of ['requestfinished', 'requestfailed']) page.on(done, (r) => r.url().includes('/api/') && (pending -= 1));
+    for (const route of maskRoutes) {
+      problems = [];
+      await page.goto(baseUrl + route, { waitUntil: 'load' });
+      let quiet = 0;
+      await waitUntil(
+        async () => {
+          quiet = pending === 0 && !(await page.locator('[aria-busy="true"]').count()) ? quiet + 1 : 0;
+          return quiet >= 3;
+        },
+        { timeout: 10_000, interval: 50, label: 'mask detail route to settle' },
+      ).catch(() => {});
+      const totalTitles = await page.locator('#folio-main [data-page-title]').count();
+      const visibleTitles = await page.locator('#folio-main [data-page-title]:visible').count();
+      if (visibleTitles !== 1 || totalTitles !== 1) {
+        problems.push(
+          `mask detail header (${vp.name}): found ${visibleTitles} visible (${totalTitles} total) [data-page-title] element(s), expected exactly 1`,
+        );
+      }
+      results.push({ route, combo: vp.name, problems, violations: [] });
+    }
+    await context.close();
+  }
+  return results;
+}
+
 const started = performance.now();
 const launched = arg('--url') ? null : launch();
 const baseUrl = (arg('--url') ?? launched.baseUrl).replace(/\/+$/, '');
@@ -276,8 +361,13 @@ try {
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
   for (const { fileId, routeList } of plans) {
-    const perCombo = await Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t)));
-    results.push(...perCombo.flat().map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
+    const maskRoutes = routeList.filter(isMaskDetailRoute);
+    const [perCombo, maskHeaderResults] = await Promise.all([
+      Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t))),
+      checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
+    ]);
+    const combined = [...perCombo.flat(), ...maskHeaderResults];
+    results.push(...combined.map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
   }
   await browser.close();
 

@@ -39,26 +39,29 @@ export function DataAccountsPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={t('data.accounts.title')}
-        actionsLayout="inline"
-        actions={
-          canWrite && <div className="flex items-center gap-1.5">
-            <Button variant="secondary" size="sm" onClick={() => open(NEW_ACCOUNT)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('data.accounts.newAccount')}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => open(NEW_DEPOT)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('data.accounts.newDepot')}
-            </Button>
-          </div>
-        }
-        className={target ? 'hidden md:flex' : undefined}
-      />
       <QueryState query={accountsQuery} loading={<ListSkeleton className="p-3.5" />}>
         {(data) => (
           <MaskLayout
+            header={
+              <PageHeader
+                title={t('data.accounts.title')}
+                actionsLayout="inline"
+                actions={
+                  canWrite && (
+                    <div className="flex items-center gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => open(NEW_ACCOUNT)}>
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('data.accounts.newAccount')}
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => open(NEW_DEPOT)}>
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('data.accounts.newDepot')}
+                      </Button>
+                    </div>
+                  )
+                }
+              />
+            }
             selected={Boolean(target)}
             emptyHint={t('data.accounts.selectHint')}
             list={<AccountsList data={data} showRetired selectedUuid={target} onSelect={open} />}
