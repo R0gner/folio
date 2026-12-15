@@ -39,6 +39,8 @@ const VIEWPORTS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, 
 const THEMES = ['light', 'dark'];
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = new Set(['serious', 'critical']);
+// Reviewed exception (#489): the viewport meta intentionally locks pinch zoom for the app-like mobile PWA.
+const AXE_DISABLED_RULES = ['meta-viewport'];
 const READ_ONLY = flag('--read-only');
 if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) process.env.FOLIO_READ_ONLY = 'true';
 
@@ -215,7 +217,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       }
     }
     // The read-only pass checks write guards only; axe runs in the normal pass (the read-only notice badge differs).
-    const axe = READ_ONLY ? { violations: [] } : await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const axe = READ_ONLY ? { violations: [] } : await new AxeBuilder({ page }).withTags(AXE_TAGS).disableRules(AXE_DISABLED_RULES).analyze();
     const violations = axe.violations
       .filter((v) => BLOCKING.has(v.impact))
       .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, target: v.nodes[0]?.target.join(' ') }));
@@ -234,11 +236,18 @@ try {
   if (!files.length) throw new Error('No portfolio file loaded');
   const fileIds = flag('--all-files') ? files.map((f) => f.id) : [arg('--file', files[0].id)];
   const only = arg('--only');
+  const plans = [];
+  for (const fileId of fileIds) {
+    const routeList = routes(await detailIds(baseUrl, fileId)).filter((r) => !only || r.startsWith(only));
+    if (!routeList.length) {
+      throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
+    }
+    plans.push({ fileId, routeList });
+  }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const fileId of fileIds) {
-    const routeList = routes(await detailIds(baseUrl, fileId)).filter((r) => !only || r.startsWith(only));
+  for (const { fileId, routeList } of plans) {
     const perCombo = await Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t)));
     results.push(...perCombo.flat().map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
   }

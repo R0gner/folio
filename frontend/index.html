@@ -2,6 +2,11 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      Pinch zoom is intentionally disabled: on phones Folio is used as an installed PWA with an app-like,
+      viewport-sized responsive layout, so mobile browsers must not zoom the UI. Reviewed exception to
+      WCAG 1.4.4 / axe meta-viewport (moderate, #489).
+    -->
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
