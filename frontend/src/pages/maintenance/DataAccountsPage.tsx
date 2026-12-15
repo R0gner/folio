@@ -8,7 +8,7 @@ import { EditorPane, FieldRow, MaskLayout } from '@/components/maintenance/MaskL
 import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
-import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
@@ -194,7 +194,7 @@ function AccountEditor({
             <FormField label={t('data.accounts.currency')}>
               {(field) => (
                 <Select value={v.currency} onValueChange={(next) => draft.set('currency', next)}>
-                  <SelectTrigger {...field} className="w-full h-9 text-sm">
+                  <SelectTrigger {...field} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -211,7 +211,7 @@ function AccountEditor({
             <FormField label={t('accounts.referenceAccount')}>
               {(field) => (
                 <Select value={v.referenceAccountUuid} onValueChange={(next) => draft.set('referenceAccountUuid', next)}>
-                  <SelectTrigger {...field} className="w-full h-9 text-sm">
+                  <SelectTrigger {...field} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -240,25 +240,17 @@ function AccountEditor({
         </FieldRow>
       </EditorPane>
 
-      <ModalDialog
+      <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        size="sm"
         title={t('data.accounts.deleteTitle', { name: stored.name })}
         description={t('data.accounts.deleteText')}
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="secondary">{t('data.cancel')}</Button>
-            </DialogClose>
-            <Button busy={mutation.isPending} onClick={remove} className="bg-negative text-white">
-              {t('data.delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </ModalDialog>
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
+        busy={mutation.isPending}
+        onConfirm={remove}
+      />
     </>
   );
 }

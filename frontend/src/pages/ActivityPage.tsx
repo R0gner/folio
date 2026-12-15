@@ -11,11 +11,11 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
 import { usePagedRows } from '@/hooks/usePagedRows';
 import { useRowSheet } from '@/hooks/useRowSheet';
-import { ModalDialog } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Notice } from '@/components/ui/Notice';
 import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
-import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
+import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useBackupsQuery,
@@ -377,31 +377,19 @@ export function ActivityPage() {
         )}
       </RowSheet>
 
-      <ModalDialog
+      <ConfirmDialog
         open={Boolean(restoreTarget)}
         onOpenChange={(open) => {
-          if (!open && !restoreMutation.isPending) setRestoreTarget(null);
+          if (!open) setRestoreTarget(null);
         }}
         title={t('activity.restoreDialogTitle')}
         description={t('activity.restoreDialogBody', { backupId: restoreTarget?.backupId ?? '' })}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={restoreMutation.isPending}
-              onClick={() => setRestoreTarget(null)}
-            >
-              {t('import.cancel')}
-            </Button>
-            <Button variant="default" size="sm" busy={restoreMutation.isPending} onClick={handleConfirmRestore}>
-              {restoreMutation.isPending ? t('activity.restoring') : t('activity.restoreConfirm')}
-            </Button>
-          </>
-        }
-      >
-        <MutationError mutation={restoreMutation} />
-      </ModalDialog>
+        confirmLabel={restoreMutation.isPending ? t('activity.restoring') : t('activity.restoreConfirm')}
+        cancelLabel={t('import.cancel')}
+        busy={restoreMutation.isPending}
+        error={restoreMutation.error}
+        onConfirm={handleConfirmRestore}
+      />
     </Page>
   );
 }

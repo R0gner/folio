@@ -236,7 +236,7 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
           panel
           footer={
             <>
-              <Button variant="ghost" onClick={filter.onReset}>
+              <Button variant="secondary" onClick={filter.onReset}>
                 {t('list.reset')}
               </Button>
               <Button onClick={() => setFilterOpen(false)}>{t('list.done')}</Button>

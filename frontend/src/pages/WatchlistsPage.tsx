@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { FormField } from '@/components/ui/FormField';
@@ -443,7 +444,7 @@ function RenameForm({ watchlist, onDone }: { watchlist: Watchlist; onDone: (name
           onKeyDown={(e) => e.key === 'Escape' && !mutation.isPending && onDone(null)}
           className="h-9 text-base font-semibold max-w-md"
         />
-        <Button type="button" variant="ghost" size="sm" disabled={mutation.isPending} onClick={() => onDone(null)}>
+        <Button type="button" variant="secondary" size="sm" disabled={mutation.isPending} onClick={() => onDone(null)}>
           {t('import.cancel')}
         </Button>
         <Button type="submit" size="sm" disabled={!trimmed} busy={mutation.isPending}>
@@ -513,7 +514,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
       title={t('watchlists.newList')}
       footer={
         <>
-          <Button variant="ghost" size="sm" disabled={mutation.isPending} onClick={onClose}>
+          <Button variant="secondary" size="sm" disabled={mutation.isPending} onClick={onClose}>
             {t('import.cancel')}
           </Button>
           <Button type="submit" form={formId} size="sm" disabled={!trimmed} busy={mutation.isPending}>
@@ -552,30 +553,18 @@ function DeleteDialog({
   const { t } = useTranslation();
   const mutation = useWatchlistMutation();
   return (
-    <ModalDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(o) => !o && !mutation.isPending && onClose()}
+      onOpenChange={(o) => !o && onClose()}
       title={t('watchlists.deleteTitle')}
       description={t('watchlists.deleteDesc', { name: watchlist.name })}
-      size="sm"
-      footer={
-        <>
-          <Button variant="ghost" size="sm" disabled={mutation.isPending} onClick={onClose}>
-            {t('import.cancel')}
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            busy={mutation.isPending}
-            onClick={() => mutation.mutate([{ op: 'watchlist.delete', input: { name: watchlist.name } }], { onSuccess: onDeleted })}
-          >
-            {t('watchlists.deleteConfirm')}
-          </Button>
-        </>
-      }
-    >
-      <MutationError mutation={mutation} />
-    </ModalDialog>
+      confirmLabel={t('watchlists.deleteConfirm')}
+      cancelLabel={t('import.cancel')}
+      tone="danger"
+      busy={mutation.isPending}
+      error={mutation.error}
+      onConfirm={() => mutation.mutate([{ op: 'watchlist.delete', input: { name: watchlist.name } }], { onSuccess: onDeleted })}
+    />
   );
 }
 

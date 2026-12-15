@@ -154,7 +154,14 @@ const RULES = [
     id: 'domain-dialog-sheet',
     pattern: /\bModalDialog\b/,
     scope: under('components/domain/'),
+    allow: under('components/domain/ImportModal.tsx'), // multi-step import workflow uses ModalDialog size="lg"
     message: 'Settings and short forms in domain components use BottomSheet (bottom sheet on phones, centered dialog from md), not ModalDialog.',
+  },
+  {
+    id: 'no-adhoc-danger-button',
+    pattern: /\bbg-negative\b[^\n]*\btext-white\b|\btext-white\b[^\n]*\bbg-negative\b/,
+    scope: under('pages/', 'components/'),
+    message: 'Use semantic danger styling: variant="dangerSolid" (ConfirmDialog) or bg-negative-solid text-negative-fg (WCAG AA in dark mode).',
   },
   {
     id: 'tap-size',
@@ -187,6 +194,30 @@ for (const rule of RULES) {
     lines.forEach((l, i) => {
       if (rule.pattern.test(l) && !allowed(lines, i, rule.id)) report(f.path, i + 1, rule.id, rule.message);
     });
+  }
+}
+
+// Multi-line JSX checks: ad-hoc danger buttons (`variant="ghost"` + `text-negative`) and raw checkboxes.
+for (const f of code) {
+  if (!under('pages/', 'components/')(f.path)) continue;
+  const lines = f.text.split('\n');
+  for (const m of f.text.matchAll(/<Button\b(?:=>|[^<>])*>/g)) {
+    const lineIdx = f.text.slice(0, m.index).split('\n').length - 1;
+    if (/\bvariant="ghost"/.test(m[0]) && /\btext-negative\b/.test(m[0]) && !allowed(lines, lineIdx, 'no-adhoc-danger-button')) {
+      report(f.path, lineIdx + 1, 'no-adhoc-danger-button', 'Use variant="danger" instead of variant="ghost" with text-negative.');
+    }
+    if (/\bbg-negative\b/.test(m[0]) && /\btext-white\b/.test(m[0]) && !allowed(lines, lineIdx, 'no-adhoc-danger-button')) {
+      const sameLine = lines[lineIdx]?.includes('bg-negative') && lines[lineIdx]?.includes('text-white');
+      if (!sameLine) {
+        report(f.path, lineIdx + 1, 'no-adhoc-danger-button', 'Use variant="dangerSolid" (or ConfirmDialog) instead of bg-negative with text-white.');
+      }
+    }
+  }
+  for (const m of f.text.matchAll(/<input\b(?:=>|[^<>])*\btype="checkbox"(?:=>|[^<>])*>/g)) {
+    const lineIdx = f.text.slice(0, m.index).split('\n').length - 1;
+    if (!allowed(lines, lineIdx, 'no-raw-checkbox')) {
+      report(f.path, lineIdx + 1, 'no-raw-checkbox', 'Use <Switch> for boolean settings instead of a raw <input type="checkbox">.');
+    }
   }
 }
 
@@ -244,4 +275,4 @@ if (violations.length > 0) {
   console.error(`\n${violations.length} convention violation(s). See AGENTS.md "Page Standard".`);
   process.exit(1);
 }
-console.log(`conventions ok (${RULES.length + 3} rules, ${files.length} files)`);
+console.log(`conventions ok (${RULES.length + 4} rules, ${files.length} files)`);

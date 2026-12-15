@@ -31,6 +31,8 @@
   --color-positive-bg: var(--folio-positive-bg);
   --color-negative: var(--folio-negative);
   --color-negative-bg: var(--folio-negative-bg);
+  --color-negative-solid: var(--folio-negative-solid);
+  --color-negative-fg: var(--folio-negative-fg);
   --color-warning: var(--folio-warning);
   --color-warning-bg: var(--folio-warning-bg);
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -57,6 +59,8 @@
   --folio-positive-bg: rgba(5, 150, 105, 0.1);
   --folio-negative: #cc2222;
   --folio-negative-bg: rgba(220, 38, 38, 0.1);
+  --folio-negative-solid: #cc2222;
+  --folio-negative-fg: #ffffff;
   --folio-warning: #d97706;
   --folio-warning-bg: rgba(217, 119, 6, 0.12);
   color-scheme: light;
@@ -80,6 +84,8 @@
     --folio-positive-bg: rgba(52, 211, 153, 0.12);
     --folio-negative: #f87171;
     --folio-negative-bg: rgba(248, 113, 113, 0.12);
+    --folio-negative-solid: #f87171;
+    --folio-negative-fg: #0b0c0f;
     --folio-warning: #fbbf24;
     --folio-warning-bg: rgba(251, 191, 36, 0.12);
     color-scheme: dark;

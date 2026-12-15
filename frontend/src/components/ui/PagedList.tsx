@@ -290,7 +290,7 @@ function SwipeRow({ row: { className, children, ...row }, onRemove, removeLabel 
         }
       }}
     >
-      <div className="absolute inset-0 flex items-center justify-end pr-6 bg-negative text-white" aria-hidden="true">
+      <div className="absolute inset-0 flex items-center justify-end pr-6 bg-negative-solid text-negative-fg" aria-hidden="true">
         <Trash2 className="h-5 w-5" />
       </div>
       <div {...row} ref={contentRef} aria-description={removeLabel} className={cn('relative bg-surface', className)}>

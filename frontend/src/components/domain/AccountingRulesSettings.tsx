@@ -112,7 +112,7 @@ export function AccountingRulesSettings() {
             />
           )}
           {!isReadOnly && hasUnsavedRules && (
-            <Button variant="ghost" size="sm" disabled={saveRulesMutation.isPending} onClick={discardDraft}>
+            <Button variant="secondary" size="sm" disabled={saveRulesMutation.isPending} onClick={discardDraft}>
               {t('activity.discardChanges')}
             </Button>
           )}

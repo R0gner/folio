@@ -7,7 +7,7 @@ import { EditorPane, MaskLayout, NoteField, NumberField } from '@/components/mai
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
-import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { PagedList } from '@/components/ui/PagedList';
@@ -162,7 +162,7 @@ function NewTaxonomyForm({ onCreated, onCancel }: { onCreated: (id: string) => v
       <FormField label={t('data.taxonomies.template')}>
         {(f) => (
           <Select value={template} onValueChange={setTemplate}>
-            <SelectTrigger {...f} className="w-full h-9 text-sm">
+            <SelectTrigger {...f} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -215,11 +215,14 @@ function TaxonomyForm({ taxonomy, onDeleted }: { taxonomy: StructureTaxonomy; on
           {(f) => <Input {...f} value={draft.values.name} maxLength={200} onChange={(e) => draft.set('name', e.target.value)} />}
         </FormField>
       </EditorPane>
-      <ConfirmDelete
+      <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={t('data.accounts.deleteTitle', { name: taxonomy.name })}
-        text={t('data.taxonomies.deleteTaxonomyText')}
+        description={t('data.taxonomies.deleteTaxonomyText')}
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
         busy={mutation.isPending}
         onConfirm={() =>
           mutation.mutate([{ op: 'taxonomy.delete', input: { id: taxonomy.id } }], {
@@ -360,7 +363,7 @@ function CategoryEditor({
                 draft.set('parentId', next);
               }}
             >
-              <SelectTrigger {...f} className="w-full h-9 text-sm">
+              <SelectTrigger {...f} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -396,11 +399,14 @@ function CategoryEditor({
           />
         </PageSection>
       )}
-      <ConfirmDelete
+      <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={t('data.accounts.deleteTitle', { name: node?.name ?? '' })}
-        text={t('data.taxonomies.deleteCategoryText')}
+        description={t('data.taxonomies.deleteCategoryText')}
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
         busy={mutation.isPending}
         onConfirm={() =>
           mutation.mutate([{ op: 'category.delete', input: { taxonomyId: taxonomy.id, id: categoryId } }], {
@@ -413,44 +419,5 @@ function CategoryEditor({
         }
       />
     </>
-  );
-}
-
-function ConfirmDelete({
-  open,
-  onOpenChange,
-  title,
-  text,
-  busy,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  text: string;
-  busy: boolean;
-  onConfirm: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <ModalDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      size="sm"
-      title={title}
-      description={text}
-      footer={
-        <>
-          <DialogClose asChild>
-            <Button variant="secondary">{t('data.cancel')}</Button>
-          </DialogClose>
-          <Button busy={busy} onClick={onConfirm} className="bg-negative text-white">
-            {t('data.delete')}
-          </Button>
-        </>
-      }
-    >
-      {null}
-    </ModalDialog>
   );
 }

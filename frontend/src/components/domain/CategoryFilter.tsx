@@ -194,7 +194,7 @@ export function CategoryFilter() {
       tall
       footer={
         <>
-          <Button variant="ghost" onClick={() => setDraft([])} disabled={draft.length === 0}>
+          <Button variant="secondary" onClick={() => setDraft([])} disabled={draft.length === 0}>
             {t('controls.reset')}
           </Button>
           <Button onClick={apply}>{t('controls.apply')}</Button>

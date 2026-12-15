@@ -34,7 +34,13 @@ function CloseButton({ className, size = 'icon' }: { className?: string; size?: 
 interface SheetShellProps extends DialogBaseProps {
   /** Small line under the title. */
   subtitle?: ReactNode;
-  /** Pinned under the scrolling content (actions); full width on phones. */
+  /**
+   * Pinned under the scrolling content (actions); full width on phones.
+   * Keep footers to a clean 2-button pair (`variant="secondary"` + `variant="default"`); place
+   * destructive secondary actions in the sheet body below the form (`border-t border-border pt-3`,
+   * `variant="danger"`). If a sheet ever needs 3 real footer actions on mobile, stack the extra
+   * action above the primary Cancel+Save row so the primary pair stays at the very bottom.
+   */
   footer?: ReactNode;
   /** Desktop: a full-height side panel on the right instead of a bottom sheet. */
   panel?: boolean;
@@ -171,10 +177,10 @@ interface ModalDialogProps extends DialogBaseProps {
   description?: ReactNode;
   /** Buttons, right-aligned under the content. */
   footer?: ReactNode;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
 }
 
-/** Centered dialog for confirmations and short forms. */
+/** Centered dialog for confirmations, short forms (`sm`/`md`) and multi-step workflows (`lg`). */
 export function ModalDialog({
   open,
   onOpenChange,
@@ -186,30 +192,58 @@ export function ModalDialog({
   children,
 }: ModalDialogProps) {
   const returnFocus = useReturnFocus(open);
+  const large = size === 'lg';
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className={OVERLAY} />
+        <RadixDialog.Overlay className={cn(OVERLAY, 'folio-overlay')} />
         <RadixDialog.Content
           {...(description ? {} : { 'aria-describedby': undefined })}
           onCloseAutoFocus={returnFocus}
           className={cn(
-            'fixed inset-x-4 top-1/2 -translate-y-1/2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 w-auto sm:w-full rounded-xl border border-border bg-surface p-5 shadow-2xl space-y-4 focus:outline-none',
-            size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-md',
+            'fixed top-1/2 -translate-y-1/2 z-50 rounded-xl border border-border bg-surface shadow-2xl focus:outline-none',
+            large
+              ? 'inset-x-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 w-auto md:w-full md:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden'
+              : cn(
+                  'inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 w-auto sm:w-full p-5 space-y-4',
+                  size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-md',
+                ),
           )}
         >
-          <div className="flex items-start justify-between gap-3">
-            <RadixDialog.Title className="text-base font-semibold text-fg">{title}</RadixDialog.Title>
-            <CloseButton size="iconSm" />
-          </div>
-          {description && (
-            <RadixDialog.Description className="text-sm text-fg-muted leading-relaxed">
-              {description}
-            </RadixDialog.Description>
+          {large ? (
+            <>
+              <div className="flex items-start justify-between gap-3 px-4 py-3.5 md:px-5 border-b border-border shrink-0">
+                <div className="min-w-0">
+                  <RadixDialog.Title className="text-base font-semibold tracking-tight text-fg">{title}</RadixDialog.Title>
+                  {description && (
+                    <RadixDialog.Description className="text-xs text-fg-muted mt-0.5">{description}</RadixDialog.Description>
+                  )}
+                </div>
+                <CloseButton size="iconSm" className="shrink-0" />
+              </div>
+              <div className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-5 space-y-4">{children}</div>
+              {footer && (
+                <div className="flex items-center justify-end gap-2 px-4 py-3 md:px-5 border-t border-border bg-surface-subtle/60 shrink-0">
+                  {footer}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <RadixDialog.Title className="text-base font-semibold text-fg">{title}</RadixDialog.Title>
+                <CloseButton size="iconSm" />
+              </div>
+              {description && (
+                <RadixDialog.Description className="text-sm text-fg-muted leading-relaxed">
+                  {description}
+                </RadixDialog.Description>
+              )}
+              {children}
+              {footer && <div className="flex items-center justify-end gap-2 pt-1">{footer}</div>}
+            </>
           )}
-          {children}
-          {footer && <div className="flex items-center justify-end gap-2 pt-1">{footer}</div>}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

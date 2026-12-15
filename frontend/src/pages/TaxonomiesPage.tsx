@@ -67,7 +67,7 @@ export function TaxonomiesPage() {
               <Select value={activeTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
                 <SelectTrigger
                   aria-label={t('taxonomies.selectTaxonomy')}
-                  className="min-w-0 md:min-w-[140px] flex-1 md:flex-none h-9"
+                  className="min-w-0 md:min-w-[140px] flex-1 md:flex-none"
                 >
                   <SelectValue />
                 </SelectTrigger>

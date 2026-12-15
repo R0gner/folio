@@ -1,10 +1,9 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useRef, useState, type Dispatch, type KeyboardEvent, type PointerEvent, type ReactNode, type SetStateAction } from 'react';
 import { GripVertical, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
+import { BottomSheet } from '@/components/ui/Dialog';
 import { FilterGroup } from '@/components/ui/ListHeader';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/cn';
 
 export interface ColumnOption {
@@ -43,38 +42,49 @@ export function ColumnsEditor({
   error?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const desktop = useMediaQuery(DESKTOP_QUERY);
-  // Mounted per open: the draft starts from the saved columns.
-  const body = open && <Draft key="draft" options={options} value={value} defaults={defaults} onApply={onApply} busy={busy} error={error} />;
-  const title = t('columns.title');
-  return desktop ? (
-    <ModalDialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title={title}>
-      {body}
-    </ModalDialog>
-  ) : (
-    <BottomSheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title={title}>
-      {body}
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [ids, setIds] = useState<string[]>(() => value.filter((id) => options.some((o) => o.id === id)));
+  if (open && !prevOpen) {
+    setPrevOpen(true);
+    setIds(value.filter((id) => options.some((o) => o.id === id)));
+  } else if (!open && prevOpen) {
+    setPrevOpen(false);
+  }
+  const unchanged = ids.length === value.length && ids.every((id, i) => id === value[i]);
+
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(o) => !busy && onOpenChange(o)}
+      title={t('columns.title')}
+      footer={
+        <>
+          <Button variant="secondary" disabled={busy} onClick={() => setIds([...defaults])}>
+            {t('columns.reset')}
+          </Button>
+          <Button busy={busy} disabled={unchanged} onClick={() => onApply(ids)}>
+            {t('columns.apply')}
+          </Button>
+        </>
+      }
+    >
+      <Draft options={options} ids={ids} setIds={setIds} error={error} />
     </BottomSheet>
   );
 }
 
 function Draft({
   options,
-  value,
-  defaults,
-  onApply,
-  busy,
+  ids,
+  setIds,
   error,
 }: {
   options: readonly ColumnOption[];
-  value: readonly string[];
-  defaults: readonly string[];
-  onApply: (ids: string[]) => void;
-  busy: boolean;
+  ids: string[];
+  setIds: Dispatch<SetStateAction<string[]>>;
   error?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [ids, setIds] = useState<string[]>(() => value.filter((id) => options.some((o) => o.id === id)));
   const [dragging, setDragging] = useState<string | null>(null);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
   const label = (id: string) => options.find((o) => o.id === id)?.label ?? id;
@@ -108,7 +118,6 @@ function Draft({
     move(id, ids.indexOf(id) + step);
   };
 
-  const unchanged = ids.length === value.length && ids.every((id, i) => id === value[i]);
   return (
     <div className="space-y-2">
       {ids.length > 0 && (
@@ -175,14 +184,6 @@ function Draft({
         })}
       </div>
       {error}
-      <div className="flex items-center gap-2 pt-2">
-        <Button variant="ghost" size="sm" className="mr-auto" disabled={busy} onClick={() => setIds([...defaults])}>
-          {t('columns.reset')}
-        </Button>
-        <Button size="sm" busy={busy} disabled={unchanged} onClick={() => onApply(ids)}>
-          {t('columns.apply')}
-        </Button>
-      </div>
     </div>
   );
 }

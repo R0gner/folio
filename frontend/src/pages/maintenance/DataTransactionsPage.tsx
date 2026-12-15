@@ -6,7 +6,7 @@ import type { AccountsResponse, InstrumentsResponse, TransactionDraft, WriteWarn
 import { AccountSelect, EditorPane, FieldRow, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
-import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
@@ -304,7 +304,7 @@ function BookingForm({
           <FormField label={t('transactions.type')}>
             {(field) => (
               <Select value={v.type} onValueChange={(next) => setField('type', next as BookingType)} disabled={typeChoices.every((g) => g.types.length === 1)}>
-                <SelectTrigger {...field} className="w-full h-9 text-sm">
+                <SelectTrigger {...field} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -336,7 +336,7 @@ function BookingForm({
           <FormField label={t('transactions.security')}>
             {(field) => (
               <Select value={v.securityUuid} onValueChange={(next) => setField('securityUuid', next)}>
-                <SelectTrigger {...field} className="w-full h-9 text-sm">
+                <SelectTrigger {...field} className="w-full">
                   <SelectValue placeholder={t('data.transactions.choose')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -447,25 +447,17 @@ function BookingForm({
         <NoteField label={t('sheet.note')} value={v.note} onChange={(next) => setField('note', next)} />
       </EditorPane>
 
-      <ModalDialog
+      <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        size="sm"
         title={t('data.transactions.deleteTitle')}
         description={f.depot && f.account ? t('data.transactions.deleteTextPair') : undefined}
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="secondary">{t('data.cancel')}</Button>
-            </DialogClose>
-            <Button busy={mutation.isPending} onClick={remove} className="bg-negative text-white">
-              {t('data.delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </ModalDialog>
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
+        busy={mutation.isPending}
+        onConfirm={remove}
+      />
     </>
   );
 }

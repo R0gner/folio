@@ -227,7 +227,7 @@ export function AccountSelect({
     <FormField label={label}>
       {(field) => (
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger {...field} className="w-full h-9 text-sm">
+          <SelectTrigger {...field} className="w-full">
             <SelectValue placeholder={t('data.transactions.choose')} />
           </SelectTrigger>
           <SelectContent>

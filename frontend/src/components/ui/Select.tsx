@@ -7,15 +7,22 @@ export const Select = SelectPrimitive.Root;
 export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 
+export interface SelectTriggerProps extends SelectPrimitive.SelectTriggerProps {
+  /** `md` (default) matches `<Input>` height in forms; `sm` is compact for desktop topbar and card toolbars. */
+  size?: 'sm' | 'md';
+}
+
 export function SelectTrigger({
   className,
+  size = 'md',
   children,
   ...props
-}: SelectPrimitive.SelectTriggerProps) {
+}: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'inline-flex h-8 tap:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer min-w-0 max-w-full',
+        'inline-flex tap:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer min-w-0 max-w-full',
+        size === 'sm' ? 'h-8 text-xs' : 'h-9 text-sm',
         className,
       )}
       {...props}

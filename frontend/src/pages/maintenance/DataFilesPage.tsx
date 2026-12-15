@@ -172,7 +172,7 @@ function FileEditor({ file }: { file: PortfolioFileSummary }) {
       <FormField label={t('data.files.baseCurrency')} hint={empty ? undefined : t('data.files.baseCurrencyLocked')}>
         {(f) => (
           <Select value={draft.values.baseCurrency} onValueChange={(next) => draft.set('baseCurrency', next)} disabled={!empty || Boolean(writeLock)}>
-            <SelectTrigger {...f} className="w-full h-9 text-sm">
+            <SelectTrigger {...f} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -236,7 +236,7 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
           <FormField label={t('data.files.baseCurrency')}>
             {(f) => (
               <Select value={baseCurrency} onValueChange={setBaseCurrency}>
-                <SelectTrigger {...f} className="w-full h-9 text-sm">
+                <SelectTrigger {...f} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

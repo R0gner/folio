@@ -91,7 +91,7 @@ function AssignmentForm({
         {rows.map((r, i) => (
           <div key={i} className="flex items-center gap-2">
             <Select value={r.categoryId} onValueChange={(next) => update(i, { categoryId: next })} disabled={Boolean(writeLock)}>
-              <SelectTrigger aria-label={t('data.taxonomies.category')} className="flex-1 min-w-0 h-9 text-sm">
+              <SelectTrigger aria-label={t('data.taxonomies.category')} className="flex-1 min-w-0">
                 <SelectValue placeholder={t('data.taxonomies.category')} />
               </SelectTrigger>
               <SelectContent>

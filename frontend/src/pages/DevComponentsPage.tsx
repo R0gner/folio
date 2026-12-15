@@ -16,6 +16,7 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DropZone } from '@/components/ui/DropZone';
 import { Fab } from '@/components/ui/Fab';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
@@ -177,6 +178,8 @@ export function DevComponentsPage() {
   const [galleryView, setGalleryView] = useState('list');
   const [filterKinds, setFilterKinds] = useState<('etf' | 'bond' | 'stock')[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmDangerOpen, setConfirmDangerOpen] = useState(false);
   const [fieldValue, setFieldValue] = useState('12,5');
   const [galleryColumns, setGalleryColumns] = useState<string[]>(['value', 'return']);
   const [columnsOpen, setColumnsOpen] = useState(false);
@@ -558,7 +561,7 @@ export function DevComponentsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Notice, ErrorDetail, FormField, ModalDialog, BottomSheet</CardTitle>
+            <CardTitle>Notice, ErrorDetail, FormField, ModalDialog, ConfirmDialog, BottomSheet</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <Notice>Read-only mode: changes are disabled.</Notice>
@@ -591,7 +594,7 @@ export function DevComponentsPage() {
                 trigger={<Button variant="secondary">Open dialog</Button>}
                 footer={
                   <>
-                    <Button variant="ghost" size="sm" onClick={() => setDialogOpen(false)}>
+                    <Button variant="secondary" size="sm" onClick={() => setDialogOpen(false)}>
                       Cancel
                     </Button>
                     <Button size="sm" onClick={() => setDialogOpen(false)}>
@@ -602,6 +605,29 @@ export function DevComponentsPage() {
               >
                 {null}
               </ModalDialog>
+              <Button variant="secondary" onClick={() => setConfirmOpen(true)}>
+                Open confirm
+              </Button>
+              <ConfirmDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                title="Apply stock split?"
+                description="Historical prices and transactions will be adjusted."
+                confirmLabel="Apply"
+                onConfirm={() => setConfirmOpen(false)}
+              />
+              <Button variant="danger" onClick={() => setConfirmDangerOpen(true)}>
+                Open danger confirm
+              </Button>
+              <ConfirmDialog
+                open={confirmDangerOpen}
+                onOpenChange={setConfirmDangerOpen}
+                title="Delete item?"
+                description="This action cannot be undone."
+                confirmLabel="Delete"
+                tone="danger"
+                onConfirm={() => setConfirmDangerOpen(false)}
+              />
               <Button variant="secondary" onClick={() => setSheetRow(sortedRows[0] ?? null)}>
                 Open detail sheet
               </Button>
@@ -689,7 +715,9 @@ export function DevComponentsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="default">Primary</Button>
               <Button variant="secondary">Secondary</Button>
-              <Button variant="outline">Outline</Button>
+              <Button variant="edit">Edit</Button>
+              <Button variant="danger">Danger</Button>
+              <Button variant="dangerSolid">Danger solid</Button>
               <Button variant="ghost">Ghost</Button>
               <Button variant="pill">Pill</Button>
               <Button variant="pillActive">Active Pill</Button>

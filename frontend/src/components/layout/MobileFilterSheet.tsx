@@ -117,7 +117,7 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
   const footerFor = (resetDisabled: boolean, onReset?: () => void): ReactNode => (
     <>
       {onReset && (
-        <Button variant="ghost" onClick={onReset} disabled={resetDisabled}>
+        <Button variant="secondary" onClick={onReset} disabled={resetDisabled}>
           {t('controls.reset')}
         </Button>
       )}
@@ -155,7 +155,7 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
     default:
       footer = (
         <Button
-          variant="ghost"
+          variant="secondary"
           onClick={() => {
             setDepotFilter('all');
             setCategoryFilter([]);

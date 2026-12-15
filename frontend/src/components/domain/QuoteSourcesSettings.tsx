@@ -352,26 +352,12 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
       title={source.name}
       footer={
         <>
-          {anySet && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mr-auto text-negative hover:text-negative"
-              disabled={Boolean(writeLock) || save.isPending}
-              title={writeLock}
-              busy={clear.isPending}
-              onClick={() => clear.mutate(undefined, { onSuccess: onClose })}
-            >
-              {t('quoteSources.removeKey')}
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
             {t('import.cancel')}
           </Button>
           <Button
             type="submit"
             form={formId}
-            size="sm"
             disabled={Boolean(writeLock) || clear.isPending || !Object.keys(changed).length}
             title={writeLock}
             busy={save.isPending}
@@ -445,6 +431,21 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
             </a>
           )}
         </form>
+        {anySet && (
+          <div className="border-t border-border pt-3">
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              disabled={Boolean(writeLock) || save.isPending}
+              title={writeLock}
+              busy={clear.isPending}
+              onClick={() => clear.mutate(undefined, { onSuccess: onClose })}
+            >
+              {t('quoteSources.removeKey')}
+            </Button>
+          </div>
+        )}
         <MutationError mutation={save} onReload={reload} />
         <MutationError mutation={clear} onReload={reload} />
         <MutationError mutation={check} />

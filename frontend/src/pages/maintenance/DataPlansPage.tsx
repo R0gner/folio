@@ -7,7 +7,7 @@ import { AccountSelect, EditorPane, FieldRow, MaskLayout, NoteField, NumberField
 import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
-import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
@@ -350,7 +350,7 @@ function PlanEditor({
           <FormField label={t('data.plans.type')}>
             {(f) => (
               <Select value={v.type} onValueChange={(next) => draft.set('type', next as PlanType)}>
-                <SelectTrigger {...f} className="w-full h-9 text-sm">
+                <SelectTrigger {...f} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -406,7 +406,7 @@ function PlanEditor({
               <div className="flex gap-2">
                 <Input {...f} inputMode="numeric" className="w-16 tabular-nums text-right" value={v.every} onChange={(e) => draft.set('every', e.target.value)} />
                 <Select value={v.unit} onValueChange={(next) => draft.set('unit', next as 'months' | 'weeks')}>
-                  <SelectTrigger aria-label={t('data.plans.unit')} className="flex-1 h-9 text-sm">
+                  <SelectTrigger aria-label={t('data.plans.unit')} className="flex-1">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -431,38 +431,26 @@ function PlanEditor({
         <NoteField label={t('sheet.note')} value={v.note} onChange={(next) => draft.set('note', next)} />
       </EditorPane>
 
-      <ModalDialog
+      <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        size="sm"
         title={t('data.accounts.deleteTitle', { name: stored.name })}
         description={t('data.plans.deleteText')}
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="secondary">{t('data.cancel')}</Button>
-            </DialogClose>
-            <Button
-              busy={mutation.isPending}
-              onClick={() =>
-                mutation.mutate([{ op: 'plan.delete', input: { name: target } }], {
-                  onSuccess: () => {
-                    draft.reset();
-                    setConfirmDelete(false);
-                    onClosed();
-                  },
-                  onError: () => setConfirmDelete(false),
-                })
-              }
-              className="bg-negative text-white"
-            >
-              {t('data.delete')}
-            </Button>
-          </>
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
+        busy={mutation.isPending}
+        onConfirm={() =>
+          mutation.mutate([{ op: 'plan.delete', input: { name: target } }], {
+            onSuccess: () => {
+              draft.reset();
+              setConfirmDelete(false);
+              onClosed();
+            },
+            onError: () => setConfirmDelete(false),
+          })
         }
-      >
-        {null}
-      </ModalDialog>
+      />
     </>
   );
 }
