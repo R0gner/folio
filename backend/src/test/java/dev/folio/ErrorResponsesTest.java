@@ -161,6 +161,53 @@ class ErrorResponsesTest {
     }
 
     @Test
+    void writeValidationErrorsCarryStableCodes() throws Exception {
+        String cash = "e068fb14-2554-427e-b2d0-30dcc6e15717";
+        try (TestApp app = TestApp.start(tempDir)) {
+            app.changes("""
+                {"changes":[{"op":"account.create","input":{"name":"Duplicate Target"}}]}""", 200);
+            JsonNode duplicate = app.changes("""
+                {"changes":[{"op":"account.create","input":{"name":"duplicate target"}}]}""", 409);
+            assertEquals("account-exists", duplicate.get("code").asText(), duplicate.toString());
+            assertEquals("duplicate target", duplicate.at("/params/name").asText());
+            assertTrue(duplicate.get("detail").asText().contains("already exists"), duplicate.toString());
+
+            JsonNode depotDup = app.json("POST", "/api/v1/files/sample/changes", """
+                {"changes":[{"op":"depot.create","input":{"name":"Brokerage Account"}}]}""", 409);
+            assertEquals("depot-exists", depotDup.get("code").asText(), depotDup.toString());
+
+            JsonNode delete = app.changes("""
+                {"changes":[{"op":"account.delete","input":{"uuid":"%s"}}]}""".formatted(cash), 422);
+            assertEquals("account-has-transactions", delete.get("code").asText(), delete.toString());
+            assertEquals("Deposit Account", delete.at("/params/name").asText());
+            assertTrue(delete.get("detail").asText().contains("retire"), delete.toString());
+
+            JsonNode currency = app.changes("""
+                {"changes":[{"op":"account.update","input":{"uuid":"%s","currency":"USD"}}]}""".formatted(cash), 422);
+            assertEquals("account-currency-locked", currency.get("code").asText(), currency.toString());
+            assertEquals("Deposit Account", currency.at("/params/name").asText());
+
+            String badBatch = """
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"DEPOSIT","date":"2026-04-01","amount":10,"fees":1,"accountUuid":"%s"}]}}]}""".formatted(cash);
+            JsonNode batch = app.changes(badBatch, 422);
+            assertEquals("batch-validation-failed", batch.get("code").asText(), batch.toString());
+            assertTrue(batch.get("detail").asText().contains("transactions[0]"), batch.toString());
+            assertTrue(batch.get("detail").asText().contains("Batch validation failed (1 error(s))"), batch.toString());
+
+            JsonNode batchRoute = app.json("POST", "/api/v1/files/sample/transactions", """
+                {"transactions":[{"type":"DEPOSIT","date":"2026-04-01","amount":10,"fees":1,"accountUuid":"%s"}]}"""
+                .formatted(cash), 422);
+            assertEquals("batch-validation-failed", batchRoute.get("code").asText(), batchRoute.toString());
+
+            JsonNode invalidInput = app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"DEPOSIT","date":"2026-13-45","amount":10,"accountUuid":"%s"}]}}]}""".formatted(cash), 422);
+            assertEquals("invalid-input", invalidInput.get("code").asText(), invalidInput.toString());
+        }
+    }
+
+    @Test
     void notFoundErrorsCarryCodes() throws Exception {
         String zero = "00000000-0000-0000-0000-000000000000";
         try (TestApp app = TestApp.start(tempDir)) {

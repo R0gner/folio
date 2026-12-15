@@ -85,6 +85,7 @@ export type {
   WatchlistEntry,
   WatchlistState as Watchlist,
   WatchlistsReport as WatchlistsResponse,
+  WriteWarning,
   YearlyEarnings as DividendByYear,
 } from './generated';
 

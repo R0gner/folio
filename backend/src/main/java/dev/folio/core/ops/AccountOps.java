@@ -5,9 +5,11 @@ import static dev.folio.core.CoreStrings.trimToNull;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.ErrorCode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Client;
@@ -90,7 +92,8 @@ public final class AccountOps {
                         String currency = currency(client, in.currency());
                         if (!currency.equals(account.getCurrencyCode())) {
                             if (!account.getTransactions().isEmpty()) {
-                                throw new CoreValidationException("Cannot change the currency of '" + account.getName()
+                                throw new CoreValidationException(ErrorCode.ACCOUNT_CURRENCY_LOCKED,
+                                    Map.of("name", account.getName()), "Cannot change the currency of '" + account.getName()
                                     + "' because it has transactions.");
                             }
                             account.setCurrencyCode(currency);
@@ -107,16 +110,19 @@ public final class AccountOps {
                 (client, in, ctx) -> {
                     Account account = requireAccount(client, Inputs.required(in.uuid(), "uuid"));
                     if (!account.getTransactions().isEmpty()) {
-                        throw new CoreValidationException("Cash account '" + account.getName() + "' has "
+                        throw new CoreValidationException(ErrorCode.ACCOUNT_HAS_TRANSACTIONS,
+                            Map.of("name", account.getName()), "Cash account '" + account.getName() + "' has "
                             + account.getTransactions().size() + " transaction(s); retire it instead.");
                     }
                     for (Portfolio p : client.getPortfolios()) {
                         if (p.getReferenceAccount() == account) {
-                            throw new CoreValidationException("Cash account '" + account.getName()
+                            throw new CoreValidationException(ErrorCode.ACCOUNT_IS_REFERENCE,
+                                Map.of("name", account.getName(), "depot", p.getName()),
+                                "Cash account '" + account.getName()
                                 + "' is the reference account of depot '" + p.getName() + "'.");
                         }
                     }
-                    requireNoPlan(client, account, "Cash account '" + account.getName() + "'");
+                    requireNoPlan(client, account, account.getName(), "Cash account '" + account.getName() + "'");
                     client.removeAccount(account);
                     return OpOutcome.changed(account.getUUID(), new Deleted(account.getUUID(), "ACCOUNT", account.getName()),
                         "Deleted cash account '" + account.getName() + "' (" + account.getUUID() + ")").on(account.getName());
@@ -162,10 +168,11 @@ public final class AccountOps {
                 (client, in, ctx) -> {
                     Portfolio depot = requireDepot(client, Inputs.required(in.uuid(), "uuid"));
                     if (!depot.getTransactions().isEmpty()) {
-                        throw new CoreValidationException("Depot '" + depot.getName() + "' has "
+                        throw new CoreValidationException(ErrorCode.DEPOT_HAS_TRANSACTIONS,
+                            Map.of("name", depot.getName()), "Depot '" + depot.getName() + "' has "
                             + depot.getTransactions().size() + " transaction(s); retire it instead.");
                     }
-                    requireNoPlan(client, depot, "Depot '" + depot.getName() + "'");
+                    requireNoPlan(client, depot, depot.getName(), "Depot '" + depot.getName() + "'");
                     client.removePortfolio(depot);
                     return OpOutcome.changed(depot.getUUID(), new Deleted(depot.getUUID(), "PORTFOLIO", depot.getName()),
                         "Deleted depot '" + depot.getName() + "' (" + depot.getUUID() + ")").on(depot.getName());
@@ -216,10 +223,12 @@ public final class AccountOps {
             p.getNote(), ref != null ? ref.getUUID() : null, p.isRetired());
     }
 
-    private static void requireNoPlan(Client client, Object owner, String label) {
+    private static void requireNoPlan(Client client, Object owner, String name, String label) {
         for (name.abuchen.portfolio.model.InvestmentPlan p : client.getPlans()) {
             if (p.getAccount() == owner || p.getPortfolio() == owner) {
-                throw new CoreValidationException(label + " is used by savings plan '" + p.getName() + "'.");
+                throw new CoreValidationException(ErrorCode.ACCOUNT_IN_PLAN,
+                    Map.of("name", name, "plan", p.getName()),
+                    label + " is used by savings plan '" + p.getName() + "'.");
             }
         }
     }
@@ -228,7 +237,8 @@ public final class AccountOps {
         if (trimToNull(raw) == null) return client.getBaseCurrency();
         String code = raw.trim().toUpperCase(Locale.ROOT);
         if (CurrencyUnit.getInstance(code) == null) {
-            throw new CoreValidationException("Unknown currency '" + raw + "'.");
+            throw new CoreValidationException(ErrorCode.CURRENCY_UNKNOWN, Map.of("currency", raw.trim()),
+                "Unknown currency '" + raw + "'.");
         }
         return code;
     }
@@ -236,7 +246,8 @@ public final class AccountOps {
     private static void requireUniqueAccountName(Client client, String name, Account self) {
         for (Account a : client.getAccounts()) {
             if (a != self && name.equalsIgnoreCase(a.getName())) {
-                throw new CoreDuplicateException("A cash account named '" + name + "' already exists (uuid=" + a.getUUID() + ").");
+                throw new CoreDuplicateException(ErrorCode.ACCOUNT_EXISTS, Map.of("name", name),
+                    "A cash account named '" + name + "' already exists (uuid=" + a.getUUID() + ").");
             }
         }
     }
@@ -244,18 +255,21 @@ public final class AccountOps {
     private static void requireUniqueDepotName(Client client, String name, Portfolio self) {
         for (Portfolio p : client.getPortfolios()) {
             if (p != self && name.equalsIgnoreCase(p.getName())) {
-                throw new CoreDuplicateException("A depot named '" + name + "' already exists (uuid=" + p.getUUID() + ").");
+                throw new CoreDuplicateException(ErrorCode.DEPOT_EXISTS, Map.of("name", name),
+                    "A depot named '" + name + "' already exists (uuid=" + p.getUUID() + ").");
             }
         }
     }
 
     public static Account requireAccount(Client client, String uuid) {
         return client.getAccounts().stream().filter(a -> uuid.equals(a.getUUID())).findFirst()
-            .orElseThrow(() -> new CoreNotFoundException("No cash account with uuid '" + uuid + "'."));
+            .orElseThrow(() -> new CoreNotFoundException(ErrorCode.ACCOUNT_NOT_FOUND, Map.of("uuid", uuid),
+                "No cash account with uuid '" + uuid + "'."));
     }
 
     public static Portfolio requireDepot(Client client, String uuid) {
         return client.getPortfolios().stream().filter(p -> uuid.equals(p.getUUID())).findFirst()
-            .orElseThrow(() -> new CoreNotFoundException("No depot with uuid '" + uuid + "'."));
+            .orElseThrow(() -> new CoreNotFoundException(ErrorCode.ACCOUNT_NOT_FOUND, Map.of("uuid", uuid),
+                "No depot with uuid '" + uuid + "'."));
     }
 }

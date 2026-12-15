@@ -88,6 +88,8 @@ class WriteNoOpAndAuditTest {
                 {"changes":[{"op":"instrument.refreshQuotes","input":{"uuid":"%s"}}]}""".formatted(uuid), 200);
             assertFalse(res.get("changed").asBoolean(), res.toString());
             assertTrue(res.get("backupId").isNull());
+            assertEquals("no-new-quotes", res.get("warnings").get(0).get("code").asText(), res.toString());
+            assertEquals("Unreachable", res.get("warnings").get(0).at("/params/security").asText(), res.toString());
             assertTrue(res.get("warnings").toString().contains("No new quotes"), res.toString());
             assertEquals(before, Trace.of(app));
         }

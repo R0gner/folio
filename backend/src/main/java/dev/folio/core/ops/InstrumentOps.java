@@ -1,6 +1,7 @@
 package dev.folio.core.ops;
 
 import dev.folio.core.ErrorCode;
+import dev.folio.core.WarningCode;
 import static dev.folio.core.CoreStrings.trimToNull;
 
 import dev.folio.core.CoreErrors.CoreDuplicateException;
@@ -14,6 +15,7 @@ import dev.folio.core.model.Nullable;
 import dev.folio.core.model.WriteModels.AssignTaxonomiesRequest;
 import dev.folio.core.model.WriteModels.AssignedTaxonomyResult;
 import dev.folio.core.model.WriteModels.TaxonomyAssignmentInput;
+import dev.folio.core.model.WriteModels.WriteWarning;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -287,7 +289,10 @@ public final class InstrumentOps {
                     // The preview cannot know what the feed returns; it reports a change so the commit runs.
                     // A commit that finds no new quotes is a no-op, and the executor then writes nothing.
                     boolean fetched = !ctx.preview() && fetchHistorical(sec);
-                    if (!ctx.preview() && !fetched) ctx.warn("No new quotes for '" + sec.getName() + "'.");
+                    if (!ctx.preview() && !fetched) {
+                        ctx.warn(WriteWarning.of(WarningCode.NO_NEW_QUOTES, java.util.Map.of("security", sec.getName()),
+                            "No new quotes for '" + sec.getName() + "'."));
+                    }
                     PricesChanged res = new PricesChanged(sec.getUUID(), sec.getPrices().size() - before,
                         sec.getPrices().size());
                     String summary = "Refreshed quotes of '" + sec.getName() + "'";
@@ -535,7 +540,8 @@ public final class InstrumentOps {
         if (trimToNull(raw) == null) return null;
         String code = raw.trim().toUpperCase(Locale.ROOT);
         if (name.abuchen.portfolio.money.CurrencyUnit.getInstance(code) == null) {
-            throw new CoreValidationException("Unknown currency '" + raw + "'.");
+            throw new CoreValidationException(ErrorCode.CURRENCY_UNKNOWN, java.util.Map.of("currency", raw.trim()),
+                "Unknown currency '" + raw + "'.");
         }
         return code;
     }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { AccountsResponse, InstrumentsResponse, TransactionDraft } from '@/api/types';
+import type { AccountsResponse, InstrumentsResponse, TransactionDraft, WriteWarning } from '@/api/types';
 import { AccountSelect, EditorPane, FieldRow, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -36,6 +36,7 @@ import {
   parseNumber,
   toChanges,
 } from '@/lib/bookingForm';
+import { warningMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 import { dataTransactionPath } from '@/lib/routes';
 
@@ -51,7 +52,7 @@ export function DataTransactionsPage() {
   const back = useBack();
   const { target = NEW } = useParams<{ target: string }>();
   const [params] = useSearchParams();
-  const [warnings, setWarnings] = useState<string[]>([]);
+  const [warnings, setWarnings] = useState<WriteWarning[]>([]);
   const accountsQuery = useAccountsQuery();
   const instrumentsQuery = useInstrumentsQuery();
 
@@ -106,8 +107,8 @@ function BookingEditor({
   params: URLSearchParams;
   accounts: AccountsResponse;
   instruments: InstrumentsResponse;
-  warnings: string[];
-  onSaved: (uuid: string, warnings: string[]) => void;
+  warnings: WriteWarning[];
+  onSaved: (uuid: string, warnings: WriteWarning[]) => void;
   onClosed: () => void;
   onDuplicate: (uuid: string) => void;
 }) {
@@ -162,8 +163,8 @@ function BookingForm({
   params: URLSearchParams;
   accounts: AccountsResponse;
   instruments: InstrumentsResponse;
-  warnings: string[];
-  onSaved: (uuid: string, warnings: string[]) => void;
+  warnings: WriteWarning[];
+  onSaved: (uuid: string, warnings: WriteWarning[]) => void;
   onClosed: () => void;
   onDuplicate: (uuid: string) => void;
   title?: string;
@@ -295,7 +296,7 @@ function BookingForm({
         {warnings.length > 0 && !draft.dirty && (
           <Notice tone="warning">
             {warnings.map((w) => (
-              <p key={w}>{w}</p>
+              <p key={`${w.code}:${w.message}`}>{warningMessage(w)}</p>
             ))}
           </Notice>
         )}

@@ -157,7 +157,7 @@ export interface BatchTransactionResponse {
   backupId: string | null;
   created: CreatedTransactionSummary[];
   skippedDuplicates: SkippedDuplicateItem[];
-  warnings: string[];
+  warnings: WriteWarning[];
 }
 
 export interface BrokerCashInput {
@@ -246,7 +246,7 @@ export interface ChangesetResponse {
   backupId: string | null;
   changed: boolean;
   results: ChangeResult[];
-  warnings: string[];
+  warnings: WriteWarning[];
 }
 
 export interface CreateFileRequest {
@@ -1363,6 +1363,15 @@ export interface WatchlistState {
 export interface WatchlistsReport {
   fileId: string;
   watchlists: WatchlistState[];
+}
+
+export interface WriteWarning {
+  /** Stable warning code; clients translate warnings.<code>. */
+  code: string;
+  /** Parameters of the translated warning message. */
+  params: Record<string, unknown>;
+  /** English warning text for API/MCP clients and logs. */
+  message: string;
 }
 
 export interface YearlyEarnings {

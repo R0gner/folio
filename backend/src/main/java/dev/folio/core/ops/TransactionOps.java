@@ -5,6 +5,7 @@ import dev.folio.core.model.WriteModels.BatchTransactionCoreResult;
 import dev.folio.core.model.WriteModels.BatchTransactionRequest;
 import dev.folio.core.model.WriteModels.CreateTransactionItem;
 import dev.folio.core.model.WriteModels.CreatedTransactionSummary;
+import dev.folio.core.model.WriteModels.WriteWarning;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -50,7 +51,7 @@ public final class TransactionOps {
     ) {}
 
     /** The transaction is re-booked, so it gets a new UUID; {@code item} is what is booked now. */
-    public record Updated(String previousUuid, String uuid, CreateTransactionItem item, List<String> warnings) {}
+    public record Updated(String previousUuid, String uuid, CreateTransactionItem item, List<WriteWarning> warnings) {}
 
     private static CreateTransactionItem overlay(CreateTransactionItem c, UpdateInput u) {
         return new CreateTransactionItem(

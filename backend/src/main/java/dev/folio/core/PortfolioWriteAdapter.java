@@ -6,6 +6,7 @@ import static dev.folio.core.PpNumberUtil.round2;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.WarningCode;
 import dev.folio.core.model.WriteModels.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -65,7 +66,8 @@ public class PortfolioWriteAdapter {
      */
     public BatchTransactionCoreResult applyTransactionBatch(Client client, BatchTransactionRequest request) {
         if (request == null || request.transactions() == null || request.transactions().isEmpty()) {
-            throw new CoreValidationException("Request must include a non-empty 'transactions' list.");
+            throw new CoreValidationException(ErrorCode.BATCH_VALIDATION_FAILED, Map.of(),
+                "Request must include a non-empty 'transactions' list.");
         }
 
         boolean skipDuplicates = request.skipDuplicates() == null || request.skipDuplicates();
@@ -89,7 +91,7 @@ public class PortfolioWriteAdapter {
 
         List<PreparedWrite> prepared = new ArrayList<>();
         List<SkippedDuplicateItem> skipped = new ArrayList<>();
-        List<String> warnings = new ArrayList<>();
+        List<WriteWarning> warnings = new ArrayList<>();
         List<String> validationErrors = new ArrayList<>();
 
         for (int i = 0; i < request.transactions().size(); i++) {
@@ -127,7 +129,8 @@ public class PortfolioWriteAdapter {
             if (extId != null && (existingExternalIds.contains(extId) || batchExternalIds.contains(extId))) {
                 String reason = "Duplicate externalId [ref:" + extId + "]";
                 if (!skipDuplicates) {
-                    throw new CoreDuplicateException("transactions[" + i + "]: " + reason);
+                    throw new CoreDuplicateException(ErrorCode.DUPLICATE_TRANSACTION, Map.of(),
+                        "transactions[" + i + "]: " + reason);
                 }
                 skipped.add(new SkippedDuplicateItem(i, typeStr, item.date(), extId, reason));
                 continue;
@@ -147,10 +150,12 @@ public class PortfolioWriteAdapter {
                 if (pw.duplicateReason != null) {
                     // Fix #11: When a NEW unique externalId is supplied, do NOT skip/409 on PP heuristic match — emit warning instead
                     if (extId != null) {
-                        warnings.add("transactions[" + i + "] (" + extId + "): " + pw.duplicateReason);
+                        warnings.add(WriteWarning.of(WarningCode.DUPLICATE_TRANSACTION,
+                            Map.of("externalId", extId), "transactions[" + i + "] (" + extId + "): " + pw.duplicateReason));
                     } else {
                         if (!skipDuplicates) {
-                            throw new CoreDuplicateException("transactions[" + i + "]: " + pw.duplicateReason);
+                            throw new CoreDuplicateException(ErrorCode.DUPLICATE_TRANSACTION, Map.of(),
+                                "transactions[" + i + "]: " + pw.duplicateReason);
                         }
                         skipped.add(new SkippedDuplicateItem(i, typeStr, item.date(), null, pw.duplicateReason));
                         continue;
@@ -166,7 +171,8 @@ public class PortfolioWriteAdapter {
         }
 
         if (!validationErrors.isEmpty()) {
-            throw new CoreValidationException("Batch validation failed (" + validationErrors.size() + " error(s)): "
+            throw new CoreValidationException(ErrorCode.BATCH_VALIDATION_FAILED, Map.of(),
+                "Batch validation failed (" + validationErrors.size() + " error(s)): "
                 + String.join("; ", validationErrors));
         }
 

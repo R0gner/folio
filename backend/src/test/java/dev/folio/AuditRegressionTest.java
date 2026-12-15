@@ -250,6 +250,10 @@ class AuditRegressionTest {
                 JsonNode fill2Json = JSON.readTree(fill2Res.body());
                 assertEquals(1, fill2Json.get("created").size());
                 assertFalse(fill2Json.get("warnings").isEmpty(), "PP heuristic match with new externalId should emit warning");
+                assertEquals("duplicate-transaction", fill2Json.get("warnings").get(0).get("code").asText(),
+                    fill2Json.toString());
+                assertEquals("fill-B", fill2Json.get("warnings").get(0).at("/params/externalId").asText(),
+                    fill2Json.toString());
 
                 // Fix #12: FEES transaction with fees unit -> 422
                 String badFees = """

@@ -4431,7 +4431,7 @@
           "warnings" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/WriteWarning"
             }
           }
         },
@@ -4741,7 +4741,7 @@
           "warnings" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/WriteWarning"
             }
           }
         },
@@ -9383,6 +9383,29 @@
         "required" : [
           "fileId",
           "watchlists"
+        ]
+      },
+      "WriteWarning" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "Stable warning code; clients translate warnings.<code>."
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "Parameters of the translated warning message."
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "English warning text for API/MCP clients and logs."
+          }
+        },
+        "required" : [
+          "code",
+          "params",
+          "message"
         ]
       },
       "YearlyEarnings" : {

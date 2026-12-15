@@ -1,6 +1,7 @@
 package dev.folio.core.model;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.folio.core.model.WriteModels.WriteWarning;
 import dev.folio.core.ops.Doc;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,7 @@ public final class ChangeModels {
         @Nullable String backupId,
         boolean changed,
         List<ChangeResult> results,
-        List<String> warnings
+        List<WriteWarning> warnings
     ) {}
 
     public record OperationInfo(

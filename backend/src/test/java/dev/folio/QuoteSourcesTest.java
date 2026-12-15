@@ -188,9 +188,14 @@ class QuoteSourcesTest {
     void everyErrorCodeIsTranslated() throws Exception {
         Path i18n = Path.of(System.getProperty("folio.frontend.dir", "../frontend"), "src", "i18n");
         for (String locale : java.util.List.of("de", "en")) {
-            JsonNode errors = TestApp.JSON.readTree(i18n.resolve(locale + ".json").toFile()).path("errors");
+            JsonNode root = TestApp.JSON.readTree(i18n.resolve(locale + ".json").toFile());
+            JsonNode errors = root.path("errors");
             for (dev.folio.core.ErrorCode code : dev.folio.core.ErrorCode.values()) {
                 assertTrue(errors.hasNonNull(code.id()), locale + ".json lacks errors." + code.id());
+            }
+            JsonNode warnings = root.path("warnings");
+            for (dev.folio.core.WarningCode code : dev.folio.core.WarningCode.values()) {
+                assertTrue(warnings.hasNonNull(code.id()), locale + ".json lacks warnings." + code.id());
             }
         }
     }

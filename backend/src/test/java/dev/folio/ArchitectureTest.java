@@ -11,6 +11,7 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
@@ -20,9 +21,12 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import dev.folio.core.CoreErrors;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PpBinaryZipWriter;
+import dev.folio.core.ops.AccountOps;
+import dev.folio.core.ops.TransactionOps;
 import dev.folio.service.AuditLogService;
 import dev.folio.service.MutationExecutor;
 import dev.folio.service.PersistenceService;
@@ -128,6 +132,23 @@ class ArchitectureTest {
             .orShould().callConstructor(FileOutputStream.class, java.io.File.class, boolean.class)
             .orShould().callConstructor(FileOutputStream.class, String.class)
             .orShould().callConstructor(FileOutputStream.class, java.io.File.class)
+            .check(MAIN);
+    }
+
+    /**
+     * Account and booking lifecycle errors are visible in the web UI, so they carry an {@link dev.folio.core.ErrorCode}
+     * and params; low-level field validation ({@code Inputs.required}) stays uncoded for API/MCP clients.
+     */
+    @Test
+    void accountAndTransactionOperationsUseCodedErrors() {
+        DescribedPredicate<JavaClass> coreErrors = belongToAnyOf(
+            CoreErrors.CoreValidationException.class, CoreErrors.CoreDuplicateException.class,
+            CoreErrors.CoreNotFoundException.class);
+        noClasses().that(belongToAnyOf(AccountOps.class, TransactionOps.class))
+            .should().callConstructorWhere(describe("an uncoded core error",
+                (JavaConstructorCall call) -> coreErrors.test(call.getTargetOwner())
+                    && call.getTarget().getRawParameterTypes().size() == 1))
+            .because("write errors shown in the UI need an ErrorCode so errors.<code> can translate them")
             .check(MAIN);
     }
 

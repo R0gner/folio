@@ -44,3 +44,4 @@ Preconditions:
 - Under `Active` with no active item left, desktop opens nothing and the list shows the no-active hint (it no longer jumps to a retired item).
 - `sample.xml` has no retired account or depot; retire one in the mask first to see `Active | All` filtering.
 - Back from a statement on phones restores the list's scroll position (`useScrollRestoration`); the header summary line wraps on phones instead of cutting the depot total.
+- Account/depot write errors carry stable codes translated by the UI (`account-exists`, `depot-exists`, `account-currency-locked`, `account-has-transactions`, `account-is-reference`, `depot-has-transactions`, `account-in-plan`, `invalid-input`); `detail` stays English for API/MCP agents.

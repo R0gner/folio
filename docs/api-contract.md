@@ -101,7 +101,8 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 
 - Every path under `/api/` answers with a problem body, whatever the `Accept` header: unknown routes are `404` (`not-found`), a request target Jetty cannot parse (e.g. `%zz`, `%00`) is `400`, a body over the server's 1 MB request limit is `413` (`code: request-too-large`). The web UI's SPA fallback serves `index.html` only for other paths; a missing `/assets/*` file is a plain `404`.
 - Not-found errors for entities carry a code: `file-not-found` (`file`), `account-not-found`, `instrument-not-found`, `transaction-not-found` (`uuid`), `taxonomy-not-found` (`id`), `backup-not-found`, `watchlist-not-found`.
-- JSON body errors: malformed JSON, an empty body or a literal `null` is `400`, as is a malformed `multipart/form-data` upload; well-formed JSON with a wrong value, type or unknown field is `422`, with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
+- Write validation errors carry stable codes too: duplicate names `account-exists` / `depot-exists` (409, `params.name`), deleting accounts or depots with transactions `account-has-transactions` / `depot-has-transactions` (422, `params.name`), changing the currency of an account with transactions `account-currency-locked` (422, `params.name`), deleting a depot's reference account `account-is-reference` (422, `params.name`, `params.depot`), deleting an account or depot used by a savings plan `account-in-plan` (422, `params.name`, `params.plan`), duplicate bookings `duplicate-transaction` (409), batch validation `batch-validation-failed` (422), and malformed values in write bodies `invalid-input` (422).
+- JSON body errors: malformed JSON, an empty body or a literal `null` is `400`, as is a malformed `multipart/form-data` upload; well-formed JSON with a wrong value, type or unknown field is `422` (`code: invalid-input`), with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
 - Unexpected `500`s carry `code: internal-error` (or `storage-failed` when the data folder could not be read or written) and a generic `detail`; the raw exception goes to the server log and the notices' `errorLog`.
 
 Standard problem types:
@@ -908,7 +909,7 @@ Optional `time` (`HH:mm`) sets the booking time (default midnight).
 
 **Idempotency & Dry-Run:**
 - `externalId` is stored portably in `transaction.note` as `[ref:<externalId>]`. User `note` must not contain `[ref:` (rejected with `422`).
-- Duplicates are detected via `[ref:<externalId>]` scan AND PP's `DetectDuplicatesAction`. When a transaction carries a **new, unseen `externalId`**, a PP heuristic match emits a `warnings` entry rather than skipping/409 (allowing legitimate same-day partial fills or split savings plans).
+- Duplicates are detected via `[ref:<externalId>]` scan AND PP's `DetectDuplicatesAction`. When a transaction carries a **new, unseen `externalId`**, a PP heuristic match emits a structured `warnings` entry (`{code: "duplicate-transaction", params: {externalId}, message}`) rather than skipping/409 (allowing legitimate same-day partial fills or split savings plans). The same `warnings` shape is returned by `POST /changes` (section 17).
 - `dryRun` uses OR logic (`query ?dryRun=true || body.dryRun == true`). All items are validated before mutating anything; any validation error aborts atomically (`422 unprocessable-entity`), and any duplicate with `skipDuplicates=false` aborts atomically (`409 conflict`).
 
 Response (`201 Created` on commit, `200 OK` on `dryRun=true`):
@@ -1365,10 +1366,13 @@ Response `200`:
 }
 ```
 
-- `warnings`: non-fatal findings. Like PP desktop, a sale or depot transfer of more shares than the depot
-  holds is booked (no `422`); when the changeset leaves a depot with negative shares of a security it did not
-  have before, `warnings` carries PP's consistency-check message, e.g.
-  `"Security 'X' in portfolio 'Y' has negative shares: -2"`.
+- `warnings`: non-fatal findings as structured objects `{code, params, message}`. `code` + `params` let the
+  web UI translate `warnings.<code>`; `message` is the English fallback for agents and logs. Codes:
+  `negative-shares` (`security`, `portfolio`, `shares`; a sale or depot transfer of more shares than the depot
+  holds is booked like PP desktop, no `422`, and reported once per newly negative position, e.g.
+  `Security 'X' in portfolio 'Y' has negative shares: -2`), `duplicate-transaction` (`externalId`; a new
+  `externalId` booking that PP's duplicate heuristic matches is booked with a warning), `no-new-quotes`
+  (`security`; `instrument.refreshQuotes` found nothing new).
 - One pre-write snapshot (`backupId`) and one audit entry per changeset (`action` is the operation's
   own action for a single change, `CHANGESET_APPLIED` otherwise; `operations` lists the names).
 - `changed: false` (e.g. every transaction a duplicate, an update whose values are already set, a

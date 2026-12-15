@@ -30,7 +30,12 @@ class PpReportedStatesTest {
                 .formatted(MERCEDES, BROKERAGE_DEPOT, DEPOSIT_ACCOUNT), 200);
             assertTrue(res.get("changed").asBoolean(), res.toString());
             assertEquals(1, res.get("warnings").size(), res.toString());
-            assertTrue(res.get("warnings").get(0).asText().contains("Mercedes"), res.toString());
+            JsonNode writeWarning = res.get("warnings").get(0);
+            assertEquals("negative-shares", writeWarning.get("code").asText(), res.toString());
+            assertTrue(writeWarning.at("/params/security").asText().contains("Mercedes"), res.toString());
+            assertEquals("Brokerage Account", writeWarning.at("/params/portfolio").asText(), res.toString());
+            assertEquals("-2", writeWarning.at("/params/shares").asText(), res.toString());
+            assertTrue(writeWarning.get("message").asText().contains("Mercedes"), res.toString());
 
             JsonNode holdings = app.get("/api/v1/files/sample/holdings");
             JsonNode mercedes = find(holdings.get("holdings"), "securityUuid", MERCEDES);
