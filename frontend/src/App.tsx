@@ -182,6 +182,7 @@ function FolioRoutes() {
           <Route path="/data/plans" element={<DataPlansPage />} />
           <Route path="/data/plans/new" element={<DataPlansPage creating />} />
           <Route path="/data/plans/edit/:target" element={<DataPlansPage />} />
+          <Route path="/data/taxonomies" element={<DataTaxonomiesPage />} />
           <Route path="/data/taxonomies/:target" element={<DataTaxonomiesPage />} />
           <Route path="/data/accounts" element={<DataAccountsPage />} />
           <Route path="/data/accounts/:kind/:target" element={<DataAccountsPage />} />

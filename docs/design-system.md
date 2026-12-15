@@ -21,7 +21,8 @@ Composition flows strictly **upward** (Tier 1 → Tier 4). Lower tiers never dep
 ├─────────────────────────────────────────────────────────────────────────┤
 │ Tier 2 · Primitives                                                     │
 │   Button · Input · Select · ColorPicker · Switch · Badge · FormField ·  │
-│   PageTabs · SegmentedControl · TimeframeBar · Notice · Fab · PageMenu  │
+│   EditableTitle · PageTabs · SegmentedControl · TimeframeBar · Notice · │
+│   Fab · PageMenu                                                        │
 ├─────────────────────────────────────────────────────────────────────────┤
 │ Tier 1 · Foundations & Tokens                                           │
 │   Semantic colors (Light/Dark + WCAG AA pairs) · Typography &           │
@@ -116,6 +117,10 @@ Every `<Button>` carries one explicit semantic role.
   - **16 curated colors (`COLOR_PALETTE` in `lib/color.ts`):** Chart-harmonious colors tested in both Light and Dark modes (4×4 at 48 px on touch, 8×2 at 32 px on desktop mouse, keyboard arrow navigation, contrast-checked checkmark via `contrastInkFor`).
   - **Custom color support:** Validated `#RRGGBB` monospace hex input + expandable pure-React 2D HSV saturation/brightness square and hue slider so any color imported from Portfolio Performance remains losslessly editable.
   - **Contextual secondary helpers:** Optional `parentColor` ("Inherit parent") and `usedColors` ("Auto colour", picks the least-used swatch via `pickAutoColor`), always rendered as `variant="secondary"` buttons.
+- **`EditableTitle` (`components/ui/EditableTitle.tsx`):** Inline-editable heading for maintenance masks (wired via `PageHeader editableTitle=` so `[data-page-title]` and top-bar scroll takeover stay intact):
+  - **View mode:** Large heading plus compact `variant="ghost"` pencil button (`tap:h-11 tap:w-11` on touch). On fine-pointer desktop, hovering the title shows a subtle affordance and clicking either title or pencil enters edit mode; on touch, only the pencil opens edit mode.
+  - **Edit mode:** Auto-focused `<Input>` with `variant="default"` Save (`Check`, `busy` guard) and `variant="secondary"` Cancel (`X`) buttons (`gap-2`), supporting `Enter` to save, `Escape` to cancel, empty/unchanged validation, and inline `MutationError`.
+  - **Read-only (`disabled`):** Renders a clean static heading with no edit trigger or hover interaction.
 
 ### Navigation & View Switchers
 
@@ -165,7 +170,7 @@ Every route in `lib/routes.ts` belongs to one of four page types:
 |---|---|---|---|---|
 | **Analysis overview** | Overview, Holdings, Transactions, Accounts & Depots, Allocation, Dividends, Trades | `analysis` (file + account/depot + category + import/quotes) | `usePageActions`: desktop top bar **`PageActionBar`** (all contextual actions in one `⋯` menu); phone shell `⋯` sheet | **No** — keeps analysis pages calm |
 | **Object detail** | Security detail (`/securities/:id`), Account/Depot detail (`/accounts/:id`) | `object` (file + import/quotes) | `usePageActions` (`PageActionBar` `⋯` menu on desktop, shell `⋯` sheet on phones); `PageHeader variant="detail"` | **No** |
-| **Editing / Maintenance mask** (`editing: true`) | Watchlists, Securities, Savings plans, Files, plus contextual masks (`/data/accounts`, `/data/taxonomies`, `/data/transactions`) | `object` (file switcher locked on unsaved edits) | `PrimaryAction` (filled button in header from `md`, `Fab` on phones, hidden while an editor is open); Save/Discard/Delete in `EditorPane` | **Yes** (single primary create/save action) |
+| **Editing / Maintenance mask** (`editing: true`) | Watchlists, Securities, Classifications, Savings plans, Files, plus contextual masks (`/data/accounts`, `/data/transactions`) | `object` (file switcher locked on unsaved edits) | `PrimaryAction` (filled button in header from `md`, `Fab` on phones, hidden while an editor is open); primary object actions (inline `EditableTitle`, Delete) directly visible in the mask header; Save/Discard/Delete in `EditorPane` | **Yes** (single primary create/save action) |
 | **App page** | Settings, Log, Alerts | `app` (no portfolio filters, no import/quotes) | Inline controls or `BottomSheet` | Only for saving settings (`default`) |
 
 ### Desktop `PageActionBar`

@@ -22,6 +22,7 @@ import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
+import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
@@ -61,9 +62,11 @@ export function DataSecuritiesPage() {
   const tab: SecurityEditTab = SECURITY_EDIT_TABS.includes(tabParam as SecurityEditTab) ? (tabParam as SecurityEditTab) : 'master';
   const instrumentsQuery = useInstrumentsQuery();
   const writeLock = useWriteLockReason();
-  // Switching securities on wide screens replaces the entry, so Back leaves the mask instead of stepping through rows.
+  const isSplit = useMediaQuery(SPLIT_QUERY);
+  // Desktop split view replaces history on row selection so Back leaves the mask in one click;
+  // below lg (single pane), opening the first item pushes so Back returns to the list.
   const open = (next: string, nextTab?: SecurityEditTab) =>
-    navigate(dataSecurityPath(next, nextTab), { replace: Boolean(target) });
+    navigate(dataSecurityPath(next, nextTab), { replace: isSplit || Boolean(target) });
 
   return (
     <Page>

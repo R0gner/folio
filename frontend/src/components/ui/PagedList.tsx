@@ -54,10 +54,12 @@ export type PagedListProps<T> = RowBehaviour<T> & {
   borderedTop?: boolean;
   className?: string;
   /**
-   * Quick removal (watchlist entries): swipe a card left on phones, a hover button on desktop (always visible on touch screens, which cannot hover).
-   * The caller removes optimistically and offers undo (`Snackbar`). Never on pages with swipe tabs.
+   * Quick removal (watchlist entries, classifications): swipe a card left on phones, a hover button on desktop
+   * (always visible on touch screens, which cannot hover). Pass `confirm: true` when `onRemove` opens a
+   * `ConfirmDialog` instead of removing optimistically, so the phone row snaps back cleanly on cancel.
+   * Never on pages with swipe tabs.
    */
-  removable?: { onRemove: (row: T) => void; label: (row: T) => string };
+  removable?: { onRemove: (row: T) => void; label: (row: T) => string; confirm?: boolean };
 };
 
 /**
@@ -189,6 +191,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
                 row={rowProps}
                 onRemove={() => removable.onRemove(row)}
                 removeLabel={removable.label(row)}
+                confirm={removable.confirm}
               />
             ) : (
               <li key={getRowKey(row)}>
@@ -228,14 +231,15 @@ function removeColumn<T>(removable: NonNullable<PagedListProps<T>['removable']>)
   };
 }
 
-type SwipeRowProps = { row: ComponentProps<'div'>; onRemove: () => void; removeLabel: string };
+type SwipeRowProps = { row: ComponentProps<'div'>; onRemove: () => void; removeLabel: string; confirm?: boolean };
 
 /**
  * Phone card that can be pulled left to remove it: a red bin shows behind it; past 40 % of the
- * width it slides out and collapses, otherwise it springs back. Vertical scrolling stays native
- * (`touch-action: pan-y`), and the page-tab swipe ignores it (`data-swipe-ignore`).
+ * width it slides out and collapses (or snaps back immediately when `confirm` opens a dialog),
+ * otherwise it springs back. Vertical scrolling stays native (`touch-action: pan-y`), and the
+ * page-tab swipe ignores it (`data-swipe-ignore`).
  */
-function SwipeRow({ row: { className, children, ...row }, onRemove, removeLabel }: SwipeRowProps) {
+function SwipeRow({ row: { className, children, ...row }, onRemove, removeLabel, confirm = false }: SwipeRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const drag = useRef({ x0: 0, y0: 0, dx: 0, mode: null as 'h' | 'v' | null });
@@ -270,13 +274,18 @@ function SwipeRow({ row: { className, children, ...row }, onRemove, removeLabel 
         const row = rowRef.current;
         const width = row?.offsetWidth ?? 1;
         if (-d.dx > width * 0.4 && row) {
-          setX(-width, true);
-          row.style.height = `${row.offsetHeight}px`;
-          requestAnimationFrame(() => {
-            row.style.transition = 'height 180ms ease-in 120ms';
-            row.style.height = '0px';
-          });
-          setTimeout(onRemove, 320);
+          if (confirm) {
+            setX(0, true);
+            onRemove();
+          } else {
+            setX(-width, true);
+            row.style.height = `${row.offsetHeight}px`;
+            requestAnimationFrame(() => {
+              row.style.transition = 'height 180ms ease-in 120ms';
+              row.style.height = '0px';
+            });
+            setTimeout(onRemove, 320);
+          }
         } else {
           setX(0, true);
         }

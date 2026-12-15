@@ -24,6 +24,7 @@
     "primary": "Hauptnavigation",
     "mobile": "Mobile Navigation",
     "dataSecurities": "Wertpapiere",
+    "dataTaxonomies": "Klassifizierungen",
     "dataPlans": "Sparpläne",
     "dataFiles": "Dateien"
   },
@@ -187,7 +188,7 @@
     "empty": "Keine Dividendenzahlungen im gewählten Zeitraum gefunden."
   },
   "taxonomies": {
-    "title": "Klassifizierungen & Allokation",
+    "title": "Allokation",
     "selectTaxonomy": "Klassifizierung",
     "donutView": "Donut",
     "historyView": "Verlauf",
@@ -1080,6 +1081,9 @@
       "priceRemoved": "Kurs vom {{date}} gelöscht"
     },
     "taxonomies": {
+      "title": "Klassifizierungen",
+      "none": "Noch keine Klassifizierungen",
+      "categoriesColumn": "Kategorien",
       "edit": "Klassifizierung bearbeiten",
       "new": "Neue Klassifizierung",
       "newCategory": "Neue Kategorie",
@@ -1105,6 +1109,7 @@
       "taxonomy": "Klassifizierung",
       "renameClassification": "Klassifizierung umbenennen",
       "deleteClassification": "Klassifizierung löschen",
+      "deleteClassificationFor": "{{name}} löschen",
       "deleteTaxonomyText": "Die Klassifizierung mit allen Kategorien und Zuordnungen wird gelöscht.",
       "deleteCategoryText": "Die Kategorie mit Unterkategorien und Zuordnungen wird gelöscht.",
       "deleteCategoryImpact": "Dabei werden die Kategorie sowie {{subcategories}} Unterkategorien und {{assignments}} Zuordnungen gelöscht.",
@@ -1112,6 +1117,7 @@
       "color": "Farbe",
       "quickColors": "Schnellauswahl Farben",
       "weight": "Zielgewicht %",
+      "weightOptionalHint": "Optional für Rebalancing (Portfolio Performance setzt neue Kategorien standardmäßig auf 100 %).",
       "weightComplete": "100 %",
       "weightRemaining": "{{percent}} % offen",
       "weightOver": "+{{percent}} % über 100 %",
@@ -1289,6 +1295,10 @@
     "hide": "{{name}} ausblenden",
     "reset": "Standard",
     "apply": "Übernehmen"
+  },
+  "editableTitle": {
+    "rename": "Umbenennen",
+    "emptyError": "Der Name darf nicht leer sein."
   },
   "colorPicker": {
     "title": "Farbe wählen",

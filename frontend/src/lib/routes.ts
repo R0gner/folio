@@ -12,6 +12,7 @@ import {
   FolderOpen,
   PieChart,
   Settings,
+  Tags,
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
   { to: '/data/securities', labelKey: 'nav.dataSecurities', icon: Layers, section: 'data', writeOnly: true, editing: true },
+  { to: '/data/taxonomies', labelKey: 'nav.dataTaxonomies', icon: Tags, section: 'data', writeOnly: true, editing: true },
   { to: '/data/plans', labelKey: 'nav.dataPlans', icon: CalendarSync, section: 'data', writeOnly: true, editing: true },
   { to: '/data/files', labelKey: 'nav.dataFiles', icon: FolderOpen, section: 'data', writeOnly: true, editing: true },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
@@ -89,7 +91,7 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/data\/securities\/.+/, parent: '/data/securities' },
   { pattern: /^\/data\/plans\/.+/, parent: '/data/plans' },
   { pattern: /^\/data\/files\/.+/, parent: '/data/files' },
-  { pattern: /^\/data\/taxonomies\/.+/, parent: '/taxonomies' },
+  { pattern: /^\/data\/taxonomies\/.+/, parent: '/data/taxonomies' },
 ];
 
 /** Sidebar sections that start collapsed (rarely used): management views without an analysis counterpart. */
@@ -188,8 +190,9 @@ export function dataPlanPath(name?: string, create = false): string {
   return name ? `/data/plans/edit/${encodeURIComponent(name)}` : '/data/plans';
 }
 
-/** Classification mask of one taxonomy (`new` creates one); `category` opens a category (`new` adds one under `parent`). */
-export function dataTaxonomyPath(target: string, category?: string, parent?: string): string {
+/** Classification management overview (`/data/taxonomies`) or one taxonomy mask (`new` creates one); `category` opens a category (`new` adds one under `parent`). */
+export function dataTaxonomyPath(target?: string, category?: string, parent?: string): string {
+  if (!target) return '/data/taxonomies';
   const query = new URLSearchParams();
   if (category) query.set('category', category);
   if (parent) query.set('parent', parent);

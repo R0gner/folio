@@ -12,6 +12,7 @@ import {
   flattenCategories,
   freeWeight,
   fromPercent,
+  isUnconfiguredWeights,
   siblingWeightSummary,
   toPercent,
   TOP_LEVEL,
@@ -112,18 +113,21 @@ describe('sibling weight calculations and remaining-weight fill', () => {
       remaining: 500,
       overBy: 0,
       status: 'under',
+      unconfigured: false,
     });
     expect(siblingWeightSummary(flat, tree, TOP_LEVEL, { categoryId: 'energy', weight: 3000 })).toEqual({
       total: 10000,
       remaining: 0,
       overBy: 0,
       status: 'complete',
+      unconfigured: false,
     });
     expect(siblingWeightSummary(flat, tree, TOP_LEVEL, { categoryId: 'energy', weight: 4000 })).toEqual({
       total: 11000,
       remaining: 0,
       overBy: 1000,
       status: 'over',
+      unconfigured: false,
     });
     // New unsaved category adds to the existing siblings.
     expect(siblingWeightSummary(flat, tree, TOP_LEVEL, { weight: 500 })).toEqual({
@@ -131,7 +135,30 @@ describe('sibling weight calculations and remaining-weight fill', () => {
       remaining: 0,
       overBy: 0,
       status: 'complete',
+      unconfigured: false,
     });
+  });
+
+  it('detects PP unconfigured default weights (all 100% or all 0% for 2+ siblings)', () => {
+    expect(isUnconfiguredWeights([])).toBe(false);
+    expect(isUnconfiguredWeights([cat('only', [], 10000)])).toBe(false);
+    expect(isUnconfiguredWeights([cat('only', [], 0)])).toBe(false);
+    expect(isUnconfiguredWeights([cat('a', [], 10000), cat('b', [], 10000)])).toBe(true);
+    expect(isUnconfiguredWeights([cat('a', [], 0), cat('b', [], 0)])).toBe(true);
+    expect(isUnconfiguredWeights([cat('a', [], 10000), cat('b', [], 5000)])).toBe(false);
+    expect(isUnconfiguredWeights([cat('a', [], 10000), cat('b', [], 0)])).toBe(false);
+
+    const gicsTree = Array.from({ length: 16 }, (_, i) => cat(`s${i}`, [], 10000));
+    const gicsFlat = flattenCategories(gicsTree);
+    expect(siblingWeightSummary(gicsFlat, gicsTree, TOP_LEVEL)).toEqual({
+      total: 160000,
+      remaining: 0,
+      overBy: 150000,
+      status: 'over',
+      unconfigured: true,
+    });
+    // Editing one sibling to a real partial weight immediately exits the unconfigured state.
+    expect(siblingWeightSummary(gicsFlat, gicsTree, TOP_LEVEL, { categoryId: 's0', weight: 2000 }).unconfigured).toBe(false);
   });
 
   it('computes 1-click fill remaining weight cleanly', () => {

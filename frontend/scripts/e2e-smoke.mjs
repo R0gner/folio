@@ -77,6 +77,8 @@ function routes(ids) {
     ...(ids.account ? [`/data/accounts/${ids.account}`] : []),
     ...(ids.security ? [`/data/securities/${ids.security}`] : []),
     ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),
+    '/data/taxonomies/new',
+    ...(ids.taxonomy ? [`/data/taxonomies/${ids.taxonomy}`] : []),
     ...(ids.taxonomy && ids.category ? [`/data/taxonomies/${ids.taxonomy}?category=${ids.category}`] : []),
     '/dev/components',
   ];

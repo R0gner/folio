@@ -29,6 +29,8 @@ export interface SiblingWeightSummary {
   /** Weight above 100% (0 when total <= 10000). */
   overBy: number;
   status: 'complete' | 'under' | 'over';
+  /** True when 2+ siblings all carry PP's unconfigured default (all 100% or all 0%). */
+  unconfigured: boolean;
 }
 
 export interface VehicleRef {
@@ -169,6 +171,17 @@ export function freeWeight(
 }
 
 /**
+ * True when sibling categories have no target-weight split configured yet:
+ * PP's built-in templates default every category to 100% (`10000`), and newly created
+ * siblings may all sit at `0`. Only applies when there are 2+ siblings; a single category
+ * at 100% is a valid complete allocation.
+ */
+export function isUnconfiguredWeights(siblings: readonly { weight: number }[]): boolean {
+  if (siblings.length <= 1) return false;
+  return siblings.every((c) => c.weight === 10000) || siblings.every((c) => c.weight === 0);
+}
+
+/**
  * Computes the live sibling target-weight summary under `parentId`.
  * When `override` is provided, replaces the matching category's weight (or adds a new unsaved category's
  * weight when `categoryId` is omitted / not among the current siblings).
@@ -180,23 +193,30 @@ export function siblingWeightSummary(
   override?: { categoryId?: string; weight: number | null },
 ): SiblingWeightSummary {
   const siblings = siblingsOf(flat, root, parentId);
+  const effective: { weight: number }[] = [];
   let total = 0;
   let seenOverride = false;
   for (const c of siblings) {
     if (override && override.categoryId && c.id === override.categoryId) {
-      total += override.weight ?? 0;
+      const w = override.weight ?? 0;
+      total += w;
+      effective.push({ weight: w });
       seenOverride = true;
     } else {
       total += c.weight;
+      effective.push({ weight: c.weight });
     }
   }
   if (override && !seenOverride) {
-    total += override.weight ?? 0;
+    const w = override.weight ?? 0;
+    total += w;
+    effective.push({ weight: w });
   }
   const remaining = Math.max(0, 10000 - total);
   const overBy = Math.max(0, total - 10000);
   const status: SiblingWeightSummary['status'] = total === 10000 ? 'complete' : total < 10000 ? 'under' : 'over';
-  return { total, remaining, overBy, status };
+  const unconfigured = isUnconfiguredWeights(effective);
+  return { total, remaining, overBy, status, unconfigured };
 }
 
 /**

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
+import { EditableTitle, type EditableTitleProps } from '@/components/ui/EditableTitle';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useBack } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -37,6 +38,8 @@ interface PageHeaderProps {
   loading?: boolean;
   /** Detail only: optional custom label for the desktop back button (defaults to `controls.back`). */
   backLabel?: string;
+  /** Detail/pane only: enables inline title renaming via `EditableTitle` while preserving scroll-observer takeover. */
+  editableTitle?: Omit<EditableTitleProps, 'value' | 'as' | 'pageTitle'>;
   className?: string;
 }
 
@@ -160,8 +163,8 @@ const TOP_BAR_OFFSET = '-56px 0px 0px 0px';
  * has scrolled away (null once the header unmounts). Every page title goes through this: the top bar's
  * compact title depends on it.
  */
-function useTitleInView(report: (inView: boolean | null) => void) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
+function useTitleInView<T extends HTMLElement = HTMLHeadingElement>(report: (inView: boolean | null) => void) {
+  const titleRef = useRef<T>(null);
   useEffect(() => {
     const el = titleRef.current;
     if (!el) return;
@@ -184,10 +187,11 @@ function LargeTitleHeader({
   adornment,
   actions,
   backLabel,
+  editableTitle,
   className,
 }: PageHeaderProps & { framed: boolean }) {
   const { setDetailTitle, setLargeTitleInView } = usePortfolio();
-  const titleRef = useTitleInView(setLargeTitleInView);
+  const titleRef = useTitleInView<HTMLDivElement>(setLargeTitleInView);
   const Heading = framed ? 'h1' : 'h2';
 
   useEffect(() => {
@@ -197,16 +201,19 @@ function LargeTitleHeader({
 
   const header = (
     <div className={cn('flex items-start justify-between gap-3', !framed && className)}>
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="min-w-0 flex-1">
+        <div ref={titleRef} className="flex items-center gap-2 min-w-0">
           {leading}
-          <Heading
-            ref={titleRef}
-            data-page-title
-            className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words"
-          >
-            {title}
-          </Heading>
+          {editableTitle ? (
+            <EditableTitle value={title} as={framed ? 'h1' : 'h2'} pageTitle {...editableTitle} />
+          ) : (
+            <Heading
+              data-page-title
+              className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words"
+            >
+              {title}
+            </Heading>
+          )}
           {adornment}
         </div>
         {subtitle}
