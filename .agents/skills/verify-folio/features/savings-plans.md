@@ -27,3 +27,4 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 
 - Renaming changes the URL, because the name is the plan's address.
 - `autoGenerate` plans are booked by `PlanAutoBookingService` (backend): one `plan.execute` changeset per due plan, nothing written when nothing is due; a plan that fails (e.g. no price yet) is retried next hour.
+- A plan whose security is inactive (retired) still books, manually and automatically, without a warning. This is intended: PP does the same (#531, closed as not planned). Do not report it as a bug.
