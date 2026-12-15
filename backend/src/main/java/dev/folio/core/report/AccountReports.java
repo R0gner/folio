@@ -67,7 +67,9 @@ public final class AccountReports {
                 p.getReferenceAccount() != null ? p.getReferenceAccount().getUUID() : null,
                 p.isRetired(),
                 mv,
-                posCount
+                posCount,
+                blankToNull(p.getNote()),
+                p.getTransactions().size()
             ));
         }
 
@@ -82,7 +84,9 @@ public final class AccountReports {
                 a.getCurrencyCode(),
                 a.isRetired(),
                 nativeBal,
-                reportingBal
+                reportingBal,
+                blankToNull(a.getNote()),
+                a.getTransactions().size()
             ));
         }
 

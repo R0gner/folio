@@ -35,6 +35,8 @@ interface PageHeaderProps {
   tabs?: ReactNode;
   /** Detail only: data not there yet; keeps frame and back button, shows a title placeholder. */
   loading?: boolean;
+  /** Detail only: optional custom label for the desktop back button (defaults to `controls.back`). */
+  backLabel?: string;
   className?: string;
 }
 
@@ -46,17 +48,19 @@ export function PageHeader({ variant = 'section', loading, ...props }: PageHeade
   if (variant === 'section') return <SectionHeader {...props} />;
   if (loading) {
     return (
-      <DetailFrame className={props.className}>
+      <DetailFrame backLabel={props.backLabel} className={props.className}>
         <Skeleton className="h-10 w-64" />
       </DetailFrame>
     );
   }
   // Error state of a detail page: keep the frame and back button, nothing to title.
-  if (variant === 'detail' && !props.title) return <DetailFrame className={props.className}>{null}</DetailFrame>;
+  if (variant === 'detail' && !props.title) {
+    return <DetailFrame backLabel={props.backLabel} className={props.className}>{null}</DetailFrame>;
+  }
   return <LargeTitleHeader framed={variant === 'detail'} {...props} />;
 }
 
-function DetailFrame({ className, children }: { className?: string; children: ReactNode }) {
+function DetailFrame({ backLabel, className, children }: { backLabel?: string; className?: string; children: ReactNode }) {
   const { t } = useTranslation();
   const back = useBack();
   return (
@@ -64,7 +68,7 @@ function DetailFrame({ className, children }: { className?: string; children: Re
       <div className="hidden md:flex items-center gap-2 mb-2">
         <Button variant="ghost" size="sm" onClick={back} className="-ml-2 h-8">
           <ArrowLeft className="h-4 w-4" />
-          {t('controls.back')}
+          {backLabel ?? t('controls.back')}
         </Button>
       </div>
       {children}
@@ -179,6 +183,7 @@ function LargeTitleHeader({
   leading,
   adornment,
   actions,
+  backLabel,
   className,
 }: PageHeaderProps & { framed: boolean }) {
   const { setDetailTitle, setLargeTitleInView } = usePortfolio();
@@ -210,5 +215,5 @@ function LargeTitleHeader({
     </div>
   );
 
-  return framed ? <DetailFrame className={className}>{header}</DetailFrame> : header;
+  return framed ? <DetailFrame backLabel={backLabel} className={className}>{header}</DetailFrame> : header;
 }

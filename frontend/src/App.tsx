@@ -184,6 +184,7 @@ function FolioRoutes() {
           <Route path="/data/plans/edit/:target" element={<DataPlansPage />} />
           <Route path="/data/taxonomies/:target" element={<DataTaxonomiesPage />} />
           <Route path="/data/accounts" element={<DataAccountsPage />} />
+          <Route path="/data/accounts/:kind/:target" element={<DataAccountsPage />} />
           <Route path="/data/accounts/:target" element={<DataAccountsPage />} />
           <Route path="/quote-sources" element={<Navigate to={settingsPath('quote-sources')} replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

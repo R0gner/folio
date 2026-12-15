@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Landmark, Pencil, Plus, Wallet } from 'lucide-react';
+import { Landmark, Pencil, Plus, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PageAction } from '@/lib/pageActions';
 import { dataAccountPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath } from '@/lib/routes';
@@ -64,14 +64,14 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
         const items: PageAction[] = [];
         if (selected && (isDepot || isAccount)) {
           items.push({ ...newBooking(isDepot ? { depot: selected } : { account: selected }), group: 'item' });
-          items.push({
-            group: 'item',
-            id: 'edit',
-            label: t(isDepot ? 'data.accounts.editDepot' : 'data.accounts.editAccount'),
-            icon: Pencil,
-            onSelect: () => navigate(dataAccountPath(selected)),
-          });
         }
+        items.push({
+          group: 'item',
+          id: 'manage-accounts',
+          label: t('data.accounts.manage'),
+          icon: SlidersHorizontal,
+          onSelect: () => navigate(dataAccountPath()),
+        });
         items.push(
           { id: 'new-account', label: t('data.accounts.newAccount'), icon: Wallet, onSelect: () => navigate(dataAccountPath('new-account')) },
           { id: 'new-depot', label: t('data.accounts.newDepot'), icon: Landmark, onSelect: () => navigate(dataAccountPath('new-depot')) },

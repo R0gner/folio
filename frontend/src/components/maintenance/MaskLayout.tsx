@@ -211,7 +211,17 @@ export function NumberField({
 }
 
 /** Multi-line free text (notes). */
-export function NoteField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function NoteField({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
   return (
     <FormField label={label}>
       {(field) => (
@@ -219,8 +229,9 @@ export function NoteField({ label, value, onChange }: { label: string; value: st
           {...field}
           rows={2}
           value={value}
+          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
-          className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:border-accent"
+          className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50"
         />
       )}
     </FormField>

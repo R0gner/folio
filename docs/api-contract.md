@@ -200,7 +200,9 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
       "referenceAccountUuid": "3f1e2a9c-...",
       "retired": false,
       "marketValue": 124500.50,
-      "positionsCount": 8
+      "positionsCount": 8,
+      "note": null,
+      "transactionCount": 48
     }
   ],
   "accounts": [
@@ -210,7 +212,9 @@ Returns all depots (portfolios) and cash accounts for populating the global filt
       "currency": "EUR",
       "retired": false,
       "balance": 3420.15,
-      "balanceInReportingCurrency": 3420.15
+      "balanceInReportingCurrency": 3420.15,
+      "note": null,
+      "transactionCount": 112
     }
   ]
 }

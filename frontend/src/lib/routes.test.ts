@@ -19,6 +19,8 @@ describe('resolveRoute', () => {
     expect(resolveRoute('/holdings/u1').isDetail).toBe(true);
     expect(resolveRoute('/securities/').isDetail).toBe(false);
     expect(resolveRoute('/data/accounts/u1')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
+    expect(resolveRoute('/data/accounts/account/u1')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
+    expect(resolveRoute('/data/accounts/depot/u2')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
     expect(resolveRoute('/data/accounts')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
     expect(resolveRoute('/data/transactions/new')).toMatchObject({ isDetail: true, navRoot: '/transactions' });
   });

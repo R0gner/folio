@@ -1,19 +1,12 @@
 import type { ReactNode } from 'react';
 import { Briefcase, ChevronRight, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type {
-  AccountsResponse,
-  CashAccountSummary,
-  PortfolioAccountSummary,
-} from '@/api/types';
+import type { AccountsResponse } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { sortAccounts } from '@/lib/accounts';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
-
-export type AccountsListItem =
-  | { kind: 'ACCOUNT'; item: CashAccountSummary }
-  | { kind: 'PORTFOLIO'; item: PortfolioAccountSummary };
 
 export interface AccountsListProps {
   data: AccountsResponse;
@@ -21,28 +14,25 @@ export interface AccountsListProps {
   showRetired: boolean;
   selectedUuid?: string;
   onSelect: (uuid: string) => void;
-  /** Extra per-row controls (e.g. edit buttons in the data-maintenance view). */
-  renderRowActions?: (entry: AccountsListItem) => ReactNode;
   className?: string;
 }
 
 /**
  * Read-only list of cash accounts and depots with their current balance / value.
- * Shared by the "Accounts & Depots" analysis view and, later, the data-maintenance view.
+ * Active items always precede retired ones, sorted alphabetically within each group.
  */
 export function AccountsList({
   data,
   showRetired,
   selectedUuid,
   onSelect,
-  renderRowActions,
   className,
 }: AccountsListProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const listed = (item: { uuid: string; retired: boolean }) => showRetired || !item.retired || item.uuid === selectedUuid;
-  const accounts = data.accounts.filter(listed);
-  const portfolios = data.portfolios.filter(listed);
+  const accounts = sortAccounts(data.accounts.filter(listed), locale);
+  const portfolios = sortAccounts(data.portfolios.filter(listed), locale);
   const accountNames = new Map(data.accounts.map((a) => [a.uuid, a.name]));
 
   if (accounts.length === 0 && portfolios.length === 0) {
@@ -78,7 +68,6 @@ export function AccountsList({
               negative={a.balance < 0}
               selected={a.uuid === selectedUuid}
               onSelect={() => onSelect(a.uuid)}
-              actions={renderRowActions?.({ kind: 'ACCOUNT', item: a })}
             />
           ))}
         </Section>
@@ -102,7 +91,6 @@ export function AccountsList({
                 value={formatCurrency(p.marketValue, data.currency, locale)}
                 selected={p.uuid === selectedUuid}
                 onSelect={() => onSelect(p.uuid)}
-                actions={renderRowActions?.({ kind: 'PORTFOLIO', item: p })}
               />
             );
           })}
@@ -134,10 +122,9 @@ interface RowProps {
   negative?: boolean;
   selected: boolean;
   onSelect: () => void;
-  actions?: ReactNode;
 }
 
-function Row({ icon, name, retired, subline, value, subValue, negative, selected, onSelect, actions }: RowProps) {
+function Row({ icon, name, retired, subline, value, subValue, negative, selected, onSelect }: RowProps) {
   const { t } = useTranslation();
   return (
     <li className="flex items-center">
@@ -182,7 +169,6 @@ function Row({ icon, name, retired, subline, value, subValue, negative, selected
         </span>
         <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 lg:hidden" aria-hidden="true" />
       </button>
-      {actions}
     </li>
   );
 }

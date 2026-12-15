@@ -30,9 +30,16 @@ class AccountOpsTest {
 
             JsonNode accounts = app.get("/api/v1/files/sample/accounts");
             JsonNode d = find(accounts.get("portfolios"), depot);
+            JsonNode c = find(accounts.get("accounts"), cash);
             assertEquals("Trading 212", d.get("name").asText());
             assertEquals(cash, d.get("referenceAccountUuid").asText());
-            assertEquals(500.0, find(accounts.get("accounts"), cash).get("balance").asDouble(), 1e-9);
+            assertTrue(d.get("note").isNull());
+            assertEquals(0, d.get("transactionCount").asInt());
+            assertEquals(500.0, c.get("balance").asDouble(), 1e-9);
+            assertEquals("T212", c.get("note").asText());
+            assertEquals(1, c.get("transactionCount").asInt());
+            // Existing sample depot reports its non-zero transaction count for proactive lock hints
+            assertTrue(accounts.get("portfolios").get(0).get("transactionCount").asInt() > 0);
 
             // Names are unique per kind: a retried create fails instead of duplicating
             assertTrue(app.changes("""
@@ -64,13 +71,24 @@ class AccountOpsTest {
             String depot = created.get("results").get(2).get("uuid").asText();
 
             app.changes("""
-                {"changes":[{"op":"depot.update","input":{"uuid":"%s","name":"Renamed Depot","referenceAccountUuid":"%s"}},
+                {"changes":[{"op":"depot.update","input":{"uuid":"%s","name":"Renamed Depot","referenceAccountUuid":"%s","note":"Main ETF depot"}},
                             {"op":"account.update","input":{"uuid":"%s","currency":"EUR","note":"empty, so allowed"}}]}"""
                 .formatted(depot, b, a), 200);
             JsonNode accounts = app.get("/api/v1/files/sample/accounts");
-            assertEquals("Renamed Depot", find(accounts.get("portfolios"), depot).get("name").asText());
-            assertEquals(b, find(accounts.get("portfolios"), depot).get("referenceAccountUuid").asText());
-            assertEquals("EUR", find(accounts.get("accounts"), a).get("currency").asText());
+            JsonNode updatedDepot = find(accounts.get("portfolios"), depot);
+            JsonNode updatedAccount = find(accounts.get("accounts"), a);
+            assertEquals("Renamed Depot", updatedDepot.get("name").asText());
+            assertEquals(b, updatedDepot.get("referenceAccountUuid").asText());
+            assertEquals("Main ETF depot", updatedDepot.get("note").asText());
+            assertEquals(0, updatedDepot.get("transactionCount").asInt());
+            assertEquals("EUR", updatedAccount.get("currency").asText());
+            assertEquals("empty, so allowed", updatedAccount.get("note").asText());
+            assertEquals(0, updatedAccount.get("transactionCount").asInt());
+
+            // Clearing a note with empty string sets it back to null in GET /accounts
+            app.changes("""
+                {"changes":[{"op":"depot.update","input":{"uuid":"%s","note":""}}]}""".formatted(depot), 200);
+            assertTrue(find(app.get("/api/v1/files/sample/accounts").get("portfolios"), depot).get("note").isNull());
 
             // Legacy PATCH renames and retires, picking account vs depot by UUID
             JsonNode patched = app.json("PATCH", "/api/v1/files/sample/accounts/" + depot,

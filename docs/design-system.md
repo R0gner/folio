@@ -96,7 +96,7 @@ Every `<Button>` carries one explicit semantic role.
 | Variant | Appearance | Allowed Uses | Forbidden Uses |
 |---|---|---|---|
 | **`default`** | Filled accent (`bg-accent text-accent-fg`) | The **single** primary action of an area: Save, Create, Apply, Confirm, Import, or `PrimaryAction` on `editing: true` pages. | Never place two `default` buttons side-by-side in the same footer or header; never use for Cancel or navigation. |
-| **`secondary`** | Surface fill + border (`bg-surface border-border text-fg`) | All regular secondary actions: **Cancel, Reset, Discard** in dialogs/sheets/forms, navigation actions ("To security"), toolbar buttons ("Columns", "Check"), and `/data/accounts` two-button create pair. | Not for the primary confirmation of a dialog. |
+| **`secondary`** | Surface fill + border (`bg-surface border-border text-fg`) | All regular secondary actions: **Cancel, Reset, Discard** in dialogs/sheets/forms, navigation actions ("To security"), and toolbar buttons ("Columns", "Check"). | Not for the primary confirmation of a dialog. |
 | **`edit`** | Light accent tint (`bg-accent/15 border-accent/40 text-accent`) | Exclusively for **Edit** triggers (e.g., `BookingSheet`). | Not for Create, Save, or generic links. |
 | **`danger`** | Red text + subtle red hover (`text-negative hover:bg-negative-bg`) | **Trigger** for a destructive action (e.g., Delete on the left of `EditorPane`, "Remove key" in a sheet body, trash icon in editors). | Never fake with `variant="ghost" className="text-negative"` (flagged by `no-adhoc-danger-button`). |
 | **`dangerSolid`** | Filled high-contrast red (`bg-negative-solid text-negative-fg`) | **Exclusively** for the final confirmation inside a destructive `ConfirmDialog`. | Never use in regular views, toolbars, or unconfirmed rows; never fake with `bg-negative text-white`. |
@@ -178,9 +178,9 @@ Maintenance masks pair a collection list with an `EditorPane` inside `MaskLayout
 - **From `lg` (1024 px):** Both panes are visible side-by-side (`SplitView`). The collection `header` sits above both panes; `EditorPane` uses `PageHeader variant="pane"` (`h2`).
 - **Below `lg` (phones `< 768 px` and portrait tablets `768–1023 px`):** Only one pane is visible at a time. `MaskLayout` owns the collection `header` prop and **unmounts it whenever `selected` is `true`**. This guarantees parent and child `PageHeader` instances never stack visually or fight over `[data-page-title]` in the top bar.
 
-### `/data/accounts` Two-Button Exception
+### `/data/accounts` Two-Column Accordion
 
-`/data/accounts` manages two distinct entity types (cash accounts and securities depots) with no single primary create action, and is only reached through the `⋯` menu from Accounts & Depots. By documented exception, its collection header renders two equal `variant="secondary"` `size="sm"` buttons ("New account" and "New depot") with **no** filled primary button and **no** `Fab`. It still uses `MaskLayout`'s `header` prop so the collection header unmounts cleanly below `lg` whenever an item is open.
+`/data/accounts` manages two equal, compact entity collections (cash accounts and securities depots) reached through the `⋯` menu on Accounts & Depots (`Manage accounts & depots`, `New account`, `New depot`). Instead of `MaskLayout`'s `SplitView`, it renders a single `PageHeader variant="detail"` above two side-by-side cards from `lg` (`Accounts` left, `Depots` right; stacked cleanly on `md..lg`; two `PageTabs` on `< md`). Each card places its inline `+ New account` / `+ New depot` trigger at the top of the list, expands rows inline with a compact form (`<fieldset disabled>` in read-only mode), and groups retired items in a collapsible disclosure below active entries.
 
 ---
 

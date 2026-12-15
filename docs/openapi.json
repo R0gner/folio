@@ -3861,6 +3861,16 @@
           },
           "balanceInReportingCurrency" : {
             "type" : "number"
+          },
+          "note" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "transactionCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [
@@ -3869,7 +3879,9 @@
           "currency",
           "retired",
           "balance",
-          "balanceInReportingCurrency"
+          "balanceInReportingCurrency",
+          "note",
+          "transactionCount"
         ]
       },
       "AccountMutationResponse" : {
@@ -7444,6 +7456,16 @@
           "positionsCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "note" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "transactionCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [
@@ -7452,7 +7474,9 @@
           "referenceAccountUuid",
           "retired",
           "marketValue",
-          "positionsCount"
+          "positionsCount",
+          "note",
+          "transactionCount"
         ]
       },
       "PrefsFileStatus" : {
