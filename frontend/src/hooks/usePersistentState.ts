@@ -46,6 +46,21 @@ export const persistentStore = {
       // quota or privacy mode
     }
   },
+  /** Removes every entry whose key starts with `prefix` (e.g. a draft kept per locale). */
+  removePrefix(prefix: string, opts: Pick<PersistentStateOptions, 'storage'> = {}): void {
+    try {
+      const store = storageFor(opts.storage ?? 'session');
+      if (!store) return;
+      const keys: string[] = [];
+      for (let i = 0; i < store.length; i += 1) {
+        const key = store.key(i);
+        if (key?.startsWith(prefix)) keys.push(key);
+      }
+      for (const key of keys) store.removeItem(key);
+    } catch {
+      // quota or privacy mode
+    }
+  },
 };
 
 /**

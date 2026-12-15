@@ -17,7 +17,7 @@ import { useBack } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDataChangesMutation, useTaxonomyStructureQuery, useWriteLockReason } from '@/hooks/useQueries';
-import { flattenCategories, fromPercent, toPercent, TOP_LEVEL, type FlatCategory } from '@/lib/taxonomyForm';
+import { flattenCategories, freeWeight, fromPercent, toPercent, TOP_LEVEL, weightOnParentChange, type FlatCategory } from '@/lib/taxonomyForm';
 import { dataTaxonomyPath } from '@/lib/routes';
 
 const NEW = 'new';
@@ -267,20 +267,18 @@ function CategoryEditor({
   const node: StructureCategory | undefined = entry?.node;
   const initialParent = isNew ? (parentId && flat.some((c) => c.node.id === parentId) ? parentId : TOP) : (entry?.parentId ?? TOP);
   const parentNode = flat.find((c) => c.node.id === initialParent)?.node;
-  const siblings = parentNode ? parentNode.children : taxonomy.categories;
-  const freeWeight = Math.max(0, 10000 - siblings.reduce((sum, c) => sum + c.weight, 0));
-
+  const draftPrefix = `folio.draft.${selectedFileId}.category.${taxonomy.id}.${categoryId}.`;
   const stored = useMemo<CategoryValues>(
     () => ({
       name: node?.name ?? '',
       color: node?.color ?? parentNode?.color ?? '#6366f1',
-      weight: toPercent(node ? node.weight : freeWeight, locale),
+      weight: toPercent(node ? node.weight : freeWeight(flat, taxonomy.categories, initialParent), locale),
       parentId: initialParent,
       note: node?.note ?? '',
     }),
-    [node, parentNode, freeWeight, initialParent, locale],
+    [node, parentNode, flat, taxonomy.categories, initialParent, locale],
   );
-  const draft = useDraft<CategoryValues>(`folio.draft.${selectedFileId}.category.${taxonomy.id}.${categoryId}.${locale}`, stored);
+  const draft = useDraft<CategoryValues>(`${draftPrefix}${locale}`, stored, { clearPrefix: draftPrefix });
   const v = draft.values;
   const weight = fromPercent(v.weight, locale);
 
@@ -342,12 +340,12 @@ function CategoryEditor({
         <div className="grid gap-4 grid-cols-[auto_1fr]">
           <FormField label={t('data.taxonomies.color')}>
             {(f) => (
-              <input
+              <Input
                 {...f}
                 type="color"
                 value={v.color}
                 onChange={(e) => draft.set('color', e.target.value)}
-                className="h-9 w-14 rounded-lg border border-border bg-surface p-1 cursor-pointer"
+                className="w-14 p-1 cursor-pointer"
               />
             )}
           </FormField>
@@ -355,7 +353,13 @@ function CategoryEditor({
         </div>
         <FormField label={t('data.taxonomies.parent')}>
           {(f) => (
-            <Select value={v.parentId} onValueChange={(next) => draft.set('parentId', next)}>
+            <Select
+              value={v.parentId}
+              onValueChange={(next) => {
+                if (isNew) draft.set('weight', weightOnParentChange(flat, taxonomy.categories, v.parentId, next, v.weight, locale));
+                draft.set('parentId', next);
+              }}
+            >
               <SelectTrigger {...f} className="w-full h-9 text-sm">
                 <SelectValue />
               </SelectTrigger>
