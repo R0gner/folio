@@ -139,6 +139,12 @@ const RULES = [
     message: 'Parse typed numbers with parseNumber/parseWholeNumber (lib/numberInput): locale-aware, refuse instead of truncate.',
   },
   {
+    id: 'domain-dialog-sheet',
+    pattern: /\bModalDialog\b/,
+    scope: under('components/domain/'),
+    message: 'Settings and short forms in domain components use BottomSheet (bottom sheet on phones, centered dialog from md), not ModalDialog.',
+  },
+  {
     id: 'tap-size',
     pattern: /\btap:[hw]-(?:[1-9]|10)(?![0-9.])/,
     scope: under('pages/', 'components/maintenance/'),

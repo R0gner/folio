@@ -6,7 +6,7 @@ import type { QuoteSource, QuoteSourcesStatus } from '@/api/types';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
-import { ModalDialog } from '@/components/ui/Dialog';
+import { BottomSheet } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { ErrorDetail } from '@/components/ui/ErrorDetail';
@@ -346,7 +346,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
   };
 
   return (
-    <ModalDialog
+    <BottomSheet
       open
       onOpenChange={(open) => !open && !busy && onClose()}
       title={source.name}
@@ -381,73 +381,75 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
         </>
       }
     >
-      <form
-        id={formId}
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        {source.keys.map((k, i) => (
-          <FormField
-            key={k.key}
-            label={t(`quoteSources.keyLabel.${k.key}`, { defaultValue: t('quoteSources.key') })}
-            hint={k.set ? t('quoteSources.storedHint', { hint: k.hint }) : undefined}
-          >
-            {(field) => (
-              <Input
-                {...field}
-                type="password"
-                autoFocus={i === 0}
-                autoComplete="off"
-                spellCheck={false}
-                className="font-mono"
-                placeholder={k.hint ?? ''}
-                value={values[k.key] ?? ''}
-                onChange={(e) => setValues((v) => ({ ...v, [k.key]: e.target.value }))}
-              />
-            )}
-          </FormField>
-        ))}
-        {anySet && source.securities > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <Button type="button" variant="secondary" size="sm" busy={check.isPending} onClick={() => check.mutate(undefined)}>
-                {t('quoteSources.check')}
-              </Button>
-              {lastCheck && (
-                <div role="status" className="min-w-0 text-[11px] text-fg-subtle">
-                  <span className={cn('font-medium', lastCheck.ok ? 'text-positive' : 'text-negative')}>
-                    {lastCheck.ok ? t('quoteSources.keyWorks') : t('quoteSources.keyRejected')}
-                  </span>{' '}
-                  · {t('quoteSources.checkedAt', { time: formatTimestamp(lastCheck.at, locale, true) })}
-                  {lastCheck.security && <> · {lastCheck.security}</>}
-                </div>
+      <div className="space-y-3">
+        <form
+          id={formId}
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          {source.keys.map((k, i) => (
+            <FormField
+              key={k.key}
+              label={t(`quoteSources.keyLabel.${k.key}`, { defaultValue: t('quoteSources.key') })}
+              hint={k.set ? t('quoteSources.storedHint', { hint: k.hint }) : undefined}
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  type="password"
+                  autoFocus={i === 0}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="font-mono"
+                  placeholder={k.hint ?? ''}
+                  value={values[k.key] ?? ''}
+                  onChange={(e) => setValues((v) => ({ ...v, [k.key]: e.target.value }))}
+                />
+              )}
+            </FormField>
+          ))}
+          {anySet && source.securities > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <Button type="button" variant="secondary" size="sm" busy={check.isPending} onClick={() => check.mutate(undefined)}>
+                  {t('quoteSources.check')}
+                </Button>
+                {lastCheck && (
+                  <div role="status" className="min-w-0 text-[11px] text-fg-subtle">
+                    <span className={cn('font-medium', lastCheck.ok ? 'text-positive' : 'text-negative')}>
+                      {lastCheck.ok ? t('quoteSources.keyWorks') : t('quoteSources.keyRejected')}
+                    </span>{' '}
+                    · {t('quoteSources.checkedAt', { time: formatTimestamp(lastCheck.at, locale, true) })}
+                    {lastCheck.security && <> · {lastCheck.security}</>}
+                  </div>
+                )}
+              </div>
+              {/* The provider's raw answer (HTTP status, URL) as a copyable technical detail under the short line. */}
+              {lastCheck && !lastCheck.ok && lastCheck.error && (
+                <ErrorDetail text={lastCheck.error} maxHeightClassName="max-h-24" />
               )}
             </div>
-            {/* The provider's raw answer (HTTP status, URL) as a copyable technical detail under the short line. */}
-            {lastCheck && !lastCheck.ok && lastCheck.error && (
-              <ErrorDetail text={lastCheck.error} maxHeightClassName="max-h-24" />
-            )}
-          </div>
-        )}
-        {source.helpUrl && (
-          <a
-            href={source.helpUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline"
-          >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('quoteSources.getKey')}
-          </a>
-        )}
-      </form>
-      <MutationError mutation={save} onReload={reload} />
-      <MutationError mutation={clear} onReload={reload} />
-      <MutationError mutation={check} />
-    </ModalDialog>
+          )}
+          {source.helpUrl && (
+            <a
+              href={source.helpUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline tap:min-h-11"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('quoteSources.getKey')}
+            </a>
+          )}
+        </form>
+        <MutationError mutation={save} onReload={reload} />
+        <MutationError mutation={clear} onReload={reload} />
+        <MutationError mutation={check} />
+      </div>
+    </BottomSheet>
   );
 }
 
