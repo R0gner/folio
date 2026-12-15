@@ -1,18 +1,18 @@
 # Watchlists
 
-`/watchlists` shows Portfolio Performance's watchlists (read and written through the operation core: `GET /watchlists`, `POST /changes` with `watchlist.create|update|delete`, source `web-ui`).
+`/watchlists` shows Portfolio Performance's watchlists (read and written through the operation core: `GET /api/v1/files/{id}/watchlists`, `POST /api/v1/files/{id}/changes` with `watchlist.create|update|delete` and body `source: "web-ui"`).
 
 ## Sub-features
 
-- `watchlist-layout` from 1024 px: the watchlists on the left (name, count; the open one highlighted), the open list on the right with its name as a large pane title and the count under it. Below 1024 px only the open list shows; the chevron next to its name (`Watchlist wechseln`) opens a bottom sheet with every list (check on the open one) and `Neue Watchlist`. The choice is persisted locally.
+- `watchlist-layout` from 1024 px: the watchlists on the left (name, count; the open one highlighted), the open list on the right with its name as a large pane title and the count under it. Below 1024 px only the open list shows; the chevron next to its name (`Switch watchlist`) opens the bottom sheet `Watchlists` with every list (check on the open one) and `New watchlist`. The choice is persisted locally.
 - `watchlist-list` entries as object rows: name, ticker/ISIN, then the list's own columns; a row opens `/securities/:uuid`. Phones show the first two columns on the card (first large, second small).
-- `watchlist-columns` (top bar ⋯ `Spalten anpassen`; dialog on desktop, bottom sheet on phones): shown columns in order (drag the grip or focus it and use the arrow keys, ✕ hides), chips per group (`Kurs`; `Kursänderung` 1T 1W 1M 3M 6M YTD 1J 3J 5J; a tap shows/hides, new ones go to the end), `Standard` restores Kurs + 1T, `Übernehmen` writes `watchlist.update columns`. Stored per watchlist in the file (configuration set `folio-watchlist-columns`); renaming carries it along, deleting removes it.
-- `watchlist-sort` column heads sort (numbers largest first, name A–Z), a second click flips, a third returns to the list's own order (session).
-- `watchlist-manage` top bar ⋯: `Umbenennen` (the pane title becomes a field; Enter saves, Escape cancels), `Watchlist löschen` (confirm dialog), `Neue Watchlist` (dialog; also in the switcher sheet and the empty state). Hidden in read-only/demo mode; the star on a security page likewise disabled.
-- `watchlist-add` `Wertpapier hinzufügen` (accent button next to the title from 768 px; round + button bottom right on phones) opens a search over the file's active securities (bottom sheet on phones, fixed-width dialog from 768 px); one tap adds one and it stays open; the results load further while scrolling (50 at a time).
-- `watchlist-remove` removes an entry right on the list: swipe the card left on phones (red bin behind it) or the bin on row hover on desktop (always visible on touch screens, `pointer: coarse`); the row disappears, a snackbar offers `Rückgängig` for 5 s (the + button hides meanwhile), and only then `watchlist.update remove` is written (leaving the page commits it; a reload or closing the tab inside the 5 s sends it as a keepalive request).
-- `watchlist-change` change columns: 1T = against the previous price (the security page shows the same value as `ggü. <date>`), 1W … 5J = against the last price that long before the latest price, YTD = against the last price of the previous year; the tooltip names the reference date; empty without a price that old.
-- `watchlist-star` on the security page: star (filled when listed) opens a sheet with one switch per watchlist; with no watchlist it offers to create "Watchlist" with this security. Also a way to remove entries.
+- `watchlist-columns` (top bar ⋯ `Customize columns`; dialog `Columns` on desktop, bottom sheet on phones): shown columns in order (drag the grip or focus `Move <column> (arrow keys)` and use the arrow keys, `Hide <column>` removes), chips per group (`Price`; `Price change` 1D 1W 1M 3M 6M YTD 1Y 3Y 5Y; a tap shows/hides, new ones go to the end), `Default` restores Price + 1D, `Apply` writes `watchlist.update columns` (ids `price`, `change:1D` … `change:5Y`). Stored per watchlist in the file (configuration set `folio-watchlist-columns`); renaming carries it along, deleting removes it.
+- `watchlist-sort` column heads sort (numbers largest first, name A–Z; `aria-sort` descending), a second click flips (ascending), a third returns to the list's own order (`none`; session).
+- `watchlist-manage` top bar ⋯ (`Actions` on desktop, `More` sheet on phones): `Rename` (the pane title becomes a field with `Cancel` / `Save`; Enter saves, Escape cancels), `Delete watchlist` (confirm dialog `Delete watchlist?` → `Delete`), `New watchlist` (dialog `New watchlist` with `Name` → `Create`; also in the switcher sheet and the empty state `No watchlist yet`). Hidden in read-only/demo mode; the star on a security page likewise disabled.
+- `watchlist-add` `Add security` (accent button next to the title from 768 px; round + button bottom right on phones) opens `Add to “<name>”` with a `Search security` field over the file's active securities (bottom sheet on phones, fixed-width dialog from 768 px); one tap adds one and it stays open; the results load further while scrolling (50 at a time).
+- `watchlist-remove` removes an entry right on the list: swipe the card left on phones (red bin behind it; the card carries `Remove from watchlist: <name>` only as `aria-description`) or the bin button `Remove from watchlist: <name>` on row hover on desktop (always visible on touch screens, `pointer: coarse`); the row disappears, a snackbar `<name> removed` offers `Undo` for 5 s (the phone + button hides meanwhile; the desktop `Add security` button stays), and only then `watchlist.update remove` is written (leaving the page commits it; a reload or closing the tab inside the 5 s sends it as a keepalive request).
+- `watchlist-change` change columns: 1D = against the previous price (the security page shows the same value with its reference date), 1W … 5Y = against the last price that long before the latest price, YTD = against the last price of the previous year; the tooltip names the reference date; empty without a price that old.
+- `watchlist-star` on the security page: star (`Add to watchlist`, filled and named `On the watchlist` when listed) opens the sheet `Watchlist` with one switch per watchlist; with no watchlist it offers `Create watchlist “Watchlist” and add`. Also a way to remove entries.
 
 ## How to get to it (user POV)
 
@@ -20,9 +20,14 @@
 
 ## Driving it with control-folio
 
-- On a disposable copy (`/tmp/folio-verify-*`), open `/watchlists` at `375x812`: empty state with `Neue Watchlist`. Create `Ideen`, add two securities via the + button; the pane shows `2 Wertpapiere`, `GET /api/v1/files/{id}/watchlists` lists both with `latestPrice` and `changes`, and `/activity` shows `WATCHLIST_CREATED` / `WATCHLIST_UPDATED`.
-- ⋯ → `Spalten anpassen`: tap `1J`, drag it above `Kurs`, `Übernehmen`; the card shows the 1J change large, and `columns` in the API reads `["change:1Y","price","change:1D"]`. Rename the list via ⋯ → `Umbenennen`: the columns stay. At `1440x900` the list pane shows both lists; clicking one opens it.
-- Tap a row: the security page opens, its star is filled; toggling the switch off removes the entry.
+The sample fixture has two watchlists: `Indices` (Dax, Dow Jones, NASDAQ Composite; no currency) and `Asia` (empty), both with the default columns `["price","change:1D"]`. Sheets, dialogs and Radix menus close when the next `control-folio` command attaches, so open and use them inside one `browser eval` (async IIFE; Radix menu triggers need a `pointerdown` before `click`).
+
+- On a disposable copy (`/tmp/folio-verify-*`), `GET /api/v1/files/sample/watchlists` lists both lists with `columns`, and every entry with `latestPrice` and `changes`.
+- Open `/watchlists` at `1440x900`: the list pane (`Indices 3`, `Asia 0`, resizable `Adjust width` divider) and the open list; `audit` clean. At `375x812` only the open list shows; `Switch watchlist` → sheet `Watchlists` → `New watchlist` → `Name` `Ideas` → `Create`: the pane shows `Ideas` / `0 securities`, `GET /audit?limit=1` shows `WATCHLIST_CREATED` with `source: "web-ui"`.
+- `Add security` → tap two results: the sheet stays open, `GET …/watchlists` lists both.
+- ⋯ (`More`) → `Customize columns`: tap `1Y`, press ArrowUp twice on `Move Price change 1 year (arrow keys)`, `Apply`; `columns` reads `["change:1Y","price","change:1D"]`. ⋯ → `Rename` → `Save`: the new name keeps the columns.
+- At `1440x900` click `Remove from watchlist: <name>`, then `Undo`: after 6 s the entry is still in the API; without `Undo` it is gone after 5 s. Click the `1D` head three times: descending, ascending, list order.
+- Open a row (security page), click `On the watchlist`, switch the list off: the API no longer lists it. ⋯ (`Actions`) → `Delete watchlist` → `Delete`: the list is gone.
 
 ## Gotchas
 
@@ -30,6 +35,7 @@
 - PP watchlists have no id; they are addressed by name (unique, case-insensitive). Renaming changes the key the page persists, the page follows the new name.
 - Indices without currency (sample `Indices` watchlist) show their price without a currency sign.
 - Only securities already in the file can be added; adding a new security (online search + `instrument.create`) is not in the UI yet.
+- Synthetic `KeyboardEvent('keydown', {key: 'Enter'})` does not submit the rename form (no native implicit submission); click `Save` when driving it.
 - A double click on a row's bin removes only that row (the next row slides under the pointer; the repeat press within 500 ms is dropped). Double click or double Enter on Save in the New/Edit dialog sends one request: Enter submits through the Save button.
 - Very long watchlist names: the left pane truncates them, the pane title wraps (two lines at most), the switcher sheet truncates.
 - Columns are Folio's view setting in the file: a list renamed in PP desktop loses them (defaults show); a list deleted outside Folio leaves its entry, which a new list of that name does not inherit (`watchlist.create` drops it).
