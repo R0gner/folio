@@ -5,8 +5,6 @@ import type { StructureTaxonomy } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
-import { FormField } from '@/components/ui/FormField';
-import { Input } from '@/components/ui/Input';
 import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
@@ -22,82 +20,6 @@ import {
 } from '@/lib/taxonomyForm';
 
 const UNSELECTED = '__none';
-
-/** Clean sheet to rename a classification (opened from the topbar ⋯ menu). */
-export function RenameTaxonomySheet({
-  open,
-  onOpenChange,
-  taxonomy,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  taxonomy: StructureTaxonomy;
-}) {
-  const { t } = useTranslation();
-  const mutation = useDataChangesMutation();
-  const [name, setName] = useState(taxonomy.name);
-  const wasOpen = useRef(false);
-
-  useEffect(() => {
-    if (open && !wasOpen.current) {
-      setName(taxonomy.name);
-      mutation.reset();
-    }
-    wasOpen.current = open;
-  }, [open, taxonomy.name, mutation]);
-
-  const trimmed = name.trim();
-  const canSave = Boolean(trimmed) && trimmed !== taxonomy.name;
-
-  const submit = () => {
-    if (!canSave || mutation.isPending) return;
-    mutation.mutate([{ op: 'taxonomy.update', input: { id: taxonomy.id, name: trimmed } }], {
-      onSuccess: () => onOpenChange(false),
-    });
-  };
-
-  return (
-    <BottomSheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!mutation.isPending) onOpenChange(next);
-      }}
-      title={t('data.taxonomies.renameClassification')}
-      footer={
-        <>
-          <Button type="button" variant="secondary" disabled={mutation.isPending} onClick={() => onOpenChange(false)}>
-            {t('data.cancel')}
-          </Button>
-          <Button type="button" variant="default" busy={mutation.isPending} disabled={!canSave} onClick={submit}>
-            {t('data.save')}
-          </Button>
-        </>
-      }
-    >
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-        className="space-y-3"
-      >
-        <FormField label={t('data.taxonomies.name')}>
-          {(f) => (
-            <Input
-              {...f}
-              autoFocus
-              value={name}
-              maxLength={200}
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
-        </FormField>
-        <MutationError mutation={mutation} />
-      </form>
-    </BottomSheet>
-  );
-}
 
 /**
  * Multi-select picker sheet (`+ Assign` in the category inspector) to assign securities and cash

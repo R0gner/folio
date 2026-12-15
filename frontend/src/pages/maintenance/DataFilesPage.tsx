@@ -21,6 +21,7 @@ import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
+import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useAddPortfolioFileMutation,
@@ -46,8 +47,9 @@ export function DataFilesPage() {
   const { target } = useParams<{ target: string }>();
   const { files } = usePortfolio();
   const writeLock = useWriteLockReason();
+  const isSplit = useMediaQuery(SPLIT_QUERY);
   const [toast, setToast] = useState<string | null>(null);
-  const open = (next?: string) => navigate(dataFilePath(next), { replace: Boolean(target) });
+  const open = (next?: string) => navigate(dataFilePath(next), { replace: isSplit || Boolean(target) });
   const file = files.find((f) => f.id === target);
 
   return (

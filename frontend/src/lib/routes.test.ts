@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { NAV_ROUTES, dataAccountPath, dataTransactionPath, resolveRoute, securityPath, settingsPath } from '@/lib/routes';
+import { NAV_ROUTES, dataAccountPath, dataTaxonomyPath, dataTransactionPath, resolveRoute, securityPath, settingsPath } from '@/lib/routes';
 
 describe('resolveRoute', () => {
   test('every nav entry resolves to itself', () => {
@@ -23,6 +23,9 @@ describe('resolveRoute', () => {
     expect(resolveRoute('/data/accounts/depot/u2')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
     expect(resolveRoute('/data/accounts')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
     expect(resolveRoute('/data/transactions/new')).toMatchObject({ isDetail: true, navRoot: '/transactions' });
+    expect(resolveRoute('/data/taxonomies')).toEqual({ isDetail: false, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies', sharedEntity: false });
+    expect(resolveRoute('/data/taxonomies/t1')).toEqual({ isDetail: true, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies', sharedEntity: false });
+    expect(resolveRoute('/data/taxonomies/new')).toEqual({ isDetail: true, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies', sharedEntity: false });
   });
   test('a shared entity follows the list it was opened from', () => {
     expect(resolveRoute('/securities/u1', { fromTab: '/watchlists' }).navRoot).toBe('/watchlists');
@@ -41,6 +44,9 @@ test('path builders', () => {
   expect(securityPath('u1', 'dividends')).toBe('/securities/u1?tab=dividends');
   expect(dataAccountPath()).toBe('/data/accounts');
   expect(dataAccountPath('u1')).toBe('/data/accounts/u1');
+  expect(dataTaxonomyPath()).toBe('/data/taxonomies');
+  expect(dataTaxonomyPath('t1')).toBe('/data/taxonomies/t1');
+  expect(dataTaxonomyPath('t1', 'c1')).toBe('/data/taxonomies/t1?category=c1');
   expect(dataTransactionPath('new', { security: 's1' })).toBe('/data/transactions/new?security=s1');
   expect(dataTransactionPath('t1')).toBe('/data/transactions/t1');
 });

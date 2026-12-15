@@ -37,6 +37,7 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { DropZone } from '@/components/ui/DropZone';
+import { EditableTitle } from '@/components/ui/EditableTitle';
 import { ErrorDetail } from '@/components/ui/ErrorDetail';
 import { Fab, PrimaryAction } from '@/components/ui/Fab';
 import { FolioLogo } from '@/components/ui/FolioLogo';
@@ -548,6 +549,7 @@ function PrimitivesTab() {
   const [inlineTab, setInlineTab] = useState<'bookings' | 'trades' | 'dividends'>('bookings');
   const [segMode, setSegMode] = useState<'value' | 'percent'>('value');
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [editableSample, setEditableSample] = useState('Industries (GICS)');
 
   return (
     <>
@@ -651,7 +653,7 @@ function PrimitivesTab() {
         </CardContent>
       </PageSection>
 
-      <PageSection title="Form Controls — FormField, Input, Select, ColorPicker, Switch, SearchInput & DropZone">
+      <PageSection title="Form Controls — FormField, Input, Select, ColorPicker, Switch, SearchInput, EditableTitle & DropZone">
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
             <FormField
@@ -717,6 +719,24 @@ function PrimitivesTab() {
             <div className="flex-1 min-w-52 max-w-xs space-y-1.5">
               <div className="text-xs font-medium text-fg-muted">SearchInput</div>
               <SearchInput value={search} onValueChange={setSearch} label="Search securities…" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-fg-muted">
+                EditableTitle (mouse click title or pencil; touch taps pencil)
+              </div>
+              <EditableTitle
+                as="h3"
+                value={editableSample}
+                onSave={(next) => setEditableSample(next)}
+                editLabel="Rename sample classification"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-fg-muted">EditableTitle (disabled / read-only)</div>
+              <EditableTitle as="h3" value="Regions (read-only)" onSave={() => undefined} disabled />
             </div>
           </div>
 

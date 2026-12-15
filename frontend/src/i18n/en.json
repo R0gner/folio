@@ -24,6 +24,7 @@
     "primary": "Primary navigation",
     "mobile": "Mobile navigation",
     "dataSecurities": "Securities",
+    "dataTaxonomies": "Classifications",
     "dataPlans": "Savings plans",
     "dataFiles": "Files"
   },
@@ -187,7 +188,7 @@
     "empty": "No dividend payments found for the selected period."
   },
   "taxonomies": {
-    "title": "Taxonomies & Allocation",
+    "title": "Allocation",
     "selectTaxonomy": "Taxonomy",
     "donutView": "Donut",
     "historyView": "Over Time",
@@ -1080,6 +1081,9 @@
       "priceRemoved": "Price of {{date}} deleted"
     },
     "taxonomies": {
+      "title": "Classifications",
+      "none": "No classifications yet",
+      "categoriesColumn": "Categories",
       "edit": "Edit classification",
       "new": "New classification",
       "newCategory": "New category",
@@ -1105,6 +1109,7 @@
       "taxonomy": "Classification",
       "renameClassification": "Rename classification",
       "deleteClassification": "Delete classification",
+      "deleteClassificationFor": "Delete {{name}}",
       "deleteTaxonomyText": "The classification with all categories and assignments will be deleted.",
       "deleteCategoryText": "The category with its sub-categories and assignments will be deleted.",
       "deleteCategoryImpact": "This will delete the category along with {{subcategories}} sub-categories and {{assignments}} assignments.",
@@ -1112,6 +1117,7 @@
       "color": "Colour",
       "quickColors": "Quick colours",
       "weight": "Target weight %",
+      "weightOptionalHint": "Optional for rebalancing (Portfolio Performance defaults each category to 100 %).",
       "weightComplete": "100 %",
       "weightRemaining": "{{percent}} % open",
       "weightOver": "+{{percent}} % over 100 %",
@@ -1289,6 +1295,10 @@
     "hide": "Hide {{name}}",
     "reset": "Default",
     "apply": "Apply"
+  },
+  "editableTitle": {
+    "rename": "Rename",
+    "emptyError": "Name cannot be empty."
   },
   "colorPicker": {
     "title": "Choose colour",

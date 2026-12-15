@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, Landmark, Layers, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Landmark, Layers, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, StructureAssignment, StructureCategory, StructureTaxonomy } from '@/api/types';
 import { EditorPane, MaskLayout, NoteField } from '@/components/maintenance/MaskLayout';
-import {
-  AssignVehiclesSheet,
-  QuickAssignUnassignedSheet,
-  RenameTaxonomySheet,
-} from '@/components/maintenance/TaxonomyAssignSheets';
+import { AssignVehiclesSheet, QuickAssignUnassignedSheet } from '@/components/maintenance/TaxonomyAssignSheets';
 import { TaxonomyTree } from '@/components/maintenance/TaxonomyTree';
-import { Page } from '@/components/layout/Page';
+import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -19,13 +15,14 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
+import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Snackbar } from '@/components/ui/Snackbar';
 import { useBack } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
 import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
-import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useAccountsQuery,
@@ -37,7 +34,6 @@ import {
 } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { COLOR_PALETTE, contrastInkFor, normalizeHex } from '@/lib/color';
-import type { PageAction } from '@/lib/pageActions';
 import { dataTaxonomyPath } from '@/lib/routes';
 import {
   buildSetCategoryAssignmentChange,
@@ -71,7 +67,7 @@ const TEMPLATES = [
   'security-type',
 ] as const;
 const EMPTY = '__empty';
-/** Legacy `?category=__taxonomy` deep link: redirects cleanly to open the rename sheet. */
+/** Legacy `?category=__taxonomy` deep link: redirects cleanly into inline title edit mode. */
 const TAXONOMY_LEGACY = '__taxonomy';
 
 /** 6 high-contrast quick-pick swatches from Folio's curated 16-colour palette for 1-click recolouring. */
@@ -79,30 +75,32 @@ const QUICK_SWATCH_KEYS = ['indigo', 'emerald', 'sky', 'amber', 'rose', 'violet'
 const QUICK_SWATCHES = QUICK_SWATCH_KEYS.map((key) => COLOR_PALETTE.find((c) => c.key === key)!);
 
 /**
- * Classification maintenance mask (Concept A — Direct Tree & Sticky Inspector):
- * - Clean header with live top-level weight status, unassigned count, and violet PrimaryAction / FAB.
- * - Taxonomy actions (Rename / Delete) live in the topbar ⋯ menu via `usePageActions`.
- * - Left pane: searchable, collapsible drag-and-drop category tree with hover/swipe delete and unassigned bar.
- * - Right pane (`>= lg`) or single-header pushed view (`< lg`): sticky category inspector with Folio
- *   ColorPicker, live sibling weight progress (+Rest 1-click fill), and interactive vehicle assignments.
+ * Classifications management:
+ * - `/data/taxonomies`: overview list of all classifications (name, category count, assigned items, quick delete)
+ *   with PrimaryAction / FAB to create a new classification.
+ * - `/data/taxonomies/new`: create an empty classification or from a PP template.
+ * - `/data/taxonomies/:id`: Concept A direct-tree editor & sticky category inspector with inline `EditableTitle`,
+ *   direct visible Delete classification button + `+ New category` PrimaryAction, drag-and-drop tree, and
+ *   calm handling of PP's default unconfigured 100 % weights.
  */
 export function DataTaxonomiesPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const back = useBack();
-  const { target = NEW } = useParams<{ target: string }>();
+  const { target } = useParams<{ target?: string }>();
   const [params] = useSearchParams();
   const rawCategory = params.get('category') ?? undefined;
   const category = rawCategory === TAXONOMY_LEGACY ? undefined : rawCategory;
   const parent = params.get('parent') ?? undefined;
+  const isSplit = useMediaQuery(SPLIT_QUERY);
 
   const structure = useTaxonomyStructureQuery();
-  const instrumentsQuery = useInstrumentsQuery(target !== NEW);
+  const instrumentsQuery = useInstrumentsQuery(Boolean(target && target !== NEW));
   const accountsQuery = useAccountsQuery();
   const writeLock = useWriteLockReason();
 
   const taxonomy = useMemo(
-    () => (target !== NEW ? structure.data?.taxonomies.find((x) => x.id === target) : undefined),
+    () => (target && target !== NEW ? structure.data?.taxonomies.find((x) => x.id === target) : undefined),
     [structure.data, target],
   );
 
@@ -129,15 +127,20 @@ export function DataTaxonomiesPage() {
     return list;
   }, [instrumentsQuery.data, accountsQuery.data]);
 
-  const [renameOpen, setRenameOpen] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
   const [deleteTaxOpen, setDeleteTaxOpen] = useState(false);
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
   const [confirmTreeDelete, setConfirmTreeDelete] = useState<FlatCategory | null>(null);
   const [pendingUndoDelete, setPendingUndoDelete] = useState<{ id: string; name: string } | null>(null);
 
+  const renameMutation = useDataChangesMutation();
   const moveMutation = useDataChangesMutation();
   const deleteMutation = useDataChangesMutation();
   const sendOnUnload = useSendChangesOnUnload();
+
+  useEffect(() => {
+    setEditingTitle(false);
+  }, [target]);
 
   // Keep a ref to any pending undo-delete so unmount / page reload flushes it reliably.
   const pendingUndoRef = useRef<{ taxonomyId: string; id: string } | null>(null);
@@ -160,34 +163,13 @@ export function DataTaxonomiesPage() {
     };
   }, [sendOnUnload]);
 
-  // Gracefully handle legacy `?category=__taxonomy` deep links by opening the rename sheet.
+  // Gracefully handle legacy `?category=__taxonomy` deep links by entering inline title edit mode.
   useEffect(() => {
-    if (rawCategory === TAXONOMY_LEGACY && target !== NEW) {
-      if (!writeLock) setRenameOpen(true);
+    if (rawCategory === TAXONOMY_LEGACY && target && target !== NEW) {
+      if (!writeLock) setEditingTitle(true);
       navigate(dataTaxonomyPath(target), { replace: true });
     }
   }, [rawCategory, target, writeLock, navigate]);
-
-  // Put taxonomy-level actions (Rename, Delete) in the single topbar ⋯ menu (AGENTS.md §3.15).
-  const pageActions = useMemo<readonly PageAction[]>(() => {
-    if (!taxonomy || writeLock) return [];
-    return [
-      {
-        id: 'taxonomy-rename',
-        label: t('data.taxonomies.renameClassification'),
-        icon: Pencil,
-        onSelect: () => setRenameOpen(true),
-      },
-      {
-        id: 'taxonomy-delete',
-        label: t('data.taxonomies.deleteClassification'),
-        icon: Trash2,
-        group: 'danger',
-        onSelect: () => setDeleteTaxOpen(true),
-      },
-    ];
-  }, [taxonomy, writeLock, t]);
-  usePageActions(pageActions);
 
   const commitUndoDelete = useCallback(() => {
     if (!pendingUndoDelete || !taxonomy) return;
@@ -196,6 +178,10 @@ export function DataTaxonomiesPage() {
     setPendingUndoDelete(null);
     deleteMutation.mutate([{ op: 'category.delete', input: { taxonomyId: taxonomy.id, id } }]);
   }, [pendingUndoDelete, taxonomy, deleteMutation]);
+
+  if (!target) {
+    return <TaxonomiesOverview structure={structure} writeLock={writeLock} />;
+  }
 
   if (target === NEW) {
     return (
@@ -221,10 +207,10 @@ export function DataTaxonomiesPage() {
         const unassigned = unassignedVehicles(vehicles, flat);
         const hiddenIds = pendingUndoDelete ? new Set([pendingUndoDelete.id]) : undefined;
 
-        // Switching between open categories replaces the history entry; opening one from the list pushes
-        // it, so Back on a phone returns to the category list instead of leaving the mask (#520).
+        // Desktop split view replaces history on category selection so Back leaves the mask in one click;
+        // below lg (single pane) opening the first category pushes so Back returns to the tree list (#520).
         const open = (next?: string, nextParent?: string) =>
-          navigate(dataTaxonomyPath(target, next, nextParent), { replace: Boolean(category) });
+          navigate(dataTaxonomyPath(target, next, nextParent), { replace: isSplit || Boolean(category) });
 
         const handleRequestTreeDelete = (entry: FlatCategory) => {
           if (writeLock) return;
@@ -238,6 +224,7 @@ export function DataTaxonomiesPage() {
             if (category === entry.node.id) open();
             setPendingUndoDelete({ id: entry.node.id, name: entry.node.name });
           } else {
+            deleteMutation.reset();
             setConfirmTreeDelete(entry);
           }
         };
@@ -265,6 +252,19 @@ export function DataTaxonomiesPage() {
                 <PageHeader
                   variant="detail"
                   title={currentTaxonomy.name}
+                  editableTitle={{
+                    disabled: Boolean(writeLock),
+                    busy: renameMutation.isPending,
+                    error: renameMutation,
+                    onResetError: renameMutation.reset,
+                    editLabel: t('data.taxonomies.renameClassification'),
+                    editing: editingTitle,
+                    onEditingChange: setEditingTitle,
+                    onSave: (nextName) =>
+                      renameMutation.mutateAsync([
+                        { op: 'taxonomy.update', input: { id: currentTaxonomy.id, name: nextName } },
+                      ]),
+                  }}
                   subtitle={
                     <TaxonomyStatusPills
                       hasCategories={flat.length > 0}
@@ -275,13 +275,30 @@ export function DataTaxonomiesPage() {
                     />
                   }
                   actions={
-                    <PrimaryAction
-                      label={t('data.taxonomies.newCategory')}
-                      onClick={() => open(NEW)}
-                      disabled={Boolean(writeLock)}
-                      title={writeLock}
-                      fab={!category && !writeLock}
-                    />
+                    !writeLock ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => {
+                            deleteMutation.reset();
+                            setDeleteTaxOpen(true);
+                          }}
+                          aria-label={t('data.taxonomies.deleteClassification')}
+                          title={t('data.taxonomies.deleteClassification')}
+                          className="max-md:w-11 max-md:px-0"
+                        >
+                          <Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="hidden md:inline">{t('data.taxonomies.deleteClassification')}</span>
+                        </Button>
+                        <PrimaryAction
+                          label={t('data.taxonomies.newCategory')}
+                          onClick={() => open(NEW)}
+                          fab={!category}
+                        />
+                      </>
+                    ) : undefined
                   }
                 />
               }
@@ -322,8 +339,6 @@ export function DataTaxonomiesPage() {
             />
 
             {!category && !writeLock && <FabSpacer />}
-
-            <RenameTaxonomySheet open={renameOpen} onOpenChange={setRenameOpen} taxonomy={currentTaxonomy} />
 
             <QuickAssignUnassignedSheet
               open={quickAssignOpen}
@@ -404,6 +419,156 @@ export function DataTaxonomiesPage() {
   );
 }
 
+interface TaxonomyOverviewRow {
+  taxonomy: StructureTaxonomy;
+  categoryCount: number;
+  assignedCount: number;
+}
+
+function TaxonomiesOverview({
+  structure,
+  writeLock,
+}: {
+  structure: ReturnType<typeof useTaxonomyStructureQuery>;
+  writeLock: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const navigate = useNavigate();
+  const deleteMutation = useDataChangesMutation();
+  const [deleteTarget, setDeleteTarget] = useState<StructureTaxonomy | null>(null);
+
+  const rows = useMemo<TaxonomyOverviewRow[]>(() => {
+    const list = structure.data?.taxonomies ?? [];
+    return [...list]
+      .sort((a, b) => a.name.localeCompare(b.name, locale))
+      .map((taxonomy) => {
+        const flat = flattenCategories(taxonomy.categories);
+        const assignedUuids = new Set<string>();
+        for (const item of flat) {
+          for (const a of item.node.assignments) assignedUuids.add(a.uuid);
+        }
+        return {
+          taxonomy,
+          categoryCount: flat.length,
+          assignedCount: assignedUuids.size,
+        };
+      });
+  }, [structure.data, locale]);
+
+  return (
+    <Page>
+      <PageHeader
+        title={t('data.taxonomies.title')}
+        actionsLayout="inline"
+        actions={
+          !writeLock ? (
+            <PrimaryAction
+              label={t('data.taxonomies.new')}
+              onClick={() => navigate(dataTaxonomyPath(NEW))}
+            />
+          ) : undefined
+        }
+      />
+
+      {writeLock && <Notice tone="warning">{writeLock}</Notice>}
+
+      <QueryState query={structure} loading={<ListSkeleton className="p-3.5" rows={5} />}>
+        {() => (
+          <PageSection>
+            <PagedList
+              rows={rows}
+              rowType="object"
+              getRowKey={(r) => r.taxonomy.id}
+              onRowClick={(r) => navigate(dataTaxonomyPath(r.taxonomy.id))}
+              getRowAriaLabel={(r) =>
+                `${r.taxonomy.name}, ${t('data.taxonomies.categoryCount', { count: r.categoryCount })}, ${t('data.taxonomies.assignedVehicleCount', { count: r.assignedCount })}`
+              }
+              emptyTitle={t('data.taxonomies.none')}
+              removable={
+                writeLock
+                  ? undefined
+                  : {
+                      confirm: true,
+                      onRemove: (r) => {
+                        deleteMutation.reset();
+                        setDeleteTarget(r.taxonomy);
+                      },
+                      label: (r) => t('data.taxonomies.deleteClassificationFor', { name: r.taxonomy.name }),
+                    }
+              }
+              columns={[
+                {
+                  id: 'name',
+                  header: t('data.taxonomies.name'),
+                  fill: true,
+                  cell: (r) => <div className="font-medium text-fg truncate">{r.taxonomy.name}</div>,
+                },
+                {
+                  id: 'categories',
+                  header: t('data.taxonomies.categoriesColumn'),
+                  align: 'right',
+                  cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+                  cell: (r) => r.categoryCount,
+                },
+                {
+                  id: 'assigned',
+                  header: t('data.taxonomies.assigned'),
+                  align: 'right',
+                  cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+                  cell: (r) => r.assignedCount,
+                },
+                {
+                  id: 'open',
+                  header: '',
+                  align: 'right',
+                  cellClassName: 'w-7 !px-1',
+                  cell: () => <ChevronRight className="h-4 w-4 text-fg-subtle inline-block" aria-hidden="true" />,
+                },
+              ]}
+              renderMobileRow={(r) => ({
+                main: (
+                  <>
+                    <div className="font-medium text-fg truncate">{r.taxonomy.name}</div>
+                    <div className="text-xs text-fg-muted truncate tabular-nums">
+                      {[
+                        t('data.taxonomies.categoryCount', { count: r.categoryCount }),
+                        t('data.taxonomies.assignedVehicleCount', { count: r.assignedCount }),
+                      ].join(' · ')}
+                    </div>
+                  </>
+                ),
+              })}
+            />
+          </PageSection>
+        )}
+      </QueryState>
+
+      {!writeLock && <FabSpacer />}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null);
+        }}
+        title={t('data.accounts.deleteTitle', { name: deleteTarget?.name ?? '' })}
+        description={t('data.taxonomies.deleteTaxonomyText')}
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
+        busy={deleteMutation.isPending}
+        error={deleteMutation.isError ? deleteMutation.error : undefined}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteMutation.mutate([{ op: 'taxonomy.delete', input: { id: deleteTarget.id } }], {
+            onSuccess: () => setDeleteTarget(null),
+          });
+        }}
+      />
+    </Page>
+  );
+}
+
 function TaxonomyStatusPills({
   hasCategories,
   summary,
@@ -420,11 +585,13 @@ function TaxonomyStatusPills({
   const { t } = useTranslation();
   const { locale } = usePortfolio();
 
-  if (!hasCategories && unassignedCount === 0) return null;
+  const showWeightBadge = hasCategories && !summary.unconfigured;
+  const showUnassigned = hasCategories && unassignedCount > 0;
+  if (!showWeightBadge && !showUnassigned) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-      {hasCategories && (
+      {showWeightBadge && (
         <Badge
           variant={
             summary.status === 'complete' ? 'positive' : summary.status === 'over' ? 'negative' : 'warning'
@@ -445,8 +612,7 @@ function TaxonomyStatusPills({
                 })}
         </Badge>
       )}
-      {hasCategories &&
-        unassignedCount > 0 &&
+      {showUnassigned &&
         (readOnly ? (
           <Badge variant="default" className="tabular-nums">
             {t('data.taxonomies.unassignedCount', { count: unassignedCount })}
@@ -807,7 +973,7 @@ function CategoryEditor({
                       %
                     </span>
                   </div>
-                  {remainingFill.addable > 0 && !writeLock && (
+                  {!siblingSummary.unconfigured && remainingFill.addable > 0 && !writeLock && (
                     <Button
                       type="button"
                       variant="secondary"
@@ -822,47 +988,51 @@ function CategoryEditor({
                   )}
                 </div>
 
-                {/* Sibling allocation bar & status text */}
-                <div className="space-y-1">
-                  <div className="h-1.5 w-full rounded-full bg-surface-hover overflow-hidden" aria-hidden="true">
-                    <div
-                      className={cn(
-                        'h-full rounded-full transition-[width] duration-200',
-                        siblingSummary.status === 'complete'
-                          ? 'bg-positive'
-                          : siblingSummary.status === 'over'
-                            ? 'bg-negative'
-                            : 'bg-accent',
-                      )}
-                      style={{ width: `${progressPct}%` }}
-                    />
+                {/* Sibling allocation bar & status text (suppressed when siblings sit at PP's unconfigured default) */}
+                {siblingSummary.unconfigured ? (
+                  <p className="text-[11px] text-fg-muted">{t('data.taxonomies.weightOptionalHint')}</p>
+                ) : (
+                  <div className="space-y-1">
+                    <div className="h-1.5 w-full rounded-full bg-surface-hover overflow-hidden" aria-hidden="true">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-[width] duration-200',
+                          siblingSummary.status === 'complete'
+                            ? 'bg-positive'
+                            : siblingSummary.status === 'over'
+                              ? 'bg-negative'
+                              : 'bg-accent',
+                        )}
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] tabular-nums">
+                      <span className="text-fg-muted">
+                        {t('data.taxonomies.levelTotal', { percent: toPercent(siblingSummary.total, locale) })}
+                      </span>
+                      <span
+                        className={cn(
+                          'font-medium',
+                          siblingSummary.status === 'complete'
+                            ? 'text-positive'
+                            : siblingSummary.status === 'over'
+                              ? 'text-negative'
+                              : 'text-warning',
+                        )}
+                      >
+                        {siblingSummary.status === 'complete'
+                          ? t('data.taxonomies.weightComplete')
+                          : siblingSummary.status === 'under'
+                            ? t('data.taxonomies.weightRemaining', {
+                                percent: toPercent(siblingSummary.remaining, locale),
+                              })
+                            : t('data.taxonomies.weightOver', {
+                                percent: toPercent(siblingSummary.overBy, locale),
+                              })}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] tabular-nums">
-                    <span className="text-fg-muted">
-                      {t('data.taxonomies.levelTotal', { percent: toPercent(siblingSummary.total, locale) })}
-                    </span>
-                    <span
-                      className={cn(
-                        'font-medium',
-                        siblingSummary.status === 'complete'
-                          ? 'text-positive'
-                          : siblingSummary.status === 'over'
-                            ? 'text-negative'
-                            : 'text-warning',
-                      )}
-                    >
-                      {siblingSummary.status === 'complete'
-                        ? t('data.taxonomies.weightComplete')
-                        : siblingSummary.status === 'under'
-                          ? t('data.taxonomies.weightRemaining', {
-                              percent: toPercent(siblingSummary.remaining, locale),
-                            })
-                          : t('data.taxonomies.weightOver', {
-                              percent: toPercent(siblingSummary.overBy, locale),
-                            })}
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
             )}
           </FormField>
