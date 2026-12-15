@@ -19,6 +19,8 @@ interface PageHeaderProps {
   title: string;
   /** Section: line under the title (count, totals). Detail/pane: nodes under the title (ISIN, …). */
   subtitle?: ReactNode;
+  /** Leading visual before a detail/pane title (e.g. a category colour dot). */
+  leading?: ReactNode;
   /** Inline next to a detail title, e.g. a status badge. */
   adornment?: ReactNode;
   /** Right side: page controls (section) or a key figure / switch (detail). */
@@ -174,6 +176,7 @@ function LargeTitleHeader({
   framed,
   title,
   subtitle,
+  leading,
   adornment,
   actions,
   className,
@@ -191,6 +194,7 @@ function LargeTitleHeader({
     <div className={cn('flex items-start justify-between gap-3', !framed && className)}>
       <div className="min-w-0">
         <div className="flex items-center gap-2 min-w-0">
+          {leading}
           <Heading
             ref={titleRef}
             data-page-title

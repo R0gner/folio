@@ -30,6 +30,7 @@ export function MaskLayout({
   editor,
   selected,
   emptyHint,
+  asideWidth = { initial: 300, min: 220, max: 640 },
 }: {
   /** Collection header above both panes; hidden below `lg` while an item is open. */
   header?: ReactNode;
@@ -39,6 +40,8 @@ export function MaskLayout({
   selected: boolean;
   /** Shown in the editor pane while nothing is selected (wide screens only). */
   emptyHint: string;
+  /** Optional width constraints for the left list pane on `>= lg`. */
+  asideWidth?: { initial: number; min: number; max: number };
 }) {
   const isSplit = useMediaQuery(SPLIT_QUERY);
   const showHeader = !selected || isSplit;
@@ -47,7 +50,7 @@ export function MaskLayout({
       {showHeader && header}
       <SplitView
         storageKey="folio.mask.listWidth"
-        width={{ initial: 300, min: 220, max: 640 }}
+        width={asideWidth}
         className="lg:items-start"
         asideClassName={cn(selected && 'hidden lg:block')}
         aside={<PageSection>{list}</PageSection>}
@@ -73,7 +76,9 @@ export function MaskLayout({
 export function EditorPane({
   formId,
   title,
+  titleLeading,
   subtitle,
+  headerActions,
   children,
   onSubmit,
   dirty,
@@ -89,7 +94,9 @@ export function EditorPane({
 }: {
   formId: string;
   title: string;
+  titleLeading?: ReactNode;
   subtitle?: ReactNode;
+  headerActions?: ReactNode;
   children: ReactNode;
   onSubmit: () => void;
   dirty: boolean;
@@ -113,12 +120,14 @@ export function EditorPane({
   const writeLock = useWriteLockReason();
   return (
     <>
-      {variant === 'detail' && <PageHeader variant="detail" title={title} subtitle={subtitle} />}
+      {variant === 'detail' && (
+        <PageHeader variant="detail" title={title} leading={titleLeading} subtitle={subtitle} actions={headerActions} />
+      )}
       {/* overflow-visible: on wide screens the action bar sticks to the viewport bottom, not inside a clipping card. */}
       <PageSection className="overflow-visible" aria-label={variant === 'embedded' ? title : undefined}>
         {variant === 'pane' && (
           <div className="px-3.5 pt-3 md:px-5 md:pt-4">
-            <PageHeader variant="pane" title={title} subtitle={subtitle} />
+            <PageHeader variant="pane" title={title} leading={titleLeading} subtitle={subtitle} actions={headerActions} />
           </div>
         )}
         <form

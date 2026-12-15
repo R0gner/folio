@@ -1,38 +1,90 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Pencil, Plus } from 'lucide-react';
+import { Check, Landmark, Layers, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Change, StructureCategory, StructureTaxonomy } from '@/api/types';
-import { EditorPane, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
-import { Page, PageSection } from '@/components/layout/Page';
+import type { Change, StructureAssignment, StructureCategory, StructureTaxonomy } from '@/api/types';
+import { EditorPane, MaskLayout, NoteField } from '@/components/maintenance/MaskLayout';
+import {
+  AssignVehiclesSheet,
+  QuickAssignUnassignedSheet,
+  RenameTaxonomySheet,
+} from '@/components/maintenance/TaxonomyAssignSheets';
+import { TaxonomyTree } from '@/components/maintenance/TaxonomyTree';
+import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColorPicker } from '@/components/ui/ColorPicker';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { Snackbar } from '@/components/ui/Snackbar';
 import { useBack } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
+import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useDataChangesMutation, useTaxonomyStructureQuery, useWriteLockReason } from '@/hooks/useQueries';
-import { flattenCategories, freeWeight, fromPercent, toPercent, TOP_LEVEL, weightOnParentChange, type FlatCategory } from '@/lib/taxonomyForm';
+import {
+  useAccountsQuery,
+  useDataChangesMutation,
+  useInstrumentsQuery,
+  useSendChangesOnUnload,
+  useTaxonomyStructureQuery,
+  useWriteLockReason,
+} from '@/hooks/useQueries';
+import { cn } from '@/lib/cn';
+import { COLOR_PALETTE, contrastInkFor, normalizeHex } from '@/lib/color';
+import type { PageAction } from '@/lib/pageActions';
 import { dataTaxonomyPath } from '@/lib/routes';
+import {
+  buildSetCategoryAssignmentChange,
+  buildVehicleAssignmentsMap,
+  descendantIdsOf,
+  fillRemainingWeight,
+  flattenCategories,
+  freeWeight,
+  fromPercent,
+  siblingWeightSummary,
+  toPercent,
+  TOP_LEVEL,
+  unassignedVehicles,
+  vehicleOtherAssignedWeight,
+  weightOnParentChange,
+  type FlatCategory,
+  type VehicleRef,
+} from '@/lib/taxonomyForm';
 
 const NEW = 'new';
 const TOP = TOP_LEVEL;
 /** PP's taxonomy templates (TaxonomyOps), in PP's menu order. */
-const TEMPLATES = ['assetclasses', 'regions', 'regions-msci', 'industry-gics', 'industry-gics-1st-level', 'industry-simple', 'kommer', 'security-type'] as const;
+const TEMPLATES = [
+  'assetclasses',
+  'regions',
+  'regions-msci',
+  'industry-gics',
+  'industry-gics-1st-level',
+  'industry-simple',
+  'kommer',
+  'security-type',
+] as const;
 const EMPTY = '__empty';
-/** `?category=` value that opens the taxonomy itself (rename, delete) instead of a category. */
-const TAXONOMY = '__taxonomy';
+/** Legacy `?category=__taxonomy` deep link: redirects cleanly to open the rename sheet. */
+const TAXONOMY_LEGACY = '__taxonomy';
+
+/** 6 high-contrast quick-pick swatches from Folio's curated 16-colour palette for 1-click recolouring. */
+const QUICK_SWATCH_KEYS = ['indigo', 'emerald', 'sky', 'amber', 'rose', 'violet'] as const;
+const QUICK_SWATCHES = QUICK_SWATCH_KEYS.map((key) => COLOR_PALETTE.find((c) => c.key === key)!);
 
 /**
- * Classification mask: one taxonomy's category tree on the left, the selected category on the right (name,
- * colour, target weight, parent, note; its assigned securities and accounts). Opened from the Allocation
- * view's ⋯ menu; without a selected category the editor shows the taxonomy itself (rename, delete).
+ * Classification maintenance mask (Concept A — Direct Tree & Sticky Inspector):
+ * - Clean header with live top-level weight status, unassigned count, and violet PrimaryAction / FAB.
+ * - Taxonomy actions (Rename / Delete) live in the topbar ⋯ menu via `usePageActions`.
+ * - Left pane: searchable, collapsible drag-and-drop category tree with hover/swipe delete and unassigned bar.
+ * - Right pane (`>= lg`) or single-header pushed view (`< lg`): sticky category inspector with Folio
+ *   ColorPicker, live sibling weight progress (+Rest 1-click fill), and interactive vehicle assignments.
  */
 export function DataTaxonomiesPage() {
   const { t } = useTranslation();
@@ -40,15 +92,118 @@ export function DataTaxonomiesPage() {
   const back = useBack();
   const { target = NEW } = useParams<{ target: string }>();
   const [params] = useSearchParams();
-  const category = params.get('category') ?? undefined;
+  const rawCategory = params.get('category') ?? undefined;
+  const category = rawCategory === TAXONOMY_LEGACY ? undefined : rawCategory;
   const parent = params.get('parent') ?? undefined;
+
   const structure = useTaxonomyStructureQuery();
+  const instrumentsQuery = useInstrumentsQuery(target !== NEW);
+  const accountsQuery = useAccountsQuery();
   const writeLock = useWriteLockReason();
+
+  const taxonomy = useMemo(
+    () => (target !== NEW ? structure.data?.taxonomies.find((x) => x.id === target) : undefined),
+    [structure.data, target],
+  );
+
+  const vehicles = useMemo<VehicleRef[]>(() => {
+    const list: VehicleRef[] = [];
+    for (const i of instrumentsQuery.data?.instruments ?? []) {
+      list.push({
+        uuid: i.uuid,
+        name: i.name,
+        kind: 'SECURITY',
+        sublabel: [i.ticker, i.isin, i.currency].filter(Boolean).join(' · ') || undefined,
+        retired: i.retired,
+      });
+    }
+    for (const a of accountsQuery.data?.accounts ?? []) {
+      list.push({
+        uuid: a.uuid,
+        name: a.name,
+        kind: 'ACCOUNT',
+        sublabel: a.currency,
+        retired: a.retired,
+      });
+    }
+    return list;
+  }, [instrumentsQuery.data, accountsQuery.data]);
+
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [deleteTaxOpen, setDeleteTaxOpen] = useState(false);
+  const [quickAssignOpen, setQuickAssignOpen] = useState(false);
+  const [confirmTreeDelete, setConfirmTreeDelete] = useState<FlatCategory | null>(null);
+  const [pendingUndoDelete, setPendingUndoDelete] = useState<{ id: string; name: string } | null>(null);
+
+  const moveMutation = useDataChangesMutation();
+  const deleteMutation = useDataChangesMutation();
+  const sendOnUnload = useSendChangesOnUnload();
+
+  // Keep a ref to any pending undo-delete so unmount / page reload flushes it reliably.
+  const pendingUndoRef = useRef<{ taxonomyId: string; id: string } | null>(null);
+  useEffect(() => {
+    pendingUndoRef.current =
+      pendingUndoDelete && taxonomy ? { taxonomyId: taxonomy.id, id: pendingUndoDelete.id } : null;
+  }, [pendingUndoDelete, taxonomy]);
+
+  useEffect(() => {
+    const flush = () => {
+      const pending = pendingUndoRef.current;
+      if (!pending) return;
+      pendingUndoRef.current = null;
+      sendOnUnload([{ op: 'category.delete', input: { taxonomyId: pending.taxonomyId, id: pending.id } }]);
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [sendOnUnload]);
+
+  // Gracefully handle legacy `?category=__taxonomy` deep links by opening the rename sheet.
+  useEffect(() => {
+    if (rawCategory === TAXONOMY_LEGACY && target !== NEW) {
+      if (!writeLock) setRenameOpen(true);
+      navigate(dataTaxonomyPath(target), { replace: true });
+    }
+  }, [rawCategory, target, writeLock, navigate]);
+
+  // Put taxonomy-level actions (Rename, Delete) in the single topbar ⋯ menu (AGENTS.md §3.15).
+  const pageActions = useMemo<readonly PageAction[]>(() => {
+    if (!taxonomy || writeLock) return [];
+    return [
+      {
+        id: 'taxonomy-rename',
+        label: t('data.taxonomies.renameClassification'),
+        icon: Pencil,
+        onSelect: () => setRenameOpen(true),
+      },
+      {
+        id: 'taxonomy-delete',
+        label: t('data.taxonomies.deleteClassification'),
+        icon: Trash2,
+        group: 'danger',
+        onSelect: () => setDeleteTaxOpen(true),
+      },
+    ];
+  }, [taxonomy, writeLock, t]);
+  usePageActions(pageActions);
+
+  const commitUndoDelete = useCallback(() => {
+    if (!pendingUndoDelete || !taxonomy) return;
+    const id = pendingUndoDelete.id;
+    pendingUndoRef.current = null;
+    setPendingUndoDelete(null);
+    deleteMutation.mutate([{ op: 'category.delete', input: { taxonomyId: taxonomy.id, id } }]);
+  }, [pendingUndoDelete, taxonomy, deleteMutation]);
 
   if (target === NEW) {
     return (
       <Page className="md:max-w-3xl">
-        <NewTaxonomyForm onCreated={(id) => navigate(dataTaxonomyPath(id), { replace: true })} onCancel={back} />
+        <NewTaxonomyForm
+          onCreated={(id) => navigate(dataTaxonomyPath(id), { replace: true })}
+          onCancel={back}
+        />
       </Page>
     );
   }
@@ -56,86 +211,258 @@ export function DataTaxonomiesPage() {
   return (
     <QueryState query={structure} loading={<ListSkeleton className="p-3.5" rows={6} />}>
       {(data) => {
-        const taxonomy = data.taxonomies.find((x) => x.id === target);
-        if (!taxonomy) return <MutationError mutation={{ isError: true, error: new Error(t('data.taxonomies.notFound')) }} />;
-        const flat = flattenCategories(taxonomy.categories);
-        // Switching between open items replaces the entry; opening one from the list pushes it, so Back on
-        // a phone returns to the list instead of leaving the mask (#520).
+        const currentTaxonomy = data.taxonomies.find((x) => x.id === target);
+        if (!currentTaxonomy) {
+          return <MutationError mutation={{ isError: true, error: new Error(t('data.taxonomies.notFound')) }} />;
+        }
+
+        const flat = flattenCategories(currentTaxonomy.categories);
+        const topSummary = siblingWeightSummary(flat, currentTaxonomy.categories, TOP);
+        const unassigned = unassignedVehicles(vehicles, flat);
+        const hiddenIds = pendingUndoDelete ? new Set([pendingUndoDelete.id]) : undefined;
+
+        // Switching between open categories replaces the history entry; opening one from the list pushes
+        // it, so Back on a phone returns to the category list instead of leaving the mask (#520).
         const open = (next?: string, nextParent?: string) =>
           navigate(dataTaxonomyPath(target, next, nextParent), { replace: Boolean(category) });
+
+        const handleRequestTreeDelete = (entry: FlatCategory) => {
+          if (writeLock) return;
+          if (entry.descendantCount === 0 && entry.node.assignments.length === 0) {
+            // Empty category: flush any previous pending undo-delete, hide optimistically, offer 5s Undo.
+            if (pendingUndoDelete && pendingUndoDelete.id !== entry.node.id) {
+              deleteMutation.mutate([
+                { op: 'category.delete', input: { taxonomyId: currentTaxonomy.id, id: pendingUndoDelete.id } },
+              ]);
+            }
+            if (category === entry.node.id) open();
+            setPendingUndoDelete({ id: entry.node.id, name: entry.node.name });
+          } else {
+            setConfirmTreeDelete(entry);
+          }
+        };
+
+        const handleMove = (categoryId: string, nextParentId: string, position: number) => {
+          if (writeLock) return;
+          moveMutation.mutate([
+            {
+              op: 'category.update',
+              input: {
+                taxonomyId: currentTaxonomy.id,
+                id: categoryId,
+                parentId: nextParentId === TOP ? currentTaxonomy.id : nextParentId,
+                position,
+              },
+            },
+          ]);
+        };
+
         return (
           <Page>
             <MaskLayout
+              asideWidth={{ initial: 380, min: 260, max: 640 }}
               header={
                 <PageHeader
                   variant="detail"
-                  title={taxonomy.name}
+                  title={currentTaxonomy.name}
+                  subtitle={
+                    <TaxonomyStatusPills
+                      hasCategories={flat.length > 0}
+                      summary={topSummary}
+                      unassignedCount={unassigned.length}
+                      readOnly={Boolean(writeLock)}
+                      onOpenQuickAssign={() => setQuickAssignOpen(true)}
+                    />
+                  }
                   actions={
-                    <>
-                      <Button variant="edit" size="sm" onClick={() => open(TAXONOMY)}>
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t('data.taxonomies.taxonomy')}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => open(NEW, category && category !== NEW && category !== TAXONOMY ? category : undefined)}
-                        disabled={Boolean(writeLock)}
-                        title={writeLock}
-                      >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t('data.taxonomies.newCategory')}
-                      </Button>
-                    </>
+                    <PrimaryAction
+                      label={t('data.taxonomies.newCategory')}
+                      onClick={() => open(NEW)}
+                      disabled={Boolean(writeLock)}
+                      title={writeLock}
+                      fab={!category && !writeLock}
+                    />
                   }
                 />
               }
               selected={Boolean(category)}
               emptyHint={t('data.taxonomies.selectHint')}
               list={
-                <PagedList<FlatCategory>
-                  rows={flat}
-                  rowType="object"
-                  getRowKey={(c) => c.node.id}
-                  onRowClick={(c) => open(c.node.id)}
-                  getRowAriaLabel={(c) => c.node.name}
-                  getRowClassName={(c) => (c.node.id === category ? 'bg-accent/10' : undefined)}
-                  emptyTitle={t('data.taxonomies.noCategories')}
-                  columns={[
-                    {
-                      id: 'name',
-                      header: t('data.taxonomies.category'),
-                      fill: true,
-                      cell: (c) => (
-                        <span className="flex items-center gap-2 min-w-0" style={{ paddingLeft: `${c.depth * 14}px` }}>
-                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: c.node.color ?? 'var(--color-border)' }} aria-hidden="true" />
-                          <span className="truncate">{c.node.name}</span>
-                        </span>
-                      ),
-                    },
-                  ]}
+                <TaxonomyTree
+                  taxonomyId={currentTaxonomy.id}
+                  root={currentTaxonomy.categories}
+                  flat={flat}
+                  hiddenIds={hiddenIds}
+                  selectedCategoryId={category}
+                  readOnly={Boolean(writeLock)}
+                  unassignedCount={unassigned.length}
+                  moveError={moveMutation.isError ? moveMutation : deleteMutation.isError ? deleteMutation : undefined}
+                  onSelect={(id) => open(id)}
+                  onAddChild={(pid) => open(NEW, pid)}
+                  onRequestDelete={handleRequestTreeDelete}
+                  onMove={handleMove}
+                  onOpenQuickAssign={() => setQuickAssignOpen(true)}
                 />
               }
               editor={
-                category === TAXONOMY ? (
-                  <TaxonomyForm key={taxonomy.id} taxonomy={taxonomy} onDeleted={back} />
-                ) : category ? (
+                category ? (
                   <CategoryEditor
                     key={`${category}:${parent ?? ''}`}
-                    taxonomy={taxonomy}
+                    taxonomy={currentTaxonomy}
                     flat={flat}
+                    vehicles={vehicles}
                     categoryId={category}
                     parentId={parent}
+                    onAddSubcategory={(pid) => open(NEW, pid)}
                     onSaved={(id) => open(id)}
                     onDeleted={() => open()}
                   />
                 ) : null
               }
             />
+
+            {!category && !writeLock && <FabSpacer />}
+
+            <RenameTaxonomySheet open={renameOpen} onOpenChange={setRenameOpen} taxonomy={currentTaxonomy} />
+
+            <QuickAssignUnassignedSheet
+              open={quickAssignOpen}
+              onOpenChange={setQuickAssignOpen}
+              taxonomy={currentTaxonomy}
+              flat={flat}
+              unassigned={unassigned}
+            />
+
+            <ConfirmDialog
+              open={deleteTaxOpen}
+              onOpenChange={setDeleteTaxOpen}
+              title={t('data.accounts.deleteTitle', { name: currentTaxonomy.name })}
+              description={t('data.taxonomies.deleteTaxonomyText')}
+              confirmLabel={t('data.delete')}
+              cancelLabel={t('data.cancel')}
+              tone="danger"
+              busy={deleteMutation.isPending}
+              error={deleteMutation.isError ? deleteMutation.error : undefined}
+              onConfirm={() =>
+                deleteMutation.mutate([{ op: 'taxonomy.delete', input: { id: currentTaxonomy.id } }], {
+                  onSuccess: () => {
+                    setDeleteTaxOpen(false);
+                    back();
+                  },
+                })
+              }
+            />
+
+            <ConfirmDialog
+              open={Boolean(confirmTreeDelete)}
+              onOpenChange={(next) => {
+                if (!next) setConfirmTreeDelete(null);
+              }}
+              title={t('data.accounts.deleteTitle', { name: confirmTreeDelete?.node.name ?? '' })}
+              description={
+                confirmTreeDelete
+                  ? t('data.taxonomies.deleteCategoryImpact', {
+                      subcategories: confirmTreeDelete.descendantCount,
+                      assignments: confirmTreeDelete.subtreeAssignments,
+                    })
+                  : t('data.taxonomies.deleteCategoryText')
+              }
+              confirmLabel={t('data.delete')}
+              cancelLabel={t('data.cancel')}
+              tone="danger"
+              busy={deleteMutation.isPending}
+              error={deleteMutation.isError ? deleteMutation.error : undefined}
+              onConfirm={() => {
+                if (!confirmTreeDelete) return;
+                const id = confirmTreeDelete.node.id;
+                deleteMutation.mutate([{ op: 'category.delete', input: { taxonomyId: currentTaxonomy.id, id } }], {
+                  onSuccess: () => {
+                    setConfirmTreeDelete(null);
+                    if (category === id) open();
+                  },
+                });
+              }}
+            />
+
+            <Snackbar
+              message={
+                pendingUndoDelete
+                  ? t('data.taxonomies.categoryDeletedToast', { name: pendingUndoDelete.name })
+                  : null
+              }
+              actionLabel={t('common.undo')}
+              onAction={() => {
+                pendingUndoRef.current = null;
+                setPendingUndoDelete(null);
+              }}
+              onTimeout={commitUndoDelete}
+            />
           </Page>
         );
       }}
     </QueryState>
+  );
+}
+
+function TaxonomyStatusPills({
+  hasCategories,
+  summary,
+  unassignedCount,
+  readOnly,
+  onOpenQuickAssign,
+}: {
+  hasCategories: boolean;
+  summary: ReturnType<typeof siblingWeightSummary>;
+  unassignedCount: number;
+  readOnly: boolean;
+  onOpenQuickAssign: () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+
+  if (!hasCategories && unassignedCount === 0) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+      {hasCategories && (
+        <Badge
+          variant={
+            summary.status === 'complete' ? 'positive' : summary.status === 'over' ? 'negative' : 'warning'
+          }
+          className="tabular-nums"
+        >
+          {summary.status === 'complete' && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+          {summary.status === 'complete'
+            ? t('data.taxonomies.weightComplete')
+            : summary.status === 'under'
+              ? t('data.taxonomies.weightUnderSummary', {
+                  allocated: toPercent(summary.total, locale),
+                  remaining: toPercent(summary.remaining, locale),
+                })
+              : t('data.taxonomies.weightOverSummary', {
+                  allocated: toPercent(summary.total, locale),
+                  over: toPercent(summary.overBy, locale),
+                })}
+        </Badge>
+      )}
+      {hasCategories &&
+        unassignedCount > 0 &&
+        (readOnly ? (
+          <Badge variant="default" className="tabular-nums">
+            {t('data.taxonomies.unassignedCount', { count: unassignedCount })}
+          </Badge>
+        ) : (
+          <Button
+            type="button"
+            variant="pill"
+            size="pill"
+            onClick={onOpenQuickAssign}
+            className="border border-border bg-surface text-fg-muted hover:text-fg tabular-nums"
+          >
+            {t('data.taxonomies.unassignedCount', { count: unassignedCount })}
+          </Button>
+        ))}
+    </div>
   );
 }
 
@@ -157,7 +484,12 @@ function NewTaxonomyForm({ onCreated, onCancel }: { onCreated: (id: string) => v
       onDiscard={onCancel}
       onSubmit={() =>
         mutation.mutate(
-          [{ op: 'taxonomy.create', input: { name: name.trim() || undefined, template: template === EMPTY ? undefined : template } }],
+          [
+            {
+              op: 'taxonomy.create',
+              input: { name: name.trim() || undefined, template: template === EMPTY ? undefined : template },
+            },
+          ],
           { onSuccess: (res) => res.results[0]?.uuid && onCreated(res.results[0].uuid) },
         )
       }
@@ -179,65 +511,13 @@ function NewTaxonomyForm({ onCreated, onCancel }: { onCreated: (id: string) => v
           </Select>
         )}
       </FormField>
-      <FormField label={t('data.taxonomies.name')} hint={template !== EMPTY ? t('data.taxonomies.nameFromTemplate') : undefined}>
+      <FormField
+        label={t('data.taxonomies.name')}
+        hint={template !== EMPTY ? t('data.taxonomies.nameFromTemplate') : undefined}
+      >
         {(f) => <Input {...f} autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
       </FormField>
     </EditorPane>
-  );
-}
-
-function TaxonomyForm({ taxonomy, onDeleted }: { taxonomy: StructureTaxonomy; onDeleted: () => void }) {
-  const { t } = useTranslation();
-  const { selectedFileId } = usePortfolio();
-  const mutation = useDataChangesMutation();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const stored = useMemo(() => ({ name: taxonomy.name }), [taxonomy.name]);
-  const draft = useDraft(`folio.draft.${selectedFileId}.taxonomy.${taxonomy.id}`, stored);
-  return (
-    <>
-      <EditorPane
-        formId="taxonomy-edit"
-        title={t('data.taxonomies.taxonomy')}
-        isNew={false}
-        dirty={draft.dirty}
-        saving={mutation.isPending}
-        canSave={Boolean(draft.values.name.trim())}
-        mutation={mutation}
-        onDiscard={() => {
-          draft.reset();
-          mutation.reset();
-        }}
-        onDelete={() => setConfirmDelete(true)}
-        onSubmit={() =>
-          mutation.mutate([{ op: 'taxonomy.update', input: { id: taxonomy.id, name: draft.values.name.trim() } }], {
-            onSuccess: () => draft.reset(),
-          })
-        }
-      >
-        <FormField label={t('data.taxonomies.name')}>
-          {(f) => <Input {...f} value={draft.values.name} maxLength={200} onChange={(e) => draft.set('name', e.target.value)} />}
-        </FormField>
-      </EditorPane>
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title={t('data.accounts.deleteTitle', { name: taxonomy.name })}
-        description={t('data.taxonomies.deleteTaxonomyText')}
-        confirmLabel={t('data.delete')}
-        cancelLabel={t('data.cancel')}
-        tone="danger"
-        busy={mutation.isPending}
-        onConfirm={() =>
-          mutation.mutate([{ op: 'taxonomy.delete', input: { id: taxonomy.id } }], {
-            onSuccess: () => {
-              draft.reset();
-              onDeleted();
-            },
-            onSettled: () => setConfirmDelete(false),
-          })
-        }
-      />
-    </>
   );
 }
 
@@ -252,32 +532,46 @@ interface CategoryValues {
 function CategoryEditor({
   taxonomy,
   flat,
+  vehicles,
   categoryId,
   parentId,
+  onAddSubcategory,
   onSaved,
   onDeleted,
 }: {
   taxonomy: StructureTaxonomy;
   flat: readonly FlatCategory[];
+  vehicles: readonly VehicleRef[];
   categoryId: string;
   parentId?: string;
+  onAddSubcategory: (parentId: string) => void;
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
   const { selectedFileId, locale } = usePortfolio();
+  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const writeLock = useWriteLockReason();
   const mutation = useDataChangesMutation();
+  const assignMutation = useDataChangesMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [assignSheetOpen, setAssignSheetOpen] = useState(false);
+
   const isNew = categoryId === NEW;
   const entry = flat.find((c) => c.node.id === categoryId);
   const node: StructureCategory | undefined = entry?.node;
-  const initialParent = isNew ? (parentId && flat.some((c) => c.node.id === parentId) ? parentId : TOP) : (entry?.parentId ?? TOP);
+  const initialParent = isNew
+    ? parentId && flat.some((c) => c.node.id === parentId)
+      ? parentId
+      : TOP
+    : (entry?.parentId ?? TOP);
   const parentNode = flat.find((c) => c.node.id === initialParent)?.node;
   const draftPrefix = `folio.draft.${selectedFileId}.category.${taxonomy.id}.${categoryId}.`;
+
   const stored = useMemo<CategoryValues>(
     () => ({
       name: node?.name ?? '',
-      color: node?.color ?? parentNode?.color ?? '#6366f1',
+      color: node?.color ?? parentNode?.color ?? '#818cf8',
       weight: toPercent(node ? node.weight : freeWeight(flat, taxonomy.categories, initialParent), locale),
       parentId: initialParent,
       note: node?.note ?? '',
@@ -287,26 +581,70 @@ function CategoryEditor({
   const draft = useDraft<CategoryValues>(`${draftPrefix}${locale}`, stored, { clearPrefix: draftPrefix });
   const v = draft.values;
   const weight = fromPercent(v.weight, locale);
+  const weightInvalid = v.weight.trim() !== '' && weight === null;
+  const normalizedColor = normalizeHex(v.color) ?? '#818cf8';
+
+  const assignmentsMap = useMemo(() => buildVehicleAssignmentsMap(flat), [flat]);
+  const vehiclesById = useMemo(() => new Map(vehicles.map((x) => [x.uuid, x])), [vehicles]);
 
   if (!isNew && !node) {
     return <MutationError mutation={{ isError: true, error: new Error(t('data.taxonomies.categoryNotFound')) }} />;
   }
+
   // A category cannot move below itself.
-  const descendants = new Set(entry ? flattenCategories(entry.node.children).map((c) => c.node.id) : []);
+  const descendants = isNew ? new Set<string>() : descendantIdsOf(flat, categoryId);
   const parentChoices = flat.filter((c) => c.node.id !== categoryId && !descendants.has(c.node.id));
-  const currentParentColor =
-    v.parentId === TOP ? undefined : (flat.find((c) => c.node.id === v.parentId)?.node.color ?? undefined);
+  const currentParentEntry = v.parentId === TOP ? undefined : flat.find((c) => c.node.id === v.parentId);
+  const currentParentColor = currentParentEntry?.node.color ?? undefined;
   const siblingColors = flat
     .filter((c) => c.parentId === v.parentId && c.node.id !== categoryId)
     .map((c) => c.node.color);
 
+  const siblingSummary = siblingWeightSummary(flat, taxonomy.categories, v.parentId, {
+    categoryId: isNew ? undefined : categoryId,
+    weight,
+  });
+  const remainingFill = fillRemainingWeight(
+    flat,
+    taxonomy.categories,
+    v.parentId,
+    isNew ? undefined : categoryId,
+    weight,
+  );
+  const progressPct = Math.min(100, siblingSummary.total / 100);
+
+  // Build informative subtitle line for the inspector header.
+  const subtitleParts: string[] = [];
+  if (isNew) {
+    subtitleParts.push(
+      currentParentEntry
+        ? t('data.taxonomies.subcategoryOf', { name: currentParentEntry.node.name })
+        : t('data.taxonomies.topLevel'),
+    );
+  } else if (entry) {
+    subtitleParts.push(currentParentEntry ? currentParentEntry.path : t('data.taxonomies.topLevel'));
+    if (entry.node.children.length > 0) {
+      subtitleParts.push(t('data.taxonomies.subcategoryCount', { count: entry.node.children.length }));
+    }
+    if (entry.node.assignments.length > 0) {
+      subtitleParts.push(t('data.taxonomies.assignedVehicleCount', { count: entry.node.assignments.length }));
+    }
+  }
+
   const save = () => {
-    const parent = v.parentId === TOP ? taxonomy.id : v.parentId;
+    const targetParent = v.parentId === TOP ? taxonomy.id : v.parentId;
     let change: Change;
     if (isNew) {
       change = {
         op: 'category.create',
-        input: { taxonomyId: taxonomy.id, parentId: v.parentId === TOP ? undefined : v.parentId, name: v.name.trim(), color: v.color, note: v.note.trim() || undefined, weight: weight ?? undefined },
+        input: {
+          taxonomyId: taxonomy.id,
+          parentId: v.parentId === TOP ? undefined : v.parentId,
+          name: v.name.trim(),
+          color: v.color,
+          note: v.note.trim() || undefined,
+          weight: weight ?? undefined,
+        },
       };
     } else {
       const c = draft.changed;
@@ -315,7 +653,7 @@ function CategoryEditor({
       if (c.color !== undefined) input.color = v.color;
       if (c.note !== undefined) input.note = v.note.trim();
       if (c.weight !== undefined && weight !== null) input.weight = weight;
-      if (c.parentId !== undefined) input.parentId = parent;
+      if (c.parentId !== undefined) input.parentId = targetParent;
       change = { op: 'category.update', input };
     }
     mutation.mutate([change], {
@@ -327,11 +665,42 @@ function CategoryEditor({
     });
   };
 
+  const handleUpdateVehicleShare = (vehicleUuid: string, nextWeight: number) => {
+    const change = buildSetCategoryAssignmentChange(taxonomy.id, flat, categoryId, vehicleUuid, nextWeight);
+    assignMutation.mutate([change]);
+  };
+
+  const handleRemoveVehicle = (vehicleUuid: string) => {
+    const change = buildSetCategoryAssignmentChange(taxonomy.id, flat, categoryId, vehicleUuid, null);
+    assignMutation.mutate([change]);
+  };
+
   return (
     <>
       <EditorPane
         formId="category-editor"
+        variant={isSplit ? 'pane' : 'detail'}
         title={isNew ? t('data.taxonomies.newCategory') : v.name || (node?.name ?? '')}
+        titleLeading={
+          <span
+            aria-hidden="true"
+            className="h-3.5 w-3.5 rounded-full shrink-0 ring-1 ring-inset ring-black/15 dark:ring-white/20"
+            style={{ backgroundColor: normalizedColor }}
+          />
+        }
+        subtitle={
+          subtitleParts.length > 0 ? (
+            <p className="text-xs text-fg-muted mt-0.5 truncate tabular-nums">{subtitleParts.join(' · ')}</p>
+          ) : undefined
+        }
+        headerActions={
+          !isNew && !writeLock ? (
+            <Button type="button" variant="secondary" size="sm" onClick={() => onAddSubcategory(categoryId)}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('data.taxonomies.addSubcategory')}
+            </Button>
+          ) : undefined
+        }
         isNew={isNew}
         dirty={draft.dirty}
         saving={mutation.isPending}
@@ -346,28 +715,174 @@ function CategoryEditor({
         onSubmit={save}
       >
         <FormField label={t('data.taxonomies.name')}>
-          {(f) => <Input {...f} autoFocus={isNew} value={v.name} maxLength={200} onChange={(e) => draft.set('name', e.target.value)} />}
+          {(f) => (
+            <Input
+              {...f}
+              autoFocus={isNew}
+              value={v.name}
+              maxLength={200}
+              onChange={(e) => draft.set('name', e.target.value)}
+            />
+          )}
         </FormField>
-        <div className="grid gap-4 grid-cols-[auto_1fr]">
+
+        {/* Colour + Target weight side by side on >= sm */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormField label={t('data.taxonomies.color')}>
             {(f) => (
-              <ColorPicker
-                {...f}
-                value={v.color}
-                onChange={(next) => draft.set('color', next)}
-                parentColor={currentParentColor}
-                usedColors={siblingColors}
-              />
+              <div className="space-y-2">
+                <ColorPicker
+                  {...f}
+                  value={v.color}
+                  onChange={(next) => draft.set('color', next)}
+                  parentColor={currentParentColor}
+                  usedColors={siblingColors}
+                  disabled={Boolean(writeLock)}
+                  className="w-full justify-between"
+                />
+                <div
+                  role="group"
+                  aria-label={t('data.taxonomies.quickColors')}
+                  className="flex items-center gap-1 flex-wrap"
+                >
+                  {QUICK_SWATCHES.map((swatch) => {
+                    const active = swatch.hex === normalizedColor;
+                    const colorName = t(`colorPicker.colors.${swatch.key}`);
+                    return (
+                      <button
+                        key={swatch.key}
+                        type="button"
+                        disabled={Boolean(writeLock)}
+                        aria-pressed={active}
+                        aria-label={colorName}
+                        title={colorName}
+                        onClick={() => draft.set('color', swatch.hex)}
+                        className="inline-flex h-7 w-7 tap:h-11 tap:w-11 items-center justify-center rounded-full cursor-pointer transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{ backgroundColor: swatch.hex }}
+                          className={cn(
+                            'flex h-6 w-6 items-center justify-center rounded-full',
+                            active
+                              ? 'ring-2 ring-fg ring-offset-2 ring-offset-surface'
+                              : 'ring-1 ring-inset ring-black/15 dark:ring-white/20 hover:scale-110 transition-transform',
+                          )}
+                        >
+                          {active && (
+                            <Check
+                              className="h-3.5 w-3.5 stroke-[2.5]"
+                              style={{ color: contrastInkFor(swatch.hex) }}
+                            />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </FormField>
-          <NumberField label={t('data.taxonomies.weight')} value={v.weight} onChange={(next) => draft.set('weight', next)} />
+
+          <FormField
+            label={t('data.taxonomies.weight')}
+            error={weightInvalid ? t('data.transactions.notANumber') : null}
+          >
+            {(f) => (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <Input
+                      {...f}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={v.weight}
+                      onChange={(e) => draft.set('weight', e.target.value)}
+                      className="tabular-nums text-right pr-7"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-fg-muted"
+                    >
+                      %
+                    </span>
+                  </div>
+                  {remainingFill.addable > 0 && !writeLock && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => draft.set('weight', toPercent(remainingFill.nextWeight, locale))}
+                      className="shrink-0 tabular-nums"
+                    >
+                      {t('data.taxonomies.fillRemaining', {
+                        percent: toPercent(remainingFill.addable, locale),
+                      })}
+                    </Button>
+                  )}
+                </div>
+
+                {/* Sibling allocation bar & status text */}
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full rounded-full bg-surface-hover overflow-hidden" aria-hidden="true">
+                    <div
+                      className={cn(
+                        'h-full rounded-full transition-[width] duration-200',
+                        siblingSummary.status === 'complete'
+                          ? 'bg-positive'
+                          : siblingSummary.status === 'over'
+                            ? 'bg-negative'
+                            : 'bg-accent',
+                      )}
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] tabular-nums">
+                    <span className="text-fg-muted">
+                      {t('data.taxonomies.levelTotal', { percent: toPercent(siblingSummary.total, locale) })}
+                    </span>
+                    <span
+                      className={cn(
+                        'font-medium',
+                        siblingSummary.status === 'complete'
+                          ? 'text-positive'
+                          : siblingSummary.status === 'over'
+                            ? 'text-negative'
+                            : 'text-warning',
+                      )}
+                    >
+                      {siblingSummary.status === 'complete'
+                        ? t('data.taxonomies.weightComplete')
+                        : siblingSummary.status === 'under'
+                          ? t('data.taxonomies.weightRemaining', {
+                              percent: toPercent(siblingSummary.remaining, locale),
+                            })
+                          : t('data.taxonomies.weightOver', {
+                              percent: toPercent(siblingSummary.overBy, locale),
+                            })}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </FormField>
         </div>
-        <FormField label={t('data.taxonomies.parent')}>
+
+        <FormField
+          label={t('data.taxonomies.parent')}
+          hint={!writeLock && isSplit ? t('data.taxonomies.parentDragHint') : undefined}
+        >
           {(f) => (
             <Select
               value={v.parentId}
+              disabled={Boolean(writeLock)}
               onValueChange={(next) => {
-                if (isNew) draft.set('weight', weightOnParentChange(flat, taxonomy.categories, v.parentId, next, v.weight, locale));
+                if (isNew) {
+                  draft.set(
+                    'weight',
+                    weightOnParentChange(flat, taxonomy.categories, v.parentId, next, v.weight, locale),
+                  );
+                }
                 draft.set('parentId', next);
               }}
             >
@@ -375,7 +890,9 @@ function CategoryEditor({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={TOP}>{t('data.taxonomies.topLevel')}</SelectItem>
+                <SelectItem value={TOP}>
+                  {t('data.taxonomies.topLevelNamed', { name: taxonomy.name })}
+                </SelectItem>
                 {parentChoices.map((c) => (
                   <SelectItem key={c.node.id} value={c.node.id}>
                     {c.path}
@@ -385,47 +902,231 @@ function CategoryEditor({
             </Select>
           )}
         </FormField>
+
         <NoteField label={t('sheet.note')} value={v.note} onChange={(next) => draft.set('note', next)} />
+
+        {/* Interactive assigned securities & cash accounts inside the inspector */}
+        {!isNew && node && (
+          <div className="border-t border-border pt-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {isSplit ? (
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted truncate">
+                    {t('data.taxonomies.assignedSection')}
+                  </h3>
+                ) : (
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted truncate">
+                    {t('data.taxonomies.assignedSection')}
+                  </h2>
+                )}
+                <Badge variant="default" className="tabular-nums">
+                  {node.assignments.length}
+                </Badge>
+              </div>
+              {!writeLock && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAssignSheetOpen(true)}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('data.taxonomies.assignVehicles')}
+                </Button>
+              )}
+            </div>
+
+            <MutationError mutation={assignMutation} />
+
+            {node.assignments.length === 0 ? (
+              <p className="text-sm text-fg-muted py-1">{t('data.taxonomies.noAssignedVehicles')}</p>
+            ) : (
+              <ul className="divide-y divide-border/70 rounded-lg border border-border bg-surface-subtle/30">
+                {node.assignments.map((assignment) => {
+                  const otherWeight = vehicleOtherAssignedWeight(assignmentsMap, assignment.uuid, categoryId);
+                  const maxAllowed = Math.max(1, 10000 - otherWeight);
+                  const meta = vehiclesById.get(assignment.uuid);
+                  return (
+                    <AssignedVehicleRow
+                      key={`${assignment.uuid}:${assignment.weight}`}
+                      assignment={assignment}
+                      sublabel={meta?.sublabel}
+                      maxAllowed={maxAllowed}
+                      otherWeight={otherWeight}
+                      readOnly={Boolean(writeLock)}
+                      busy={assignMutation.isPending}
+                      onCommitShare={(w) => handleUpdateVehicleShare(assignment.uuid, w)}
+                      onRemove={() => handleRemoveVehicle(assignment.uuid)}
+                    />
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
       </EditorPane>
-      {node && node.assignments.length > 0 && (
-        // Room below the list for the phone's fixed Delete/Save bar (#519).
-        <PageSection
-          detached
-          title={t('data.taxonomies.assigned')}
-          aside={String(node.assignments.length)}
-          className="mb-[calc(3.5rem+env(safe-area-inset-bottom))] md:mb-0"
-        >
-          <PagedList
-            rows={node.assignments}
-            rowType="display"
-            getRowKey={(a) => a.uuid}
-            compact
-            columns={[
-              { id: 'name', header: t('data.taxonomies.name'), fill: true, cell: (a) => <span className="truncate">{a.name}</span> },
-              { id: 'weight', header: t('data.taxonomies.share'), align: 'right', cellClassName: 'tabular-nums', cell: (a) => `${toPercent(a.weight, locale)} %` },
-            ]}
-          />
-        </PageSection>
+
+      {!isNew && node && (
+        <AssignVehiclesSheet
+          open={assignSheetOpen}
+          onOpenChange={setAssignSheetOpen}
+          taxonomy={taxonomy}
+          flat={flat}
+          categoryId={categoryId}
+          categoryName={node.name}
+          vehicles={vehicles}
+        />
       )}
+
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={t('data.accounts.deleteTitle', { name: node?.name ?? '' })}
-        description={t('data.taxonomies.deleteCategoryText')}
+        description={
+          entry && (entry.descendantCount > 0 || entry.subtreeAssignments > 0)
+            ? t('data.taxonomies.deleteCategoryImpact', {
+                subcategories: entry.descendantCount,
+                assignments: entry.subtreeAssignments,
+              })
+            : t('data.taxonomies.deleteCategoryText')
+        }
         confirmLabel={t('data.delete')}
         cancelLabel={t('data.cancel')}
         tone="danger"
         busy={mutation.isPending}
+        error={mutation.isError ? mutation.error : undefined}
         onConfirm={() =>
           mutation.mutate([{ op: 'category.delete', input: { taxonomyId: taxonomy.id, id: categoryId } }], {
             onSuccess: () => {
               draft.reset();
+              setConfirmDelete(false);
               onDeleted();
             },
-            onSettled: () => setConfirmDelete(false),
           })
         }
       />
     </>
+  );
+}
+
+function AssignedVehicleRow({
+  assignment,
+  sublabel,
+  maxAllowed,
+  otherWeight,
+  readOnly,
+  busy,
+  onCommitShare,
+  onRemove,
+}: {
+  assignment: StructureAssignment;
+  sublabel?: string;
+  maxAllowed: number;
+  otherWeight: number;
+  readOnly: boolean;
+  busy: boolean;
+  onCommitShare: (weight: number) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const initialText = toPercent(assignment.weight, locale);
+  const [text, setText] = useState(initialText);
+
+  useEffect(() => {
+    setText(initialText);
+  }, [initialText]);
+
+  const parsed = fromPercent(text, locale);
+  const outOfRange = parsed === null || parsed <= 0 || parsed > maxAllowed;
+  const changed = parsed !== null && parsed !== assignment.weight;
+
+  const commit = () => {
+    if (readOnly || busy) return;
+    if (outOfRange) {
+      setText(initialText);
+      return;
+    }
+    if (changed && parsed !== null) {
+      onCommitShare(parsed);
+    }
+  };
+
+  return (
+    <li className="px-3 py-2">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {assignment.kind === 'ACCOUNT' ? (
+              <Landmark className="h-3.5 w-3.5 text-fg-subtle shrink-0" aria-hidden="true" />
+            ) : (
+              <Layers className="h-3.5 w-3.5 text-fg-subtle shrink-0" aria-hidden="true" />
+            )}
+            <span className="truncate text-sm font-medium text-fg">{assignment.name}</span>
+          </div>
+          {(sublabel || otherWeight > 0) && (
+            <div className="truncate text-[11px] text-fg-muted tabular-nums">
+              {[
+                sublabel,
+                otherWeight > 0
+                  ? t('data.taxonomies.otherCategoriesShare', { percent: toPercent(otherWeight, locale) })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="relative w-20">
+            <Input
+              aria-label={t('data.taxonomies.shareForVehicle', { name: assignment.name })}
+              inputMode="decimal"
+              autoComplete="off"
+              disabled={readOnly || busy}
+              aria-invalid={outOfRange || undefined}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commit();
+                } else if (e.key === 'Escape') {
+                  setText(initialText);
+                }
+              }}
+              className="h-8 tap:h-11 pr-5 text-right text-xs tap:text-sm tabular-nums"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-fg-muted"
+            >
+              %
+            </span>
+          </div>
+
+          {!readOnly && (
+            <Button
+              type="button"
+              variant="danger"
+              size="iconSm"
+              disabled={busy}
+              aria-label={t('data.taxonomies.removeAssignmentFor', { name: assignment.name })}
+              title={t('data.taxonomies.removeAssignment')}
+              onClick={onRemove}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+      </div>
+      {outOfRange && text !== initialText && (
+        <p role="alert" className="mt-1 text-[11px] text-negative tabular-nums">
+          {t('data.taxonomies.shareRangeError', { max: toPercent(maxAllowed, locale) })}
+        </p>
+      )}
+    </li>
   );
 }

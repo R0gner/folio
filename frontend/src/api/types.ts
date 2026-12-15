@@ -57,6 +57,7 @@ export type {
   QuoteRefreshResult as QuoteRefreshResponse,
   QuoteSourcesStatus,
   QuoteFeedList,
+  StructureAssignment,
   StructureCategory,
   StructureTaxonomy,
   TaxonomyStructure,
