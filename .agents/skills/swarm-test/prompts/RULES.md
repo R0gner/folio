@@ -45,7 +45,9 @@ Use the cheapest layer that can answer the question, in this order:
    errors, failed requests and axe violations on a route.
 4. **Page digest / wait-for** for UI content and interactions.
 5. **Screenshots** only for visual claims (layout, overlap, contrast, dark mode). Look at them, then reference
-   them as evidence. Use `deviceScaleFactor: 1`.
+   them as evidence. Use `deviceScaleFactor: 1`. When reviewing a screenshot, explicitly check visual polish:
+   controls glued together with zero gap, overlapping elements, unintended truncation or awkward wrapping,
+   misaligned items, and headers that do not match the current navigation level.
 
 ## What counts as a finding
 
