@@ -1,6 +1,22 @@
 import { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, List, Moon, Pencil, PieChart, Save, Sun } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  Layers,
+  LayoutTemplate,
+  List,
+  Moon,
+  Palette,
+  Pencil,
+  PieChart,
+  Plus,
+  Save,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+} from 'lucide-react';
 import type { PerformanceSeriesPoint } from '@/api/types';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
@@ -9,38 +25,114 @@ import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { MobileFilterSheet } from '@/components/layout/MobileFilterSheet';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { EditorPane, MaskLayout } from '@/components/maintenance/MaskLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import type { DataTableColumn } from '@/components/ui/DataTable';
-import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
-import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ColorPicker } from '@/components/ui/ColorPicker';
+import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { DropZone } from '@/components/ui/DropZone';
-import { Fab } from '@/components/ui/Fab';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
+import { DropZone } from '@/components/ui/DropZone';
+import { ErrorDetail } from '@/components/ui/ErrorDetail';
+import { Fab, PrimaryAction } from '@/components/ui/Fab';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-import { ErrorDetail } from '@/components/ui/ErrorDetail';
+import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { Notice } from '@/components/ui/Notice';
-import { PageTabs } from '@/components/ui/PageTabs';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { PageMenu } from '@/components/ui/PageMenu';
+import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList, type RowType } from '@/components/ui/PagedList';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { QueryState } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Snackbar } from '@/components/ui/Snackbar';
-import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
-import { Switch } from '@/components/ui/Switch';
-import { PageMenu } from '@/components/ui/PageMenu';
-import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { SplitView } from '@/components/ui/SplitView';
+import { Switch } from '@/components/ui/Switch';
+import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { cn } from '@/lib/cn';
+import { COLOR_PALETTE, contrastInkFor } from '@/lib/color';
 import { asIsoDate } from '@/lib/dates';
+
+const GALLERY_TABS = ['foundations', 'primitives', 'patterns', 'templates'] as const;
+type GalleryTab = (typeof GALLERY_TABS)[number];
+
+function isGalleryTab(value: string | null): value is GalleryTab {
+  return GALLERY_TABS.includes(value as GalleryTab);
+}
+
+const SURFACE_TOKENS = [
+  { name: 'bg', cssVar: '--folio-bg', swatchClass: 'bg-bg', light: '#fbfbfa', dark: '#0b0c0f', note: 'App canvas' },
+  { name: 'surface', cssVar: '--folio-surface', swatchClass: 'bg-surface', light: '#ffffff', dark: '#12141a', note: 'Cards, sheets, inputs' },
+  { name: 'surface-subtle', cssVar: '--folio-surface-subtle', swatchClass: 'bg-surface-subtle', light: '#f7f6f3', dark: '#15171e', note: 'Table headers, subtle bands' },
+  { name: 'surface-hover', cssVar: '--folio-surface-hover', swatchClass: 'bg-surface-hover', light: '#f4f4f2', dark: '#191c24', note: 'Row hover, pill tracks' },
+  { name: 'border', cssVar: '--folio-border', swatchClass: 'bg-border', light: '#e6e5e1', dark: '#222631', note: 'Dividers, card outlines' },
+  { name: 'border-strong', cssVar: '--folio-border-strong', swatchClass: 'bg-border-strong', light: '#d3d2cc', dark: '#313647', note: 'Popovers, active borders' },
+] as const;
+
+const TEXT_TOKENS = [
+  { name: 'fg', cssVar: '--folio-fg', textClass: 'text-fg', light: '#1f1f1d', dark: '#f3f4f6', sample: 'Primary headings & financial figures' },
+  { name: 'fg-muted', cssVar: '--folio-fg-muted', textClass: 'text-fg-muted', light: '#686762', dark: '#8b91a0', sample: 'Subtitles, labels & table metadata (WCAG AA >= 4.5:1)' },
+  { name: 'fg-subtle', cssVar: '--folio-fg-subtle', textClass: 'text-fg-subtle', light: '#71706a', dark: '#7d8495', sample: 'Placeholders, timestamps & micro captions (WCAG AA >= 4.5:1)' },
+] as const;
+
+const SEMANTIC_TOKENS = [
+  {
+    name: 'accent / accent-fg',
+    pairClass: 'bg-accent text-accent-fg',
+    light: '#4f46e5 / #ffffff',
+    dark: '#818cf8 / #0b0c0f',
+    sample: 'Primary action',
+  },
+  {
+    name: 'positive / positive-bg',
+    pairClass: 'bg-positive-bg text-positive',
+    light: '#047857',
+    dark: '#34d399',
+    sample: '+19.40% Gain',
+  },
+  {
+    name: 'negative / negative-bg',
+    pairClass: 'bg-negative-bg text-negative',
+    light: '#cc2222',
+    dark: '#f87171',
+    sample: '-3.20% Loss',
+  },
+  {
+    name: 'negative-solid / negative-fg',
+    pairClass: 'bg-negative-solid text-negative-fg',
+    light: '#cc2222 / #ffffff',
+    dark: '#f87171 / #0b0c0f',
+    sample: 'Delete confirm',
+  },
+  {
+    name: 'warning / warning-bg',
+    pairClass: 'bg-warning-bg text-warning',
+    light: '#d97706',
+    dark: '#fbbf24',
+    sample: 'PP Warning',
+  },
+] as const;
+
+const TYPOGRAPHY_SCALE = [
+  { role: 'Hero Figure', classes: 'text-3xl font-semibold tracking-tight tabular-nums', sample: '€124,850.42', usage: 'PageHeader figure=' },
+  { role: 'Detail / Pane Title', classes: 'text-xl md:text-2xl font-semibold tracking-tight', sample: 'MSCI World UCITS ETF', usage: 'PageHeader detail / pane' },
+  { role: 'Section Title', classes: 'text-xl font-semibold tracking-tight', sample: 'Holdings', usage: 'PageHeader section (desktop)' },
+  { role: 'Dialog / Sheet Title', classes: 'text-base font-semibold', sample: 'Edit API key', usage: 'BottomSheet, DetailSheet, ModalDialog' },
+  { role: 'Card Heading', classes: 'text-sm font-semibold tracking-tight', sample: 'Performance', usage: 'PageSection title, topbar compact title' },
+  { role: 'Body / Row', classes: 'text-sm', sample: 'All valuations come from Portfolio Performance Core.', usage: 'Table rows, forms, body copy' },
+  { role: 'Label / Hint', classes: 'text-xs text-fg-muted', sample: '12 positions · fractional shares allowed', usage: 'FormField labels, subtitles, badges' },
+  { role: 'Micro Meta', classes: 'text-[11px] text-fg-subtle', sample: 'UPDATED 2 MIN AGO · EUR', usage: 'Counts, timestamps, sidebar sections' },
+  { role: 'Monospace', classes: 'font-mono text-xs tabular-nums', sample: 'IE00B4L5Y983 · #818CF8', usage: 'ISIN/WKN, hex codes, backup IDs' },
+] as const;
 
 const SAMPLE_TX_TYPES = [
   'BUY',
@@ -96,24 +188,25 @@ const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
   },
 ];
 
-const GALLERY_FIXED: FixedColumn<SampleRow> = {
-  header: 'Security',
-  sortValue: (r) => r.name,
-  cell: (r) => <div className="font-medium text-fg truncate">{r.name}</div>,
-  mobile: (r) => <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
-};
-const GALLERY_DEFS: ColumnDef<SampleRow>[] = [
-  { id: 'value', label: 'Value', header: 'Value', group: 'Figures', sortValue: (r) => r.value, cell: (r) => r.value.toFixed(2), compact: (r) => r.value.toFixed(2) },
-  { id: 'return', label: 'Return', header: 'Return', group: 'Figures', sortValue: (r) => r.returnPct, cell: (r) => `${(r.returnPct * 100).toFixed(1)} %`, compact: (r) => `${(r.returnPct * 100).toFixed(1)} %` },
-  { id: 'id', label: 'Row id', short: 'Id', header: 'Id', group: 'Other', cell: (r) => r.id, compact: (r) => r.id },
-];
-
 interface SampleRow {
   id: string;
   name: string;
   value: number;
   returnPct: number;
 }
+
+const GALLERY_FIXED: FixedColumn<SampleRow> = {
+  header: 'Security',
+  sortValue: (r) => r.name,
+  cell: (r) => <div className="font-medium text-fg truncate">{r.name}</div>,
+  mobile: (r) => <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
+};
+
+const GALLERY_DEFS: ColumnDef<SampleRow>[] = [
+  { id: 'value', label: 'Value', header: 'Value', group: 'Figures', sortValue: (r) => r.value, cell: (r) => r.value.toFixed(2), compact: (r) => r.value.toFixed(2) },
+  { id: 'return', label: 'Return', header: 'Return', group: 'Figures', sortValue: (r) => r.returnPct, cell: (r) => `${r.returnPct.toFixed(1)} %`, compact: (r) => `${r.returnPct.toFixed(1)} %` },
+  { id: 'id', label: 'Row id', short: 'Id', header: 'Id', group: 'Other', cell: (r) => r.id, compact: (r) => r.id },
+];
 
 const SAMPLE_NAMES = [
   'MSCI World UCITS ETF',
@@ -124,6 +217,7 @@ const SAMPLE_NAMES = [
 ];
 const PAGE_SIZE = 5;
 const MAX_PAGES = 4;
+
 /** Fake server pages, so the gallery shows `PagedList` auto-loading like a real `useInfiniteQuery`. */
 function samplePage(page: number): SampleRow[] {
   return SAMPLE_NAMES.map((name, i) => {
@@ -153,11 +247,611 @@ const QUERY_DEMOS: Record<QueryDemo, { data: SampleRow[] | undefined; error: unk
   empty: { data: [], error: null, isError: false },
 };
 
+const MASK_DEMO_ITEMS = [
+  { id: 'acc-1', name: 'Brokerage Cash (EUR)', kind: 'Cash account', currency: 'EUR' },
+  { id: 'dep-1', name: 'Main Depot', kind: 'Securities depot', currency: 'EUR' },
+] as const;
+
 export function DevComponentsPage() {
   const { theme, toggleTheme, locale, setLocale } = usePortfolio();
-  const [segMode, setSegMode] = useState<'value' | 'percent'>('value');
-  const [switchOn, setSwitchOn] = useState(true);
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get('tab');
+  const tab: GalleryTab = isGalleryTab(rawTab) ? rawTab : 'foundations';
+  const setTab = (next: GalleryTab) =>
+    setParams(next === 'foundations' ? {} : { tab: next }, { replace: true });
+
+  // Patterns tab state lifted only when needed to disable page swipe while removable rows are shown.
+  const [rowType, setRowType] = useState<RowType>('event');
+
+  return (
+    <div className="min-h-screen bg-bg text-fg">
+      {/* Minimal Standalone Gallery Top Bar (No Portfolio Sidebar / No Filter Controls) */}
+      <header className="sticky top-0 z-30 h-12 md:h-14 border-b border-border bg-surface/95 backdrop-blur-md px-3.5 md:px-4 lg:px-6 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <FolioLogo className="h-7 w-7 shrink-0" />
+          <span className="text-sm sm:text-base font-semibold tracking-tight text-fg truncate">Design System</span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <SegmentedControl
+            value={locale}
+            onValueChange={setLocale}
+            ariaLabel="Language"
+            size="sm"
+            options={[
+              { value: 'en', label: 'EN' },
+              { value: 'de', label: 'DE' },
+            ]}
+          />
+
+          <Button
+            variant="secondary"
+            size="iconSm"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          </Button>
+
+          <Button variant="secondary" size="sm" asChild>
+            <Link to="/">
+              <span>Open App</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto md:px-4 md:py-6 lg:px-6">
+        <Page>
+          <PageHeader
+            title="Folio Design System"
+            subtitle="4-tier living component handbook — Foundations → Primitives → Patterns → Page Templates"
+            tabs={
+              <PageTabs
+                value={tab}
+                onValueChange={setTab}
+                ariaLabel="Design system tiers"
+                swipe={tab !== 'patterns' || rowType !== 'object'}
+                tabs={[
+                  { value: 'foundations', label: 'Foundations', icon: Palette },
+                  { value: 'primitives', label: 'Primitives', icon: SlidersHorizontal },
+                  { value: 'patterns', label: 'Patterns', icon: Layers },
+                  { value: 'templates', label: 'Templates', icon: LayoutTemplate },
+                ]}
+              />
+            }
+          />
+
+          <TabPanel index={GALLERY_TABS.indexOf(tab)}>
+            {tab === 'foundations' && <FoundationsTab theme={theme} />}
+            {tab === 'primitives' && <PrimitivesTab />}
+            {tab === 'patterns' && <PatternsTab rowType={rowType} onRowTypeChange={setRowType} />}
+            {tab === 'templates' && <TemplatesTab />}
+          </TabPanel>
+        </Page>
+      </main>
+    </div>
+  );
+}
+
+function FoundationsTab({ theme }: { theme: 'dark' | 'light' }) {
+  const [showHitAreas, setShowHitAreas] = useState(true);
+  const [pillMode, setPillMode] = useState<'monthly' | 'yearly'>('monthly');
+  const [touchSelect, setTouchSelect] = useState('eur');
+
+  return (
+    <>
+      <PageSection
+        title="Semantic Color Tokens"
+        aside={<Badge variant="accent">{theme === 'dark' ? 'Dark · Linear Charcoal' : 'Light · Notion Warm'}</Badge>}
+      >
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Surfaces &amp; Borders</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {SURFACE_TOKENS.map((tok) => (
+                <div key={tok.name} className="rounded-lg border border-border bg-bg p-2.5 space-y-2">
+                  <div className={cn('h-10 w-full rounded-md border border-border-strong', tok.swatchClass)} />
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-fg">{tok.name}</span>
+                      <span className="font-mono text-[11px] tabular-nums text-fg-muted">
+                        {theme === 'dark' ? tok.dark : tok.light}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-fg-subtle">{tok.note}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Text Hierarchy</h3>
+            <div className="rounded-lg border border-border bg-surface divide-y divide-border">
+              {TEXT_TOKENS.map((tok) => (
+                <div key={tok.name} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3 py-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-mono text-xs font-medium text-fg shrink-0">{tok.name}</span>
+                    <span className={cn('text-sm truncate', tok.textClass)}>{tok.sample}</span>
+                  </div>
+                  <span className="font-mono text-[11px] tabular-nums text-fg-muted shrink-0">
+                    {theme === 'dark' ? tok.dark : tok.light}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">
+              Accent &amp; Status Pairs (WCAG AA Checked)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {SEMANTIC_TOKENS.map((tok) => (
+                <div key={tok.name} className="rounded-lg border border-border bg-bg p-2.5 space-y-2">
+                  <div className={cn('rounded-md px-3 py-2 text-xs font-semibold', tok.pairClass)}>{tok.sample}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-fg">{tok.name}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-fg-muted">
+                      {theme === 'dark' ? tok.dark : tok.light}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </PageSection>
+
+      <PageSection title="Curated 16-Color Palette (lib/color.ts)" aside={`${COLOR_PALETTE.length} swatches`}>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-fg-muted">
+            Shared between <code>ColorPicker</code> and chart-harmonious category styling. Tested in both Dark and Light
+            themes; checkmarks and icons inside swatches pick ink via <code>contrastInkFor(hex)</code>.
+          </p>
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
+            {COLOR_PALETTE.map((swatch) => (
+              <div key={swatch.key} className="rounded-lg border border-border bg-bg p-2 space-y-1.5">
+                <div
+                  className="h-9 w-full rounded-md ring-1 ring-inset ring-black/15 dark:ring-white/15 flex items-center justify-center text-[11px] font-semibold"
+                  style={{ backgroundColor: swatch.hex, color: contrastInkFor(swatch.hex) }}
+                >
+                  Aa
+                </div>
+                <div className="text-xs font-medium text-fg capitalize truncate">{swatch.key}</div>
+                <div className="font-mono text-[11px] uppercase tabular-nums text-fg-muted">{swatch.hex}</div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </PageSection>
+
+      <PageSection title="Typography Scale & tabular-nums">
+        <CardContent className="space-y-5">
+          <div className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {TYPOGRAPHY_SCALE.map((row) => (
+              <div key={row.role} className="px-3.5 py-2.5 flex flex-col md:flex-row md:items-baseline justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-[11px] font-medium text-fg-subtle">
+                    {row.role} · <code>{row.usage}</code>
+                  </div>
+                  <div className={cn('text-fg break-words', row.classes)}>{row.sample}</div>
+                </div>
+                <code className="text-[11px] text-fg-muted shrink-0">{row.classes}</code>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg border border-border bg-bg p-3 space-y-1">
+              <div className="text-xs font-semibold text-fg-muted">Proportional digits (avoid for figures)</div>
+              <div className="text-base font-medium text-fg">€111,111.11</div>
+              <div className="text-base font-medium text-fg">€888,888.88</div>
+              <div className="text-base font-medium text-fg">€124,045.10</div>
+            </div>
+            <div className="rounded-lg border border-accent/40 bg-bg p-3 space-y-1">
+              <div className="text-xs font-semibold text-accent">tabular-nums (mandatory for every number)</div>
+              <div className="text-base font-medium text-fg tabular-nums">€111,111.11</div>
+              <div className="text-base font-medium text-fg tabular-nums">€888,888.88</div>
+              <div className="text-base font-medium text-fg tabular-nums">€124,045.10</div>
+            </div>
+          </div>
+        </CardContent>
+      </PageSection>
+
+      <PageSection
+        title="Touch Targets: Standard (44 px) vs. Compact Pills (32 px + ::after)"
+        aside={
+          <Switch label="Highlight 44 px hit area" checked={showHitAreas} onCheckedChange={setShowHitAreas} />
+        }
+      >
+        <CardContent className="space-y-4">
+          <p className="text-xs text-fg-muted">
+            The <code>tap:</code> variant activates on phones (<code>&lt; 768 px</code>) and coarse pointers (tablets).
+            Standard controls grow visibly to <code>44 px</code> (<code>tap:h-11</code>); compact pills stay visually slim
+            (<code>h-8</code>, 32 px) and reach 44 px via an invisible <code>::after</code> hit-area extension (<code>-inset-y-1.5</code>).
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-lg border border-border bg-bg p-3.5 space-y-3">
+              <div className="text-xs font-semibold text-fg">Standard Controls (h-9 desktop · tap:h-11 touch)</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button>Primary</Button>
+                <Button variant="secondary">Secondary</Button>
+                <div className="w-32">
+                  <Input placeholder="Amount" aria-label="Touch target sample input" />
+                </div>
+                <Select value={touchSelect} onValueChange={setTouchSelect}>
+                  <SelectTrigger className="w-24" aria-label="Touch target sample currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="eur">EUR</SelectItem>
+                    <SelectItem value="usd">USD</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-border bg-bg p-3.5 space-y-3">
+              <div className="text-xs font-semibold text-fg">Compact Pills (h-8 visual · 44 px ::after hit area)</div>
+              <div className="flex flex-wrap items-center gap-4 py-2">
+                <div className="relative inline-flex">
+                  {showHitAreas && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-y-1.5 inset-x-0 rounded-full border border-dashed border-accent bg-accent/10"
+                    />
+                  )}
+                  <SegmentedControl
+                    value={pillMode}
+                    onValueChange={setPillMode}
+                    ariaLabel="Hit area sample mode"
+                    options={[
+                      { value: 'monthly', label: 'Monthly' },
+                      { value: 'yearly', label: 'Yearly' },
+                    ]}
+                  />
+                </div>
+                <div className="relative inline-flex gap-1.5">
+                  {showHitAreas && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-y-1.5 inset-x-0 rounded-full border border-dashed border-accent bg-accent/10"
+                    />
+                  )}
+                  <Button variant="pill" size="pill">
+                    1Y
+                  </Button>
+                  <Button variant="pillActive" size="pill">
+                    MAX
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </PageSection>
+    </>
+  );
+}
+
+function PrimitivesTab() {
   const [busyDemo, setBusyDemo] = useState(false);
+  const [fieldValue, setFieldValue] = useState('12,5');
+  const [currencyMd, setCurrencyMd] = useState('EUR');
+  const [scopeSm, setScopeSm] = useState('all');
+  const [colorValue, setColorValue] = useState('#f59e0b');
+  const [switchOn, setSwitchOn] = useState(true);
+  const [search, setSearch] = useState('');
+  const [inlineTab, setInlineTab] = useState<'bookings' | 'trades' | 'dividends'>('bookings');
+  const [segMode, setSegMode] = useState<'value' | 'percent'>('value');
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  return (
+    <>
+      <PageSection title="Button — Roles, Sizes & States">
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">6 Semantic Roles</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div className="rounded-lg border border-border bg-bg p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">default</div>
+                  <div className="text-[11px] text-fg-muted">One main action per area</div>
+                </div>
+                <Button variant="default" size="sm">Save</Button>
+              </div>
+              <div className="rounded-lg border border-border bg-bg p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">secondary</div>
+                  <div className="text-[11px] text-fg-muted">Cancel, Reset, Discard, toolbar</div>
+                </div>
+                <Button variant="secondary" size="sm">Cancel</Button>
+              </div>
+              <div className="rounded-lg border border-border bg-bg p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">edit</div>
+                  <div className="text-[11px] text-fg-muted">Edit triggers only</div>
+                </div>
+                <Button variant="edit" size="sm">
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  Edit
+                </Button>
+              </div>
+              <div className="rounded-lg border border-border bg-bg p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">danger</div>
+                  <div className="text-[11px] text-fg-muted">Delete trigger (never ghost+red)</div>
+                </div>
+                <Button variant="danger" size="sm">
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete
+                </Button>
+              </div>
+              <div className="rounded-lg border border-border bg-bg p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">dangerSolid</div>
+                  <div className="text-[11px] text-fg-muted">ConfirmDialog final confirm only</div>
+                </div>
+                <Button variant="dangerSolid" size="sm">Delete</Button>
+              </div>
+              <div className="rounded-lg border border-border bg-bg p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">ghost</div>
+                  <div className="text-[11px] text-fg-muted">Icon buttons &amp; subtle inline</div>
+                </div>
+                <Button variant="ghost" size="sm">Back</Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Sizes &amp; Pill Variants</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm">size=&quot;sm&quot;</Button>
+              <Button variant="secondary" size="default">size=&quot;default&quot;</Button>
+              <Button variant="secondary" size="lg">size=&quot;lg&quot;</Button>
+              <Button variant="secondary" size="icon" aria-label="Icon size button">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Button variant="secondary" size="iconSm" aria-label="Small icon size button">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+              <Button variant="pill" size="pill">pill</Button>
+              <Button variant="pillActive" size="pill">pillActive</Button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Busy &amp; Disabled States</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                busy={busyDemo}
+                onClick={() => {
+                  setBusyDemo(true);
+                  setTimeout(() => setBusyDemo(false), 2000);
+                }}
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                Save (busy for 2 s)
+              </Button>
+              <Button variant="secondary" size="sm" busy>
+                Checking
+              </Button>
+              <Button variant="ghost" size="iconSm" busy aria-label="Busy icon button">
+                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+              <Button disabled>Disabled Primary</Button>
+              <Button variant="secondary" disabled>Disabled Secondary</Button>
+              <Button variant="danger" disabled>Disabled Danger</Button>
+            </div>
+          </div>
+        </CardContent>
+      </PageSection>
+
+      <PageSection title="Form Controls — FormField, Input, Select, ColorPicker, Switch, SearchInput & DropZone">
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+            <FormField
+              label="Shares (Input)"
+              hint="Fractional shares allowed"
+              error={/^\d+([.,]\d+)?$/.test(fieldValue) ? null : 'Enter a number'}
+            >
+              {(field) => <Input {...field} value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} />}
+            </FormField>
+
+            <FormField label='Select (size="md" · default)' hint="Matches Input height (h-9 / tap:h-11)">
+              {(field) => (
+                <Select value={currencyMd} onValueChange={setCurrencyMd}>
+                  <SelectTrigger {...field} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EUR">EUR — Euro</SelectItem>
+                    <SelectItem value="USD">USD — US Dollar</SelectItem>
+                    <SelectItem value="CHF">CHF — Swiss Franc</SelectItem>
+                    <SelectItem value="GBP">GBP — British Pound</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+
+            <FormField label='Select (size="sm" · toolbar)' hint="Compact height (h-8 / tap:h-11)">
+              {(field) => (
+                <Select value={scopeSm} onValueChange={setScopeSm}>
+                  <SelectTrigger {...field} size="sm" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All accounts &amp; depots</SelectItem>
+                    <SelectItem value="main">Main Depot</SelectItem>
+                    <SelectItem value="cash">Brokerage Cash</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+          </div>
+
+          <div className="flex flex-wrap items-start gap-6 pt-2 border-t border-border">
+            <FormField label="ColorPicker" hint="Desktop popover, mobile BottomSheet">
+              {(field) => (
+                <ColorPicker
+                  {...field}
+                  value={colorValue}
+                  onChange={setColorValue}
+                  parentColor="#818cf8"
+                  usedColors={['#818cf8', '#34d399', '#f59e0b']}
+                />
+              )}
+            </FormField>
+
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-fg-muted">Switch (never raw checkbox)</div>
+              <div className="pt-1">
+                <Switch label="Active savings plan" checked={switchOn} onCheckedChange={setSwitchOn} />
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-52 max-w-xs space-y-1.5">
+              <div className="text-xs font-medium text-fg-muted">SearchInput</div>
+              <SearchInput value={search} onValueChange={setSearch} label="Search securities…" />
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-border">
+            <DropZone
+              accept=".portfolio,.xml"
+              onFiles={() => setActionMsg('File selected in gallery DropZone')}
+              title="Import a Portfolio Performance file"
+              hint="Drop a .portfolio or .xml file here"
+              buttonLabel="Choose file"
+            />
+          </div>
+        </CardContent>
+      </PageSection>
+
+      <PageSection title="Status & Feedback — Badge, TransactionBadge, Notice, ErrorDetail & ProgressBar">
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="default">Default</Badge>
+            <Badge variant="positive">+12.40%</Badge>
+            <Badge variant="negative">-3.20%</Badge>
+            <Badge variant="warning">Warning</Badge>
+            <Badge variant="accent">Accent</Badge>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-fg-muted">TransactionBadge (Unified Semantic Palette)</div>
+            <div className="flex flex-wrap gap-1.5">
+              {SAMPLE_TX_TYPES.map((type) => (
+                <TransactionBadge key={type} type={type} />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-2 border-t border-border">
+            <Notice>Read-only mode: changes are disabled.</Notice>
+            <Notice tone="success" onDismiss={() => undefined}>
+              Saved.
+            </Notice>
+            <Notice tone="hint">Tip: start from a Portfolio Performance template.</Notice>
+            <Notice tone="warning">Trades incomplete: Example Corp sold more than held.</Notice>
+            <Notice tone="warning" actions={<Button size="sm" variant="secondary">Reload</Button>}>
+              Changed elsewhere in the meantime.
+            </Notice>
+          </div>
+
+          <ErrorDetail
+            text={`Download error (attempt 1) for ticker AR4.DE: 404 Not Found --> https://query1.finance.yahoo.com/v8/finance/chart/AR4.DE?range=5y&interval=1d\n${'<li><a>DAX 40 Werte</a> <span>(<a>Realtime</a>)</span></li> '.repeat(30)}`}
+          />
+
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-xs text-fg-muted tabular-nums">
+              <span>Analyzing files…</span>
+              <span>12 / 40</span>
+            </div>
+            <ProgressBar value={12} max={40} label="Analyzing files" />
+          </div>
+        </CardContent>
+      </PageSection>
+
+      <PageSection title="Navigation & Actions — PageTabs, SegmentedControl, TimeframeBar, PageMenu & Fab">
+        <CardContent className="space-y-4">
+          <p className="text-xs text-fg-muted">
+            <code>PageTabs</code> switch views of a page (gliding underline, swipe on phones).{' '}
+            <code>SegmentedControl</code> switches a mode inside a view. <code>TimeframeBar</code> selects chart ranges.{' '}
+            <code>PageMenu</code> hosts contextual mask actions in one <code>⋯</code> menu. <code>PrimaryAction</code>{' '}
+            / <code>Fab</code> are reserved for <code>editing: true</code> pages only.
+          </p>
+
+          <PageTabs
+            value={inlineTab}
+            onValueChange={setInlineTab}
+            ariaLabel="Sample activity tabs"
+            swipe={false}
+            tabs={[
+              { value: 'bookings', label: 'Bookings', icon: List, count: 42 },
+              { value: 'trades', label: 'Trades', count: 8 },
+              { value: 'dividends', label: 'Dividends', icon: PieChart, count: 14 },
+            ]}
+          />
+
+          <div className="flex flex-wrap items-center gap-3">
+            <SegmentedControl
+              value={segMode}
+              onValueChange={setSegMode}
+              ariaLabel="Sample chart mode"
+              options={[
+                { value: 'value', label: 'Value' },
+                { value: 'percent', label: 'Return (%)' },
+              ]}
+            />
+            <SegmentedControl
+              value={segMode}
+              onValueChange={setSegMode}
+              ariaLabel="Sample mode with icons"
+              size="sm"
+              options={[
+                { value: 'value', label: 'Preview', icon: Eye },
+                { value: 'percent', label: 'Edit', icon: Pencil },
+              ]}
+            />
+            <TimeframeBar />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-border">
+            <PrimaryAction
+              label="New entry"
+              fab={false}
+              onClick={() => setActionMsg('PrimaryAction triggered (desktop header button)')}
+            />
+            <PageMenu
+              label="Sample contextual actions"
+              actions={[
+                { id: 'edit', label: 'Edit item', icon: Pencil, onSelect: () => setActionMsg('Edit selected from PageMenu') },
+                { id: 'new', label: 'New booking', icon: Plus, group: 'create', onSelect: () => setActionMsg('New booking selected from PageMenu') },
+              ]}
+            />
+            <span className="text-xs text-fg-muted">
+              {actionMsg ?? 'On phones (< md), Fab floats bottom-right for editing pages.'}
+            </span>
+          </div>
+          <Fab label="New entry" onClick={() => setActionMsg('Fab triggered (phone floating button)')} />
+        </CardContent>
+      </PageSection>
+    </>
+  );
+}
+
+function PatternsTab({
+  rowType,
+  onRowTypeChange,
+}: {
+  rowType: RowType;
+  onRowTypeChange: (next: RowType) => void;
+}) {
   const sort = useSortState<SampleSortField>({ fields: SORT_FIELDS, initial: 'value', ascending: ['name'] });
   const [pages, setPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -170,19 +864,19 @@ export function DevComponentsPage() {
       setLoadingMore(false);
     }, 700);
   }, []);
+
   const [queryDemo, setQueryDemo] = useState<QueryDemo>('data');
   const [search, setSearch] = useState('');
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetStandardOpen, setSheetStandardOpen] = useState(false);
+  const [sheetDestructiveOpen, setSheetDestructiveOpen] = useState(false);
+  const [apiKeyDraft, setApiKeyDraft] = useState('');
   const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
-  const [rowType, setRowType] = useState<RowType>('event');
   const [removed, setRemoved] = useState<SampleRow | null>(null);
   const [galleryView, setGalleryView] = useState('list');
   const [filterKinds, setFilterKinds] = useState<('etf' | 'bond' | 'stock')[]>([]);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogSize, setDialogSize] = useState<'sm' | 'md' | 'lg' | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmDangerOpen, setConfirmDangerOpen] = useState(false);
-  const [fieldValue, setFieldValue] = useState('12,5');
-  const [colorValue, setColorValue] = useState('#f59e0b');
   const [galleryColumns, setGalleryColumns] = useState<string[]>(['value', 'return']);
   const [columnsOpen, setColumnsOpen] = useState(false);
 
@@ -217,110 +911,444 @@ export function DevComponentsPage() {
     },
   ];
 
-  return (
-    <div className="min-h-screen bg-bg text-fg">
-      {/* Minimal Standalone Gallery Top Bar (No Portfolio Sidebar / No Filter Controls) */}
-      <header className="sticky top-0 z-30 h-14 border-b border-border bg-surface/95 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <FolioLogo className="h-7 w-7" />
-          <h1 className="text-sm sm:text-base font-semibold tracking-tight text-fg truncate">Component Gallery</h1>
-        </div>
+  const filteredRows = sortedRows.filter((r) => {
+    if (removed && r.id === removed.id) return false;
+    if (search.trim() && !r.name.toLowerCase().includes(search.trim().toLowerCase())) return false;
+    return true;
+  });
 
-        <div className="flex items-center gap-2 shrink-0">
-          <div role="group" aria-label="Language" className="inline-flex rounded-lg border border-border bg-bg p-0.5">
-            <button
-              type="button"
-              onClick={() => setLocale('en')}
-              aria-pressed={locale === 'en'}
-              className={`px-2 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                locale === 'en' ? 'bg-accent/15 text-accent' : 'text-fg-muted hover:text-fg'
-              }`}
+  return (
+    <>
+      <PageSection title="Interactive Overlays — BottomSheet, DetailSheet, ConfirmDialog & ModalDialog">
+        <CardContent className="space-y-4">
+          <p className="text-xs text-fg-muted">
+            Every dialog/sheet footer pairs <code>variant=&quot;secondary&quot;</code> (Cancel/Reset/Discard — never{' '}
+            <code>ghost</code>) with <code>variant=&quot;default&quot;</code> (or <code>dangerSolid</code> inside{' '}
+            <code>ConfirmDialog</code>). Secondary destructive actions sit in the sheet body below the form (Option B),
+            keeping every footer a clean 2-button pair.
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            <BottomSheet
+              open={sheetStandardOpen}
+              onOpenChange={setSheetStandardOpen}
+              title="Standard BottomSheet"
+              trigger={<Button variant="secondary" size="sm">BottomSheet (2-button footer)</Button>}
+              footer={
+                <>
+                  <Button variant="secondary" onClick={() => setSheetStandardOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={() => setSheetStandardOpen(false)}>Apply</Button>
+                </>
+              }
             >
-              EN
-            </button>
-            <button
-              type="button"
-              onClick={() => setLocale('de')}
-              aria-pressed={locale === 'de'}
-              className={`px-2 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                locale === 'de' ? 'bg-accent/15 text-accent' : 'text-fg-muted hover:text-fg'
-              }`}
+              <p className="text-sm text-fg-muted">
+                Slides up from the bottom on phones (&lt; md) and opens as a centered fixed-width dialog from md.
+              </p>
+            </BottomSheet>
+
+            <BottomSheet
+              open={sheetDestructiveOpen}
+              onOpenChange={setSheetDestructiveOpen}
+              title="API Key (Option-B Body Destructive)"
+              trigger={<Button variant="secondary" size="sm">BottomSheet (body destructive)</Button>}
+              footer={
+                <>
+                  <Button variant="secondary" onClick={() => setSheetDestructiveOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={() => setSheetDestructiveOpen(false)}>Save</Button>
+                </>
+              }
             >
-              DE
-            </button>
+              <div className="space-y-3">
+                <FormField label="API Key" hint="Stored key ends with ••••9A2F">
+                  {(field) => (
+                    <Input
+                      {...field}
+                      type="password"
+                      className="font-mono"
+                      placeholder="Enter new key…"
+                      value={apiKeyDraft}
+                      onChange={(e) => setApiKeyDraft(e.target.value)}
+                    />
+                  )}
+                </FormField>
+                <div className="border-t border-border pt-3">
+                  <Button variant="danger" size="sm" onClick={() => setSheetDestructiveOpen(false)}>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Remove stored key
+                  </Button>
+                </div>
+              </div>
+            </BottomSheet>
+
+            <Button variant="secondary" size="sm" onClick={() => setSheetRow(sortedRows[0] ?? null)}>
+              DetailSheet + DetailFields
+            </Button>
+            <DetailSheet
+              open={Boolean(sheetRow)}
+              onOpenChange={(open) => !open && setSheetRow(null)}
+              title={sheetRow?.name ?? ''}
+              subtitle="Event row detail: bottom sheet on phones, 420 px side panel on desktop"
+              actions={
+                <>
+                  <Button variant="edit" onClick={() => setSheetRow(null)}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                    Edit
+                  </Button>
+                  <Button variant="secondary" onClick={() => setSheetRow(null)}>
+                    To security
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </>
+              }
+            >
+              {sheetRow && (
+                <DetailFields
+                  fields={[
+                    { label: 'Value', value: `€${sheetRow.value.toFixed(2)}` },
+                    { label: 'Return', value: `${sheetRow.returnPct.toFixed(1)}%` },
+                    { label: 'Empty fields are hidden', value: null },
+                    {
+                      label: 'ID',
+                      value: `backup-${sheetRow.id}-20261211T101500000Z.xml`,
+                      mono: true,
+                      copy: `backup-${sheetRow.id}-20261211T101500000Z.xml`,
+                    },
+                  ]}
+                />
+              )}
+            </DetailSheet>
+
+            <Button variant="secondary" size="sm" onClick={() => setConfirmOpen(true)}>
+              ConfirmDialog (default)
+            </Button>
+            <ConfirmDialog
+              open={confirmOpen}
+              onOpenChange={setConfirmOpen}
+              title="Apply stock split?"
+              description="Historical prices and transactions will be adjusted."
+              confirmLabel="Apply"
+              onConfirm={() => setConfirmOpen(false)}
+            />
+
+            <Button variant="danger" size="sm" onClick={() => setConfirmDangerOpen(true)}>
+              ConfirmDialog (danger)
+            </Button>
+            <ConfirmDialog
+              open={confirmDangerOpen}
+              onOpenChange={setConfirmDangerOpen}
+              title="Delete item?"
+              description="This action cannot be undone."
+              confirmLabel="Delete"
+              tone="danger"
+              onConfirm={() => setConfirmDangerOpen(false)}
+            />
           </div>
 
-          <Button
-            variant="secondary"
-            size="iconSm"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
+            <span className="text-xs font-medium text-fg-muted">ModalDialog sizes:</span>
+            {(['sm', 'md', 'lg'] as const).map((sz) => (
+              <Button key={sz} variant="secondary" size="sm" onClick={() => setDialogSize(sz)}>
+                size=&quot;{sz}&quot;
+              </Button>
+            ))}
+            <ModalDialog
+              open={dialogSize !== null}
+              onOpenChange={(open) => !open && setDialogSize(null)}
+              size={dialogSize ?? 'md'}
+              title={`ModalDialog (size="${dialogSize ?? 'md'}")`}
+              description={
+                dialogSize === 'lg'
+                  ? 'Wide multi-step workflow container (max-w-3xl, scrollable body, subtle footer — used by ImportModal).'
+                  : 'Centered modal for confirmations (sm) and short structured dialogs (md).'
+              }
+              footer={
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setDialogSize(null)}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" onClick={() => setDialogSize(null)}>
+                    Confirm
+                  </Button>
+                </>
+              }
+            >
+              <p className="text-sm text-fg-muted">
+                Dialog content area. Focus returns to the invoking control on close.
+              </p>
+            </ModalDialog>
+          </div>
+        </CardContent>
+      </PageSection>
+
+      <PageSection
+        title="QueryState (data / loading / error / empty)"
+        aside={
+          <SegmentedControl
+            value={queryDemo}
+            onValueChange={setQueryDemo}
+            ariaLabel="Query state"
+            size="sm"
+            options={[
+              { value: 'data', label: 'Data' },
+              { value: 'loading', label: 'Loading' },
+              { value: 'error', label: 'Error' },
+              { value: 'empty', label: 'Empty' },
+            ]}
+          />
+        }
+      >
+        <CardContent>
+          <QueryState
+            query={{ ...QUERY_DEMOS[queryDemo], refetch: () => setQueryDemo('data') }}
+            isEmpty={(rows) => rows.length === 0}
+            emptyTitle="No positions yet"
+            errorClassName=""
           >
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </Button>
+            {(rows) => (
+              <ul className="text-sm text-fg space-y-1">
+                {rows.map((r) => (
+                  <li key={r.id}>{r.name}</li>
+                ))}
+              </ul>
+            )}
+          </QueryState>
+        </CardContent>
+      </PageSection>
 
-          <Button variant="secondary" size="sm" asChild>
-            <Link to="/">
-              <span>Open App</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-        </div>
-      </header>
-
-      <main className="max-w-5xl mx-auto px-4 py-6 lg:px-6 space-y-5">
-        <p className="text-xs text-fg-muted">
-          Canonical Folio building blocks. Pages are assembled from these (AGENTS.md, Page Standard): Page, PageHeader,
-          PageSection, QueryState, PagedList (secondary columns hide below xl, fill column truncates; + ListHeader: count, search inline from md, sort and filter sheets; useSortState),
-          Notice, ModalDialog, BottomSheet, FormField, plus the primitives below.
+      <PageSection
+        title="ListHeader + FilterGroup + PagedList + Snackbar"
+        aside={
+          <SegmentedControl
+            value={rowType}
+            onValueChange={onRowTypeChange}
+            ariaLabel="Row type"
+            size="sm"
+            options={[
+              { value: 'object', label: 'object' },
+              { value: 'aggregate', label: 'aggregate' },
+              { value: 'event', label: 'event' },
+              { value: 'display', label: 'display' },
+            ]}
+          />
+        }
+      >
+        <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
+          One row = one action: <code>object</code> opens a detail page (here also showing <code>removable</code> +{' '}
+          <code>Snackbar</code> undo), <code>aggregate</code> drills into its items, <code>event</code> opens a{' '}
+          <code>DetailSheet</code>, <code>display</code> is read-only.
         </p>
+        <ListHeader
+          summary={
+            <>
+              <span className="font-semibold text-fg">€24,550.50</span> · {filteredRows.length} positions
+            </>
+          }
+          search={{ value: search, onChange: setSearch, placeholder: 'Search securities…' }}
+          sort={{
+            state: sort,
+            options: [
+              { value: 'value', label: 'Value' },
+              { value: 'returnPct', label: 'Return %' },
+              { value: 'name', label: 'Security' },
+            ],
+          }}
+          views={{
+            value: galleryView,
+            onChange: setGalleryView,
+            options: [
+              { value: 'list', label: 'List', icon: List },
+              { value: 'donut', label: 'Donut', icon: PieChart },
+            ],
+          }}
+          filter={{
+            activeCount: filterKinds.length,
+            onReset: () => setFilterKinds([]),
+            children: (
+              <FilterGroup
+                label="Kind (multiple; none = all)"
+                multiple
+                value={filterKinds}
+                onChange={setFilterKinds}
+                chips={[
+                  { value: 'etf', label: 'ETFs', count: 12 },
+                  { value: 'bond', label: 'Bonds', count: 8 },
+                  { value: 'stock', label: 'Stocks', count: 5 },
+                ]}
+              />
+            ),
+          }}
+        />
+        <Snackbar
+          message={removed && `${removed.name} removed`}
+          actionLabel="Undo"
+          onAction={() => setRemoved(null)}
+          onTimeout={() => setRemoved(null)}
+        />
+        <PagedList
+          rows={filteredRows}
+          columns={columns}
+          getRowKey={(r) => r.id}
+          sort={sort}
+          removable={rowType === 'object' ? { onRemove: setRemoved, label: (r) => `Remove ${r.name}` } : undefined}
+          {...(rowType === 'display'
+            ? { rowType }
+            : {
+                rowType,
+                onRowClick: (r: SampleRow) => (rowType === 'event' ? setSheetRow(r) : undefined),
+                getRowAriaLabel: (r: SampleRow) => r.name,
+              })}
+          compact
+          borderedTop
+          pagination={{ hasNextPage: pages < MAX_PAGES, isFetchingNextPage: loadingMore, fetchNextPage }}
+          renderMobileRow={(r) => ({
+            main: <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
+            aside: (
+              <>
+                <div className="text-sm font-semibold tabular-nums text-fg">€{r.value.toFixed(2)}</div>
+                <div className={`text-[11px] tabular-nums ${r.returnPct >= 0 ? 'text-positive' : 'text-negative'}`}>
+                  {r.returnPct.toFixed(1)}%
+                </div>
+              </>
+            ),
+          })}
+        />
+      </PageSection>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Page + PageHeader (section) + PageSection</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-lg border border-dashed border-border md:p-4">
-              <Page>
-                <PageHeader
-                  title="Holdings"
-                  subtitle="12 positions · €24,550.50"
-                  tabs={
-                    <PageTabs
-                      value={segMode}
-                      onValueChange={setSegMode}
-                      ariaLabel="Sample view"
-                      swipe={false}
-                      tabs={[
-                        { value: 'value', label: 'List', icon: List, count: 12 },
-                        { value: 'percent', label: 'Donut', icon: PieChart },
-                      ]}
-                    />
-                  }
-                >
-                  <SearchInput
-                    value={search}
-                    onValueChange={setSearch}
-                    label="Search securities…"
-                    className="sm:max-w-xs"
-                  />
-                </PageHeader>
-                <PageSection title="Section title" aside="3 items">
-                  <CardContent className="text-xs text-fg-muted">
-                    Full-bleed on phones, rounded card on desktop. Overview pages: section header, title in the mobile
-                    top bar only.
-                  </CardContent>
-                </PageSection>
-              </Page>
+      <PageSection
+        title="ConfigurableList + ColumnsEditor"
+        aside={
+          <Button variant="secondary" size="sm" onClick={() => setColumnsOpen(true)}>
+            Columns
+          </Button>
+        }
+      >
+        <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
+          User-chosen, ordered value columns persisted per list; phones show the first two columns.
+        </p>
+        <ConfigurableList
+          rows={loaded.slice(0, 4)}
+          fixed={GALLERY_FIXED}
+          defs={GALLERY_DEFS}
+          columnIds={galleryColumns}
+          sortKey="folio.gallery.configurable"
+          getRowKey={(r) => r.id}
+          rowType="display"
+          compact
+          borderedTop
+        />
+        <ColumnsEditor
+          open={columnsOpen}
+          onOpenChange={setColumnsOpen}
+          options={GALLERY_DEFS}
+          value={galleryColumns}
+          defaults={['value', 'return']}
+          onApply={(ids) => {
+            setGalleryColumns(ids);
+            setColumnsOpen(false);
+          }}
+        />
+      </PageSection>
+
+      <SplitView
+        storageKey="folio.split.gallery"
+        width={{ initial: 260, min: 180, max: 480 }}
+        className="lg:items-start"
+        aside={
+          <PageSection title="SplitView (side pane)">
+            <CardContent className="text-xs text-fg-muted">
+              Drag the divider on the right (lg and up); arrow keys resize, double-click resets.
+            </CardContent>
+          </PageSection>
+        }
+      >
+        <PageSection title="Main pane">
+          <CardContent className="text-xs text-fg-muted">Takes the remaining width.</CardContent>
+        </PageSection>
+      </SplitView>
+    </>
+  );
+}
+
+function TemplatesTab() {
+  const [previewTab, setPreviewTab] = useState<'list' | 'donut'>('list');
+  const [previewSearch, setPreviewSearch] = useState('');
+  const [chartMode, setChartMode] = useState<'value' | 'percent'>('value');
+  const [maskSelectedId, setMaskSelectedId] = useState<string | null>(MASK_DEMO_ITEMS[0].id);
+  const selectedMaskItem = MASK_DEMO_ITEMS.find((i) => i.id === maskSelectedId) ?? null;
+  const [maskName, setMaskName] = useState<string>(MASK_DEMO_ITEMS[0].name);
+  const [maskSavedMsg, setMaskSavedMsg] = useState<string | null>(null);
+  const [maskDeleteOpen, setMaskDeleteOpen] = useState(false);
+
+  const selectMaskItem = (id: string) => {
+    const found = MASK_DEMO_ITEMS.find((i) => i.id === id);
+    setMaskSelectedId(id);
+    if (found) setMaskName(found.name);
+    setMaskSavedMsg(null);
+  };
+
+  const maskDirty = Boolean(selectedMaskItem && maskName !== selectedMaskItem.name);
+
+  return (
+    <>
+      <PageSection title="Page + PageHeader (section, detail & pane) + PageSection">
+        <CardContent className="space-y-4">
+          <div className="rounded-lg border border-dashed border-border p-3 md:p-4 space-y-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+              variant=&quot;section&quot; (overview pages)
             </div>
-          </CardContent>
-        </Card>
+            <Page>
+              <PageHeader
+                title="Holdings"
+                subtitle="12 positions · €24,550.50"
+                tabs={
+                  <PageTabs
+                    value={previewTab}
+                    onValueChange={setPreviewTab}
+                    ariaLabel="Sample overview tabs"
+                    swipe={false}
+                    tabs={[
+                      { value: 'list', label: 'List', icon: List, count: 12 },
+                      { value: 'donut', label: 'Donut', icon: PieChart },
+                    ]}
+                  />
+                }
+              >
+                <SearchInput
+                  value={previewSearch}
+                  onValueChange={setPreviewSearch}
+                  label="Search securities…"
+                  className="sm:max-w-xs"
+                />
+              </PageHeader>
+              <PageSection title="Section title" aside="3 items">
+                <CardContent className="text-xs text-fg-muted">
+                  Full-bleed on phones, rounded card on desktop.
+                </CardContent>
+              </PageSection>
+            </Page>
+          </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>PageHeader (detail / pane: large title that fades into the top bar)</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+          <div className="rounded-lg border border-dashed border-border p-3 md:p-4 space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+              variant=&quot;detail&quot; (object detail pages — h1 + desktop back button)
+            </div>
+            <PageHeader
+              variant="detail"
+              title="Brokerage Cash (EUR)"
+              adornment={<Badge variant="positive" className="shrink-0">Active</Badge>}
+              actions={<div className="text-xl font-bold tabular-nums text-fg">€1,450.00</div>}
+              subtitle={<div className="mt-1 text-xs text-fg-muted">Cash account · EUR</div>}
+            />
+          </div>
+
+          <div className="rounded-lg border border-dashed border-border p-3 md:p-4 space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+              variant=&quot;pane&quot; (inside master/detail panes — h2, no outer frame)
+            </div>
             <PageHeader
               variant="pane"
               title="MSCI World UCITS ETF"
@@ -329,482 +1357,169 @@ export function DevComponentsPage() {
               subtitle={
                 <div className="flex items-center gap-1.5 mt-1.5 text-xs text-fg-muted">
                   <Badge>EUNL.DE</Badge>
-                  <span>IE00B4L5Y983</span>
+                  <span className="font-mono">IE00B4L5Y983</span>
                 </div>
               }
             />
-            <p className="text-xs text-fg-muted">
-              <code>variant="detail"</code> on detail pages (h1, desktop back button, mobile bar frame);{' '}
-              <code>variant="pane"</code> inside a master/detail pane (h2). The app top bar shows the title compactly
-              only after it has scrolled out of view.
-            </p>
-          </CardContent>
-        </Card>
+          </div>
+        </CardContent>
+      </PageSection>
 
-        <PageSection
-          title="PagedList (desktop table + mobile cards, sortable, auto-loading pages)"
-          aside={
-            <SegmentedControl
-              value={rowType}
-              onValueChange={setRowType}
-              ariaLabel="Row type"
-              size="sm"
-              options={[
-                { value: 'object', label: 'object' },
-                { value: 'aggregate', label: 'aggregate' },
-                { value: 'event', label: 'event' },
-                { value: 'display', label: 'display' },
-              ]}
-            />
-          }
-        >
-          <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
-            One row = one action (AGENTS.md "List rows"): <code>object</code> opens a detail page,{' '}
-            <code>aggregate</code> drills into its items, <code>event</code> opens a <code>DetailSheet</code>,{' '}
-            <code>display</code> is read-only.
-            <code>object</code> here also shows <code>removable</code>: swipe a card left (phone) or the bin on hover
-            (desktop), then <code>Snackbar</code> with undo. Cells never hold links or buttons.
-          </p>
-          <ListHeader
-            summary={
-              <>
-                <span className="font-semibold text-fg">€24,550.50</span> · {sortedRows.length} positions
-              </>
-            }
-            search={{ value: search, onChange: setSearch, placeholder: 'Search securities…' }}
-            sort={{
-              state: sort,
-              options: [
-                { value: 'value', label: 'Value' },
-                { value: 'returnPct', label: 'Return %' },
-                { value: 'name', label: 'Security' },
-              ],
-            }}
-            views={{
-              value: galleryView,
-              onChange: setGalleryView,
-              options: [
-                { value: 'list', label: 'List', icon: List },
-                { value: 'donut', label: 'Donut', icon: PieChart },
-              ],
-            }}
-            filter={{
-              activeCount: filterKinds.length,
-              onReset: () => setFilterKinds([]),
-              children: (
-                <FilterGroup
-                  label="Kind (multiple; none = all)"
-                  multiple
-                  value={filterKinds}
-                  onChange={setFilterKinds}
-                  chips={[
-                    { value: 'etf', label: 'ETFs', count: 12 },
-                    { value: 'bond', label: 'Bonds', count: 8 },
-                    { value: 'stock', label: 'Stocks', count: 5 },
-                  ]}
-                />
-              ),
-            }}
-          />
-          <Snackbar
-            message={removed && `${removed.name} removed`}
-            actionLabel="Undo"
-            onAction={() => setRemoved(null)}
-            onTimeout={() => setRemoved(null)}
-          />
-          <PagedList
-            rows={removed ? sortedRows.filter((r) => r.id !== removed.id) : sortedRows}
-            columns={columns}
-            getRowKey={(r) => r.id}
-            sort={sort}
-            removable={rowType === 'object' ? { onRemove: setRemoved, label: (r) => `Remove ${r.name}` } : undefined}
-            {...(rowType === 'display'
-              ? { rowType }
-              : {
-                  rowType,
-                  onRowClick: (r: SampleRow) => (rowType === 'event' ? setSheetRow(r) : undefined),
-                  getRowAriaLabel: (r: SampleRow) => r.name,
-                })}
-            compact
-            borderedTop
-            pagination={{ hasNextPage: pages < MAX_PAGES, isFetchingNextPage: loadingMore, fetchNextPage }}
-            renderMobileRow={(r) => ({
-              main: <div className="text-sm font-medium text-fg truncate">{r.name}</div>,
-              aside: (
-                <>
-                  <div className="text-sm font-semibold tabular-nums text-fg">€{r.value.toFixed(2)}</div>
-                  <div className={`text-[11px] tabular-nums ${r.returnPct >= 0 ? 'text-positive' : 'text-negative'}`}>
-                    {r.returnPct.toFixed(1)}%
-                  </div>
-                </>
-              ),
-            })}
-          />
-        </PageSection>
-
-        <PageSection
-          title="ConfigurableList + ColumnsEditor + Fab"
-          aside={
-            <Button variant="secondary" size="sm" onClick={() => setColumnsOpen(true)}>
-              Columns
+      <PageSection
+        title="MaskLayout + EditorPane (Single-Owner < lg Header & Save Bar)"
+        aside={
+          selectedMaskItem ? (
+            <Button variant="secondary" size="sm" className="lg:hidden" onClick={() => setMaskSelectedId(null)}>
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Show list
             </Button>
-          }
-        >
-          <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
-            <code>ConfigurableList</code>: a <code>PagedList</code> whose value columns come from ids (name stays first; heads
-            sort, third click restores the order; phones show the first two). <code>ColumnsEditor</code> picks and orders
-            them (drag or arrow keys). <code>Fab</code>: the page&apos;s primary action on phones (bottom right).
+          ) : null
+        }
+      >
+        <CardContent className="space-y-3">
+          <p className="text-xs text-fg-muted">
+            <code>MaskLayout</code> owns the collection header and unmounts it below <code>lg</code> (1024 px) while an
+            item is selected so parent and child <code>PageHeader</code> titles never collide. <code>EditorPane</code>{' '}
+            renders Delete (left), Discard (<code>secondary</code>), and Save (<code>default</code>) in a bar that is
+            fixed on phones and sticky from md.
           </p>
-          <ConfigurableList
-            rows={loaded.slice(0, 4)}
-            fixed={GALLERY_FIXED}
-            defs={GALLERY_DEFS}
-            columnIds={galleryColumns}
-            sortKey="folio.gallery.configurable"
-            getRowKey={(r) => r.id}
-            rowType="display"
-            compact
-            borderedTop
-          />
-          <ColumnsEditor
-            open={columnsOpen}
-            onOpenChange={setColumnsOpen}
-            options={GALLERY_DEFS}
-            value={galleryColumns}
-            defaults={['value', 'return']}
-            onApply={(ids) => {
-              setGalleryColumns(ids);
-              setColumnsOpen(false);
+          <div className="rounded-lg border border-dashed border-border p-3 md:p-4">
+            <MaskLayout
+              header={
+                <PageHeader
+                  title="Accounts & Depots (Collection Header)"
+                  subtitle="Automatically hidden below lg while an item is open"
+                  className="mb-3"
+                />
+              }
+              selected={Boolean(selectedMaskItem)}
+              emptyHint="Select an item to preview EditorPane"
+              list={
+                <div className="divide-y divide-border">
+                  {MASK_DEMO_ITEMS.map((item) => {
+                    const active = item.id === maskSelectedId;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectMaskItem(item.id)}
+                        className={cn(
+                          'w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer hover:bg-surface-hover',
+                          active && 'bg-accent/10 text-accent',
+                        )}
+                      >
+                        <div className="text-sm font-medium text-fg truncate">{item.name}</div>
+                        <div className="text-xs text-fg-muted">{item.kind}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              }
+              editor={
+                selectedMaskItem && (
+                  <EditorPane
+                    formId="gallery-mask-demo"
+                    title={selectedMaskItem.name}
+                    subtitle={selectedMaskItem.kind}
+                    dirty={maskDirty}
+                    isNew={false}
+                    saving={false}
+                    mutation={{ isError: false, error: null }}
+                    onSubmit={() => setMaskSavedMsg(`Saved "${maskName}"`)}
+                    onDiscard={() => {
+                      setMaskName(selectedMaskItem.name);
+                      setMaskSavedMsg(null);
+                    }}
+                    onDelete={() => setMaskDeleteOpen(true)}
+                  >
+                    <FormField label="Name" hint="Edit to enable Discard & Save in the action bar">
+                      {(field) => (
+                        <Input {...field} value={maskName} onChange={(e) => setMaskName(e.target.value)} />
+                      )}
+                    </FormField>
+                    {maskSavedMsg && <Notice tone="success">{maskSavedMsg}</Notice>}
+                  </EditorPane>
+                )
+              }
+            />
+          </div>
+          <ConfirmDialog
+            open={maskDeleteOpen}
+            onOpenChange={setMaskDeleteOpen}
+            title="Delete sample item?"
+            description="Gallery preview confirmation."
+            confirmLabel="Delete"
+            tone="danger"
+            onConfirm={() => {
+              setMaskDeleteOpen(false);
+              setMaskSavedMsg('Deleted (gallery demo)');
             }}
           />
-          <Fab label="Add" onClick={() => setColumnsOpen(true)} />
-        </PageSection>
+        </CardContent>
+      </PageSection>
 
-        <PageSection title="Button roles: main action (default), Edit (edit), Delete (danger), neutral (secondary)">
-          <CardContent className="flex flex-wrap gap-2">
-            <Button size="sm">Save</Button>
-            <Button size="sm" variant="edit">Edit</Button>
-            <Button size="sm" variant="danger">Delete</Button>
-            <Button size="sm" variant="secondary">To security</Button>
-          </CardContent>
-        </PageSection>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-3.5 md:px-0">
+        <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Inv. 10.800,00 €" trend="positive" />
+        <KpiCard label="TTWROR" value="+19,40%" subValue="+19,40% p.a." trend="positive" />
+        <KpiCard label="IRR" value="-2,15%" subValue="DD -8,40%" trend="negative" />
+        <KpiCard label="Cash" value="1.450,00 €" subValue="Div. 320,50 €" trend="neutral" />
+      </div>
 
-        <SplitView
-          storageKey="folio.split.gallery"
-          width={{ initial: 260, min: 180, max: 480 }}
-          className="lg:items-start"
-          aside={
-            <PageSection title="SplitView (side pane)">
-              <CardContent className="text-xs text-fg-muted">Drag the edge on the right (lg and up).</CardContent>
-            </PageSection>
-          }
-        >
-          <PageSection title="Main pane">
-            <CardContent className="text-xs text-fg-muted">Takes the rest of the width.</CardContent>
-          </PageSection>
-        </SplitView>
-
-        <PageSection title="ProgressBar (determinate, e.g. files analyzed)">
-          <CardContent className="space-y-2">
-            <div className="flex justify-between text-xs text-fg-muted tabular-nums">
-              <span>Analyzing files…</span>
-              <span>12 / 40</span>
-            </div>
-            <ProgressBar value={12} max={40} label="Analyzing files" />
-          </CardContent>
-        </PageSection>
-
-        <PageSection title="DropZone (drag & drop or choose a file)">
-          <CardContent>
-            <DropZone
-              accept=".portfolio,.xml"
-              onFiles={() => undefined}
-              title="Import a Portfolio Performance file"
-              hint="Drop a .portfolio or .xml file here"
-              buttonLabel="Choose file"
-            />
-          </CardContent>
-        </PageSection>
-
-        <PageSection
-          title="QueryState (loading / error / empty / data)"
-          aside={
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 px-3.5 md:px-0">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle>PerformanceChart</CardTitle>
             <SegmentedControl
-              value={queryDemo}
-              onValueChange={setQueryDemo}
-              ariaLabel="Query state"
+              value={chartMode}
+              onValueChange={setChartMode}
+              ariaLabel="Chart mode"
               size="sm"
               options={[
-                { value: 'data', label: 'Data' },
-                { value: 'loading', label: 'Loading' },
-                { value: 'error', label: 'Error' },
-                { value: 'empty', label: 'Empty' },
+                { value: 'value', label: 'Value' },
+                { value: 'percent', label: '%' },
               ]}
             />
-          }
-        >
+          </CardHeader>
           <CardContent>
-            <QueryState
-              query={{ ...QUERY_DEMOS[queryDemo], refetch: () => setQueryDemo('data') }}
-              isEmpty={(rows) => rows.length === 0}
-              emptyTitle="No positions yet"
-              errorClassName=""
-            >
-              {(rows) => (
-                <ul className="text-sm text-fg space-y-1">
-                  {rows.map((r) => (
-                    <li key={r.id}>{r.name}</li>
-                  ))}
-                </ul>
-              )}
-            </QueryState>
+            <PerformanceChart series={SAMPLE_SERIES} mode={chartMode} currency="EUR" className="h-[240px]" />
           </CardContent>
-        </PageSection>
+        </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Notice, ErrorDetail, FormField, ModalDialog, ConfirmDialog, BottomSheet</CardTitle>
+            <CardTitle>DonutChart (Centered Total)</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <Notice>Read-only mode: changes are disabled.</Notice>
-            <Notice tone="success" onDismiss={() => undefined}>
-              Saved.
-            </Notice>
-            <Notice tone="hint">Tip: start from the template.</Notice>
-            <Notice tone="warning">Trades incomplete: Example Corp sold more than held.</Notice>
-            <Notice tone="warning" actions={<Button size="sm" variant="secondary">Reload</Button>}>
-              Changed meanwhile.
-            </Notice>
-            <ErrorDetail
-              text={`Download error (attempt 1) for ticker AR4.DE: 404 Not Found --> https://query1.finance.yahoo.com/v8/finance/chart/AR4.DE?range=5y&interval=1d\n${'<li><a>DAX 40 Werte</a> <span>(<a>Realtime</a>)</span></li> '.repeat(40)}`}
+          <CardContent>
+            <DonutChart
+              slices={[
+                { id: '1', name: 'Equity', value: 20700, weight: 0.843, color: '#6366f1' },
+                { id: '2', name: 'Bonds', value: 3850, weight: 0.157, color: '#10b981' },
+              ]}
+              currency="EUR"
+              ariaLabel="Sample Allocation"
+              centerValue="€24,550.50"
+              centerLabel="Total"
+              className="h-[240px]"
             />
-            <div className="flex flex-wrap items-start gap-4">
-              <div className="max-w-xs flex-1 min-w-44">
-                <FormField
-                  label="Shares"
-                  hint="Fractional shares allowed"
-                  error={/^\d+([.,]\d+)?$/.test(fieldValue) ? null : 'Enter a number'}
-                >
-                  {(field) => <Input {...field} value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} />}
-                </FormField>
-              </div>
-              <FormField label="Category colour" hint="Popover on desktop, BottomSheet on mobile">
-                {(field) => (
-                  <ColorPicker
-                    {...field}
-                    value={colorValue}
-                    onChange={setColorValue}
-                    parentColor="#818cf8"
-                    usedColors={['#818cf8', '#34d399', '#f59e0b']}
-                  />
-                )}
-              </FormField>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ModalDialog
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
-                title="Restore backup?"
-                description="The current file is backed up first."
-                trigger={<Button variant="secondary">Open dialog</Button>}
-                footer={
-                  <>
-                    <Button variant="secondary" size="sm" onClick={() => setDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button size="sm" onClick={() => setDialogOpen(false)}>
-                      Restore
-                    </Button>
-                  </>
-                }
-              >
-                {null}
-              </ModalDialog>
-              <Button variant="secondary" onClick={() => setConfirmOpen(true)}>
-                Open confirm
-              </Button>
-              <ConfirmDialog
-                open={confirmOpen}
-                onOpenChange={setConfirmOpen}
-                title="Apply stock split?"
-                description="Historical prices and transactions will be adjusted."
-                confirmLabel="Apply"
-                onConfirm={() => setConfirmOpen(false)}
-              />
-              <Button variant="danger" onClick={() => setConfirmDangerOpen(true)}>
-                Open danger confirm
-              </Button>
-              <ConfirmDialog
-                open={confirmDangerOpen}
-                onOpenChange={setConfirmDangerOpen}
-                title="Delete item?"
-                description="This action cannot be undone."
-                confirmLabel="Delete"
-                tone="danger"
-                onConfirm={() => setConfirmDangerOpen(false)}
-              />
-              <Button variant="secondary" onClick={() => setSheetRow(sortedRows[0] ?? null)}>
-                Open detail sheet
-              </Button>
-              <DetailSheet
-                open={Boolean(sheetRow)}
-                onOpenChange={(open) => !open && setSheetRow(null)}
-                title={sheetRow?.name ?? ''}
-                subtitle="Event row detail: bottom sheet on phones, side panel on desktop"
-                actions={
-                  <Button variant="secondary" onClick={() => setSheetRow(null)}>
-                    To security
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                }
-              >
-                {sheetRow && (
-                  <DetailFields
-                    fields={[
-                      { label: 'Value', value: `€${sheetRow.value.toFixed(2)}` },
-                      { label: 'Return', value: `${sheetRow.returnPct.toFixed(1)}%` },
-                      { label: 'Empty fields are hidden', value: null },
-                      { label: 'ID', value: `backup-${sheetRow.id}-20261211T101500000Z.xml`, mono: true },
-                    ]}
-                  />
-                )}
-              </DetailSheet>
-              <BottomSheet
-                open={sheetOpen}
-                onOpenChange={setSheetOpen}
-                title="Filters"
-                trigger={<Button variant="secondary">Open bottom sheet</Button>}
-              >
-                <p className="text-sm text-fg-muted">Mobile sheet for filters, settings and short edit forms.</p>
-              </BottomSheet>
-              {/* In-sheet levels: "Zurück" (onBack) replaces the close button, no nested sheets or popups. */}
-              <MobileFilterSheet />
-            </div>
           </CardContent>
         </Card>
+      </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>TransactionBadge (Unified Semantic Palette)</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {SAMPLE_TX_TYPES.map((type) => (
-              <TransactionBadge key={type} type={type} />
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>SegmentedControl, TimeframeBar, Switch, Buttons, Badges &amp; Input</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-xs text-fg-muted">
-              <code>PageTabs</code> (above, in the PageHeader) switch the views of a page: underline that glides, swipe
-              on phones. <code>SegmentedControl</code> switches a mode inside a view: compact pill with a sliding thumb.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <SegmentedControl
-                value={segMode}
-                onValueChange={setSegMode}
-                ariaLabel="Sample mode"
-                options={[
-                  { value: 'value', label: 'Value' },
-                  { value: 'percent', label: 'Return (%)' },
-                ]}
-              />
-              <SegmentedControl
-                value={segMode}
-                onValueChange={setSegMode}
-                ariaLabel="Sample mode with icons"
-                size="sm"
-                options={[
-                  { value: 'value', label: 'Preview', icon: Eye },
-                  { value: 'percent', label: 'Edit', icon: Pencil },
-                ]}
-              />
-              <TimeframeBar />
-              <Switch label="Active" checked={switchOn} onCheckedChange={setSwitchOn} />
-              <PageMenu actions={[{ id: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setSwitchOn((v) => !v) }]} />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="default">Primary</Button>
-              <Button variant="secondary">Secondary</Button>
-              <Button variant="edit">Edit</Button>
-              <Button variant="danger">Danger</Button>
-              <Button variant="dangerSolid">Danger solid</Button>
-              <Button variant="ghost">Ghost</Button>
-              <Button variant="pill">Pill</Button>
-              <Button variant="pillActive">Active Pill</Button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                busy={busyDemo}
-                onClick={() => {
-                  setBusyDemo(true);
-                  setTimeout(() => setBusyDemo(false), 2000);
-                }}
-              >
-                <Save className="h-4 w-4" aria-hidden="true" />
-                Save (busy for 2 s)
-              </Button>
-              <Button variant="secondary" size="sm" busy>
-                Checking
-              </Button>
-              <Button variant="ghost" size="iconSm" busy aria-label="Busy icon button">
-                <Save className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="default">Default</Badge>
-              <Badge variant="positive">+12.40%</Badge>
-              <Badge variant="negative">-3.20%</Badge>
-              <Badge variant="warning">Taxes</Badge>
-              <Badge variant="accent">Accent</Badge>
-            </div>
-            <div className="max-w-xs">
-              <Input placeholder="Search sample input…" aria-label="Sample input" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Inv. 10.800,00 €" trend="positive" />
-          <KpiCard label="TTWROR" value="+19,40%" subValue="+19,40% p.a." trend="positive" />
-          <KpiCard label="IRR" value="-2,15%" subValue="DD -8,40%" trend="negative" />
-          <KpiCard label="Cash" value="1.450,00 €" subValue="Div. 320,50 €" trend="neutral" />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>PerformanceChart (Baseline Gradient &amp; Top-Pinned Tooltip)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <PerformanceChart series={SAMPLE_SERIES} mode={segMode} currency="EUR" className="h-[240px]" />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>DonutChart (Centered Total)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DonutChart
-                slices={[
-                  { id: '1', name: 'Equity', value: 20700, weight: 0.843, color: '#6366f1' },
-                  { id: '2', name: 'Bonds', value: 3850, weight: 0.157, color: '#10b981' },
-                ]}
-                currency="EUR"
-                ariaLabel="Sample Allocation"
-                centerValue="€24,550.50"
-                centerLabel="Total"
-                className="h-[240px]"
-              />
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
+      <PageSection title="Shell Utilities & Brand — MobileFilterSheet & FolioLogo">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <MobileFilterSheet />
+            <span className="text-xs text-fg-muted">
+              Phone-only filter sheet with in-sheet multi-level back navigation.
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <FolioLogo className="h-6 w-6" />
+            <FolioLogo className="h-8 w-8" />
+            <FolioLogo className="h-12 w-12" />
+          </div>
+        </CardContent>
+      </PageSection>
+    </>
   );
 }

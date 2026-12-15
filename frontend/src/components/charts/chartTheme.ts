@@ -28,26 +28,33 @@ export interface ChartThemeTokens {
   negative: string;
 }
 
+/**
+ * Chart theme tokens aligned with `frontend/src/index.css` (`--folio-*` CSS custom properties).
+ * Neutral UI tones (`textColor`, `mutedColor`, `borderColor`, `tooltipBg`, `tooltipBorder`, `accent`)
+ * mirror `index.css` directly so charts stay synchronized across live theme switches.
+ * `positive` and `negative` stay intentionally more saturated than the text tokens so thin chart
+ * strokes and area gradients remain legible on both surfaces.
+ */
 export function getChartThemeTokens(theme: 'dark' | 'light'): ChartThemeTokens {
   if (theme === 'dark') {
     return {
-      textColor: '#f3f4f6',
-      mutedColor: '#9ca3af',
-      borderColor: '#222631',
-      tooltipBg: 'rgba(18, 20, 26, 0.96)',
-      tooltipBorder: '#313647',
-      accent: '#818cf8',
+      textColor: '#f3f4f6', // --folio-fg
+      mutedColor: '#8b91a0', // --folio-fg-muted
+      borderColor: '#222631', // --folio-border
+      tooltipBg: 'rgba(18, 20, 26, 0.96)', // --folio-surface (#12141a)
+      tooltipBorder: '#313647', // --folio-border-strong
+      accent: '#818cf8', // --folio-accent
       positive: CHART_POSITIVE,
       negative: CHART_NEGATIVE,
     };
   }
   return {
-    textColor: '#1f1f1d',
-    mutedColor: '#575652',
-    borderColor: '#e6e5e1',
-    tooltipBg: 'rgba(255, 255, 255, 0.97)',
-    tooltipBorder: '#d3d2cc',
-    accent: '#4f46e5',
+    textColor: '#1f1f1d', // --folio-fg
+    mutedColor: '#686762', // --folio-fg-muted
+    borderColor: '#e6e5e1', // --folio-border
+    tooltipBg: 'rgba(255, 255, 255, 0.97)', // --folio-surface (#ffffff)
+    tooltipBorder: '#d3d2cc', // --folio-border-strong
+    accent: '#4f46e5', // --folio-accent
     positive: '#16a34a',
     negative: '#dc2626',
   };

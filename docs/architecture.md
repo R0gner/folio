@@ -74,7 +74,7 @@ Folio is an independent repository (Apache-2.0) that never modifies Portfolio Pe
 | **HTTP Server** | Javalin 6 (Jetty + Virtual Threads) | Minimal RAM (~100–180 MB), < 1 s startup, zero DI/classpath friction with PP JARs. |
 | **Cache** | Caffeine | Fast, bounded in-memory cache invalidated per file revision. |
 | **Frontend** | React 19 + TypeScript + Vite | Static bundle served directly by Javalin (no Node.js at runtime); easy future path to Capacitor or React Native (Expo). |
-| **UI & i18n** | Tailwind CSS v4 + shadcn/ui + `react-i18next` | Linear/Notion Dark & Light Mode aesthetic; EN + DE + `Intl.NumberFormat` from day 1. |
+| **UI & i18n** | Tailwind CSS v4 + shadcn/ui + `react-i18next` | Linear/Notion Dark & Light Mode aesthetic ([Design System](design-system.md)); EN + DE + `Intl.NumberFormat` from day 1. |
 | **Data & Tables** | TanStack Query + TanStack Table | Smooth virtualization, sorting, and filtering for 10+ years of transactions. |
 | **Charts** | Apache ECharts | Canvas-based (60 FPS for 4,000+ daily data points); covers line, donut, treemap, stacked bar, and heatmap charts. |
 | **Auth** | `none` (default behind Authelia/Tailscale), `password`, Bearer API tokens | Fits reverse-proxy homelabs and standalone setups alike. |
