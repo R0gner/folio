@@ -33,6 +33,33 @@ export function toPercent(weight: number, locale: string): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }).format(weight / 100);
 }
 
+/** PP weight (0..10000) of what the siblings under `parentId` leave free for a new category. */
+export function freeWeight(
+  flat: readonly FlatCategory[],
+  root: readonly StructureCategory[],
+  parentId: string,
+): number {
+  const parent = parentId === TOP_LEVEL ? undefined : flat.find((c) => c.node.id === parentId)?.node;
+  const siblings = parent ? parent.children : root;
+  return Math.max(0, 10000 - siblings.reduce((sum, c) => sum + c.weight, 0));
+}
+
+/**
+ * Percent text of a new category after changing its parent picker: an untouched default follows the
+ * new parent's free share; a weight typed in by hand stays.
+ */
+export function weightOnParentChange(
+  flat: readonly FlatCategory[],
+  root: readonly StructureCategory[],
+  currentParentId: string,
+  nextParentId: string,
+  weight: string,
+  locale: string,
+): string {
+  const followsDefault = weight === toPercent(freeWeight(flat, root, currentParentId), locale);
+  return followsDefault ? toPercent(freeWeight(flat, root, nextParentId), locale) : weight;
+}
+
 /** Percent text back to a PP weight 0..10000, or null when empty, unreadable or out of range. */
 export function fromPercent(text: string, locale: string): number | null {
   const n = parseNumber(text, locale);

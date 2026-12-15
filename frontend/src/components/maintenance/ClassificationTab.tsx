@@ -70,7 +70,8 @@ function AssignmentForm({
   const writeLock = useWriteLockReason();
   // Unsaved shares survive tab and security switches and reloads like every mask draft (#522).
   const stored = useMemo(() => ({ rows: JSON.stringify(initial) }), [initial]);
-  const draft = useDraft(`folio.draft.${selectedFileId}.assign.${taxonomy.id}.${uuid}.${locale}`, stored);
+  const draftPrefix = `folio.draft.${selectedFileId}.assign.${taxonomy.id}.${uuid}.`;
+  const draft = useDraft(`${draftPrefix}${locale}`, stored, { clearPrefix: draftPrefix });
   const rows = JSON.parse(draft.values.rows) as Row[];
   const setRows = (next: Row[] | ((rs: Row[]) => Row[])) => draft.set('rows', JSON.stringify(typeof next === 'function' ? next(rows) : next));
   const weights = rows.map((r) => fromPercent(r.weight, locale));
@@ -116,10 +117,10 @@ function AssignmentForm({
             {!writeLock && (
               <Button
                 variant="ghost"
-                size="icon"
+                size="iconSm"
                 aria-label={t('data.delete')}
                 onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))}
-                className="h-8 w-8 tap:h-9 tap:w-9 text-fg-muted"
+                className="text-fg-muted"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>

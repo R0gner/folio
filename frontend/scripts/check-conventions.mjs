@@ -132,6 +132,12 @@ const RULES = [
     allow: under('components/charts/', GALLERY),
     message: 'Parse typed numbers with parseNumber/parseWholeNumber (lib/numberInput): locale-aware, refuse instead of truncate.',
   },
+  {
+    id: 'tap-size',
+    pattern: /\btap:[hw]-(?:[1-9]|10)(?![0-9.])/,
+    scope: under('pages/', 'components/maintenance/'),
+    message: 'Touch targets need 44 px on touch input: use tap:h-11 / tap:w-11 (or min-w-11) on controls (#537).',
+  },
 ];
 
 const violations = [];
@@ -145,6 +151,14 @@ for (const rule of RULES) {
     lines.forEach((l, i) => {
       if (rule.pattern.test(l) && !allowed(lines, i, rule.id)) report(f.path, i + 1, rule.id, rule.message);
     });
+  }
+}
+
+// A raw colour swatch does not inherit Input's touch height: require the 44 px tap class in its tag.
+for (const f of code) {
+  for (const m of f.text.matchAll(/<input\b[^>]*\btype="color"[^>]*>/g)) {
+    if (/\btap:(?:h|min-h)-11\b/.test(m[0])) continue;
+    report(f.path, f.text.slice(0, m.index).split('\n').length, 'color-input-tap', 'Colour swatches need a 44 px touch height (use <Input> or tap:h-11).');
   }
 }
 

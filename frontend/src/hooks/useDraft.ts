@@ -12,15 +12,27 @@ export interface Draft<T extends object> {
   reset: () => void;
 }
 
+export interface DraftOptions {
+  /** Also removes every stored key with this prefix (a draft whose key ends in the UI locale). */
+  clearPrefix?: string;
+}
+
 const isEmpty = (value: unknown): boolean => isObject(value) && Object.keys(value as object).length === 0;
 const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Drops a draft under `key` and every further locale variant of it (Save and Discard). */
+export function clearStoredDraft(key: string, clearPrefix?: string): void {
+  persistentStore.write(key, undefined);
+  if (clearPrefix) persistentStore.removePrefix(clearPrefix);
+}
 
 /**
  * Unsaved edits of a data maintenance form, kept per object for the session (form checklist 6): leaving the
  * mask and coming back, or reloading the page, keeps them until Save or Discard. Only edited fields are
  * stored, so a reload of the stored object shows its new values everywhere else.
  */
-export function useDraft<T extends object>(key: string, stored: T): Draft<T> {
+export function useDraft<T extends object>(key: string, stored: T, opts: DraftOptions = {}): Draft<T> {
+  const { clearPrefix } = opts;
   // No edits = no entry: an empty draft must not stay behind under a saved object's key (#490).
   const [edits, setEdits] = usePersistentState<Partial<T>>(key, {}, { isValid: isObject, removeWhen: isEmpty });
   const values = useMemo(() => ({ ...stored, ...edits }), [stored, edits]);
@@ -35,10 +47,11 @@ export function useDraft<T extends object>(key: string, stored: T): Draft<T> {
     <K extends keyof T>(field: K, value: T[K]) => setEdits((prev) => ({ ...prev, [field]: value })),
     [setEdits],
   );
-  // Clears the stored entry right away: a save that navigates elsewhere (new key) must not leave it behind.
+  // Clears the stored entry right away: a save that navigates elsewhere (new key) must not leave it
+  // behind, nor a draft kept under another UI locale's key (#536).
   const reset = useCallback(() => {
-    persistentStore.write(key, undefined);
+    clearStoredDraft(key, clearPrefix);
     setEdits({});
-  }, [key, setEdits]);
+  }, [key, clearPrefix, setEdits]);
   return { values, set, changed, dirty: Object.keys(changed).length > 0, reset };
 }
