@@ -19,7 +19,7 @@ CTRL=.agents/skills/verify-folio/scripts/control-folio.mjs
 
 - Backend distribution built once: `cd backend && ./gradlew installDist` (produces `backend/build/install/folio-backend/bin/folio-backend` with 50 signature-stripped PP Core JARs, plus `bin/folio-fixtures` for `--scenario`).
 - Frontend bundle built once: `cd frontend && npm ci && npm run build` (produces `frontend/dist/`).
-- Runtime tools on PATH: Java 21 (`JAVA_HOME` or `~/.local/jdks/jdk-21`), Node 22+, `/usr/bin/google-chrome` (or `CHROME_BIN`).
+- Runtime tools on PATH: Java 21 (`JAVA_HOME` or `~/.local/jdks/jdk-21`), Node 22+, a Chrome/Chromium binary (`CHROME_BIN`, `google-chrome`/`chromium`, `/opt/pw-browsers/chromium`, or the Playwright browser cache). `./verify e2e` serializes runs per host with `flock` when available.
 
 ## Launch
 
