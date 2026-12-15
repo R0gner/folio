@@ -4,7 +4,7 @@ The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP inves
 
 ## Sub-features
 
-- `plans-list` lists plans by name with security (or type), interval and amount. From 1024 px the list sits left and the editor right; below that, one pane at a time.
+- `plans-list` lists plans by name with security (or type), interval and amount. Each row's accessible name includes the name, subtitle and formatted amount shown in the row, so speech input can activate a row by any visible text. From 1024 px the list sits left and the editor right; below that, one pane at a time.
 - `plan-edit` edits name, type (only when creating: security, deposit, removal, interest), security, depot, cash account ("No account" makes a security plan a delivery plan), first execution, interval (1–12 months or 1–52 weeks), amount, fees, taxes, "book automatically" (PP's auto-generate flag: Folio books due executions itself shortly after start and then hourly, like PP does on open; source `savings-plan-auto` in the activity log, with a backup before each write; not in read-only mode) and note. The header shows next and last execution and the number of bookings. Delete keeps the bookings already made. Ops: `plan.create|update|delete`; read: `GET /api/v1/files/{id}/plans`.
 - `plan-execute` (`Book due` / `Fällige buchen`) books every execution due up to today (`plan.execute`) and reports how many bookings it created. It is disabled when nothing is due or the form has unsaved changes.
 
@@ -18,6 +18,7 @@ The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP inves
 Preconditions: Folio is launched via `control-folio launch` on a disposable fixture copy, and the browser is started.
 
 - **New.** Open `/data/plans --viewport 1440x900`, press `New savings plan`, enter a name, pick a security, enter `Amount` `100` and `First execution` three months ago, then press `Create`. The URL becomes `/data/plans/edit/{name}`; `GET /plans` lists the plan.
+- **List accessibility.** Open `/data/plans --scenario plans` and run the route smoke (`--only /data/plans`): no axe `label-content-name-mismatch`; a plan row's accessible name contains its name, interval and amount (e.g. `EUR 100.00`).
 - **Book due.** Press `Book due`. A notice reports the created bookings, `transactionCount` in `GET /plans` matches, and the button turns disabled.
 - **Validation.** A duplicate name shows an error under Name; interval `13` months or an empty amount blocks Save.
 - **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. A deep link shows the read-only notice and no Save or Book due.

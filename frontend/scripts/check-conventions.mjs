@@ -126,6 +126,12 @@ const RULES = [
     message: 'Rows get their name from their visible cells; an aria-label hides them (axe label-content-name-mismatch, #511, #552). Use RowLabel (components/ui/DataTable).',
   },
   {
+    id: 'tab-label-truncate',
+    pattern: /\btruncate\b/,
+    scope: (path) => path === 'components/ui/PageTabs.tsx',
+    message: 'Page tab labels never truncate; the tab strip scrolls horizontally on phones (#529).',
+  },
+  {
     id: 'raw-number-parse',
     pattern: /\b(?:Number\.)?(?:parseFloat|parseInt)\(|\bNumber\((?:e\.target\.)?(?:value|text)\)/,
     scope: under('pages/', 'components/'),

@@ -265,6 +265,15 @@ html body[data-scroll-locked] {
   animation: folio-tab-in 180ms ease-out;
 }
 
+/* Page tabs scroll horizontally on narrow phones instead of truncating labels. */
+.folio-tabs-scroll {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.folio-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .folio-sheet,
   .folio-overlay,

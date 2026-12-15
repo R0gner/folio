@@ -101,13 +101,14 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
   const rows = useMemo(() => [...plans].sort((a, b) => a.name.localeCompare(b.name, locale)), [plans, locale]);
   const subtitle = (p: PlanState) =>
     [p.securityName ?? t(`data.plans.types.${p.type}`, { defaultValue: p.type }), interval(p, t)].join(' · ');
+  const amount = (p: PlanState) => formatCurrency(p.amount, p.currency, locale);
   return (
     <PagedList
       rows={rows}
       rowType="object"
       getRowKey={(p) => p.name}
       onRowClick={(p) => onSelect(p.name)}
-      getRowAriaLabel={(p) => `${p.name} ${subtitle(p)}`}
+      getRowAriaLabel={(p) => `${p.name} ${subtitle(p)} ${amount(p)}`}
       getRowClassName={(p) => (p.name === selected ? 'bg-accent/10' : undefined)}
       emptyTitle={t('data.plans.none')}
       columns={[
@@ -127,7 +128,7 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
           header: t('data.plans.amount'),
           align: 'right',
           cellClassName: 'tabular-nums',
-          cell: (p) => formatCurrency(p.amount, p.currency, locale),
+          cell: (p) => amount(p),
         },
       ]}
     />
