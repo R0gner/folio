@@ -256,7 +256,6 @@ const NOT_IN_GALLERY = new Set([
   'ui/DataTable.tsx', // shown through PagedList
   'ui/InfiniteScrollSentinel.tsx', // shown through PagedList
   'ui/MarkdownView.tsx',
-  'ui/Select.tsx', // shown through SortSelect
   'ui/Skeleton.tsx', // shown through QueryState / KpiCard
 ]);
 const gallery = files.find((f) => f.path === GALLERY)?.text ?? '';

@@ -2,7 +2,7 @@
 
 **Hosted Portfolio Performance** — a fast, lightweight, self-hosted web app (PWA), REST API, and MCP server built directly on top of the unmodified [Portfolio Performance](https://github.com/portfolio-performance/portfolio) Java core.
 
-[**Live Interactive Demo**](https://r0gner.github.io/folio/) · [**Component Gallery**](https://r0gner.github.io/folio/dev/components) · [**Architecture**](docs/architecture.md) · [**Roadmap**](docs/roadmap.md) · [**PP Compatibility**](https://r0gner.github.io/folio/compat/)
+[**Live Interactive Demo**](https://r0gner.github.io/folio/) · [**Component Gallery**](https://r0gner.github.io/folio/dev/components) · [**Design System**](docs/design-system.md) · [**Architecture**](docs/architecture.md) · [**Roadmap**](docs/roadmap.md) · [**PP Compatibility**](https://r0gner.github.io/folio/compat/)
 
 ![Folio — Hosted Portfolio Performance](docs/images/hero-collage.png)
 

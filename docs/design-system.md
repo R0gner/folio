@@ -1,0 +1,200 @@
+# Folio Design System
+
+Authoritative UI specification for Folio's Web UI (React 19, Tailwind CSS v4, Radix/shadcn, Apache ECharts, PWA). Designed as a practical reference for both humans and coding agents.
+
+**Living Handbook:** Open `/dev/components` in any running Folio instance (or the public demo) to inspect every token, primitive, overlay pattern, and page template live across Light/Dark mode and EN/DE locales.
+
+---
+
+## 1. 4-Tier Architecture
+
+Composition flows strictly **upward** (Tier 1 → Tier 4). Lower tiers never depend on higher tiers, and pages never bypass lower tiers with raw HTML controls or ad-hoc color overrides.
+
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Tier 4 · Page Templates & Modes                                         │
+│   Analysis overview · Object detail · Maintenance mask · App page       │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Tier 3 · Patterns & Containers                                          │
+│   BottomSheet · DetailSheet · ConfirmDialog · ModalDialog · SplitView · │
+│   MaskLayout & EditorPane · ListHeader + PagedList · ConfigurableList   │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Tier 2 · Primitives                                                     │
+│   Button · Input · Select · ColorPicker · Switch · Badge · FormField ·  │
+│   PageTabs · SegmentedControl · TimeframeBar · Notice · Fab · PageMenu  │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Tier 1 · Foundations & Tokens                                           │
+│   Semantic colors (Light/Dark + WCAG AA pairs) · Typography &           │
+│   tabular-nums · Spacing · Radii · z-Index · Breakpoints · Touch rules  │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+| Tier | Contents | Location | Rule |
+|---|---|---|---|
+| **1. Foundations** | CSS custom properties (`--folio-*`), color pairs, typography, `tap:` variant, chart theme tokens | `frontend/src/index.css`, `components/charts/chartTheme.ts`, `lib/color.ts` | Always use semantic tokens; never invent raw hex colors or `bg-negative text-white` in components. |
+| **2. Primitives** | Theme-aware atomic controls with focus rings, `busy` double-click guards, ARIA roles, and 44 px touch targets | `frontend/src/components/ui/` | Never render raw `<input type="checkbox">`, `<input type="color">`, or ad-hoc styled `<button>` switchers. |
+| **3. Patterns** | Composed overlays, dialogs, master/detail layouts, and paginated/configurable lists | `components/ui/`, `components/layout/`, `components/maintenance/` | Reuse canonical containers; never branch `desktop ? ModalDialog : BottomSheet` manually. |
+| **4. Templates** | Page skeletons, top-bar scope, contextual `⋯` actions, and `< lg` header ownership | `frontend/src/pages/`, `lib/routes.ts` | Every route maps cleanly to one of the four page types. |
+
+---
+
+## 2. Tier 1 — Foundations & Tokens
+
+### Semantic Color Tokens
+
+Light mode uses a warm Notion-inspired palette (`:root`); Dark mode uses a Linear-inspired charcoal palette (`.dark`, screen-only so printing always uses light tokens).
+
+| Token | Light | Dark | Role & Contrast Rule |
+|---|---|---|---|
+| `--folio-bg` | `#fbfbfa` | `#0b0c0f` | App canvas and desktop backdrop behind cards |
+| `--folio-surface` | `#ffffff` | `#12141a` | `Card`, `PageSection`, sheets, dialogs, inputs |
+| `--folio-surface-subtle` | `#f7f6f3` | `#15171e` | Table headers, subtle footer bands, info notices |
+| `--folio-surface-hover` | `#f4f4f2` | `#191c24` | Row hover states, segmented control tracks |
+| `--folio-border` / `-strong` | `#e6e5e1` / `#d3d2cc` | `#222631` / `#313647` | Dividers, card borders, popovers, focus/hover frames |
+| `--folio-fg` / `-muted` / `-subtle` | `#1f1f1d` / `#686762` / `#71706a` | `#f3f4f6` / `#8b91a0` / `#7d8495` | Text hierarchy — all 3 levels hold WCAG AA ≥ 4.5:1 on `bg`, `surface`, and `surface-hover` |
+| `--folio-accent` / `-fg` | `#4f46e5` / `#ffffff` | `#818cf8` / `#0b0c0f` | Primary action fill, active tab indicator, focus rings |
+| `--folio-positive` / `-bg` | `#047857` / `rgba(5,150,105,0.1)` | `#34d399` / `rgba(52,211,153,0.12)` | Positive returns, success notices |
+| `--folio-negative` / `-bg` | `#cc2222` / `rgba(220,38,38,0.1)` | `#f87171` / `rgba(248,113,113,0.12)` | Negative returns, error messages, `variant="danger"` text |
+| `--folio-negative-solid` / `-fg` | `#cc2222` / `#ffffff` | `#f87171` / `#0b0c0f` | Filled destructive confirmation (`variant="dangerSolid"`), error badges, swipe-to-delete — guarantees WCAG AA ≥ 4.5:1 in both themes |
+| `--folio-warning` / `-bg` | `#d97706` / `rgba(217,119,6,0.12)` | `#fbbf24` / `rgba(251,191,36,0.12)` | PP data warnings, read-only notices, alert badges |
+
+**Chart Token Alignment (`components/charts/chartTheme.ts`):** Neutral chart tones (`textColor`, `mutedColor`, `borderColor`, `tooltipBg`, `tooltipBorder`, `accent`) mirror `index.css` directly. Only `positive` (`#16a34a` / `#22c55e`) and `negative` (`#dc2626` / `#ef4444`) stay intentionally more saturated so thin ECharts strokes and area gradients stay crisp on both backgrounds.
+
+### Typography & `tabular-nums`
+
+- **Fonts:** `Inter` (`--font-sans`) for UI; `JetBrains Mono` (`--font-mono`) for ISIN/WKN, hex codes, API key hints, backup IDs, and SHA-256 digests.
+- **Mandatory `tabular-nums`:** Every currency amount, percentage, share count, date, and counter carries `tabular-nums` so table columns and live chart scrubbers never jitter.
+
+| Role | Classes | Usage |
+|---|---|---|
+| Hero Figure | `text-3xl font-semibold tracking-tight tabular-nums` | `PageHeader figure=` (the single key figure of an overview page) |
+| Detail / Pane Title | `text-xl md:text-2xl font-semibold tracking-tight` | `PageHeader variant="detail"` / `"pane"` |
+| Section Title | `text-xl font-semibold tracking-tight` | `PageHeader variant="section"` (desktop) |
+| Dialog / Sheet Title | `text-base font-semibold text-fg` | `BottomSheet`, `DetailSheet`, `ModalDialog` |
+| Section Heading | `text-sm font-semibold tracking-tight text-fg` | `PageSection` headings (`h2`), top-bar compact title |
+| Body / Row | `text-sm` | Table rows, form fields, body copy |
+| Label / Meta | `text-xs` | `FormField` labels, hints, badges, subtitles |
+| Micro Meta | `text-[11px]` | Count pills, timestamps, sidebar group headings |
+
+### Breakpoints, z-Index & Touch Targets
+
+- **Breakpoints:** Phone (`< 768 px`, `< md`), Tablet (`768–1023 px`, `md` to `< lg` — still single-pane in `MaskLayout`/`SplitView`), Desktop (`1024–1279 px`, `lg` to `< xl` — two-pane masks active), Wide Desktop (`>= 1280 px`, `xl` — `secondary: true` table columns visible).
+- **z-Index layers:** `z-10` sticky desktop editor bar & split handle · `z-20` sticky `PageTabs` · `z-30` sticky app top bar, phone `Fab`, fixed phone editor bar · `z-40` floating desktop brand · `z-50` sheets, dialogs, popovers, selects, menus · `z-[60]` skip link & `Snackbar`.
+- **Touch Target Principle (Compact Visual + 44 px Hit Area):**
+  - The custom `@custom-variant tap` (`index.css`) matches both phones (`width < 48rem`) and touch screens at any width (`pointer: coarse`, e.g., tablets).
+  - **Standard controls** (`Button`, `Input`, `Select`, `Switch`, nav items) stay compact on mouse desktop (`h-8`–`h-9`) and grow visibly to `44 px` (`tap:h-11` / `tap:min-w-11`) on touch input.
+  - **Compact pills & mode switchers** (`SegmentedControl`, `TimeframeBar`, `Button size="pill"`) remain **visually slim (`h-8`, 32 px)** on touch so toolbars never look bloated, while reaching the full 44 px vertical hit area through an invisible `::after` extension (`relative tap:after:absolute tap:after:inset-x-0 tap:after:-inset-y-1.5 tap:after:content-[""]`). `::before` stays reserved for visual indicators (such as the active underline dash in `TimeframeBar`).
+
+---
+
+## 3. Tier 2 — Primitives
+
+### Button Role Matrix
+
+Every `<Button>` carries one explicit semantic role.
+
+| Variant | Appearance | Allowed Uses | Forbidden Uses |
+|---|---|---|---|
+| **`default`** | Filled accent (`bg-accent text-accent-fg`) | The **single** primary action of an area: Save, Create, Apply, Confirm, Import, or `PrimaryAction` on `editing: true` pages. | Never place two `default` buttons side-by-side in the same footer or header; never use for Cancel or navigation. |
+| **`secondary`** | Surface fill + border (`bg-surface border-border text-fg`) | All regular secondary actions: **Cancel, Reset, Discard** in dialogs/sheets/forms, navigation actions ("To security"), toolbar buttons ("Columns", "Check"), and `/data/accounts` two-button create pair. | Not for the primary confirmation of a dialog. |
+| **`edit`** | Light accent tint (`bg-accent/15 border-accent/40 text-accent`) | Exclusively for **Edit** triggers (e.g., `BookingSheet`). | Not for Create, Save, or generic links. |
+| **`danger`** | Red text + subtle red hover (`text-negative hover:bg-negative-bg`) | **Trigger** for a destructive action (e.g., Delete on the left of `EditorPane`, "Remove key" in a sheet body, trash icon in editors). | Never fake with `variant="ghost" className="text-negative"` (flagged by `no-adhoc-danger-button`). |
+| **`dangerSolid`** | Filled high-contrast red (`bg-negative-solid text-negative-fg`) | **Exclusively** for the final confirmation inside a destructive `ConfirmDialog`. | Never use in regular views, toolbars, or unconfirmed rows; never fake with `bg-negative text-white`. |
+| **`ghost`** | Transparent, muted text (`text-fg-muted`) | Icon buttons (`✕`, `⋯`, back arrow, sidebar toggle) and subtle borderless inline actions. | **Forbidden** for Cancel, Reset, or Discard next to a primary button in any dialog or sheet footer. |
+| **`pill` / `pillActive`** | Rounded compact pill (`size="pill"`, `h-8` + `::after` hit area) | Compact range/filter pill strips (e.g., fullscreen `TimeframeBar`). | Not for form or footer actions. |
+
+- **Async actions:** Always pass `busy={mutation.isPending}` so `Button` swaps its icon for a spinner, sets `aria-busy`/`aria-disabled` (preserving keyboard focus), and blocks double clicks via `useRepeatGuard`. Never hand-roll `animate-spin`.
+- **Footer sizing:** Keep every button within one footer at the same `size`.
+
+### Form Controls & `ColorPicker`
+
+- **`FormField` + `Input`:** Standard height `h-9` desktop / `tap:h-11` touch. Numeric inputs parse through `lib/numberInput` (`parseNumber`, `parseWholeNumber`), never raw `Number()`/`parseFloat`/`parseInt`.
+- **`Select`:** `SelectTrigger` defaults to `size="md"` (`h-9 tap:h-11 text-sm`) to match `Input` in forms without manual height overrides; pass `size="sm"` (`h-8 tap:h-11 text-xs`) for compact desktop topbars and toolbars. On phones (`< md`), `SelectContent` automatically opens as a dimmed bottom sheet.
+- **`Switch`:** Required for all boolean settings; raw `<input type="checkbox">` is forbidden (`no-raw-checkbox`).
+- **`ColorPicker` (`components/ui/ColorPicker.tsx`):** Replaces native `<input type="color">` (`no-raw-color-input`):
+  - **Responsive container:** Anchored popover on desktop (`>= md`), Folio `BottomSheet` on mobile (`< md`).
+  - **16 curated colors (`COLOR_PALETTE` in `lib/color.ts`):** Chart-harmonious colors tested in both Light and Dark modes (4×4 at 48 px on touch, 8×2 at 32 px on desktop mouse, keyboard arrow navigation, contrast-checked checkmark via `contrastInkFor`).
+  - **Custom color support:** Validated `#RRGGBB` monospace hex input + expandable pure-React 2D HSV saturation/brightness square and hue slider so any color imported from Portfolio Performance remains losslessly editable.
+  - **Contextual secondary helpers:** Optional `parentColor` ("Inherit parent") and `usedColors` ("Auto colour", picks the least-used swatch via `pickAutoColor`), always rendered as `variant="secondary"` buttons.
+
+### Navigation & View Switchers
+
+| Purpose | Component | Behavior |
+|---|---|---|
+| Different views of a page (e.g., General \| Quote sources \| Rules) | `PageTabs` + `TabPanel` | Gliding underline, sticky under top bar, phone swipe (`swipe={false}` inside sections). Never nest tab bars. |
+| Mode inside one view (e.g., Monthly \| Yearly, Preview \| Edit) | `SegmentedControl` | Compact pill (`h-8` + 44 px `::after` hit area) with sliding thumb. |
+| Presentation switch of the same list (e.g., List \| Donut) | `ListHeader views=` | Rightmost control in the list header so it never shifts position. |
+| Chart range selection | `TimeframeBar` + `PeriodPicker` | 6 fixed presets + custom PP reporting periods (`h-8` + 44 px `::after` hit area). |
+
+---
+
+## 4. Tier 3 — Patterns & Containers
+
+### Dialog & Sheet Matrix
+
+| Use Case | Component | Mobile (`< 768 px`) | Desktop (`>= 768 px`) |
+|---|---|---|---|
+| Short settings, filters, pickers (API key, columns, periods, color picker) | **`BottomSheet`** | Bottom sheet (`rounded-t-2xl`, drag handle, swipe-to-close, `max-h-[85dvh]`) | Centered fixed-width dialog (`w-[28rem]`, `rounded-xl`) |
+| Event row details (booking, trade, backup, activity log) | **`DetailSheet`** + **`DetailFields`** | Bottom sheet | Right side panel (`420 px` wide, full height) |
+| Search / filter tree sheets | **`BottomSheet`** (`tall` + `pinned={<SearchInput />}`) | Fixed top edge (`top-16`), keyboard-safe pinned search | Fixed-height dialog or side panel (`panel`) |
+| Confirmations (delete, restore, apply split) | **`ConfirmDialog`** | Compact centered dialog (`size="sm"`) | Centered dialog (`max-w-sm`) |
+| Multi-step workflows (PDF/CSV import) | **`ModalDialog size="lg"`** | Near-full-viewport dialog (`max-h-[90dvh]`) | Wide dialog (`max-w-3xl`) with scrollable body & subtle footer |
+
+`ModalDialog` supports `size="sm" | "md" | "lg"`. Never branch `desktop ? <ModalDialog> : <BottomSheet>` manually — `BottomSheet` already adapts at `md`.
+
+### Footer & Destructive Action Rules
+
+1. **Mandatory `secondary` Cancel / Reset / Discard:** Every sheet and dialog footer pairs `variant="secondary"` (left) with `variant="default"` (right) — or `variant="dangerSolid"` inside a destructive `ConfirmDialog`. Never use `variant="ghost"` for Cancel/Reset/Discard.
+2. **Option-B Body Destructive Action (default for sheets with a remove/delete action):** Keep the footer a clean 2-button pair (Cancel + Save) and place the secondary destructive trigger (e.g., "Remove key" in `QuoteSourcesSettings`) inside the sheet body below the form, separated by `border-t border-border pt-3` and styled with `variant="danger"`.
+3. **3-Action Mobile Footer Fallback:** If a sheet ever genuinely requires 3 real footer actions on mobile, stack the extra action **above** the primary Cancel + Save row so the primary 2-button pair remains anchored at the very bottom — never squeeze 3 buttons onto one 375 px row.
+4. **`ConfirmDialog`:** Always use `ConfirmDialog` for confirmations (`tone="default"` or `tone="danger"`). It enforces `secondary` Cancel + `default`/`dangerSolid` Confirm, blocks dismissal while `busy`, and renders errors inline via `MutationError`.
+
+### Lists & Master/Detail Containers
+
+- **`ListHeader` + `PagedList`:** `ListHeader` sits directly above `PagedList` outside `QueryState` (preserving input focus while typing) in fixed order: summary/count → mobile sort → search → filter (`FilterGroup` chips) → view switch. Every `PagedList` declares `rowType` (`object` | `aggregate` | `event` | `display`) enforcing "one row = one action", and auto-loads via `InfiniteScrollSentinel`.
+- **`ConfigurableList` + `ColumnsEditor`:** User-chosen, ordered columns persisted per list.
+- **`SplitView`:** Resizable two-pane layout active from `lg` (1024 px) with persisted pane width.
+
+---
+
+## 5. Tier 4 — Page Templates & Header Hierarchy
+
+Every route in `lib/routes.ts` belongs to one of four page types:
+
+| Page Type | Examples | `topBarScope` | Contextual Actions | Filled Primary / FAB? |
+|---|---|---|---|---|
+| **Analysis overview** | Overview, Holdings, Transactions, Accounts & Depots, Allocation, Dividends, Trades | `analysis` (file + account/depot + category + import/quotes) | `usePageActions`: desktop top bar **`PageActionBar`** (all contextual actions in one `⋯` menu); phone shell `⋯` sheet | **No** — keeps analysis pages calm |
+| **Object detail** | Security detail (`/securities/:id`), Account/Depot detail (`/accounts/:id`) | `object` (file + import/quotes) | `usePageActions` (`PageActionBar` `⋯` menu on desktop, shell `⋯` sheet on phones); `PageHeader variant="detail"` | **No** |
+| **Editing / Maintenance mask** (`editing: true`) | Watchlists, Securities, Savings plans, Files, plus contextual masks (`/data/accounts`, `/data/taxonomies`, `/data/transactions`) | `object` (file switcher locked on unsaved edits) | `PrimaryAction` (filled button in header from `md`, `Fab` on phones, hidden while an editor is open); Save/Discard/Delete in `EditorPane` | **Yes** (single primary create/save action) |
+| **App page** | Settings, Log, Alerts | `app` (no portfolio filters, no import/quotes) | Inline controls or `BottomSheet` | Only for saving settings (`default`) |
+
+### Desktop `PageActionBar`
+
+On desktop, `PageActionBar` (`components/ui/PageMenu.tsx`) renders **all** contextual page actions inside a single `⋯` dropdown menu. This keeps every analysis and detail top bar calm and guarantees one predictable entry point across the entire app.
+
+### `MaskLayout` `< lg` Single-Owner Header Hierarchy
+
+Maintenance masks pair a collection list with an `EditorPane` inside `MaskLayout` (`components/maintenance/MaskLayout.tsx`):
+- **From `lg` (1024 px):** Both panes are visible side-by-side (`SplitView`). The collection `header` sits above both panes; `EditorPane` uses `PageHeader variant="pane"` (`h2`).
+- **Below `lg` (phones `< 768 px` and portrait tablets `768–1023 px`):** Only one pane is visible at a time. `MaskLayout` owns the collection `header` prop and **unmounts it whenever `selected` is `true`**. This guarantees parent and child `PageHeader` instances never stack visually or fight over `[data-page-title]` in the top bar.
+
+### `/data/accounts` Two-Button Exception
+
+`/data/accounts` manages two distinct entity types (cash accounts and securities depots) with no single primary create action, and is only reached through the `⋯` menu from Accounts & Depots. By documented exception, its collection header renders two equal `variant="secondary"` `size="sm"` buttons ("New account" and "New depot") with **no** filled primary button and **no** `Fab`. It still uses `MaskLayout`'s `header` prop so the collection header unmounts cleanly below `lg` whenever an item is open.
+
+---
+
+## 6. Enforcement & Living Handbook
+
+The design system is enforced continuously in CI rather than relying on prose alone:
+
+| Guard | Mechanism | What It Catches |
+|---|---|---|
+| **Living Handbook** | `/dev/components` (`DevComponentsPage.tsx`) + `gallery` rule in `check-conventions.mjs` | Every shared component in `components/ui/` and `components/layout/` must be imported and demonstrated in the 4-tier gallery. |
+| **Semantic danger buttons** | `no-adhoc-danger-button` (`check-conventions.mjs`) | Rejects `bg-negative` + `text-white` and `variant="ghost"` + `text-negative`; enforces `variant="danger"` / `variant="dangerSolid"`. |
+| **Canonical form inputs** | `no-raw-checkbox`, `no-raw-color-input` (`check-conventions.mjs`) | Rejects `<input type="checkbox">` (use `Switch`) and `<input type="color">` (use `ColorPicker`). |
+| **Responsive sheets** | `domain-dialog-sheet` (`check-conventions.mjs`) | Ensures domain settings/short forms use `BottomSheet` rather than `ModalDialog` (except multi-step `ImportModal` using `ModalDialog size="lg"`). |
+| **Touch target sizing** | `tap-size` (`check-conventions.mjs`) + `audit-ui` | Rejects `tap:h-*`/`tap:w-*` below `11` (44 px) in pages/masks and verifies 44 px hit areas on phone and `--touch on` viewports. |
+| **Single `< lg` mask header** | `e2e-smoke.mjs` (`phone-375` & `tablet-768`) | Asserts exactly one visible (and total) `[data-page-title]` on every `/data/*` detail route below `1024 px`. |
+| **Editing vs. Analysis buttons** | `e2e-smoke.mjs` (`editing: true` check) | Fails if an `editing: true` nav route lacks its `PrimaryAction`/`Fab` or an analysis route floats one. |
+| **Accessibility & Theme Parity** | `e2e-smoke.mjs` (axe-core WCAG 2.1 AA across phone/desktop × light/dark) | Guards `/dev/components` and every app route against contrast regressions, ARIA errors, and console/API failures. |
