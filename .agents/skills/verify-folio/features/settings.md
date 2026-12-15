@@ -27,7 +27,7 @@ Preconditions:
 - **Currency.** Choose `USD` in the `Reporting currency` select, open `/`: the Overview totals are in USD (compare `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`).
 - **Rules.** Open `/settings?tab=rules`, switch to `Edit`, change the text, save; `$CTRL api GET /api/v1/files/sample/accounting-rules` returns the new text.
 - **Rules conflict (#317).** Open the rules tab in two pages (Playwright: two pages, one context), edit in both, save in A (`Accounting rules saved.`), then save in B: B shows a warning "Rules were changed meanwhile." with `Reload` and `Save anyway`, the file keeps A's text. `Reload` drops B's draft and shows A's text; a save after that succeeds. `Save anyway` sends no `expectedVersion` and overwrites A's text. API: `PUT` with a stale `expectedVersion` answers `409`, `code: "rules-changed"`, `params.version` = the current version; an edit of the `.md` on disk is a conflict too.
-- **Mobile.** Repeat `open` + `audit` at `375x812`: `horizontalOverflow` is `false`, tabs fill the width and swipe.
+- **Mobile.** Repeat `open` + `audit` at `375x812`: `horizontalOverflow` is `false`, tabs fill the width, do not truncate their labels and swipe.
 - **Proof.** `$CTRL browser screenshot --path "$EVIDENCE_DIR/settings-<tab>.png"` per tab.
 
 ## Gotchas

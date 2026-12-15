@@ -5,6 +5,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 ## Sub-features
 
 - `securities-list` lists all securities by name, with retired ones last and badged. The list searches name, ISIN, WKN and ticker. From 1024 px the list sits left and the editor right; below that, one pane at a time.
+- On phones the editor's four tabs (`Master data`, `Quotes`, `Events`, `Classification` / `Stammdaten`, `Kurse`, `Ereignisse`, `Klassifizierung`) grow to fill the row and become a horizontally scrollable strip when their labels need more room; labels are never truncated, and the active tab scrolls into view.
 - `security-master` (tab `Master data` / `Stammdaten`) edits name, ISIN, WKN, ticker, currency (the server refuses it once bookings exist), note and the active flag. `New security` creates one with MANUAL quotes. `Delete` removes a security that has no bookings and no savings plan, after a confirmation. Ops: `instrument.create|update|delete`.
 - `security-feeds` (tab `Quotes` / `Kurse`, `?tab=quotes`) picks the historical and latest quote feed from PP core's list (`GET /api/v1/quote-feeds`; latest can be "same as historical"). URL-based feeds (HTML table, JSON) get a URL field. `Test` downloads with the unsaved settings and changes nothing (`POST /instruments/test-feed`). Save writes `instrument.update` with `fetchQuotes`.
 - `security-prices` lists the stored prices newest first:
@@ -26,6 +27,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 Preconditions: Folio is launched via `control-folio launch` on a disposable fixture copy, and the browser is started.
 
 - **List.** Open `/data/securities --viewport 1440x900`. The list shows every fixture security, including indices such as `Dax` that have no holding. Type `NVDA` into the search: only NVIDIA remains.
+- **Phone tabs.** Open `/data/securities/{uuid}` at `390x844` in English and at `375x812` in German: every tab label is readable (no ellipsis; `span.scrollWidth <= span.clientWidth`), the strip scrolls horizontally if it overflows, and tapping `Classification` / `Klassifizierung` selects it and keeps it in view.
 - **Master data.** Select `NVIDIA Corp.`, change `Ticker` to `NVDA` and press `Save`. `GET /instruments/{uuid}` shows `ticker: "NVDA"`.
 - **Price.** On the `Quotes` tab, enter date `2026-12-01` and close `150.5` (EN), then press `Add`. The table's first row is 2026-12-01 / 150.50, and `GET /instruments/{uuid}` lists the price.
 - **Event.** On the `Events` tab, enter date `2026-06-01`, type `Note` and text `Test`, then press `Add`. The row appears; removing it shows `Undo`, which restores it.

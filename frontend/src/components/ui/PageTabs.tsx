@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { usePageSwipe } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
@@ -24,9 +24,10 @@ interface PageTabsProps<T extends string> {
 
 /**
  * Tabs between the views of one page (Aktivitäten | Backups | Buchungsregeln, Liste | Donut):
- * underlined labels, the line glides to the active tab, tabs share the full width on phones and
- * a horizontal swipe switches them. Not for modes or filters inside a view: those use
- * `SegmentedControl`. Wrap each tab's content in `<TabPanel>`.
+ * underlined labels, the line glides to the active tab, tabs grow to fill the width on phones and
+ * become a scrollable strip when their labels need more room, and a horizontal swipe switches them.
+ * Not for modes or filters inside a view: those use `SegmentedControl`. Wrap each tab's content in
+ * `<TabPanel>`.
  */
 export function PageTabs<T extends string>({
   value,
@@ -37,8 +38,10 @@ export function PageTabs<T extends string>({
   className,
 }: PageTabsProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
-  const [indicator, setIndicator] = useState<CSSProperties>({ opacity: 0 });
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const index = tabs.findIndex((tab) => tab.value === value);
+  // Callers pass a fresh array on every render; only a different set of tabs may re-measure.
+  const tabValues = tabs.map((tab) => tab.value).join('\u0000');
 
   usePageSwipe(swipe, (dir) => {
     const next = tabs[index + dir];
@@ -47,17 +50,36 @@ export function PageTabs<T extends string>({
 
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (!list) return;
+    const indicator = indicatorRef.current;
+    if (!list || !indicator) return;
+    const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!active) return;
     const place = () => {
-      const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (active)
-        setIndicator({ transform: `translateX(${active.offsetLeft}px)`, width: active.offsetWidth, opacity: 1 });
+      // The indicator sits outside the scrollable strip, so it follows the active tab's scroll offset.
+      indicator.style.transform = `translateX(${list.offsetLeft + active.offsetLeft - list.scrollLeft}px)`;
+      indicator.style.width = `${active.offsetWidth}px`;
+      indicator.style.opacity = '1';
     };
+    const reveal = () => {
+      const left = active.offsetLeft;
+      const right = left + active.offsetWidth;
+      if (left < list.scrollLeft) list.scrollLeft = left;
+      else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth;
+    };
+    reveal();
     place();
-    const observer = new ResizeObserver(place);
+    // A tab switch changes the active tab: glide from the previous one; a manual strip scroll tracks directly.
+    const observer = new ResizeObserver(() => {
+      reveal();
+      place();
+    });
     observer.observe(list);
-    return () => observer.disconnect();
-  }, [value, tabs]);
+    list.addEventListener('scroll', place, { passive: true });
+    return () => {
+      observer.disconnect();
+      list.removeEventListener('scroll', place);
+    };
+  }, [value, tabValues]);
 
   // WAI-ARIA tabs: one Tab stop (the selected tab); arrows, Home and End select and focus another tab.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -75,52 +97,53 @@ export function PageTabs<T extends string>({
   };
 
   return (
-    <div
-      ref={listRef}
-      role="tablist"
-      aria-label={ariaLabel}
-      onKeyDown={onKeyDown}
-      className={cn('relative flex md:gap-6 border-b border-border', className)}
-    >
-      {tabs.map((tab) => {
-        const active = tab.value === value;
-        const Icon = tab.icon;
-        return (
-          <button
-            key={tab.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={active || index < 0 ? 0 : -1}
-            // The badge is inline, so the computed name would run label and count together ("Trades1").
-            aria-label={tab.count !== undefined ? `${tab.label} (${tab.count})` : undefined}
-            onClick={() => onValueChange(tab.value)}
-            className={cn(
-              'flex-1 md:flex-none min-w-0 inline-flex items-center justify-center gap-1.5 h-11 px-1.5 md:px-0.5 rounded-md text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
-              'focus:outline-none focus-visible:text-fg focus-visible:ring-2 max-md:focus-visible:ring-inset focus-visible:ring-accent/60',
-              active ? 'text-fg' : 'text-fg-muted hover:text-fg',
-            )}
-          >
-            {Icon && <Icon className={cn('h-4 w-4 shrink-0', active && 'text-accent')} aria-hidden="true" />}
-            {/* Narrow phones: the label truncates, icon and count stay. */}
-            <span className="truncate">{tab.label}</span>
-            {tab.count !== undefined && (
-              <span
-                className={cn(
-                  'inline-flex shrink-0 items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
-                  active ? 'bg-accent/15 text-accent' : 'bg-surface-hover text-fg-muted',
-                )}
-              >
-                {tab.count}
-              </span>
-            )}
-          </button>
-        );
-      })}
+    <div className={cn('relative border-b border-border', className)}>
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-label={ariaLabel}
+        onKeyDown={onKeyDown}
+        className="folio-tabs-scroll flex md:gap-6 overflow-x-auto"
+      >
+        {tabs.map((tab) => {
+          const active = tab.value === value;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active || index < 0 ? 0 : -1}
+              // The badge is inline, so the computed name would run label and count together ("Trades1").
+              aria-label={tab.count !== undefined ? `${tab.label} (${tab.count})` : undefined}
+              onClick={() => onValueChange(tab.value)}
+              className={cn(
+                'grow shrink-0 basis-auto md:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-2.5 md:px-0.5 rounded-md text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
+                'focus:outline-none focus-visible:text-fg focus-visible:ring-2 max-md:focus-visible:ring-inset focus-visible:ring-accent/60',
+                active ? 'text-fg' : 'text-fg-muted hover:text-fg',
+              )}
+            >
+              {Icon && <Icon className={cn('h-4 w-4 shrink-0', active && 'text-accent')} aria-hidden="true" />}
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={cn(
+                    'inline-flex shrink-0 items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
+                    active ? 'bg-accent/15 text-accent' : 'bg-surface-hover text-fg-muted',
+                  )}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
       <span
+        ref={indicatorRef}
         aria-hidden="true"
-        className="folio-tabs-indicator absolute bottom-[-1px] left-0 h-0.5 rounded-full bg-accent transition-[transform,width] duration-200 ease-out"
-        style={indicator}
+        className="folio-tabs-indicator pointer-events-none absolute bottom-[-1px] left-0 h-0.5 rounded-full bg-accent opacity-0 transition-[transform,width] duration-200 ease-out"
       />
     </div>
   );
