@@ -101,7 +101,7 @@ export function PeriodPicker({
   const footer =
     view === 'form' ? (
       <>
-        <Button variant="ghost" onClick={() => setView('list')}>
+        <Button variant="secondary" onClick={() => setView('list')}>
           {t('controls.back')}
         </Button>
         <Button onClick={add} disabled={!code} busy={mutation.isPending}>
@@ -112,7 +112,7 @@ export function PeriodPicker({
       <>
         {reportingPeriods.length > 0 && (
           <Button
-            variant="ghost"
+            variant="secondary"
             disabled={Boolean(writeLock)}
             title={writeLock}
             onClick={() => setView(view === 'edit' ? 'list' : 'edit')}
@@ -162,7 +162,7 @@ export function PeriodPicker({
           <FormField label={t('periods.fields.type')}>
             {(field) => (
               <Select value={draft.type} onValueChange={(v) => set('type', v as PeriodFormType)}>
-                <SelectTrigger {...field} className="w-full h-11 text-sm">
+                <SelectTrigger {...field} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -242,13 +242,12 @@ export function PeriodPicker({
                     >
                       {label}
                       <Button
-                        variant="ghost"
+                        variant="danger"
                         size="icon"
                         busy={removing === p.code}
                         disabled={mutation.isPending && removing !== p.code}
                         aria-label={t('periods.remove', { label })}
                         onClick={() => remove(p)}
-                        className="text-negative hover:text-negative"
                       >
                         <Trash2 className="h-5 w-5" aria-hidden="true" />
                       </Button>

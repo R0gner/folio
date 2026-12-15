@@ -41,6 +41,7 @@ function FilterControls({ filters }: { filters: boolean }) {
       {files.length > 1 && selectedFileId && (
         <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
           <SelectTrigger
+            size="sm"
             aria-label={t('controls.portfolioFile')}
             title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
             className="max-w-[170px]"
@@ -60,7 +61,7 @@ function FilterControls({ filters }: { filters: boolean }) {
       {filters && (
       <>
       <Select value={depotFilter} onValueChange={setDepotFilter}>
-        <SelectTrigger aria-label={t('controls.depotFilter')} className="max-w-[200px]">
+        <SelectTrigger size="sm" aria-label={t('controls.depotFilter')} className="max-w-[200px]">
           <SelectValue placeholder={t('controls.allDepots')} />
         </SelectTrigger>
         <SelectContent>

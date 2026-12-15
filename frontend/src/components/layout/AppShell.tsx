@@ -125,7 +125,7 @@ interface NavBadge {
   tone: 'warning' | 'error';
 }
 
-const BADGE_TONE = { warning: 'bg-warning text-bg', error: 'bg-negative text-white' } as const;
+const BADGE_TONE = { warning: 'bg-warning text-bg', error: 'bg-negative-solid text-negative-fg' } as const;
 
 /** Open notices for the nav badge: count plus the worst severity. */
 function useNoticeBadge(): NavBadge | null {

@@ -307,8 +307,9 @@ export function OverviewPage() {
                 taxonomies.length > 1 ? (
                   <Select value={selectedTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
                     <SelectTrigger
+                      size="sm"
                       aria-label={t('overview.allocationTaxonomy')}
-                      className="h-8 max-w-[150px] text-xs"
+                      className="max-w-[150px]"
                     >
                       <SelectValue />
                     </SelectTrigger>

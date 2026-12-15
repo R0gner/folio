@@ -9,7 +9,7 @@ import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { DialogClose, ModalDialog } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { ListHeader } from '@/components/ui/ListHeader';
@@ -335,7 +335,7 @@ function MasterForm({
           <FormField label={t('data.securities.currency')}>
             {(f) => (
               <Select value={v.currency} onValueChange={(next) => draft.set('currency', next)}>
-                <SelectTrigger {...f} className="w-full h-9 text-sm">
+                <SelectTrigger {...f} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -353,25 +353,17 @@ function MasterForm({
         {!isNew && <Switch checked={v.active} onCheckedChange={(next) => draft.set('active', next)} label={t('data.accounts.active')} />}
       </EditorPane>
 
-      <ModalDialog
+      <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        size="sm"
         title={t('data.accounts.deleteTitle', { name: stored.name })}
         description={t('data.securities.deleteText')}
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="secondary">{t('data.cancel')}</Button>
-            </DialogClose>
-            <Button busy={mutation.isPending} onClick={remove} className="bg-negative text-white">
-              {t('data.delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </ModalDialog>
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
+        busy={mutation.isPending}
+        onConfirm={remove}
+      />
     </>
   );
 }
@@ -428,7 +420,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
             test.reset();
           }}
         >
-          <SelectTrigger {...f} className="w-full h-9 text-sm">
+          <SelectTrigger {...f} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -661,10 +653,9 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
           </Button>
         </div>
       )}
-      <ModalDialog
+      <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        size="sm"
         title={t('data.securities.deletePricesTitle')}
         description={
           range.from || range.to
@@ -674,19 +665,12 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
               })
             : t('data.securities.deletePricesAll', { count: rows.length })
         }
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="secondary">{t('data.cancel')}</Button>
-            </DialogClose>
-            <Button busy={mutation.isPending} onClick={removeRange} className="bg-negative text-white">
-              {t('data.delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </ModalDialog>
+        confirmLabel={t('data.delete')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
+        busy={mutation.isPending}
+        onConfirm={removeRange}
+      />
     </PageSection>
   );
 }
@@ -752,7 +736,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
             <FormField label={t('data.securities.eventType')}>
               {(f) => (
                 <Select value={form.type} onValueChange={(next) => setForm((x) => ({ ...x, type: next as (typeof EVENT_TYPES)[number] }))}>
-                  <SelectTrigger {...f} className="w-full h-9 text-sm">
+                  <SelectTrigger {...f} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -809,34 +793,22 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
           />
         )}
       </QueryState>
-      <ModalDialog
+      <ConfirmDialog
         open={confirmSplit}
         onOpenChange={setConfirmSplit}
-        size="sm"
         title={t('data.securities.splitConfirmTitle', { ratio: details, name: security.name })}
         description={t('data.securities.splitConfirmText', { date: form.date ? formatDate(asIsoDate(form.date), locale) : '' })}
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="secondary">{t('data.cancel')}</Button>
-            </DialogClose>
-            <Button
-              busy={mutation.isPending}
-              onClick={() => {
-                const [newShares, oldShares] = ratio ?? [0, 0];
-                mutation.mutate([{ op: 'instrument.split', input: { uuid: security.uuid, date: form.date, newShares, oldShares } }], {
-                  onSuccess: () => setForm((f) => ({ ...f, details: '' })),
-                  onSettled: () => setConfirmSplit(false),
-                });
-              }}
-            >
-              {t('data.securities.applySplit')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </ModalDialog>
+        confirmLabel={t('data.securities.applySplit')}
+        cancelLabel={t('data.cancel')}
+        busy={mutation.isPending}
+        onConfirm={() => {
+          const [newShares, oldShares] = ratio ?? [0, 0];
+          mutation.mutate([{ op: 'instrument.split', input: { uuid: security.uuid, date: form.date, newShares, oldShares } }], {
+            onSuccess: () => setForm((f) => ({ ...f, details: '' })),
+            onSettled: () => setConfirmSplit(false),
+          });
+        }}
+      />
       <Snackbar
         message={removed ? t('data.securities.eventRemoved') : null}
         actionLabel={t('watchlists.undo')}

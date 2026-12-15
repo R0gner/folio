@@ -11,15 +11,15 @@ const buttonVariants = cva(
     variants: {
       variant: {
         // Colour by role (AGENTS.md §3.15): default = the one main action of an area (Save, New …),
-        // edit = Edit (light accent), danger = Delete (red text only); everything else stays neutral.
+        // edit = Edit (light accent), danger = Delete trigger (red text), dangerSolid = destructive
+        // confirmation inside ConfirmDialog; everything else stays neutral.
         default: 'bg-accent text-accent-fg hover:opacity-90',
         edit: 'border border-accent/40 bg-accent/15 text-accent hover:bg-accent/25',
         danger: 'text-negative hover:bg-negative-bg',
+        dangerSolid: 'bg-negative-solid text-negative-fg hover:opacity-90',
         secondary:
           'bg-surface border border-border text-fg hover:bg-surface-hover hover:border-border-strong',
         ghost: 'text-fg-muted hover:text-fg hover:bg-surface-hover',
-        outline:
-          'border border-border bg-transparent text-fg hover:bg-surface-hover hover:border-border-strong',
         pill: 'rounded-full text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-hover',
         pillActive:
           'rounded-full text-xs font-medium bg-accent/15 text-accent border border-accent/30',

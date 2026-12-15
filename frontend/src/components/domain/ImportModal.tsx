@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,8 +10,10 @@ import { useTranslation } from 'react-i18next';
 import type { CsvImportPreset, ImportFileResult, ImportPreviewItem, ImportResponse } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ModalDialog } from '@/components/ui/Dialog';
 import { DropZone } from '@/components/ui/DropZone';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { FormField } from '@/components/ui/FormField';
 import { PagedList } from '@/components/ui/PagedList';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ErrorBanner } from '@/components/ui/QueryState';
@@ -23,10 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
+import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useImportMutation } from '@/hooks/useQueries';
-import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
@@ -58,7 +59,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   const importMutation = useImportMutation();
   const { mutate: mutateImport, reset: resetImport } = importMutation;
   const prevOpenRef = useRef(open);
-  const returnFocus = useReturnFocus(open);
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileKind, setFileKind] = useState<'pdf' | 'csv' | null>(null);
@@ -386,31 +386,42 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     }
   };
 
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs" />
-        <Dialog.Content onCloseAutoFocus={returnFocus} className="fixed inset-x-3 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-50 w-auto md:w-full md:max-w-3xl max-h-[90vh] flex flex-col rounded-xl border border-border bg-surface shadow-2xl focus:outline-none overflow-hidden">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3 px-4 py-3.5 md:px-5 border-b border-border shrink-0">
-            <div className="min-w-0">
-              <Dialog.Title className="text-base font-semibold tracking-tight text-fg">
-                {t('import.title')}
-              </Dialog.Title>
-              <Dialog.Description className="text-xs text-fg-muted mt-0.5">
-                {t('import.subtitle')}
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <Button variant="ghost" size="iconSm" aria-label={t('common.close')} className="shrink-0">
-                <X className="h-4 w-4" />
-              </Button>
-            </Dialog.Close>
-          </div>
+  const footer = committed ? (
+    <Button variant="default" size="sm" onClick={() => onOpenChange(false)}>
+      {t('import.close')}
+    </Button>
+  ) : (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+        {t('import.cancel')}
+      </Button>
+      <Button
+        variant="default"
+        size="sm"
+        disabled={importableCount === 0 || mixedBanks || importMutation.isPending}
+        busy={importMutation.isPending}
+        onClick={handleCommit}
+      >
+        {/* The footer stays in view however long the file list gets, so it carries the status. */}
+        {committing
+          ? t('import.importing')
+          : analyzing
+            ? t('import.previewLoading')
+            : t('import.importButton', { count: importableCount })}
+      </Button>
+    </>
+  );
 
-          {/* Body */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4">
-            {committed ? (
+  return (
+    <ModalDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="lg"
+      title={t('import.title')}
+      description={t('import.subtitle')}
+      footer={footer}
+    >
+      {committed ? (
               <div className="rounded-xl border border-positive/30 bg-positive/8 p-5 text-center space-y-3">
                 <CheckCircle2 className="h-10 w-10 text-positive mx-auto" aria-hidden="true" />
                 <div>
@@ -505,101 +516,94 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
 
                 {/* Target Depot, Account, CSV Preset & Skip Duplicates */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-fg-muted">
-                      {t('import.targetDepot')}
-                    </label>
-                    <Select
-                      value={effectivePortfolioUuid}
-                      disabled={activePortfolios.length === 0}
-                      onValueChange={(val) => {
-                        manualTargetRef.current = true;
-                        setPortfolioUuid(val);
-                        if (selectedFiles.length > 0 && fileKind) {
-                          runPreview(selectedFiles, fileKind, { portfolio: val });
-                        }
-                      }}
-                    >
-                      <SelectTrigger aria-label={t('import.targetDepot')} className="w-full">
-                        <SelectValue placeholder={t('import.noActiveDepot')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activePortfolios.map((p) => (
-                          <SelectItem key={p.uuid} value={p.uuid}>
-                            {p.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-fg-muted">
-                      {t('import.targetAccount')}
-                    </label>
-                    <Select
-                      value={effectiveAccountUuid}
-                      disabled={activeAccounts.length === 0}
-                      onValueChange={(val) => {
-                        manualTargetRef.current = true;
-                        setAccountUuid(val);
-                        if (selectedFiles.length > 0 && fileKind) {
-                          runPreview(selectedFiles, fileKind, { account: val });
-                        }
-                      }}
-                    >
-                      <SelectTrigger aria-label={t('import.targetAccount')} className="w-full">
-                        <SelectValue placeholder={t('import.noActiveAccount')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activeAccounts.map((a) => (
-                          <SelectItem key={a.uuid} value={a.uuid}>
-                            {a.name} ({a.currency})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {fileKind === 'csv' && (
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium text-fg-muted">
-                        {t('import.csvPreset')}
-                      </label>
+                  <FormField label={t('import.targetDepot')}>
+                    {(field) => (
                       <Select
-                        value={csvPreset}
+                        value={effectivePortfolioUuid}
+                        disabled={activePortfolios.length === 0}
                         onValueChange={(val) => {
-                          const next = val as CsvImportPreset;
-                          setCsvPreset(next);
-                          if (selectedFiles.length > 0) {
-                            runPreview(selectedFiles, 'csv', { preset: next });
+                          manualTargetRef.current = true;
+                          setPortfolioUuid(val);
+                          if (selectedFiles.length > 0 && fileKind) {
+                            runPreview(selectedFiles, fileKind, { portfolio: val });
                           }
                         }}
                       >
-                        <SelectTrigger aria-label={t('import.csvPreset')} className="w-full">
-                          <SelectValue />
+                        <SelectTrigger {...field} className="w-full">
+                          <SelectValue placeholder={t('import.noActiveDepot')} />
                         </SelectTrigger>
                         <SelectContent>
-                          {CSV_PRESETS.map((p) => (
-                            <SelectItem key={p} value={p}>
-                              {presetLabel(p)}
+                          {activePortfolios.map((p) => (
+                            <SelectItem key={p.uuid} value={p.uuid}>
+                              {p.name}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
+                    )}
+                  </FormField>
+
+                  <FormField label={t('import.targetAccount')}>
+                    {(field) => (
+                      <Select
+                        value={effectiveAccountUuid}
+                        disabled={activeAccounts.length === 0}
+                        onValueChange={(val) => {
+                          manualTargetRef.current = true;
+                          setAccountUuid(val);
+                          if (selectedFiles.length > 0 && fileKind) {
+                            runPreview(selectedFiles, fileKind, { account: val });
+                          }
+                        }}
+                      >
+                        <SelectTrigger {...field} className="w-full">
+                          <SelectValue placeholder={t('import.noActiveAccount')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeAccounts.map((a) => (
+                            <SelectItem key={a.uuid} value={a.uuid}>
+                              {a.name} ({a.currency})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </FormField>
+
+                  {fileKind === 'csv' && (
+                    <FormField label={t('import.csvPreset')}>
+                      {(field) => (
+                        <Select
+                          value={csvPreset}
+                          onValueChange={(val) => {
+                            const next = val as CsvImportPreset;
+                            setCsvPreset(next);
+                            if (selectedFiles.length > 0) {
+                              runPreview(selectedFiles, 'csv', { preset: next });
+                            }
+                          }}
+                        >
+                          <SelectTrigger {...field} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CSV_PRESETS.map((p) => (
+                              <SelectItem key={p} value={p}>
+                                {presetLabel(p)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </FormField>
                   )}
 
-                  <div className="flex items-center justify-between sm:justify-start gap-2 pt-1 sm:pt-5">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-fg cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={skipDuplicates}
-                        onChange={(e) => setSkipDuplicates(e.target.checked)}
-                        className="h-4 w-4 rounded border-border accent-[var(--folio-accent)]"
-                      />
-                      <span>{t('import.skipDuplicates')}</span>
-                    </label>
+                  <div className="flex items-center sm:items-end sm:pb-0.5">
+                    <Switch
+                      checked={skipDuplicates}
+                      onCheckedChange={setSkipDuplicates}
+                      label={t('import.skipDuplicates')}
+                    />
                   </div>
                 </div>
 
@@ -672,38 +676,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 )}
               </>
             )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-end gap-2 px-4 py-3 md:px-5 border-t border-border bg-surface-subtle/60 shrink-0">
-            {committed ? (
-              <Button variant="default" size="sm" onClick={() => onOpenChange(false)}>
-                {t('import.close')}
-              </Button>
-            ) : (
-              <>
-                <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-                  {t('import.cancel')}
-                </Button>
-                <Button
-                  variant="default"
-                  size="sm"
-                  disabled={importableCount === 0 || mixedBanks || importMutation.isPending}
-                  busy={importMutation.isPending}
-                  onClick={handleCommit}
-                >
-                  {/* The footer stays in view however long the file list gets, so it carries the status. */}
-                  {committing
-                    ? t('import.importing')
-                    : analyzing
-                      ? t('import.previewLoading')
-                      : t('import.importButton', { count: importableCount })}
-                </Button>
-              </>
-            )}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </ModalDialog>
   );
 }
