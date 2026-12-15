@@ -6,7 +6,7 @@ The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP inves
 
 - `plans-list` lists plans by name with security (or type), interval and amount. Each row's accessible name includes the name, subtitle and formatted amount shown in the row, so speech input can activate a row by any visible text. From 1024 px the list sits left and the editor right; below that, one pane at a time.
 - `plan-edit` edits name, type (only when creating: security, deposit, removal, interest), security, depot, cash account ("No account" makes a security plan a delivery plan), first execution, interval (1–12 months or 1–52 weeks), amount, fees, taxes, "book automatically" (PP's auto-generate flag: Folio books due executions itself shortly after start and then hourly, like PP does on open; source `savings-plan-auto` in the activity log, with a backup before each write; not in read-only mode) and note. The header shows next and last execution and the number of bookings. Delete keeps the bookings already made. Ops: `plan.create|update|delete`; read: `GET /api/v1/files/{id}/plans`.
-- `plan-execute` (`Book due` / `Fällige buchen`) books every execution due up to today (`plan.execute`) and reports how many bookings it created. It is disabled when nothing is due or the form has unsaved changes.
+- `plan-execute` (`Book due` / `Fällige buchen`) books every execution due up to today (`plan.execute`) and reports how many bookings it created. It is disabled when nothing is due or the form has unsaved changes. A plan whose security is inactive is refused with `422 instrument-retired`, without booking anything.
 
 ## How to get to it (user POV)
 
@@ -26,4 +26,4 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 ## Gotchas
 
 - Renaming changes the URL, because the name is the plan's address.
-- `autoGenerate` plans are booked by `PlanAutoBookingService` (backend): one `plan.execute` changeset per due plan, nothing written when nothing is due; a plan that fails (e.g. no price yet) is retried next hour.
+- `autoGenerate` plans are booked by `PlanAutoBookingService` (backend): one `plan.execute` changeset per due plan, nothing written when nothing is due; a plan that fails (e.g. no price yet, inactive security) is retried next hour. A retired security can be reactivated to book its plan again.

@@ -864,6 +864,7 @@
     "instrument-currency-locked": "The currency of “{{name}}” cannot change; it already has transactions.",
     "instrument-has-transactions": "“{{name}}” has transactions. Set it inactive instead of deleting it.",
     "instrument-in-plan": "“{{name}}” is used by the savings plan “{{plan}}”.",
+    "instrument-retired": "“{{name}}” is inactive. Reactivate it or change the savings plan “{{plan}}” before booking.",
     "quote-source-unknown": "Folio does not know this quote source.",
     "quote-key-empty": "Please enter a key.",
     "prefs-no-keys": "The file holds no API key. Expected Portfolio Performance's {{file}} with keys entered.",

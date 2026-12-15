@@ -44,6 +44,7 @@ public enum ErrorCode {
     INSTRUMENT_CURRENCY_LOCKED("instrument-currency-locked"),
     INSTRUMENT_HAS_TRANSACTIONS("instrument-has-transactions"),
     INSTRUMENT_IN_PLAN("instrument-in-plan"),
+    INSTRUMENT_RETIRED("instrument-retired"),
     QUOTE_SOURCE_UNKNOWN("quote-source-unknown"),
     QUOTE_KEY_EMPTY("quote-key-empty"),
     PREFS_NO_KEYS("prefs-no-keys"),

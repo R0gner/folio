@@ -46,6 +46,34 @@ class PlanAutoBookingTest {
     }
 
     @Test
+    void doesNotBookASecurityPlanWhoseSecurityIsRetired() throws Exception {
+        try (WriteHarness h = WriteHarness.of(WriteHarness.presetXml("edge-basic"))) {
+            String security = h.live().getSecurities().get(0).getUUID();
+            String depot = h.live().getPortfolios().get(0).getUUID();
+            String cash = h.live().getAccounts().get(0).getUUID();
+            String start = LocalDate.now().minusMonths(2).withDayOfMonth(1).toString();
+            h.apply(List.of(
+                change("plan.create", """
+                    {"name":"Auto security","securityUuid":"%s","portfolioUuid":"%s","accountUuid":"%s",
+                     "start":"%s","amount":50,"autoGenerate":true}"""
+                    .formatted(security, depot, cash, start)),
+                change("instrument.update", "{\"uuid\":\"" + security + "\",\"retired\":true}")));
+            PlanAutoBookingService service = new PlanAutoBookingService(h.registry, h.writes.executor(), false);
+            long revision = h.revision();
+            int backups = h.backupCount();
+
+            assertEquals(0, service.runOnce());
+            assertEquals(0, plan(h, "Auto security").getTransactions().size());
+            assertEquals(revision, h.revision());
+            assertEquals(backups, h.backupCount());
+
+            h.apply(List.of(change("instrument.update", "{\"uuid\":\"" + security + "\",\"retired\":false}")));
+            assertEquals(1, service.runOnce());
+            assertTrue(plan(h, "Auto security").getTransactions().size() >= 2);
+        }
+    }
+
+    @Test
     void readOnlyNeverBooks() throws Exception {
         try (WriteHarness h = WriteHarness.of(WriteHarness.presetXml("edge-basic"))) {
             assertEquals(0, new PlanAutoBookingService(h.registry, h.writes.executor(), true).runOnce());

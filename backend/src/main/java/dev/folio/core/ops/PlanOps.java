@@ -6,12 +6,14 @@ import dev.folio.core.ClientViews;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.ErrorCode;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.Nullable;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentPlan;
@@ -153,10 +155,17 @@ public final class PlanOps {
                     return OpOutcome.changed(plan.getName(), state(plan), "Deleted savings plan '" + plan.getName() + "'").on(plan.getName());
                 }),
             Operation.of("plan.execute", "Book all executions of a savings plan that are due up to today. Security "
-                    + "plans need a price on (or before) each execution date.",
+                    + "plans need a price on (or before) each execution date; a plan whose security is inactive is refused.",
                 ExecuteInput.class, "PLAN_EXECUTED",
                 (client, in, ctx) -> {
                     InvestmentPlan plan = require(client, in.name());
+                    Security security = plan.getSecurity();
+                    if (security != null && security.isRetired()) {
+                        throw new CoreValidationException(ErrorCode.INSTRUMENT_RETIRED,
+                            Map.of("name", security.getName(), "plan", plan.getName()),
+                            "Cannot execute savings plan '" + plan.getName() + "': security '" + security.getName()
+                                + "' is inactive.");
+                    }
                     List<TransactionPair<?>> created;
                     try {
                         created = plan.generateTransactions(ClientViews.createConverter(client, client.getBaseCurrency()));

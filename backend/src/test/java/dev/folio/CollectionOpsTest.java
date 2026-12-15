@@ -145,6 +145,45 @@ class CollectionOpsTest {
     }
 
     @Test
+    void savingsPlanExecuteRejectsRetiredSecurity() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode holding = app.get("/api/v1/files/sample/holdings").get("holdings").get(0);
+            String security = holding.get("securityUuid").asText();
+            String securityName = holding.get("name").asText();
+            JsonNode depot = app.get("/api/v1/files/sample/accounts").get("portfolios").get(0);
+            LocalDate start = LocalDate.now().minusMonths(2).withDayOfMonth(1);
+
+            app.changes("""
+                {"changes":[{"op":"plan.create","input":{"name":"Retired plan","securityUuid":"%s","portfolioUuid":"%s",
+                  "accountUuid":"%s","start":"%s","amount":100}}]}""".formatted(security, depot.get("uuid").asText(),
+                depot.get("referenceAccountUuid").asText(), start), 200);
+            app.changes("""
+                {"changes":[{"op":"instrument.update","input":{"uuid":"%s","retired":true}}]}"""
+                .formatted(security), 200);
+
+            long revision = app.registry.require("sample").revision();
+            int backups = app.backupCount();
+            JsonNode refused = app.changes("""
+                {"changes":[{"op":"plan.execute","input":{"name":"Retired plan"}}]}""", 422);
+            assertEquals("instrument-retired", refused.get("code").asText(), refused.toString());
+            assertEquals(securityName, refused.at("/params/name").asText());
+            assertEquals("Retired plan", refused.at("/params/plan").asText());
+            assertEquals(0, find(app.get("/api/v1/files/sample/plans").get("plans"), "Retired plan")
+                .get("transactionCount").asInt(), "no bookings were made");
+            assertEquals(revision, app.registry.require("sample").revision());
+            assertEquals(backups, app.backupCount());
+
+            app.changes("""
+                {"changes":[{"op":"instrument.update","input":{"uuid":"%s","retired":false}}]}"""
+                .formatted(security), 200);
+            JsonNode executed = app.changes("""
+                {"changes":[{"op":"plan.execute","input":{"name":"Retired plan"}}]}""", 200);
+            int booked = executed.get("results").get(0).get("result").get("createdUuids").size();
+            assertTrue(booked >= 2, executed.toString());
+        }
+    }
+
+    @Test
     void customAttributesTypesAndValues() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
             String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();

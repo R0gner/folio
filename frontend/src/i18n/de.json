@@ -864,6 +864,7 @@
     "instrument-currency-locked": "Die Währung von „{{name}}“ lässt sich nicht ändern, es gibt schon Buchungen.",
     "instrument-has-transactions": "„{{name}}“ hat Buchungen. Statt zu löschen bitte inaktiv setzen.",
     "instrument-in-plan": "„{{name}}“ wird im Sparplan „{{plan}}“ verwendet.",
+    "instrument-retired": "„{{name}}“ ist inaktiv. Reaktiviere es oder ändere den Sparplan „{{plan}}“, bevor du buchst.",
     "quote-source-unknown": "Diese Kursquelle kennt Folio nicht.",
     "quote-key-empty": "Bitte einen API-Key eingeben.",
     "prefs-no-keys": "In der Datei steht kein API-Key. Erwartet wird {{file}} aus Portfolio Performance, mit eingetragenen Keys.",
