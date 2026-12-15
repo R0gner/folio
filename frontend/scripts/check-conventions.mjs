@@ -132,6 +132,12 @@ const RULES = [
     allow: under('components/charts/', GALLERY),
     message: 'Parse typed numbers with parseNumber/parseWholeNumber (lib/numberInput): locale-aware, refuse instead of truncate.',
   },
+  {
+    id: 'domain-dialog-sheet',
+    pattern: /\bModalDialog\b/,
+    scope: under('components/domain/'),
+    message: 'Settings and short forms in domain components use BottomSheet (bottom sheet on phones, centered dialog from md), not ModalDialog.',
+  },
 ];
 
 const violations = [];
