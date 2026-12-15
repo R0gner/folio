@@ -15,6 +15,8 @@ export interface AccountItem {
   retired: boolean;
   balance: number;
   balanceInReportingCurrency: number;
+  note: string | null;
+  transactionCount: number;
 }
 
 export interface AccountMutationResponse {
@@ -905,6 +907,8 @@ export interface PortfolioItem {
   retired: boolean;
   marketValue: number;
   positionsCount: number;
+  note: string | null;
+  transactionCount: number;
 }
 
 export interface PrefsFileStatus {

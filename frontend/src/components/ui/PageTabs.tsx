@@ -118,8 +118,6 @@ export function PageTabs<T extends string>({
               role="tab"
               aria-selected={active}
               tabIndex={active || index < 0 ? 0 : -1}
-              // The badge is inline, so the computed name would run label and count together ("Trades1").
-              aria-label={tab.count !== undefined ? `${tab.label} (${tab.count})` : undefined}
               onClick={() => onValueChange(tab.value)}
               className={cn(
                 'grow shrink-0 basis-auto md:flex-none inline-flex items-center justify-center gap-1.5 h-11 px-2.5 md:px-0.5 rounded-md text-sm font-medium whitespace-nowrap cursor-pointer transition-colors duration-150',
@@ -130,15 +128,19 @@ export function PageTabs<T extends string>({
               {Icon && <Icon className={cn('h-4 w-4 shrink-0', active && 'text-accent')} aria-hidden="true" />}
               <span>{tab.label}</span>
               {tab.count !== undefined && (
-                <span
-                  className={cn(
-                    hideCountOnPhone ? 'hidden md:inline-flex' : 'inline-flex',
-                    'shrink-0 items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
-                    active ? 'bg-accent/15 text-accent' : 'bg-surface-hover text-fg-muted',
-                  )}
-                >
-                  {tab.count}
-                </span>
+                <>
+                  {/* Separate label and count in the accessible name without overriding visible text. */}
+                  {' '}
+                  <span
+                    className={cn(
+                      hideCountOnPhone ? 'hidden md:inline-flex' : 'inline-flex',
+                      'shrink-0 items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
+                      active ? 'bg-accent/15 text-accent' : 'bg-surface-hover text-fg-muted',
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </>
               )}
             </button>
           );

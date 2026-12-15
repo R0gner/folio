@@ -14,6 +14,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useAccountsQuery } from '@/hooks/useQueries';
 import { useEditActions } from '@/hooks/useEditActions';
+import { sortAccounts } from '@/lib/accounts';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { accountPath } from '@/lib/routes';
@@ -45,12 +46,14 @@ export function AccountsPage() {
   // (under "Active" never a retired one: the list then shows its no-active hint).
   useEffect(() => {
     if (uuid || !data || !window.matchMedia(SPLIT_QUERY).matches) return;
+    const sortedAccounts = sortAccounts(data.accounts, locale);
+    const sortedPortfolios = sortAccounts(data.portfolios, locale);
     const first =
-      data.accounts.find((a) => !a.retired) ??
-      data.portfolios.find((p) => !p.retired) ??
-      (status === 'all' ? (data.accounts[0] ?? data.portfolios[0]) : undefined);
+      sortedAccounts.find((a) => !a.retired) ??
+      sortedPortfolios.find((p) => !p.retired) ??
+      (status === 'all' ? (sortedAccounts[0] ?? sortedPortfolios[0]) : undefined);
     if (first) navigate(accountPath(first.uuid), { replace: true });
-  }, [uuid, data, navigate, status]);
+  }, [uuid, data, locale, navigate, status]);
 
   const selectItem = useCallback(
     (next: string) => {

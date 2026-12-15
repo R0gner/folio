@@ -72,6 +72,8 @@ function routes(ids) {
     // Mask editors (#492): new and existing objects, so a broken or unguarded editor fails here.
     '/data/transactions/new',
     '/data/plans/new',
+    '/data/accounts',
+    '/data/accounts/new-account',
     ...(ids.account ? [`/data/accounts/${ids.account}`] : []),
     ...(ids.security ? [`/data/securities/${ids.security}`] : []),
     ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),

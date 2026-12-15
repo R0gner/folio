@@ -89,7 +89,9 @@ public final class CoreModels {
         @Nullable String referenceAccountUuid,
         boolean retired,
         double marketValue,
-        int positionsCount
+        int positionsCount,
+        @Nullable String note,
+        int transactionCount
     ) {}
 
     public record AccountItem(
@@ -98,7 +100,9 @@ public final class CoreModels {
         String currency,
         boolean retired,
         double balance,
-        double balanceInReportingCurrency
+        double balanceInReportingCurrency,
+        @Nullable String note,
+        int transactionCount
     ) {}
 
     public record OverviewReport(
