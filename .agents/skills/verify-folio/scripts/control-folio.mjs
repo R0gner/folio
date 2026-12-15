@@ -23,6 +23,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -32,7 +33,9 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
-const DEFAULT_STATE_POINTER = path.join(os.tmpdir(), 'folio-verify-latest.state');
+const REPO_KEY = crypto.createHash('sha256').update(REPO_ROOT).digest('hex').slice(0, 12);
+// Scoped per checkout: parallel worktrees must not share their "latest instance" pointer.
+const DEFAULT_STATE_POINTER = path.join(os.tmpdir(), `folio-verify-latest-${REPO_KEY}.state`);
 
 function parseArgs(argv) {
   const positional = [];
@@ -107,6 +110,24 @@ function findJavaHome() {
     return localJdk;
   }
   return undefined;
+}
+
+function findBrowserExecutable() {
+  if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
+  for (const candidate of ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/opt/pw-browsers/chromium']) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  const playwrightCache = path.join(os.homedir(), '.cache/ms-playwright');
+  if (fs.existsSync(playwrightCache)) {
+    const versions = fs.readdirSync(playwrightCache).filter((name) => name.startsWith('chromium-')).sort().reverse();
+    for (const version of versions) {
+      for (const subpath of ['chrome-linux64/chrome', 'chrome-linux/chrome']) {
+        const candidate = path.join(playwrightCache, version, subpath);
+        if (fs.existsSync(candidate)) return candidate;
+      }
+    }
+  }
+  return null;
 }
 
 async function waitForHttp(url, timeoutMs = 15000) {
@@ -410,7 +431,8 @@ async function cmdBrowser(positional, flags) {
     const chromeLog = path.join(state.runDir, 'chrome.log');
     const logFd = fs.openSync(chromeLog, 'a');
 
-    const chromeBin = process.env.CHROME_BIN || '/usr/bin/google-chrome';
+    const chromeBin = findBrowserExecutable();
+    if (!chromeBin) throw new Error('No Chrome/Chromium found. Set CHROME_BIN to a Chromium executable.');
     const child = spawn(
       chromeBin,
       [

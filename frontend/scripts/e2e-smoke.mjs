@@ -96,7 +96,10 @@ async function detailIds(baseUrl, fileId) {
 
 function executablePath() {
   if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
-  return fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined;
+  for (const candidate of ['/usr/bin/google-chrome', '/usr/bin/chromium', '/opt/pw-browsers/chromium']) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
 }
 
 /** Visits every route in one browser context; returns problems and axe violations per route. */
