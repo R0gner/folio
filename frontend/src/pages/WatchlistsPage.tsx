@@ -88,7 +88,21 @@ export function WatchlistsPage() {
 
   return (
     <Page>
-      <PageHeader title={t('watchlists.title')} />
+      <PageHeader
+        title={t('watchlists.title')}
+        actions={
+          query.isSuccess &&
+          !current && (
+            <PrimaryAction
+              label={t('watchlists.newList')}
+              disabled={!canWrite}
+              title={writeLock}
+              fab={canWrite}
+              onClick={() => setDialog('create')}
+            />
+          )
+        }
+      />
       <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
         {() =>
           current ? (
@@ -116,15 +130,12 @@ export function WatchlistsPage() {
               />
             </SplitView>
           ) : (
-            <PageSection>
-              <EmptyState title={t('watchlists.empty')} description={t('watchlists.emptyHint')} />
-              <div className="flex justify-center pb-8 -mt-4">
-                <Button disabled={!canWrite} title={writeLock} onClick={() => setDialog('create')}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  {t('watchlists.newList')}
-                </Button>
-              </div>
-            </PageSection>
+            <>
+              <PageSection>
+                <EmptyState title={t('watchlists.empty')} description={t('watchlists.emptyHint')} />
+              </PageSection>
+              {canWrite && <FabSpacer />}
+            </>
           )
         }
       </QueryState>

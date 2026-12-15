@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { waitUntil } from './wait.mjs';
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []),
@@ -24,14 +25,12 @@ const CHROME = args.chrome ?? process.env.CHROME_BIN ?? '/usr/bin/google-chrome'
 
 /** Budgets in ms at the given throttle. Raise one only with a reason in the commit message. */
 const PROBES = [
-  { name: 'trade sheet', path: '/trades', tap: 'li[role=button]', expect: '[role=dialog][data-state=open]', budget: 250 },
-  { name: 'booking sheet', path: '/transactions', tap: 'li[role=button]', expect: '[role=dialog][data-state=open]', budget: 200 },
-  { name: 'holding → security page', path: '/holdings', tap: 'li[role=link]', expect: '[role=tablist]', budget: 600, navigates: true },
+  { name: 'trade sheet', path: '/trades', tap: 'li [role=button]', expect: '[role=dialog][data-state=open]', budget: 250 },
+  { name: 'booking sheet', path: '/transactions', tap: 'li [role=button]', expect: '[role=dialog][data-state=open]', budget: 200 },
+  { name: 'holding → security page', path: '/holdings', tap: 'li [role=link]', expect: '[role=tablist]', budget: 600, navigates: true },
   { name: 'page tab switch', path: '/activity', tap: '[role=tab]:not([aria-selected=true])', expect: '[role=tabpanel]', budget: 200, first: true },
 ];
 const RUNS = 5;
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function startChrome() {
   const profile = mkdtempSync(join(tmpdir(), 'folio-perf-'));
@@ -44,18 +43,23 @@ async function startChrome() {
     `--user-data-dir=${profile}`,
     'about:blank',
   ]);
-  for (let i = 0; i < 50; i++) {
-    try {
-      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      const page = targets.find((t) => t.type === 'page');
-      if (page) return { proc, profile, wsUrl: page.webSocketDebuggerUrl };
-    } catch {
-      // not up yet
-    }
-    await sleep(100);
+  try {
+    const page = await waitUntil(
+      async () => {
+        try {
+          const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+          return targets.find((t) => t.type === 'page') ?? null;
+        } catch {
+          return null;
+        }
+      },
+      { timeout: 5000, interval: 100, label: `Chrome DevTools endpoint (${CHROME})` },
+    );
+    return { proc, profile, wsUrl: page.webSocketDebuggerUrl };
+  } catch (e) {
+    proc.kill();
+    throw e;
   }
-  proc.kill();
-  throw new Error(`Chrome did not start (${CHROME})`);
 }
 
 function connect(wsUrl) {
@@ -89,9 +93,52 @@ async function evaluate(cdp, expression) {
   return result.value;
 }
 
-async function load(cdp, path) {
+async function load(cdp, path, readySelector) {
   await cdp.send('Page.navigate', { url: BASE + path });
-  await sleep(2500);
+  // Wait until the routed page rendered its data (ready = the row or tab about to be tapped).
+  await waitUntil(
+    async () => {
+      try {
+        return await evaluate(
+          cdp,
+          `(() => {
+            if (document.readyState !== 'complete') return false;
+            if (document.querySelector('[aria-busy="true"], .animate-pulse')) return false;
+            const el = document.querySelector(${JSON.stringify(readySelector)});
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          })()`,
+        );
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 10_000, interval: 50, label: `${path} to render ${readySelector}` },
+  );
+}
+
+async function waitForSheetClosed(cdp) {
+  await waitUntil(
+    async () => {
+      try {
+        return await evaluate(
+          cdp,
+          `(() => {
+            const visible = (el) => {
+              const r = el.getBoundingClientRect();
+              const s = getComputedStyle(el);
+              return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && Number(s.opacity) > 0;
+            };
+            return ![...document.querySelectorAll('[role=dialog][data-state], [role=alertdialog][data-state]')].some(visible);
+          })()`,
+        );
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 3000, interval: 50, label: 'the sheet to close' },
+  );
 }
 
 /** In-page: tap the n-th match, resolve with ms until `expect` is in the DOM and painted. */
@@ -127,13 +174,19 @@ try {
     const times = [];
     try {
       for (let i = 0; i < RUNS; i++) {
-        if (i === 0 || p.navigates) await load(cdp, p.path);
+        if (i === 0 || p.navigates) await load(cdp, p.path, p.tap);
+        const pressedAt = Date.now();
         times.push(await evaluate(cdp, measure(p.tap, p.expect, p.navigates || p.first ? 0 : i)));
         if (!p.navigates && !p.first) {
-          // Close sheets (Escape) and let exit animations finish before the next tap.
+          // Close sheets (Escape), wait for their exit animation, then for the row repeat guard (500 ms).
           await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
           await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-          await sleep(500);
+          await waitForSheetClosed(cdp);
+          await waitUntil(() => Date.now() - pressedAt >= 550, {
+            timeout: 2000,
+            interval: 25,
+            label: 'the row repeat guard window',
+          });
         }
       }
       const m = median(times);
@@ -148,7 +201,11 @@ try {
   cdp.close();
 } finally {
   chrome.proc.kill();
-  await sleep(200);
+  await waitUntil(() => chrome.proc.exitCode !== null || chrome.proc.signalCode !== null, {
+    timeout: 2000,
+    interval: 50,
+    label: 'Chrome to exit',
+  }).catch(() => {});
   rmSync(chrome.profile, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

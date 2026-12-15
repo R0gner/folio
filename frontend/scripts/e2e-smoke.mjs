@@ -24,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
+import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -150,10 +151,14 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
   page.on('request', (r) => r.url().includes('/api/') && (pending += 1));
   for (const done of ['requestfinished', 'requestfailed']) page.on(done, (r) => r.url().includes('/api/') && (pending -= 1));
   const settle = async (busySelector) => {
-    for (let quiet = 0, waited = 0; quiet < 3 && waited < 10_000; waited += 50) {
-      quiet = pending === 0 && !(busySelector && (await page.locator(busySelector).count())) ? quiet + 1 : 0;
-      await page.waitForTimeout(50);
-    }
+    let quiet = 0;
+    await waitUntil(
+      async () => {
+        quiet = pending === 0 && !(busySelector && (await page.locator(busySelector).count())) ? quiet + 1 : 0;
+        return quiet >= 3;
+      },
+      { timeout: 10_000, interval: 50, label: 'the page to settle' },
+    ).catch(() => {});
   };
 
   const results = [];
@@ -193,7 +198,17 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           document.querySelector('#folio-main')?.append(spacer);
           window.scrollTo(0, document.documentElement.scrollHeight);
         });
-        await page.waitForTimeout(250);
+        // The top bar picks the title up through IntersectionObserver once the large title scrolls out.
+        await page
+          .waitForFunction(
+            () => {
+              const el = document.querySelector('header [data-compact-title]');
+              return Boolean(el && el.getAttribute('aria-hidden') !== 'true' && el.textContent?.trim());
+            },
+            undefined,
+            { timeout: 3000 },
+          )
+          .catch(() => {});
         const bar = page.locator('header [data-compact-title]');
         const shown = (await bar.count()) && (await bar.getAttribute('aria-hidden')) !== 'true' ? (await bar.innerText()).trim() : '';
         if (!titles.includes(shown)) problems.push(`top bar title after scrolling: "${shown}", expected one of ${JSON.stringify(titles)}`);
@@ -211,7 +226,17 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         for (const view of ['Over Time', 'Treemap']) {
           await types.getByRole('button', { name: view }).click();
           await settle('[aria-busy="true"]');
-          await page.waitForTimeout(100);
+          // The switched view mounts its chart (and, for history, loads its query) before the fill check.
+          await page
+            .waitForFunction(
+              () => {
+                const el = [...document.querySelectorAll('#folio-main [data-fill-viewport]')].find((e) => e.getClientRects().length);
+                return Boolean(el && el.style.height.startsWith('clamp(') && el.querySelector('canvas'));
+              },
+              undefined,
+              { timeout: 3000 },
+            )
+            .catch(() => {});
           const fill = await chartFill(page);
           if (!fill) problems.push(`taxonomies ${view}: no viewport-filling chart ([data-fill-viewport])`);
           else if (fill.gap > 2) problems.push(`taxonomies ${view}: chart ${fill.height}px leaves the page ${fill.gap}px off the window bottom`);

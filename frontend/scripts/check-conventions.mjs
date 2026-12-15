@@ -11,18 +11,30 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../src', import.meta.url));
+const FRONTEND = fileURLToPath(new URL('..', import.meta.url));
+const REPO = fileURLToPath(new URL('../..', import.meta.url));
 
-function walk(dir) {
+function walkWith(dir, match) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
-    return e.isDirectory() ? walk(p) : /\.(tsx?|json)$/.test(e.name) ? [p] : [];
+    return e.isDirectory() ? walkWith(p, match) : match(e.name) ? [p] : [];
   });
+}
+
+function walk(dir) {
+  return walkWith(dir, (name) => /\.(tsx?|json)$/.test(name));
 }
 
 const files = walk(ROOT).map((abs) => {
   const path = relative(ROOT, abs).split(sep).join('/');
   return { path, text: readFileSync(abs, 'utf8') };
 });
+// Verification scripts live outside frontend/src; the fixed-wait rule scans them too.
+for (const dir of [join(FRONTEND, 'scripts'), join(REPO, '.agents/skills')]) {
+  for (const abs of walkWith(dir, (name) => /\.mjs$/.test(name))) {
+    files.push({ path: relative(REPO, abs).split(sep).join('/'), text: readFileSync(abs, 'utf8'), external: true });
+  }
+}
 const code = files.filter((f) => !f.path.endsWith('.json'));
 
 const under = (...prefixes) => (path) => prefixes.some((p) => path === p || path.startsWith(p));
@@ -150,6 +162,17 @@ const RULES = [
     scope: under('pages/', 'components/maintenance/'),
     message: 'Touch targets need 44 px on touch input: use tap:h-11 / tap:w-11 (or min-w-11) on controls (#537).',
   },
+  {
+    id: 'fixed-wait',
+    pattern: /\bwaitForTimeout\s*\(|\bnew\s+Promise\b[^\n]*\bsetTimeout\s*\(|\b(?:sleep|delay)\s*\(/,
+    scope: (path) =>
+      path.startsWith('frontend/scripts/') ||
+      path.startsWith('.agents/skills/') ||
+      /\.(?:test|spec)\.(?:ts|tsx)$/.test(path),
+    allow: (path) => path === 'frontend/scripts/wait.mjs',
+    message:
+      'Wait for the signal (locator/expect, waitForFunction, aria-busy gone, request finished, requestAnimationFrame) with a timeout; poll only through waitUntil (frontend/scripts/wait.mjs), else annotate // folio-allow fixed-wait: <reason>.',
+  },
 ];
 
 const violations = [];
@@ -158,6 +181,7 @@ const allowed = (lines, i, id) => [lines[i], lines[i - 1] ?? ''].some((l) => l.i
 
 for (const rule of RULES) {
   for (const f of files) {
+    if (f.external && rule.id !== 'fixed-wait') continue;
     if (!rule.scope(f.path) || rule.allow?.(f.path)) continue;
     const lines = f.text.split('\n');
     lines.forEach((l, i) => {

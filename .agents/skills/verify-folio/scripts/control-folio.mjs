@@ -29,6 +29,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitUntil } from '../../../../frontend/scripts/wait.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -131,17 +132,38 @@ function findBrowserExecutable() {
 }
 
 async function waitForHttp(url, timeoutMs = 15000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return res;
-    } catch {
-      // retry
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`Timed out waiting for ${url}`);
+  return waitUntil(
+    async () => {
+      try {
+        const res = await fetch(url);
+        return res.ok ? res : null;
+      } catch {
+        return null;
+      }
+    },
+    { timeout: timeoutMs, interval: 250, label: `HTTP ${url}` },
+  );
+}
+
+/** Waits until the routed page's API requests, busy controls and skeletons settle. */
+async function settlePage(cdp, timeoutMs = 5000) {
+  let quiet = 0;
+  await waitUntil(
+    async () => {
+      try {
+        const state = await cdp.evalJs(`({
+          ready: document.readyState === 'complete',
+          pending: window.__folioVerifyPendingRequests || 0,
+          busy: Boolean(document.querySelector('[aria-busy="true"], .animate-pulse')),
+        })`);
+        quiet = state.ready && state.pending === 0 && !state.busy ? quiet + 1 : 0;
+      } catch {
+        quiet = 0; // navigation replaced the execution context
+      }
+      return quiet >= 3;
+    },
+    { timeout: timeoutMs, interval: 50, label: 'page to settle' },
+  ).catch(() => {});
 }
 
 function copyFixtures(dataDir, multiFile) {
@@ -491,6 +513,35 @@ async function cmdBrowser(positional, flags) {
         source: `
           window.__folioVerifyErrors = [];
           window.__folioVerifyFailedRequests = [];
+          window.__folioVerifyPendingRequests = 0;
+          const folioOrigFetch = window.fetch.bind(window);
+          window.fetch = (...args) => {
+            window.__folioVerifyPendingRequests += 1;
+            let response;
+            try {
+              response = folioOrigFetch(...args);
+            } catch (e) {
+              window.__folioVerifyPendingRequests = Math.max(0, window.__folioVerifyPendingRequests - 1);
+              throw e;
+            }
+            const done = () => {
+              window.__folioVerifyPendingRequests = Math.max(0, window.__folioVerifyPendingRequests - 1);
+            };
+            response.then((res) => {
+              try {
+                // Keep the request counted until its body arrived, so the page settles after rendering.
+                const clone = typeof res.clone === 'function' ? res.clone() : null;
+                if (clone) clone.arrayBuffer().then(done, done);
+                else done();
+              } catch {
+                done();
+              }
+              return res;
+            }, () => {
+              done();
+            });
+            return response;
+          };
           window.addEventListener('error', (e) => {
             window.__folioVerifyErrors.push('error: ' + (e.message || String(e)));
           });
@@ -505,9 +556,31 @@ async function cmdBrowser(positional, flags) {
         `,
       });
 
+      let previousOrigin = null;
+      try {
+        previousOrigin = await cdp.evalJs('performance.timeOrigin');
+      } catch {
+        // starting from a blank target
+      }
       await cdp.send('Page.navigate', { url });
-      const waitMs = flags['wait-ms'] ? Number(flags['wait-ms']) : 1800;
-      await new Promise((r) => setTimeout(r, waitMs));
+      if (flags['wait-ms']) {
+        // folio-allow fixed-wait: explicit --wait-ms manual override for exploratory browser open
+        await new Promise((r) => setTimeout(r, Number(flags['wait-ms'])));
+      } else {
+        await waitUntil(
+          async () => {
+            try {
+              return await cdp.evalJs(
+                `performance.timeOrigin !== ${JSON.stringify(previousOrigin)} && document.readyState === 'complete'`,
+              );
+            } catch {
+              return false;
+            }
+          },
+          { timeout: 15_000, interval: 50, label: `page ${url} to load` },
+        );
+        await settlePage(cdp);
+      }
       const title = await cdp.evalJs('document.title');
       const currentUrl = await cdp.evalJs('window.location.href');
       console.log(JSON.stringify({ ok: true, url: currentUrl, title }, null, 2));
@@ -564,7 +637,7 @@ async function cmdBrowser(positional, flags) {
         console.error(JSON.stringify(result, null, 2));
         process.exit(1);
       }
-      await new Promise((r) => setTimeout(r, 600));
+      await settlePage(cdp);
       console.log(JSON.stringify(result, null, 2));
       return;
     }
@@ -578,7 +651,16 @@ async function cmdBrowser(positional, flags) {
       const result = await cdp.evalJs(`(async () => {
         const name = ${JSON.stringify(name)}.toLowerCase();
         const option = ${JSON.stringify(option)}.toLowerCase();
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        const waitFor = async (check, ms) => {
+          const deadline = performance.now() + ms;
+          while (performance.now() < deadline) {
+            const value = check();
+            if (value) return value;
+            await frame();
+          }
+          return check();
+        };
         const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
         const accName = (el) => (el.getAttribute('aria-label') || el.textContent || '').replace(/\\s+/g, ' ').trim();
         const boxes = [...document.querySelectorAll('select, [role="combobox"]')].filter(visible);
@@ -597,12 +679,11 @@ async function cmdBrowser(positional, flags) {
         let opts = [];
         // A select that just closed ignores the next click for a moment; retry.
         for (let attempt = 0; attempt < 4 && opts.length === 0; attempt++) {
-          if (attempt > 0) await sleep(400);
           box.click();
-          for (let i = 0; i < 10 && opts.length === 0; i++) {
-            await sleep(100);
-            opts = [...document.querySelectorAll('[role="option"]')];
-          }
+          opts = (await waitFor(() => {
+            const list = [...document.querySelectorAll('[role="option"]')];
+            return list.length ? list : null;
+          }, 1000)) || [];
         }
         const text = (el) => el.textContent.replace(/\\s+/g, ' ').trim();
         const opt = opts.find((el) => text(el).toLowerCase() === option)
@@ -611,15 +692,16 @@ async function cmdBrowser(positional, flags) {
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           return { ok: false, error: 'Option not found', options: opts.map(text) };
         }
+        const before = text(box);
         opt.click();
-        await sleep(300);
+        await waitFor(() => text(box) !== before, 1000);
         return { ok: true, combobox: accName(box), selected: text(opt), value: text(box) };
       })()`);
       if (!result.ok) {
         console.error(JSON.stringify(result, null, 2));
         process.exit(1);
       }
-      await new Promise((r) => setTimeout(r, 600));
+      await settlePage(cdp);
       console.log(JSON.stringify(result, null, 2));
       return;
     }
@@ -659,7 +741,7 @@ async function cmdBrowser(positional, flags) {
         console.error(JSON.stringify(result, null, 2));
         process.exit(1);
       }
-      await new Promise((r) => setTimeout(r, 400));
+      await settlePage(cdp);
       console.log(JSON.stringify(result, null, 2));
       return;
     }
@@ -966,7 +1048,13 @@ async function cmdCleanup(flags) {
       killed.push({ label, pid });
     }
   }
-  await new Promise((r) => setTimeout(r, 500));
+  if (killed.length > 0) {
+    await waitUntil(() => !isPidAlive(state.folioPid) && !isPidAlive(state.chromePid), {
+      timeout: 2000,
+      interval: 50,
+      label: 'Folio and Chrome to exit',
+    }).catch(() => {});
+  }
   for (const [, pid] of [
     ['chrome', state.chromePid],
     ['folio', state.folioPid],

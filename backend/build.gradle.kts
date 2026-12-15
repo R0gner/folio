@@ -263,6 +263,8 @@ tasks.withType<Test>().configureEach {
     // Model invariants after every committed write (dev.folio.core.Invariants); off in production.
     systemProperty("folio.invariants", "true")
     systemProperty("folio.verify.deep", deepVerification.toString())
+    // Replays a WriteRoundTripTest failure from nightly: `-Pdeep -ProundTripSeed=<seed>` (the test prints it).
+    providers.gradleProperty("roundTripSeed").orNull?.let { systemProperty("folio.roundtrip.seed", it) }
 }
 
 tasks.test {
