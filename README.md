@@ -126,7 +126,6 @@ See [.env.example](.env.example) for the full list:
 
 - [docs/roadmap.md](docs/roadmap.md) — Release roadmap (`v0.1` shipped through `v0.6+`)
 - [docs/architecture.md](docs/architecture.md) — System architecture and tech stack
-- [docs/v0.3-plan.md](docs/v0.3-plan.md) — Folio `v0.3` Analysis vs. Data Management UI design plan
 - [docs/api-contract.md](docs/api-contract.md) — Full REST API & Streamable HTTP MCP (`/mcp`) contract
 - [PP compatibility matrix](https://r0gner.github.io/folio/compat/) — which Portfolio Performance desktop features Folio covers, with progress per release (data: [docs/pp-compat/matrix.yaml](docs/pp-compat/matrix.yaml))
 
