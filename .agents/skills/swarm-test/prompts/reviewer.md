@@ -30,16 +30,21 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
    the same root cause. An issue with `"intended": true` was closed as not planned: that behaviour is
    deliberate (often "works like PP"), so a finding with its root cause is not a bug. Put it in `rejected` with
    reason `intended (#N)`, never in a cluster.
-6. Write `{{WORKDIR}}/clusters.json` and import it (it is validated; fix and re-import on errors):
+6. Set `"needs_decision": true` on a cluster whenever fixing it requires a **product, UX/design, PP-compatibility,
+   or breaking API-schema decision** rather than an unambiguous technical bug fix (e.g. WCAG vs. compact UI,
+   stricter validation than Portfolio Performance itself, layout/navigation changes, changing an API response shape).
+   The filer adds the `zu klären` label so fixers wait for a human decision instead of auto-fixing it.
+7. Write `{{WORKDIR}}/clusters.json` and import it (it is validated; fix and re-import on errors):
    ```json
    {"feature": "{{FEATURE}}",
     "clusters": [{"key": "{{FEATURE}}/short-root-cause-slug", "title": "Precise issue title", "severity": "high|medium|low",
                   "verdict": "verified|not-reproduced|rejected", "root_cause": "one sentence (file/function if known)",
                   "repro_kind": "api|playwright|fixture|unit|manual", "repro": "exact commands from a fresh launch",
                   "caught_by": "[api-roundtrip] e.g. WriteRoundTripTest lacks field X; add it with values ...",
-                  "body": "## What happens\n...\n## Expected\n...", "existing_issue": null, "finding_ids": [1, 4]}],
+                  "body": "## What happens\n...\n## Expected\n...", "existing_issue": null, "needs_decision": false,
+                  "finding_ids": [1, 4]}],
     "rejected": [{"finding_id": 7, "reason": "setup problem: no network for quotes"}]}
    ```
    `{{SWARM}} consolidate-import {{WORKDIR}}/clusters.json`. Every finding of the feature must be in exactly one
    cluster or in `rejected`.
-7. Finish with `{{SWARM}} done {{TASK_ID}} --text "<verified>/<groups> verified, <rejected> rejected"`.
+8. Finish with `{{SWARM}} done {{TASK_ID}} --text "<verified>/<groups> verified, <rejected> rejected"`.

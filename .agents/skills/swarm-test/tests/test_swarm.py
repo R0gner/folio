@@ -467,6 +467,12 @@ class FilingTest(Seeded):
         self.assertNotIn("## COMMENT on #9", outp)
         self.assertIn("1 skipped as intended behaviour", outp)
 
+    def test_needs_decision_adds_decision_label(self):
+        self.st.c.execute("UPDATE clusters SET needs_decision=1 WHERE key='holdings/sort-arrow'")
+        rc, outp, _ = run_cli(self.home, "file", "--existing", self.write(self.existing))
+        self.assertEqual(rc, 0)
+        self.assertIn("labels: agent-found, severity:low, zu klären", outp)
+
     def test_dry_run_prints_and_sends_nothing(self):
         ex = os.path.join(self.home, "existing.json")
         with open(ex, "w") as f:

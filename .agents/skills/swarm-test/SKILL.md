@@ -130,7 +130,9 @@ $S file --execute             # needs gh auth; at most github.max_new_issues new
 $S report [--full]            # done vs FAILED, usage per role, findings, retro table "which check would have caught it"
 ```
 
-Filing creates **one issue per verified root cause** (label `agent-found` + `severity:*`; body with deterministic
+Filing creates **one issue per verified root cause** (label `agent-found` + `severity:*`, plus `zu klären` when the
+reviewer sets `"needs_decision": true` for a product, UX, PP-compatibility, or breaking-API choice so fixers wait
+for a human decision; body with deterministic
 repro, "Which check would have caught this?", raw finding ids, a hidden `swarm-key` marker) and **one run-report
 issue** with the full raw findings table (split into comments past GitHub's size limit). A root cause that
 matches an existing issue (same key, the reviewer's `existing_issue`, or a very similar title) gets a one-line

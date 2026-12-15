@@ -74,7 +74,7 @@ DEFAULTS = {
         "drop": ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"],
         "set": {},
     },
-    "github": {"repo": "R0gner/folio", "label": "agent-found", "max_new_issues": 120},
+    "github": {"repo": "R0gner/folio", "label": "agent-found", "decision_label": "zu klären", "max_new_issues": 120},
     "roles": {},
 }
 
@@ -185,8 +185,8 @@ CREATE TABLE IF NOT EXISTS findings(
 CREATE TABLE IF NOT EXISTS clusters(
   key TEXT PRIMARY KEY, feature TEXT NOT NULL, title TEXT NOT NULL, severity TEXT NOT NULL,
   root_cause TEXT, verdict TEXT NOT NULL, repro_kind TEXT, repro TEXT, caught_by TEXT,
-  body TEXT, existing_issue INTEGER, finding_ids TEXT NOT NULL DEFAULT '[]', task_id TEXT,
-  imported_at REAL);
+  body TEXT, existing_issue INTEGER, needs_decision INTEGER NOT NULL DEFAULT 0,
+  finding_ids TEXT NOT NULL DEFAULT '[]', task_id TEXT, imported_at REAL);
 CREATE TABLE IF NOT EXISTS filings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, cluster_key TEXT, action TEXT, number INTEGER,
   url TEXT, ts REAL);
@@ -204,6 +204,9 @@ class Store:
         self.c.execute("PRAGMA journal_mode=WAL")
         self.c.execute("PRAGMA busy_timeout=30000")
         self.c.executescript(SCHEMA)
+        cols = {r[1] for r in self.c.execute("PRAGMA table_info(clusters)").fetchall()}
+        if "needs_decision" not in cols:
+            self.c.execute("ALTER TABLE clusters ADD COLUMN needs_decision INTEGER NOT NULL DEFAULT 0")
 
     @contextlib.contextmanager
     def tx(self):
@@ -695,10 +698,11 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
             prev = c.execute("SELECT finding_ids FROM clusters WHERE key=?", (cl["key"],)).fetchone()
             fids = sorted(set(json.loads(prev[0]) if prev else []) | set(cl["finding_ids"]))
             c.execute("INSERT OR REPLACE INTO clusters(key,feature,title,severity,root_cause,verdict,repro_kind,repro,caught_by,"
-                      "body,existing_issue,finding_ids,task_id,imported_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      "body,existing_issue,needs_decision,finding_ids,task_id,imported_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (cl["key"], cl.get("feature") or feature or cl["key"].split("/")[0], cl["title"], cl["severity"],
                        cl.get("root_cause"), cl["verdict"], cl.get("repro_kind"), cl.get("repro"), cl.get("caught_by"),
-                       cl.get("body"), cl.get("existing_issue"), json.dumps(fids), task_id, now_ts()))
+                       cl.get("body"), cl.get("existing_issue"), 1 if cl.get("needs_decision") else 0,
+                       json.dumps(fids), task_id, now_ts()))
             for fid in cl["finding_ids"]:
                 c.execute("UPDATE findings SET cluster_key=?, verdict=? WHERE id=?", (cl["key"], cl["verdict"], fid))
         for rj in data.get("rejected", []):
@@ -852,10 +856,12 @@ def cmd_file(a, st: Store):
              f"{len(skips)} skipped as intended behaviour, "
              f"{'no' if report_done else 'one'} run-report issue ({len(report)} part(s)); "
              f"deduped against {len(existing)} existing `{label}` issue(s).", ""]
+    decision_label = cfg["github"].get("decision_label", "zu klären")
     for p in plan:
         cl = p["cluster"]
         if p["action"] == "create":
-            lines += [f"## CREATE [{cl['feature']}] {cl['title']}", f"labels: {label}, severity:{cl['severity']}", "",
+            lbls = [label, f"severity:{cl['severity']}"] + ([decision_label] if cl.get("needs_decision") else [])
+            lines += [f"## CREATE [{cl['feature']}] {cl['title']}", f"labels: {', '.join(lbls)}", "",
                       issue_body(st, cl, run_id), ""]
         elif p["action"] == "skip":
             lines += [f"## SKIP {cl['key']}: matches #{p['issue']} ({p['why']})", ""]
@@ -872,14 +878,17 @@ def cmd_file(a, st: Store):
         print(text)
         print("\n(dry run: nothing was sent; rerun with --execute to file)", file=sys.stderr)
         return
-    ensure_labels(repo, label)
+    ensure_labels(repo, label, decision_label)
     for p in plan:
         cl = p["cluster"]
         if p["action"] == "skip":
             continue
         if p["action"] == "create":
+            lbl_args = ["--label", label, "--label", f"severity:{cl['severity']}"]
+            if cl.get("needs_decision"):
+                lbl_args += ["--label", decision_label]
             url = gh("issue", "create", "-R", repo, "--title", f"[{cl['feature']}] {cl['title']}", "--body-file", "-",
-                     "--label", label, "--label", f"severity:{cl['severity']}", input=issue_body(st, cl, run_id)).strip()
+                     *lbl_args, input=issue_body(st, cl, run_id)).strip()
             st.c.execute("INSERT INTO filings(run_id,cluster_key,action,number,url,ts) VALUES(?,?,?,?,?,?)",
                          (run_id, cl["key"], "created", int(url.rstrip("/").rsplit("/", 1)[-1]), url, now_ts()))
         else:
@@ -905,9 +914,10 @@ def cmd_file(a, st: Store):
     out({"created": len(creates), "commented": len(comments), "skipped_intended": len(skips), "report": not report_done})
 
 
-def ensure_labels(repo, label):
+def ensure_labels(repo, label, decision_label="zu klären"):
     have = {line.strip() for line in gh("label", "list", "-R", repo, "--limit", "500", "--json", "name", "--jq", ".[].name").splitlines()}
     want = {label: ("5319e7", "Found by the agent test swarm, not yet triaged"),
+            decision_label: ("d876e3", "Needs a product, UX or PP-compatibility decision before fixing"),
             "severity:high": ("b60205", "Broken feature, wrong numbers or data risk"),
             "severity:medium": ("d93f0b", "Feature partly broken or clearly wrong UI"),
             "severity:low": ("fbca04", "Cosmetic or minor")}

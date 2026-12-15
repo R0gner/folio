@@ -55,8 +55,9 @@ export function PageTabs<T extends string>({
     const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!active) return;
     const place = () => {
-      // The indicator sits outside the scrollable strip, so it follows the active tab's scroll offset.
-      indicator.style.transform = `translateX(${list.offsetLeft + active.offsetLeft - list.scrollLeft}px)`;
+      // Indicator sits inside the scrollable strip so horizontal scrolling moves it natively
+      // without transition lag, while tab switches still glide smoothly.
+      indicator.style.transform = `translateX(${active.offsetLeft}px)`;
       indicator.style.width = `${active.offsetWidth}px`;
       indicator.style.opacity = '1';
     };
@@ -68,16 +69,14 @@ export function PageTabs<T extends string>({
     };
     reveal();
     place();
-    // A tab switch changes the active tab: glide from the previous one; a manual strip scroll tracks directly.
     const observer = new ResizeObserver(() => {
       reveal();
       place();
     });
     observer.observe(list);
-    list.addEventListener('scroll', place, { passive: true });
+    observer.observe(active);
     return () => {
       observer.disconnect();
-      list.removeEventListener('scroll', place);
     };
   }, [value, tabValues]);
 
@@ -96,6 +95,10 @@ export function PageTabs<T extends string>({
     listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
 
+  // Hide count badges on phones once 3+ tabs share the row (e.g. Buchungen · Trades · Dividenden)
+  // so they fit without horizontal scrolling; 2-tab bars (Protokoll, Meldungen) keep them.
+  const hideCountOnPhone = tabs.length >= 3;
+
   return (
     <div className={cn('relative border-b border-border', className)}>
       <div
@@ -103,7 +106,7 @@ export function PageTabs<T extends string>({
         role="tablist"
         aria-label={ariaLabel}
         onKeyDown={onKeyDown}
-        className="folio-tabs-scroll flex md:gap-6 overflow-x-auto"
+        className="folio-tabs-scroll relative flex md:gap-6 overflow-x-auto"
       >
         {tabs.map((tab) => {
           const active = tab.value === value;
@@ -129,7 +132,8 @@ export function PageTabs<T extends string>({
               {tab.count !== undefined && (
                 <span
                   className={cn(
-                    'inline-flex shrink-0 items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
+                    hideCountOnPhone ? 'hidden md:inline-flex' : 'inline-flex',
+                    'shrink-0 items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-150',
                     active ? 'bg-accent/15 text-accent' : 'bg-surface-hover text-fg-muted',
                   )}
                 >
@@ -139,12 +143,12 @@ export function PageTabs<T extends string>({
             </button>
           );
         })}
+        <span
+          ref={indicatorRef}
+          aria-hidden="true"
+          className="folio-tabs-indicator pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-accent opacity-0 transition-[transform,width] duration-200 ease-out"
+        />
       </div>
-      <span
-        ref={indicatorRef}
-        aria-hidden="true"
-        className="folio-tabs-indicator pointer-events-none absolute bottom-[-1px] left-0 h-0.5 rounded-full bg-accent opacity-0 transition-[transform,width] duration-200 ease-out"
-      />
     </div>
   );
 }
