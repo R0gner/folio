@@ -62,7 +62,18 @@ jobs:
           path: backend/pp-libs
           key: pp-libs-${{ hashFiles('backend/gradle.properties', 'backend/build.gradle.kts') }}
       - name: PIT
-        run: ./gradlew --no-daemon pitest
+        shell: bash
+        run: |
+          set -eo pipefail
+          log="$RUNNER_TEMP/pitest.log"
+          if ./gradlew --no-daemon pitest 2>&1 | tee "$log"; then exit 0; fi
+          # Maven Central occasionally answers 429 during dependency resolution; retry once for that only.
+          if grep -qE '429 Too Many Requests|status code 429' "$log"; then
+            echo "::warning::Gradle dependency resolution hit HTTP 429; retrying PIT once"
+            ./gradlew --no-daemon pitest
+          else
+            exit 1
+          fi
       - name: Mutation score
         if: always()
         run: |

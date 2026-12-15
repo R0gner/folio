@@ -3,13 +3,13 @@ package dev.folio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import dev.folio.core.PpNumberUtil;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.function.DoubleUnaryOperator;
+import name.abuchen.portfolio.money.Values;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -19,7 +19,10 @@ import org.junit.jupiter.api.io.TempDir;
  * amount of 0.004 stored as 0.00 that books zero amounts (#510), a split leaving 0 shares (#533).
  *
  * <p>Each numeric field gets boundary values (0, -0, below/at the rounding step, fractions, very large) plus
- * seeded random magnitudes: 30 per PR run, 300 with {@code -Pdeep} at a fresh seed (printed on failure).
+ * seeded random magnitudes: 30 per PR run, 300 with {@code -Pdeep} at a fresh seed (printed on failure;
+ * replay with {@code ./gradlew test -Pdeep -ProundTripSeed=<seed> --tests dev.folio.WriteRoundTripTest}).
+ * Expected values go through PP's own {@link Values#factorize} storage scaling: at large magnitudes its
+ * double multiplication rounds differently than an exact decimal scale, and Folio must store what PP stores.
  */
 class WriteRoundTripTest {
 
@@ -28,7 +31,9 @@ class WriteRoundTripTest {
 
     private static final double[] BOUNDARY = {
         0, -0.0, -1, 1e-9, 0.001, 0.004, 0.005, 0.009, 0.01, 0.015, 1, 12.5, 12.345, 99_999.999,
-        92_233_720_368.0, 1e11, 1e13, 1e16
+        92_233_720_368.0, // near PP's quote limit
+        3.637868351617465E8, // nightly seed 103080880245: Values.Quote.factorize double scaling at 2^55
+        1e11, 1e13, 1e16
     };
 
     private static List<Double> values(long seed) {
@@ -41,10 +46,6 @@ class WriteRoundTripTest {
             out.add(random.nextDouble() * magnitude);
         }
         return out;
-    }
-
-    private static double round(double v, int scale) {
-        return BigDecimal.valueOf(v).setScale(scale, RoundingMode.HALF_UP).doubleValue();
     }
 
     /** Accepted ⇒ stored == expected(sent) and > 0; anything else must be a 4xx. */
@@ -72,7 +73,7 @@ class WriteRoundTripTest {
 
     @Test
     void numericWritesStoreTheSentValueOrAreRefused() throws Exception {
-        long seed = VerifyDepth.DEEP ? System.nanoTime() : 20261214L;
+        long seed = Long.getLong("folio.roundtrip.seed", VerifyDepth.DEEP ? System.nanoTime() : 20261214L);
         List<String> problems = new ArrayList<>();
         try (TestApp app = TestApp.start(tempDir)) {
             JsonNode accounts = app.get("/api/v1/files/sample/accounts");
@@ -83,9 +84,10 @@ class WriteRoundTripTest {
                 {"changes":[{"op":"instrument.create","input":{"name":"Roundtrip AG","currency":"EUR","feed":"MANUAL"}}]}""", 200);
             String probe = created.get("results").get(0).get("uuid").asText();
 
-            Field amount = new Field("transactions.create amount", v -> round(v, 2), 1e14);
-            Field price = new Field("instrument.setPrices close", v -> round(round(v, 8), 6), 9.2e10); // stored at 8, reported at 6 decimals
-            Field plan = new Field("plan.create amount", v -> round(v, 2), 1e14);
+            Field amount = new Field("transactions.create amount", v -> PpNumberUtil.amount(Values.Amount.factorize(v)), 1e14);
+            // Stored at 8 decimals (PP quote scale), reported at 6.
+            Field price = new Field("instrument.setPrices close", v -> PpNumberUtil.quoteValue(Values.Quote.factorize(v)), 9.2e10);
+            Field plan = new Field("plan.create amount", v -> PpNumberUtil.amount(Values.Amount.factorize(v)), 1e14);
             int i = 0;
             for (double v : values(seed)) {
                 i++;

@@ -12,6 +12,7 @@ import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.ServiceExceptions.OptimisticLockConflictException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -129,12 +130,7 @@ class PersistenceAndConcurrencyTest {
             Files.writeString(file, content);
 
             // Wait up to 4 seconds for debounced WatchService reload
-            long deadline = System.currentTimeMillis() + 4000;
-            while (System.currentTimeMillis() < deadline
-                    && registry.require("watched").revision() == initialRev) {
-                Thread.sleep(100);
-            }
-            assertTrue(registry.require("watched").revision() > initialRev,
+            assertTrue(Poll.until(() -> registry.require("watched").revision() > initialRev, Duration.ofSeconds(4)),
                 "Watcher should have reloaded external change and bumped revision");
         }
     }

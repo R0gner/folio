@@ -16,6 +16,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import { waitUntil } from './wait.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -56,6 +57,39 @@ async function pickSecurity(fileId) {
   return details[0];
 }
 
+/** Waits for fonts, skeletons and chart canvas animations to settle before the screenshot. */
+async function waitForVisuals(page) {
+  await page.evaluate(() => document.fonts?.ready);
+  let previous = null;
+  let stable = 0;
+  await waitUntil(
+    async () => {
+      const state = await page.evaluate(() => ({
+        busy: Boolean(document.querySelector('[aria-busy="true"], .animate-pulse')),
+        canvases: [...document.querySelectorAll('canvas')]
+          .filter((c) => {
+            const r = c.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          })
+          .map((c) => c.toDataURL()),
+      }));
+      if (state.busy) {
+        previous = null;
+        stable = 0;
+        return false;
+      }
+      const current = state.canvases.join('\n');
+      if (current === previous) stable += 1;
+      else {
+        previous = current;
+        stable = 0;
+      }
+      return stable >= 2;
+    },
+    { timeout: 10_000, interval: 100, label: 'charts to finish rendering' },
+  );
+}
+
 async function shoot(browser, { name, viewport, url, prepare }) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: viewport.width < 768, hasTouch: viewport.width < 768 });
   await context.addInitScript(() => {
@@ -67,7 +101,7 @@ async function shoot(browser, { name, viewport, url, prepare }) {
   await page.goto(`${baseUrl}${url}`, { waitUntil: 'networkidle' });
   if (prepare) await prepare(page);
   await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(1200); // chart animations
+  await waitForVisuals(page);
   const file = path.join(outDir, `${name}.png`);
   await page.screenshot({ path: file });
   await context.close();

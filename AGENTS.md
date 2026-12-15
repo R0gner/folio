@@ -133,6 +133,7 @@ Inspired by [pstack](https://github.com/backnotprop/pstack), Folio maintains a l
 - **Periodic gardening:** After development sessions, run `.agents/skills/maintain-verification/SKILL.md` to audit source vs. feature map drift and verify every mapped feature live.
 - **Agent test swarm:** `.agents/skills/swarm-test/SKILL.md` runs planner/tester/reviewer agents (any CLI, roles mapped in a config) against a disposable instance. Raw findings stay local; only reproduced root causes become `agent-found` issues, each naming the deterministic check that would have caught it, so the retro can push it into the table below. Calibrate a new model on the planted bugs first.
 - **Formal verification:** `.agents/skills/verify-folio-persistence/` model-checks the save protocol (lost external edits, torn files, ghost mutations, pre-write snapshots, restore). Use it whenever a change touches the files in its Coverage Record.
+- **Wait for the signal:** tests and verification scripts wait for observable state (locator/expect, `waitForFunction`, `aria-busy` gone, request finished, `requestAnimationFrame`) with a generous timeout as safety net; fixed delays only serve as the poll interval of the shared `waitUntil` helpers (`frontend/scripts/wait.mjs`, `backend/src/test/java/dev/folio/Poll.java`). A rare justified fixed delay carries `// folio-allow fixed-wait: <reason>` (e.g. the manual `control-folio browser open --wait-ms` override).
 
 ## 6. Rules and What Enforces Them
 
@@ -155,6 +156,7 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Gallery entry for every shared block | convention rule — CI `Frontend` |
 | Every route renders on phone + desktop, light + dark, without console errors, exceptions, failed API calls or new serious/critical axe violations | `frontend/scripts/e2e-smoke.mjs` (`./verify e2e`) — CI `Docker image` on pushes to main (one scenario, against the built image), workflow `Nightly frontend` (all scenarios) |
 | Interaction budget (sheets, tabs, security page) | `npm run perf` — manual |
+| Tests and verification scripts wait for the signal; fixed delays only as poll intervals in the shared `waitUntil` helpers (or annotated) | `fixed-wait` convention rule (`frontend/scripts/check-conventions.mjs`) — CI `Frontend`; `TestHygieneTest` (`Thread.sleep` only in `Poll`) — CI `Backend` |
 | All portfolio writes go through `MutationExecutor` (save primitives only from the modeled paths); layering `api` → `service` → `core`; `api/` never touches PP types (no `Client` mutation) | `ArchitectureTest` (ArchUnit) — CI `Backend` |
 | `lib/` helpers keep calendar days, month ends and locale formats right in every time zone | `src/lib/*.test.ts` (Vitest, Berlin / Los Angeles / Kiritimati) in `npm run check` — CI `Frontend` |
 | Settings documents are written only through `SettingsStore` (revision check, validate-then-apply, atomic replace); no raw file write elsewhere | `ArchitectureTest.rawFileWritesOnlyInKnownClasses` (`Files` writes, `FileChannel.open`, Jackson `writeValue(File)`) — CI `Backend` |
