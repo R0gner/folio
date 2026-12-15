@@ -61,6 +61,18 @@ public class PersistenceService {
         long revision
     ) {}
 
+    public record DeleteFileResult(
+        String fileId,
+        String fileName,
+        boolean deletedBackups,
+        int deletedSnapshotsCount,
+        int deletedDailyBackupsCount,
+        int keptBackupsCount,
+        String preDeleteSnapshotId,
+        boolean deletedAccountingRules,
+        boolean deletedAuditLog
+    ) {}
+
     private final PortfolioClientAdapter adapter;
     private final boolean backupEnabled;
     private final int backupRetentionDays;
@@ -141,9 +153,13 @@ public class PersistenceService {
     }
 
     public String createPreWriteSnapshot(ManagedPortfolio managed, String protectedBackupId) throws IOException {
-        Path target = managed.path();
         verifyOptimisticGuard(managed);
+        return copyAndFsyncSnapshot(managed, managed.loadedSha256(), true, protectedBackupId);
+    }
 
+    private String copyAndFsyncSnapshot(ManagedPortfolio managed, String expectedSha,
+                                        boolean prune, String protectedBackupId) throws IOException {
+        Path target = managed.path();
         Path backupDir = snapshotDirFor(target.getParent(), managed.fileId());
         Files.createDirectories(backupDir);
 
@@ -155,9 +171,8 @@ public class PersistenceService {
 
         Path snapshotFile = backupDir.resolve(backupId);
         Files.copy(target, snapshotFile, StandardCopyOption.COPY_ATTRIBUTES);
-        // An external save between the guard and the copy would make the snapshot (the rollback source)
-        // differ from the loaded state.
-        if (!computeSha256(snapshotFile).equals(managed.loadedSha256())) {
+        // An external save between the guard and the copy would make the snapshot differ from the expected state.
+        if (!computeSha256(snapshotFile).equals(expectedSha)) {
             Files.deleteIfExists(snapshotFile);
             throw externalChange(managed, "while taking the pre-write snapshot. Refusing to overwrite.");
         }
@@ -165,9 +180,191 @@ public class PersistenceService {
         fsyncFile(snapshotFile);
         fsyncDirectory(backupDir);
 
-        pruneWriteSnapshots(backupDir, protectedBackupId);
+        if (prune) {
+            pruneWriteSnapshots(backupDir, protectedBackupId);
+        }
         log.info("Created pre-write snapshot '{}' for portfolio '{}'", backupId, managed.fileId());
         return backupId;
+    }
+
+    /**
+     * Deletes a managed portfolio file safely under its write lock:
+     * verifies the optimistic guard (allowing deletion of a known unreadable file whose on-disk SHA has
+     * not changed again), optionally takes a final fsynced pre-delete snapshot and archives all retained
+     * sidecars into {@code backups/_deleted/<fileId>-<ts>/}, unregisters the portfolio, unlinks the
+     * primary file and sibling temp files, and (when {@code deleteBackups} is true) deletes all snapshots,
+     * daily backups, and per-file accounting rules while keeping the audit log intact.
+     * Caller MUST hold {@code managed.lock().writeLock()}.
+     */
+    public DeleteFileResult deleteFile(ManagedPortfolio managed, boolean deleteBackups,
+                                       Runnable unregisterUnderWriteLock,
+                                       AccountingRulesService accountingRules) throws IOException {
+        Path target = managed.path();
+        Path dataDir = target.getParent();
+        String fileId = managed.fileId();
+        String fileName = target.getFileName().toString();
+
+        String expectedSha = verifyOptimisticGuardForDelete(managed);
+
+        String preDeleteSnapshotId = null;
+        int deletedSnapshotsCount = 0;
+        int deletedDailyBackupsCount = 0;
+        int keptBackupsCount = 0;
+        boolean deletedAccountingRules = false;
+
+        if (!deleteBackups) {
+            preDeleteSnapshotId = copyAndFsyncSnapshot(managed, expectedSha, false, null);
+            // Re-verify optimistic guard immediately before unlinking to close the TOCTOU window
+            // after taking the pre-delete snapshot (matches saveAtomically / restoreBackup).
+            verifyOptimisticGuardForDelete(managed);
+        }
+
+        unregisterUnderWriteLock.run();
+
+        Files.deleteIfExists(target);
+        for (Path tmp : FileSidecars.tempFiles(target)) {
+            Files.deleteIfExists(tmp);
+        }
+        fsyncDirectory(dataDir);
+
+        if (!deleteBackups) {
+            keptBackupsCount = archiveSidecarsOnDelete(dataDir, fileId, accountingRules);
+        } else {
+            deletedSnapshotsCount = deleteSnapshotDirSafely(dataDir, fileId);
+            List<Path> daily = FileSidecars.dailyBackups(dataDir, fileId);
+            for (Path df : daily) {
+                if (Files.deleteIfExists(df)) {
+                    deletedDailyBackupsCount++;
+                }
+            }
+            if (deletedDailyBackupsCount > 0) {
+                fsyncDirectory(FileSidecars.dailyBackupDir(dataDir));
+            }
+            if (accountingRules != null) {
+                deletedAccountingRules = accountingRules.deleteFileRules(fileId);
+            }
+        }
+
+        return new DeleteFileResult(
+            fileId,
+            fileName,
+            deleteBackups,
+            deletedSnapshotsCount,
+            deletedDailyBackupsCount,
+            keptBackupsCount,
+            preDeleteSnapshotId,
+            deletedAccountingRules,
+            false
+        );
+    }
+
+    private String verifyOptimisticGuardForDelete(ManagedPortfolio managed) throws IOException {
+        Path target = managed.path();
+        if (!Files.exists(target)) {
+            throw new OptimisticLockConflictException(ErrorCode.FILE_MISSING, Map.of("file", managed.fileId()),
+                "Target portfolio file '" + managed.fileId()
+                    + "' no longer exists on disk (externally deleted or renamed). Refusing to delete.");
+        }
+        if (managed.unreadableError() != null && managed.unreadableSha256() != null) {
+            String diskSha = computeSha256(target);
+            if (!diskSha.equals(managed.unreadableSha256())) {
+                throw new OptimisticLockConflictException(ErrorCode.FILE_CHANGED, Map.of("file", managed.fileId()),
+                    "External modification detected for '" + managed.fileId()
+                        + "' after it became unreadable. Refusing to delete.");
+            }
+            return diskSha;
+        }
+        verifyOptimisticGuard(managed);
+        return managed.loadedSha256();
+    }
+
+    private int archiveSidecarsOnDelete(Path dataDir, String fileId, AccountingRulesService accountingRules)
+            throws IOException {
+        Path snapshotDir = FileSidecars.snapshotDir(dataDir, fileId);
+        List<Path> daily = FileSidecars.dailyBackups(dataDir, fileId);
+        int keptSnapshots = countRegularFiles(snapshotDir);
+        int keptDaily = daily.size();
+
+        Path archiveDir = FileSidecars.deletedArchiveDir(dataDir, fileId, Instant.now());
+        Path deletedRoot = archiveDir.getParent();
+        Files.createDirectories(deletedRoot);
+
+        if (Files.isDirectory(snapshotDir, LinkOption.NOFOLLOW_LINKS)) {
+            Files.move(snapshotDir, archiveDir);
+            evictSnapshotCacheUnder(snapshotDir);
+        } else {
+            Files.createDirectories(archiveDir);
+        }
+
+        if (!daily.isEmpty()) {
+            Path dailyArchive = archiveDir.resolve("daily");
+            Files.createDirectories(dailyArchive);
+            for (Path df : daily) {
+                Files.move(df, dailyArchive.resolve(df.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            }
+            fsyncDirectory(dailyArchive);
+            fsyncDirectory(FileSidecars.dailyBackupDir(dataDir));
+        }
+
+        if (accountingRules != null) {
+            accountingRules.archiveFileRules(fileId, archiveDir.resolve(fileId + ".accounting.md"));
+        }
+
+        fsyncDirectory(archiveDir);
+        fsyncDirectory(deletedRoot);
+        fsyncDirectory(dataDir.resolve("backups"));
+        return keptSnapshots + keptDaily;
+    }
+
+    private int countRegularFiles(Path dir) throws IOException {
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+            return 0;
+        }
+        try (Stream<Path> stream = Files.list(dir)) {
+            return (int) stream.filter(f -> Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)).count();
+        }
+    }
+
+    private int deleteSnapshotDirSafely(Path dataDir, String fileId) throws IOException {
+        Path backupsRoot = dataDir.resolve("backups").toAbsolutePath().normalize();
+        Path snapshotDir = FileSidecars.snapshotDir(dataDir, fileId).toAbsolutePath().normalize();
+        if (!snapshotDir.startsWith(backupsRoot) || !backupsRoot.equals(snapshotDir.getParent())) {
+            throw new InvalidQueryException("Invalid snapshot directory for fileId '" + fileId + "'.");
+        }
+        evictSnapshotCacheUnder(snapshotDir);
+        if (!Files.exists(snapshotDir, LinkOption.NOFOLLOW_LINKS)) {
+            return 0;
+        }
+        if (Files.isSymbolicLink(snapshotDir)) {
+            Files.deleteIfExists(snapshotDir);
+            fsyncDirectory(backupsRoot);
+            return 0;
+        }
+        int deletedFiles = 0;
+        List<Path> entries;
+        try (Stream<Path> walk = Files.walk(snapshotDir)) {
+            entries = walk.sorted(Comparator.reverseOrder()).toList();
+        }
+        for (Path entry : entries) {
+            Path norm = entry.toAbsolutePath().normalize();
+            if (!norm.startsWith(snapshotDir)) {
+                throw new InvalidQueryException("Refusing path outside snapshot directory: " + entry);
+            }
+            if (Files.isRegularFile(norm, LinkOption.NOFOLLOW_LINKS)) {
+                if (Files.deleteIfExists(norm)) {
+                    deletedFiles++;
+                }
+            } else {
+                Files.deleteIfExists(norm);
+            }
+        }
+        fsyncDirectory(backupsRoot);
+        return deletedFiles;
+    }
+
+    private void evictSnapshotCacheUnder(Path dir) {
+        Path norm = dir.toAbsolutePath().normalize();
+        snapshotShaCache.keySet().removeIf(k -> k.path().toAbsolutePath().normalize().startsWith(norm));
     }
 
     /**
@@ -328,7 +525,7 @@ public class PersistenceService {
     }
 
     public static Path snapshotDirFor(Path dataDir, String fileId) {
-        return dataDir.resolve("backups").resolve(fileId);
+        return FileSidecars.snapshotDir(dataDir, fileId);
     }
 
     private void pruneWriteSnapshots(Path backupDir, String protectedBackupId) {
@@ -396,7 +593,7 @@ public class PersistenceService {
     private void writeDailyBackup(ManagedPortfolio managed) {
         try {
             Path target = managed.path();
-            Path backupDir = target.getParent().resolve(".backups");
+            Path backupDir = FileSidecars.dailyBackupDir(target.getParent());
             Files.createDirectories(backupDir);
 
             String name = target.getFileName().toString();

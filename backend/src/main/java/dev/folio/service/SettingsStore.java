@@ -148,6 +148,34 @@ public final class SettingsStore<T> {
         throw new RevisionConflictException(code, params, message);
     }
 
+    /** Deletes the stored document under its per-document lock. Returns true if a file was deleted. */
+    public boolean delete() throws IOException {
+        synchronized (LOCKS.computeIfAbsent(file, p -> new Object())) {
+            boolean deleted = Files.deleteIfExists(file);
+            if (deleted) {
+                fsyncDirectory(file.getParent());
+            }
+            return deleted;
+        }
+    }
+
+    /** Moves the stored document to {@code target} under its per-document lock. Returns true if moved. */
+    public boolean moveTo(Path target) throws IOException {
+        synchronized (LOCKS.computeIfAbsent(file, p -> new Object())) {
+            if (!Files.exists(file)) {
+                return false;
+            }
+            Path targetParent = target.toAbsolutePath().getParent();
+            if (targetParent != null) {
+                Files.createDirectories(targetParent);
+            }
+            Files.move(file, target, StandardCopyOption.REPLACE_EXISTING);
+            fsyncDirectory(targetParent);
+            fsyncDirectory(file.getParent());
+            return true;
+        }
+    }
+
     /** Revision of stored bytes: the first 16 hex digits of their SHA-256, {@value #ABSENT} for no document. */
     public static String revisionOf(byte @Nullable [] bytes) {
         if (bytes == null) return ABSENT;
@@ -198,13 +226,18 @@ public final class SettingsStore<T> {
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
-            try (FileChannel channel = FileChannel.open(dir, StandardOpenOption.READ)) {
-                channel.force(true);
-            } catch (IOException ignored) {
-                // some file systems cannot fsync a directory
-            }
+            fsyncDirectory(dir);
         } finally {
             Files.deleteIfExists(tmp);
+        }
+    }
+
+    private static void fsyncDirectory(Path dir) {
+        if (dir == null) return;
+        try (FileChannel channel = FileChannel.open(dir, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (IOException ignored) {
+            // some file systems cannot fsync a directory
         }
     }
 }

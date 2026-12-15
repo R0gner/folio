@@ -143,6 +143,9 @@ export interface BackupItem {
 export interface BackupsListResponse {
   fileId: string;
   backups: BackupItem[];
+  dailyBackupsCount: number;
+  hasCustomAccountingRules: boolean;
+  auditEntriesCount: number;
 }
 
 export interface BatchTransactionRequest {
@@ -332,6 +335,18 @@ export interface CreatedTransactionSummary {
   amount: number;
   currency: string;
   externalId: string | null;
+}
+
+export interface DeleteFileResponse {
+  fileId: string;
+  fileName: string;
+  deletedBackups: boolean;
+  deletedSnapshotsCount: number;
+  deletedDailyBackupsCount: number;
+  keptBackupsCount: number;
+  preDeleteSnapshotId: string | null;
+  deletedAccountingRules: boolean;
+  deletedAuditLog: boolean;
 }
 
 export interface DeleteTransactionResult {

@@ -142,7 +142,7 @@ public class PortfolioRegistry implements AutoCloseable {
                 if (!isSupportedPortfolioFile(fullPath)) {
                     continue;
                 }
-                scheduleDebouncedEvent(fullPath, kind);
+                scheduleDebouncedEvent(fullPath);
             }
             if (!key.reset()) {
                 break;
@@ -150,19 +150,23 @@ public class PortfolioRegistry implements AutoCloseable {
         }
     }
 
-    private void scheduleDebouncedEvent(Path path, WatchEvent.Kind<?> kind) {
+    private void scheduleDebouncedEvent(Path path) {
         ScheduledFuture<?> prev = pendingReloads.get(path);
         if (prev != null) {
             prev.cancel(false);
         }
+        ScheduledFuture<?>[] holder = new ScheduledFuture<?>[1];
         ScheduledFuture<?> future = debounceExecutor.schedule(() -> {
-            pendingReloads.remove(path);
-            if (kind == StandardWatchEventKinds.ENTRY_DELETE || !Files.exists(path)) {
+            pendingReloads.remove(path, holder[0]);
+            // Always check current disk existence instead of trusting a delayed ENTRY_DELETE event:
+            // deleting and immediately recreating a file of the same name must never unregister the new file.
+            if (!Files.exists(path)) {
                 removeFile(path);
             } else {
                 loadOrReloadFile(path);
             }
         }, WATCH_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
+        holder[0] = future;
         pendingReloads.put(path, future);
     }
 
@@ -179,7 +183,7 @@ public class PortfolioRegistry implements AutoCloseable {
                 if (managed != null) {
                     managed.lock().writeLock().lock();
                     try {
-                        if (!Files.isRegularFile(normalized)) {
+                        if (managed.isDeleted() || !Files.isRegularFile(normalized)) {
                             return;
                         }
                         // Fix #7: Compute mtime & SHA-256 INSIDE the write lock, BEFORE loading
@@ -199,7 +203,7 @@ public class PortfolioRegistry implements AutoCloseable {
                         } catch (Exception e) {
                             // Keep serving the loaded state; the notice and FILE_UNREADABLE tell the user (#224).
                             if (PersistenceService.computeSha256(normalized).equals(diskSha)) {
-                                managed.markUnreadable(e.getMessage());
+                                managed.markUnreadable(e.getMessage(), diskSha);
                             }
                             log.error("Failed to reload portfolio '{}' after external change, keeping the last "
                                 + "loaded state: {}", existingId, e.getMessage());
@@ -240,12 +244,43 @@ public class PortfolioRegistry implements AutoCloseable {
     }
 
     private void removeFile(Path path) {
-        String id = pathToId.remove(path.toAbsolutePath().normalize());
-        if (id != null) {
-            portfolios.remove(id);
-            legacyIds.remove(id);
-            log.info("Unregistered removed portfolio '{}'", id);
+        Path normalized = path.toAbsolutePath().normalize();
+        String id = pathToId.get(normalized);
+        if (id == null) {
+            return;
         }
+        ManagedPortfolio managed = portfolios.get(id);
+        if (managed == null) {
+            pathToId.remove(normalized, id);
+            return;
+        }
+        managed.lock().writeLock().lock();
+        try {
+            // Re-check under the write lock: a delete followed immediately by a recreate leaves the file on disk.
+            if (Files.exists(normalized) || managed.isDeleted() || portfolios.get(id) != managed) {
+                return;
+            }
+            unregisterUnderWriteLock(managed);
+            log.info("Unregistered removed portfolio '{}'", id);
+        } finally {
+            managed.lock().writeLock().unlock();
+        }
+    }
+
+    /**
+     * Unregisters {@code managed}, cancels any pending debounced reload for its path, and marks it deleted so
+     * concurrent threads waiting on its lock fail cleanly with 404. Caller MUST hold {@code managed.lock().writeLock()}.
+     */
+    public void unregisterUnderWriteLock(ManagedPortfolio managed) {
+        Path normalized = managed.path().toAbsolutePath().normalize();
+        ScheduledFuture<?> pending = pendingReloads.remove(normalized);
+        if (pending != null) {
+            pending.cancel(false);
+        }
+        managed.markDeleted();
+        pathToId.remove(normalized, managed.fileId());
+        portfolios.remove(managed.fileId(), managed);
+        legacyIds.remove(managed.fileId());
     }
 
     /** The configured password for a file that is not registered yet (null when none is set). */
@@ -347,6 +382,9 @@ public class PortfolioRegistry implements AutoCloseable {
         for (ManagedPortfolio managed : portfolios.values()) {
             managed.lock().readLock().lock();
             try {
+                if (managed.isDeleted()) {
+                    continue;
+                }
                 Client c = managed.client();
                 list.add(new FileSummary(
                     managed.fileId(),
@@ -370,23 +408,30 @@ public class PortfolioRegistry implements AutoCloseable {
 
     /** Files whose content on disk no longer loads after an external change, by id. */
     public List<ManagedPortfolio> unreadableFiles() {
-        return portfolios.values().stream().filter(m -> m.unreadableError() != null)
+        return portfolios.values().stream().filter(m -> !m.isDeleted() && m.unreadableError() != null)
             .sorted(Comparator.comparing(ManagedPortfolio::fileId)).toList();
     }
 
     public ManagedPortfolio require(String fileId) {
         ManagedPortfolio managed = portfolios.get(fileId);
-        if (managed == null) {
-            throw new PortfolioNotFoundException(ErrorCode.FILE_NOT_FOUND, java.util.Map.of("file", fileId),
-                "No portfolio file with id '" + fileId + "' is registered.");
+        if (managed == null || managed.isDeleted()) {
+            throw notFound(fileId);
         }
         return managed;
+    }
+
+    private static PortfolioNotFoundException notFound(String fileId) {
+        return new PortfolioNotFoundException(ErrorCode.FILE_NOT_FOUND, java.util.Map.of("file", fileId),
+            "No portfolio file with id '" + fileId + "' is registered.");
     }
 
     public <T> T readLocked(String fileId, Function<ManagedPortfolio, T> action) {
         ManagedPortfolio managed = require(fileId);
         managed.lock().readLock().lock();
         try {
+            if (managed.isDeleted()) {
+                throw notFound(fileId);
+            }
             if (managed.isPoisoned()) {
                 throw new ServiceExceptions.ServiceUnavailableException(ErrorCode.FILE_UNAVAILABLE, java.util.Map.of("file", fileId),
                     "Portfolio '" + fileId + "' is temporarily unavailable after a failed recovery: "
@@ -402,6 +447,9 @@ public class PortfolioRegistry implements AutoCloseable {
         ManagedPortfolio managed = require(fileId);
         managed.lock().writeLock().lock();
         try {
+            if (managed.isDeleted()) {
+                throw notFound(fileId);
+            }
             if (managed.isPoisoned()) {
                 throw new ServiceExceptions.ServiceUnavailableException(ErrorCode.FILE_UNAVAILABLE, java.util.Map.of("file", fileId),
                     "Portfolio '" + fileId + "' is temporarily unavailable after a failed recovery: "

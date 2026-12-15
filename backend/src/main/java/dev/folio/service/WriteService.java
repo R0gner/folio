@@ -43,7 +43,8 @@ public class WriteService {
     private final MutationExecutor executor;
     private final OperationCatalog catalog;
     private final PortfolioClientAdapter readAdapter;
-    /** Serializes the last name check and move of new files (create, import). */
+    private volatile QuoteSourceService quoteSources;
+    /** Serializes the last name check and move of new files (create, import) and file deletion. */
     private final Object newFileLock = new Object();
 
     private static final java.util.regex.Pattern FILE_NAME =
@@ -52,6 +53,22 @@ public class WriteService {
     private static final int MAX_IMPORT_BYTES = 200 << 20;
 
     public record Download(String fileName, byte[] bytes) {}
+
+    public record DeleteFileResponse(
+        String fileId,
+        String fileName,
+        boolean deletedBackups,
+        int deletedSnapshotsCount,
+        int deletedDailyBackupsCount,
+        int keptBackupsCount,
+        @Nullable String preDeleteSnapshotId,
+        boolean deletedAccountingRules,
+        boolean deletedAuditLog
+    ) {}
+
+    public void setQuoteSources(QuoteSourceService quoteSources) {
+        this.quoteSources = quoteSources;
+    }
 
     public WriteService(
             FolioConfig config,
@@ -239,6 +256,77 @@ public class WriteService {
         return registry.summary(id);
     }
 
+    /**
+     * Deletes a portfolio file from {@code FOLIO_DATA_DIR}. Blocked in read-only mode (403).
+     * Verifies {@code expectedRevision} (if given) and the optimistic file guard under {@code newFileLock}
+     * and the file's write lock. When {@code deleteBackups} is false, takes a final fsynced pre-delete
+     * snapshot and archives all snapshots, daily backups, and per-file accounting rules into
+     * {@code backups/_deleted/<fileId>-<ts>/}. The audit log is always kept with a final {@code FILE_DELETED} entry.
+     */
+    public DeleteFileResponse deleteFile(String fileId, boolean deleteBackups,
+                                         @Nullable Long expectedRevision, @Nullable String source) throws IOException {
+        requireWritable();
+        String actor = (source == null || source.isBlank()) ? "api" : source.trim();
+        PersistenceService.DeleteFileResult res;
+        synchronized (newFileLock) {
+            ManagedPortfolio managed = registry.require(fileId);
+            managed.lock().writeLock().lock();
+            try {
+                if (managed.isDeleted()) {
+                    throw new PortfolioNotFoundException(ErrorCode.FILE_NOT_FOUND, java.util.Map.of("file", fileId),
+                        "No portfolio file with id '" + fileId + "' is registered.");
+                }
+                if (expectedRevision != null && managed.revision() != expectedRevision) {
+                    throw new ServiceExceptions.OptimisticLockConflictException(
+                        ErrorCode.FILE_CHANGED,
+                        java.util.Map.of("file", fileId),
+                        "Portfolio '" + fileId + "' changed (expected revision " + expectedRevision
+                            + ", current " + managed.revision() + ").");
+                }
+                res = persistence.deleteFile(
+                    managed,
+                    deleteBackups,
+                    () -> registry.unregisterUnderWriteLock(managed),
+                    accountingRules
+                );
+            } finally {
+                managed.lock().writeLock().unlock();
+            }
+        }
+
+        calculations.invalidateAll();
+        FileSidecars.clearSharedState(fileId, quoteSources);
+
+        String summary = deleteBackups
+            ? "Deleted " + res.fileName() + " including "
+                + (res.deletedSnapshotsCount() + res.deletedDailyBackupsCount()) + " backup(s)"
+            : "Deleted " + res.fileName() + " (archived " + res.keptBackupsCount() + " backup(s))";
+        auditLog.append(
+            fileId,
+            "FILE_DELETED",
+            summary,
+            res.preDeleteSnapshotId(),
+            List.of(),
+            actor,
+            List.of("file.delete"),
+            List.of(new AuditLogService.ChangeDetail("file.delete", res.fileName(), List.of(), null, summary,
+                List.of(), null))
+        );
+        log.info("Deleted portfolio file '{}' (deleteBackups={}, source={})", fileId, deleteBackups, actor);
+
+        return new DeleteFileResponse(
+            res.fileId(),
+            res.fileName(),
+            res.deletedBackups(),
+            res.deletedSnapshotsCount(),
+            res.deletedDailyBackupsCount(),
+            res.keptBackupsCount(),
+            res.preDeleteSnapshotId(),
+            res.deletedAccountingRules(),
+            res.deletedAuditLog()
+        );
+    }
+
     /** The file exactly as it is on disk; read under the file's read lock so no save is half-way. */
     public Download download(String fileId) {
         return registry.readLocked(fileId, m -> {
@@ -387,6 +475,21 @@ public class WriteService {
         return backups.stream()
             .map(b -> new BackupItem(b.backupId(), b.createdAt(), b.sizeBytes(), b.sha256(), triggers.get(b.backupId())))
             .toList();
+    }
+
+    public int dailyBackupsCount(String fileId) {
+        ManagedPortfolio managed = registry.require(fileId);
+        return FileSidecars.dailyBackupCount(managed.path().getParent(), fileId);
+    }
+
+    public boolean hasCustomAccountingRules(String fileId) {
+        registry.require(fileId);
+        return accountingRules.hasCustomFileRules(fileId);
+    }
+
+    public int auditEntriesCount(String fileId) throws IOException {
+        registry.require(fileId);
+        return auditLog.count(fileId);
     }
 
     public RestoreResult restoreBackup(String fileId, String backupId, String source) throws IOException {

@@ -21,6 +21,7 @@ export type {
   ChangeDetail as AuditChange,
   ChangeRequest as Change,
   ChangesetResponse as ChangesResponse,
+  DeleteFileResponse,
   DividendsReport as DividendsResponse,
   ErrorEntry as ErrorLogEntry,
   FileSummary as PortfolioFileSummary,

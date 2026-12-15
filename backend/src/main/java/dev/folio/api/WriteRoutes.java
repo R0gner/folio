@@ -40,7 +40,13 @@ import static dev.folio.api.QueryParams.SOURCE;
  */
 public class WriteRoutes {
 
-    public record BackupsListResponse(String fileId, List<WriteService.BackupItem> backups) {}
+    public record BackupsListResponse(
+        String fileId,
+        List<WriteService.BackupItem> backups,
+        int dailyBackupsCount,
+        boolean hasCustomAccountingRules,
+        int auditEntriesCount
+    ) {}
 
     /** One line of a streamed PDF preview ({@code stream=true}). */
     public sealed interface ImportStreamLine permits ImportFileLine, ImportResultLine, ImportErrorLine {}
@@ -108,6 +114,18 @@ public class WriteRoutes {
                 ? "application/xml" : "application/octet-stream");
             ctx.result(d.bytes());
         }).binary("application/xml", "application/octet-stream");
+
+        api.delete("/api/v1/files/{id}", WriteService.DeleteFileResponse.class, ctx -> {
+            String id = ctx.pathParam("id");
+            boolean deleteBackups = Boolean.TRUE.equals(parseOptionalBoolean(ctx, "deleteBackups"));
+            Long expectedRevision = parseOptionalLong(ctx, "expectedRevision");
+            return writeService.deleteFile(id, deleteBackups, expectedRevision, ctx.queryParam("source"));
+        }).query(
+            ApiParam.bool("deleteBackups",
+                "Also delete all pre-write snapshots, daily backups and per-file accounting rules (default false)"),
+            ApiParam.longInteger("expectedRevision",
+                "Expected file revision; fails with 409 file-changed if the file was modified in the meantime", 1),
+            SOURCE);
 
         api.post("/api/v1/files/{id}/changes", ChangesetResponse.class, ctx -> {
             String id = ctx.pathParam("id");
@@ -179,7 +197,13 @@ public class WriteRoutes {
 
         api.get("/api/v1/files/{id}/backups", BackupsListResponse.class, ctx -> {
             String id = ctx.pathParam("id");
-            return new BackupsListResponse(id, writeService.listBackups(id));
+            return new BackupsListResponse(
+                id,
+                writeService.listBackups(id),
+                writeService.dailyBackupsCount(id),
+                writeService.hasCustomAccountingRules(id),
+                writeService.auditEntriesCount(id)
+            );
         });
 
         api.post("/api/v1/files/{id}/backups/{backupId}/restore", RestoreResult.class, ctx ->
@@ -376,5 +400,19 @@ public class WriteRoutes {
         if ("true".equalsIgnoreCase(raw.trim())) return Boolean.TRUE;
         if ("false".equalsIgnoreCase(raw.trim())) return Boolean.FALSE;
         throw new InvalidQueryException("Invalid boolean for '" + param + "': " + raw);
+    }
+
+    private static Long parseOptionalLong(Context ctx, String param) {
+        String raw = ctx.queryParam(param);
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            long val = Long.parseLong(raw.trim());
+            if (val < 1) {
+                throw new InvalidQueryException("Parameter '" + param + "' must be >= 1");
+            }
+            return val;
+        } catch (NumberFormatException e) {
+            throw new InvalidQueryException("Invalid integer for '" + param + "': " + raw);
+        }
     }
 }

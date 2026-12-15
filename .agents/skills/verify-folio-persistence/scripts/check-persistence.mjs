@@ -3,11 +3,12 @@
 // Zero dependencies, deterministic (BFS => shortest counterexample). Node >= 20.
 //
 // Models the atomic steps of:
-//   PersistenceService.saveAtomically / createPreWriteSnapshot / restoreBackup / verifyOptimisticGuard
+//   PersistenceService.saveAtomically / createPreWriteSnapshot / restoreBackup / deleteFile / verifyOptimisticGuard
 //   MutationExecutor.execute (commit of every changeset; the preview on a copy only reads the file)
 //   MutationExecutor.rollbackFromSnapshotOrPoison (rollback on failed write)
 //   QuoteUpdateService.refreshFile (non-structural save) / rollbackFromDiskOrPoison
-//   PortfolioRegistry.loadOrReloadFile / watcher debounce task / removeFile
+//   WriteService.createFile / deleteFile (including delete -> immediate recreate)
+//   PortfolioRegistry.loadOrReloadFile / watcher debounce task / removeFile / unregisterUnderWriteLock
 // A file read is one atomic step; two reads of the same file (hash, then parse) are two steps.
 // interleaved with a concurrent external editor (PP Desktop), a Folio process crash, and an IO failure.
 //
@@ -35,8 +36,11 @@ const FLAGS = {
   parseMatchesHash:  'reloads (watcher, quote rollback) hash the file again after parsing it and drop the parse when the SHA changed (the parse may be newer than the fingerprint)',
   snapshotIsLoaded:  'createPreWriteSnapshot refuses (409) when the copied snapshot is not exactly the loaded content, so a write rollback from it restores the loaded state',
   rollbackFallback:  'if a rollback cannot load a clean Client (snapshot or file unreadable), the portfolio is poisoned (503) instead of serving the mutated Client',
-  quoteRollback:     'QuoteUpdateService.refreshFile rolls back the in-memory Client when its save fails',
-  watcherLocked:     'the watcher computes the disk fingerprint and parses the file under the write lock, from the same bytes',
+  quoteRollback:      'QuoteUpdateService.refreshFile rolls back the in-memory Client when its save fails',
+  watcherLocked:      'the watcher computes the disk fingerprint and parses the file under the write lock, from the same bytes',
+  deleteGuard:        'deleteFile verifies the optimistic guard before taking a pre-delete snapshot or unlinking the live file',
+  deleteSnapshot:     'deleteFile(deleteBackups=false) creates and fsyncs a final pre-delete snapshot of the live file before unlinking it',
+  watcherCheckExists: 'the watcher debounced task checks !Files.exists(path) instead of blindly removing on ENTRY_DELETE (delete -> recreate race)',
 };
 
 // Model of the code as it currently is. Update together with the coverage record in SKILL.md.
@@ -48,6 +52,7 @@ const PRE_AUDIT = {
   fsyncSnapshot: false, restoreCopyFirst: false, reloadHashFirst: false, parseMatchesHash: false, snapshotIsLoaded: false,
   rollbackFallback: false,
   quoteRollback: false, watcherLocked: false,
+  deleteGuard: true, deleteSnapshot: true, watcherCheckExists: false,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -90,7 +95,7 @@ function initialState() {
     snaps: [{ tok: 1, dur: true, id: 'A' }, { tok: 2, dur: true, id: 'B' }],
     snapSeq: 0,
     mem: { reg: true, base: 0, loaded: 0, dirty: false },
-    lock: null, f: null, w: null, evt: false,
+    lock: null, f: null, w: null, evt: null,
     ext: 0, extPartial: false, crashed: false, ioFails: 0, ops: 0,
   };
 }
@@ -112,10 +117,10 @@ class Violation extends Error {
 }
 
 const INVARIANTS = {
-  I1: ['No Lost External Edit', 'An external modification on disk is never silently replaced by a Folio save or restore.'],
-  I2: ['No Corrupt Disk File', 'A crash at any point leaves the live file holding exactly the old valid content or exactly the new valid content.'],
-  I3: ['Memory/Disk Consistency', 'Whenever the write lock is free, the live Client holds no uncommitted (ghost) mutation and Folio\'s recorded fingerprint names exactly the content the Client was parsed from / written as.'],
-  I4: ['Pre-Write Snapshot Guarantee', 'Every structural replace of the live file is preceded by a durable (fsynced) snapshot of exactly the content being replaced.'],
+  I1: ['No Lost External Edit', 'An external modification on disk is never silently replaced or deleted by Folio.'],
+  I2: ['No Corrupt Disk File', 'A crash at any point leaves the live file holding exactly the old valid content, the new valid content, or cleanly removed.'],
+  I3: ['Memory/Disk Consistency', 'Whenever the write lock is free, the live Client holds no uncommitted (ghost) mutation, Folio\'s recorded fingerprint matches the Client, and a stale ENTRY_DELETE never evicts a live recreated file.'],
+  I4: ['Pre-Write Snapshot Guarantee', 'Every structural replace of the live file (and DELETE with deleteBackups=false) is preceded by a durable (fsynced) snapshot of exactly the content being replaced or removed.'],
   I5: ['Restore Source Survives', 'restoreBackup never loses the backup it is restoring to its own pre-restore snapshot pruning.'],
 };
 
@@ -144,8 +149,8 @@ function successors(s, F) {
     return n.disk === n.mem.loaded;
   };
 
-  const changeDisk = (n, tok, dur) => {
-    n.disk = tok; n.diskDur = dur; n.evt = true;
+  const changeDisk = (n, tok, dur, kind = 'modify') => {
+    n.disk = tok; n.diskDur = dur; n.evt = kind;
   };
 
   // Folio's atomic replace of the live file (Files.move ATOMIC_MOVE). Checks I1 and (structural) I4.
@@ -182,6 +187,23 @@ function successors(s, F) {
           n.f = { op: 'RESTORE', b: sn.id, bTok: sn.tok, pc: F.restoreCopyFirst ? 'rCopy' : 'rSnapGuard' };
         });
       }
+      step('Folio', 'DELETE /files/{id} (deleteBackups=false) acquires the write lock', (n) => {
+        n.ops++; n.lock = 'F';
+        n.f = { op: 'DELETE', delBackups: false, pc: F.deleteGuard ? 'dGuard' : (F.deleteSnapshot ? 'dSnapCopy' : 'dUnlink') };
+      });
+      step('Folio', 'DELETE /files/{id} (deleteBackups=true) acquires the write lock', (n) => {
+        n.ops++; n.lock = 'F';
+        n.f = { op: 'DELETE', delBackups: true, pc: F.deleteGuard ? 'dGuard' : 'dUnlink' };
+      });
+    } else if (s.ops < BOUNDS.ops && !s.mem.reg && s.lock === null && s.toks[s.disk].kind === 'missing') {
+      // Immediate recreate of the same filename after DELETE (even while a delayed ENTRY_DELETE event is queued).
+      step('Folio', 'POST /files (WriteService.createFile) creates and registers a fresh file at the same path', (n) => {
+        n.ops++;
+        const t = newTok(n, 'ok', 0, 'new' + n.toks.length);
+        n.disk = t;
+        n.diskDur = true;
+        n.mem = { reg: true, base: t, loaded: t, dirty: false };
+      });
     }
   } else {
     const f = s.f;
@@ -419,17 +441,115 @@ function successors(s, F) {
           n.mem.base = n.f.bTok; n.mem.loaded = n.f.fp; n.mem.dirty = false; release(n);
         });
         break;
+      // ----- DELETE -----
+      case 'dGuard':
+        if (f.delBackups) {
+          // No snapshot step: verifyOptimisticGuard runs immediately before unlink (same atomic step).
+          if (guardOk(s)) {
+            step('Folio', 'deleteFile(deleteBackups=true): verifyOptimisticGuard passes + unregisterUnderWriteLock + Files.deleteIfExists(target); lock released', (n) => {
+              const replaced = n.disk;
+              const lost = n.toks[replaced].ext & ~n.toks[n.mem.base].ext;
+              if (lost) {
+                throw new Violation('I1', `Folio deleted ${tokName(n, replaced)} (containing external edit(s) the live Client never saw).`);
+              }
+              n.snaps = [];
+              n.mem.reg = false;
+              n.mem.dirty = false;
+              const t = newTok(n, 'missing', n.toks[replaced].ext, 'deleted-by-folio');
+              changeDisk(n, t, true, 'delete');
+              release(n);
+            });
+          } else {
+            step('Folio', 'deleteFile(deleteBackups=true): verifyOptimisticGuard detects an external change -> 409, nothing deleted', failNoMutation('409'));
+          }
+        } else if (guardOk(s)) {
+          step('Folio', 'deleteFile: verifyOptimisticGuard passes', (n) => {
+            n.f.pc = F.deleteSnapshot ? 'dSnapCopy' : 'dUnlink';
+          });
+        } else {
+          step('Folio', 'deleteFile: verifyOptimisticGuard detects an external change -> 409, nothing deleted', failNoMutation('409'));
+        }
+        break;
+      case 'dSnapCopy':
+        if (s.toks[s.disk].kind === 'missing') {
+          step('Folio', 'deleteFile: pre-delete snapshot copy fails (file missing) -> 500, nothing deleted', failNoMutation('500'));
+        } else {
+          step('Folio', `deleteFile: copies ${tokName(s, s.disk)} to pre-delete snapshot` +
+            (F.fsyncSnapshot ? '' : ' (no fsync)'), (n) => {
+            n.snapSeq++;
+            n.snaps.push({ tok: n.disk, dur: false, id: 'D' + n.snapSeq });
+            n.f.snapTok = n.disk;
+            if (F.fsyncSnapshot) {
+              n.f.pc = 'dSnapFsync';
+            } else {
+              n.f.pc = 'dUnlink';
+            }
+          });
+        }
+        break;
+      case 'dSnapFsync':
+        if (F.snapshotIsLoaded && f.snapTok !== s.mem.loaded) {
+          step('Folio', `deleteFile: pre-delete snapshot holds ${tokName(s, f.snapTok)}, not loaded content -> deletes it, 409`, (n) => {
+            n.snaps.pop(); failNoMutation('409')(n);
+          });
+        } else {
+          step('Folio', 'deleteFile: fsyncs pre-delete snapshot', (n) => {
+            n.snaps[n.snaps.length - 1].dur = true;
+            n.f.pc = 'dUnlink';
+          });
+        }
+        break;
+      case 'dUnlink': {
+        const doUnlink = (n) => {
+          const replaced = n.disk;
+          const lost = n.toks[replaced].ext & ~n.toks[n.mem.base].ext;
+          if (lost) {
+            throw new Violation('I1', `Folio deleted ${tokName(n, replaced)} (containing external edit(s) the live Client never saw).`);
+          }
+          if (!n.f.delBackups && !n.snaps.some((x) => x.tok === replaced && x.dur)) {
+            throw new Violation('I4', `Folio deleted ${tokName(n, replaced)} with deleteBackups=false without an fsynced pre-delete snapshot of exactly that content.`);
+          }
+          // Backups are archived to backups/_deleted/<fileId>-<ts>/ (or deleted if delBackups=true),
+          // leaving backups/<fileId>/ empty for any recreated file of the same name.
+          n.snaps = [];
+          n.mem.reg = false;
+          n.mem.dirty = false;
+          const t = newTok(n, 'missing', n.toks[replaced].ext, 'deleted-by-folio');
+          changeDisk(n, t, true, 'delete');
+          release(n);
+        };
+        if (F.deleteGuard && F.guardAtMove) {
+          if (guardOk(s)) {
+            step('Folio', `deleteFile(deleteBackups=${f.delBackups}): re-verifies guard + unregisterUnderWriteLock + Files.deleteIfExists(target) + archives backups; lock released`, doUnlink);
+          } else {
+            step('Folio', 'deleteFile: guard re-check right before unlink detects an external change -> 409, nothing deleted', failNoMutation('409'));
+          }
+        } else {
+          step('Folio', `deleteFile(deleteBackups=${f.delBackups}): unregisterUnderWriteLock + Files.deleteIfExists(target) without re-checking guard; lock released`, doUnlink);
+        }
+        break;
+      }
       default:
         throw new Error('unknown pc ' + f.pc);
     }
   }
 
   // ---------------- Watcher (PortfolioRegistry debounce task) ----------------
-  if (s.w === null && s.evt) {
-    if (F.watcherLocked) {
+  if (s.w === null && s.evt !== null) {
+    if (s.evt === 'delete' && !F.watcherCheckExists) {
+      step('Watcher', 'debounced ENTRY_DELETE blindly calls removeFile without checking Files.exists(path)', (n) => {
+        const liveExists = n.toks[n.disk].kind === 'ok' && n.mem.reg;
+        n.evt = null;
+        n.mem.reg = false;
+        n.mem.dirty = false;
+        if (liveExists) {
+          throw new Violation('I3', `Watcher evicted live file ${tokName(n, n.disk)} on a stale ENTRY_DELETE event after recreate.`);
+        }
+      });
+    } else if (F.watcherLocked) {
       if (s.lock === null) {
-        step('Watcher', 'debounced watch event: loadOrReloadFile acquires the write lock', (n) => {
-          n.evt = false; n.lock = 'W'; n.w = { pc: 'wRead' };
+        step('Watcher', 'debounced watch event: loadOrReloadFile/removeFile acquires the write lock', (n) => {
+          n.evt = null; n.lock = 'W'; n.w = { pc: 'wRead' };
         });
       }
     } else {
@@ -437,14 +557,14 @@ function successors(s, F) {
       if (t.kind === 'missing') {
         if (s.mem.reg) {
           step('Watcher', 'debounced watch event: file missing -> removeFile unregisters the portfolio (no lock)', (n) => {
-            n.evt = false; n.mem.reg = false; n.mem.dirty = false;
+            n.evt = null; n.mem.reg = false; n.mem.dirty = false;
           });
         } else {
-          step('Watcher', 'debounced watch event: file missing, already unregistered', (n) => { n.evt = false; });
+          step('Watcher', 'debounced watch event: file missing, already unregistered', (n) => { n.evt = null; });
         }
       } else {
         step('Watcher', `debounced watch event: loadOrReloadFile reads mtime+SHA OUTSIDE the lock (sees ${tokName(s, s.disk)})`, (n) => {
-          n.evt = false; n.w = { pc: 'wLock', fp: n.disk };
+          n.evt = null; n.w = { pc: 'wLock', fp: n.disk };
         });
       }
     }
@@ -540,7 +660,7 @@ function successors(s, F) {
       step('PP Desktop', 'user deletes/renames the portfolio file', (n) => {
         n.ext++;
         const t = newTok(n, 'missing', lin | (1 << n.ext), 'deleted-by-user' + n.ext);
-        changeDisk(n, t, true);
+        changeDisk(n, t, true, 'delete');
       });
     }
   }

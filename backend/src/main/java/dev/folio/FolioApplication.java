@@ -64,6 +64,7 @@ public final class FolioApplication {
         AccountingRulesService accountingRules = new AccountingRulesService(config.dataDir());
         WriteService writeService = new WriteService(
             config, registry, adapter, writeAdapter, persistence, calculations, auditLog, accountingRules);
+        writeService.setQuoteSources(quoteSources);
         ImportService importService = new ImportService(writeService.executor());
         // Like PP desktop on open: plans flagged "create transactions automatically" book their due executions.
         PlanAutoBookingService planAutoBooking = new PlanAutoBookingService(registry, writeService.executor(), config.readOnly());
