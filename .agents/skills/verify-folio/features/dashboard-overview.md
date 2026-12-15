@@ -51,4 +51,5 @@ Preconditions:
 - A quick tap on a chart (phone) shows nothing and leaves no tooltip or crosshair behind; only a long-press scrub shows the tooltip.
 - While the fullscreen chart is open the page behind does not scroll (`html.folio-scroll-locked`). Its single-row header (landscape phones, desktop) shows the title only from 1024 px and wraps the controls to a second line rather than overlapping them.
 - The closed phone drawer casts no shadow (it used to bleed a grey edge into the light theme).
+- Pinch zoom is intentionally disabled on mobile (`frontend/index.html`: `user-scalable=no`, `maximum-scale=1.0`): on phones Folio is used as an installed PWA and behaves like a native app with a responsive, viewport-sized layout. This is a reviewed exception to WCAG 1.4.4 / axe `meta-viewport` (moderate, #489), not a finding; `e2e-smoke.mjs` disables that rule explicitly.
 - Print (`Print` / `Save as PDF`): `index.css` `@media print` hides the sidebar, the top bar and every button (table column heads stay), the content uses the full width, tables print without inner scroll, and dark mode prints with the light tokens. Detail sheets and dialogs are not part of the printout.
