@@ -35,11 +35,12 @@ This document tracks what has shipped in **Folio** and what is planned across up
 
 *Goal: correct or enter everything PP users maintain by hand, in a separate data maintenance area that keeps the analysis views free of edit controls.*
 
-Full plan, principles and phases: **[docs/v0.3-plan.md](v0.3-plan.md)**.
+The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md) §3.15.
 
-- **Phases 1–3:** maintenance area with full-screen masks (list and editor side by side on wide screens), ⋯ menu on detail pages, collapsible sidebar sections; accounts & depots; all booking types incl. edit, delete and foreign currency.
-- **Phases 4–10:** securities and quote feeds (incl. completing imports with quote sources), global security search, classifications, savings plans, file management, corporate actions.
-- **Data Maintenance, Watchlists v2 & Readable Log (`v0.3.0`):** masks for bookings, accounts & depots, securities, classifications, savings plans and files, reached through ⋯ menus; automatic savings plan bookings and a stock split wizard; watchlists with per-list columns; a log that reads like what happened. Global security search and closing/removing files follow.
+- **Data Maintenance, Watchlists v2 & Readable Log (`v0.3.0`, shipped):** masks for bookings, accounts & depots, securities, classifications, savings plans and files, reached through ⋯ menus; automatic savings plan bookings and a stock split wizard; watchlists with per-list columns; a log that reads like what happened.
+- **Still open in `v0.3`:**
+  - **Global security search:** one search across all configured quote sources, used by New security, the watchlist and the booking mask (concept first).
+  - **Closing and removing files** from the files mask (scope to be decided).
 
 ---
 

@@ -83,4 +83,4 @@ Folio is an independent repository (Apache-2.0) that never modifies Portfolio Pe
 
 ## 4. Roadmap
 
-See **[docs/roadmap.md](roadmap.md)** for the full release roadmap (`v0.1` shipped through `v0.6+`), and **[docs/v0.3-plan.md](v0.3-plan.md)** for the detailed `v0.3` Analysis vs. Data Management specification.
+See **[docs/roadmap.md](roadmap.md)** for the full release roadmap (`v0.1` shipped through `v0.6+`).
