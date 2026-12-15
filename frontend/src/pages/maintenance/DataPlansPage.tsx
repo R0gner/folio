@@ -57,18 +57,19 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
 
   return (
     <Page>
-      <PageHeader
-        title={t('data.plans.title')}
-        actionsLayout="inline"
-        actions={
-          <PrimaryAction label={t('data.plans.new')} onClick={create} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
-        }
-        className={target ? 'hidden lg:flex' : undefined}
-      />
       {error ? (
         <MutationError mutation={{ isError: true, error }} />
       ) : plans && accounts && instruments ? (
         <MaskLayout
+          header={
+            <PageHeader
+              title={t('data.plans.title')}
+              actionsLayout="inline"
+              actions={
+                <PrimaryAction label={t('data.plans.new')} onClick={create} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
+              }
+            />
+          }
           selected={Boolean(target)}
           emptyHint={t('data.plans.selectHint')}
           list={<PlanList plans={plans} selected={creating ? undefined : target} onSelect={open} />}

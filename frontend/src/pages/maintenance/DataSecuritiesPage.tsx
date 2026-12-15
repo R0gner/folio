@@ -67,17 +67,18 @@ export function DataSecuritiesPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={t('data.securities.title')}
-        actionsLayout="inline"
-        actions={
-          <PrimaryAction label={t('data.securities.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
-        }
-        className={target ? 'hidden lg:flex' : undefined}
-      />
       <QueryState query={instrumentsQuery} loading={<ListSkeleton className="p-3.5" />}>
         {(data) => (
           <MaskLayout
+            header={
+              <PageHeader
+                title={t('data.securities.title')}
+                actionsLayout="inline"
+                actions={
+                  <PrimaryAction label={t('data.securities.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
+                }
+              />
+            }
             selected={Boolean(target)}
             emptyHint={t('data.securities.selectHint')}
             list={<SecurityList instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}

@@ -1147,5 +1147,36 @@
     "hide": "{{name}} ausblenden",
     "reset": "Standard",
     "apply": "Übernehmen"
+  },
+  "colorPicker": {
+    "title": "Farbe wählen",
+    "palette": "Farbpalette",
+    "custom": "Eigene Farbe",
+    "hexLabel": "Eigener Hex-Wert",
+    "hexInvalid": "6-stelligen Hex-Wert eingeben (#RRGGBB)",
+    "apply": "OK",
+    "spectrum": "Eigenes Spektrum",
+    "saturationBrightness": "Sättigung und Helligkeit",
+    "hue": "Farbton",
+    "inheritParent": "Oberkategorie",
+    "autoColor": "Auto-Farbe",
+    "colors": {
+      "indigo": "Indigo",
+      "violet": "Violett",
+      "orchid": "Orchidee",
+      "rose": "Rosa",
+      "coral": "Koralle",
+      "orange": "Orange",
+      "amber": "Bernstein",
+      "gold": "Gold",
+      "lime": "Limette",
+      "emerald": "Smaragd",
+      "teal": "Türkis",
+      "cyan": "Cyan",
+      "sky": "Himmel",
+      "blue": "Blau",
+      "sand": "Sand",
+      "slate": "Schiefer"
+    }
   }
 }

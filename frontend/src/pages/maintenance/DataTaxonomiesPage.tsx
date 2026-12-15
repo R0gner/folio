@@ -7,6 +7,7 @@ import { EditorPane, MaskLayout, NoteField, NumberField } from '@/components/mai
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
+import { ColorPicker } from '@/components/ui/ColorPicker';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -64,29 +65,31 @@ export function DataTaxonomiesPage() {
           navigate(dataTaxonomyPath(target, next, nextParent), { replace: Boolean(category) });
         return (
           <Page>
-            <PageHeader
-              variant="detail"
-              title={taxonomy.name}
-              actions={
-                <>
-                  <Button variant="edit" size="sm" onClick={() => open(TAXONOMY)}>
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('data.taxonomies.taxonomy')}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => open(NEW, category && category !== NEW && category !== TAXONOMY ? category : undefined)}
-                    disabled={Boolean(writeLock)}
-                    title={writeLock}
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('data.taxonomies.newCategory')}
-                  </Button>
-                </>
-              }
-            />
             <MaskLayout
+              header={
+                <PageHeader
+                  variant="detail"
+                  title={taxonomy.name}
+                  actions={
+                    <>
+                      <Button variant="edit" size="sm" onClick={() => open(TAXONOMY)}>
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('data.taxonomies.taxonomy')}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => open(NEW, category && category !== NEW && category !== TAXONOMY ? category : undefined)}
+                        disabled={Boolean(writeLock)}
+                        title={writeLock}
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('data.taxonomies.newCategory')}
+                      </Button>
+                    </>
+                  }
+                />
+              }
               selected={Boolean(category)}
               emptyHint={t('data.taxonomies.selectHint')}
               list={
@@ -291,6 +294,11 @@ function CategoryEditor({
   // A category cannot move below itself.
   const descendants = new Set(entry ? flattenCategories(entry.node.children).map((c) => c.node.id) : []);
   const parentChoices = flat.filter((c) => c.node.id !== categoryId && !descendants.has(c.node.id));
+  const currentParentColor =
+    v.parentId === TOP ? undefined : (flat.find((c) => c.node.id === v.parentId)?.node.color ?? undefined);
+  const siblingColors = flat
+    .filter((c) => c.parentId === v.parentId && c.node.id !== categoryId)
+    .map((c) => c.node.color);
 
   const save = () => {
     const parent = v.parentId === TOP ? taxonomy.id : v.parentId;
@@ -343,12 +351,12 @@ function CategoryEditor({
         <div className="grid gap-4 grid-cols-[auto_1fr]">
           <FormField label={t('data.taxonomies.color')}>
             {(f) => (
-              <Input
+              <ColorPicker
                 {...f}
-                type="color"
                 value={v.color}
-                onChange={(e) => draft.set('color', e.target.value)}
-                className="w-14 p-1 cursor-pointer"
+                onChange={(next) => draft.set('color', next)}
+                parentColor={currentParentColor}
+                usedColors={siblingColors}
               />
             )}
           </FormField>

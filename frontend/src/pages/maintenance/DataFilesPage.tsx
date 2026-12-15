@@ -40,15 +40,16 @@ export function DataFilesPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={t('data.files.title')}
-        actionsLayout="inline"
-        actions={
-          <PrimaryAction label={t('data.files.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
-        }
-        className={target ? 'hidden lg:flex' : undefined}
-      />
       <MaskLayout
+        header={
+          <PageHeader
+            title={t('data.files.title')}
+            actionsLayout="inline"
+            actions={
+              <PrimaryAction label={t('data.files.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
+            }
+          />
+        }
         selected={Boolean(target)}
         emptyHint={t('data.files.selectHint')}
         list={<FileList files={files} selected={target} onSelect={open} />}

@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { SplitView } from '@/components/ui/SplitView';
+import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWriteLockReason } from '@/hooks/useQueries';
@@ -19,15 +20,19 @@ import { cn } from '@/lib/cn';
 
 /**
  * Two-pane layout of a data maintenance mask: the list on the left, the editor of the selected object on
- * the right (from lg, 1024 px, where the sidebar leaves room for both). Phones show one pane at a time: the list on the mask's route,
- * the editor on its detail route (`selected`), with the shell's back button.
+ * the right (from lg, 1024 px, where the sidebar leaves room for both). Below lg (phones and portrait
+ * tablets), only one pane shows at a time and the parent collection `header` unmounts while `selected`
+ * is true so parent and child `PageHeader` instances never collide in the DOM or top bar.
  */
 export function MaskLayout({
+  header,
   list,
   editor,
   selected,
   emptyHint,
 }: {
+  /** Collection header above both panes; hidden below `lg` while an item is open. */
+  header?: ReactNode;
   list: ReactNode;
   editor: ReactNode;
   /** An object (or a new one) is open in the editor. */
@@ -35,24 +40,29 @@ export function MaskLayout({
   /** Shown in the editor pane while nothing is selected (wide screens only). */
   emptyHint: string;
 }) {
+  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const showHeader = !selected || isSplit;
   return (
-    <SplitView
-      storageKey="folio.mask.listWidth"
-      width={{ initial: 300, min: 220, max: 640 }}
-      className="lg:items-start"
-      asideClassName={cn(selected && 'hidden lg:block')}
-      aside={<PageSection>{list}</PageSection>}
-    >
-      <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
-        {selected ? (
-          editor
-        ) : (
-          <Card>
-            <EmptyState title={emptyHint} />
-          </Card>
-        )}
-      </div>
-    </SplitView>
+    <>
+      {showHeader && header}
+      <SplitView
+        storageKey="folio.mask.listWidth"
+        width={{ initial: 300, min: 220, max: 640 }}
+        className="lg:items-start"
+        asideClassName={cn(selected && 'hidden lg:block')}
+        aside={<PageSection>{list}</PageSection>}
+      >
+        <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
+          {selected ? (
+            editor
+          ) : (
+            <Card>
+              <EmptyState title={emptyHint} />
+            </Card>
+          )}
+        </div>
+      </SplitView>
+    </>
   );
 }
 

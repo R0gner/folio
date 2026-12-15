@@ -219,13 +219,11 @@ for (const f of code) {
       report(f.path, lineIdx + 1, 'no-raw-checkbox', 'Use <Switch> for boolean settings instead of a raw <input type="checkbox">.');
     }
   }
-}
-
-// A raw colour swatch does not inherit Input's touch height: require the 44 px tap class in its tag.
-for (const f of code) {
-  for (const m of f.text.matchAll(/<input\b[^>]*\btype="color"[^>]*>/g)) {
-    if (/\btap:(?:h|min-h)-11\b/.test(m[0])) continue;
-    report(f.path, f.text.slice(0, m.index).split('\n').length, 'color-input-tap', 'Colour swatches need a 44 px touch height (use <Input> or tap:h-11).');
+  for (const m of f.text.matchAll(/<(?:input|Input)\b(?:=>|[^<>])*\btype="color"(?:=>|[^<>])*>/g)) {
+    const lineIdx = f.text.slice(0, m.index).split('\n').length - 1;
+    if (!allowed(lines, lineIdx, 'no-raw-color-input')) {
+      report(f.path, lineIdx + 1, 'no-raw-color-input', 'Use <ColorPicker> (components/ui/ColorPicker) instead of a raw <input type="color">.');
+    }
   }
 }
 
