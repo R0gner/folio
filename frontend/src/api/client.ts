@@ -12,6 +12,7 @@ import type {
   AuthStatusResponse,
   BackupsResponse,
   CsvImportPreset,
+  DeleteFileResponse,
   DividendsResponse,
   FilesResponse,
   PortfolioFileSummary,
@@ -650,7 +651,13 @@ export const api = {
 
   getBackups: (fileId: string) =>
     IS_DEMO_MODE
-      ? Promise.resolve<BackupsResponse>({ fileId, backups: [] })
+      ? Promise.resolve<BackupsResponse>({
+          fileId,
+          backups: [],
+          dailyBackupsCount: 0,
+          hasCustomAccountingRules: false,
+          auditEntriesCount: 0,
+        })
       : request<BackupsResponse>(`/files/${encodeURIComponent(fileId)}/backups`),
 
   patchAccount: (fileId: string, uuid: string, body: PatchAccountRequest) =>
@@ -688,6 +695,17 @@ export const api = {
     fd.append('source', 'web-ui');
     return request<PortfolioFileSummary>('/files/import', { method: 'POST', body: fd });
   },
+
+  /** Deletes a portfolio file from the data folder (optionally also removing its backups and rules). */
+  deleteFile: (fileId: string, params?: { deleteBackups?: boolean; expectedRevision?: number }) =>
+    request<DeleteFileResponse>(
+      `/files/${encodeURIComponent(fileId)}${buildQuery({
+        deleteBackups: params?.deleteBackups ? 'true' : undefined,
+        expectedRevision: params?.expectedRevision,
+        source: 'web-ui',
+      })}`,
+      { method: 'DELETE' },
+    ),
 
   /** One stored booking in the fields of `transaction.update` (booking editor). */
   getTransactionDraft: (fileId: string, uuid: string) =>

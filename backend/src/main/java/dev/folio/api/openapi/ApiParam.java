@@ -33,6 +33,14 @@ public record ApiParam(String name, Map<String, Object> schema, String descripti
         return new ApiParam(name, schema, description);
     }
 
+    public static ApiParam longInteger(String name, String description, long min) {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "integer");
+        schema.put("format", "int64");
+        schema.put("minimum", min);
+        return new ApiParam(name, schema, description);
+    }
+
     /** One of {@code allowed}; {@code fallback} applies when absent. */
     public static ApiParam oneOf(String name, String description, Set<String> allowed, String fallback) {
         Map<String, Object> schema = new LinkedHashMap<>();

@@ -90,9 +90,8 @@ public class AuditLogService {
                                     List<String> transactionUuids, String source, List<String> operations,
                                     List<ChangeDetail> changes) {
         try {
-            Path auditDir = dataDir.resolve("audit");
-            Files.createDirectories(auditDir);
-            Path logFile = auditDir.resolve(fileId + ".jsonl");
+            Path logFile = FileSidecars.auditLogFile(dataDir, fileId);
+            Files.createDirectories(logFile.getParent());
 
             AuditEntry entry = new AuditEntry(
                 Instant.now(),
@@ -134,8 +133,19 @@ public class AuditLogService {
         return byBackup;
     }
 
+    /** Counts the stored audit entries for {@code fileId} without deserializing them. */
+    public int count(String fileId) throws IOException {
+        Path logFile = FileSidecars.auditLogFile(dataDir, fileId);
+        if (!Files.isRegularFile(logFile)) return 0;
+        int count = 0;
+        for (String line : Files.readAllLines(logFile, StandardCharsets.UTF_8)) {
+            if (!line.trim().isEmpty()) count++;
+        }
+        return count;
+    }
+
     private List<AuditEntry> readNewestFirst(String fileId) throws IOException {
-        Path logFile = dataDir.resolve("audit").resolve(fileId + ".jsonl");
+        Path logFile = FileSidecars.auditLogFile(dataDir, fileId);
         if (!Files.isRegularFile(logFile)) return List.of();
         List<String> lines = Files.readAllLines(logFile, StandardCharsets.UTF_8);
         List<AuditEntry> entries = new ArrayList<>(lines.size());
@@ -163,7 +173,8 @@ public class AuditLogService {
         "TAXONOMY_ASSIGNED", "instrument.classify",
         "BACKUP_RESTORED", "backup.restore",
         "FILE_CREATED", "file.create",
-        "FILE_IMPORTED", "file.import");
+        "FILE_IMPORTED", "file.import",
+        "FILE_DELETED", "file.delete");
     private static final java.util.regex.Pattern PRICE_COUNT = java.util.regex.Pattern.compile("(\\d+) price\\(s\\)");
 
     /**

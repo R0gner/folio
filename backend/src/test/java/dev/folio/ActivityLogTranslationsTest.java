@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 class ActivityLogTranslationsTest {
 
     /** Changes recorded outside the operation catalog. */
-    private static final List<String> EXTRA_OPS = List.of("rules.save", "backup.restore", "quotes.refresh", "file.create", "file.import");
+    private static final List<String> EXTRA_OPS = List.of("rules.save", "backup.restore", "quotes.refresh", "file.create", "file.import", "file.delete");
     /** Field names as the operations record them: m.put("x", ...), FieldChange.of("x", ...), fields.add("x"). */
     private static final Pattern FIELD = Pattern.compile("(?:m\\.put|before\\.put|FieldChange\\.of|fields\\.add|add\\.accept)\\(\"([a-zA-Z]+)\"");
 

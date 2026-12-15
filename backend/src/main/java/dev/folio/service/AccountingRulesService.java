@@ -238,8 +238,23 @@ public class AccountingRulesService {
         return new Effective(null, "", DEFAULT_VERSION);
     }
 
+    /** Whether {@code fileId} has its own per-file accounting rules ({@code <fileId>.accounting.md}). */
+    public boolean hasCustomFileRules(String fileId) {
+        return FileSidecars.hasCustomAccountingRules(dataDir, fileId);
+    }
+
+    /** Deletes {@code <fileId>.accounting.md} under its {@link SettingsStore} lock. */
+    public synchronized boolean deleteFileRules(String fileId) throws IOException {
+        return fileRules(fileId).delete();
+    }
+
+    /** Moves {@code <fileId>.accounting.md} to {@code target} under its {@link SettingsStore} lock. */
+    public synchronized boolean archiveFileRules(String fileId, Path target) throws IOException {
+        return fileRules(fileId).moveTo(target);
+    }
+
     private SettingsStore<String> fileRules(String fileId) {
-        return SettingsStore.text(dataDir.resolve(fileId + ".accounting.md"), "accounting rules", ErrorCode.RULES_CHANGED);
+        return SettingsStore.text(FileSidecars.accountingRulesFile(dataDir, fileId), "accounting rules", ErrorCode.RULES_CHANGED);
     }
 
     private SettingsStore<String> globalRules() {

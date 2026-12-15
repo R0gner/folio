@@ -176,6 +176,31 @@ as in `GET /files`. Audited as `FILE_IMPORTED`.
 The file exactly as stored on disk (`Content-Disposition: attachment`), read under the file's read lock
 so a concurrent save is never half-way. Encrypted files stay encrypted.
 
+### `DELETE /api/v1/files/{id}`
+Deletes a portfolio file from `FOLIO_DATA_DIR` and unregisters it. Blocked in read-only mode (`403 read-only`). Intentionally **not** exposed over MCP.
+
+Query params:
+- `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, and `<id>.accounting.md` into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, and `<id>.accounting.md`.
+- `expectedRevision` (integer ≥ 1, optional; the web UI always sends it): fails with `409 file-changed` if the file moved on. Also verifies the optimistic mtime/SHA-256 guard (`409 file-changed` / `409 file-missing`, allowing deletion of a known unreadable file whose on-disk SHA has not changed again).
+- `source` (audit label, default `api`; the web UI sends `web-ui`).
+
+`audit/<id>.jsonl` is **always kept** as a forensic trail with a final `FILE_DELETED` entry (`file.delete`). Per-file quote refresh failures in `quote-sources/state.json` are cleared.
+
+Response (`200 OK`):
+```json
+{
+  "fileId": "test",
+  "fileName": "test.portfolio",
+  "deletedBackups": false,
+  "deletedSnapshotsCount": 0,
+  "deletedDailyBackupsCount": 0,
+  "keptBackupsCount": 1,
+  "preDeleteSnapshotId": "20261215T220000000Z-a1b2c3d4.portfolio",
+  "deletedAccountingRules": false,
+  "deletedAuditLog": false
+}
+```
+
 ---
 
 ## 5. Accounts & Portfolios (Depots)
@@ -1109,10 +1134,13 @@ Response (`200 OK`):
       "sha256": "...",
       "trigger": { "timestamp": "2026-12-10T17:00:00.120Z", "action": "ACCOUNT_CREATED", "...": "audit entry" }
     }
-  ]
+  ],
+  "dailyBackupsCount": 3,
+  "hasCustomAccountingRules": true,
+  "auditEntriesCount": 14
 }
 ```
-`createdAt` is the snapshot time encoded in `backupId`. `trigger` is the audit entry of the write that took the snapshot (same shape as in `GET /audit`), `null` when the log no longer holds it. A write that saves nothing (no-op, or a save that failed and was rolled back) leaves no snapshot behind.
+`createdAt` is the snapshot time encoded in `backupId`. `trigger` is the audit entry of the write that took the snapshot (same shape as in `GET /audit`), `null` when the log no longer holds it. A write that saves nothing (no-op, or a save that failed and was rolled back) leaves no snapshot behind. `dailyBackupsCount`, `hasCustomAccountingRules`, and `auditEntriesCount` summarize the remaining per-file sidecars without adding disk I/O to the polled `GET /files` list.
 
 ### `POST /api/v1/files/{id}/backups/{backupId}/restore`
 Query params: `source` (audit label, default `api`; the web UI sends `web-ui`).

@@ -91,7 +91,7 @@ class ArchitectureTest {
             MutationExecutor.class, QuoteUpdateService.class).check(MAIN);
         onlyCalledFrom(PersistenceService.class, Set.of("createPreWriteSnapshot", "discardSnapshotIfUnchanged"),
             MutationExecutor.class).check(MAIN);
-        onlyCalledFrom(PersistenceService.class, Set.of("restoreBackup"), WriteService.class).check(MAIN);
+        onlyCalledFrom(PersistenceService.class, Set.of("restoreBackup", "deleteFile"), WriteService.class).check(MAIN);
         onlyCalledFrom(PortfolioClientAdapter.class, Set.of("save"), PersistenceService.class).check(MAIN);
         // createFile: a brand-new file via temp file + non-replacing rename, never an existing one
         // FixturesCli: dev tool that writes brand-new test files, never a served portfolio.

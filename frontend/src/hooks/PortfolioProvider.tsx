@@ -38,6 +38,35 @@ function loadSavedTaxonomyId(fileId: string | null): string | null {
   }
 }
 
+function clearDeletedFileStorage(fileId: string): void {
+  try {
+    localStorage.removeItem(`folio.selectedTaxonomy.${fileId}`);
+    const importPrefix = `folio.importTarget.${fileId}.`;
+    const localKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(importPrefix)) localKeys.push(k);
+    }
+    for (const k of localKeys) localStorage.removeItem(k);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const draftPrefix = `folio.draft.${fileId}.`;
+    const rulesSuffix = `.${fileId}`;
+    const sessionKeys: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k && (k.startsWith(draftPrefix) || (k.startsWith('folio.rules.') && k.endsWith(rulesSuffix)))) {
+        sessionKeys.push(k);
+      }
+    }
+    for (const k of sessionKeys) sessionStorage.removeItem(k);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const PRESET_KEYS: readonly string[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
 
 /** A stored timeframe the API accepts; anything else (hand-edited, outdated) falls back to the default. */
@@ -119,6 +148,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         }
         return incoming[0].id;
       });
+    } else {
+      setSelectedFileIdState(null);
     }
   }, []);
 
@@ -139,6 +170,44 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
 
   const activeFileId = selectedFile?.id ?? null;
+
+  const handleFileDeleted = useCallback(
+    (deletedFileId: string, remainingFiles: PortfolioFileSummary[]): PortfolioFileSummary | null => {
+      clearDeletedFileStorage(deletedFileId);
+      setCurrencyByFile((prev) => {
+        if (!(deletedFileId in prev)) return prev;
+        const next = { ...prev };
+        delete next[deletedFileId];
+        return next;
+      });
+      setTaxonomyByFile((prev) => {
+        if (!(deletedFileId in prev)) return prev;
+        const next = { ...prev };
+        delete next[deletedFileId];
+        return next;
+      });
+      setFilesState(remainingFiles);
+      if (activeFileId !== deletedFileId && selectedFileId !== deletedFileId) {
+        return null;
+      }
+      if (remainingFiles.length === 0) {
+        setSelectedFileIdState(null);
+        setDepotFilter('all');
+        setCategoryFilter([]);
+        try {
+          localStorage.removeItem(FILE_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        return null;
+      }
+      const sorted = [...remainingFiles].sort((a, b) => a.name.localeCompare(b.name, locale));
+      const nextActive = sorted[0];
+      setSelectedFileId(nextActive.id);
+      return nextActive;
+    },
+    [activeFileId, selectedFileId, locale, setCurrencyByFile, setSelectedFileId],
+  );
 
   const selectedTaxonomyId = useMemo(() => {
     if (!activeFileId) return null;
@@ -221,6 +290,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       selectedFileId: activeFileId,
       selectedFile,
       setSelectedFileId,
+      handleFileDeleted,
       filter,
       depotFilter,
       setDepotFilter,
@@ -252,6 +322,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       activeFileId,
       selectedFile,
       setSelectedFileId,
+      handleFileDeleted,
       filter,
       depotFilter,
       categoryFilter,

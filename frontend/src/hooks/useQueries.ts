@@ -13,6 +13,7 @@ import type {
   Change,
   FeedTestInput,
   CsvImportPreset,
+  FilesResponse,
   ImportFileProgress,
   OverviewResponse,
   PortfolioFileSummary,
@@ -417,13 +418,42 @@ export function useWriteLockReason(): string | undefined {
 
 export function useBackupsQuery() {
   const { selectedFileId } = usePortfolio();
+  return useFileBackupsQuery(selectedFileId ?? undefined);
+}
+
+/** Backups & sidecar counts for any portfolio file (used on `/data/files/:id` without polling overhead). */
+export function useFileBackupsQuery(fileId: string | undefined) {
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['backups', selectedFileId],
-    queryFn: () => api.getBackups(selectedFileId!),
-    enabled: Boolean(selectedFileId) && authenticated,
+    queryKey: ['backups', fileId],
+    queryFn: () => api.getBackups(fileId!),
+    enabled: Boolean(fileId) && authenticated,
     staleTime: 0,
     refetchOnWindowFocus: true,
+  });
+}
+
+/** Deletes a portfolio file, purges its cached queries, switches active file if needed, and refreshes files/notices. */
+export function useDeletePortfolioFileMutation() {
+  const { files, handleFileDeleted } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { fileId: string; deleteBackups: boolean; expectedRevision?: number }) =>
+      api.deleteFile(params.fileId, {
+        deleteBackups: params.deleteBackups,
+        expectedRevision: params.expectedRevision,
+      }),
+    onSuccess: async (res, vars) => {
+      const remaining = files.filter((f) => f.id !== vars.fileId);
+      const nextActive = handleFileDeleted(vars.fileId, remaining);
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[1] === vars.fileId });
+      queryClient.setQueryData<FilesResponse>(['files'], { files: remaining });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['files'] }),
+        queryClient.invalidateQueries({ queryKey: ['notices'] }),
+      ]);
+      return { response: res, remaining, nextActive };
+    },
   });
 }
 

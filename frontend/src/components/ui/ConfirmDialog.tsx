@@ -15,6 +15,8 @@ export interface ConfirmDialogProps {
   busy?: boolean;
   /** Failed mutation error (`mutation.error`); rendered inline via `MutationError`. */
   error?: unknown;
+  /** Optional rich content rendered below the description (e.g. a summary card). */
+  children?: ReactNode;
   onConfirm: () => void;
 }
 
@@ -33,6 +35,7 @@ export function ConfirmDialog({
   tone = 'default',
   busy = false,
   error,
+  children,
   onConfirm,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
@@ -56,6 +59,7 @@ export function ConfirmDialog({
         </>
       }
     >
+      {children}
       {Boolean(error) && <MutationError mutation={{ isError: true, error }} />}
     </ModalDialog>
   );

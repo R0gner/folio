@@ -11,14 +11,14 @@ Checker script: `.agents/skills/verify-folio-persistence/scripts/check-persisten
 
 ## Properties Checked
 
-1. **I1 — No Lost External Edit:** An external modification on disk is never silently replaced by a Folio save or backup restore.
-   *Harm prevented:* User changes saved in Portfolio Performance Desktop are silently overwritten by Folio.
-2. **I2 — No Corrupt Disk File:** A process crash or power loss at any point leaves the live portfolio file holding either the exact old valid content or the exact new valid content, never a torn/unflushed file.
+1. **I1 — No Lost External Edit:** An external modification on disk is never silently replaced or deleted by a Folio save, backup restore, or file delete.
+   *Harm prevented:* User changes saved in Portfolio Performance Desktop are silently overwritten or deleted by Folio.
+2. **I2 — No Corrupt Disk File:** A process crash or power loss at any point leaves the live portfolio file holding either the exact old valid content, the exact new valid content, or cleanly removed, never a torn/unflushed file.
    *Harm prevented:* Power loss during a save corrupts the user's portfolio file.
-3. **I3 — Memory/Disk Consistency:** Whenever the write lock is free and a portfolio is healthy (not poisoned), the live `Client` holds no uncommitted (ghost) mutations from a failed write and Folio's recorded fingerprint matches the content the `Client` represents.
-   *Harm prevented:* Subsequent reads serve phantom transactions/quotes or subsequent writes pass the optimistic guard against an unseen external edit.
-4. **I4 — Pre-Write Snapshot Guarantee:** Every committed structural mutation (every changeset committed by `MutationExecutor.execute`, which serves `POST /changes`, all resource-style write routes, MCP write tools and imports, plus `POST /backups/{id}/restore`) is preceded by a durable (`fsync`ed) snapshot of the exact live file content being replaced.
-   *Harm prevented:* A structural write cannot be rolled back cleanly after an agent mistake or crash.
+3. **I3 — Memory/Disk Consistency:** Whenever the write lock is free and a portfolio is healthy (not poisoned), the live `Client` holds no uncommitted (ghost) mutations from a failed write, Folio's recorded fingerprint matches the content the `Client` represents, and a stale `ENTRY_DELETE` watch event never evicts a newly recreated file.
+   *Harm prevented:* Subsequent reads serve phantom transactions/quotes, subsequent writes pass the optimistic guard against an unseen external edit, or a rapid delete→recreate vanishes from the registry.
+4. **I4 — Pre-Write Snapshot Guarantee:** Every committed structural mutation (every changeset committed by `MutationExecutor.execute`, which serves `POST /changes`, all resource-style write routes, MCP write tools and imports, plus `POST /backups/{id}/restore`) and every `DELETE /files/{id}` with `deleteBackups=false` is preceded by a durable (`fsync`ed) snapshot of the exact live file content being replaced or removed.
+   *Harm prevented:* A structural write or backup-preserving file deletion cannot be rolled back cleanly after a mistake or crash.
 5. **I5 — Restore Source Survives:** `restoreBackup` never loses the backup file it is restoring to its own pre-restore snapshot pruning (even when `FOLIO_WRITE_BACKUP_KEEP=1`).
    *Harm prevented:* Restoring the oldest retained backup fails with `NoSuchFileException` after already creating a pre-restore snapshot.
 
@@ -44,17 +44,17 @@ Useful options:
 
 ## Coverage Record
 
-**Sync base commit:** `d73a48b` + `fix(persistence): never pair a parsed Client with an older fingerprint`. (Moved from `70e8aa3` after a full pass over the diff: the write rollback restores from the snapshot, reloads hash, parse and re-hash as separate reads; flags `snapshotIsLoaded` and `parseMatchesHash` added.)
+**Sync base commit:** `35a9129` + safe file deletion (`DELETE /api/v1/files/{id}`) & `WatchService` delete→recreate race fix (`deleteGuard`, `deleteSnapshot`, `watcherCheckExists` added).
 *(Move this sync commit forward only after confirming that `check-persistence.mjs` still accurately describes every listed function at the new commit and `--self-test` passes.)*
 
 | File | Covered Functions | Modeled Guarantees (`FLAGS`) |
 |---|---|---|
-| `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `verifyOptimisticGuard`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `snapshotIsLoaded`, `restoreCopyFirst` |
+| `backend/src/main/java/dev/folio/service/PersistenceService.java` | `saveAtomically`, `createPreWriteSnapshot`, `restoreBackup`, `deleteFile`, `verifyOptimisticGuard`, `verifyOptimisticGuardForDelete`, `pruneWriteSnapshots` (+ `SnapshotRetention.selectKept`), `fsyncFile`, `fsyncDirectory`, `moveAtomically` | `guard`, `guardAtMove`, `missingIsConflict`, `fsyncTmp`, `hashFromTmp`, `fsyncSnapshot`, `snapshotIsLoaded`, `restoreCopyFirst`, `deleteGuard`, `deleteSnapshot` |
 | `backend/src/main/java/dev/folio/service/MutationExecutor.java` | `execute` (commit: snapshot -> apply to live Client -> `saveAtomically` -> `rollbackFromSnapshotOrPoison`), `loadWorkingCopy` (read-only preview, no disk writes). Not modeled: a commit that turns out a no-op, or a rolled-back failed save, deletes its own snapshot via `PersistenceService.discardSnapshotIfUnchanged` only while the live file still equals it byte for byte; it never replaces the live file, so I1-I5 are unaffected | `snapshotIsLoaded` (rollback source), `rollbackFallback` |
-| `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup` (all other writes to existing files delegate to `MutationExecutor`; `createFile` only creates a new file via temp file + non-replacing rename, so it never touches an existing one and is outside the model) | `restoreCopyFirst` |
+| `backend/src/main/java/dev/folio/service/WriteService.java` | `restoreBackup`, `deleteFile`, `createFile` (recreate after delete). All other writes to existing files delegate to `MutationExecutor` | `restoreCopyFirst`, `deleteGuard`, `deleteSnapshot` |
 | `backend/src/main/java/dev/folio/service/QuoteUpdateService.java` | `refreshScheduled` (the nightly refresh: the model's `QUOTE` op), `rollbackFromDiskOrPoison`. A manual `refreshFile` runs as a `MutationExecutor` changeset (the model's `WRITE` op, #125) | `quoteRollback`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` |
-| `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `readLocked`, `writeLocked`. Not modeled: the debounce task calls `removeFile` for a deleted file without the lock; a request still holding the old `ManagedPortfolio` only reaches the guard, which refuses a missing file | `watcherLocked`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` (poisoned 503 gate). Not modeled: a reload whose parse fails only marks the file unreadable (notice + `file-unreadable` 409, #224); state and disk stay as they were |
-| `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `adoptMtime` (same SHA, new mtime: the model's fingerprint is the content token, so it is a no-op there), `poison`, `isPoisoned` | `I3` state tracking & poisoning |
+| `backend/src/main/java/dev/folio/service/PortfolioRegistry.java` | `loadOrReloadFile`, `scheduleDebouncedEvent`, `removeFile`, `unregisterUnderWriteLock`, `readLocked`, `writeLocked` | `watcherLocked`, `watcherCheckExists`, `reloadHashFirst`, `parseMatchesHash`, `rollbackFallback` (poisoned 503 gate). Not modeled: a reload whose parse fails only marks the file unreadable (notice + `file-unreadable` 409, #224); state and disk stay as they were |
+| `backend/src/main/java/dev/folio/service/ManagedPortfolio.java` | `updateState`, `rollbackState`, `markSaved`, `markDeleted`, `adoptMtime` (same SHA, new mtime: the model's fingerprint is the content token, so it is a no-op there), `poison`, `isPoisoned` | `I3` state tracking, deletion & poisoning |
 
 Check whether a change touches covered code:
 ```bash
@@ -98,7 +98,7 @@ node .agents/skills/verify-folio-persistence/scripts/check-settings.mjs --break=
 
 ## Scope & Bounds
 
-- **Default bounds:** `ops=2` Folio operations (`WRITE`, `QUOTE`, `RESTORE`), `ext=2` external filesystem actions (atomic PP Desktop save, half-written in-place save, or external delete/rename), `keep=2` retained snapshots, up to `1` sudden crash/power loss, up to `1` disk I/O failure.
+- **Default bounds:** `ops=2` Folio operations (`WRITE`, `QUOTE`, `RESTORE`, `DELETE`, `CREATE` after delete), `ext=2` external filesystem actions (atomic PP Desktop save, half-written in-place save, or external delete/rename), `keep=2` retained snapshots, up to `1` sudden crash/power loss, up to `1` disk I/O failure.
 - **What this check does NOT cover:**
   - OS/kernel-level non-atomic rename races *within* the `verifyOptimisticGuard -> Files.move` microsecond window (Linux `rename(2)` has no conditional compare-and-swap on file content without `flock`/advisory locking, which PP Desktop does not acquire).
   - Filesystems that ignore `FileChannel.force(true)` or do not support `ATOMIC_MOVE`.

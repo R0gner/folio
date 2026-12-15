@@ -282,6 +282,11 @@ public class QuoteSourceService implements AutoCloseable {
         });
     }
 
+    /** Removes all per-file state stored for a deleted portfolio file. */
+    public void clearFile(String fileId) {
+        updateQuietly(s -> s.lastRefreshFailures.remove(fileId));
+    }
+
     // ---- API keys -------------------------------------------------------------------------------
 
     /**

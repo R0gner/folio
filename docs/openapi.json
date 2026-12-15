@@ -267,6 +267,84 @@
         }
       }
     },
+    "/api/v1/files/{id}" : {
+      "delete" : {
+        "operationId" : "deleteFilesById",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "deleteBackups",
+            "in" : "query",
+            "description" : "Also delete all pre-write snapshots, daily backups and per-file accounting rules (default false)",
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "name" : "expectedRevision",
+            "in" : "query",
+            "description" : "Expected file revision; fails with 409 file-changed if the file was modified in the meantime",
+            "schema" : {
+              "type" : "integer",
+              "format" : "int64",
+              "minimum" : 1
+            }
+          },
+          {
+            "name" : "source",
+            "in" : "query",
+            "description" : "Who made the change, for the audit log",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeleteFileResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/accounting-rules" : {
       "get" : {
         "operationId" : "getFilesByIdAccountingRules",
@@ -4370,11 +4448,25 @@
             "items" : {
               "$ref" : "#/components/schemas/BackupItem"
             }
+          },
+          "dailyBackupsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasCustomAccountingRules" : {
+            "type" : "boolean"
+          },
+          "auditEntriesCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [
           "fileId",
-          "backups"
+          "backups",
+          "dailyBackupsCount",
+          "hasCustomAccountingRules",
+          "auditEntriesCount"
         ]
       },
       "BatchTransactionRequest" : {
@@ -4968,6 +5060,55 @@
           "amount",
           "currency",
           "externalId"
+        ]
+      },
+      "DeleteFileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "deletedBackups" : {
+            "type" : "boolean"
+          },
+          "deletedSnapshotsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "deletedDailyBackupsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keptBackupsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preDeleteSnapshotId" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deletedAccountingRules" : {
+            "type" : "boolean"
+          },
+          "deletedAuditLog" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "fileId",
+          "fileName",
+          "deletedBackups",
+          "deletedSnapshotsCount",
+          "deletedDailyBackupsCount",
+          "keptBackupsCount",
+          "preDeleteSnapshotId",
+          "deletedAccountingRules",
+          "deletedAuditLog"
         ]
       },
       "DeleteTransactionResult" : {

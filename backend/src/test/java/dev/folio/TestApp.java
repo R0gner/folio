@@ -37,15 +37,18 @@ final class TestApp implements AutoCloseable {
 
     final Path dataDir;
     final PortfolioRegistry registry;
+    final QuoteSourceService quoteSources;
     final String base;
     final HttpClient http = HttpClient.newHttpClient();
     private final FolioServer server;
     private final QuoteUpdateService quotes;
     private int rpcId;
 
-    private TestApp(Path dataDir, PortfolioRegistry registry, FolioServer server, QuoteUpdateService quotes, int port) {
+    private TestApp(Path dataDir, PortfolioRegistry registry, QuoteSourceService quoteSources,
+                    FolioServer server, QuoteUpdateService quotes, int port) {
         this.dataDir = dataDir;
         this.registry = registry;
+        this.quoteSources = quoteSources;
         this.server = server;
         this.quotes = quotes;
         this.base = "http://127.0.0.1:" + port;
@@ -97,10 +100,11 @@ final class TestApp implements AutoCloseable {
         QuoteSourceService quoteSources = new QuoteSourceService(dataDir, null, registry);
         quoteSources.start(false);
         quotes.setQuoteSources(quoteSources);
+        writeService.setQuoteSources(quoteSources);
         FolioServer server = new FolioServer(config, registry, calc, quotes, writeService,
             new ImportService(writeService.executor()), rules, quoteSources, new NoticeService(quoteSources, null, registry));
         int port = server.start(0);
-        return new TestApp(dataDir, registry, server, quotes, port);
+        return new TestApp(dataDir, registry, quoteSources, server, quotes, port);
     }
 
     FolioServer server() {
