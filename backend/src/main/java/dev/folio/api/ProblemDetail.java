@@ -51,7 +51,8 @@ public record ProblemDetail(
         if (e instanceof JsonProcessingException j) {
             return JsonInputErrors.isMalformed(j)
                 ? new ProblemDetail(TYPE_PREFIX + "bad-request", "Invalid request", 400, JsonInputErrors.describe(j), instance, null, null)
-                : new ProblemDetail(TYPE_PREFIX + "unprocessable-entity", "Validation failed", 422, JsonInputErrors.describe(j), instance, null, null);
+                : new ProblemDetail(TYPE_PREFIX + "unprocessable-entity", "Validation failed", 422,
+                    JsonInputErrors.describe(j), instance, ErrorCode.INVALID_INPUT.id(), null);
         }
         if (e instanceof HttpResponseException h) return ofHttp(instance, h);
         if (e instanceof IllegalArgumentException) {

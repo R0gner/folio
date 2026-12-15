@@ -1,10 +1,12 @@
 package dev.folio.core.model;
 
+import dev.folio.core.WarningCode;
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.ops.Doc;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Immutable Java 21 request/response records for v0.2.0 write, search, and reconcile operations.
@@ -66,10 +68,25 @@ public final class WriteModels {
         String reason
     ) {}
 
+    /** Non-fatal finding of a write: stable {@code code} + {@code params} for the UI, English {@code message} for agents. */
+    public record WriteWarning(
+        @Doc("Stable warning code; clients translate warnings.<code>.") String code,
+        @Doc("Parameters of the translated warning message.") Map<String, Object> params,
+        @Doc("English warning text for API/MCP clients and logs.") String message
+    ) {
+        public WriteWarning {
+            params = params == null ? Map.of() : Map.copyOf(params);
+        }
+
+        public static WriteWarning of(WarningCode code, Map<String, Object> params, String message) {
+            return new WriteWarning(code.id(), params, message);
+        }
+    }
+
     public record BatchTransactionCoreResult(
         List<CreatedTransactionSummary> created,
         List<SkippedDuplicateItem> skippedDuplicates,
-        List<String> warnings
+        List<WriteWarning> warnings
     ) {}
 
     public record BatchTransactionResponse(
@@ -79,7 +96,7 @@ public final class WriteModels {
         @Nullable String backupId,
         List<CreatedTransactionSummary> created,
         List<SkippedDuplicateItem> skippedDuplicates,
-        List<String> warnings
+        List<WriteWarning> warnings
     ) {}
 
     /**

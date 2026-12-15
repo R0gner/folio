@@ -843,6 +843,16 @@
     "file-exists": "A file “{{name}}” already exists.",
     "file-name-invalid": "The file name may have 1 to 80 letters, digits, spaces, _ - . and must start with a letter or digit.",
     "account-not-found": "This account or depot does not exist (anymore).",
+    "account-exists": "A cash account named “{{name}}” already exists.",
+    "depot-exists": "A depot named “{{name}}” already exists.",
+    "account-currency-locked": "The currency of “{{name}}” cannot change; the account already has transactions.",
+    "account-has-transactions": "“{{name}}” has transactions. Set it inactive instead of deleting it.",
+    "account-is-reference": "“{{name}}” is the reference account of the depot “{{depot}}”.",
+    "account-in-plan": "“{{name}}” is used by the savings plan “{{plan}}”.",
+    "depot-has-transactions": "“{{name}}” has transactions. Set it inactive instead of deleting it.",
+    "batch-validation-failed": "One or more bookings are invalid. Check the entries.",
+    "invalid-input": "The request contains invalid values. Check the entries.",
+    "duplicate-transaction": "This booking already exists.",
     "backup-not-found": "This backup does not exist (anymore).",
     "watchlist-exists": "A watchlist “{{name}}” already exists.",
     "watchlist-not-found": "The watchlist “{{name}}” does not exist (anymore).",
@@ -874,6 +884,11 @@
     "storage-failed": "Folio could not write to its data folder. Check its permissions and free space.",
     "internal-error": "Unexpected server error. Details are listed under Alerts.",
     "unreachable": "Folio is not reachable. Check the connection to the server and try again."
+  },
+  "warnings": {
+    "duplicate-transaction": "Possible duplicate ({{externalId}}): this booking matches an existing booking.",
+    "negative-shares": "“{{security}}” in the depot “{{portfolio}}” has negative shares: {{shares}}.",
+    "no-new-quotes": "No new quotes for “{{security}}”."
   },
   "welcome": {
     "title": "Welcome to Folio",

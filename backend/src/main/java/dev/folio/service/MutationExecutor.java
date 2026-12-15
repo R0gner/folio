@@ -21,6 +21,7 @@ import dev.folio.core.model.ChangeModels.ChangeResult;
 import dev.folio.core.model.ChangeModels.ChangesetRequest;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.model.ChangeModels.OperationInfo;
+import dev.folio.core.model.WriteModels.WriteWarning;
 import dev.folio.core.ops.JsonSchemas;
 import dev.folio.core.ops.OpContext;
 import dev.folio.core.ops.OpOutcome;
@@ -71,7 +72,7 @@ public class MutationExecutor {
 
     public record PlannedChange(Operation<?> op, String ref, Object input) {}
 
-    private record Run(List<ChangeResult> results, List<OpOutcome> outcomes, List<String> warnings) {
+    private record Run(List<ChangeResult> results, List<OpOutcome> outcomes, List<WriteWarning> warnings) {
         boolean changed() {
             return outcomes.stream().anyMatch(OpOutcome::changed);
         }
@@ -233,7 +234,8 @@ public class MutationExecutor {
     private Run run(Client client, List<PlannedChange> changes, boolean preview, String source,
                     Consumer<Object> progress) {
         OpContext ctx = new OpContext(preview, source, new ArrayList<>(), progress);
-        Set<String> negativeBefore = ConsistencyChecks.negativeShares(client);
+        Set<String> negativeBefore = new HashSet<>();
+        for (WriteWarning warning : ConsistencyChecks.negativeShares(client)) negativeBefore.add(warning.message());
         Map<String, String> refs = new HashMap<>();
         Set<String> declaredRefs = new HashSet<>();
         for (PlannedChange c : changes) {
@@ -257,8 +259,8 @@ public class MutationExecutor {
             results.add(new ChangeResult(i, change.op().name(), change.ref(), out.uuid(), out.changed(), out.result()));
         }
         // Booked like PP desktop, which only reports a negative position afterwards (consistency check).
-        for (String finding : ConsistencyChecks.negativeShares(client)) {
-            if (!negativeBefore.contains(finding)) ctx.warn(finding);
+        for (WriteWarning finding : ConsistencyChecks.negativeShares(client)) {
+            if (!negativeBefore.contains(finding.message())) ctx.warn(finding);
         }
         return new Run(results, outcomes, ctx.warnings());
     }
@@ -282,7 +284,8 @@ public class MutationExecutor {
         try {
             return strict.treeToValue(resolved, type);
         } catch (JsonProcessingException e) {
-            throw new ValidationException(prefix + "invalid input: " + JsonInputErrors.describe(e));
+            throw new ValidationException(ErrorCode.INVALID_INPUT, Map.of(),
+                prefix + "invalid input: " + JsonInputErrors.describe(e));
         }
     }
 

@@ -1,13 +1,12 @@
 diff --git a/backend/src/main/java/dev/folio/core/ops/AccountOps.java b/backend/src/main/java/dev/folio/core/ops/AccountOps.java
-index 34e13c2..4cb7ddd 100644
 --- a/backend/src/main/java/dev/folio/core/ops/AccountOps.java
 +++ b/backend/src/main/java/dev/folio/core/ops/AccountOps.java
-@@ -226,7 +226,7 @@ public final class AccountOps {
- 
+@@ -255,7 +255,7 @@ public final class AccountOps {
      private static void requireUniqueDepotName(Client client, String name, Portfolio self) {
          for (Portfolio p : client.getPortfolios()) {
 -            if (p != self && name.equalsIgnoreCase(p.getName())) {
 +            if (p != self && name.equals(p.getName())) {
-                 throw new CoreDuplicateException("A depot named '" + name + "' already exists (uuid=" + p.getUUID() + ").");
+                 throw new CoreDuplicateException(ErrorCode.DEPOT_EXISTS, Map.of("name", name),
+                     "A depot named '" + name + "' already exists (uuid=" + p.getUUID() + ").");
              }
          }

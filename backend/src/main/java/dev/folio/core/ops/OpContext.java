@@ -1,5 +1,6 @@
 package dev.folio.core.ops;
 
+import dev.folio.core.model.WriteModels.WriteWarning;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -13,14 +14,14 @@ import java.util.function.Consumer;
  * @param progress receives progress events of long operations (e.g. one per analyzed import document);
  *                 may be called from worker threads
  */
-public record OpContext(boolean preview, String source, List<String> warnings, Consumer<Object> progress) {
+public record OpContext(boolean preview, String source, List<WriteWarning> warnings, Consumer<Object> progress) {
 
-    public OpContext(boolean preview, String source, List<String> warnings) {
+    public OpContext(boolean preview, String source, List<WriteWarning> warnings) {
         this(preview, source, warnings, event -> {});
     }
 
-    public void warn(String message) {
-        warnings.add(message);
+    public void warn(WriteWarning warning) {
+        warnings.add(warning);
     }
 
     public void report(Object event) {

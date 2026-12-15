@@ -47,7 +47,7 @@ Preconditions:
 ## Gotchas
 
 - Depots cannot drop their reference account once set (`depot.update` has no "none"); the editor offers `None` only while there is none.
-- The currency of an account with bookings is rejected by the server; the error shows above the action bar.
+- The currency of an account with bookings is rejected by the server; the error shows above the action bar in the UI language (`errors.account-currency-locked`), not as raw English detail. Post-save warnings above the booking form are translated via `warnings.<code>` (e.g. `negative-shares`, `duplicate-transaction`).
 - Saving a booking gives it a new UUID (PP re-books it); links to the old UUID answer 404 afterwards.
 - Numbers follow the UI language: `1,5` is 1.5 in German; in English `1.234,5` (the German format) is rejected as not a number and blocks Create. Group separators count only in groups of three before the decimal mark. Drafts are kept per UI language.
 - Deliveries of a security in another currency than the depot's reference account show `Exchange rate`; the amount is in the reference account's currency (cash account, else depot reference account, else file currency).

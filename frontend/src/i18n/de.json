@@ -843,6 +843,16 @@
     "file-exists": "Eine Datei „{{name}}“ gibt es schon.",
     "file-name-invalid": "Der Dateiname darf 1 bis 80 Buchstaben, Ziffern, Leerzeichen, _ - . enthalten und muss mit Buchstabe oder Ziffer beginnen.",
     "account-not-found": "Dieses Konto bzw. Depot gibt es nicht (mehr).",
+    "account-exists": "Ein Verrechnungskonto mit dem Namen „{{name}}“ gibt es schon.",
+    "depot-exists": "Ein Depot mit dem Namen „{{name}}“ gibt es schon.",
+    "account-currency-locked": "Die Währung von „{{name}}“ lässt sich nicht ändern, es gibt schon Buchungen.",
+    "account-has-transactions": "„{{name}}“ hat Buchungen. Statt zu löschen bitte inaktiv setzen.",
+    "account-is-reference": "„{{name}}“ ist das Verrechnungskonto des Depots „{{depot}}“.",
+    "account-in-plan": "„{{name}}“ wird im Sparplan „{{plan}}“ verwendet.",
+    "depot-has-transactions": "„{{name}}“ hat Buchungen. Statt zu löschen bitte inaktiv setzen.",
+    "batch-validation-failed": "Eine oder mehrere Buchungen sind ungültig. Prüfe die Eingaben.",
+    "invalid-input": "Die Anfrage enthält ungültige Werte. Prüfe die Eingaben.",
+    "duplicate-transaction": "Diese Buchung gibt es schon.",
     "backup-not-found": "Dieses Backup gibt es nicht (mehr).",
     "watchlist-exists": "Eine Watchlist „{{name}}“ gibt es schon.",
     "watchlist-not-found": "Die Watchlist „{{name}}“ gibt es nicht (mehr).",
@@ -874,6 +884,11 @@
     "storage-failed": "Folio konnte nicht in seinen Datenordner schreiben. Prüfe Schreibrechte und freien Speicher.",
     "internal-error": "Unerwarteter Serverfehler. Details stehen unter Meldungen.",
     "unreachable": "Folio ist nicht erreichbar. Prüfe die Verbindung zum Server und versuche es erneut."
+  },
+  "warnings": {
+    "duplicate-transaction": "Möglicher Doppeleintrag ({{externalId}}): Diese Buchung passt zu einer vorhandenen Buchung.",
+    "negative-shares": "„{{security}}“ im Depot „{{portfolio}}“ hat negative Anteile: {{shares}}.",
+    "no-new-quotes": "Keine neuen Kurse für „{{security}}“."
   },
   "welcome": {
     "title": "Willkommen bei Folio",
