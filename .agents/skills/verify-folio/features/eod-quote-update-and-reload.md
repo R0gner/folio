@@ -13,7 +13,7 @@ Folio supports manual and scheduled End-of-Day quote refreshes backed by atomic 
 
 - Desktop top bar: click `Refresh EoD quotes`. Mobile: tap `More` (top bar), then `Refresh EoD quotes` (the `Filters` sheet has no refresh).
 - Auth login screen: automatically shown at `/` when `AUTH_MODE=password` and the user is unauthenticated.
-- API: `POST /api/v1/files/{id}/quotes/refresh`, `GET /api/v1/auth/status`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/files`.
+- API: `POST /api/v1/files/{id}/quotes/refresh` (optional `?source=` recorded in the activity log, default `api`), `GET /api/v1/auth/status`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/files`.
 
 ## Driving it with control-folio
 
