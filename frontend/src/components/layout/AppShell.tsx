@@ -109,9 +109,10 @@ function NavSectionHeading({
       <ChevronDown
         aria-hidden="true"
         className={cn(
-          'h-3 w-3 mb-px shrink-0 text-fg-subtle opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform]',
-          !open && '-rotate-90 opacity-100',
-          collapsed && 'opacity-0! group-hover:opacity-0!',
+          'h-3 w-3 mb-px shrink-0 text-fg-subtle group-hover:text-fg-muted transition-[opacity,transform,color]',
+          SIDEBAR_MOTION,
+          !open && '-rotate-90',
+          collapsed ? 'opacity-0' : 'opacity-100',
         )}
       />
       <span
