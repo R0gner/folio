@@ -1,4 +1,4 @@
-# Folio from the GitHub Container Registry. Pin a release (e.g. FOLIO_VERSION=0.3.2)
+# Folio from the GitHub Container Registry. Pin a release (e.g. FOLIO_VERSION=0.3.3)
 # to update deliberately; `latest` follows the newest release.
 services:
   folio:
