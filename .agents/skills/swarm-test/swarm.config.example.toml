@@ -89,7 +89,15 @@ command = "claude -p --model {model} --output-format stream-json --verbose --per
 # model = "haiku"
 # command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 #
-# Other agent CLIs (unverified examples: adjust flags to your CLI version, then run the calibration first):
+# Other agent CLIs (adjust flags to your CLI version; Antigravity `agy` + OpenCode DeepSeek V4.1 Flash is a supported mix):
+# [roles.planner]
+# model = "gemini-4-neon-medium"
+# command = 'agy --model {model} --output-format stream-json --dangerously-skip-permissions --disable-slash-commands --print "Read {prompt_file} and follow every instruction in it completely."'
+#
+# [roles.reviewer]
+# model = "gemini-4-neon-medium"
+# command = 'agy --model {model} --output-format stream-json --dangerously-skip-permissions --disable-slash-commands --print "Read {prompt_file} and follow every instruction in it completely."'
+#
 # [roles.tester]
 # model = "<small model alias>"
 # command = "codex exec --model {model} -"          # adjust flags: prompt on stdin, non-interactive approvals

@@ -612,6 +612,30 @@ class RunnerEdgeTest(unittest.TestCase):
             self.assertEqual(st.task("x1")["status"], "pending")
             st.c.close()
 
+    def test_agy_usage_and_relative_reset_parsing(self):
+        base = 1_765_000_000.0
+        self.assertEqual(swarm.parse_reset("Individual quota reached. Resets in 27m56s.", now=base), base + 27 * 60 + 56)
+        self.assertEqual(swarm.parse_reset("Resets in 2h15m30s", now=base), base + 2 * 3600 + 15 * 60 + 30)
+        self.assertEqual(swarm.parse_reset("Resets in 45s", now=base), base + 45)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "out.jsonl")
+            err = os.path.join(tmp, "err.log")
+            open(err, "w").close()
+            with open(out, "w") as f:
+                f.write(json.dumps({
+                    "event": "result",
+                    "result": {
+                        "status": "ERROR",
+                        "error": "Individual quota reached. Resets in 27m56s.",
+                        "usage": {"input_tokens": 1200, "output_tokens": 300, "thinking_tokens": 450, "cache_read_tokens": 8000},
+                    },
+                }) + "\n")
+            u = swarm.parse_usage(out)
+            self.assertEqual(u, {"tokens_in": 1200, "tokens_out": 750, "cache_read": 8000, "cache_write": 0})
+            cfg = swarm.load_config(None)
+            self.assertTrue(swarm.is_rate_limited(cfg, 0, out, err))
+            self.assertTrue(swarm.is_rate_limited(cfg, 1, out, err))
+
 
 if __name__ == "__main__":
     unittest.main()

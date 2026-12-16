@@ -35,24 +35,50 @@ autonomously within your task and your time box.
 - Coordinator: `SWARM="{{SWARM}}"`, your task `{{TASK_ID}}`, work dir `{{WORKDIR}}` (`$SWARM_CLAIM` is already
   set; the runner sends heartbeats for you).
 
-## Deterministic first (token budget)
+## Deterministic first, visual QA with intent
 
-Use the cheapest layer that can answer the question, in this order:
+Use the cheapest layer that can answer a **data or validation** question, in this order:
 1. **API**: `$CTRL api GET /api/v1/...` (or curl against your instance) for numbers, validation, error codes.
 2. **Fixtures**: pick the preset that contains the edge case (`empty`, `edge-basic`, `multi-currency`,
    `retired`, `oversell`, `negative-cash`, `unicode`, `taxonomies-deep`, `plans`) instead of building data by hand.
 3. **Route smoke**: `node {{CHECKOUT}}/frontend/scripts/e2e-smoke.mjs --url <base> --only <route>` for console
    errors, failed requests and axe violations on a route.
 4. **Page digest / wait-for** for UI content and interactions.
-5. **Screenshots** only for visual claims (layout, overlap, contrast, dark mode). Look at them, then reference
-   them as evidence. Use `deviceScaleFactor: 1`. When reviewing a screenshot, explicitly check visual polish:
-   controls glued together with zero gap, overlapping elements, unintended truncation or awkward wrapping,
-   misaligned items, and headers that do not match the current navigation level.
+5. **Screenshots (Desktop `1440x900` + Mobile `375x812`)**: CI scripts already catch crashes, 5xx, axe rules and
+   touch-target sizes — the unique value of the swarm is catching visual, design-system, and UX defects that
+   scripts cannot judge. Whenever you test a UI page, maintenance mask, modal, or sheet, inspect real screenshots
+   (`deviceScaleFactor: 1`; bundle multiple views with `$PAGE contact-sheet` when helpful) and actively audit:
+
+### Visual polish, Design System & UX checklist (`{{CHECKOUT}}/docs/design-system.md` & `AGENTS.md` §3)
+
+- **Layout & visual craft**: no overlapping elements, no clipped text, no controls glued together with zero gap,
+  no misaligned columns/buttons/badges, no horizontal overflow, and no awkward mid-word wrapping (e.g. a filename
+  or heading crushed into a narrow column next to wide action buttons on mobile).
+- **Header hierarchy**: single navigation-level-accurate title (never duplicate parent + child headers stacked on
+  mobile/tablet); large titles fade smoothly into the top bar on scroll.
+- **Button role consistency**: `default` (filled accent) = the single primary action of an area (Save, or New on
+  editing pages); `secondary` (bordered) = Cancel/Reset/Discard in footers (never `ghost`!) and normal secondary
+  actions; `edit` (light accent) = Edit; `danger` (red text) = Delete trigger; `dangerSolid` (filled red) = final
+  destructive confirmation inside `ConfirmDialog` only; `ghost` = icon buttons and subtle inline actions.
+- **Action placement (Analysis views vs. Maintenance masks)**:
+  - **Analysis pages** (`/`, `/holdings`, `/accounts`, `/transactions`, `/trades`, `/dividends`, `/allocation`,
+    `/performance`): contextual actions belong in the topbar `⋯` menu — no filled "New …" button or FAB.
+  - **Editing / Maintenance pages** (`/watchlists`, `/data/securities`, `/data/plans`, `/data/taxonomies`,
+    `/data/files`, `/data/accounts`): actions belong **visibly** in the header, list, form, or action bar
+    (`PrimaryAction`/FAB for New, visible Delete/Switch/Download/Save) — NOT hidden inside a `⋯` menu.
+- **Canonical overlays & controls**: confirmations use `ConfirmDialog` (2-button footer; secondary destructive
+  actions sit in the body above the footer), colours use `ColorPicker` (never raw `<input type="color">`), inline
+  renaming uses `EditableTitle` without redundant duplicate Name inputs where designed that way.
+- **Logical UX & flow**: single-click `←` Back exits split-view masks cleanly; dirty state, Discard, Save
+  feedback and reload persistence behave predictably; active-first sorting / collapsible inactive groups and
+  empty states make sense; Dark and Light modes both remain crisp and readable.
 
 ## What counts as a finding
 
 Reproducible and concretely wrong: crashes, 5xx, console errors, exceptions in `folio.log`, wrong or
 inconsistent numbers (UI vs API vs MCP, before vs after reload), broken interactions, data not or wrongly
-persisted, files PP core cannot load, broken layout, missing translations, violations of the conventions in
-`AGENTS.md`. Not a finding: taste, feature wishes, behaviour the feature map's Gotchas document, problems of
-your own setup (no network for quotes, fixture lacks data), anything you could not reproduce a second time.
+persisted, files PP core cannot load, broken or visibly messy layout (overlap, awkward wrapping, glued controls,
+double headers), missing translations, illogical navigation/editing flows, and violations of `docs/design-system.md`
+or `AGENTS.md`. Not a finding: ungrounded personal taste, feature wishes, behaviour the feature map's Gotchas
+document, problems of your own setup (no network for quotes, fixture lacks data), anything you could not
+reproduce a second time.

@@ -9,8 +9,11 @@ Feature: `{{FEATURE}}`
 ## How to work
 
 - Work through every case. When something is odd, try one or two variations (other viewport, order, reload) to
-  pin it down. Use the deterministic layers first (rules, "Deterministic first"); take a screenshot only for a
-  visual claim.
+  pin it down. Use API/fixtures/digest for data and validation checks, and **always visually inspect screenshots**
+  (Desktop `1440x900` + Mobile `375x812`) on UI pages, masks, dialogs and sheets against the Visual Polish,
+  Design System & UX Flow checklist in `RULES.md` (layout/overlap/spacing/alignment, awkward mid-word wrapping,
+  button roles, analysis `⋯` vs visible maintenance-mask actions, logical Back/Save flows, Dark + Light contrast).
+  Even while running a functional UI case, stay alert for visual or UX glitches in the screenshots you view.
 - Before recording a finding, ask: **could a deterministic check catch this?** (an API assertion, a golden
   report, a unit test of `lib/`, the e2e route smoke, a lint/convention rule, an i18n parity check). Put the
   answer into `--check-hint`.
