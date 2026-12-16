@@ -54,3 +54,5 @@ Preconditions:
 - In read-only or demo mode a mask opened by link shows the reason above the form and has no Save, Delete or Duplicate.
 - The security picker lists every security of the file (no search yet).
 - Drafts are per browser tab session; another tab does not see them.
+- `MaskLayout` shows the read-only Notice on list-only views as well as editors, keeps the desktop split-view editor sticky, renders a tablet (`md..lg`) Back button above the open editor pane, and uses container-query header stacking (`@[34rem]`) plus soft `<wbr />` filename breaks so titles never crush beside action buttons.
+- Mobile top-bar controls (`MobileFilterSheet` and More `BottomSheet`) honor `topBarScope` (`analysis` / `object` / `app`), render visible group separators, and never steal focus back when a sheet action navigates to a form with `autoFocus`.

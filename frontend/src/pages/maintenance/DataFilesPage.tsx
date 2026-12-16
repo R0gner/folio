@@ -59,6 +59,7 @@ export function DataFilesPage() {
           <PageHeader
             title={t('data.files.title')}
             actionsLayout="inline"
+            actionsHiddenOnMobile
             actions={
               <PrimaryAction
                 label={t('data.files.new')}
@@ -344,24 +345,26 @@ function FileDeleteDialog({
     onOpenChange(next);
   };
 
-  const handleConfirmDelete = (removeBackups: boolean) => {
+  const handleConfirmDelete = async (removeBackups: boolean) => {
     const wasActive = file.id === selectedFileId;
     const remaining = files
       .filter((f) => f.id !== file.id)
       .sort((a, b) => a.name.localeCompare(b.name, locale));
     const nextActive = wasActive ? (remaining[0] ?? null) : null;
 
-    deleteMutation.mutate(
-      { fileId: file.id, deleteBackups: removeBackups, expectedRevision: file.revision },
-      {
-        onSuccess: () => {
-          setDeleteBackups(false);
-          setConfirmName('');
-          onOpenChange(false);
-          onDeleted(file.name, remaining.length, nextActive?.name ?? null);
-        },
-      },
-    );
+    try {
+      await deleteMutation.mutateAsync({
+        fileId: file.id,
+        deleteBackups: removeBackups,
+        expectedRevision: file.revision,
+      });
+      setDeleteBackups(false);
+      setConfirmName('');
+      onOpenChange(false);
+      onDeleted(file.name, remaining.length, nextActive?.name ?? null);
+    } catch {
+      // Error surfaced inline via deleteMutation.error in the dialog.
+    }
   };
 
   if (isEmpty) {
@@ -425,7 +428,7 @@ function FileDeleteDialog({
   const backupSummary = !backupsLoaded ? '–' : backupParts.length > 0 ? backupParts.join(' · ') : t('data.files.backupsNone');
   const showBackupToggle = totalBackupsCount > 0 || hasCustomRules;
 
-  const backupOffHint =
+  const backupOffHintBase =
     snapshotsCount > 0 && dailyBackupsCount > 0
       ? t('data.files.deleteBackupsOffHint', { snapshots: snapshotsCount, daily: dailyBackupsCount })
       : snapshotsCount > 0
@@ -433,6 +436,10 @@ function FileDeleteDialog({
         : dailyBackupsCount > 0
           ? t('data.files.deleteBackupsOffHintDailyOnly', { daily: dailyBackupsCount })
           : t('data.files.deleteBackupsOffHintRulesOnly');
+  const backupOffHint =
+    totalBackupsCount > 0 && hasCustomRules
+      ? `${backupOffHintBase} ${t('data.files.deleteBackupsOffHintAlsoRules')}`
+      : backupOffHintBase;
 
   return (
     <BottomSheet
@@ -520,9 +527,11 @@ function FileDeleteDialog({
               onCheckedChange={setDeleteBackups}
               disabled={busy}
               label={
-                totalBackupsCount > 0
-                  ? t('data.files.deleteBackupsLabel', { count: totalBackupsCount })
-                  : t('data.files.deleteRulesOnlyLabel')
+                totalBackupsCount > 0 && hasCustomRules
+                  ? t('data.files.deleteBackupsAndRulesLabel', { count: totalBackupsCount })
+                  : totalBackupsCount > 0
+                    ? t('data.files.deleteBackupsLabel', { count: totalBackupsCount })
+                    : t('data.files.deleteRulesOnlyLabel')
               }
               className="w-full justify-between text-left text-fg"
             />

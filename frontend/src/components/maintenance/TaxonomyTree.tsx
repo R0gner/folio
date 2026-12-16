@@ -274,7 +274,7 @@ export function TaxonomyTree({
         <EmptyState title={t('data.taxonomies.noFilterMatch')} />
       ) : (
         <ul className="divide-y divide-border/60">
-          {visible.map((item) => {
+          {visible.map((item, index) => {
             const isSelected = item.node.id === selectedCategoryId;
             const isCollapsed = collapsed.has(item.node.id) && !isFiltering;
             const isDragging = draggedId === item.node.id;
@@ -439,16 +439,18 @@ export function TaxonomyTree({
               </div>
             );
 
+            // Include parent + index so duplicate PP category IDs (e.g. sample.xml regions) never leave stale DOM rows.
+            const rowKey = `${item.parentId}:${item.node.id}:${index}`;
             return !isDesktop && !readOnly ? (
               <SwipeTreeRow
-                key={item.node.id}
+                key={rowKey}
                 deleteLabel={t('data.taxonomies.deleteCategoryFor', { name: item.node.name })}
                 onSwipeDelete={() => onRequestDelete(item)}
               >
                 {rowContent}
               </SwipeTreeRow>
             ) : (
-              <li key={item.node.id}>{rowContent}</li>
+              <li key={rowKey}>{rowContent}</li>
             );
           })}
         </ul>

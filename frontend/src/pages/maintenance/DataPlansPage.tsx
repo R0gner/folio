@@ -67,6 +67,7 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
             <PageHeader
               title={t('data.plans.title')}
               actionsLayout="inline"
+              actionsHiddenOnMobile
               actions={
                 <PrimaryAction label={t('data.plans.new')} onClick={create} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
               }

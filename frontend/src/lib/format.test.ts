@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { IsoDate } from '@/api/types';
 import {
+  escapeHtml,
   formatBytes,
   formatCompactAxis,
   formatCurrency,
@@ -153,4 +154,10 @@ test('formatBytes', () => {
   expect(formatBytes(1_310_720, 'en')).toBe('1.3 MB');
   expect(formatBytes(-1, 'en')).toBe('—');
   expect(formatBytes(Number.POSITIVE_INFINITY, 'en')).toBe('—');
+});
+
+test('escapeHtml neutralizes markup in chart tooltip strings', () => {
+  expect(escapeHtml('<script>alert("x")</script> & <b>A\'B</b>')).toBe(
+    '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;A&#39;B&lt;/b&gt;',
+  );
 });

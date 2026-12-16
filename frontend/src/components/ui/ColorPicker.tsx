@@ -76,7 +76,11 @@ export function ColorPicker({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [coords, setCoords] = useState<{ top: number; left: number; maxHeight: number }>({
+    top: 0,
+    left: 0,
+    maxHeight: 520,
+  });
   const [positioned, setPositioned] = useState(false);
 
   const normalized = normalizeHex(value) ?? COLOR_PALETTE[0].hex;
@@ -91,7 +95,8 @@ export function ColorPicker({
     }
   }, []);
 
-  // Desktop popover positioning: stay below trigger when space allows, flip above otherwise, clamp horizontally.
+  // Desktop popover positioning: stay strictly below or above the trigger (never covering it), constraining
+  // maxHeight with internal scrolling when expanded spectrum exceeds available vertical space.
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
     const popover = popoverRef.current;
@@ -102,13 +107,15 @@ export function ColorPicker({
     const vh = window.innerHeight;
     const maxLeft = Math.max(VIEWPORT_MARGIN, vw - popRect.width - VIEWPORT_MARGIN);
     const left = Math.min(Math.max(VIEWPORT_MARGIN, rect.left), maxLeft);
-    const spaceBelow = vh - rect.bottom - VIEWPORT_MARGIN;
-    const spaceAbove = rect.top - VIEWPORT_MARGIN;
-    const top =
-      spaceBelow >= popRect.height + POPOVER_GAP || spaceBelow >= spaceAbove
-        ? Math.min(rect.bottom + POPOVER_GAP, Math.max(VIEWPORT_MARGIN, vh - popRect.height - VIEWPORT_MARGIN))
-        : Math.max(VIEWPORT_MARGIN, rect.top - popRect.height - POPOVER_GAP);
-    setCoords({ top: Math.round(top), left: Math.round(left) });
+    const spaceBelow = Math.max(0, vh - rect.bottom - VIEWPORT_MARGIN - POPOVER_GAP);
+    const spaceAbove = Math.max(0, rect.top - VIEWPORT_MARGIN - POPOVER_GAP);
+    const openBelow = spaceBelow >= popRect.height || spaceBelow >= spaceAbove;
+    const maxHeight = Math.max(160, Math.floor(openBelow ? spaceBelow : spaceAbove));
+    const clampedHeight = Math.min(popRect.height, maxHeight);
+    const top = openBelow
+      ? rect.bottom + POPOVER_GAP
+      : Math.max(VIEWPORT_MARGIN, rect.top - clampedHeight - POPOVER_GAP);
+    setCoords({ top: Math.round(top), left: Math.round(left), maxHeight });
     setPositioned(true);
   }, []);
 
@@ -210,7 +217,7 @@ export function ColorPicker({
             role="dialog"
             aria-label={dialogTitle}
             tabIndex={-1}
-            style={{ top: coords.top, left: coords.left }}
+            style={{ top: coords.top, left: coords.left, maxHeight: coords.maxHeight }}
             className={cn(
               'fixed z-50 w-[21rem] max-w-[calc(100vw-1rem)] max-h-[calc(100vh-1rem)] overflow-y-auto rounded-xl border border-border-strong bg-surface p-3.5 text-fg shadow-xl focus:outline-none',
               !positioned && 'opacity-0',

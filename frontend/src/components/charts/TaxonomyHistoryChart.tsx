@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { IsoDate, TaxonomyHistorySeries } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
+import { escapeHtml, formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
 import { EChart } from './EChart';
 import { CHART_PALETTE, getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
@@ -75,7 +75,7 @@ export function TaxonomyHistoryChart({
             .map(
               (it) =>
                 `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-                  <span><span style="display:inline-block;width:7px;height:7px;border-radius:99px;background:${it.color ?? '#6366f1'};margin-right:5px"></span>${it.seriesName ?? ''}</span>
+                  <span><span style="display:inline-block;width:7px;height:7px;border-radius:99px;background:${it.color ?? '#6366f1'};margin-right:5px"></span>${escapeHtml(it.seriesName ?? '')}</span>
                   <strong>${formatCurrency(it.value, currency, locale)}</strong>
                 </div>`,
             )

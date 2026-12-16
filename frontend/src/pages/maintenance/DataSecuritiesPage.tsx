@@ -77,6 +77,7 @@ export function DataSecuritiesPage() {
               <PageHeader
                 title={t('data.securities.title')}
                 actionsLayout="inline"
+                actionsHiddenOnMobile
                 actions={
                   <PrimaryAction label={t('data.securities.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
                 }

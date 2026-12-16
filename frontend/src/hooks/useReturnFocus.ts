@@ -20,6 +20,18 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
   return useCallback((event: Event) => {
     const el = opener.current;
     opener.current = null;
+    // If closing the sheet navigated to a view that already focused a field outside the dialog
+    // (e.g. More -> New account autoFocus), keep that focus instead of pulling it back to the trigger.
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !active.closest('[role="dialog"]') &&
+      active !== el
+    ) {
+      event.preventDefault();
+      return;
+    }
     // Gone (a menu item, a row that was removed): keep Radix's default (its trigger, if any).
     if (!el?.isConnected) return;
     event.preventDefault();

@@ -26,9 +26,12 @@ interface PageHeaderProps {
   adornment?: ReactNode;
   /** Right side: page controls (section) or a key figure / switch (detail). */
   actions?: ReactNode;
-  /** `stack` places actions below title/subtitle on narrow screens; `inline` keeps them beside the title.
+  /** `stack` places actions below title/subtitle on narrow panes/screens; `inline` keeps them beside the title.
    *  Defaults to `stack` for `section` and `inline` for `detail`/`pane`. */
   actionsLayout?: 'stack' | 'inline';
+  /** Section only: `actions` renders no inline content on phones (e.g. a desktop-only `<PrimaryAction>` with a fixed FAB),
+   *  so the mobile header strip hides instead of leaving an empty bordered band. */
+  actionsHiddenOnMobile?: boolean;
   /** Section only: full-width rows below title and actions (search, filters). */
   children?: ReactNode;
   /** Section only: the page's one key figure, large (e.g. Depotwert on Holdings); details go in the list header. */
@@ -85,6 +88,7 @@ function SectionHeader({
   subtitle,
   actions,
   actionsLayout = 'stack',
+  actionsHiddenOnMobile = false,
   children,
   tabs,
   figure,
@@ -93,7 +97,8 @@ function SectionHeader({
   const { setScrolledSectionTitle } = usePortfolio();
   const reportInView = useCallback((inView: boolean | null) => setScrolledSectionTitle(inView === false ? title : null), [title, setScrolledSectionTitle]);
   const titleRef = useTitleInView(reportInView);
-  const hasTopRow = Boolean(subtitle || actions || figure);
+  const hasTopRow = Boolean(subtitle || figure || (actions && !actionsHiddenOnMobile));
+  const hasDesktopTopRow = Boolean(subtitle || figure || actions);
   const topRow = (padded: boolean) => (
     <div
       className={cn(
@@ -101,7 +106,7 @@ function SectionHeader({
         padded && 'px-3.5 py-3 md:p-0',
         // Desktop: controls that do not fit next to the title move below it instead of squeezing it.
         actionsLayout === 'inline' ? 'flex-row items-center' : 'flex-col md:flex-row md:flex-wrap md:items-center',
-        !hasTopRow && 'hidden md:flex print:flex',
+        !hasTopRow && (hasDesktopTopRow ? 'hidden md:flex print:flex' : 'hidden md:flex print:flex'),
       )}
     >
       <div className="min-w-0">
@@ -145,13 +150,29 @@ function SectionHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-2.5 px-3.5 py-3 md:p-0 border-b border-border md:border-none bg-surface md:bg-transparent',
-        !hasTopRow && !children && 'hidden md:flex print:flex',
+        'flex flex-col gap-2.5 md:p-0 md:border-none md:bg-transparent',
+        hasTopRow || children ? 'px-3.5 py-3 border-b border-border bg-surface' : 'p-0 border-none bg-transparent',
+        !hasTopRow && !children && !actions && 'hidden md:flex print:flex',
         className,
       )}
     >
-      {topRow(false)}
-      {children}
+      {!hasTopRow && !children && actions ? (
+        <>
+          {/* Keep desktop-only PrimaryAction mounted so its fixed mobile FAB still renders without a 25px header strip. */}
+          <div className="md:hidden">{actions}</div>
+          <div className="hidden md:flex print:flex justify-between gap-2.5 items-center">
+            <div className="min-w-0">
+              <h1 ref={titleRef} data-page-title className="text-xl font-semibold tracking-tight text-fg break-words">{title}</h1>
+            </div>
+            {actions}
+          </div>
+        </>
+      ) : (
+        <>
+          {topRow(false)}
+          {children}
+        </>
+      )}
     </div>
   );
 }
@@ -180,6 +201,22 @@ function useTitleInView<T extends HTMLElement = HTMLHeadingElement>(report: (inV
   return titleRef;
 }
 
+/** Inserts `<wbr />` after `_`, `.`, and `-` so long filenames wrap cleanly at boundaries instead of mid-word. */
+function renderBreakableTitle(text: string): ReactNode {
+  if (!/[_.-]/.test(text)) return text;
+  const parts = text.split(/([_.-])/);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span key={idx}>
+        {part}
+        <wbr />
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 function LargeTitleHeader({
   framed,
   title,
@@ -203,34 +240,37 @@ function LargeTitleHeader({
   useEffect(() => () => setDetailTitle(null), [setDetailTitle]);
 
   const header = (
-    <div
-      className={cn(
-        stack ? 'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between' : 'flex items-start justify-between gap-3',
-        !framed && className,
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <div ref={titleRef} className="flex items-center gap-2 min-w-0">
-          {leading}
-          {editableTitle ? (
-            <EditableTitle value={title} as={framed ? 'h1' : 'h2'} pageTitle {...editableTitle} />
-          ) : (
-            <Heading
-              data-page-title
-              className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words"
-            >
-              {title}
-            </Heading>
-          )}
-          {adornment}
+    <div className={cn(stack && '@container', !framed && className)}>
+      <div
+        className={cn(
+          stack
+            ? 'flex flex-col gap-3 @[34rem]:flex-row @[34rem]:items-start @[34rem]:justify-between'
+            : 'flex items-start justify-between gap-3',
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <div ref={titleRef} className="flex items-center gap-2 min-w-0">
+            {leading}
+            {editableTitle ? (
+              <EditableTitle value={title} as={framed ? 'h1' : 'h2'} pageTitle {...editableTitle} />
+            ) : (
+              <Heading
+                data-page-title
+                className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words"
+              >
+                {renderBreakableTitle(title)}
+              </Heading>
+            )}
+            {adornment}
+          </div>
+          {subtitle}
         </div>
-        {subtitle}
+        {actions && (
+          <div className={cn('flex items-center gap-2', stack ? 'flex-wrap @[34rem]:shrink-0' : 'shrink-0')}>
+            {actions}
+          </div>
+        )}
       </div>
-      {actions && (
-        <div className={cn('flex items-center gap-2', stack ? 'flex-wrap sm:shrink-0' : 'shrink-0')}>
-          {actions}
-        </div>
-      )}
     </div>
   );
 

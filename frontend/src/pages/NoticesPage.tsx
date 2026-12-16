@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, CircleAlert, CircleCheck, CirclePause, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -62,6 +62,12 @@ export function NoticesPage() {
   const query = useNoticesQuery();
   const [chosen, setChosen] = useState<AlertTab | null>(null);
   const data = query.data;
+  // Lock the auto-selected initial tab once data loads so resolving the last error stays on Errors ("No errors").
+  useEffect(() => {
+    if (chosen === null && data) {
+      setChosen(data.errorLog.length > 0 && data.notices.length === 0 ? 'errors' : 'warnings');
+    }
+  }, [chosen, data]);
   const tab: AlertTab = chosen ?? (data && data.errorLog.length > 0 && data.notices.length === 0 ? 'errors' : 'warnings');
 
   return (

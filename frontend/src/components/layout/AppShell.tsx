@@ -13,6 +13,7 @@ import { FolioLogo } from '@/components/ui/FolioLogo';
 import { PageActionBar } from '@/components/ui/PageMenu';
 import type { PageAction } from '@/lib/pageActions';
 import { PageActionsContext } from '@/hooks/usePageActions';
+import { useAuth } from '@/hooks/useAuth';
 import { useBack } from '@/hooks/useAppNavigation';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -209,6 +210,7 @@ function NavItem({
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const { authMode } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { detailTitle, largeTitleInView, scrolledSectionTitle } = usePortfolio();
@@ -551,53 +553,63 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}
-          <div className="flex md:hidden items-center gap-0.5 shrink-0">
-            <MobileFilterSheet onOpen={dismissAllChartTooltips} />
+          {(() => {
+            const barScope = topBarScope(location.pathname);
+            const showMore = barScope !== 'app' || pageActions.length > 0 || authMode === 'password';
+            return (
+              <div className="flex md:hidden items-center gap-0.5 shrink-0">
+                <MobileFilterSheet scope={barScope} onOpen={dismissAllChartTooltips} />
 
-            <BottomSheet
-              open={settingsDrawerOpen}
-              onOpenChange={handleSettingsOpenChange}
-              phoneOnly
-              title={t('controls.more')}
-              trigger={
-                <Button variant="ghost" size="icon" aria-label={t('controls.more')} className="h-11 w-11 text-fg-muted hover:text-fg">
-                  <EllipsisVertical className="h-4 w-4" />
-                </Button>
-              }
-            >
-              {/* One ⋯ on phones: the page's own actions (edit, new …) above the app-wide ones. */}
-              {pageActions.length > 0 && (
-                <div className="-mx-1 mb-3 pb-3 border-b border-border space-y-0.5">
-                  {pageActions.map(({ id, label, icon: Icon, onSelect, group }, i) => (
-                    <button
-                      key={id}
-                      type="button"
-                      data-action={id}
-                      onClick={() => {
+                {showMore && (
+                  <BottomSheet
+                    open={settingsDrawerOpen}
+                    onOpenChange={handleSettingsOpenChange}
+                    phoneOnly
+                    title={t('controls.more')}
+                    trigger={
+                      <Button variant="ghost" size="icon" aria-label={t('controls.more')} className="h-11 w-11 text-fg-muted hover:text-fg">
+                        <EllipsisVertical className="h-4 w-4" />
+                      </Button>
+                    }
+                  >
+                    {/* One ⋯ on phones: the page's own actions (edit, new …) above the app-wide ones. */}
+                    {pageActions.length > 0 && (
+                      <div className={cn('-mx-1 space-y-0.5', (barScope !== 'app' || authMode === 'password') && 'mb-3 pb-3 border-b border-border')}>
+                        {pageActions.map(({ id, label, icon: Icon, onSelect, group }, i) => (
+                          <div key={id}>
+                            {i > 0 && group !== pageActions[i - 1]?.group && (
+                              <div role="separator" className="my-1.5 border-t border-border" />
+                            )}
+                            <button
+                              type="button"
+                              data-action={id}
+                              onClick={() => {
+                                setSettingsDrawerOpen(false);
+                                onSelect();
+                              }}
+                              className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-left text-fg hover:bg-surface-hover active:bg-surface-hover cursor-pointer"
+                            >
+                              {Icon && <Icon className="h-4 w-4 text-fg-muted shrink-0" aria-hidden="true" />}
+                              <span className="truncate">{label}</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <SettingsControls
+                      layout="mobile"
+                      scope={barScope}
+                      onOpenImport={() => {
                         setSettingsDrawerOpen(false);
-                        onSelect();
+                        dismissAllChartTooltips();
+                        setImportModalOpen(true);
                       }}
-                      className={cn(
-                        'w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-left text-fg hover:bg-surface-hover active:bg-surface-hover cursor-pointer',
-                        i > 0 && group !== pageActions[i - 1]?.group && 'mt-1.5',
-                      )}
-                    >
-                      {Icon && <Icon className="h-4 w-4 text-fg-muted shrink-0" aria-hidden="true" />}
-                      <span className="truncate">{label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <SettingsControls
-                layout="mobile"
-                onOpenImport={() => {
-                  setSettingsDrawerOpen(false);
-                  dismissAllChartTooltips();
-                  setImportModalOpen(true);
-                }}
-              />
-            </BottomSheet>
-          </div>
+                    />
+                  </BottomSheet>
+                )}
+              </div>
+            );
+          })()}
         </header>
 
         {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop (no bottom nav padding!) */}

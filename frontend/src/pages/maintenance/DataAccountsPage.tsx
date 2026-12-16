@@ -97,8 +97,18 @@ export function DataAccountsPage() {
     data && target && target !== NEW_ACCOUNT && target !== NEW_DEPOT && !matchedAccount && !matchedDepot,
   );
 
-  // Sync mobile tab and inactive disclosure when a deep link or route target opens an item.
+  // Sync mobile tab and inactive disclosure only when navigating to a new target (never on refetch after save).
+  const syncedTargetRef = useRef<string | undefined>(undefined);
   useEffect(() => {
+    const key = target ? `${routeKind ?? ''}:${target}:${Boolean(matchedAccount)}:${Boolean(matchedDepot)}` : undefined;
+    if (!target) {
+      syncedTargetRef.current = undefined;
+      return;
+    }
+    if (!isCreatingDepot && !isCreatingAccount && !matchedAccount && !matchedDepot) return;
+    if (syncedTargetRef.current === `${routeKind ?? ''}:${target}`) return;
+    syncedTargetRef.current = `${routeKind ?? ''}:${target}`;
+    void key;
     if (isCreatingDepot || matchedDepot) {
       setMobileTab('depots');
       if (matchedDepot?.retired) setInactiveDepotsOpen(true);
@@ -106,7 +116,7 @@ export function DataAccountsPage() {
       setMobileTab('accounts');
       if (matchedAccount?.retired) setInactiveAccountsOpen(true);
     }
-  }, [isCreatingAccount, isCreatingDepot, matchedAccount, matchedDepot]);
+  }, [routeKind, target, isCreatingAccount, isCreatingDepot, matchedAccount, matchedDepot]);
 
   const openTarget = (next?: string) => navigate(dataAccountPath(next), { replace: true });
   const toggleUuid = (uuid: string) => {
@@ -869,7 +879,7 @@ function AccountInlineEditor({
 
   const canSave = v.name.trim().length > 0;
 
-  const save = () => {
+  const save = async () => {
     const c = draft.changed;
     const input: Record<string, unknown> = { uuid: account.uuid };
     if (c.name !== undefined) input.name = v.name.trim();
@@ -877,22 +887,24 @@ function AccountInlineEditor({
     if (c.note !== undefined) input.note = v.note.trim();
     if (c.active !== undefined) input.retired = !v.active;
     const changes: Change[] = [{ op: 'account.update', input }];
-    saveMutation.mutate(changes, {
-      onSuccess: () => {
-        draft.reset();
-        onClose();
-      },
-    });
+    try {
+      await saveMutation.mutateAsync(changes);
+      draft.reset();
+      onClose();
+    } catch {
+      // Failure surfaced inline via saveMutation.
+    }
   };
 
-  const remove = () => {
-    deleteMutation.mutate([{ op: 'account.delete', input: { uuid: account.uuid } }], {
-      onSuccess: () => {
-        draft.reset();
-        setConfirmDelete(false);
-        onClose();
-      },
-    });
+  const remove = async () => {
+    try {
+      await deleteMutation.mutateAsync([{ op: 'account.delete', input: { uuid: account.uuid } }]);
+      draft.reset();
+      setConfirmDelete(false);
+      onClose();
+    } catch {
+      // Failure surfaced inline via deleteMutation.
+    }
   };
 
   return (
@@ -1210,7 +1222,7 @@ function DepotInlineEditor({
 
   const canSave = v.name.trim().length > 0;
 
-  const save = () => {
+  const save = async () => {
     const c = draft.changed;
     const ref = v.referenceAccountUuid === NO_REFERENCE ? undefined : v.referenceAccountUuid;
     const input: Record<string, unknown> = { uuid: depot.uuid };
@@ -1219,22 +1231,24 @@ function DepotInlineEditor({
     if (c.note !== undefined) input.note = v.note.trim();
     if (c.active !== undefined) input.retired = !v.active;
     const changes: Change[] = [{ op: 'depot.update', input }];
-    saveMutation.mutate(changes, {
-      onSuccess: () => {
-        draft.reset();
-        onClose();
-      },
-    });
+    try {
+      await saveMutation.mutateAsync(changes);
+      draft.reset();
+      onClose();
+    } catch {
+      // Failure surfaced inline via saveMutation.
+    }
   };
 
-  const remove = () => {
-    deleteMutation.mutate([{ op: 'depot.delete', input: { uuid: depot.uuid } }], {
-      onSuccess: () => {
-        draft.reset();
-        setConfirmDelete(false);
-        onClose();
-      },
-    });
+  const remove = async () => {
+    try {
+      await deleteMutation.mutateAsync([{ op: 'depot.delete', input: { uuid: depot.uuid } }]);
+      draft.reset();
+      setConfirmDelete(false);
+      onClose();
+    } catch {
+      // Failure surfaced inline via deleteMutation.
+    }
   };
 
   return (

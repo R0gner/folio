@@ -5,9 +5,11 @@ import { CategorySearch, CategoryTree } from '@/components/domain/CategoryFilter
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
+import { useHasUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useScopeOptions, type ScopeOption } from '@/hooks/useScopeOptions';
 import { cn } from '@/lib/cn';
+import type { TopBarScope } from '@/lib/routes';
 
 type Level = 'main' | 'file' | 'depot' | 'category';
 
@@ -67,7 +69,7 @@ function ChoiceList({
  * value; each opens a level in the same sheet ("Zurück" discards, "Übernehmen" applies and goes up,
  * "Zurücksetzen" resets the draft). No nested sheets or popups.
  */
-export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
+export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () => void; scope?: TopBarScope }) {
   const { t } = useTranslation();
   const {
     files,
@@ -82,13 +84,18 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
   } = usePortfolio();
   const { portfolios, accounts } = useScopeOptions();
   const categories = useCategoryOptions();
+  const unsaved = useHasUnsavedEdits();
   const [open, setOpen] = useState(false);
   const [level, setLevel] = useState<Level>('main');
   const [choice, setChoice] = useState('');
   const [draft, setDraft] = useState<string[]>([]);
   const [search, setSearch] = useState('');
 
-  const filtersActive = filter !== 'all';
+  const showPortfolioFilters = scope === 'analysis';
+  const showFileSwitcher = scope !== 'app' && files.length > 1;
+  if (!showPortfolioFilters && !showFileSwitcher) return null;
+
+  const filtersActive = showPortfolioFilters && filter !== 'all';
   const allDepots: ScopeOption = { value: 'all', label: t('controls.allDepots') };
   const depotLabel = [...portfolios, ...accounts].find((o) => o.value === depotFilter)?.label ?? allDepots.label;
   const fileOptions = files.map((f) => ({ value: f.id, label: f.name }));
@@ -153,7 +160,7 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
       );
       break;
     default:
-      footer = (
+      footer = showPortfolioFilters ? (
         <Button
           variant="secondary"
           onClick={() => {
@@ -164,10 +171,10 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
         >
           {t('controls.reset')}
         </Button>
-      );
+      ) : undefined;
       body = (
         <>
-          {files.length > 1 && (
+          {showFileSwitcher && !unsaved && (
             <NavRow
               label={t('controls.portfolioFile')}
               value={selectedFile?.name ?? ''}
@@ -175,8 +182,16 @@ export function MobileFilterSheet({ onOpen }: { onOpen?: () => void }) {
               onClick={() => enter('file')}
             />
           )}
-          <NavRow label={t('controls.depotFilter')} value={depotLabel} active={depotFilter !== 'all'} onClick={() => enter('depot')} />
-          {categories.tree.length > 0 && (
+          {showFileSwitcher && unsaved && (
+            <li className="px-5 py-3 text-sm text-fg-muted" title={t('controls.fileLockedUnsaved')}>
+              <span className="block text-base text-fg-muted">{t('controls.portfolioFile')}</span>
+              <span className="block truncate text-sm">{selectedFile?.name ?? ''}</span>
+            </li>
+          )}
+          {showPortfolioFilters && (
+            <NavRow label={t('controls.depotFilter')} value={depotLabel} active={depotFilter !== 'all'} onClick={() => enter('depot')} />
+          )}
+          {showPortfolioFilters && categories.tree.length > 0 && (
             <NavRow
               label={t('controls.categoryFilter')}
               value={categories.label}
