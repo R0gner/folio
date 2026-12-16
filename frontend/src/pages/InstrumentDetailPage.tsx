@@ -242,6 +242,19 @@ export function InstrumentDetailPage() {
     if (requestedTab && hasData) activityRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [uuid, requestedTab, hasData]);
 
+  // On phones, if the user already scrolled into the activity list (so PageTabs are stuck under the
+  // 48px top bar), switching tabs keeps PageTabs pinned at the top of the list instead of landing
+  // halfway down another tab or bouncing back up to the chart.
+  const selectActivityTab = (next: SecurityTab) => {
+    setActiveTab(next);
+    if (window.matchMedia('(max-width: 767px)').matches && activityRef.current) {
+      const anchorY = activityRef.current.getBoundingClientRect().top + window.scrollY - 48;
+      if (window.scrollY > anchorY) {
+        window.scrollTo({ top: Math.max(0, anchorY), behavior: 'instant' });
+      }
+    }
+  };
+
   if (detailQuery.isError) {
     return (
       <Page>
@@ -418,30 +431,37 @@ export function InstrumentDetailPage() {
 
       {/* Unified activity card: Transactions (N) | Trades (M) | Dividends (K) */}
       {(isInitialLoading || hasHistory) && (
-        <div ref={activityRef}>
+        <div ref={activityRef} className="scroll-mt-12 md:scroll-mt-14">
           <PageSection>
-            <PageTabs
-              value={activeTab}
-              onValueChange={setActiveTab}
-              ariaLabel={t('instrument.transactions')}
-              className="md:px-4"
-              tabs={[
-                {
-                  value: 'transactions',
-                  label: t('transactions.title'),
-                  icon: ArrowLeftRight,
-                  count: isInitialLoading ? undefined : transactions.length,
-                },
-                { value: 'trades', label: t('trades.title'), icon: TrendingUp, count: tradesQuery.data?.trades.length },
-                {
-                  value: 'dividends',
-                  label: t('dividends.dividendsLabel'),
-                  icon: Coins,
-                  count: isInitialLoading ? undefined : dividends.length,
-                },
-              ]}
-            />
-            <TabPanel index={SECURITY_TABS.indexOf(activeTab)} className="md:space-y-0">
+            <div className="folio-sticky-tabs max-md:sticky max-md:top-12 max-md:z-20 bg-surface">
+              <PageTabs
+                value={activeTab}
+                onValueChange={selectActivityTab}
+                ariaLabel={t('instrument.transactions')}
+                className="md:px-4"
+                tabs={[
+                  {
+                    value: 'transactions',
+                    label: t('transactions.title'),
+                    icon: ArrowLeftRight,
+                    count: isInitialLoading ? undefined : transactions.length,
+                  },
+                  { value: 'trades', label: t('trades.title'), icon: TrendingUp, count: tradesQuery.data?.trades.length },
+                  {
+                    value: 'dividends',
+                    label: t('dividends.dividendsLabel'),
+                    icon: Coins,
+                    count: isInitialLoading ? undefined : dividends.length,
+                  },
+                ]}
+              />
+            </div>
+            {/* On phones, guarantee enough height below sticky PageTabs so swiping to a short or empty
+                tab (e.g. Dividends) keeps PageTabs pinned right under the 48px top bar without jumping. */}
+            <TabPanel
+              index={SECURITY_TABS.indexOf(activeTab)}
+              className="md:space-y-0 max-md:[--folio-sticky-top:calc(3rem+45px)] max-md:min-h-[calc(100dvh-3rem-45px-1.5rem)]"
+            >
             {activeTab === 'trades' ? (
               <ListHeader
                 summary={

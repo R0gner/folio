@@ -1162,6 +1162,7 @@ function PatternsTab({
           <code>DetailSheet</code>, <code>display</code> is read-only.
         </p>
         <ListHeader
+          sticky={false}
           summary={
             <>
               <span className="font-semibold text-fg">€24,550.50</span> · {filteredRows.length} positions

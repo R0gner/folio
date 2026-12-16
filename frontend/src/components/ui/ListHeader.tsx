@@ -23,6 +23,8 @@ export interface ListHeaderProps<F extends string> {
   sort?: { state: SortState<F>; options: readonly SortOption<F>[] };
   /** Filter icon (dot when active) → sheet with `FilterGroup`s, "Zurücksetzen" and "Fertig". */
   filter?: { activeCount: number; onReset: () => void; children: ReactNode };
+  /** Mobile (< md): stick below the top bar (or sticky PageTabs) while scrolling the list (default true). */
+  sticky?: boolean;
   className?: string;
   /**
    * Switch between views of the same data (Liste | Donut), always the rightmost control so it never
@@ -44,7 +46,15 @@ const ICON_BUTTON =
  * instead of dropdowns and search takes over the whole row while it is open; from md the search
  * field sits inline, so the filter (and its active dot) stays next to it.
  */
-export function ListHeader<F extends string>({ summary, search, sort, filter, views, className }: ListHeaderProps<F>) {
+export function ListHeader<F extends string>({
+  summary,
+  search,
+  sort,
+  filter,
+  views,
+  sticky = true,
+  className,
+}: ListHeaderProps<F>) {
   const { t } = useTranslation();
   // Phones (< md): search is an icon that turns the row into the field; desktop shows the field inline.
   const desktop = useMediaQuery(DESKTOP_QUERY);
@@ -94,7 +104,11 @@ export function ListHeader<F extends string>({ summary, search, sort, filter, vi
 
   return (
     <div
-      className={cn('flex items-center gap-1 min-h-[52px] px-3.5 md:px-4 border-b border-border bg-surface', className)}
+      className={cn(
+        'flex items-center gap-1 min-h-[52px] px-3.5 md:px-4 border-b border-border bg-surface',
+        sticky && 'max-md:sticky max-md:top-[var(--folio-sticky-top,3rem)] max-md:z-[15]',
+        className,
+      )}
     >
       {search && searching && !desktop ? (
         <>
