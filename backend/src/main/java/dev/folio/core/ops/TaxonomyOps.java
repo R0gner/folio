@@ -335,7 +335,8 @@ public final class TaxonomyOps {
     private static void requireUniqueName(Client client, String name, Taxonomy self) {
         for (Taxonomy t : client.getTaxonomies()) {
             if (t != self && t.getName() != null && t.getName().trim().equalsIgnoreCase(name.trim())) {
-                throw new CoreDuplicateException("A taxonomy named '" + t.getName() + "' already exists (" + t.getId() + ").");
+                throw new CoreDuplicateException(ErrorCode.TAXONOMY_EXISTS, java.util.Map.of("name", t.getName()),
+                    "A taxonomy named '" + t.getName() + "' already exists (" + t.getId() + ").");
             }
         }
     }
@@ -343,7 +344,8 @@ public final class TaxonomyOps {
     private static void requireUniqueSibling(Classification parent, String name, Classification self) {
         for (Classification c : parent.getChildren()) {
             if (c != self && c.getName() != null && c.getName().trim().equalsIgnoreCase(name.trim())) {
-                throw new CoreDuplicateException("Category '" + c.getName() + "' already exists here (" + c.getId() + ").");
+                throw new CoreDuplicateException(ErrorCode.CATEGORY_EXISTS, java.util.Map.of("name", c.getName()),
+                    "Category '" + c.getName() + "' already exists here (" + c.getId() + ").");
             }
         }
     }

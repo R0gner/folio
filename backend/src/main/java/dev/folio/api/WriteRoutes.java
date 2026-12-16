@@ -71,7 +71,14 @@ public class WriteRoutes {
     private static final ApiParam PORTFOLIO_UUID = ApiParam.string("portfolioUuid", "Target depot UUID");
     private static final ApiParam ACCOUNT_UUID = ApiParam.string("accountUuid", "Target cash account UUID");
 
-    public record CreateFileRequest(String name, String baseCurrency, String format, String source) {}
+    public record CreateFileRequest(
+        String name,
+        String baseCurrency,
+        String format,
+        String source,
+        @dev.folio.core.model.Nullable String accountName,
+        @dev.folio.core.model.Nullable String depotName
+    ) {}
 
     private final WriteService writeService;
     private final ImportService importService;
@@ -93,7 +100,7 @@ public class WriteRoutes {
             CreateFileRequest req = parseBody(ctx, CreateFileRequest.class);
             ctx.status(201);
             return writeService.createFile(req.name(), req.baseCurrency(), req.format(),
-                req.source() != null ? req.source() : "api");
+                req.source() != null ? req.source() : "api", req.accountName(), req.depotName());
         }).body(CreateFileRequest.class).status(201);
 
         api.post("/api/v1/files/import", FileSummary.class, ctx -> {

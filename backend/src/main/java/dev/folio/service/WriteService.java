@@ -96,6 +96,12 @@ public class WriteService {
      */
     public PortfolioRegistry.FileSummary createFile(String fileName, String baseCurrency, String format, String source)
             throws IOException {
+        return createFile(fileName, baseCurrency, format, source, null, null);
+    }
+
+    public PortfolioRegistry.FileSummary createFile(String fileName, String baseCurrency, String format, String source,
+                                                    String accountName, String depotName)
+            throws IOException {
         requireWritable();
         String stem = fileName == null ? "" : fileName.trim();
         String fmt = format == null || format.isBlank() ? null : format.trim().toLowerCase(java.util.Locale.ROOT);
@@ -122,9 +128,24 @@ public class WriteService {
         if (name.abuchen.portfolio.money.CurrencyUnit.getInstance(currency) == null) {
             throw new ValidationException("Unknown currency '" + baseCurrency + "'.");
         }
+        String initialAccount = accountName == null ? "" : accountName.trim();
+        String initialDepot = depotName == null ? "" : depotName.trim();
         java.nio.file.Path target = newFileTarget(stem, fmt);
         name.abuchen.portfolio.model.Client client = new name.abuchen.portfolio.model.Client();
         client.setBaseCurrency(currency);
+        name.abuchen.portfolio.model.Account createdAccount = null;
+        if (!initialAccount.isEmpty()) {
+            createdAccount = new name.abuchen.portfolio.model.Account(initialAccount);
+            createdAccount.setCurrencyCode(currency);
+            client.addAccount(createdAccount);
+        }
+        if (!initialDepot.isEmpty()) {
+            name.abuchen.portfolio.model.Portfolio createdDepot = new name.abuchen.portfolio.model.Portfolio(initialDepot);
+            if (createdAccount != null) {
+                createdDepot.setReferenceAccount(createdAccount);
+            }
+            client.addPortfolio(createdDepot);
+        }
         java.nio.file.Path tmp = registry.dataDir().resolve(".folio-new-" + java.util.UUID.randomUUID() + ".tmp");
         try {
             readAdapter.saveNew(client, tmp, fmt.equals("xml"));

@@ -31,6 +31,8 @@ public enum ErrorCode {
     DUPLICATE_TRANSACTION("duplicate-transaction"),
     INSTRUMENT_NOT_FOUND("instrument-not-found"),
     TAXONOMY_NOT_FOUND("taxonomy-not-found"),
+    TAXONOMY_EXISTS("taxonomy-exists"),
+    CATEGORY_EXISTS("category-exists"),
     TRANSACTION_NOT_FOUND("transaction-not-found"),
     BACKUP_NOT_FOUND("backup-not-found"),
     WATCHLIST_EXISTS("watchlist-exists"),

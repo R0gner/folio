@@ -259,6 +259,8 @@ export interface CreateFileRequest {
   baseCurrency?: string;
   format?: string;
   source?: string;
+  accountName?: string;
+  depotName?: string;
 }
 
 export interface CreateInput {

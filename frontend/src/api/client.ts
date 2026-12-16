@@ -681,11 +681,17 @@ export const api = {
       ? Promise.resolve<InstrumentsResponse>({ fileId, instruments: [] })
       : request<InstrumentsResponse>(`/files/${encodeURIComponent(fileId)}/instruments`),
 
-  /** New, empty portfolio file in the data folder. */
-  createFile: (name: string, baseCurrency: string) =>
+  /** New, empty portfolio file in the data folder (optionally seeded with an initial account and depot). */
+  createFile: (name: string, baseCurrency: string, options?: { accountName?: string; depotName?: string }) =>
     request<PortfolioFileSummary>('/files', {
       method: 'POST',
-      body: JSON.stringify({ name, baseCurrency, source: 'web-ui' } satisfies CreateFileRequest),
+      body: JSON.stringify({
+        name,
+        baseCurrency,
+        source: 'web-ui',
+        ...(options?.accountName ? { accountName: options.accountName } : {}),
+        ...(options?.depotName ? { depotName: options.depotName } : {}),
+      } satisfies CreateFileRequest),
     }),
 
   /** Copies an existing Portfolio Performance file into the data folder. */
