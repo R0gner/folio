@@ -72,6 +72,10 @@ Use the cheapest layer that can answer a **data or validation** question, in thi
 - **Logical UX & flow**: single-click `←` Back exits split-view masks cleanly; dirty state, Discard, Save
   feedback and reload persistence behave predictably; active-first sorting / collapsible inactive groups and
   empty states make sense; Dark and Light modes both remain crisp and readable.
+- **Real mobile touch interaction**: when testing mobile viewports (`375x812`), emulate a real touch device
+  (`hasTouch: true, isMobile: true`) and drive navigation via real `tap()` interactions (opening the top-left
+  hamburger menu drawer, tapping nav links, More sheet, tabs, and form controls) instead of only jumping via
+  `page.goto()`. Never ignore a tap timeout or an `element is inert` error — that is a critical usability bug.
 
 ## What counts as a finding
 

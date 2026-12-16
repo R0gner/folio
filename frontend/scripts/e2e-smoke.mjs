@@ -197,6 +197,9 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     // The app shell's main (not the welcome/login screen); the gallery renders standalone.
     const shell = route === '/dev/components' ? 'main' : '#folio-main';
     if (!(await page.locator(shell).count())) problems.push(`${shell} not rendered`);
+    // Guard against stuck modal/portal inert state blocking every tap & click in the app (v0.3.1 regression).
+    const rootInert = await page.evaluate(() => Boolean(document.getElementById('root')?.inert));
+    if (rootInert) problems.push('#root is inert while no modal/select is open');
     // --read-only (instance started with FOLIO_READ_ONLY=true): no mask may offer an enabled control (#479, #483, #508, #535).
     if (READ_ONLY && route.startsWith('/data/')) {
       const enabled = await page.locator('#folio-main form :is(input, textarea, select, button):enabled').count();
@@ -280,6 +283,62 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           else if (fill.gap > 2) problems.push(`taxonomies ${view}: chart ${fill.height}px leaves the page ${fill.gap}px off the window bottom`);
         }
         await types.getByRole('button', { name: 'Donut' }).click();
+      }
+    }
+    // Interactive touch navigation check (phone dark on '/'): proves hamburger tap opens the mobile drawer,
+    // navigates to Holdings, and closes the drawer cleanly under real touch emulation (hasTouch: true).
+    if (phone && theme === 'dark' && route === '/') {
+      const menuBtn = page.getByRole('button', { name: 'Open navigation menu' });
+      const drawer = page.locator('#folio-mobile-nav-drawer');
+      try {
+        await menuBtn.tap({ timeout: 3000 });
+        await waitUntil(async () => (await drawer.getAttribute('aria-modal')) === 'true', {
+          timeout: 3000,
+          interval: 50,
+          label: 'mobile nav drawer to open',
+        });
+        await drawer.getByRole('link', { name: 'Holdings' }).tap({ timeout: 3000 });
+        await waitUntil(
+          async () => new URL(page.url()).pathname === '/holdings' && (await drawer.getAttribute('aria-modal')) === 'false',
+          { timeout: 4000, interval: 50, label: 'mobile nav drawer to navigate to /holdings and close' },
+        );
+        await page.goto(baseUrl + route, { waitUntil: 'load' });
+        await settle('[aria-busy="true"]');
+      } catch (e) {
+        problems.push(`mobile touch nav drawer failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    // Interactive Select inert & WCAG aria-hidden-focus check (desktop dark on '/'): #root must become inert
+    // ONLY while the Select menu is open (preventing aria-hidden-focus) and immediately revert to non-inert on close.
+    if (!phone && theme === 'dark' && route === '/') {
+      const trigger = page.getByRole('combobox', { name: 'Accounts & depots' });
+      if (await trigger.count()) {
+        try {
+          await trigger.click({ timeout: 3000 });
+          await waitUntil(async () => (await page.locator('.folio-select[data-state="open"]').count()) > 0, {
+            timeout: 3000,
+            interval: 50,
+            label: 'Select popup to open',
+          });
+          const openInert = await page.evaluate(() => Boolean(document.getElementById('root')?.inert));
+          if (!openInert) problems.push('open Select did not mark #root inert');
+          if (!READ_ONLY) {
+            const openAxe = await new AxeBuilder({ page }).withRules(['aria-hidden-focus']).analyze();
+            if (openAxe.violations.length > 0) {
+              problems.push(`open Select triggered aria-hidden-focus (${openAxe.violations[0].nodes.length} node(s))`);
+            }
+          }
+          await page.keyboard.press('Escape');
+          await waitUntil(async () => (await page.locator('.folio-select[data-state="open"]').count()) === 0, {
+            timeout: 3000,
+            interval: 50,
+            label: 'Select popup to close',
+          });
+          const closedInert = await page.evaluate(() => Boolean(document.getElementById('root')?.inert));
+          if (closedInert) problems.push('#root stayed inert after closing Select');
+        } catch (e) {
+          problems.push(`interactive Select check failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
       }
     }
     // The read-only pass checks write guards only; axe runs in the normal pass (the read-only notice badge differs).
