@@ -17,7 +17,7 @@ interface PageTabsProps<T extends string> {
   onValueChange: (value: T) => void;
   tabs: readonly PageTab<T>[];
   ariaLabel: string;
-  /** Phones: swipe left/right anywhere on the page to switch tabs. Off for tabs inside a section. */
+  /** Phones: swipe left/right anywhere on the page to switch tabs (default on; disable only in gallery demos). */
   swipe?: boolean;
   className?: string;
 }

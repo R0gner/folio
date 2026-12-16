@@ -118,7 +118,7 @@ Every `<Button>` carries one explicit semantic role.
   - **Custom color support:** Validated `#RRGGBB` monospace hex input + expandable pure-React 2D HSV saturation/brightness square and hue slider so any color imported from Portfolio Performance remains losslessly editable.
   - **Contextual secondary helpers:** Optional `parentColor` ("Inherit parent") and `usedColors` ("Auto colour", picks the least-used swatch via `pickAutoColor`), always rendered as `variant="secondary"` buttons.
 - **`EditableTitle` (`components/ui/EditableTitle.tsx`):** Inline-editable heading for maintenance masks (wired via `PageHeader editableTitle=` so `[data-page-title]` and top-bar scroll takeover stay intact):
-  - **View mode:** Large heading plus compact `variant="ghost"` pencil button (`tap:h-11 tap:w-11` on touch). On fine-pointer desktop, hovering the title shows a subtle affordance and clicking either title or pencil enters edit mode; on touch, only the pencil opens edit mode.
+  - **View mode:** Large heading plus compact `variant="ghost"` pencil button (`tap:h-11 tap:w-11` on touch). Clicking or tapping either the title or the pencil enters edit mode; hovering the title shows a subtle background affordance on hover-capable devices.
   - **Edit mode:** Auto-focused `<Input>` with `variant="default"` Save (`Check`, `busy` guard) and `variant="secondary"` Cancel (`X`) buttons (`gap-2`), supporting `Enter` to save, `Escape` to cancel, empty/unchanged validation, and inline `MutationError`.
   - **Read-only (`disabled`):** Renders a clean static heading with no edit trigger or hover interaction.
 
@@ -126,7 +126,7 @@ Every `<Button>` carries one explicit semantic role.
 
 | Purpose | Component | Behavior |
 |---|---|---|
-| Different views of a page (e.g., General \| Quote sources \| Rules) | `PageTabs` + `TabPanel` | Gliding underline, sticky under top bar, phone swipe (`swipe={false}` inside sections). Never nest tab bars. |
+| Different views of a page (e.g., General \| Quote sources \| Rules) | `PageTabs` + `TabPanel` | Gliding underline, sticky under top bar, phone swipe across all app `PageTabs` (ignores charts/inputs/scrollers). Never nest tab bars. |
 | Mode inside one view (e.g., Monthly \| Yearly, Preview \| Edit) | `SegmentedControl` | Compact pill (`h-8` + 44 px `::after` hit area) with sliding thumb. |
 | Presentation switch of the same list (e.g., List \| Donut) | `ListHeader views=` | Rightmost control in the list header so it never shifts position. |
 | Chart range selection | `TimeframeBar` + `PeriodPicker` | 6 fixed presets + custom PP reporting periods (`h-8` + 44 px `::after` hit area). |

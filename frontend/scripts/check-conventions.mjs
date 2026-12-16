@@ -239,10 +239,12 @@ for (const f of code) {
 }
 
 // Swipe tabs and swipe-to-remove rows fight over the same gesture: never on one page.
+// Only a PagedList with both `removable` and `renderMobileRow` renders SwipeRow on phones
+// (table-only PagedLists without `renderMobileRow` render an inline delete button instead).
 for (const f of code) {
   if (!f.path.startsWith('pages/') || f.path === GALLERY) continue;
   const swipeTabs = /<PageTabs(?![^>]*swipe=\{false\})/.test(f.text);
-  if (swipeTabs && /\bremovable=/.test(f.text)) {
+  if (swipeTabs && /\bremovable=/.test(f.text) && /\brenderMobileRow=/.test(f.text)) {
     report(f.path, 1, 'swipe-conflict', 'A page with swipe PageTabs cannot have removable (swipe) rows (AGENTS.md "List rows").');
   }
 }

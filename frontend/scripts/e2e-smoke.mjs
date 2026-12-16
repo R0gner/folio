@@ -308,6 +308,80 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         problems.push(`mobile touch nav drawer failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    // Interactive touch EditableTitle check (phone dark on /data/taxonomies/:id): tapping either the
+    // pencil button or the title heading must open and keep open the inline rename input.
+    if (phone && theme === 'dark' && !READ_ONLY && /^\/data\/taxonomies\/(?!new$)[^/?]+$/.test(route)) {
+      const renameInput = page.getByRole('textbox', { name: 'Rename classification' });
+      const pencilBtn = page.getByRole('button', { name: 'Rename classification' });
+      const cancelBtn = page.getByRole('button', { name: 'Cancel' });
+      const heading = page.locator('#folio-main h1[data-page-title]');
+      try {
+        await pencilBtn.tap({ timeout: 3000 });
+        await waitUntil(async () => (await renameInput.count()) === 1 && (await renameInput.isVisible()), {
+          timeout: 3000,
+          interval: 50,
+          label: 'EditableTitle input to open on pencil tap',
+        });
+        await cancelBtn.tap({ timeout: 3000 });
+        await waitUntil(async () => (await heading.count()) === 1 && (await heading.isVisible()), {
+          timeout: 3000,
+          interval: 50,
+          label: 'EditableTitle heading to return after cancel',
+        });
+        await heading.tap({ timeout: 3000 });
+        await waitUntil(async () => (await renameInput.count()) === 1 && (await renameInput.isVisible()), {
+          timeout: 3000,
+          interval: 50,
+          label: 'EditableTitle input to open on heading tap',
+        });
+        await cancelBtn.tap({ timeout: 3000 });
+        await waitUntil(async () => (await heading.count()) === 1 && (await heading.isVisible()), {
+          timeout: 3000,
+          interval: 50,
+          label: 'EditableTitle heading to return after second cancel',
+        });
+      } catch (e) {
+        problems.push(`mobile EditableTitle touch check failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    // Interactive horizontal swipe tab check (phone dark on security detail & security maintenance):
+    // swiping left/right on the tab panel switches PageTabs consistently across all tabbed pages.
+    if (
+      phone &&
+      theme === 'dark' &&
+      (/^\/securities\/[^/?]+$/.test(route) || /^\/data\/securities\/(?!new$)[^/?]+$/.test(route))
+    ) {
+      const tabs = page.locator('#folio-main [role="tab"]');
+      const panel = page.locator('#folio-main [role="tabpanel"]').first();
+      if ((await tabs.count()) >= 2 && (await panel.count()) === 1) {
+        try {
+          const initialTab = (await page.locator('#folio-main [role="tab"][aria-selected="true"]').first().innerText()).trim();
+          const expectedNext = (await tabs.nth(1).innerText()).trim();
+          const swipePanel = (fromX, toX) =>
+            panel.evaluate((el, [x1, x2]) => {
+              const rect = el.getBoundingClientRect();
+              const y = Math.min(window.innerHeight - 40, Math.max(rect.top + 20, 200));
+              const tStart = new Touch({ identifier: 1, target: el, clientX: x1, clientY: y, pageX: x1, pageY: y });
+              const tEnd = new Touch({ identifier: 1, target: el, clientX: x2, clientY: y, pageX: x2, pageY: y });
+              el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [tStart], changedTouches: [tStart] }));
+              el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [tEnd] }));
+            }, [fromX, toX]);
+          await swipePanel(290, 80);
+          await waitUntil(
+            async () => (await page.locator('#folio-main [role="tab"][aria-selected="true"]').first().innerText()).trim() === expectedNext,
+            { timeout: 3000, interval: 50, label: `swipe left to select tab "${expectedNext}"` },
+          );
+          await swipePanel(80, 290);
+          await waitUntil(
+            async () => (await page.locator('#folio-main [role="tab"][aria-selected="true"]').first().innerText()).trim() === initialTab,
+            { timeout: 3000, interval: 50, label: `swipe right to return to tab "${initialTab}"` },
+          );
+          await settle('[aria-busy="true"]');
+        } catch (e) {
+          problems.push(`mobile PageTabs swipe check failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    }
     // Interactive Select inert & WCAG aria-hidden-focus check (desktop dark on '/'): #root must become inert
     // ONLY while the Select menu is open (preventing aria-hidden-focus) and immediately revert to non-inert on close.
     if (!phone && theme === 'dark' && route === '/') {
