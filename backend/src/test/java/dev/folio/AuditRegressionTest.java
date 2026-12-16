@@ -73,11 +73,12 @@ class AuditRegressionTest {
         registry.loadOrReloadFile(file2);
         PortfolioClientAdapter sabotagedAdapter = new PortfolioClientAdapter() {
             @Override
-            public void save(name.abuchen.portfolio.model.Client client, Path targetFile, char[] password) throws IOException {
-                super.save(client, targetFile, password);
+            public String save(name.abuchen.portfolio.model.Client client, Path targetFile, char[] password) throws IOException {
+                String sha = super.save(client, targetFile, password);
                 // Simulate external PP Desktop edit landing on the live file right before atomic rename!
                 String content = Files.readString(file2) + "\n<!-- mid-save desktop edit -->\n";
                 Files.writeString(file2, content);
+                return sha;
             }
         };
         PersistenceService guardedPersistence = new PersistenceService(sabotagedAdapter, false, 7, 5);
@@ -101,7 +102,7 @@ class AuditRegressionTest {
         // Adapter that fails on save so we test snapshot rollback (no ghost mutations)
         PortfolioClientAdapter failingSaveAdapter = new PortfolioClientAdapter() {
             @Override
-            public void save(name.abuchen.portfolio.model.Client client, Path targetFile, char[] password) throws IOException {
+            public String save(name.abuchen.portfolio.model.Client client, Path targetFile, char[] password) throws IOException {
                 throw new IOException("Simulated disk full during save");
             }
         };
