@@ -200,7 +200,7 @@ function SecurityEditor({
             adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
             subtitle={<p className="text-xs text-fg-muted mt-0.5">{[security.isin, security.wkn, security.currency].filter(Boolean).join(' · ')}</p>}
           />
-          <PageTabs value={tab} onValueChange={onTab} tabs={tabs} ariaLabel={t('data.securities.title')} swipe={false} className="mt-2" />
+          <PageTabs value={tab} onValueChange={onTab} tabs={tabs} ariaLabel={t('data.securities.title')} className="mt-2" />
         </PageSection>
       )}
       <TabPanel index={index}>

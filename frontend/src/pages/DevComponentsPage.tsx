@@ -725,7 +725,7 @@ function PrimitivesTab() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
             <div className="space-y-1.5">
               <div className="text-xs font-medium text-fg-muted">
-                EditableTitle (mouse click title or pencil; touch taps pencil)
+                EditableTitle (click or tap title or pencil)
               </div>
               <EditableTitle
                 as="h3"

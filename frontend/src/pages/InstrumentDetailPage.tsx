@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/Button';
 import { CardContent } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
-import { PageTabs } from '@/components/ui/PageTabs';
+import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -424,7 +424,6 @@ export function InstrumentDetailPage() {
               value={activeTab}
               onValueChange={setActiveTab}
               ariaLabel={t('instrument.transactions')}
-              swipe={false}
               className="md:px-4"
               tabs={[
                 {
@@ -442,6 +441,7 @@ export function InstrumentDetailPage() {
                 },
               ]}
             />
+            <TabPanel index={SECURITY_TABS.indexOf(activeTab)} className="md:space-y-0">
             {activeTab === 'trades' ? (
               <ListHeader
                 summary={
@@ -628,6 +628,7 @@ export function InstrumentDetailPage() {
                 })}
               />
             )}
+            </TabPanel>
           </PageSection>
         </div>
       )}

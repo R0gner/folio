@@ -4,10 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { MutationError } from '@/components/ui/QueryState';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/cn';
-
-const FINE_POINTER_QUERY = '(pointer: fine)';
 
 export interface EditableTitleProps {
   /** Current saved title. */
@@ -42,8 +39,8 @@ export interface EditableTitleProps {
 /**
  * Inline-editable heading primitive for maintenance masks:
  * - View mode shows the heading (`data-page-title` when `pageTitle` is set) alongside a subtle pencil button
- *   (`44 px` touch target on touch input). On mouse desktop (`pointer: fine`), hovering the title shows a subtle
- *   affordance and clicking either the title or the pencil enters edit mode; on touch, only the pencil does.
+ *   (`44 px` touch target on touch input). Clicking or tapping either the title or the pencil enters edit mode;
+ *   on hover-capable devices, hovering the title shows a subtle background affordance.
  * - Edit mode swaps in an auto-focused `<Input>` with `default` Save (`Check`, `busy`) and `secondary` Cancel
  *   (`X`) buttons (`Enter` saves, `Escape` cancels), validating non-empty / unchanged text and rendering any
  *   save failure inline via `MutationError`.
@@ -67,7 +64,6 @@ export function EditableTitle({
   className,
 }: EditableTitleProps) {
   const { t } = useTranslation();
-  const isFinePointer = useMediaQuery(FINE_POINTER_QUERY);
   const [internalEditing, setInternalEditing] = useState(false);
   const isEditing = !disabled && (controlledEditing ?? internalEditing);
   const [draft, setDraft] = useState(value);
@@ -75,6 +71,8 @@ export function EditableTitle({
   const inputRef = useRef<HTMLInputElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const wasEditingRef = useRef(false);
+  const onResetErrorRef = useRef(onResetError);
+  onResetErrorRef.current = onResetError;
 
   const setEditing = useCallback(
     (next: boolean) => {
@@ -89,7 +87,7 @@ export function EditableTitle({
     if (isEditing && !wasEditingRef.current) {
       setDraft(value);
       setEmptyError(false);
-      onResetError?.();
+      onResetErrorRef.current?.();
       requestAnimationFrame(() => {
         inputRef.current?.focus();
         inputRef.current?.select();
@@ -100,7 +98,7 @@ export function EditableTitle({
       });
     }
     wasEditingRef.current = isEditing;
-  }, [isEditing, value, onResetError]);
+  }, [isEditing, value]);
 
   const resolvedEditLabel = editLabel ?? t('editableTitle.rename');
   const resolvedInputLabel = inputLabel ?? resolvedEditLabel;
@@ -231,11 +229,11 @@ export function EditableTitle({
     <div className={cn('group/editable inline-flex items-center gap-1 min-w-0 max-w-full', className)}>
       <Heading
         data-page-title={pageTitle ? '' : undefined}
-        onClick={isFinePointer ? openEdit : undefined}
-        title={isFinePointer ? resolvedEditLabel : undefined}
+        onClick={openEdit}
+        title={resolvedEditLabel}
         className={cn(
           defaultHeadingClasses,
-          isFinePointer && 'cursor-pointer rounded-md -mx-1.5 px-1.5 transition-colors hover:bg-surface-hover',
+          'cursor-pointer rounded-md -mx-1.5 px-1.5 transition-colors hover:bg-surface-hover',
           headingClassName,
         )}
       >

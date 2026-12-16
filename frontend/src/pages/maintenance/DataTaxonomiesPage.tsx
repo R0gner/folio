@@ -139,16 +139,20 @@ export function DataTaxonomiesPage() {
   // Keep a ref to any pending undo-delete so navigating Back, switching taxonomies, unmounting, or reloading flushes it.
   const pendingUndoRef = useRef<{ taxonomyId: string; id: string } | null>(null);
 
+  const deleteMutate = deleteMutation.mutate;
   const flushPendingViaMutation = useCallback(() => {
     const pending = pendingUndoRef.current;
     if (!pending) return;
     pendingUndoRef.current = null;
     setPendingUndoDelete(null);
-    deleteMutation.mutate([{ op: 'category.delete', input: { taxonomyId: pending.taxonomyId, id: pending.id } }]);
-  }, [deleteMutation]);
+    deleteMutate([{ op: 'category.delete', input: { taxonomyId: pending.taxonomyId, id: pending.id } }]);
+  }, [deleteMutate]);
 
   useEffect(() => {
     setEditingTitle(false);
+  }, [target]);
+
+  useEffect(() => {
     // Navigating Back to /data/taxonomies or switching taxonomy keeps DataTaxonomiesPage mounted: flush pending delete now.
     if (pendingUndoRef.current && pendingUndoRef.current.taxonomyId !== target) {
       flushPendingViaMutation();
