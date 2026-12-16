@@ -131,7 +131,9 @@ export function AssignVehiclesSheet({
       <div className="space-y-2">
         <MutationError mutation={mutation} />
         {candidates.length === 0 ? (
-          <EmptyState title={t('data.taxonomies.noAssignableVehicles')} />
+          <EmptyState
+            title={search.trim() ? t('data.taxonomies.noSearchMatches') : t('data.taxonomies.noAssignableVehicles')}
+          />
         ) : (
           <ul className="divide-y divide-border/70 -mx-1">
             {candidates.map((v) => {
@@ -289,7 +291,9 @@ export function QuickAssignUnassignedSheet({
       <div className="space-y-2">
         <MutationError mutation={mutation} />
         {visible.length === 0 ? (
-          <EmptyState title={t('data.taxonomies.allAssigned')} />
+          <EmptyState
+            title={search.trim() ? t('data.taxonomies.noSearchMatches') : t('data.taxonomies.allAssigned')}
+          />
         ) : (
           <ul className="divide-y divide-border/70">
             {visible.map((v) => (

@@ -4,7 +4,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaxonomyCategory } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { escapeHtml, formatCurrency, formatPercent } from '@/lib/format';
 import { EChart } from './EChart';
 import { CHART_PALETTE, getChartThemeTokens } from './chartTheme';
 
@@ -90,7 +90,7 @@ export function TreemapChart({ categories, currency, ariaLabel, className, fillV
               ? ` (${formatPercent(weight, locale, { isRatio: true })})`
               : '';
           return `<div style="font-variant-numeric:tabular-nums">
-            <div style="font-weight:600;margin-bottom:2px">${name}</div>
+            <div style="font-weight:600;margin-bottom:2px">${escapeHtml(name)}</div>
             <div>${formatCurrency(value, currency, locale)}${weightPart}</div>
           </div>`;
         },
@@ -116,7 +116,7 @@ export function TreemapChart({ categories, currency, ariaLabel, className, fillV
           upperLabel: {
             show: true,
             height: 22,
-            color: '#ffffff',
+            color: tokens.textColor,
             fontSize: 11,
             fontWeight: 600,
           },

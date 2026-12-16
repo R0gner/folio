@@ -320,3 +320,13 @@ export function formatBytes(bytes: number, locale: SupportedLocale): string {
   if (bytes >= 1024) return `${fmt.format(bytes / 1024)} KB`;
   return `${bytes} B`;
 }
+
+/** Escapes dynamic text interpolated into ECharts HTML tooltip formatters so names cannot inject DOM/markup. */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}

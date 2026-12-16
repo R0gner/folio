@@ -133,7 +133,8 @@ export function EditableTitle({
 
   const trimmed = draft.trim();
   const unchanged = trimmed === value.trim();
-  const canSave = trimmed.length > 0 && !unchanged;
+  // Keep Save enabled when the input is cleared so both clicking Save and pressing Enter trigger the empty-name alert.
+  const canSubmit = !unchanged;
 
   const submit = async () => {
     if (busy) return;
@@ -196,7 +197,7 @@ export function EditableTitle({
             variant="default"
             size="iconSm"
             busy={busy}
-            disabled={!canSave}
+            disabled={!canSubmit}
             aria-label={t('data.save')}
             title={t('data.save')}
             className="shrink-0"

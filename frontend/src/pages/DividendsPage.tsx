@@ -48,7 +48,7 @@ export function DividendsPage() {
   const activeCurrency = data?.currency ?? currency;
 
   const isInitialLoading = !data && dividendsQuery.isPending;
-  const hasInterest = (data?.totalInterest ?? 0) > 0;
+  const hasInterest = (data?.totalInterest ?? 0) !== 0;
 
   return (
     <Page>

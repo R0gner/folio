@@ -252,12 +252,24 @@ export function weightOnParentChange(
   return followsDefault ? toPercent(freeWeight(flat, root, nextParentId), locale) : weight;
 }
 
+export type PercentParseResult =
+  | { kind: 'ok'; weight: number }
+  | { kind: 'nan' }
+  | { kind: 'range' };
+
+/** Distinguishes unparseable input from out-of-range numbers (0..100 %) for clear form error messages. */
+export function parsePercentInput(text: string, locale: string): PercentParseResult {
+  const n = parseNumber(text, locale);
+  if (n === null || !Number.isFinite(n)) return { kind: 'nan' };
+  const w = Math.round(n * 100);
+  if (w < 0 || w > 10000) return { kind: 'range' };
+  return { kind: 'ok', weight: w };
+}
+
 /** Percent text back to a PP weight 0..10000, or null when empty, unreadable or out of range. */
 export function fromPercent(text: string, locale: string): number | null {
-  const n = parseNumber(text, locale);
-  if (n === null || !Number.isFinite(n)) return null;
-  const w = Math.round(n * 100);
-  return w >= 0 && w <= 10000 ? w : null;
+  const res = parsePercentInput(text, locale);
+  return res.kind === 'ok' ? res.weight : null;
 }
 
 /** Returns all descendant IDs of `categoryId` (not including `categoryId` itself). */

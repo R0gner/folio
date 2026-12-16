@@ -13,6 +13,7 @@ import {
   freeWeight,
   fromPercent,
   isUnconfiguredWeights,
+  parsePercentInput,
   siblingWeightSummary,
   toPercent,
   TOP_LEVEL,
@@ -297,12 +298,16 @@ describe('percent conversion', () => {
     expect(toPercent(3333, 'de-DE')).toBe('33,33');
     expect(toPercent(2550, 'en-US')).toBe('25.5');
   });
-  it('parses percent back to weights and rejects bad input', () => {
+  it('parses percent back to weights and distinguishes syntax vs range errors', () => {
     expect(fromPercent('33,33', 'de-DE')).toBe(3333);
     expect(fromPercent('25.5', 'en-US')).toBe(2550);
     expect(fromPercent('', 'de-DE')).toBeNull();
     expect(fromPercent('101', 'de-DE')).toBeNull();
     expect(fromPercent('-1', 'de-DE')).toBeNull();
     expect(fromPercent('abc', 'de-DE')).toBeNull();
+    expect(parsePercentInput('120', 'de-DE')).toEqual({ kind: 'range' });
+    expect(parsePercentInput('-1', 'en-US')).toEqual({ kind: 'range' });
+    expect(parsePercentInput('abc', 'de-DE')).toEqual({ kind: 'nan' });
+    expect(parsePercentInput('42,5', 'de-DE')).toEqual({ kind: 'ok', weight: 4250 });
   });
 });

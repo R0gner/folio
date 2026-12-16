@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { SplitView } from '@/components/ui/SplitView';
+import { useBack } from '@/hooks/useAppNavigation';
 import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -44,10 +45,18 @@ export function MaskLayout({
   asideWidth?: { initial: number; min: number; max: number };
 }) {
   const isSplit = useMediaQuery(SPLIT_QUERY);
+  const back = useBack();
+  const { t } = useTranslation();
+  const writeLock = useWriteLockReason();
   const showHeader = !selected || isSplit;
   return (
     <>
       {showHeader && header}
+      {writeLock && !selected && (
+        <div className="px-3.5 pt-3 md:p-0">
+          <Notice tone="warning">{writeLock}</Notice>
+        </div>
+      )}
       <SplitView
         storageKey="folio.mask.listWidth"
         width={asideWidth}
@@ -55,7 +64,16 @@ export function MaskLayout({
         asideClassName={cn(selected && 'hidden lg:block')}
         aside={<PageSection>{list}</PageSection>}
       >
-        <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
+        <div className={cn('min-w-0 lg:sticky lg:top-[4.5rem] lg:self-start', !selected && 'hidden lg:block')}>
+          {selected && (
+            /* Tablet (md..lg): MaskLayout hides the list pane while AppShell's mobile back button is md:hidden. */
+            <div className="hidden md:flex lg:hidden items-center gap-2 mb-2">
+              <Button type="button" variant="ghost" size="sm" onClick={back} className="-ml-2 h-8">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                {t('controls.back')}
+              </Button>
+            </div>
+          )}
           {selected ? (
             editor
           ) : (
@@ -118,6 +136,15 @@ export function EditorPane({
   const { t } = useTranslation();
   // A mask reached by link while Folio takes no writes (read-only, demo) shows why and saves nothing.
   const writeLock = useWriteLockReason();
+  const errorRef = useRef<HTMLDivElement>(null);
+  const hadError = useRef(false);
+  useEffect(() => {
+    if (mutation.isError && !hadError.current) {
+      errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    hadError.current = mutation.isError;
+  }, [mutation.isError]);
+  const isEmbedded = variant === 'embedded';
   return (
     <>
       {variant === 'detail' && (
@@ -131,7 +158,7 @@ export function EditorPane({
         />
       )}
       {/* overflow-visible: on wide screens the action bar sticks to the viewport bottom, not inside a clipping card. */}
-      <PageSection className="overflow-visible" aria-label={variant === 'embedded' ? title : undefined}>
+      <PageSection className="overflow-visible" aria-label={isEmbedded ? title : undefined}>
         {variant === 'pane' && (
           <div className="px-3.5 pt-3 md:px-5 md:pt-4">
             <PageHeader
@@ -151,7 +178,7 @@ export function EditorPane({
             e.preventDefault();
             if (!writeLock && !saving && canSave && (dirty || isNew)) onSubmit();
           }}
-          className="px-3.5 py-4 md:px-5 space-y-4"
+          className="px-3.5 py-4 md:px-5 flex flex-col gap-4"
         >
           {writeLock && <Notice tone="warning">{writeLock}</Notice>}
           {/* While Folio takes no writes every control of every mask is disabled here, once, instead of per field
@@ -159,12 +186,23 @@ export function EditorPane({
           <fieldset disabled={Boolean(writeLock)} className="m-0 min-w-0 space-y-4 border-0 p-0">
             {children}
           </fieldset>
-          <MutationError mutation={mutation} onReload={onReload} />
+          {mutation.isError && (
+            <div ref={errorRef} className="scroll-mb-24">
+              <MutationError mutation={mutation} onReload={onReload} />
+            </div>
+          )}
         </form>
         {/* Phones: the bar is fixed to the screen bottom (sticky would ride up with the page's bottom padding
-            once scrolled to the end); this spacer keeps the last field clear of it. */}
-        <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-border bg-surface px-3.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:sticky md:inset-x-auto md:z-10 md:px-5 md:py-2.5 md:rounded-b-xl">
+            once scrolled to the end); embedded previews keep their bar inline so it never floats over a gallery. */}
+        {!isEmbedded && <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />}
+        <div
+          className={cn(
+            'flex items-center gap-2 border-t border-border bg-surface px-3.5 py-2.5 md:px-5 md:rounded-b-xl',
+            isEmbedded
+              ? 'rounded-b-xl'
+              : 'fixed inset-x-0 bottom-0 z-30 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:sticky md:inset-x-auto md:z-10 md:py-2.5',
+          )}
+        >
           {onDelete && !isNew && !writeLock && (
             <Button type="button" variant="danger" onClick={onDelete}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />

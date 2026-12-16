@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { usePageSwipe } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
@@ -39,9 +39,18 @@ export function PageTabs<T extends string>({
 }: PageTabsProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
   const index = tabs.findIndex((tab) => tab.value === value);
   // Callers pass a fresh array on every render; only a different set of tabs may re-measure.
   const tabValues = tabs.map((tab) => tab.value).join('\u0000');
+
+  const updateEdges = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const left = list.scrollLeft > 2;
+    const right = list.scrollLeft + list.clientWidth < list.scrollWidth - 2;
+    setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
 
   usePageSwipe(swipe, (dir) => {
     const next = tabs[index + dir];
@@ -69,16 +78,18 @@ export function PageTabs<T extends string>({
     };
     reveal();
     place();
+    updateEdges();
     const observer = new ResizeObserver(() => {
       reveal();
       place();
+      updateEdges();
     });
     observer.observe(list);
     observer.observe(active);
     return () => {
       observer.disconnect();
     };
-  }, [value, tabValues]);
+  }, [value, tabValues, updateEdges]);
 
   // WAI-ARIA tabs: one Tab stop (the selected tab); arrows, Home and End select and focus another tab.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -106,6 +117,7 @@ export function PageTabs<T extends string>({
         role="tablist"
         aria-label={ariaLabel}
         onKeyDown={onKeyDown}
+        onScroll={updateEdges}
         className="folio-tabs-scroll relative flex md:gap-6 overflow-x-auto"
       >
         {tabs.map((tab) => {
@@ -151,6 +163,18 @@ export function PageTabs<T extends string>({
           className="folio-tabs-indicator pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-accent opacity-0 transition-[transform,width] duration-200 ease-out"
         />
       </div>
+      {edges.left && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-surface md:from-bg to-transparent"
+        />
+      )}
+      {edges.right && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-surface md:from-bg to-transparent"
+        />
+      )}
     </div>
   );
 }

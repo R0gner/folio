@@ -63,11 +63,11 @@ export function TaxonomiesPage() {
         title={t('taxonomies.title')}
         actions={
           activeTaxonomy && (
-            <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between md:justify-end gap-2 w-full md:w-auto">
               <Select value={activeTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
                 <SelectTrigger
                   aria-label={t('taxonomies.selectTaxonomy')}
-                  className="min-w-0 md:min-w-[140px] flex-1 md:flex-none"
+                  className="w-full sm:w-auto sm:min-w-[140px] sm:flex-1 md:flex-none"
                 >
                   <SelectValue />
                 </SelectTrigger>

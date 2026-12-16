@@ -43,6 +43,7 @@ import {
   flattenCategories,
   freeWeight,
   fromPercent,
+  parsePercentInput,
   siblingWeightSummary,
   toPercent,
   TOP_LEVEL,
@@ -99,11 +100,6 @@ export function DataTaxonomiesPage() {
   const accountsQuery = useAccountsQuery();
   const writeLock = useWriteLockReason();
 
-  const taxonomy = useMemo(
-    () => (target && target !== NEW ? structure.data?.taxonomies.find((x) => x.id === target) : undefined),
-    [structure.data, target],
-  );
-
   const vehicles = useMemo<VehicleRef[]>(() => {
     const list: VehicleRef[] = [];
     for (const i of instrumentsQuery.data?.instruments ?? []) {
@@ -131,35 +127,47 @@ export function DataTaxonomiesPage() {
   const [deleteTaxOpen, setDeleteTaxOpen] = useState(false);
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
   const [confirmTreeDelete, setConfirmTreeDelete] = useState<FlatCategory | null>(null);
-  const [pendingUndoDelete, setPendingUndoDelete] = useState<{ id: string; name: string } | null>(null);
+  const [pendingUndoDelete, setPendingUndoDelete] = useState<{ taxonomyId: string; id: string; name: string } | null>(
+    null,
+  );
 
   const renameMutation = useDataChangesMutation();
   const moveMutation = useDataChangesMutation();
   const deleteMutation = useDataChangesMutation();
   const sendOnUnload = useSendChangesOnUnload();
 
+  // Keep a ref to any pending undo-delete so navigating Back, switching taxonomies, unmounting, or reloading flushes it.
+  const pendingUndoRef = useRef<{ taxonomyId: string; id: string } | null>(null);
+
+  const flushPendingViaMutation = useCallback(() => {
+    const pending = pendingUndoRef.current;
+    if (!pending) return;
+    pendingUndoRef.current = null;
+    setPendingUndoDelete(null);
+    deleteMutation.mutate([{ op: 'category.delete', input: { taxonomyId: pending.taxonomyId, id: pending.id } }]);
+  }, [deleteMutation]);
+
   useEffect(() => {
     setEditingTitle(false);
-  }, [target]);
-
-  // Keep a ref to any pending undo-delete so unmount / page reload flushes it reliably.
-  const pendingUndoRef = useRef<{ taxonomyId: string; id: string } | null>(null);
-  useEffect(() => {
-    pendingUndoRef.current =
-      pendingUndoDelete && taxonomy ? { taxonomyId: taxonomy.id, id: pendingUndoDelete.id } : null;
-  }, [pendingUndoDelete, taxonomy]);
+    // Navigating Back to /data/taxonomies or switching taxonomy keeps DataTaxonomiesPage mounted: flush pending delete now.
+    if (pendingUndoRef.current && pendingUndoRef.current.taxonomyId !== target) {
+      flushPendingViaMutation();
+    }
+  }, [target, flushPendingViaMutation]);
 
   useEffect(() => {
-    const flush = () => {
+    const flushUnload = () => {
       const pending = pendingUndoRef.current;
       if (!pending) return;
       pendingUndoRef.current = null;
       sendOnUnload([{ op: 'category.delete', input: { taxonomyId: pending.taxonomyId, id: pending.id } }]);
     };
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flushUnload);
+    window.addEventListener('pagehide', flushUnload);
     return () => {
-      window.removeEventListener('pagehide', flush);
-      flush();
+      window.removeEventListener('beforeunload', flushUnload);
+      window.removeEventListener('pagehide', flushUnload);
+      flushUnload();
     };
   }, [sendOnUnload]);
 
@@ -172,12 +180,8 @@ export function DataTaxonomiesPage() {
   }, [rawCategory, target, writeLock, navigate]);
 
   const commitUndoDelete = useCallback(() => {
-    if (!pendingUndoDelete || !taxonomy) return;
-    const id = pendingUndoDelete.id;
-    pendingUndoRef.current = null;
-    setPendingUndoDelete(null);
-    deleteMutation.mutate([{ op: 'category.delete', input: { taxonomyId: taxonomy.id, id } }]);
-  }, [pendingUndoDelete, taxonomy, deleteMutation]);
+    flushPendingViaMutation();
+  }, [flushPendingViaMutation]);
 
   if (!target) {
     return <TaxonomiesOverview structure={structure} writeLock={writeLock} />;
@@ -216,13 +220,12 @@ export function DataTaxonomiesPage() {
           if (writeLock) return;
           if (entry.descendantCount === 0 && entry.node.assignments.length === 0) {
             // Empty category: flush any previous pending undo-delete, hide optimistically, offer 5s Undo.
-            if (pendingUndoDelete && pendingUndoDelete.id !== entry.node.id) {
-              deleteMutation.mutate([
-                { op: 'category.delete', input: { taxonomyId: currentTaxonomy.id, id: pendingUndoDelete.id } },
-              ]);
+            if (pendingUndoRef.current && pendingUndoRef.current.id !== entry.node.id) {
+              flushPendingViaMutation();
             }
             if (category === entry.node.id) open();
-            setPendingUndoDelete({ id: entry.node.id, name: entry.node.name });
+            pendingUndoRef.current = { taxonomyId: currentTaxonomy.id, id: entry.node.id };
+            setPendingUndoDelete({ taxonomyId: currentTaxonomy.id, id: entry.node.id, name: entry.node.name });
           } else {
             deleteMutation.reset();
             setConfirmTreeDelete(entry);
@@ -252,6 +255,7 @@ export function DataTaxonomiesPage() {
                 <PageHeader
                   variant="detail"
                   title={currentTaxonomy.name}
+                  actionsLayout="stack"
                   editableTitle={{
                     disabled: Boolean(writeLock),
                     busy: renameMutation.isPending,
@@ -285,17 +289,14 @@ export function DataTaxonomiesPage() {
                             deleteMutation.reset();
                             setDeleteTaxOpen(true);
                           }}
-                          aria-label={t('data.taxonomies.deleteClassification')}
-                          title={t('data.taxonomies.deleteClassification')}
-                          className="max-md:w-11 max-md:px-0"
                         >
-                          <Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5 shrink-0" aria-hidden="true" />
-                          <span className="hidden md:inline">{t('data.taxonomies.deleteClassification')}</span>
+                          <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          {t('data.taxonomies.deleteClassification')}
                         </Button>
                         <PrimaryAction
                           label={t('data.taxonomies.newCategory')}
                           onClick={() => open(NEW)}
-                          fab={!category}
+                          fab={!category && !pendingUndoDelete}
                         />
                       </>
                     ) : undefined
@@ -377,8 +378,12 @@ export function DataTaxonomiesPage() {
               description={
                 confirmTreeDelete
                   ? t('data.taxonomies.deleteCategoryImpact', {
-                      subcategories: confirmTreeDelete.descendantCount,
-                      assignments: confirmTreeDelete.subtreeAssignments,
+                      subcategoriesText: t('data.taxonomies.subcategoriesImpact', {
+                        count: confirmTreeDelete.descendantCount,
+                      }),
+                      assignmentsText: t('data.taxonomies.assignmentsImpact', {
+                        count: confirmTreeDelete.subtreeAssignments,
+                      }),
                     })
                   : t('data.taxonomies.deleteCategoryText')
               }
@@ -461,6 +466,7 @@ function TaxonomiesOverview({
       <PageHeader
         title={t('data.taxonomies.title')}
         actionsLayout="inline"
+        actionsHiddenOnMobile
         actions={
           !writeLock ? (
             <PrimaryAction
@@ -746,8 +752,14 @@ function CategoryEditor({
   );
   const draft = useDraft<CategoryValues>(`${draftPrefix}${locale}`, stored, { clearPrefix: draftPrefix });
   const v = draft.values;
-  const weight = fromPercent(v.weight, locale);
-  const weightInvalid = v.weight.trim() !== '' && weight === null;
+  const weightParsed = v.weight.trim() === '' ? null : parsePercentInput(v.weight, locale);
+  const weight = weightParsed?.kind === 'ok' ? weightParsed.weight : null;
+  const weightError =
+    weightParsed?.kind === 'range'
+      ? t('data.taxonomies.weightRangeError')
+      : weightParsed?.kind === 'nan'
+        ? t('data.transactions.notANumber')
+        : null;
   const normalizedColor = normalizeHex(v.color) ?? '#818cf8';
 
   const assignmentsMap = useMemo(() => buildVehicleAssignmentsMap(flat), [flat]);
@@ -845,7 +857,7 @@ function CategoryEditor({
     <>
       <EditorPane
         formId="category-editor"
-        variant={isSplit ? 'pane' : 'detail'}
+        variant="pane"
         title={isNew ? t('data.taxonomies.newCategory') : v.name || (node?.name ?? '')}
         titleLeading={
           <span
@@ -952,7 +964,7 @@ function CategoryEditor({
 
           <FormField
             label={t('data.taxonomies.weight')}
-            error={weightInvalid ? t('data.transactions.notANumber') : null}
+            error={weightError}
           >
             {(f) => (
               <div className="space-y-2">
@@ -1078,18 +1090,18 @@ function CategoryEditor({
         {/* Interactive assigned securities & cash accounts inside the inspector */}
         {!isNew && node && (
           <div className="border-t border-border pt-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 {isSplit ? (
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted truncate">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                     {t('data.taxonomies.assignedSection')}
                   </h3>
                 ) : (
-                  <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted truncate">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                     {t('data.taxonomies.assignedSection')}
                   </h2>
                 )}
-                <Badge variant="default" className="tabular-nums">
+                <Badge variant="default" className="tabular-nums shrink-0">
                   {node.assignments.length}
                 </Badge>
               </div>
@@ -1155,8 +1167,12 @@ function CategoryEditor({
         description={
           entry && (entry.descendantCount > 0 || entry.subtreeAssignments > 0)
             ? t('data.taxonomies.deleteCategoryImpact', {
-                subcategories: entry.descendantCount,
-                assignments: entry.subtreeAssignments,
+                subcategoriesText: t('data.taxonomies.subcategoriesImpact', {
+                  count: entry.descendantCount,
+                }),
+                assignmentsText: t('data.taxonomies.assignmentsImpact', {
+                  count: entry.subtreeAssignments,
+                }),
               })
             : t('data.taxonomies.deleteCategoryText')
         }
@@ -1235,15 +1251,12 @@ function AssignedVehicleRow({
             <span className="truncate text-sm font-medium text-fg">{assignment.name}</span>
           </div>
           {(sublabel || otherWeight > 0) && (
-            <div className="truncate text-[11px] text-fg-muted tabular-nums">
-              {[
-                sublabel,
-                otherWeight > 0
-                  ? t('data.taxonomies.otherCategoriesShare', { percent: toPercent(otherWeight, locale) })
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-fg-muted tabular-nums">
+              {sublabel && <span className="truncate max-w-full">{sublabel}</span>}
+              {sublabel && otherWeight > 0 && <span aria-hidden="true">·</span>}
+              {otherWeight > 0 && (
+                <span>{t('data.taxonomies.otherCategoriesShare', { percent: toPercent(otherWeight, locale) })}</span>
+              )}
             </div>
           )}
         </div>
