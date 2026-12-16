@@ -38,9 +38,9 @@ This document tracks what has shipped in **Folio** and what is planned across up
 The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md) §3.15.
 
 - **Data Maintenance, Watchlists v2 & Readable Log (`v0.3.0`, shipped):** masks for bookings, accounts & depots, securities, classifications, savings plans and files, reached through ⋯ menus; automatic savings plan bookings and a stock split wizard; watchlists with per-list columns; a log that reads like what happened.
+- **Redesigned Maintenance Masks, Safe File Deletion & Design System (`v0.3.1`, shipped):** direct-tree classification editor with dedicated overview page and inline rename (`EditableTitle`), two-column accordion for accounts & depots, proportional 2-stage portfolio file deletion with pre-delete archive snapshots (`backups/_deleted/`), a 4-tier Design System (`ConfirmDialog`, zero-dep `ColorPicker`, unified `⋯` top-bar actions), and 30+ visual, accessibility and state fixes from Swarm v3.2.
 - **Still open in `v0.3`:**
   - **Global security search:** one search across all configured quote sources, used by New security, the watchlist and the booking mask (concept first).
-  - **Closing and removing files** from the files mask (scope to be decided).
 
 ---
 

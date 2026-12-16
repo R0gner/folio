@@ -52,7 +52,7 @@ Open [http://localhost:8080](http://localhost:8080). With an empty data folder F
 
 | Tag | Follows |
 |---|---|
-| `0.3.0` | exactly this release (recommended: set `FOLIO_VERSION=0.3.0` in `.env`) |
+| `0.3.1` | exactly this release (recommended: set `FOLIO_VERSION=0.3.1` in `.env`) |
 | `0.3` | the newest patch release of `0.3` |
 | `latest` | the newest release (default) |
 | `edge` | the current `main` branch, unreleased |
