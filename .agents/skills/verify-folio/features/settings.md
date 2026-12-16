@@ -4,10 +4,10 @@
 
 ## Sub-features
 
-- `settings-general-appearance`: theme (`Light` / `Dark` segmented control, label `Theme`) and language (`Deutsch` / `English`, label `Language`). Both are device preferences (localStorage) and apply at once.
-- `settings-general-reporting`: default reporting currency (`Reporting currency` select, hint names the file's base currency); every view converts into it on the backend.
+- `settings-general-appearance` (section `Appearance`): theme (`Light` / `Dark` segmented control, label `Theme`) and language (`Deutsch` / `English`, label `Language`). Both are device preferences (localStorage) and apply at once.
+- `settings-general-reporting` (section `Reports`): default reporting currency (`Reporting currency` select, hint names the file's base currency); every view converts into it on the backend.
 - `settings-quote-sources`: PP account login and API keys, see [`quote-sources-and-notices.md`](quote-sources-and-notices.md).
-- `settings-rules`: the accounting rules Markdown of the selected file (`<dataDir>/<fileId>.accounting.md`, read by agents via `folio_get_accounting_rules` or the MCP resource `folio://files/{fileId}/accounting-rules`; `folio://accounting-rules` only serves global rules / the starter template) with `Preview | Edit`, save and copy. Read-only in Demo Mode / `FOLIO_READ_ONLY=true` (Save shows disabled with the reason as tooltip; the quote-source buttons do the same and the API answers `403`).
+- `settings-rules`: the accounting rules Markdown of the selected file (`<dataDir>/<fileId>.accounting.md`, read by agents via `folio_get_accounting_rules` or the MCP resource `folio://files/{fileId}/accounting-rules`; `folio://accounting-rules` only serves global rules / the starter template) with `Preview | Edit` (a `Rules` group), `Save` (disabled until the draft differs), `Discard` (only with unsaved changes) and `Copy`; badges `Starter template` / `Custom rules` and `Unsaved`. Rules always belong to the file selected in the header. Read-only in Demo Mode / `FOLIO_READ_ONLY=true` (no `Preview | Edit` control, preview only; Save shows disabled with the reason as tooltip; the quote-source buttons do the same and the API answers `403`).
 
 ## How to get to it (user POV)
 
@@ -25,13 +25,14 @@ Preconditions:
 - **Theme.** `$CTRL browser click --role button --name "Light"` (segmented control option, `aria-pressed`), then `$CTRL browser audit`: `themeClass` is `"light"`. Switch back with `"Dark"`.
 - **Language.** `$CTRL browser click --role button --name "Deutsch"`, then `audit`: `heading` is `"Einstellungen"`. Switch back with `"English"`.
 - **Currency.** Choose `USD` in the `Reporting currency` select, open `/`: the Overview totals are in USD (compare `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`).
-- **Rules.** Open `/settings?tab=rules`, switch to `Edit`, change the text, save; `$CTRL api GET /api/v1/files/sample/accounting-rules` returns the new text.
+- **Rules.** Open `/settings?tab=rules` (badge `Starter template`, `Save` disabled, API `version: "default"`), `$CTRL browser click --role button --name "Edit"`, `$CTRL browser fill --role textbox --name "Rules" --value "# Test rules"` (badge `Unsaved`, `Discard` appears), click `Save`: `Accounting rules saved.`, badge `Custom rules`; `$CTRL api GET /api/v1/files/<selected file>/accounting-rules` returns the new text with `source: "file"` and a hash `version`.
 - **Rules conflict (#317).** Open the rules tab in two pages (Playwright: two pages, one context), edit in both, save in A (`Accounting rules saved.`), then save in B: B shows a warning "Rules were changed meanwhile." with `Reload` and `Save anyway`, the file keeps A's text. `Reload` drops B's draft and shows A's text; a save after that succeeds. `Save anyway` sends no `expectedVersion` and overwrites A's text. API: `PUT` with a stale `expectedVersion` answers `409`, `code: "rules-changed"`, `params.version` = the current version; an edit of the `.md` on disk is a conflict too.
 - **Mobile.** Repeat `open` + `audit` at `375x812`: `horizontalOverflow` is `false`, tabs fill the width, do not truncate their labels and swipe.
 - **Proof.** `$CTRL browser screenshot --path "$EVIDENCE_DIR/settings-<tab>.png"` per tab.
 
 ## Gotchas
 
+- `Rules` names the page tab, the `Preview | Edit` group and the textarea: pass `--role tab`, `--role group` or `--role textbox`.
 - Segmented control options are buttons with `aria-pressed` inside a `group` named after the setting; if a name is ambiguous, check the ARIA snapshot (`$CTRL browser snapshot --aria`).
 - Theme, language and currency persist per device in localStorage; a fresh headless profile always starts with the defaults.
 - An unsaved rules draft (and the Preview/Edit mode) is kept per file in session storage, so switching Settings tabs or pages does not drop it; Save or Discard clears it.
