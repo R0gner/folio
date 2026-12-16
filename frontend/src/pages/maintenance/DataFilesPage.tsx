@@ -209,7 +209,7 @@ function FileEditor({
           </div>
         }
         headerActions={
-          <div className="flex items-center gap-2">
+          <>
             {!isActive && (
               <Button
                 type="button"
@@ -230,7 +230,7 @@ function FileEditor({
                 {t('data.files.download')}
               </a>
             </Button>
-          </div>
+          </>
         }
         onSubmit={() =>
           mutation.mutate([{ op: 'file.update', input: { baseCurrency: draft.values.baseCurrency } }], {

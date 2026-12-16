@@ -26,7 +26,8 @@ interface PageHeaderProps {
   adornment?: ReactNode;
   /** Right side: page controls (section) or a key figure / switch (detail). */
   actions?: ReactNode;
-  /** Section only: `inline` keeps controls next to the subtitle on mobile instead of below it. */
+  /** `stack` places actions below title/subtitle on narrow screens; `inline` keeps them beside the title.
+   *  Defaults to `stack` for `section` and `inline` for `detail`/`pane`. */
   actionsLayout?: 'stack' | 'inline';
   /** Section only: full-width rows below title and actions (search, filters). */
   children?: ReactNode;
@@ -186,6 +187,7 @@ function LargeTitleHeader({
   leading,
   adornment,
   actions,
+  actionsLayout = 'inline',
   backLabel,
   editableTitle,
   className,
@@ -193,6 +195,7 @@ function LargeTitleHeader({
   const { setDetailTitle, setLargeTitleInView } = usePortfolio();
   const titleRef = useTitleInView<HTMLDivElement>(setLargeTitleInView);
   const Heading = framed ? 'h1' : 'h2';
+  const stack = actionsLayout === 'stack';
 
   useEffect(() => {
     setDetailTitle(title);
@@ -200,7 +203,12 @@ function LargeTitleHeader({
   useEffect(() => () => setDetailTitle(null), [setDetailTitle]);
 
   const header = (
-    <div className={cn('flex items-start justify-between gap-3', !framed && className)}>
+    <div
+      className={cn(
+        stack ? 'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between' : 'flex items-start justify-between gap-3',
+        !framed && className,
+      )}
+    >
       <div className="min-w-0 flex-1">
         <div ref={titleRef} className="flex items-center gap-2 min-w-0">
           {leading}
@@ -218,7 +226,11 @@ function LargeTitleHeader({
         </div>
         {subtitle}
       </div>
-      {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+      {actions && (
+        <div className={cn('flex items-center gap-2', stack ? 'flex-wrap sm:shrink-0' : 'shrink-0')}>
+          {actions}
+        </div>
+      )}
     </div>
   );
 

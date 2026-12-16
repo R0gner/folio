@@ -121,13 +121,27 @@ export function EditorPane({
   return (
     <>
       {variant === 'detail' && (
-        <PageHeader variant="detail" title={title} leading={titleLeading} subtitle={subtitle} actions={headerActions} />
+        <PageHeader
+          variant="detail"
+          title={title}
+          leading={titleLeading}
+          subtitle={subtitle}
+          actions={headerActions}
+          actionsLayout="stack"
+        />
       )}
       {/* overflow-visible: on wide screens the action bar sticks to the viewport bottom, not inside a clipping card. */}
       <PageSection className="overflow-visible" aria-label={variant === 'embedded' ? title : undefined}>
         {variant === 'pane' && (
           <div className="px-3.5 pt-3 md:px-5 md:pt-4">
-            <PageHeader variant="pane" title={title} leading={titleLeading} subtitle={subtitle} actions={headerActions} />
+            <PageHeader
+              variant="pane"
+              title={title}
+              leading={titleLeading}
+              subtitle={subtitle}
+              actions={headerActions}
+              actionsLayout="stack"
+            />
           </div>
         )}
         <form
