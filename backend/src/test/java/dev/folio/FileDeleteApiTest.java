@@ -229,4 +229,27 @@ class FileDeleteApiTest {
             assertTrue(foundRaceFile, "Delayed ENTRY_DELETE must never evict a recreated file: " + files);
         }
     }
+
+    @Test
+    void createFileWithInitialAccountAndDepotCreatesNoPreWriteSnapshot() throws Exception {
+        try (TestApp app = TestApp.startEmpty(tempDir)) {
+            JsonNode created = app.json("POST", "/api/v1/files", """
+                {"name":"Fresh Empty","baseCurrency":"CHF","accountName":"Cash","depotName":"Main Depot"}""", 201);
+            assertEquals("fresh-empty", created.get("id").asText());
+            assertEquals("CHF", created.get("baseCurrency").asText());
+            assertEquals(1, created.get("accountsCount").asInt());
+            assertEquals(1, created.get("portfoliosCount").asInt());
+            assertEquals(0, created.get("transactionsCount").asInt());
+
+            JsonNode backups = app.get("/api/v1/files/fresh-empty/backups");
+            assertEquals(0, backups.get("backups").size(), "newly created empty file must have 0 snapshots");
+            assertEquals(0, backups.get("dailyBackupsCount").asInt());
+
+            JsonNode accounts = app.get("/api/v1/files/fresh-empty/accounts");
+            assertEquals("Cash", accounts.at("/accounts/0/name").asText());
+            assertEquals("CHF", accounts.at("/accounts/0/currency").asText());
+            assertEquals("Main Depot", accounts.at("/portfolios/0/name").asText());
+            assertEquals(accounts.at("/accounts/0/uuid").asText(), accounts.at("/portfolios/0/referenceAccountUuid").asText());
+        }
+    }
 }

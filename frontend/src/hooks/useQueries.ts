@@ -469,31 +469,12 @@ export interface NewPortfolioInput {
 export function useAddPortfolioFileMutation() {
   const { setSelectedFileId } = usePortfolio();
   const queryClient = useQueryClient();
-  // A create whose second request (depot/account) failed left the file behind: a retry with the same
-  // name and currency only applies depot/account to it instead of hitting "file exists" (#83).
-  const created = useRef<{ key: string; file: PortfolioFileSummary } | null>(null);
   return useMutation({
     mutationFn: async (source: File | NewPortfolioInput): Promise<PortfolioFileSummary> => {
       if (source instanceof File) return api.importFile(source);
-      const key = `${source.baseCurrency}|${source.name.trim()}`;
-      const file =
-        created.current?.key === key
-          ? created.current.file
-          : await api.createFile(source.name.trim(), source.baseCurrency);
-      created.current = { key, file };
-      const changes: Change[] = [];
-      const account = source.accountName.trim();
-      const depot = source.depotName.trim();
-      if (account) changes.push({ op: 'account.create', ref: '$cash', input: { name: account } });
-      if (depot) {
-        changes.push({
-          op: 'depot.create',
-          input: { name: depot, ...(account ? { referenceAccountUuid: '$cash' } : {}) },
-        });
-      }
-      if (changes.length > 0) await api.applyChanges(file.id, changes);
-      created.current = null;
-      return file;
+      const accountName = source.accountName.trim() || undefined;
+      const depotName = source.depotName.trim() || undefined;
+      return api.createFile(source.name.trim(), source.baseCurrency, { accountName, depotName });
     },
     onSuccess: async (file) => {
       setSelectedFileId(file.id);

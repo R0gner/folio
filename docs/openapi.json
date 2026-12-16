@@ -4873,6 +4873,12 @@
           },
           "source" : {
             "type" : "string"
+          },
+          "accountName" : {
+            "type" : "string"
+          },
+          "depotName" : {
+            "type" : "string"
           }
         }
       },

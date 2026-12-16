@@ -157,6 +157,13 @@ class ErrorResponsesTest {
             HttpResponse<String> prefs = app.http.send(HttpRequest.newBuilder(URI.create(app.base + "/api/v1/quote-sources/import-prefs"))
                 .POST(HttpRequest.BodyPublishers.ofString("x".repeat(1_100_000))).build(), HttpResponse.BodyHandlers.ofString());
             assertProblem(prefs, 413);
+
+            // Malformed multipart/form-data to import-prefs returns 400 (never 500 storage-failed).
+            HttpResponse<String> badMultipart = app.http.send(HttpRequest.newBuilder(URI.create(app.base + "/api/v1/quote-sources/import-prefs"))
+                .header("Content-Type", "multipart/form-data; boundary=---bogus")
+                .POST(HttpRequest.BodyPublishers.ofString("not a valid multipart body")).build(), HttpResponse.BodyHandlers.ofString());
+            assertProblem(badMultipart, 400);
+            assertNoInternals(badMultipart.body());
         }
     }
 
@@ -204,6 +211,22 @@ class ErrorResponsesTest {
                 {"changes":[{"op":"transactions.create","input":{"transactions":[
                   {"type":"DEPOSIT","date":"2026-13-45","amount":10,"accountUuid":"%s"}]}}]}""".formatted(cash), 422);
             assertEquals("invalid-input", invalidInput.get("code").asText(), invalidInput.toString());
+
+            // Duplicate taxonomy & sibling category carry stable ErrorCode + name param.
+            JsonNode taxCreated = app.changes("""
+                {"changes":[{"op":"taxonomy.create","input":{"name":"Custom Dup"}}]}""", 200);
+            String taxId = taxCreated.at("/results/0/uuid").asText();
+            JsonNode taxDup = app.changes("""
+                {"changes":[{"op":"taxonomy.create","input":{"name":"custom dup"}}]}""", 409);
+            assertEquals("taxonomy-exists", taxDup.get("code").asText(), taxDup.toString());
+            assertEquals("Custom Dup", taxDup.at("/params/name").asText());
+
+            app.changes("""
+                {"changes":[{"op":"category.create","input":{"taxonomyId":"%s","name":"Tech"}}]}""".formatted(taxId), 200);
+            JsonNode catDup = app.changes("""
+                {"changes":[{"op":"category.create","input":{"taxonomyId":"%s","name":"tech"}}]}""".formatted(taxId), 409);
+            assertEquals("category-exists", catDup.get("code").asText(), catDup.toString());
+            assertEquals("Tech", catDup.at("/params/name").asText());
         }
     }
 

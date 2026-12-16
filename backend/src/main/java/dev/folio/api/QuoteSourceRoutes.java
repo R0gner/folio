@@ -98,7 +98,16 @@ public class QuoteSourceRoutes {
 
         api.post("/api/v1/quote-sources/import-prefs", ImportResult.class, ctx -> {
             requireWritable();
-            List<UploadedFile> files = ctx.uploadedFiles();
+            List<UploadedFile> files;
+            try {
+                files = ctx.uploadedFiles();
+            } catch (Exception e) {
+                Throwable cause = e instanceof java.lang.reflect.UndeclaredThrowableException u ? u.getCause() : e;
+                if (cause instanceof IOException || cause instanceof IllegalStateException) {
+                    throw new dev.folio.service.ServiceExceptions.InvalidQueryException("Malformed multipart/form-data body.");
+                }
+                throw e;
+            }
             byte[] content;
             if (!files.isEmpty()) {
                 try (InputStream in = files.get(0).content()) {
