@@ -172,6 +172,17 @@ regenerate it: make the edit in a clean tree, `git diff > seeds/NN-name.patch`, 
 `tests/fake_agent.py` plays planner, tester (rate-limited once per task) and reviewer with canned output; point
 every role's `command` at it to rehearse a run end to end (the unit tests do exactly that).
 
+## What v3.2 adds over v3
+
+- **Visual, Design-System & UX QA focus**: prompts (`RULES.md`, `planner.md`, `tester.md`, `reviewer.md`) now
+  explicitly audit what deterministic CI checks cannot judge — layout craft, spacing, alignment, mid-word title
+  wrapping, Desktop + Mobile screenshots, `docs/design-system.md` button roles, analysis `⋯` vs. visible
+  maintenance-mask actions, canonical overlays (`ConfirmDialog`, `ColorPicker`, `EditableTitle`), and logical
+  Back/Save flows.
+- **Antigravity (`agy`) CLI support**: `parse_usage` reads nested `result.usage` (`thinking_tokens`,
+  `cache_read_tokens`), `parse_reset` parses relative `Resets in XhYmZs` / `Resets in XmYs` quota windows, and
+  `is_rate_limited` recognizes JSON `ERROR` result events.
+
 ## What v3 fixes from v2
 
 v2 (two runs on 2026-12-14: 121 raw findings, 79 verified root causes, 60 issues, 0 failed tasks) left three gaps:

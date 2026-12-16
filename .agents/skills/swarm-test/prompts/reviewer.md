@@ -32,8 +32,12 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
    reason `intended (#N)`, never in a cluster.
 6. Set `"needs_decision": true` on a cluster whenever fixing it requires a **product, UX/design, PP-compatibility,
    or breaking API-schema decision** rather than an unambiguous technical bug fix (e.g. WCAG vs. compact UI,
-   stricter validation than Portfolio Performance itself, layout/navigation changes, changing an API response shape).
-   The filer adds the `zu klären` label so fixers wait for a human decision instead of auto-fixing it.
+   stricter validation than Portfolio Performance itself, layout/navigation changes not already settled by
+   `docs/design-system.md` or `AGENTS.md`, changing an API response shape). Concrete visual defects (overlap,
+   crushed mid-word wrapping, glued zero-gap controls, double mobile headers) and clear violations of
+   `docs/design-system.md` / `AGENTS.md` (wrong button role, hidden actions on maintenance masks, `ghost` Cancel
+   in a dialog footer) stay `"needs_decision": false`. The filer adds the `zu klären` label so fixers wait for
+   a human decision instead of auto-fixing it.
 7. Write `{{WORKDIR}}/clusters.json` and import it (it is validated; fix and re-import on errors):
    ```json
    {"feature": "{{FEATURE}}",

@@ -336,8 +336,9 @@ _MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep o
 
 def parse_reset(text: str, now: float | None = None) -> float | None:
     """Reads when a usage limit resets from a CLI's limit message, as a timestamp; None when it says nothing
-    usable. Understands an epoch after '|' (older Claude Code), ISO timestamps, 'retry after N s/min', and
-    'resets [at] 5pm' / 'resets Dec 16, 9am' with an optional '(Area/City)' time zone (else local time)."""
+    usable. Understands an epoch after '|' (older Claude Code), ISO timestamps, 'retry after N s/min',
+    relative 'resets in 2h15m30s' / 'resets in 27m56s' (Antigravity agy), and 'resets [at] 5pm' /
+    'resets Dec 16, 9am' with an optional '(Area/City)' time zone (else local time)."""
     now = now or now_ts()
     horizon = now + 8 * 86400
     ok = lambda ts: ts if ts and now < ts <= horizon else None  # noqa: E731
@@ -348,6 +349,11 @@ def parse_reset(text: str, now: float | None = None) -> float | None:
     if m:
         n = int(m.group(1)) * (60 if (m.group(2) or "s").lower().startswith("m") else 1)
         return ok(now + n)
+    m = re.search(r"resets?\s+in\s+(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?\b", text, re.I)
+    if m and any(m.groups()):
+        secs = int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
+        if secs > 0:
+            return ok(now + secs)
     m = re.search(r"reset\w*\D{0,12}(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)",
                   text, re.I)
     if m:
@@ -1058,13 +1064,18 @@ def parse_usage(path: str) -> dict:
         if not line.startswith("{") or "usage" not in line:
             continue
         try:
-            u = json.loads(line).get("usage")
+            obj = json.loads(line)
+            u = obj.get("usage")
+            if not isinstance(u, dict) and isinstance(obj.get("result"), dict):
+                u = obj["result"].get("usage")
         except (ValueError, AttributeError):
             continue
         if isinstance(u, dict):
             res["tokens_in"] = int(u.get("input_tokens", 0) or u.get("prompt_tokens", 0) or 0)
-            res["tokens_out"] = int(u.get("output_tokens", 0) or u.get("completion_tokens", 0) or 0)
-            res["cache_read"] = int(u.get("cache_read_input_tokens", 0) or u.get("cached_tokens", 0) or 0)
+            res["tokens_out"] = (int(u.get("output_tokens", 0) or u.get("completion_tokens", 0) or 0)
+                                 + int(u.get("thinking_tokens", 0) or 0))
+            res["cache_read"] = int(u.get("cache_read_input_tokens", 0) or u.get("cache_read_tokens", 0)
+                                    or u.get("cached_tokens", 0) or 0)
             res["cache_write"] = int(u.get("cache_creation_input_tokens", 0) or 0)
             break
     return res
@@ -1081,10 +1092,11 @@ def tail(path: str, n: int = 4000) -> str:
 
 
 def is_rate_limited(cfg: dict, rc: int, stdout_path: str, stderr_path: str) -> bool:
-    if rc == 0:
+    last_out = "\n".join(tail(stdout_path, 3000).splitlines()[-3:])
+    if rc == 0 and '"status":"ERROR"' not in last_out and '"status": "ERROR"' not in last_out:
         return False
     # Only the stderr tail and the last stdout lines: the transcript body may legitimately mention "429".
-    text = tail(stderr_path) + "\n" + "\n".join(tail(stdout_path, 3000).splitlines()[-3:])
+    text = tail(stderr_path) + "\n" + last_out
     return any(re.search(p, text, re.I) for p in cfg["rate_limit"]["patterns"])
 
 
