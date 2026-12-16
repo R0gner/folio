@@ -1,10 +1,47 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { suppressNextClick } from '@/lib/suppressClick';
 
-export const Select = SelectPrimitive.Root;
+let openSelectCount = 0;
+
+function updateRootInert(delta: 1 | -1) {
+  const root = document.getElementById('root') as (HTMLElement & { inert?: boolean }) | null;
+  if (!root) return;
+  openSelectCount = Math.max(0, openSelectCount + delta);
+  root.inert = openSelectCount > 0;
+}
+
+/**
+ * Radix Select sets `aria-hidden="true"` on `#root` while open without marking background controls
+ * non-focusable (`inert`), triggering WCAG 2.1 AA `aria-hidden-focus`. Tracking open state at `Select`
+ * (never inside `SelectContent`, whose children Radix mounts hidden even when closed to read item text)
+ * guarantees `#root` is `inert` strictly while a menu is open.
+ */
+export function Select({ open, defaultOpen, onOpenChange, ...props }: SelectPrimitive.SelectProps) {
+  const [internalOpen, setInternalOpen] = useState(Boolean(defaultOpen));
+  const isOpen = open !== undefined ? open : internalOpen;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    updateRootInert(1);
+    return () => updateRootInert(-1);
+  }, [isOpen]);
+
+  return (
+    <SelectPrimitive.Root
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={(next) => {
+        if (open === undefined) setInternalOpen(next);
+        onOpenChange?.(next);
+      }}
+      {...props}
+    />
+  );
+}
+
 export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 
@@ -36,60 +73,36 @@ export function SelectTrigger({
   );
 }
 
-/**
- * Radix Select marks `#root` with `aria-hidden="true"` via `hideOthers` while open, without marking
- * background controls non-focusable (`inert`), which fails WCAG 2.1 AA `aria-hidden-focus`. Setting
- * `inert` on `#root` for the lifetime of the open portal content keeps background controls unfocusable.
- */
-function useInertRootWhileMounted() {
-  useEffect(() => {
-    const root = document.getElementById('root') as (HTMLElement & { inert?: boolean }) | null;
-    if (!root) return;
-    const prev = Boolean(root.inert);
-    root.inert = true;
-    return () => {
-      root.inert = prev;
-    };
-  }, []);
-}
-
-function SelectContentInner({
+export function SelectContent({
   className,
   children,
   position = 'popper',
   onPointerDownOutside,
   ...props
 }: SelectPrimitive.SelectContentProps) {
-  useInertRootWhileMounted();
-  return (
-    <SelectPrimitive.Content
-      position={position}
-      sideOffset={4}
-      className={cn(
-        // At least as wide as the trigger, at most 24rem: long names truncate instead of widening the menu.
-        'folio-select z-50 max-h-72 min-w-[max(8rem,var(--radix-select-trigger-width))] max-w-[min(24rem,var(--radix-select-content-available-width))] overflow-hidden rounded-xl border border-border-strong bg-surface p-1 text-fg shadow-lg',
-        // Phones: the same list as a bottom sheet (positioning in index.css), like every other picker there.
-        'max-md:flex max-md:flex-col max-md:w-screen max-md:min-w-0 max-md:max-w-none max-md:max-h-[70dvh] max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:px-2 max-md:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-md:shadow-2xl',
-        className,
-      )}
-      onPointerDownOutside={(e) => {
-        suppressNextClick(e.detail.originalEvent.pointerType);
-        onPointerDownOutside?.(e);
-      }}
-      {...props}
-    >
-      <div className="flex justify-center pt-1 pb-2 md:hidden" aria-hidden="true">
-        <span className="h-1 w-10 rounded-full bg-border-strong" />
-      </div>
-      <SelectPrimitive.Viewport className="p-0.5 max-md:min-h-0 max-md:flex-1">{children}</SelectPrimitive.Viewport>
-    </SelectPrimitive.Content>
-  );
-}
-
-export function SelectContent(props: SelectPrimitive.SelectContentProps) {
   return (
     <SelectPrimitive.Portal>
-      <SelectContentInner {...props} />
+      <SelectPrimitive.Content
+        position={position}
+        sideOffset={4}
+        className={cn(
+          // At least as wide as the trigger, at most 24rem: long names truncate instead of widening the menu.
+          'folio-select z-50 max-h-72 min-w-[max(8rem,var(--radix-select-trigger-width))] max-w-[min(24rem,var(--radix-select-content-available-width))] overflow-hidden rounded-xl border border-border-strong bg-surface p-1 text-fg shadow-lg',
+          // Phones: the same list as a bottom sheet (positioning in index.css), like every other picker there.
+          'max-md:flex max-md:flex-col max-md:w-screen max-md:min-w-0 max-md:max-w-none max-md:max-h-[70dvh] max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:px-2 max-md:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-md:shadow-2xl',
+          className,
+        )}
+        onPointerDownOutside={(e) => {
+          suppressNextClick(e.detail.originalEvent.pointerType);
+          onPointerDownOutside?.(e);
+        }}
+        {...props}
+      >
+        <div className="flex justify-center pt-1 pb-2 md:hidden" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-border-strong" />
+        </div>
+        <SelectPrimitive.Viewport className="p-0.5 max-md:min-h-0 max-md:flex-1">{children}</SelectPrimitive.Viewport>
+      </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
 }
