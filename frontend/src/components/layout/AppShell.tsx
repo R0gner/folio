@@ -41,7 +41,7 @@ const SECTION_ROUTES = NAV_SECTIONS.map((section) => ({
   section,
   routes: NAV_ROUTES.filter((r) => r.section === section),
 }));
-/** Pinned below the scrolling sections: notices, log, settings (and the install button). */
+/** Pinned below the scrolling sections: notices, settings (and the install button). */
 const FOOTER_ROUTES = NAV_ROUTES.filter((r) => r.section === 'footer');
 
 const isSectionList = (value: unknown): boolean =>
@@ -76,11 +76,13 @@ function NavSectionHeading({
   open,
   onToggle,
   collapsed = false,
+  compact = false,
 }: {
   section: NavSection;
   open: boolean;
   onToggle: () => void;
   collapsed?: boolean;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const label = t(`nav.sections.${section}`);
@@ -90,7 +92,10 @@ function NavSectionHeading({
       onClick={onToggle}
       aria-expanded={open}
       title={collapsed ? label : undefined}
-      className="group relative w-full h-7 flex items-end gap-1 px-3 pb-1.5 rounded-md text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+      className={cn(
+        'group relative w-full flex items-end gap-1 rounded-md text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
+        compact ? 'h-6 px-2.5 pb-1' : 'h-7 px-3 pb-1.5',
+      )}
     >
       <span
         className={cn(
@@ -166,7 +171,7 @@ function NavItem({
       aria-current={isActive ? 'page' : undefined}
       className={cn(
         'flex items-center rounded-lg text-sm font-medium transition-colors',
-        variant === 'sidebar' ? 'gap-2.5 px-3 py-2 tap:min-h-11' : 'w-full gap-3 px-3 min-h-[44px] text-left',
+        variant === 'sidebar' ? 'gap-2.5 px-3 py-2 tap:min-h-11' : 'w-full gap-2.5 px-2.5 min-h-[38px] py-1.5 text-left',
         isActive
           ? 'bg-accent/12 text-accent'
           : cn('text-fg-muted hover:text-fg hover:bg-surface-hover', variant === 'drawer' && 'active:bg-surface-hover'),
@@ -663,11 +668,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav
           aria-label={t('nav.mobile')}
-          className="flex-1 flex flex-col p-2.5 overflow-y-auto overscroll-contain"
+          className="flex-1 flex flex-col p-2 overflow-y-auto overscroll-contain"
         >
           {navSections.map(({ section, routes, open }) => (
-            <div key={section} className="space-y-1 pt-2 first:pt-0">
-              <NavSectionHeading section={section} open={open} onToggle={() => toggleSection(section)} />
+            <div key={section} className="space-y-0.5 pt-1.5 first:pt-0">
+              <NavSectionHeading section={section} open={open} onToggle={() => toggleSection(section)} compact />
               {routes.map((r) => (
                 <NavItem
                   key={r.to}
@@ -680,7 +685,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="shrink-0 p-2.5 border-t border-border space-y-1">
+        <div className="shrink-0 p-2 border-t border-border space-y-0.5">
           {FOOTER_ROUTES.map((r) => (
             <NavItem
               key={r.to}
@@ -696,7 +701,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={handleInstallClick}
               aria-label={t('controls.installApp')}
-              className="!mt-2 w-full flex items-center gap-3 rounded-lg px-3 min-h-[44px] text-sm font-medium text-left bg-accent/12 text-accent hover:bg-accent/20 active:bg-accent/20 border border-accent/25 transition-colors cursor-pointer"
+              className="!mt-1.5 w-full flex items-center gap-2.5 rounded-lg px-2.5 min-h-[38px] py-1.5 text-sm font-medium text-left bg-accent/12 text-accent hover:bg-accent/20 active:bg-accent/20 border border-accent/25 transition-colors cursor-pointer"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('controls.installApp')}</span>

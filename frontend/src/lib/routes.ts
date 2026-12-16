@@ -56,8 +56,8 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/data/taxonomies', labelKey: 'nav.dataTaxonomies', icon: Tags, section: 'data', writeOnly: true, editing: true },
   { to: '/data/plans', labelKey: 'nav.dataPlans', icon: CalendarSync, section: 'data', writeOnly: true, editing: true },
   { to: '/data/files', labelKey: 'nav.dataFiles', icon: FolderOpen, section: 'data', writeOnly: true, editing: true },
+  { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'data' },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
-  { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
 ];
 

@@ -178,11 +178,21 @@ function SecurityEditor({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
+  const tabsAnchorRef = useRef<HTMLDivElement>(null);
   const isNew = target === NEW;
   const security = instruments.find((i) => i.uuid === target);
   if (!isNew && !security) {
     return <MutationError mutation={{ isError: true, error: new Error(t('data.securities.notFound')) }} />;
   }
+  const selectTab = (next: SecurityEditTab) => {
+    onTab(next);
+    if (window.matchMedia('(max-width: 767px)').matches && tabsAnchorRef.current) {
+      const anchorY = tabsAnchorRef.current.getBoundingClientRect().top + window.scrollY - 48;
+      if (window.scrollY > anchorY) {
+        window.scrollTo({ top: Math.max(0, anchorY), behavior: 'instant' });
+      }
+    }
+  };
   const tabs = [
     { value: 'master' as const, label: t('data.securities.tabs.master'), icon: FileText },
     { value: 'quotes' as const, label: t('data.securities.tabs.quotes'), icon: CandlestickChart },
@@ -193,17 +203,25 @@ function SecurityEditor({
   return (
     <div className="space-y-0 md:space-y-5">
       {security && (
-        <PageSection className="px-3.5 pt-3 md:px-5 md:pt-4">
-          <PageHeader
-            variant="pane"
-            title={security.name}
-            adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-            subtitle={<p className="text-xs text-fg-muted mt-0.5">{[security.isin, security.wkn, security.currency].filter(Boolean).join(' · ')}</p>}
-          />
-          <PageTabs value={tab} onValueChange={onTab} tabs={tabs} ariaLabel={t('data.securities.title')} className="mt-2" />
-        </PageSection>
+        <>
+          <PageSection className="px-3.5 py-3 md:px-5 md:pt-4 md:pb-3 md:rounded-b-none border-b-0">
+            <PageHeader
+              variant="pane"
+              title={security.name}
+              adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+              subtitle={<p className="text-xs text-fg-muted mt-0.5">{[security.isin, security.wkn, security.currency].filter(Boolean).join(' · ')}</p>}
+            />
+          </PageSection>
+          <div ref={tabsAnchorRef} aria-hidden="true" className="mt-0! h-0" />
+          <div className="folio-sticky-tabs max-md:sticky max-md:top-12 max-md:z-20 bg-surface md:border-x md:border-b md:border-border md:rounded-b-xl md:px-5 md:mt-0!">
+            <PageTabs value={tab} onValueChange={selectTab} tabs={tabs} ariaLabel={t('data.securities.title')} className="md:border-b-0" />
+          </div>
+        </>
       )}
-      <TabPanel index={index}>
+      <TabPanel
+        index={index}
+        className="max-md:[--folio-sticky-top:calc(3rem+45px)] max-md:min-h-[calc(100dvh-3rem-45px-1.5rem)]"
+      >
         {tab === 'master' && <MasterForm target={target} security={security} instruments={instruments} onCreated={onCreated} onDeleted={onDeleted} />}
         {tab === 'quotes' && security && <QuotesTab security={security} />}
         {tab === 'events' && security && <EventsTab security={security} />}

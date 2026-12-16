@@ -7,7 +7,15 @@ import { cn } from '@/lib/cn';
  * Every route renders `<Page>` → one `<PageHeader>` → content (`PageSection`s).
  */
 export function Page({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('space-y-0 md:space-y-5', className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        'space-y-0 md:space-y-5 has-[>.folio-sticky-tabs]:[--folio-sticky-top:calc(3rem+45px)]',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 interface PageSectionProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
@@ -26,7 +34,9 @@ export function PageSection({ title, aside, detached = false, className, childre
   return (
     <Card
       bleed
-      className={cn('overflow-hidden', detached ? 'mt-3 md:mt-0' : 'border-t-0 md:border-t', className)}
+      // `overflow-clip` preserves rounded corners and horizontal slide clipping without creating a scroll
+      // container, so sticky PageTabs and ListHeader inside a section stick cleanly to the viewport.
+      className={cn('overflow-clip', detached ? 'mt-3 md:mt-0' : 'border-t-0 md:border-t', className)}
       {...props}
     >
       {(title || aside) && (

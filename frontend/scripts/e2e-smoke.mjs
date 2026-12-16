@@ -297,6 +297,22 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           interval: 50,
           label: 'mobile nav drawer to open',
         });
+        // Verify Log lives in Manage (not the sticky footer) and all sections fit compactly when expanded.
+        const footerLinks = await drawer.locator(':scope > div:last-child a').allInnerTexts();
+        if (footerLinks.some((txt) => /log/i.test(txt))) {
+          problems.push(`mobile drawer footer still contains Log: ${JSON.stringify(footerLinks)}`);
+        }
+        await drawer.getByRole('button', { name: 'Manage' }).tap({ timeout: 3000 });
+        await waitUntil(async () => (await drawer.getByRole('link', { name: 'Log' }).count()) === 1, {
+          timeout: 3000,
+          interval: 50,
+          label: 'Log link to appear under Manage',
+        });
+        const drawerOverflow = await drawer.locator('nav').evaluate((el) => el.scrollHeight - el.clientHeight);
+        if (drawerOverflow > 4) {
+          problems.push(`mobile drawer nav overflows by ${drawerOverflow}px with all sections expanded`);
+        }
+        await drawer.getByRole('button', { name: 'Manage' }).tap({ timeout: 3000 });
         await drawer.getByRole('link', { name: 'Holdings' }).tap({ timeout: 3000 });
         await waitUntil(
           async () => new URL(page.url()).pathname === '/holdings' && (await drawer.getAttribute('aria-modal')) === 'false',
@@ -376,10 +392,64 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
             async () => (await page.locator('#folio-main [role="tab"][aria-selected="true"]').first().innerText()).trim() === initialTab,
             { timeout: 3000, interval: 50, label: `swipe right to return to tab "${initialTab}"` },
           );
+          // On /securities/:uuid, scrolling deep into the list must keep PageTabs stuck at top=48px
+          // and ListHeader stuck directly underneath (~93px), and swiping to the last tab (Dividends)
+          // must keep PageTabs pinned at top=48px without jumping back up to the chart.
+          if (/^\/securities\/[^/?]+$/.test(route)) {
+            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            await page.waitForFunction(() => {
+              const tabsEl = document.querySelector('#folio-main .folio-sticky-tabs');
+              return Boolean(tabsEl && Math.abs(tabsEl.getBoundingClientRect().top - 48) <= 2);
+            }, undefined, { timeout: 3000 });
+            const stickyCheck = await page.evaluate(() => {
+              const tabsRect = document.querySelector('#folio-main .folio-sticky-tabs')?.getBoundingClientRect();
+              const lhEl = document.querySelector('#folio-main [role="tabpanel"] > div');
+              const lhRect = lhEl?.getBoundingClientRect();
+              return { tabsTop: tabsRect?.top ?? -1, tabsBottom: tabsRect?.bottom ?? -1, lhTop: lhRect?.top ?? -1 };
+            });
+            if (Math.abs(stickyCheck.tabsTop - 48) > 2) {
+              problems.push(`security detail PageTabs not sticky under top bar: top=${stickyCheck.tabsTop}`);
+            }
+            if (Math.abs(stickyCheck.lhTop - stickyCheck.tabsBottom) > 2) {
+              problems.push(`security detail ListHeader not sticky under PageTabs: lhTop=${stickyCheck.lhTop}, tabsBottom=${stickyCheck.tabsBottom}`);
+            }
+            await swipePanel(290, 80);
+            await waitUntil(
+              async () => (await page.locator('#folio-main [role="tab"][aria-selected="true"]').first().innerText()).trim() === expectedNext,
+              { timeout: 3000, interval: 50, label: `scrolled swipe left to "${expectedNext}"` },
+            );
+            const afterSwipeTop = await page.evaluate(() => document.querySelector('#folio-main .folio-sticky-tabs')?.getBoundingClientRect().top ?? -1);
+            if (Math.abs(afterSwipeTop - 48) > 2) {
+              problems.push(`security detail PageTabs jumped after swipe: top=${afterSwipeTop}`);
+            }
+            await swipePanel(80, 290);
+            await waitUntil(
+              async () => (await page.locator('#folio-main [role="tab"][aria-selected="true"]').first().innerText()).trim() === initialTab,
+              { timeout: 3000, interval: 50, label: `scrolled swipe right back to "${initialTab}"` },
+            );
+            await page.evaluate(() => window.scrollTo(0, 0));
+          }
           await settle('[aria-busy="true"]');
         } catch (e) {
           problems.push(`mobile PageTabs swipe check failed: ${e instanceof Error ? e.message : String(e)}`);
         }
+      }
+    }
+    // Sticky ListHeader check on mobile list pages (phone dark on /transactions): scrolling down must keep
+    // ListHeader pinned right below the 48px top bar.
+    if (phone && theme === 'dark' && route === '/transactions') {
+      try {
+        await page.evaluate(() => window.scrollTo(0, 400));
+        const lhTop = await page.evaluate(() => {
+          const lh = document.querySelector('#folio-main .max-md\\:sticky');
+          return lh ? lh.getBoundingClientRect().top : -1;
+        });
+        if (Math.abs(lhTop - 48) > 2) {
+          problems.push(`/transactions mobile ListHeader not sticky under top bar: top=${lhTop}`);
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+      } catch (e) {
+        problems.push(`mobile sticky ListHeader check failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     // Interactive Select inert & WCAG aria-hidden-focus check (desktop dark on '/'): #root must become inert
