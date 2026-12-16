@@ -123,12 +123,12 @@ public class PersistenceService {
         String fileName = target.getFileName().toString();
         Path tmpFile = target.resolveSibling("." + fileName + ".folio.tmp");
         try {
-            adapter.save(managed.client(), tmpFile, managed.password());
+            String writtenSha = adapter.save(managed.client(), tmpFile, managed.password());
             fsyncFile(tmpFile);
 
             // Fix #1: Read mtime & SHA-256 from tmpFile BEFORE atomic rename (rename preserves both)
             Instant newMtime = Files.getLastModifiedTime(tmpFile).toInstant();
-            String newSha = computeSha256(tmpFile);
+            String newSha = writtenSha != null ? writtenSha : computeSha256(tmpFile);
 
             // Fix #3: Re-verify optimistic guard immediately before atomic rename to close TOCTOU window
             verifyOptimisticGuard(managed);

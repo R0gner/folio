@@ -361,6 +361,12 @@ public class MutationExecutor {
             throw PersistenceService.externalChange(managed,
                 "(disk content differs from loaded state); retry after it has been reloaded.");
         }
+        if (managed.password() == null || managed.password().length == 0) {
+            Client loaded = readAdapter.tryLoadCompressedBinary(bytes);
+            if (loaded != null) {
+                return loaded;
+            }
+        }
         Path dir = Files.createTempDirectory("folio-changeset-");
         Path copy = dir.resolve(managed.path().getFileName());
         try {

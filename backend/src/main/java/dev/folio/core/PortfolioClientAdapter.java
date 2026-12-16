@@ -48,20 +48,37 @@ public class PortfolioClientAdapter {
         return ClientFactory.load(path.toFile(), password, new NullProgressMonitor());
     }
 
+    /**
+     * Parses an unencrypted compressed binary portfolio directly from verified in-memory bytes (used for
+     * {@code MutationExecutor} dry-run previews without creating a temporary file on disk). Returns
+     * {@code null} for XML, encrypted, or other formats so the caller can fall back to {@link #load}.
+     */
+    public Client tryLoadCompressedBinary(byte[] bytes) throws IOException {
+        return PpBinaryZipWriter.tryLoadCompressedBinary(bytes);
+    }
+
     public boolean isEncrypted(Path path) {
         return ClientFactory.isEncrypted(path.toFile());
     }
 
-    public void save(Client client, Path targetFile, char[] password) throws IOException {
+    /**
+     * Saves {@code client} to {@code targetFile}. Returns the lowercase hex SHA-256 of the written file when
+     * computed on the fly while streaming ({@link PpBinaryZipWriter}), or {@code null} when delegated to
+     * {@code ClientFactory}.
+     */
+    public String save(Client client, Path targetFile, char[] password) throws IOException {
         if (password != null && password.length > 0) {
             ClientFactory.saveAs(client, targetFile.toFile(), password, EnumSet.of(SaveFlag.ENCRYPTED, SaveFlag.BINARY));
+            return null;
         } else if (targetFile.getFileName().toString().endsWith(".xml")
                 || targetFile.getFileName().toString().contains(".xml.")) {
             ClientFactory.saveAs(client, targetFile.toFile(), null, EnumSet.of(SaveFlag.XML));
+            return null;
         } else if (PpBinaryZipWriter.isCompressedBinary(client)) {
-            PpBinaryZipWriter.write(client, targetFile);
+            return PpBinaryZipWriter.write(client, targetFile);
         } else {
             ClientFactory.save(client, targetFile.toFile());
+            return null;
         }
     }
 
