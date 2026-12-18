@@ -15,7 +15,7 @@ The Accounts & Depots view lists every cash account with its current balance and
 ## How to get to it (user POV)
 
 - Choose `Accounts & Depots` / `Konten & Depots` in the sidebar or mobile menu (route `/accounts`, item route `/accounts/{uuid}`).
-- API: `GET /api/v1/files/{id}/accounts`, `GET /api/v1/files/{id}/accounts/{uuid}/ledger?limit=50&offset=0`.
+- API: `GET /api/v1/files/{id}/accounts` (account and depot summaries also carry `note` and `transactionCount`), `GET /api/v1/files/{id}/accounts/{uuid}/ledger?limit=50&offset=0`.
 - API (write): `PATCH /api/v1/files/{id}/accounts/{uuid}` with `{"retired": true|false}`.
 - MCP: `folio_get_ledger`.
 
