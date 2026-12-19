@@ -15,7 +15,7 @@ Dividends displays total dividends, taxes paid, net earnings, a monthly/annual E
 
 - Choose `Dividends` (`/dividends`) or `Allocation` (`/taxonomies`) in the desktop sidebar (group `Analysis`) or the mobile navigation. `/dividends/:uuid` redirects to the security's Dividends tab.
 - Write mode: the header `Actions` (⋯) menu holds `New dividend` on Dividends (opens a new `DIVIDENDS` booking) and `Edit classification` / `New classification` on Allocation; none of them in read-only mode.
-- API: `GET /api/v1/files/{id}/dividends` (`filter`, `from`, `to`, `currency`), `GET /api/v1/files/{id}/taxonomies` (`filter`, `asOf`, `currency`) and `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history` (`filter`, `from`, `to`, `currency`).
+- API: `GET /api/v1/files/{id}/dividends` (`filter`, `from`, `to`, `currency`), `GET /api/v1/files/{id}/taxonomies` (`filter`, `asOf` or its alias `to`, `currency`) and `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history` (`filter`, `from`, `to`, `currency`).
 
 ## Driving it with control-folio
 
