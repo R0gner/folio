@@ -185,6 +185,9 @@ function FolioRoutes() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/data/transactions/:target" element={<DataTransactionsPage />} />
           <Route path="/data/securities" element={<DataSecuritiesPage />} />
+          <Route path="/data/securities/new" element={<DataSecuritiesPage create="search" />} />
+          <Route path="/data/securities/new/:key" element={<DataSecuritiesPage create="hit" />} />
+          <Route path="/data/securities/manual" element={<DataSecuritiesPage create="manual" />} />
           <Route path="/data/securities/:target" element={<DataSecuritiesPage />} />
           <Route path="/data/files" element={<DataFilesPage />} />
           <Route path="/data/files/:target" element={<DataFilesPage />} />

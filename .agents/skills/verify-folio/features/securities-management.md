@@ -6,7 +6,12 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 
 - `securities-list` lists all securities by name, with retired ones last and badged. The list searches name, ISIN, WKN and ticker. From 1024 px the list sits left and the editor right; below that, one pane at a time.
 - On phones the editor's four tabs (`Master data`, `Quotes`, `Events`, `Classification` / `Stammdaten`, `Kurse`, `Ereignisse`, `Klassifizierung`) grow to fill the row and become a horizontally scrollable strip when their labels need more room; labels are never truncated, and the active tab scrolls into view.
-- `security-master` (tab `Master data` / `Stammdaten`) edits name, ISIN, WKN, ticker, currency (the server refuses it once bookings exist), note and the active flag. `New security` creates one with MANUAL quotes. `Delete` removes a security that has no bookings and no savings plan, after a confirmation. Ops: `instrument.create|update|delete`.
+- `security-master` (tab `Master data` / `Stammdaten`) edits name, ISIN, WKN, ticker, currency (the server refuses it once bookings exist), note and the active flag. `Delete` removes a security that has no bookings and no savings plan, after a confirmation. Ops: `instrument.create|update|delete`.
+- `security-new` (`New security`) starts with an online search; every step is a page of its own, so Back goes step by step and never into a finished search:
+  - **Search** (`/data/securities/new?q=…`): one field for name, ISIN or ticker, searched from 2 characters. Results appear as soon as the first source answers; rows on screen keep their place while others answer, only an exact ISIN, WKN or ticker match moves to the top. A row shows name, ISIN and type, and `In file` / `In Datei` when the file has it (a tap then opens that security).
+  - **Choice** (`/data/securities/new/{key}`): trading venue (hidden when there is only one, more than 5 fold away), quote source with last price, date, number of prices and a small chart (the first usable one with prices is preselected; one that needs a login or key is shown but not selectable; `No quote source` always works), and an optional watchlist. When neither venue nor source states the currency, `Create` stays disabled until one is chosen. When a search source did not answer, a notice names it with `Retry`, and `No quote source` is never preselected then.
+  - **Create by hand** (`/data/securities/manual?q=…`): the empty form with MANUAL quotes, with the searched text already in the field it fits.
+  - `Create` sends one changeset: `instrument.createFromSearch` (or `instrument.create` by hand), plus `watchlist.update` when a watchlist is chosen.
 - `security-feeds` (tab `Quotes` / `Kurse`, `?tab=quotes`) picks the historical and latest quote feed from PP core's list (`GET /api/v1/quote-feeds`; latest can be "same as historical"). URL-based feeds (HTML table, JSON) get a URL field. `Test` downloads with the unsaved settings and changes nothing (`POST /instruments/test-feed`). Save writes `instrument.update` with `fetchQuotes`.
 - `security-prices` lists the stored prices newest first:
   - The `Add price` / `Kurs hinzufügen` row adds one close (`instrument.setPrices`). On a date that already has a price, a hint says it will be overwritten and the button reads `Overwrite` / `Überschreiben`.
@@ -20,7 +25,8 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 
 - Sidebar: `Manage` / `Verwaltung` → `Securities` / `Wertpapiere`. The section is collapsed by default; the open page's entry stays visible.
 - Security page (`/securities/{uuid}`): ⋯ → `Edit security`.
-- Deep links: `/data/securities/{uuid}`, `?tab=quotes|events`, and `/data/securities/new`.
+- Deep links: `/data/securities/{uuid}`, `?tab=quotes|events`, `/data/securities/new` and `/data/securities/manual`.
+- Watchlist: `Add security` → `Search online for “…”`; the new security lands on that watchlist and the watchlist opens again.
 
 ## Driving it with control-folio
 
@@ -32,9 +38,10 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 - **Price.** On the `Quotes` tab, enter date `2026-12-01` and close `150.5` (EN), then press `Add`. The table's first row is 2026-12-01 / 150.50, and `GET /instruments/{uuid}` lists the price.
 - **Event.** On the `Events` tab, enter date `2026-06-01`, type `Note` and text `Test`, then press `Add`. The row appears; removing it shows `Undo`, which restores it.
 - **Split.** On the `Events` tab of a held security, enter a date after its last booking, type `Stock split`, ratio `2:1`, press `Apply split` and confirm. `GET /holdings` shows twice the shares at half the price and the same market value.
-- **New.** Open `/data/securities/new`, enter Name `Test AG` and ISIN `DE0001234567`, then press `Create`. The URL becomes `/data/securities/{new uuid}`.
+- **New, by hand.** Open `/data/securities/new`, press `Create by hand`, enter Name `Test AG` and ISIN `DE0001234567`, then press `Create`. The URL becomes `/data/securities/{new uuid}`; Back leads to the list.
+- **New, by search.** The sources are on the internet, so the smoke (`npm run e2e -- --only /data/securities`) drives it with the answers in `frontend/scripts/search-fixtures.mjs`. With internet access: type `Bayer`, open a result, compare the preselected venue and source, press `Create`.
 - **From the security page.** Open `/securities/{uuid}`, then ⋯ (`Actions`) → `Edit security`. The URL becomes `/data/securities/{uuid}`.
-- **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. A deep link shows the read-only notice; there is no Save, no price form and no event form.
+- **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. A deep link shows the read-only notice; there is no Save, no price form and no event form, and `New security` shows only the notice, no search.
 
 ## Gotchas
 

@@ -28,11 +28,14 @@ import type {
   QuoteRefreshResponse,
   QuoteSourcesStatus,
   QuoteFeedList,
+  QuotePreview,
   TaxonomyStructure,
   PlansReport,
   FeedTestInput,
   FeedTestResult,
   RestoreBackupResponse,
+  SecurityHitReport,
+  SecuritySearchReport,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
   TimeframeKey,
@@ -732,6 +735,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+
+  /**
+   * Online search over every source at once, as far as they have answered. With `answered` (from the last
+   * report) the request waits for the next source instead of answering at once.
+   */
+  searchSecurities: (fileId: string, q: string, answered: number | undefined, signal: AbortSignal) =>
+    request<SecuritySearchReport>(`/files/${encodeURIComponent(fileId)}/search/securities${buildQuery({ q, answered })}`, { signal }),
+
+  /** One search hit with all its trading venues and quote sources. */
+  getSearchHit: (fileId: string, key: string, signal: AbortSignal) =>
+    request<SecurityHitReport>(`/files/${encodeURIComponent(fileId)}/search/securities/${encodeURIComponent(key)}`, { signal }),
+
+  /** Recent prices of a quote source of a search hit; saves nothing. */
+  previewQuotes: (fileId: string, offer: string, signal: AbortSignal) =>
+    request<QuotePreview>(`/files/${encodeURIComponent(fileId)}/search/quote-preview${buildQuery({ offer })}`, { signal }),
 
   /** Atomic changeset through the operation core (one backup + audit entry for all changes). */
   /** `keepalive`: the request outlives the page (a write sent while the tab closes or reloads). */

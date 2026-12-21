@@ -30,6 +30,15 @@ import { usePortfolio } from './usePortfolioContext';
 const LIST_STALE_TIME = 5 * 60_000;
 const LIST_GC_TIME = 10 * 60_000;
 const FILES_POLL_INTERVAL = 15_000;
+/** The first quotes of a new security arrive with a later revision, mostly within seconds: look for it this often. */
+const QUOTES_DUE_POLL_INTERVAL = 2_000;
+const QUOTES_DUE_FOR = 20_000;
+let quotesDueUntil = 0;
+/** First part of the keys of everything the online security search loads from other hosts. */
+export const ONLINE_SEARCH_KEY = 'security-search';
+/** Kept when a file changes: a save re-books a draft under a new UUID, so refetching the old one would only
+ *  404; the online search would ask every source again and hold the save back. */
+const KEPT_ON_CHANGE: readonly unknown[] = ['transaction-draft', ONLINE_SEARCH_KEY];
 
 /**
  * The file list with each file's `revision`. Polled lightly and refetched on focus, so a file that
@@ -43,7 +52,7 @@ export function useFilesQuery() {
     enabled: authenticated && !isChecking,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: IS_DEMO_MODE ? false : FILES_POLL_INTERVAL,
+    refetchInterval: IS_DEMO_MODE ? false : () => (Date.now() < quotesDueUntil ? QUOTES_DUE_POLL_INTERVAL : FILES_POLL_INTERVAL),
   });
 }
 
@@ -65,10 +74,10 @@ export function useRevisionSync(files: PortfolioFileSummary[] | undefined) {
       files.filter((f) => previous.has(f.id) && previous.get(f.id) !== f.revision).map((f) => f.id),
     );
     if (changed.size === 0) return;
-    // Booking drafts stay: an own save re-books under a new UUID, and refetching the old one would only 404.
     void queryClient.invalidateQueries({
-      predicate: (q) => changed.has(q.queryKey[1] as string) && q.queryKey[0] !== 'transaction-draft',
+      predicate: (q) => changed.has(q.queryKey[1] as string) && !KEPT_ON_CHANGE.includes(q.queryKey[0]),
     });
+    void queryClient.invalidateQueries({ queryKey: [ONLINE_SEARCH_KEY], refetchType: 'none' });
   }, [files, queryClient]);
 }
 
@@ -542,9 +551,13 @@ export function useDataChangesMutation(fileId?: string) {
       if (!target) throw new Error('No file selected');
       return api.applyChanges(target, changes);
     },
-    // Booking drafts are left out: a save re-books under a new UUID (or deletes), so the open draft's UUID is
-    // gone and refetching it would only 404; the editor moves to the new UUID instead.
-    onSuccess: () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'transaction-draft' }),
+    onSuccess: ({ results }) => {
+      if (results.some((r) => (r.result as { quotesPending?: boolean } | null)?.quotesPending)) {
+        quotesDueUntil = Date.now() + QUOTES_DUE_FOR;
+      }
+      void queryClient.invalidateQueries({ queryKey: [ONLINE_SEARCH_KEY], refetchType: 'none' });
+      return queryClient.invalidateQueries({ predicate: (q) => !KEPT_ON_CHANGE.includes(q.queryKey[0]) });
+    },
   });
 }
 
@@ -788,7 +801,7 @@ export function useQuoteSourcesQuery() {
   });
 }
 
-/** Any change to quote source credentials; refreshes the status and the notices it drives. */
+/** Any change to quote source credentials; refreshes the status, the notices it drives and the online search. */
 export function useQuoteSourceMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -796,6 +809,7 @@ export function useQuoteSourceMutation<TArgs, TResult>(fn: (args: TArgs) => Prom
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['quote-sources'] });
       await queryClient.invalidateQueries({ queryKey: ['notices'] });
+      await queryClient.invalidateQueries({ queryKey: [ONLINE_SEARCH_KEY] });
     },
   });
 }

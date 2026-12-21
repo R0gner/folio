@@ -330,7 +330,7 @@ class CreateFromSearchTest {
         String key = null;
         for (JsonNode h : found) if (h.get("name").asText().equals("Testfonds")) key = h.get("key").asText();
         assertEquals(FUND, key);
-        JsonNode hit = app.tool("folio_get_search_hit", "{\"fileId\":\"sample\",\"key\":\"" + key + "\"}");
+        JsonNode hit = app.tool("folio_get_search_hit", "{\"fileId\":\"sample\",\"key\":\"" + key + "\"}").get("hit");
         assertEquals("FUND", hit.get("type").asText());
         String id = offer(hit, "USD");
         assertEquals(2, app.tool("folio_preview_quotes", "{\"fileId\":\"sample\",\"offer\":\"" + id + "\"}").get("priceCount").asInt());

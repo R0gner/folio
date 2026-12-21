@@ -8,7 +8,7 @@ import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.core.model.SearchModels.QuotePreview;
-import dev.folio.core.model.SearchModels.SecurityHit;
+import dev.folio.core.model.SearchModels.SecurityHitReport;
 import dev.folio.core.model.SearchModels.SecuritySearchReport;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.model.Nullable;
@@ -423,8 +423,8 @@ public class WriteService {
         return requireSearch().search(fileId, query, answered, limit);
     }
 
-    /** One hit with every source asked specifically for it, so listings and offers are complete. */
-    public SecurityHit describeSearchHit(String fileId, String key) {
+    /** One hit with every source asked specifically for it, and which of them did not answer. */
+    public SecurityHitReport describeSearchHit(String fileId, String key) {
         return requireSearch().describe(fileId, key);
     }
 

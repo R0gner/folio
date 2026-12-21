@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
+import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -79,6 +80,8 @@ function routes(ids) {
     '/data/accounts/new-account',
     ...(ids.account ? [`/data/accounts/${ids.account}`] : []),
     ...(ids.security ? [`/data/securities/${ids.security}`] : []),
+    '/data/securities/new',
+    '/data/securities/manual',
     ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),
     '/data/taxonomies/new',
     ...(ids.taxonomy ? [`/data/taxonomies/${ids.taxonomy}`] : []),
@@ -869,6 +872,100 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
   return results;
 }
 
+/**
+ * "New security" on a phone, with a mocked search and nothing written: from a watchlist through venue and
+ * quote source back to that watchlist, and a security whose currency nobody states.
+ */
+async function checkNewSecurity(browser, baseUrl, fileId, created) {
+  const { watchlists } = await api(baseUrl, `/files/${fileId}/watchlists`);
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const sent = await mockSearch(context, { created });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const problems = [];
+  const violations = [];
+  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  const expect = (what, actual, expected) => {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      problems.push(`${what}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+    }
+  };
+  const axe = async () => {
+    const found = await new AxeBuilder({ page }).withTags(AXE_TAGS).disableRules(AXE_DISABLED_RULES).analyze();
+    for (const v of found.violations) {
+      if (BLOCKING.has(v.impact)) violations.push({ id: v.id, impact: v.impact, nodes: v.nodes.length, target: v.nodes[0]?.target.join(' ') });
+    }
+  };
+  const main = page.locator('#folio-main');
+  const hit = (text) => main.locator('[role="link"]:visible').filter({ hasText: text });
+  const create = page.getByRole('button', { name: 'Create', exact: true });
+  const chosenSource = () => page.getByRole('radiogroup', { name: 'Quote source' }).locator('input:checked').inputValue();
+  const position = () => page.evaluate(() => ({ path: location.pathname, idx: history.state?.idx }));
+  try {
+    if (watchlists.length) {
+      const watchlist = watchlists[0].name;
+      await page.goto(`${baseUrl}/watchlists`, { waitUntil: 'load' });
+      const start = await position();
+      await page.getByRole('button', { name: 'Add security' }).first().click();
+      await page.getByRole('dialog').getByRole('searchbox').fill('bayer');
+      await page.getByRole('button', { name: 'Search online for “bayer”' }).click();
+      await hit(BAYER.isin).waitFor();
+      await main.getByText('2 results', { exact: true }).waitFor();
+      await axe();
+      await hit(BAYER.isin).click();
+      await page.getByRole('button', { name: '7 more venues' }).click();
+      await axe();
+      expect('preselected quote source', await chosenSource(), 'YAHOO~BAYN.DE');
+      await page.getByRole('radio', { name: /^Budapest/ }).check();
+      expect('quote source of another venue', await chosenSource(), 'YAHOO~BAYER.BD');
+      await create.click();
+      await page.waitForURL(`${baseUrl}/watchlists`);
+      expect('back at the watchlist', await position(), start);
+      expect('changes of the new security', sent.at(-1)?.changes, [
+        {
+          op: 'instrument.createFromSearch',
+          input: { offer: 'YAHOO~BAYER.BD', name: BAYER.name, isin: BAYER.isin, wkn: BAYER.wkn },
+          ref: '$security',
+        },
+        { op: 'watchlist.update', input: { name: watchlist, add: ['$security'] } },
+      ]);
+    }
+
+    await page.goto(`${baseUrl}/data/securities`, { waitUntil: 'load' });
+    const start = await position();
+    await page.locator('[data-fab]:visible').click();
+    await page.getByRole('searchbox', { name: 'Name, ISIN, ticker' }).fill('yahoo');
+    await hit(WITHOUT_CURRENCY.name).click();
+    await main.getByText('Choose a currency', { exact: true }).waitFor();
+    expect('Create without a currency is disabled', await create.isDisabled(), true);
+    await page.getByRole('combobox', { name: 'Currency' }).click();
+    await page.getByRole('option', { name: 'USD', exact: true }).click();
+    await page.getByRole('radio', { name: /^No quote source/ }).check();
+    await create.click();
+    await page.waitForURL(`${baseUrl}/data/securities/${created}`);
+    expect('changes without quotes', sent.at(-1)?.changes, [
+      { op: 'instrument.createFromSearch', input: { offer: 'YAHOO~EXMP', name: WITHOUT_CURRENCY.name, currency: 'USD', manualQuotes: true } },
+    ]);
+    await page.goBack();
+    await page.waitForURL(`${baseUrl}/data/securities`);
+    expect('Back from the new security', await position(), start);
+
+    await page.goto(`${baseUrl}/data/securities/new/${SILENT.key}`, { waitUntil: 'load' });
+    await main.getByText('No answer from Yahoo Finance').waitFor();
+    await axe();
+    expect('Create without a quote source while one is silent is disabled', await create.isDisabled(), true);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await main.getByText('No answer from Yahoo Finance').waitFor({ state: 'detached' });
+    expect('quote source once all answered', await chosenSource(), 'YAHOO~SLNT.DE');
+  } catch (e) {
+    problems.push(`new security failed at ${page.url()}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  await context.close();
+  return [{ route: '/data/securities/new', combo: 'mocked search, phone', problems, violations }];
+}
+
 const started = performance.now();
 const launched = arg('--url') ? null : launch();
 const baseUrl = (arg('--url') ?? launched.baseUrl).replace(/\/+$/, '');
@@ -880,23 +977,26 @@ try {
   const only = arg('--only');
   const plans = [];
   for (const fileId of fileIds) {
-    const routeList = routes(await detailIds(baseUrl, fileId)).filter((r) => !only || r.startsWith(only));
+    const ids = await detailIds(baseUrl, fileId);
+    const routeList = routes(ids).filter((r) => !only || r.startsWith(only));
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }
-    plans.push({ fileId, routeList });
+    plans.push({ fileId, routeList, security: ids.security });
   }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const { fileId, routeList } of plans) {
+  for (const { fileId, routeList, security } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
-    const [perCombo, maskHeaderResults, tabletResults] = await Promise.all([
+    const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
+    const [perCombo, ...others] = await Promise.all([
       Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t))),
       checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
+      wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
     ]);
-    const combined = [...perCombo.flat(), ...maskHeaderResults, ...tabletResults];
+    const combined = [...perCombo.flat(), ...others.flat()];
     results.push(...combined.map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
   }
   await browser.close();

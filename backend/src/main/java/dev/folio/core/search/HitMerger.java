@@ -72,6 +72,8 @@ public final class HitMerger {
     /** @param hits in the order the sources answered, each source's hits best first */
     public List<SecurityHit> merge(String query, List<SourceHit> hits) {
         List<Group> groups = group(hits);
+        // What a hit says must not depend on which source was faster.
+        for (Group g : groups) g.hits.sort(Comparator.comparingInt(h -> sourceOrder.indexOf(h.sourceId())));
         for (Group g : groups) g.known = file.find(g.isin, g.coin, quoted(g));
         addMatchesOfTheFile(query, groups);
 
@@ -175,8 +177,14 @@ public final class HitMerger {
 
     // ---- one hit --------------------------------------------------------------------------------
 
-    private List<SourceHit> bySource(Group g) {
-        return g.hits.stream().sorted(Comparator.comparingInt((SourceHit h) -> sourceOrder.indexOf(h.sourceId()))).toList();
+    /**
+     * Exchanges abbreviate in capitals ("VANG FTSE AW USDA") and Yahoo cuts some names off ("Vanguard FTSE
+     * All-World UCITS E"); another hit may have the whole one.
+     */
+    private static String name(List<SourceHit> hits) {
+        List<String> names = hits.stream().map(SourceHit::name).toList();
+        String name = names.stream().filter(n -> !n.equals(n.toUpperCase(Locale.ROOT))).findFirst().orElse(names.get(0));
+        return names.stream().filter(n -> n.startsWith(name)).max(Comparator.comparingInt(String::length)).orElse(name);
     }
 
     private static @Nullable String wkn(Group g) {
@@ -190,7 +198,7 @@ public final class HitMerger {
     }
 
     private SecurityHit toHit(Group g) {
-        List<SourceHit> hits = bySource(g);
+        List<SourceHit> hits = g.hits;
         String wkn = wkn(g);
         List<SecurityListing> listings = venues(g, hits).stream().map(v -> listing(g, wkn, v)).toList();
         String ticker = listings.stream().map(SecurityListing::ticker).filter(Objects::nonNull).findFirst().orElse(null);
@@ -200,7 +208,7 @@ public final class HitMerger {
             : g.known != null ? new HitKey(HitKey.Kind.SECURITY, g.known.uuid())
             : new HitKey(HitKey.Kind.TICKER, hits.get(0).name());
         return new SecurityHit(key.toString(), g.known == null ? null : g.known.uuid(),
-            g.known != null ? g.known.name() : hits.get(0).name(), g.isin, wkn, type(g), listings);
+            g.known != null ? g.known.name() : name(hits), g.isin, wkn, type(g), listings);
     }
 
     private List<Venue> venues(Group g, List<SourceHit> hits) {

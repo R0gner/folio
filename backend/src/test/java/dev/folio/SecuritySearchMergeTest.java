@@ -75,7 +75,7 @@ class SecuritySearchMergeTest {
             assertEquals(2, hits.size());
             SecurityHit bayer = hits.get(0);
             assertEquals(BAYER, bayer.key());
-            assertEquals("BAYER AG-REG", bayer.name());
+            assertEquals("Bayer AG", bayer.name(), "not the exchange's capitals");
             assertEquals("SHARE", bayer.type());
             assertEquals(List.of("YAHOO", "PP"), bayer.listings().get(0).offers().stream().map(QuoteOffer::feed).toList());
             assertEquals("t~BAYN.MI", hits.get(1).key());
@@ -89,11 +89,29 @@ class SecuritySearchMergeTest {
         List<SecurityHit> hits = merge(EURO_FILE, fund, from("PP", Lookup.isin(fund), pp("DWS AKKUMULA", fund, "Mutual Fund", "HJUN.DU EUR XDUS")),
             from("YAHOO", Lookup.isin(fund), yahoo("DWS ESG Akkumula", "HJUN.F", "FRA")));
         assertEquals(1, hits.size());
-        assertEquals("DWS AKKUMULA", hits.get(0).name());
+        assertEquals("DWS ESG Akkumula", hits.get(0).name());
         assertEquals(List.of("HJUN.DU", "HJUN.F"), tickers(hits.get(0)));
         SecurityListing frankfurt = hits.get(0).listings().get(1);
         assertNull(frankfurt.currency(), "still nobody states it");
         assertEquals(fund, OfferId.decode(frankfurt.offers().get(0).id()).isin());
+    }
+
+    @Test
+    void theNameIsNeitherTheExchangesAbbreviationNorCutOff() {
+        String whole = "Vanguard FTSE All-World UCITS ETF USD Accumulation";
+        List<SecurityHit> hits = merge(EURO_FILE, "vanguard",
+            from("PP", "vanguard", pp("VANG FTSE AW USDA", "IE00BK5BQT80", "ETF", "VWCE.DE EUR XETR", "VWRA.L USD XLON")),
+            from("YAHOO", "vanguard", yahoo("Vanguard FTSE All-World UCITS E", "IE00BK5BQT80.SG", "STU"), yahoo(whole, "VWRA.L", "LSE")));
+        assertEquals(List.of(whole), names(hits));
+        assertEquals("SAP SE", merge(EURO_FILE, "sap", from("PP", "sap", pp("SAP SE", "DE0007164600", "Common Stock", "SAP.DE EUR XETR"))).get(0).name());
+    }
+
+    @Test
+    void whatAHitSaysDoesNotDependOnWhichSourceWasFaster() {
+        String isin = "DE0008474024";
+        List<SourceHit> pp = from("PP", Lookup.isin(isin), pp("DWS Akkumula", isin, "Mutual Fund", "HJUN.DU EUR XDUS"));
+        List<SourceHit> yahoo = from("YAHOO", Lookup.isin(isin), yahoo("Something else", "OTHER", "NMS"));
+        assertEquals(merge(EURO_FILE, isin, pp, yahoo), merge(EURO_FILE, isin, yahoo, pp));
     }
 
     @Test

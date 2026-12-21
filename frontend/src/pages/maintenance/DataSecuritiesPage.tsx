@@ -2,9 +2,12 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Change, InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
+import type { InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
+import { SecurityOfferStep } from '@/components/maintenance/SecurityOfferStep';
+import { SecuritySearchStep } from '@/components/maintenance/SecuritySearchStep';
+import { WatchlistField } from '@/components/maintenance/WatchlistField';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -23,6 +26,7 @@ import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useNewSecurity, useOpenNewSecurity, type NewSecurity } from '@/hooks/useNewSecurity';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
@@ -39,9 +43,9 @@ import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
 import { splitRatio } from '@/lib/splitRatio';
 import { formatDate, formatPrice } from '@/lib/format';
+import { prefillFrom, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
 import { SECURITY_EDIT_TABS, dataSecurityPath, type SecurityEditTab } from '@/lib/routes';
 
-const NEW = 'new';
 /** Select value for "latest quote from the historical feed" (PP stores an empty latest feed). */
 const SAME_FEED = '__same';
 const MANUAL = 'MANUAL';
@@ -52,18 +56,21 @@ const byName = (a: InstrumentMetadata, b: InstrumentMetadata) =>
 /**
  * Securities management: every security of the file with its master data, quote feeds, prices and events.
  * There is no view of all securities elsewhere (holdings show positions only), so this mask has its own
- * sidebar entry. List on the left, the editor of the selected security on the right from 1024 px.
+ * sidebar entry. List on the left, the editor of the selected security on the right from 1024 px. `create`
+ * shows a step of "New security" there instead: the online search, one hit, or the empty form.
  */
-export function DataSecuritiesPage() {
+export function DataSecuritiesPage({ create }: { create?: 'search' | 'hit' | 'manual' }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { target } = useParams<{ target: string }>();
+  const { target, key = '' } = useParams<{ target: string; key: string }>();
   const [params] = useSearchParams();
   const tabParam = params.get('tab');
   const tab: SecurityEditTab = SECURITY_EDIT_TABS.includes(tabParam as SecurityEditTab) ? (tabParam as SecurityEditTab) : 'master';
   const instrumentsQuery = useInstrumentsQuery();
   const writeLock = useWriteLockReason();
   const isSplit = useMediaQuery(FROM_DESKTOP);
+  const openNew = useOpenNewSecurity();
+  const flow = useNewSecurity();
   // Desktop split view replaces history on row selection so Back leaves the mask in one click;
   // below lg (single pane), opening the first item pushes so Back returns to the list.
   const open = (next: string, nextTab?: SecurityEditTab) =>
@@ -80,32 +87,63 @@ export function DataSecuritiesPage() {
                 actionsLayout="inline"
                 actionsHiddenOnMobile
                 actions={
-                  <PrimaryAction label={t('data.securities.new')} onClick={() => open(NEW)} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
+                  <PrimaryAction label={t('data.securities.new')} onClick={() => openNew()} disabled={Boolean(writeLock || create)} title={writeLock} fab={!target && !create} />
                 }
               />
             }
-            selected={Boolean(target)}
+            selected={Boolean(target || create)}
             emptyHint={t('data.securities.selectHint')}
             list={<SecurityList instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}
             editor={
-              target && (
-                <SecurityEditor
-                  key={target}
-                  target={target}
-                  tab={target === NEW ? 'master' : tab}
-                  onTab={(next) => navigate(dataSecurityPath(target, next), { replace: true })}
-                  instruments={data.instruments}
-                  onCreated={(uuid) => navigate(dataSecurityPath(uuid), { replace: true })}
-                  onDeleted={() => navigate(dataSecurityPath(), { replace: true })}
-                />
+              create ? (
+                <NewSecurityStep step={create} hitKey={key} flow={flow} instruments={data.instruments} />
+              ) : (
+                target && (
+                  <SecurityEditor
+                    key={target}
+                    target={target}
+                    tab={tab}
+                    onTab={(next) => navigate(dataSecurityPath(target, next), { replace: true })}
+                    instruments={data.instruments}
+                    onDeleted={() => navigate(dataSecurityPath(), { replace: true })}
+                  />
+                )
               )
             }
           />
         )}
       </QueryState>
-      {!target && <FabSpacer />}
+      {!target && !create && <FabSpacer />}
     </Page>
   );
+}
+
+function NewSecurityStep({
+  step,
+  hitKey,
+  flow,
+  instruments,
+}: {
+  step: 'search' | 'hit' | 'manual';
+  hitKey: string;
+  flow: NewSecurity;
+  instruments: readonly InstrumentMetadata[];
+}) {
+  const { t } = useTranslation();
+  const writeLock = useWriteLockReason();
+  if (flow.leaving) return null;
+  // Nothing found could be saved, so there is no search either (read-only, demo).
+  if (writeLock) {
+    return (
+      <PageSection className="px-3.5 py-3 md:px-5 md:py-4 space-y-3">
+        <PageHeader variant="pane" title={t('data.securities.new')} />
+        <Notice tone="warning">{writeLock}</Notice>
+      </PageSection>
+    );
+  }
+  if (step === 'search') return <SecuritySearchStep flow={flow} />;
+  if (step === 'hit') return <SecurityOfferStep key={hitKey} hitKey={hitKey} flow={flow} />;
+  return <MasterForm instruments={instruments} create={{ flow, prefill: prefillFrom(flow.params.q) }} />;
 }
 
 function SecurityList({
@@ -168,21 +206,18 @@ function SecurityEditor({
   tab,
   onTab,
   instruments,
-  onCreated,
   onDeleted,
 }: {
   target: string;
   tab: SecurityEditTab;
   onTab: (tab: SecurityEditTab) => void;
   instruments: readonly InstrumentMetadata[];
-  onCreated: (uuid: string) => void;
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
   const tabsAnchorRef = useRef<HTMLDivElement>(null);
-  const isNew = target === NEW;
   const security = instruments.find((i) => i.uuid === target);
-  if (!isNew && !security) {
+  if (!security) {
     return <MutationError mutation={{ isError: true, error: new Error(t('data.securities.notFound')) }} />;
   }
   const selectTab = (next: SecurityEditTab) => {
@@ -203,30 +238,26 @@ function SecurityEditor({
   const index = tabs.findIndex((x) => x.value === tab);
   return (
     <div className="space-y-0 md:space-y-5">
-      {security && (
-        <>
-          <PageSection className="px-3.5 py-3 md:px-5 md:pt-4 md:pb-3 md:rounded-b-none border-b-0">
-            <PageHeader
-              variant="pane"
-              title={security.name}
-              adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-              subtitle={<p className="text-xs text-fg-muted mt-0.5">{[security.isin, security.wkn, security.currency].filter(Boolean).join(' · ')}</p>}
-            />
-          </PageSection>
-          <div ref={tabsAnchorRef} aria-hidden="true" className="mt-0! h-0" />
-          <div className="folio-sticky-tabs max-md:sticky max-md:top-12 max-md:z-20 bg-surface md:border-x md:border-b md:border-border md:rounded-b-xl md:px-5 md:mt-0!">
-            <PageTabs value={tab} onValueChange={selectTab} tabs={tabs} ariaLabel={t('data.securities.title')} className="md:border-b-0" />
-          </div>
-        </>
-      )}
+      <PageSection className="px-3.5 py-3 md:px-5 md:pt-4 md:pb-3 md:rounded-b-none border-b-0">
+        <PageHeader
+          variant="pane"
+          title={security.name}
+          adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
+          subtitle={<p className="text-xs text-fg-muted mt-0.5">{[security.isin, security.wkn, security.currency].filter(Boolean).join(' · ')}</p>}
+        />
+      </PageSection>
+      <div ref={tabsAnchorRef} aria-hidden="true" className="mt-0! h-0" />
+      <div className="folio-sticky-tabs max-md:sticky max-md:top-12 max-md:z-20 bg-surface md:border-x md:border-b md:border-border md:rounded-b-xl md:px-5 md:mt-0!">
+        <PageTabs value={tab} onValueChange={selectTab} tabs={tabs} ariaLabel={t('data.securities.title')} className="md:border-b-0" />
+      </div>
       <TabPanel
         index={index}
         className="max-md:[--folio-sticky-top:calc(3rem+45px)] max-md:min-h-[calc(100dvh-3rem-45px-1.5rem)]"
       >
-        {tab === 'master' && <MasterForm target={target} security={security} instruments={instruments} onCreated={onCreated} onDeleted={onDeleted} />}
-        {tab === 'quotes' && security && <QuotesTab security={security} />}
-        {tab === 'events' && security && <EventsTab security={security} />}
-        {tab === 'classification' && security && <ClassificationTab uuid={security.uuid} />}
+        {tab === 'master' && <MasterForm security={security} instruments={instruments} onDeleted={onDeleted} />}
+        {tab === 'quotes' && <QuotesTab security={security} />}
+        {tab === 'events' && <EventsTab security={security} />}
+        {tab === 'classification' && <ClassificationTab uuid={security.uuid} />}
       </TabPanel>
     </div>
   );
@@ -242,39 +273,38 @@ interface MasterValues {
   active: boolean;
 }
 
+/** Master data of `security`, or the empty form of "New security" (`create`), prefilled with the search text. */
 function MasterForm({
-  target,
   security,
+  create,
   instruments,
-  onCreated,
   onDeleted,
-}: {
-  target: string;
-  security?: InstrumentMetadata;
-  instruments: readonly InstrumentMetadata[];
-  onCreated: (uuid: string) => void;
-  onDeleted: () => void;
-}) {
+}: { instruments: readonly InstrumentMetadata[] } & (
+  | { security: InstrumentMetadata; create?: never; onDeleted: () => void }
+  | { security?: never; create: { flow: NewSecurity; prefill: SecurityPrefill }; onDeleted?: never }
+)) {
   const { t } = useTranslation();
   const { selectedFile, selectedFileId } = usePortfolio();
   const mutation = useDataChangesMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isNew = !security;
+  const { name = '', isin = '', wkn = '', ticker = '' } = create?.prefill ?? {};
   const baseCurrency = selectedFile?.baseCurrency ?? 'EUR';
 
   const stored = useMemo<MasterValues>(
     () => ({
-      name: security?.name ?? '',
-      isin: security?.isin ?? '',
-      wkn: security?.wkn ?? '',
-      ticker: security?.ticker ?? '',
+      name: security ? security.name : name,
+      isin: security ? (security.isin ?? '') : isin,
+      wkn: security ? (security.wkn ?? '') : wkn,
+      ticker: security ? (security.ticker ?? '') : ticker,
       currency: security?.currency ?? baseCurrency,
       note: security?.note ?? '',
       active: !(security?.retired ?? false),
     }),
-    [security, baseCurrency],
+    [security, baseCurrency, name, isin, wkn, ticker],
   );
-  const draft = useDraft<MasterValues>(`folio.draft.${selectedFileId}.security.${target}`, stored);
+  // One draft per search text: what was typed for another security must not cover this one's prefill.
+  const draft = useDraft<MasterValues>(`folio.draft.${selectedFileId}.security.${security?.uuid ?? `new:${create?.flow.params.q ?? ''}`}`, stored);
   const v = draft.values;
   const currencies = useMemo(
     () => currencyOptions([baseCurrency, ...instruments.map((i) => i.currency ?? '').filter(Boolean)]),
@@ -282,35 +312,33 @@ function MasterForm({
   );
 
   const save = () => {
-    let change: Change;
-    if (isNew) {
+    if (create) {
       const input: Record<string, unknown> = { name: v.name.trim(), currency: v.currency };
       for (const field of ['isin', 'wkn', 'ticker', 'note'] as const) if (v[field].trim()) input[field] = v[field].trim();
-      change = { op: 'instrument.create', input };
-    } else {
-      const input: Record<string, unknown> = { uuid: target };
-      const c = draft.changed;
-      for (const field of ['name', 'isin', 'wkn', 'ticker', 'currency', 'note'] as const) {
-        if (c[field] !== undefined) input[field] = v[field].trim();
-      }
-      if (c.active !== undefined) input.retired = !v.active;
-      change = { op: 'instrument.update', input };
+      mutation.mutate(withWatchlist({ op: 'instrument.create', input }, create.flow.params.watchlist), {
+        onSuccess: (res) => {
+          draft.reset();
+          const uuid = res.results[0]?.uuid;
+          if (uuid) create.flow.finish(uuid);
+        },
+      });
+      return;
     }
-    mutation.mutate([change], {
-      onSuccess: (res) => {
-        draft.reset();
-        const uuid = res.results[0]?.uuid;
-        if (isNew && uuid) onCreated(uuid);
-      },
-    });
+    const input: Record<string, unknown> = { uuid: security.uuid };
+    const c = draft.changed;
+    for (const field of ['name', 'isin', 'wkn', 'ticker', 'currency', 'note'] as const) {
+      if (c[field] !== undefined) input[field] = v[field].trim();
+    }
+    if (c.active !== undefined) input.retired = !v.active;
+    mutation.mutate([{ op: 'instrument.update', input }], { onSuccess: () => draft.reset() });
   };
 
   const remove = () =>
-    mutation.mutate([{ op: 'instrument.delete', input: { uuid: target } }], {
+    mutation.mutate([{ op: 'instrument.delete', input: { uuid: security?.uuid } }], {
       onSuccess: () => {
         draft.reset();
         setConfirmDelete(false);
-        onDeleted();
+        onDeleted?.();
       },
       onError: () => setConfirmDelete(false),
     });
@@ -343,7 +371,7 @@ function MasterForm({
         onDiscard={() => {
           draft.reset();
           mutation.reset();
-          if (isNew) onDeleted();
+          create?.flow.cancel();
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
@@ -374,7 +402,11 @@ function MasterForm({
           </FormField>
         </FieldRow>
         <NoteField label={t('sheet.note')} value={v.note} onChange={(next) => draft.set('note', next)} />
-        {!isNew && <Switch checked={v.active} onCheckedChange={(next) => draft.set('active', next)} label={t('data.accounts.active')} />}
+        {create ? (
+          <WatchlistField value={create.flow.params.watchlist} onChange={(watchlist) => create.flow.setParams({ watchlist })} />
+        ) : (
+          <Switch checked={v.active} onCheckedChange={(next) => draft.set('active', next)} label={t('data.accounts.active')} />
+        )}
       </EditorPane>
 
       <ConfirmDialog

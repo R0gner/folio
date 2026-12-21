@@ -29,6 +29,7 @@ import { EditorPane, MaskLayout } from '@/components/maintenance/MaskLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { ChoiceList } from '@/components/ui/ChoiceList';
 import { ColorPicker } from '@/components/ui/ColorPicker';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
@@ -548,6 +549,7 @@ function PrimitivesTab() {
   const [colorValue, setColorValue] = useState('#f59e0b');
   const [switchOn, setSwitchOn] = useState(true);
   const [search, setSearch] = useState('');
+  const [choice, setChoice] = useState('a');
   const [inlineTab, setInlineTab] = useState<'bookings' | 'trades' | 'dividends'>('bookings');
   const [segMode, setSegMode] = useState<'value' | 'percent'>('value');
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -655,7 +657,7 @@ function PrimitivesTab() {
         </CardContent>
       </PageSection>
 
-      <PageSection title="Form Controls — FormField, Input, Select, ColorPicker, Switch, SearchInput, EditableTitle & DropZone">
+      <PageSection title="Form Controls — FormField, Input, Select, ColorPicker, Switch, SearchInput, ChoiceList, EditableTitle & DropZone">
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
             <FormField
@@ -722,6 +724,24 @@ function PrimitivesTab() {
               <div className="text-xs font-medium text-fg-muted">SearchInput</div>
               <SearchInput value={search} onValueChange={setSearch} label="Search securities…" />
             </div>
+          </div>
+
+          <div className="max-w-md pt-2 border-t border-border">
+            <ChoiceList
+              label="ChoiceList (few options that need a second line)"
+              value={choice}
+              onValueChange={setChoice}
+              options={[
+                { value: 'a', label: 'Source A', description: '104.20 · Dec 18, 2026', aside: <Badge>Chart</Badge> },
+                { value: 'b', label: 'Source B', description: 'No quotes' },
+                { value: 'c', label: 'Source C', description: 'Login needed', disabled: true },
+              ]}
+              footer={
+                <Button type="button" variant="ghost" className="w-full justify-start rounded-none px-3">
+                  Set up sources
+                </Button>
+              }
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">

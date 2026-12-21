@@ -19,6 +19,7 @@ import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SearchSource;
 import dev.folio.core.model.SearchModels.SecurityHit;
+import dev.folio.core.model.SearchModels.SecurityHitReport;
 import dev.folio.core.model.SearchModels.SecuritySearchReport;
 import dev.folio.core.search.Lookup;
 import dev.folio.core.search.SecuritySource;
@@ -40,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -111,7 +113,11 @@ class SecuritySearchServiceTest {
     }
 
     private static Map<String, String> states(SecuritySearchReport r) {
-        return r.sources().stream().collect(java.util.stream.Collectors.toMap(SearchSource::id, SearchSource::state));
+        return states(r.sources());
+    }
+
+    private static Map<String, String> states(List<SearchSource> sources) {
+        return sources.stream().collect(java.util.stream.Collectors.toMap(SearchSource::id, SearchSource::state));
     }
 
     @Test
@@ -245,17 +251,22 @@ class SecuritySearchServiceTest {
 
     @Test
     void typingFastRunsTheNewestSearchesAndForgetsTheOldOnes() {
-        Source pp = blocked("PP");
+        Semaphore answers = new Semaphore(0);
+        Source pp = new Source("PP", lookup -> {
+            answers.acquireUninterruptibly();
+            return List.of();
+        });
         sources(PATIENT, pp.open());
         String text = "vanguard ftse all-world";
         for (int i = 1; i <= text.length(); i++) search.search(FILE, text.substring(0, i) + "|", -1, 50);
         assertTrue(Poll.until(() -> pp.asked.size() == 2, Duration.ofSeconds(10)));
 
-        release.countDown();
-        assertTrue(all(text + "|").complete());
-        assertTrue(pp.asked.size() <= 6, "two running and at most four waiting, but asked " + pp.asked);
-        // Both threads get free at once, so the newest is one of the next two.
-        assertTrue(pp.asked.subList(2, 4).contains(Lookup.text(text + "|")), "the newest runs next, but asked " + pp.asked);
+        answers.release();
+        assertTrue(Poll.until(() -> pp.asked.size() == 3, Duration.ofSeconds(10)));
+        assertEquals(Lookup.text(text + "|"), pp.asked.get(2), "the newest runs next");
+        answers.release(text.length());
+        assertTrue(all("one more").complete());
+        assertTrue(pp.asked.size() <= 11, "two running, eight waiting and the last one, but asked " + pp.asked);
     }
 
     @Test
@@ -327,12 +338,27 @@ class SecuritySearchServiceTest {
         sources(PATIENT, pp.open(), yahoo.open());
 
         for (String key : List.of(VWCE, "t~VWCE.DE")) {
-            SecurityHit hit = search.describe(FILE, key);
+            SecurityHitReport report = search.describe(FILE, key);
+            SecurityHit hit = report.hit();
+            assertEquals(Map.of("PP", "DONE", "YAHOO", "DONE"), states(report.sources()));
             assertEquals(VWCE, hit.key());
             assertEquals("ETF", hit.type());
             assertEquals(List.of("VWCE.DE", "VWRA.L"), hit.listings().stream().map(l -> l.ticker()).toList());
             assertEquals(List.of("YAHOO", "PP"), hit.listings().get(0).offers().stream().map(o -> o.feed()).toList());
         }
+    }
+
+    /** Else the security would look as if no feed had quotes for it. */
+    @Test
+    void aHitNamesTheSourceThatDidNotAnswerToItsTickers() {
+        Source yahoo = new Source("YAHOO", lookup -> {
+            if (lookup.kind() == Lookup.Kind.SYMBOL) throw http(503);
+            return List.of();
+        });
+        sources(PATIENT, Source.of("PP", pp("VANG FTSE AW USDA", VWCE, "ETP", "VWCE.DE EUR XETR")).open(), yahoo.open());
+        SecurityHitReport report = search.describe(FILE, VWCE);
+        assertEquals(List.of("PP"), report.hit().listings().get(0).offers().stream().map(o -> o.feed()).toList());
+        assertEquals(Map.of("PP", "DONE", "YAHOO", "FAILED"), states(report.sources()));
     }
 
     @Test
@@ -370,7 +396,7 @@ class SecuritySearchServiceTest {
             new Source("COINGECKO", lookup -> List.of(FakeSearch.coin("bitcoin", "Bitcoin", "BTC"))).open());
         for (SecurityHit hit : all("d").results()) {
             assertTrue(hit.key().matches("[A-Za-z0-9._~-]+"), hit.key());
-            SecurityHit described = search.describe(FILE, hit.key());
+            SecurityHit described = search.describe(FILE, hit.key()).hit();
             assertEquals(hit.key(), described.key());
             assertEquals(hit.name(), described.name());
         }

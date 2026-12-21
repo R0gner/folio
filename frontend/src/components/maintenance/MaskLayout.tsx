@@ -97,6 +97,7 @@ export function EditorPane({
   mutation,
   onReload,
   canSave = true,
+  blocked,
   extraActions,
   variant = 'pane',
 }: {
@@ -116,6 +117,8 @@ export function EditorPane({
   onReload?: () => void;
   /** False while a required field is empty (mirrors the server's check; the server still validates). */
   canSave?: boolean;
+  /** What is still missing before Save works, shown next to it (implies `canSave={false}`). */
+  blocked?: string;
   /** More buttons next to Delete (e.g. Duplicate). */
   extraActions?: ReactNode;
   /** `detail` when the editor is the whole page (its title is the page's large title), `pane` next to a list,
@@ -135,6 +138,8 @@ export function EditorPane({
     hadError.current = mutation.isError;
   }, [mutation.isError]);
   const isEmbedded = variant === 'embedded';
+  const ready = canSave && !blocked;
+  const blockedId = `${formId}-blocked`;
   return (
     <>
       {variant === 'detail' && (
@@ -166,7 +171,7 @@ export function EditorPane({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            if (!writeLock && !saving && canSave && (dirty || isNew)) onSubmit();
+            if (!writeLock && !saving && ready && (dirty || isNew)) onSubmit();
           }}
           className="px-3.5 py-4 md:px-5 flex flex-col gap-4"
         >
@@ -200,13 +205,25 @@ export function EditorPane({
             </Button>
           )}
           {!writeLock && extraActions}
-          <div className="ml-auto flex items-center gap-2">
+          {blocked && !writeLock && (
+            <p id={blockedId} role="status" className="min-w-0 text-xs text-fg-muted">
+              {blocked}
+            </p>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {(dirty || isNew) && (
               <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving}>
                 {isNew ? t('data.cancel') : t('data.discard')}
               </Button>
             )}
-            <Button type="submit" form={formId} busy={saving} disabled={Boolean(writeLock) || !canSave || (!dirty && !isNew)} title={writeLock}>
+            <Button
+              type="submit"
+              form={formId}
+              busy={saving}
+              disabled={Boolean(writeLock) || !ready || (!dirty && !isNew)}
+              title={writeLock ?? blocked}
+              aria-describedby={blocked && !writeLock ? blockedId : undefined}
+            >
               {isNew ? t('data.create') : t('data.save')}
             </Button>
           </div>

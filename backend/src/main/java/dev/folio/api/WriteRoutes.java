@@ -4,7 +4,7 @@ import dev.folio.core.model.ChangeModels.ChangesetRequest;
 import dev.folio.core.model.ChangeModels.OperationsResponse;
 import dev.folio.core.model.ImportModels.ImportResponse;
 import dev.folio.core.model.SearchModels.QuotePreview;
-import dev.folio.core.model.SearchModels.SecurityHit;
+import dev.folio.core.model.SearchModels.SecurityHitReport;
 import dev.folio.core.model.SearchModels.SecuritySearchReport;
 import dev.folio.core.model.WriteModels.*;
 import dev.folio.service.ImportService;
@@ -181,7 +181,7 @@ public class WriteRoutes {
             ApiParam.integer("limit", "Max hits (totalCount says how many there are)", 1, QueryParams.MAX_LIMIT,
                 QueryParams.SEARCH_LIMIT));
 
-        api.get("/api/v1/files/{id}/search/securities/{key}", SecurityHit.class, ctx ->
+        api.get("/api/v1/files/{id}/search/securities/{key}", SecurityHitReport.class, ctx ->
             writeService.describeSearchHit(ctx.pathParam("id"), ctx.pathParam("key")));
 
         api.get("/api/v1/files/{id}/search/quote-preview", QuotePreview.class, ctx ->
