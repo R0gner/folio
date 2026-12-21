@@ -1,7 +1,5 @@
-import { expect, test } from 'vitest';
-// eslint-disable-next-line no-restricted-imports -- the committed API contract lives outside src and no alias reaches it
-import openapi from '../../../docs/openapi.json';
-import type { OverviewResponse } from '@/api/types';
+import { expect, expectTypeOf, test } from 'vitest';
+import type { OverviewResponse, TransactionItem } from '@/api/types';
 import de from '@/i18n/de.json';
 import en from '@/i18n/en.json';
 import { readSharedStatus } from '@/lib/sharedFiles';
@@ -16,12 +14,12 @@ test('transaction types: chart markers are disjoint and filterable', () => {
 });
 
 test('transaction types: every type the API can return is in the filter and has a label', () => {
-  const returned = openapi.components.schemas.TransactionItem.properties.type.enum;
+  type Returned = TransactionItem['type'];
+  // Compared by the type checker, so a new type in the API contract fails `npm run check`.
   // A transfer is listed once, as its outbound leg.
-  expect([...TRANSACTION_TYPE_FILTERS].sort()).toEqual(returned.filter((type) => type !== 'TRANSFER_IN').sort());
-  for (const labels of [en.transactions.types, de.transactions.types]) {
-    expect(Object.keys(labels)).toEqual(expect.arrayContaining(returned));
-  }
+  expectTypeOf<(typeof TRANSACTION_TYPE_FILTERS)[number]>().toEqualTypeOf<Exclude<Returned, 'TRANSFER_IN'>>();
+  expectTypeOf(en.transactions.types).toExtend<Record<Returned, string>>();
+  expectTypeOf(de.transactions.types).toExtend<Record<Returned, string>>();
 });
 
 test('readSharedStatus', () => {
