@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -132,6 +134,32 @@ class PersistenceAndConcurrencyTest {
             // Wait up to 4 seconds for debounced WatchService reload
             assertTrue(Poll.until(() -> registry.require("watched").revision() > initialRev, Duration.ofSeconds(4)),
                 "Watcher should have reloaded external change and bumped revision");
+        }
+    }
+
+    @Test
+    void aFileReplacedFromOutsideShowsItsOwnNumbersAtOnce() throws Exception {
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        Path other = copySampleTo(tempDir, "other.xml.new");
+        Client changed = adapter.load(other, null);
+        changed.getAccounts().get(0).addTransaction(new AccountTransaction(LocalDateTime.of(2024, 1, 2, 0, 0),
+            changed.getAccounts().get(0).getCurrencyCode(), 1_000_000_00L, null, AccountTransaction.Type.DEPOSIT));
+        Path file = copySampleTo(tempDir, "replaced.xml");
+
+        try (PortfolioRegistry registry = new PortfolioRegistry(tempDir, adapter, Map.of())) {
+            registry.start();
+            CalculationService calc = new CalculationService(registry, adapter);
+            double before = calc.getOverview("replaced", null, null, null, null).kpis().totalValue();
+            long revision = registry.require("replaced").revision();
+
+            Files.delete(file);
+            assertTrue(Poll.until(() -> registry.count() == 0, Duration.ofSeconds(4)), "the deleted file must disappear");
+            adapter.save(changed, other, null);
+            Files.move(other, file);
+            assertTrue(Poll.until(() -> registry.count() == 1, Duration.ofSeconds(4)), "the new file must appear");
+
+            assertEquals(before + 1_000_000, calc.getOverview("replaced", null, null, null, null).kpis().totalValue(), 0.01);
+            assertTrue(registry.require("replaced").revision() > revision, "clients compare revisions to notice a change");
         }
     }
 

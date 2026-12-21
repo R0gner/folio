@@ -131,6 +131,19 @@ class ReportingPeriodsAndFilterTest {
     }
 
     @Test
+    void anUnknownCategoryInTheFilterHasAnErrorCode() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            for (String report : List.of("overview", "performance", "holdings", "dividends", "taxonomies", "transactions", "trades")) {
+                for (String category : List.of("assetclasses:gone", "gone:EQUITY")) {
+                    JsonNode problem = app.json("GET", "/api/v1/files/sample/" + report + "?filter=" + category, null, 400);
+                    assertEquals("filter-category-not-found", problem.path("code").asText(), report);
+                    assertEquals(category, problem.path("params").path("id").asText(), report);
+                }
+            }
+        }
+    }
+
+    @Test
     void categoriesCombineWithOrWithinAndAndAcrossTaxonomies() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
             JsonNode all = app.get("/api/v1/files/sample/holdings").get("holdings");

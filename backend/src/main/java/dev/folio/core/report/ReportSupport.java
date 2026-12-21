@@ -34,9 +34,10 @@ final class ReportSupport {
         return FALLBACK_COLORS[index % FALLBACK_COLORS.length];
     }
 
-    /** The classification's own color, or a palette color by position when the user never set one. */
-    static String colorOf(Classification cls, int fallbackIndex) {
-        return cls.getColor() != null && !cls.getColor().isBlank() ? cls.getColor() : fallbackColor(fallbackIndex);
+    /** The category's own color, or a palette color by its place among its siblings when the user never set one. */
+    static String colorOf(Classification cls) {
+        return cls.getColor() != null && !cls.getColor().isBlank() ? cls.getColor()
+            : fallbackColor(cls.getParent().getChildren().indexOf(cls));
     }
 
     /** Share of {@code value} in {@code total} as a rounded weight; null when the total is not positive. */

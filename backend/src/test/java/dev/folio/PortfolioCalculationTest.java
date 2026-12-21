@@ -43,6 +43,43 @@ class PortfolioCalculationTest {
     }
 
     @Test
+    void slicesWithoutAStoredColorTakeThePaletteInTheShownOrder() throws Exception {
+        List<AllocationSlice> first = null;
+        for (int start = 0; start < 5; start++) {
+            Client loaded = adapter.load(Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml"), null);
+            List.copyOf(loaded.getTaxonomies()).forEach(loaded::removeTaxonomy);
+            List<AllocationSlice> slices = adapter.computePeriodReports("sample", loaded, "all", null, null, null)
+                .overview().allocation().slices();
+            assertEquals(List.of("#6366f1", "#10b981", "#f59e0b"), slices.stream().limit(3).map(AllocationSlice::color).toList());
+            assertEquals(10, slices.stream().limit(10).map(AllocationSlice::color).distinct().count());
+            if (first == null) first = slices;
+            assertEquals(first, slices, "the same after every load");
+        }
+    }
+
+    @Test
+    void aCategoryWithoutAColorHasTheSameOneInEveryReport() throws Exception {
+        Client loaded = adapter.load(Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml"), null);
+        loaded.getTaxonomies().forEach(t -> t.getAllClassifications().forEach(c -> c.setColor(null)));
+        AllocationSummary allocation = adapter.computePeriodReports("sample", loaded, "all", null, null, null).overview().allocation();
+        Map<String, String> colors = new HashMap<>();
+        adapter.computeTaxonomies("sample", loaded, "all", null, null).taxonomies().stream()
+            .filter(t -> t.id().equals(allocation.taxonomyId())).findFirst().orElseThrow().categories()
+            .forEach(c -> collectColors(c, colors));
+
+        allocation.slices().forEach(s -> assertEquals(colors.get(s.id()), s.color(), s.name()));
+        adapter.computeTaxonomyHistory("sample", loaded, allocation.taxonomyId(), "all", null, null, null).orElseThrow()
+            .categories().forEach(c -> assertEquals(colors.get(c.id()), c.color(), c.name()));
+    }
+
+    private static void collectColors(TaxonomyCategoryNode node, Map<String, String> colors) {
+        colors.put(node.id(), node.color());
+        node.children().forEach(c -> collectColors(c, colors));
+        List<String> siblings = node.children().stream().map(TaxonomyCategoryNode::color).toList();
+        assertEquals(Math.min(10, siblings.size()), Set.copyOf(siblings).size(), "siblings differ: " + siblings);
+    }
+
+    @Test
     void ledgerMatchesAccountBalancesAndDepotContent() {
         AccountsSummary accounts = adapter.computeAccounts("sample", client, null, null);
         assertEquals(

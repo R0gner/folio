@@ -83,7 +83,7 @@ public final class HitMerger {
                 .thenComparing(Ranked::ranking)
                 .thenComparing(r -> r.group().isin == null && r.group().coin == null)
                 .thenComparingInt(r -> r.group().arrival))
-            .map(r -> toHit(r.group())).toList();
+            .map(r -> toHit(query, r.group())).toList();
     }
 
     // ---- one hit per security -------------------------------------------------------------------
@@ -197,10 +197,10 @@ public final class HitMerger {
             .orElse(g.coin != null ? SecurityTypes.CRYPTO : SecurityTypes.OTHER);
     }
 
-    private SecurityHit toHit(Group g) {
+    private SecurityHit toHit(String query, Group g) {
         List<SourceHit> hits = g.hits;
         String wkn = wkn(g);
-        List<SecurityListing> listings = venues(g, hits).stream().map(v -> listing(g, wkn, v)).toList();
+        List<SecurityListing> listings = venues(query, g, hits).stream().map(v -> listing(g, wkn, v)).toList();
         String ticker = listings.stream().map(SecurityListing::ticker).filter(Objects::nonNull).findFirst().orElse(null);
         HitKey key = g.isin != null ? new HitKey(HitKey.Kind.ISIN, g.isin)
             : g.coin != null ? new HitKey(HitKey.Kind.COIN, g.coin)
@@ -211,7 +211,7 @@ public final class HitMerger {
             g.known != null ? g.known.name() : name(hits), g.isin, wkn, type(g), listings);
     }
 
-    private List<Venue> venues(Group g, List<SourceHit> hits) {
+    private List<Venue> venues(String query, Group g, List<SourceHit> hits) {
         List<Offered> all = new ArrayList<>();
         hits.forEach(h -> h.listings().forEach(l -> all.add(new Offered(h, l))));
         List<Venue> venues = new ArrayList<>();
@@ -226,7 +226,9 @@ public final class HitMerger {
         if (k != null && k.ticker() != null && venues.stream().noneMatch(v -> k.ticker().equalsIgnoreCase(v.ticker))) {
             venues.add(new Venue(k.ticker(), k.currency(), all.size()));
         }
-        venues.sort(Comparator.comparingInt((Venue v) -> currencyRank(v.currency)).thenComparingInt(v -> v.position));
+        String typed = query.trim();
+        venues.sort(Comparator.comparing((Venue v) -> !typed.equalsIgnoreCase(v.ticker))
+            .thenComparingInt(v -> currencyRank(v.currency)).thenComparingInt(v -> v.position));
         return venues;
     }
 

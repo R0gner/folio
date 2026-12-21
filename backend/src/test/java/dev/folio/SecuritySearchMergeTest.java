@@ -168,6 +168,14 @@ class SecuritySearchMergeTest {
     }
 
     @Test
+    void theListingWhoseTickerWasTypedComesFirst() {
+        List<SourceHit> shell = from("PP", "shel.l",
+            pp("SHELL PLC", "GB00BP6MXD84", "common stock", "SHEL USD XNYS", "R6C0.DE EUR XETR", "SHEL.L GBX XLON"));
+        assertEquals(List.of("SHEL.L", "R6C0.DE", "SHEL"), tickers(merge(EURO_FILE, " shel.l ", shell).get(0)));
+        assertEquals(List.of("R6C0.DE", "SHEL", "SHEL.L"), tickers(merge(EURO_FILE, "shell", shell).get(0)));
+    }
+
+    @Test
     void theNameTheUserTypedBeatsTheSourcesOrder() {
         List<ResultItem> rows = new ArrayList<>();
         rows.add(pp("BAYERISCHE MOTOREN WERKE AG", "DE0005190003", "common stock", "BMW.DE EUR XETR"));

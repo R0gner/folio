@@ -344,5 +344,11 @@ public class QuoteUpdateService implements AutoCloseable {
         if (scheduler != null) {
             scheduler.shutdownNow();
         }
+        try {
+            // A save under way finishes: nothing writes to the data folder after this.
+            loader.awaitTermination(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

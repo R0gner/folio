@@ -68,7 +68,8 @@ export function useRevisionSync(files: PortfolioFileSummary[] | undefined) {
   useEffect(() => {
     if (!files) return;
     const previous = seen.current;
-    seen.current = new Map(files.map((f) => [f.id, f.revision]));
+    // Keeps files that are gone, so one that comes back with other content is noticed.
+    seen.current = new Map([...(previous ?? []), ...files.map((f) => [f.id, f.revision] as const)]);
     if (!previous) return;
     const changed = new Set(
       files.filter((f) => previous.has(f.id) && previous.get(f.id) !== f.revision).map((f) => f.id),

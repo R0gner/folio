@@ -17,7 +17,7 @@ public final class ManagedPortfolio {
     private final boolean encrypted;
     private final char[] password;
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
-    private final AtomicLong revision = new AtomicLong(1);
+    private final AtomicLong revision;
 
     private Client client;
     private Instant loadedMtime;
@@ -31,8 +31,9 @@ public final class ManagedPortfolio {
     private volatile boolean deleted;
 
     public ManagedPortfolio(String fileId, Path path, boolean encrypted, char[] password,
-                            Client client, Instant loadedMtime, String loadedSha256) {
+                            Client client, Instant loadedMtime, String loadedSha256, long firstRevision) {
         this.fileId = fileId;
+        this.revision = new AtomicLong(firstRevision);
         this.path = path;
         this.encrypted = encrypted;
         this.password = password;

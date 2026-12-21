@@ -30,6 +30,10 @@ import name.abuchen.portfolio.util.Interval;
 /** Overview KPIs and the default allocation donut. */
 final class OverviewReports {
 
+    /** Equal values by id: PP's own order differs from load to load. */
+    private static final Comparator<AllocationSlice> BY_VALUE =
+        Comparator.comparingDouble(AllocationSlice::value).reversed().thenComparing(AllocationSlice::id);
+
     private static final List<String> PREFERRED_OVERVIEW_TAXONOMY_KEYWORDS = List.of(
         "wertpapierart", "asset", "anlagekategorien"
     );
@@ -126,7 +130,6 @@ final class OverviewReports {
             Taxonomy selected = selectDefaultTaxonomy(rawClient.getTaxonomies(), snapshot);
             GroupByTaxonomy grouped = snapshot.groupByTaxonomy(selected);
             List<AllocationSlice> slices = new ArrayList<>();
-            int colorIdx = 0;
             for (AssetCategory cat : grouped.asList()) {
                 double val = PpNumberUtil.money(cat.getValuation());
                 if (val <= 0.0) continue;
@@ -137,35 +140,36 @@ final class OverviewReports {
                 slices.add(new AllocationSlice(
                     cls.getId(),
                     unassigned ? ReportSupport.UNASSIGNED_NAME : cls.getName(),
-                    unassigned ? ReportSupport.UNASSIGNED_COLOR : ReportSupport.colorOf(cls, colorIdx),
+                    unassigned ? ReportSupport.UNASSIGNED_COLOR : ReportSupport.colorOf(cls),
                     round2(val),
                     totalValue > 0.0 ? PpNumberUtil.weight(cat.getShare()) : null
                 ));
-                colorIdx++;
             }
-            slices.sort(Comparator.comparingDouble(AllocationSlice::value).reversed());
+            slices.sort(BY_VALUE);
             return new AllocationSummary(selected.getId(), selected.getName(), slices);
         }
 
         // Fallback: group by top holdings + Cash
-        List<AllocationSlice> slices = new ArrayList<>();
-        int colorIdx = 0;
+        List<AllocationSlice> positions = new ArrayList<>();
         for (AssetPosition pos : snapshot.getAssetPositions().toList()) {
             double val = PpNumberUtil.money(pos.getValuation());
             if (val <= 0.0) continue;
             String id = pos.getSecurity() != null
                 ? pos.getSecurity().getUUID()
                 : pos.getInvestmentVehicle().getUUID();
-            slices.add(new AllocationSlice(
+            positions.add(new AllocationSlice(
                 id,
                 pos.getDescription(),
-                ReportSupport.fallbackColor(colorIdx),
+                null,
                 round2(val),
                 ReportSupport.share(val, totalValue)
             ));
-            colorIdx++;
         }
-        slices.sort(Comparator.comparingDouble(AllocationSlice::value).reversed());
+        positions.sort(BY_VALUE);
+        List<AllocationSlice> slices = new ArrayList<>();
+        for (AllocationSlice p : positions) {
+            slices.add(new AllocationSlice(p.id(), p.name(), ReportSupport.fallbackColor(slices.size()), p.value(), p.weight()));
+        }
         return new AllocationSummary(null, "Holdings", slices);
     }
 

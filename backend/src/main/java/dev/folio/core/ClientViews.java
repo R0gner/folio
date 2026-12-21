@@ -73,7 +73,9 @@ public final class ClientViews {
                 int sep = id.indexOf(':');
                 Taxonomy taxonomy = client.getTaxonomy(id.substring(0, sep));
                 Classification c = taxonomy == null ? null : taxonomy.getClassificationById(id.substring(sep + 1));
-                if (c == null || c.getParent() == null) throw new IllegalArgumentException("Unknown category: " + id);
+                if (c == null || c.getParent() == null) {
+                    throw new CoreValidationException(ErrorCode.FILTER_CATEGORY_NOT_FOUND, Map.of("id", id), "Unknown category: " + id);
+                }
                 categories.computeIfAbsent(taxonomy, t -> new ArrayList<>()).add(c);
                 continue;
             }
