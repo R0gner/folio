@@ -6,6 +6,7 @@
  * Subcommands:
  *   launch [--run-id ID] [--port PORT] [--auth-mode none|password] [--password PW] [--api-tokens TOK] [--multi-file]
  *          [--scenario PRESET[,PRESET...]] [--seed N]   (folio-fixtures presets instead of copying fixtures/)
+ *          [--amount-factor N]                          (with --scenario: all amounts and share counts times N)
  *   doctor [--state FILE]
  *   api <METHOD> <PATH> [--state FILE] [--token TOK] [--body JSON]
  *   browser start [--state FILE] [--cdp-port PORT]
@@ -183,13 +184,14 @@ function copyFixtures(dataDir, multiFile) {
 }
 
 /** Writes the named folio-fixtures presets (comma-separated) into the data dir, one <preset>.xml each. */
-function generateScenarios(scenarios, dataDir, seed) {
+function generateScenarios(scenarios, dataDir, seed, amountFactor) {
   const bin = path.join(REPO_ROOT, 'backend/build/install/folio-backend/bin/folio-fixtures');
   if (!fs.existsSync(bin)) {
     throw new Error(`folio-fixtures not found at ${bin}. Run \`./gradlew installDist\` in backend/ first.`);
   }
   const args = [scenarios, '--out-dir', dataDir];
   if (seed !== undefined) args.push('--seed', String(seed));
+  if (amountFactor !== undefined) args.push('--amount-factor', String(amountFactor));
   const javaHome = findJavaHome();
   const env = javaHome ? { ...process.env, JAVA_HOME: javaHome } : process.env;
   const res = spawnSync(bin, args, { env, encoding: 'utf8' });
@@ -218,7 +220,7 @@ async function cmdLaunch(flags) {
 
   if (flags.scenario) {
     if (flags['multi-file']) throw new Error('--scenario and --multi-file exclude each other (list two presets instead)');
-    generateScenarios(String(flags.scenario), dataDir, flags.seed);
+    generateScenarios(String(flags.scenario), dataDir, flags.seed, flags['amount-factor']);
   } else {
     copyFixtures(dataDir, Boolean(flags['multi-file']));
   }

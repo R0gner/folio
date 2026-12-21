@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next';
 import { parseIsoDate } from '@/lib/dates';
+import { formatPlainNumber, type SupportedLocale } from '@/lib/format';
+import { formatNumberInput } from '@/lib/numberInput';
 import type { AuditChange, AuditEntry, IsoDate } from '@/api/types';
 
 /** i18n key of an operation, e.g. `instrument.setPrices` -> `activity.ops.instrument_setPrices`. */
@@ -99,7 +101,7 @@ function columnName(id: string, t: TFunction): string {
 }
 
 /** One recorded field as "Name: old → new", "Hinzugefügt: Bayer" (no old value) or just the label. */
-export function valueLine(v: AuditChange['values'][number], t: TFunction, locale = 'de'): string {
+export function valueLine(v: AuditChange['values'][number], t: TFunction, locale: SupportedLocale = 'de'): string {
   const label = t(`activity.fields.${v.field}`, { defaultValue: v.field });
   const show = (s: string | null) => {
     if (s === 'true') return t('activity.yes');
@@ -117,7 +119,8 @@ export function valueLine(v: AuditChange['values'][number], t: TFunction, locale
     // Dates and plain numbers come as ISO / Java strings; show them in the UI language.
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseIsoDate(s as IsoDate).toLocaleDateString(locale);
     const n = /^(-?\d+(?:\.\d+)?)( %| [A-Z]{3})?$/.exec(s);
-    if (n) return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(n[1])) + (n[2] ?? '');
+    if (n?.[2] === ' %') return `${formatNumberInput(Number(n[1]), locale, 2)} %`;
+    if (n) return formatPlainNumber(Number(n[1]), locale) + (n[2] ?? '');
     return s;
   };
   if (v.from == null && v.to == null) return label;

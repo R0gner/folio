@@ -151,6 +151,14 @@ const RULES = [
     message: 'Parse typed numbers with parseNumber/parseWholeNumber (lib/numberInput): locale-aware, refuse instead of truncate.',
   },
   {
+    id: 'intl-only-in-format',
+    pattern: /\bIntl\.NumberFormat\b|\.toFixed\(|\.toLocaleString\(/,
+    scope: (path) => !/\.test\.tsx?$/.test(path),
+    allow: under('lib/format.ts', 'lib/numberInput.ts', GALLERY),
+    message:
+      'Format numbers through lib/format, by meaning: amounts formatCurrency, share counts formatShares, prices per share formatPrice, percentages formatPercent, axes formatCompactAxis/formatPriceAxis/formatPercentAxis (field values: formatNumberInput). Only then can amounts be hidden everywhere.',
+  },
+  {
     id: 'domain-dialog-sheet',
     pattern: /\bModalDialog\b/,
     scope: under('components/domain/'),

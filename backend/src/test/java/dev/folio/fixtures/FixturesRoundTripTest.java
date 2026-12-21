@@ -8,7 +8,9 @@ import dev.folio.core.PortfolioClientAdapter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import name.abuchen.portfolio.checks.Checker;
 import name.abuchen.portfolio.checks.Issue;
@@ -71,6 +73,38 @@ class FixturesRoundTripTest {
         adapter.saveNew(build("multi-currency"), a, true);
         adapter.saveNew(build("multi-currency"), b, true);
         assertArrayEquals(Files.readAllBytes(a), Files.readAllBytes(b));
+    }
+
+    /** {@code --amount-factor}: amounts and share counts grow, prices, ids and PP's consistency checks do not change. */
+    @ParameterizedTest
+    @MethodSource("presets")
+    void amountFactorScalesOnlyAmountsAndShares(String name, @TempDir Path dir) throws Exception {
+        ClientStats one = ClientStats.of(build(name));
+        Client scaled = build(name);
+        List<String> issuesBefore = Checker.runAll(build(name)).stream().map(Issue::getLabel).toList();
+        AmountScaler.scale(scaled, 10);
+        Path file = dir.resolve(name + ".xml");
+        adapter.saveNew(scaled, file, true);
+        Client loaded = adapter.load(file, null);
+        ClientStats ten = ClientStats.of(loaded);
+
+        assertEquals(timesTen(one.balances()), ten.balances(), "same accounts, ten times the balance");
+        assertEquals(timesTen(one.shares()), ten.shares(), "same depots and securities, ten times the shares");
+        assertEquals(one.prices(), ten.prices());
+        assertEquals(texts(build(name)), texts(loaded));
+        assertEquals(units(build(name)).stream().map(u -> u * 10).toList(), units(loaded), "fees, taxes and gross values");
+        assertEquals(issuesBefore.size(), Checker.runAll(loaded).size(), "PP consistency checks");
+    }
+
+    private static List<Long> units(Client client) {
+        return client.getAllTransactions().stream()
+            .flatMap(p -> p.getTransaction().getUnits()).map(u -> u.getAmount().getAmount()).toList();
+    }
+
+    private static Map<String, Long> timesTen(Map<String, Long> values) {
+        Map<String, Long> out = new HashMap<>();
+        values.forEach((k, v) -> out.put(k, v * 10));
+        return out;
     }
 
     @Test

@@ -6,7 +6,7 @@ import type { MappedTrade } from '@/components/charts/priceAxis';
 import { usePriceScrub, type PriceScrubStore } from '@/components/charts/priceScrub';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, type SupportedLocale } from '@/lib/format';
+import { formatDate, formatPercent, formatPrice, formatShares, type SupportedLocale } from '@/lib/format';
 
 /**
  * Price headline above the price chart: the latest price, or the scrubbed day's close while scrubbing.
@@ -86,9 +86,9 @@ function tradeDetail(list: MappedTrade[], currency: string | null, locale: Suppo
   if (list.length === 1) {
     const tx: InstrumentTransaction = list[0].tx;
     const price = tx.grossPricePerShare
-      ? formatCurrency(tx.grossPricePerShare, currency, locale)
+      ? formatPrice(tx.grossPricePerShare, currency, locale, 2)
       : tx.price && tx.price > 0
-        ? formatCurrency(tx.price, tx.currency, locale)
+        ? formatPrice(tx.price, tx.currency, locale, 2)
         : '';
     const shares = tx.shares && tx.shares > 0 ? formatShares(tx.shares, locale, 2) : '';
     return shares && price ? `${shares} × ${price}` : shares || price;

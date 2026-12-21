@@ -3,7 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCompactAxis } from '@/lib/format';
+import { formatPriceAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
@@ -167,7 +167,7 @@ export function PriceHistoryChart({
         axisLabel: {
           color: tokens.mutedColor,
           fontSize: 10,
-          formatter: (val: number) => formatCompactAxis(val, currency, locale),
+          formatter: (val: number) => formatPriceAxis(val, currency, locale),
         },
       },
       series: chartSeries,

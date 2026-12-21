@@ -1,5 +1,6 @@
 import type { Change, StructureCategory } from '@/api/types';
 import { parseNumber } from '@/lib/bookingForm';
+import { formatNumberInput } from '@/lib/numberInput';
 
 /** Marks a top-level category (parent = the taxonomy's root) in the flat list and the parent picker. */
 export const TOP_LEVEL = '__top';
@@ -147,7 +148,7 @@ export function filterCategories(
 
 /** PP weight (0..10000) as a percent string in the locale, up to two decimals. */
 export function toPercent(weight: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }).format(weight / 100);
+  return formatNumberInput(weight / 100, locale, 2);
 }
 
 /** Siblings directly under `parentId` (or top-level categories when `parentId === TOP_LEVEL`). */
