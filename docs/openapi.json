@@ -9157,7 +9157,25 @@
             "type" : "string"
           },
           "type" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [
+              "BUY",
+              "SELL",
+              "DELIVERY_INBOUND",
+              "DELIVERY_OUTBOUND",
+              "DEPOSIT",
+              "REMOVAL",
+              "DIVIDENDS",
+              "INTEREST",
+              "INTEREST_CHARGE",
+              "FEES",
+              "FEES_REFUND",
+              "TAXES",
+              "TAX_REFUND",
+              "TRANSFER_IN",
+              "TRANSFER_OUT"
+            ],
+            "description" : "Transaction type (PP's own)."
           },
           "amount" : {
             "type" : "number"
