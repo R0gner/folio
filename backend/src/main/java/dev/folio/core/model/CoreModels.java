@@ -133,7 +133,9 @@ public final class CoreModels {
         Double maxDrawdown,
         Double volatility,
         double dayChange,
-        Double dayChangePct
+        Double dayChangePct,
+        /** The day dayChange belongs to: the last one with a price of a held security; null without one. */
+        @Nullable LocalDate dayChangeDate
     ) {}
 
     public record AllocationSummary(

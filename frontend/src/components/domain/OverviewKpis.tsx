@@ -4,6 +4,7 @@ import { KpiCard } from '@/components/domain/KpiCard';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery } from '@/hooks/useQueries';
+import { dayChangeText } from '@/lib/dayChange';
 import { formatCurrency, formatDate, formatIrr, formatPercent } from '@/lib/format';
 
 /** Total value with the period's key figures below it (two per row on phones, four on wide screens). */
@@ -16,16 +17,9 @@ export function OverviewKpis() {
   const kpis = overviewQuery.data?.kpis;
   const activeCurrency = overviewQuery.data?.currency ?? currency;
 
-  const hasMeaningfulDayChange =
-    kpis?.dayChange !== null &&
-    kpis?.dayChange !== undefined &&
-    Math.abs(kpis.dayChange) >= 0.005;
-
-  const totalValueSub = hasMeaningfulDayChange
-    ? `${formatCurrency(kpis.dayChange, activeCurrency, locale, { signed: true })} (${formatPercent(kpis.dayChangePct, locale, { signed: true, isRatio: true })})`
-    : overviewQuery.data?.to
-      ? t('overview.asOf', { date: formatDate(overviewQuery.data.to, locale) })
-      : undefined;
+  const totalValueSub =
+    dayChangeText(kpis, activeCurrency, locale) ??
+    (overviewQuery.data?.to ? t('overview.asOf', { date: formatDate(overviewQuery.data.to, locale) }) : undefined);
 
   return (
     <>

@@ -811,6 +811,7 @@ export interface OverviewKpis {
   volatility: number | null;
   dayChange: number;
   dayChangePct: number | null;
+  dayChangeDate: IsoDate | null;
 }
 
 export interface OverviewReport {

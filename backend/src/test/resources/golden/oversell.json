@@ -17,7 +17,8 @@
     "maxDrawdown" : -0.08224275,
     "volatility" : 0.08364328,
     "dayChange" : -15.25,
-    "dayChangePct" : -0.00314417
+    "dayChangePct" : -0.00314417,
+    "dayChangeDate" : "2025-12-31"
   },
   "holdings" : {
     "totalValue" : 4834.99,

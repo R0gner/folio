@@ -81,18 +81,7 @@ final class OverviewReports {
             }
         }
 
-        // Day change from the last two data points of the performance index
-        double dayChange = 0.0;
-        Double dayChangePct = null;
-        long[] totals = index.getTotals();
-        long[] transferals = index.getTransferals();
-        double[] deltaPct = index.getDeltaPercentage();
-        if (totals.length >= 2) {
-            int last = totals.length - 1;
-            long diff = totals[last] - totals[last - 1] - transferals[last];
-            dayChange = PpNumberUtil.amount(diff);
-            dayChangePct = PpNumberUtil.rate(deltaPct[last]);
-        }
+        DayChange dayChange = DayChange.upTo(scope, interval.getEnd());
 
         Risk.Drawdown drawdown = index.getDrawdown();
         Risk.Volatility volatility = index.getVolatility();
@@ -114,8 +103,9 @@ final class OverviewReports {
             PpNumberUtil.rate(index.getPerformanceIRR()),
             drawdown != null ? PpNumberUtil.rate(-Math.abs(drawdown.getMaxDrawdown())) : null,
             volatility != null ? PpNumberUtil.rate(volatility.getStandardDeviation()) : null,
-            round2(dayChange),
-            dayChangePct
+            round2(dayChange.amount()),
+            dayChange.pct(),
+            dayChange.date()
         );
 
         AllocationSummary allocation = buildAllocation(scope.rawClient(), endSnapshot, totalValue);

@@ -1,13 +1,13 @@
-diff --git a/backend/src/main/java/dev/folio/core/report/OverviewReports.java b/backend/src/main/java/dev/folio/core/report/OverviewReports.java
-index 4236a04..c02e1fd 100644
---- a/backend/src/main/java/dev/folio/core/report/OverviewReports.java
-+++ b/backend/src/main/java/dev/folio/core/report/OverviewReports.java
-@@ -96,7 +96,7 @@ public final class OverviewReports {
-         double[] deltaPct = index.getDeltaPercentage();
-         if (totals.length >= 2) {
-             int last = totals.length - 1;
--            long diff = totals[last] - totals[last - 1] - transferals[last];
-+            long diff = totals[last] - totals[last - 1];
-             dayChange = PpNumberUtil.amount(diff);
-             dayChangePct = PpNumberUtil.rate(deltaPct[last]);
-         }
+diff --git a/backend/src/main/java/dev/folio/core/report/DayChange.java b/backend/src/main/java/dev/folio/core/report/DayChange.java
+index 76f90ef..249698a 100644
+--- a/backend/src/main/java/dev/folio/core/report/DayChange.java
++++ b/backend/src/main/java/dev/folio/core/report/DayChange.java
+@@ -32,7 +32,7 @@ record DayChange(double amount, Double pct, LocalDate date) {
+         PerformanceIndex index = PerformanceIndex.forClient(
+             scope.client(), scope.converter(), Interval.of(day.minusDays(1), day), new ArrayList<>());
+         long[] totals = index.getTotals();
+-        long diff = totals[1] - totals[0] - index.getTransferals()[1];
++        long diff = totals[1] - totals[0];
+         return new DayChange(PpNumberUtil.amount(diff), PpNumberUtil.rate(index.getDeltaPercentage()[1]), day);
+     }
+ 
