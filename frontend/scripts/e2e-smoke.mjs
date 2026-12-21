@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
-import { BAYER, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
+import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -951,6 +951,14 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await page.goBack();
     await page.waitForURL(`${baseUrl}/data/securities`);
     expect('Back from the new security', await position(), start);
+
+    await page.goto(`${baseUrl}/data/securities/new/${SILENT.key}`, { waitUntil: 'load' });
+    await main.getByText('No answer from Yahoo Finance').waitFor();
+    await axe();
+    expect('Create without a quote source while one is silent is disabled', await create.isDisabled(), true);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await main.getByText('No answer from Yahoo Finance').waitFor({ state: 'detached' });
+    expect('quote source once all answered', await chosenSource(), 'YAHOO~SLNT.DE');
   } catch (e) {
     problems.push(`new security failed at ${page.url()}: ${e instanceof Error ? e.message : String(e)}`);
   }

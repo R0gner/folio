@@ -1082,6 +1082,13 @@ export interface SecurityHit {
   listings: SecurityListing[];
 }
 
+export interface SecurityHitReport {
+  fileId: string;
+  hit: SecurityHit;
+  /** The hit may lack listings and offers of a source that is FAILED or PAUSED; ask again in a moment */
+  sources: SearchSource[];
+}
+
 export interface SecurityInfo {
   uuid: string;
   name: string;

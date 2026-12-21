@@ -1404,6 +1404,7 @@
     "unknownVenue": "Unbekannter Handelsplatz",
     "unknownCurrency": "Währung unbekannt",
     "noVenue": "Kein Handelsplatz gefunden",
+    "incomplete": "Keine Antwort von {{sources}}. Es können Handelsplätze oder Kursquellen fehlen.",
     "otherVenues_one": "{{count}} weiterer Handelsplatz",
     "otherVenues_other": "{{count}} weitere Handelsplätze",
     "source": "Kursquelle",

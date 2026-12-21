@@ -105,7 +105,8 @@ describe('preselectOffer', () => {
       errors: [],
     },
   });
-  const pick = (offers: QuoteOffer[], previews: Record<string, PreviewResult>) => preselectOffer(offers, (id) => previews[id]);
+  const pick = (offers: QuoteOffer[], previews: Record<string, PreviewResult>, silent = false) =>
+    preselectOffer(offers, silent, (id) => previews[id]);
 
   test('the first usable source with prices', () => {
     const offers = [offer('login', 'NEEDS_LOGIN'), offer('empty'), offer('good'), offer('other')];
@@ -120,6 +121,10 @@ describe('preselectOffer', () => {
     expect(pick([offer('a')], { a: answered(0) })).toBeNull();
     expect(pick([offer('a', 'NEEDS_KEY')], {})).toBe(MANUAL_QUOTES);
     expect(pick([], {})).toBe(MANUAL_QUOTES);
+  });
+  test('never by hand on its own while a source did not answer', () => {
+    expect(pick([offer('a', 'NEEDS_LOGIN')], {}, true)).toBeNull();
+    expect(pick([offer('a')], { a: answered(3) }, true)).toBe('a');
   });
 });
 

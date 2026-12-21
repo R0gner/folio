@@ -8,6 +8,7 @@ import dev.folio.core.model.SearchModels.QuoteOffer;
 import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SearchSource;
 import dev.folio.core.model.SearchModels.SecurityHit;
+import dev.folio.core.model.SearchModels.SecurityHitReport;
 import dev.folio.core.model.SearchModels.SecurityListing;
 import dev.folio.core.model.SearchModels.SecuritySearchReport;
 import dev.folio.core.model.WriteModels.SecurityMarket;
@@ -41,6 +42,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.stream.Collectors;
 import name.abuchen.portfolio.util.Isin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +69,8 @@ public class SecuritySearchService implements OfferResolver, AutoCloseable {
     private static final int FAILURES_FOR_NOTICE = 3;
     /** Tickers asked for when a source does not know an ISIN; a share has rarely more symbols than this. */
     private static final int MAX_SYMBOLS = 4;
+    /** Room for the tickers of two hits opened at once; older lookups than these are typed over and dropped. */
+    private static final int WAITING = 2 * MAX_SYMBOLS;
     private static final Duration PAUSE = Duration.ofSeconds(60);
 
     private final PortfolioRegistry registry;
@@ -125,7 +129,7 @@ public class SecuritySearchService implements OfferResolver, AutoCloseable {
         });
         timer.setRemoveOnCancelPolicy(true);
         for (SecuritySource s : sources) {
-            lanes.put(s.id(), new Lane(s, new LookupPool<>(s.name(), new LookupPool.Limits(2, 4, timing.source(),
+            lanes.put(s.id(), new Lane(s, new LookupPool<>(s.name(), new LookupPool.Limits(2, WAITING, timing.source(),
                 Duration.ofMinutes(10), Duration.ofSeconds(30), PAUSE, 200), timer, ticker,
                 lookup -> ask(s, lookup), QuoteProbe::message, SecuritySource::isRateLimit), keys.keyVersion(s.id())));
         }
@@ -159,8 +163,16 @@ public class SecuritySearchService implements OfferResolver, AutoCloseable {
         FileView file = view(fileId);
         List<SecurityHit> hits = merge(file, q, asked);
         return new SecuritySearchReport(fileId, q, asked.stream().noneMatch(Asked::pending), finished(asked),
-            asked.stream().map(a -> new SearchSource(a.source().id(), a.source().name(), a.state(), a.hits().size())).toList(),
-            page(hits, limit), hits.size());
+            sources(asked), page(hits, limit), hits.size());
+    }
+
+    /** One entry per source; of several lookups the one that is not done counts. */
+    private static List<SearchSource> sources(List<Asked> asked) {
+        Map<SecuritySource, List<Asked>> bySource = asked.stream()
+            .collect(Collectors.groupingBy(Asked::source, LinkedHashMap::new, Collectors.toList()));
+        return bySource.entrySet().stream().map(e -> new SearchSource(e.getKey().id(), e.getKey().name(),
+            e.getValue().stream().map(Asked::state).filter(s -> !State.DONE.name().equals(s)).findFirst().orElse(State.DONE.name()),
+            e.getValue().stream().mapToInt(a -> a.hits().size()).sum())).toList();
     }
 
     /** All sources at once in the older, file-independent shape; waits until every source has finished. */
@@ -257,8 +269,8 @@ public class SecuritySearchService implements OfferResolver, AutoCloseable {
 
     // ---- one hit ------------------------------------------------------------------------------------
 
-    /** One security with every source asked specifically for it, so its listings and offers are complete. */
-    public SecurityHit describe(String fileId, String rawKey) {
+    /** One security with every source asked specifically for it, so its listings and offers are complete if all answered. */
+    public SecurityHitReport describe(String fileId, String rawKey) {
         FileView file = view(fileId);
         HitKey key = HitKey.parse(rawKey);
         if (key == null) throw hitNotFound(rawKey);
@@ -282,11 +294,12 @@ public class SecuritySearchService implements OfferResolver, AutoCloseable {
         await(asked, asked.size());
 
         String id = isin != null ? isin : key.value();
-        return merge(file, id, asked).stream().filter(h -> matches(h, key, id)).findFirst().orElseThrow(() -> {
+        SecurityHit hit = merge(file, id, asked).stream().filter(h -> matches(h, key, id)).findFirst().orElseThrow(() -> {
             List<String> silent = asked.stream().filter(a -> a.entry() != null && a.entry().answer().state() != State.DONE)
                 .map(a -> a.source().name()).distinct().toList();
             return silent.isEmpty() ? hitNotFound(rawKey) : unavailable(String.join(", ", silent));
         });
+        return new SecurityHitReport(fileId, hit, sources(asked));
     }
 
     /**

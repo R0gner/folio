@@ -7,6 +7,7 @@
  *   bitcoin     one venue, no ISIN
  *   yahoo       a US share whose currency no source states
  *   broken      its feed answers with an error
+ *   silent      Yahoo Finance does not answer the first time its details are asked for
  *   offline     every source fails
  *   anything else finds nothing
  */
@@ -109,7 +110,16 @@ const BROKEN = {
   type: 'SHARE',
   listings: [venue('XETR', 'XETRA', 'BRKN.DE', 'EUR', [yahoo('BRKN.DE'), quoteService('BRKN.DE')])],
 };
-const HITS = [BAYER, BAYER_LEVERKUSEN_BOND, ALL_WORLD, DEVELOPED_WORLD, WORLD_FUND, BITCOIN, WITHOUT_CURRENCY, BROKEN];
+export const SILENT = {
+  key: 'IE00B4L5Y983',
+  securityUuid: null,
+  name: 'Silent Source ETF',
+  isin: 'IE00B4L5Y983',
+  wkn: null,
+  type: 'ETF',
+  listings: [venue('XETR', 'XETRA', 'SLNT.DE', 'EUR', [yahoo('SLNT.DE'), quoteService('SLNT.DE', 'NEEDS_LOGIN')])],
+};
+const HITS = [SILENT, BAYER, BAYER_LEVERKUSEN_BOND, ALL_WORLD, DEVELOPED_WORLD, WORLD_FUND, BITCOIN, WITHOUT_CURRENCY, BROKEN];
 const LISTINGS = HITS.flatMap((h) => h.listings);
 
 /** What the sources find, one step per answering source; `inFile` stands in for a security of the file. */
@@ -126,6 +136,8 @@ function steps(text, inFile) {
       return [[], [BITCOIN], [BITCOIN]];
     case 'yahoo':
       return [[WITHOUT_CURRENCY], [WITHOUT_CURRENCY], [WITHOUT_CURRENCY]];
+    case 'silent':
+      return [[SILENT], [SILENT], [SILENT]];
     case 'broken':
       return [[BROKEN], [BROKEN], [BROKEN]];
     default:
@@ -133,6 +145,14 @@ function steps(text, inFile) {
   }
 }
 const SOURCES = ['Portfolio Performance', 'Yahoo Finance', 'CoinGecko'];
+
+const sources = (stateOf) => SOURCES.map((name, i) => ({ id: name, name, state: stateOf(name, i), hits: 0 }));
+
+/** A hit as its page gets it; without `complete` Yahoo's part is missing. */
+function hitReport(fileId, hit, complete) {
+  const listings = hit.listings.map((l) => ({ ...l, offers: l.offers.filter((o) => complete || o.feed !== 'YAHOO') }));
+  return { fileId, hit: { ...hit, listings }, sources: sources((name) => (complete || name !== 'Yahoo Finance' ? 'DONE' : 'FAILED')) };
+}
 
 function report(fileId, query, answered, inFile) {
   const failed = query.toLowerCase() === 'offline';
@@ -142,7 +162,7 @@ function report(fileId, query, answered, inFile) {
     query,
     complete: answered === SOURCES.length,
     answered,
-    sources: SOURCES.map((name, i) => ({ id: name, name, state: i >= answered ? 'PENDING' : failed ? 'FAILED' : 'DONE', hits: 0 })),
+    sources: sources((_, i) => (i >= answered ? 'PENDING' : failed ? 'FAILED' : 'DONE')),
     results,
     totalCount: results.length,
   };
@@ -180,6 +200,7 @@ const isCreate = (change) => change.op === 'instrument.createFromSearch';
  */
 export async function mockSearch(context, { inFile, created, write = false, delay = 0 } = {}) {
   const sent = [];
+  let silentOnce = true;
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await context.route(/\/api\/v1\/files\/[^/]+\/search\//, async (route) => {
     const url = new URL(route.request().url());
@@ -192,7 +213,9 @@ export async function mockSearch(context, { inFile, created, write = false, dela
       return json(route, report(fileId, url.searchParams.get('q'), Math.min(answered + 1, SOURCES.length), inFile));
     }
     const hit = HITS.find((h) => h.key === decodeURIComponent(rest.replace(/^securities\//, '')));
-    return hit ? json(route, hit) : json(route, { status: 404, title: 'Not found', detail: 'No security with this key' }, 404);
+    const complete = hit !== SILENT || !silentOnce;
+    if (hit === SILENT) silentOnce = false;
+    return hit ? json(route, hitReport(fileId, hit, complete)) : json(route, { status: 404, title: 'Not found', detail: 'No security with this key' }, 404);
   });
   await context.route(/\/api\/v1\/files\/[^/]+\/changes(\?|$)/, async (route) => {
     const body = route.request().postDataJSON();

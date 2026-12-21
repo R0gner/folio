@@ -1,6 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
-import type { SecurityHit } from '@/api/types';
+import type { SecurityHitReport } from '@/api/types';
 import { MIN_SEARCH_LENGTH, mergeReport, type PreviewResult, type SearchView } from '@/lib/securitySearch';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
@@ -55,11 +55,13 @@ export function useSearchHitQuery(key: string) {
     queryFn: ({ signal }) => api.getSearchHit(selectedFileId!, key, signal),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: ONLINE_STALE_TIME,
-    placeholderData: (): SecurityHit | undefined =>
-      queryClient
+    placeholderData: (): SecurityHitReport | undefined => {
+      const hit = queryClient
         .getQueriesData<SearchView>({ queryKey: [ONLINE_SEARCH_KEY, selectedFileId, 'text'] })
         .flatMap(([, view]) => view?.hits ?? [])
-        .find((hit) => hit.key === key),
+        .find((h) => h.key === key);
+      return hit && { fileId: selectedFileId!, hit, sources: [] };
+    },
   });
 }
 

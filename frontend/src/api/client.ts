@@ -34,7 +34,7 @@ import type {
   FeedTestInput,
   FeedTestResult,
   RestoreBackupResponse,
-  SecurityHit,
+  SecurityHitReport,
   SecuritySearchReport,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
@@ -745,7 +745,7 @@ export const api = {
 
   /** One search hit with all its trading venues and quote sources. */
   getSearchHit: (fileId: string, key: string, signal: AbortSignal) =>
-    request<SecurityHit>(`/files/${encodeURIComponent(fileId)}/search/securities/${encodeURIComponent(key)}`, { signal }),
+    request<SecurityHitReport>(`/files/${encodeURIComponent(fileId)}/search/securities/${encodeURIComponent(key)}`, { signal }),
 
   /** Recent prices of a quote source of a search hit; saves nothing. */
   previewQuotes: (fileId: string, offer: string, signal: AbortSignal) =>

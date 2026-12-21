@@ -1404,6 +1404,7 @@
     "unknownVenue": "Unknown venue",
     "unknownCurrency": "currency unknown",
     "noVenue": "No trading venue found",
+    "incomplete": "No answer from {{sources}}. Trading venues or quote sources may be missing.",
     "otherVenues_one": "{{count}} more venue",
     "otherVenues_other": "{{count}} more venues",
     "source": "Quote source",

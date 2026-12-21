@@ -37,6 +37,14 @@ public final class SearchModels {
         int hits
     ) {}
 
+    /** One hit with every source asked specifically for it. */
+    public record SecurityHitReport(
+        String fileId,
+        SecurityHit hit,
+        @Doc("The hit may lack listings and offers of a source that is FAILED or PAUSED; ask again in a moment")
+        List<SearchSource> sources
+    ) {}
+
     /**
      * One security, merged over every source that knows it (by ISIN, else by ticker).
      *

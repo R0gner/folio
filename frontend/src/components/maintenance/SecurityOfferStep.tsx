@@ -24,7 +24,7 @@ import { currencyOptions } from '@/lib/currencies';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatPrice } from '@/lib/format';
 import { settingsPath } from '@/lib/routes';
-import { MANUAL_QUOTES, createFromHit, listingId, preselectOffer, withWatchlist } from '@/lib/securitySearch';
+import { MANUAL_QUOTES, createFromHit, isSilent, listingId, preselectOffer, withWatchlist } from '@/lib/securitySearch';
 
 /** Venues shown before the rest folds away. */
 const VENUES_SHOWN = 5;
@@ -36,31 +36,50 @@ export function SecurityOfferStep({ hitKey, flow }: { hitKey: string; flow: NewS
   const { t } = useTranslation();
   const query = useSearchHitQuery(hitKey);
   // The list's version names the security right away, but its venues are not complete yet.
-  const hit = query.isPlaceholderData ? undefined : query.data;
+  const report = query.isPlaceholderData ? undefined : query.data;
+  const known = query.data?.hit;
   const byHand = (
-    <Button type="button" variant="secondary" size="sm" onClick={() => flow.createByHand(query.data?.isin ?? query.data?.name ?? flow.params.q)}>
+    <Button type="button" variant="secondary" size="sm" onClick={() => flow.createByHand(known?.isin ?? known?.name ?? flow.params.q)}>
       <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
       {t('newSecurity.byHand')}
     </Button>
   );
-  if (hit?.listings.length) return <OfferForm key={hit.key} hit={hit} flow={flow} byHand={byHand} />;
+  const silent = report?.sources.filter(isSilent) ?? [];
+  const incomplete = silent.length > 0 && (
+    <Notice
+      tone="warning"
+      actions={
+        <Button type="button" variant="secondary" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          {t('common.retry')}
+        </Button>
+      }
+    >
+      {t('newSecurity.incomplete', { sources: silent.map((s) => s.name).join(', ') })}
+    </Notice>
+  );
+  if (report?.hit.listings.length) {
+    return <OfferForm key={report.hit.key} hit={report.hit} incomplete={incomplete} flow={flow} byHand={byHand} />;
+  }
   return (
     <PageSection>
       <div className="px-3.5 pt-3 md:px-5 md:pt-4">
         <PageHeader
           variant="pane"
-          title={query.data?.name ?? t('data.securities.new')}
-          subtitle={query.data && <HitFacts hit={query.data} />}
+          title={known?.name ?? t('data.securities.new')}
+          subtitle={known && <HitFacts hit={known} />}
         />
       </div>
       <QueryState
-        query={{ ...query, data: hit }}
+        query={{ ...query, data: report }}
         loading={<ListSkeleton rows={4} className="px-3.5 py-4 md:px-5" />}
         errorClassName="px-3.5 py-4 md:px-5"
       >
         {() => <EmptyState title={t('newSecurity.noVenue')} />}
       </QueryState>
-      <div className="px-3.5 pb-4 md:px-5">{byHand}</div>
+      <div className="space-y-4 px-3.5 pb-4 md:px-5">
+        {incomplete}
+        {byHand}
+      </div>
     </PageSection>
   );
 }
@@ -79,7 +98,18 @@ interface OfferChoice {
 }
 const NO_CHOICE: OfferChoice = { listing: '', offer: '', currency: '' };
 
-function OfferForm({ hit, flow, byHand }: { hit: SecurityHit; flow: NewSecurity; byHand: ReactNode }) {
+function OfferForm({
+  hit,
+  incomplete,
+  flow,
+  byHand,
+}: {
+  hit: SecurityHit;
+  /** Says which source did not answer, so the user knows that venues and quote sources may be missing. */
+  incomplete: ReactNode;
+  flow: NewSecurity;
+  byHand: ReactNode;
+}) {
   const { t } = useTranslation();
   const { selectedFile, selectedFileId } = usePortfolio();
   const mutation = useDataChangesMutation();
@@ -92,7 +122,7 @@ function OfferForm({ hit, flow, byHand }: { hit: SecurityHit; flow: NewSecurity;
   const offer =
     chosen.offer === MANUAL_QUOTES || ready.includes(chosen.offer)
       ? chosen.offer
-      : preselectOffer(listing.offers, (id) => previews.get(id));
+      : preselectOffer(listing.offers, Boolean(incomplete), (id) => previews.get(id));
 
   // The unit of the quotes goes before what the venue says (pence, not pounds), and nobody stating one is never
   // a silent default: a wrong currency makes every value of the security wrong.
@@ -147,6 +177,7 @@ function OfferForm({ hit, flow, byHand }: { hit: SecurityHit; flow: NewSecurity;
           {t('newSecurity.alreadyInFile')}
         </Notice>
       )}
+      {incomplete}
       {!single && (
         <VenueChoice
           listings={hit.listings}

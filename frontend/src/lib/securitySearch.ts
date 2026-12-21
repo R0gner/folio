@@ -1,4 +1,4 @@
-import type { Change, QuoteOffer, QuotePreview, SecurityHit, SecurityListing, SecuritySearchReport } from '@/api/types';
+import type { Change, QuoteOffer, QuotePreview, SearchSource, SecurityHit, SecurityListing, SecuritySearchReport } from '@/api/types';
 
 /** Shorter texts are not sent: they match half of every source. */
 export const MIN_SEARCH_LENGTH = 2;
@@ -12,6 +12,9 @@ export interface SearchView {
   /** Every source that was asked failed (one that needs a missing key was not asked). */
   allFailed: boolean;
 }
+
+/** The source was asked but gave no answer, so what it knows is missing. */
+export const isSilent = (source: SearchSource) => source.state === 'FAILED' || source.state === 'PAUSED';
 
 const same = (a: string | null, b: string) => a?.toUpperCase() === b;
 
@@ -36,7 +39,7 @@ function isSameSecurity(a: SecurityHit, b: SecurityHit): boolean {
 export function mergeReport(view: SearchView | undefined, report: SecuritySearchReport): SearchView {
   const { results, complete, totalCount, sources } = report;
   const asked = sources.filter((s) => s.state !== 'SKIPPED');
-  const allFailed = complete && asked.length > 0 && asked.every((s) => s.state === 'FAILED' || s.state === 'PAUSED');
+  const allFailed = complete && asked.length > 0 && asked.every(isSilent);
   const next = { complete, totalCount, allFailed };
   if (!view || view.hits.length === 0) return { ...next, hits: results };
 
@@ -82,14 +85,16 @@ export interface PreviewResult {
 /**
  * The quote source to start with: the first usable one with prices. One that is still loading counts until it
  * turns out empty, so the choice does not wait for the slowest feed. Without any usable source only entering
- * prices by hand is left; `null` when every usable one came back empty and the user has to decide.
+ * prices by hand is left; `null` when the user has to decide: every usable one came back empty, or some search
+ * source stayed `silent` and may know a usable one.
  */
 export function preselectOffer(
   offers: readonly QuoteOffer[],
+  silent: boolean,
   previewOf: (offerId: string) => PreviewResult | undefined,
 ): string | null {
   const ready = offers.filter((o) => o.state === 'READY');
-  if (ready.length === 0) return MANUAL_QUOTES;
+  if (ready.length === 0) return silent ? null : MANUAL_QUOTES;
   const usable = ready.find((o) => {
     const preview = previewOf(o.id);
     return !preview || preview.isPending || (preview.data?.prices.length ?? 0) > 0;

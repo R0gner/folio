@@ -2717,7 +2717,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SecurityHit"
+                  "$ref" : "#/components/schemas/SecurityHitReport"
                 }
               }
             }
@@ -8413,6 +8413,29 @@
           "wkn",
           "type",
           "listings"
+        ]
+      },
+      "SecurityHitReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "hit" : {
+            "$ref" : "#/components/schemas/SecurityHit"
+          },
+          "sources" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SearchSource"
+            },
+            "description" : "The hit may lack listings and offers of a source that is FAILED or PAUSED; ask again in a moment"
+          }
+        },
+        "required" : [
+          "fileId",
+          "hit",
+          "sources"
         ]
       },
       "SecurityInfo" : {
