@@ -236,6 +236,28 @@ async function checkOverlayHistory(page, route, problems) {
   }
 }
 
+/**
+ * Reordering by touch (phone, the gallery's column sheet): dragging the first handle past the second row
+ * moves that row. The sheet has to stay: its swipe down to close must leave the handle alone.
+ */
+async function checkReorder(page, baseUrl) {
+  await page.goto(`${baseUrl}/dev/components?tab=patterns`, { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Columns', exact: true }).click({ timeout: 3000 });
+  const rows = page.getByRole('dialog', { name: 'Columns' }).getByRole('list', { name: 'Shown columns' }).getByRole('listitem');
+  await rows.first().waitFor({ timeout: 3000 });
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), undefined, { timeout: 3000 });
+  const [first, ...others] = await rows.allInnerTexts();
+  const grip = await rows.first().getByRole('button', { name: /^Move / }).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const finger = (type, dy) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: dy === undefined ? [] : [{ x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 + dy }] });
+  await finger('touchStart', 0);
+  for (const dy of [20, 60, 100]) await finger('touchMove', dy);
+  await finger('touchEnd');
+  const expected = [...others, first].join();
+  await waitUntil(async () => (await rows.allInnerTexts()).join() === expected, { timeout: 3000, interval: 50, label: `the column order ${expected}` });
+}
+
 async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, theme) {
   const viewport = VIEWPORTS[viewportName];
   const phone = viewportName === 'phone';
@@ -471,6 +493,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     if (phone && theme === 'dark' && ['/transactions', '/dev/components'].includes(route)) {
       const busy = route === '/dev/components' ? null : '[aria-busy="true"]';
       await checkOverlayHistory(page, route, problems).catch((e) => problems.push(`overlay history check stuck: ${e.message}`));
+      if (route === '/dev/components') await checkReorder(page, baseUrl).catch((e) => problems.push(`reordering by touch failed: ${e.message}`));
       await settle(busy);
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle(busy);

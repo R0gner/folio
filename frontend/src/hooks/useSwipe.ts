@@ -51,7 +51,8 @@ export function usePageSwipe(enabled: boolean, onSwipe: (direction: 1 | -1) => v
 
 /**
  * Drag a bottom sheet down to close it (touch only). Follows the finger while the sheet's scroller
- * is at the top; past 80 px or a quick flick it closes, otherwise it springs back.
+ * is at the top; past 80 px or a quick flick it closes, otherwise it springs back. Leaves a touch on
+ * something with its own drag (`data-swipe-ignore`, e.g. a `ReorderList` handle) alone.
  */
 export function useSwipeToClose(
   el: HTMLElement | null,
@@ -73,7 +74,11 @@ export function useSwipeToClose(
       el.style.transform = '';
     };
     const onStart = (e: TouchEvent) => {
-      tracking = e.touches.length === 1 && matchesMedia(BELOW_TABLET) && (scroller.current?.scrollTop ?? 0) <= 0;
+      tracking =
+        e.touches.length === 1 &&
+        matchesMedia(BELOW_TABLET) &&
+        (scroller.current?.scrollTop ?? 0) <= 0 &&
+        !(e.target as Element).closest('[data-swipe-ignore]');
       startY = e.touches[0].clientY;
       startT = e.timeStamp;
       dy = 0;
