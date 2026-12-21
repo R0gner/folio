@@ -10,6 +10,9 @@ import {
   formatIrr,
   formatPercent,
   formatPercentAxis,
+  formatPlainNumber,
+  formatPrice,
+  formatPriceAxis,
   formatShares,
   formatSignedShares,
   formatTimestamp,
@@ -160,4 +163,20 @@ test('escapeHtml neutralizes markup in chart tooltip strings', () => {
   expect(escapeHtml('<script>alert("x")</script> & <b>A\'B</b>')).toBe(
     '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;A&#39;B&lt;/b&gt;',
   );
+});
+
+describe('prices per share and plain numbers', () => {
+  test('a price keeps up to four decimals, a preview two', () => {
+    expect(plain(formatPrice(1234.56789, 'EUR', 'de'))).toBe('1.234,5679 €');
+    expect(formatPrice(1234.56789, 'EUR', 'en', 2)).toBe('€1,234.57');
+    expect(formatPrice(0.0001, 'EUR', 'en')).toBe('€0.0001');
+  });
+  test('price axis ticks read like amount ticks', () => {
+    expect(plain(formatPriceAxis(15_500, 'EUR', 'de'))).toBe('15,5k €');
+    expect(formatPriceAxis(0.5, 'USD', 'en')).toBe('$0.5');
+  });
+  test('plain numbers are grouped with at most two decimals', () => {
+    expect(formatPlainNumber(1000.505, 'de')).toBe('1.000,51');
+    expect(formatPlainNumber(-1000.5, 'en')).toBe('-1,000.5');
+  });
 });

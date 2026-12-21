@@ -7,8 +7,12 @@ import { parseIsoDate, parseTimestamp } from '@/lib/dates';
 
 export type SupportedLocale = 'en' | 'de';
 
+function language(locale: SupportedLocale): 'de' | 'en' {
+  return locale.startsWith('de') ? 'de' : 'en';
+}
+
 function resolveIntlLocale(locale: SupportedLocale): string {
-  return locale === 'de' ? 'de-DE' : 'en-US';
+  return language(locale) === 'de' ? 'de-DE' : 'en-US';
 }
 
 // Constructing an Intl formatter costs far more than formatting with it, and charts call these
@@ -35,7 +39,11 @@ function dateFormat(intlLocale: string, options: Intl.DateTimeFormatOptions): In
   return fmt;
 }
 
-/** A blank currency (PP indices have none) formats as a plain number without a symbol. */
+/**
+ * An amount of money. Which formatter a value goes through says what it is: amounts `formatCurrency`,
+ * share counts `formatShares`, prices per share `formatPrice`, their axes `formatCompactAxis` / `formatPriceAxis`.
+ * A blank currency (PP indices have none) formats as a plain number without a symbol.
+ */
 export function formatCurrency(
   value: number | null | undefined,
   currency: string | null | undefined,
@@ -71,6 +79,8 @@ export function formatPrice(
   value: number | null | undefined,
   currency: string | null | undefined,
   locale: SupportedLocale,
+  /** 2 for compact previews where a line must not wrap. */
+  maxDecimals: 2 | 4 = 4,
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
@@ -80,10 +90,10 @@ export function formatPrice(
     return numberFormat(intlLocale, {
       ...(currency ? { style: 'currency', currency } : {}),
       minimumFractionDigits: 2,
-      maximumFractionDigits: 4,
+      maximumFractionDigits: maxDecimals,
     }).format(value);
   } catch {
-    return `${value.toFixed(4)} ${currency ?? ''}`.trim();
+    return `${value.toFixed(maxDecimals)} ${currency ?? ''}`.trim();
   }
 }
 
@@ -129,10 +139,10 @@ export function formatIrr(
     return '—';
   }
   if (value >= 100) {
-    return locale === 'de' ? '> +9.999 %' : '> +9,999%';
+    return language(locale) === 'de' ? '> +9.999 %' : '> +9,999%';
   }
   if (value <= -100) {
-    return locale === 'de' ? '< -9.999 %' : '< -9,999%';
+    return language(locale) === 'de' ? '< -9.999 %' : '< -9,999%';
   }
   return formatPercent(value, locale, {
     signed: options?.signed ?? true,
@@ -175,7 +185,25 @@ const COMPACT_UNITS: { size: number; en: string; de: string }[] = [
   { size: 1_000, en: 'k', de: 'k' },
 ];
 
+/** Axis tick of an amount (portfolio value, dividends). */
 export function formatCompactAxis(
+  value: number | null | undefined,
+  currency: string | null | undefined,
+  locale: SupportedLocale,
+): string {
+  return compactAxisLabel(value, currency, locale);
+}
+
+/** Axis tick of a price per share; amounts use `formatCompactAxis`. */
+export function formatPriceAxis(
+  value: number | null | undefined,
+  currency: string | null | undefined,
+  locale: SupportedLocale,
+): string {
+  return compactAxisLabel(value, currency, locale);
+}
+
+function compactAxisLabel(
   value: number | null | undefined,
   currency: string | null | undefined,
   locale: SupportedLocale,
@@ -186,7 +214,7 @@ export function formatCompactAxis(
   const intlLocale = resolveIntlLocale(locale);
   const symbol = resolveCurrencySymbol(currency, intlLocale);
   if (value === 0) {
-    return (locale === 'de' ? `0 ${symbol}` : `${symbol}0`).trim();
+    return (language(locale) === 'de' ? `0 ${symbol}` : `${symbol}0`).trim();
   }
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
@@ -196,9 +224,9 @@ export function formatCompactAxis(
   const unit = COMPACT_UNITS.find((u) => abs >= u.size);
   // Scale only when the tick still reads exactly (narrow ranges keep the full value: `€29,679.5`).
   if (unit && exactFractionDigits(abs / unit.size, 3) < 3) {
-    numStr = `${plain(abs / unit.size, 2)}${locale === 'de' ? unit.de : unit.en}`;
+    numStr = `${plain(abs / unit.size, 2)}${language(locale) === 'de' ? unit.de : unit.en}`;
   }
-  return (locale === 'de' ? `${sign}${numStr} ${symbol}` : `${sign}${symbol}${numStr}`).trim();
+  return (language(locale) === 'de' ? `${sign}${numStr} ${symbol}` : `${sign}${symbol}${numStr}`).trim();
 }
 
 /** Percentage axis tick from a ratio, with as many digits as the tick needs (`0.5%`, `1%`, never `-0%`). */
@@ -226,6 +254,11 @@ export function formatShares(
   }).format(value);
 }
 
+/** An amount or share count without a unit (activity log values): grouped, at most 2 decimals. */
+export function formatPlainNumber(value: number, locale: SupportedLocale): string {
+  return numberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 2 }).format(value);
+}
+
 /** Share delta with explicit sign (+ inbound, − outbound), e.g. depot bookings. */
 export function formatSignedShares(shares: number, locale: SupportedLocale): string {
   const formatted = formatShares(Math.abs(shares), locale);
@@ -245,10 +278,10 @@ export function formatDurationDays(
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     }).format(days / 365.25);
-    return locale === 'de' ? `${years} J.` : `${years} y`;
+    return language(locale) === 'de' ? `${years} J.` : `${years} y`;
   }
   const rounded = Math.round(days);
-  return locale === 'de' ? `${rounded} T.` : `${rounded} d`;
+  return language(locale) === 'de' ? `${rounded} T.` : `${rounded} d`;
 }
 
 /** A calendar day (`IsoDate`); instants with a time go through `formatTimestamp`. */

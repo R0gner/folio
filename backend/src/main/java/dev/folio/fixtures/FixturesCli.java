@@ -17,6 +17,7 @@ import name.abuchen.portfolio.model.Client;
  * <pre>
  * folio-fixtures --list
  * folio-fixtures &lt;preset&gt; --out &lt;file&gt; [--seed N] [--format xml|portfolio] [--as-of YYYY-MM-DD] [--scale X]
+ *     [--amount-factor N]
  * folio-fixtures &lt;preset&gt;[,&lt;preset&gt;...] --out-dir &lt;dir&gt; [same options]
  * </pre>
  */
@@ -32,6 +33,7 @@ public final class FixturesCli {
         --seed     random seed (default %d); same seed + as-of = byte-identical XML
         --as-of    last date of generated data (default %s)
         --scale    size factor for large/huge (default 1)
+        --amount-factor  whole number that multiplies all amounts and share counts; prices and ids stay (default 1)
         """.formatted(Presets.DEFAULT_SEED, Presets.DEFAULT_AS_OF);
 
     public static void main(String[] args) {
@@ -55,6 +57,7 @@ public final class FixturesCli {
         long seed = Presets.DEFAULT_SEED;
         LocalDate asOf = Presets.DEFAULT_AS_OF;
         double scale = 1;
+        int amountFactor = 1;
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             switch (a) {
@@ -72,12 +75,14 @@ public final class FixturesCli {
                 case "--seed" -> seed = Long.parseLong(value(args, ++i, a));
                 case "--as-of" -> asOf = LocalDate.parse(value(args, ++i, a));
                 case "--scale" -> scale = Double.parseDouble(value(args, ++i, a));
+                case "--amount-factor" -> amountFactor = Integer.parseInt(value(args, ++i, a));
                 default -> {
                     if (a.startsWith("-") || presetArg != null) throw new IllegalArgumentException("unexpected argument " + a);
                     presetArg = a;
                 }
             }
         }
+        if (amountFactor < 1) throw new IllegalArgumentException("--amount-factor must be 1 or more");
         if (presetArg == null) throw new IllegalArgumentException("missing preset (see --list)");
         List<Presets.Preset> presets = new ArrayList<>();
         for (String name : presetArg.split(",")) {
@@ -91,15 +96,16 @@ public final class FixturesCli {
 
         for (Presets.Preset p : presets) {
             Path target = out != null ? out : outDir.resolve(p.name() + "." + format);
-            write(p, target, format.equals("xml"), seed, asOf, scale);
+            write(p, target, format.equals("xml"), seed, asOf, scale, amountFactor);
         }
         return 0;
     }
 
-    private static void write(Presets.Preset preset, Path target, boolean xml, long seed, LocalDate asOf, double scale)
-            throws IOException {
+    private static void write(Presets.Preset preset, Path target, boolean xml, long seed, LocalDate asOf, double scale,
+                              int amountFactor) throws IOException {
         long t0 = System.nanoTime();
         Client client = preset.build(seed, asOf, scale);
+        if (amountFactor > 1) AmountScaler.scale(client, amountFactor);
         long t1 = System.nanoTime();
         Path parent = target.toAbsolutePath().getParent();
         if (parent != null) Files.createDirectories(parent);

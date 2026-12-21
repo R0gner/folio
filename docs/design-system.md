@@ -65,6 +65,7 @@ Light mode uses a warm Notion-inspired palette (`:root`); Dark mode uses a Linea
 
 - **Fonts:** `Inter` (`--font-sans`) for UI; `JetBrains Mono` (`--font-mono`) for ISIN/WKN, hex codes, API key hints, backup IDs, and SHA-256 digests.
 - **Mandatory `tabular-nums`:** Every currency amount, percentage, share count, date, and counter carries `tabular-nums` so table columns and live chart scrubbers never jitter.
+- **Numbers by meaning:** An amount of money goes through `formatCurrency`, a share count through `formatShares`, a price per share (quote, purchase price, dividend per share) through `formatPrice`, a percentage through `formatPercent`; chart axes through `formatCompactAxis` (amounts), `formatPriceAxis` (prices) or `formatPercentAxis`. The formatter is what tells an amount from a price, so the wrong one shows a value that should be hidden, or hides one that should show (convention rule `intl-only-in-format`).
 
 | Role | Classes | Usage |
 |---|---|---|
