@@ -97,5 +97,40 @@
     "maxDrawdown" : -0.03123554,
     "maxDrawdownFrom" : "2025-05-08",
     "maxDrawdownTo" : "2025-07-23"
+  },
+  "monthlyReturns" : [ {
+    "year" : 2024,
+    "months" : [ 5.9665E-4, -0.0025674, 0.00102665, 8.6068E-4, 0.00227888, 0.00287774, 6.1894E-4, 0.00543947, 0.00457336, -0.00305227, -0.00152718, 0.00172449 ],
+    "total" : 0.01288859
+  }, {
+    "year" : 2025,
+    "months" : [ 0.00525882, -1.6499E-4, -0.00345962, 0.00196777, 0.00250564, -0.01124846, -0.01144828, 0.0133021, 0.00760894, -0.00113988, 0.00442963, -0.01083715 ],
+    "total" : -0.00355985
+  } ],
+  "contributors" : {
+    "totalGain" : 385.56,
+    "securitiesGain" : 65.56,
+    "otherGain" : 320.0,
+    "contributors" : [ {
+      "name" : "Generic World ETF (savings plan)",
+      "gain" : 640.19,
+      "ttwror" : 0.30110183,
+      "closed" : false
+    }, {
+      "name" : "Generic EM ETF (savings plan)",
+      "gain" : 178.75,
+      "ttwror" : 0.2130764,
+      "closed" : false
+    }, {
+      "name" : "Generic Gold ETC (savings plan)",
+      "gain" : 14.18,
+      "ttwror" : -0.02326167,
+      "closed" : false
+    }, {
+      "name" : "Generic Bond ETF (savings plan)",
+      "gain" : -767.56,
+      "ttwror" : -0.18497767,
+      "closed" : false
+    } ]
   }
 }

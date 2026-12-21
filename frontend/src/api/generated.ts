@@ -254,6 +254,26 @@ export interface ChangesetResponse {
   warnings: WriteWarning[];
 }
 
+export interface Contributor {
+  securityUuid: string;
+  name: string;
+  gain: number;
+  ttwror: number | null;
+  closed: boolean;
+}
+
+export interface ContributorsReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  totalGain: number;
+  securitiesGain: number;
+  otherGain: number;
+  contributors: Contributor[];
+}
+
 export interface CreateFileRequest {
   name?: string;
   baseCurrency?: string;
@@ -753,6 +773,15 @@ export interface MonthlyEarnings {
   interest: number;
   taxes: number;
   net: number;
+}
+
+export interface MonthlyReturnsReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  years: YearReturns[];
 }
 
 export interface Notice {
@@ -1464,6 +1493,12 @@ export interface WriteWarning {
   params: Record<string, unknown>;
   /** English warning text for API/MCP clients and logs. */
   message: string;
+}
+
+export interface YearReturns {
+  year: number;
+  months: (number | null)[];
+  total: number;
 }
 
 export interface YearlyEarnings {

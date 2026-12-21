@@ -2,9 +2,11 @@ package dev.folio.core;
 
 import dev.folio.core.model.CoreModels.*;
 import dev.folio.core.report.AccountReports;
+import dev.folio.core.report.ContributorReports;
 import dev.folio.core.report.DividendReports;
 import dev.folio.core.report.HoldingsReports;
 import dev.folio.core.report.InstrumentReports;
+import dev.folio.core.report.MonthlyReturnsReports;
 import dev.folio.core.report.PeriodReports;
 import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeReports;
@@ -127,6 +129,16 @@ public class PortfolioClientAdapter {
     public PeriodReports computePeriodReports(String fileId, Client client, String filter,
                                               LocalDate from, LocalDate to, String currency) {
         return PeriodReports.of(fileId, client, filter, from, to, currency);
+    }
+
+    public MonthlyReturnsReport computeMonthlyReturns(String fileId, Client client, String filter,
+                                                      LocalDate from, LocalDate to, String currency) {
+        return MonthlyReturnsReports.monthly(fileId, client, filter, from, to, currency);
+    }
+
+    public ContributorsReport computeContributors(String fileId, Client client, String filter,
+                                                  LocalDate from, LocalDate to, String currency) {
+        return ContributorReports.contributors(fileId, client, filter, from, to, currency);
     }
 
     public HoldingsReport computeHoldings(String fileId, Client client, String filter,

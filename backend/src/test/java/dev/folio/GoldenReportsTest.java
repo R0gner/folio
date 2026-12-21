@@ -72,6 +72,8 @@ class GoldenReportsTest {
         actual.set("overview", app.get(path(preset, "overview?" + range)).path("kpis"));
         actual.set("holdings", holdings(app.get(path(preset, "holdings?asOf=" + TO + "&includeZero=true"))));
         actual.set("performance", app.get(path(preset, "performance?" + range)).path("kpis"));
+        actual.set("monthlyReturns", app.get(path(preset, "performance/monthly?" + range)).path("years"));
+        actual.set("contributors", contributors(app.get(path(preset, "performance/contributors?" + range))));
         String text = JSON.writerWithDefaultPrettyPrinter().writeValueAsString(actual) + "\n";
 
         Path golden = GOLDEN.resolve(preset + ".json");
@@ -121,6 +123,13 @@ class GoldenReportsTest {
 
     private static String path(String preset, String report) {
         return "/api/v1/files/" + preset + "/" + report;
+    }
+
+    private static JsonNode contributors(JsonNode report) {
+        ObjectNode out = report.deepCopy();
+        out.remove(List.of("fileId", "filter", "currency", "from", "to"));
+        for (JsonNode c : out.path("contributors")) ((ObjectNode) c).remove("securityUuid");
+        return out;
     }
 
     /** Key figures per position, without UUIDs, ISINs or price dates, so the golden file stays small and readable. */

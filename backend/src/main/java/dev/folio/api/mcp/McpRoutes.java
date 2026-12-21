@@ -224,6 +224,16 @@ public class McpRoutes {
                 yield calculations.getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
+            case "folio_get_monthly_returns" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getMonthlyReturns(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
+            case "folio_list_contributors" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getContributors(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
             case "folio_get_instrument" -> {
                 QueryParams.Range range = optRange(args);
                 yield calculations.getInstrumentDetail(reqStr(args, "fileId"), reqStr(args, "uuid"),
@@ -474,6 +484,10 @@ public class McpRoutes {
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
         tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series. Same as GET /performance.",
+            objSchema(periodProps(), List.of("fileId"))));
+        tools.add(tool("folio_get_monthly_returns", "Returns (TTWROR) per calendar month and year. The first and last month of the period count in full. Same as GET /performance/monthly.",
+            objSchema(periodProps(), List.of("fileId"))));
+        tools.add(tool("folio_list_contributors", "Gain and TTWROR of every security in a period, best first, plus the gain that belongs to no security. Same as GET /performance/contributors.",
             objSchema(periodProps(), List.of("fileId"))));
         tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions and events. Same as GET /instruments/{uuid}.",
             objSchema(withProp(periodProps(), "uuid", strProp("Security UUID")), List.of("fileId", "uuid"))));
