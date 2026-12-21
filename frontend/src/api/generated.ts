@@ -966,6 +966,26 @@ export interface QuoteFeedList {
   feeds: QuoteFeedInfo[];
 }
 
+export interface QuoteOffer {
+  id: string;
+  feed: string;
+  feedName: string;
+  state: 'READY' | 'NEEDS_LOGIN' | 'NEEDS_KEY';
+}
+
+export interface QuotePreview {
+  offer: string;
+  feed: string;
+  /** Currency of the quotes, null when neither listing nor feed states it */
+  currency: string | null;
+  priceCount: number;
+  firstDate: IsoDate | null;
+  lastDate: IsoDate | null;
+  /** Closing prices of the last months, oldest first */
+  prices: PricePoint[];
+  errors: string[];
+}
+
 export interface QuoteRefreshResult {
   fileId: string;
   revision: number;
@@ -1028,6 +1048,13 @@ export interface SaveAccountingRulesRequest {
   expectedVersion?: string;
 }
 
+export interface SearchSource {
+  id: string;
+  name: string;
+  state: 'PENDING' | 'DONE' | 'FAILED' | 'PAUSED' | 'SKIPPED';
+  hits: number;
+}
+
 export interface SecurityDividends {
   securityUuid: string;
   name: string;
@@ -1041,6 +1068,17 @@ export interface SecurityEventInfo {
   date: IsoDate;
   type: string;
   details: string | null;
+}
+
+export interface SecurityHit {
+  key: string;
+  securityUuid: string | null;
+  name: string;
+  isin: string | null;
+  wkn: string | null;
+  type: 'SHARE' | 'ETF' | 'FUND' | 'BOND' | 'CRYPTO' | 'INDEX' | 'OTHER';
+  /** Trading venues, the best one for the file first (its base currency, then PP's order) */
+  listings: SecurityListing[];
 }
 
 export interface SecurityInfo {
@@ -1057,6 +1095,17 @@ export interface SecurityInfo {
   latestPriceDate: IsoDate | null;
   changePct: number | null;
   previousPriceDate: IsoDate | null;
+}
+
+export interface SecurityListing {
+  ticker: string | null;
+  currency: string | null;
+  /** Exchange code of the source, e.g. XETR */
+  exchange: string | null;
+  /** Readable name of the exchange */
+  exchangeName: string | null;
+  /** Quote feeds for this listing, the preferred one first: usable feeds before blocked ones, PP's quote service first when signed in, then feeds without account or key */
+  offers: QuoteOffer[];
 }
 
 export interface SecurityMarket {
@@ -1076,6 +1125,18 @@ export interface SecuritySearchCandidate {
   exchange: string | null;
   source: string;
   markets: SecurityMarket[];
+}
+
+export interface SecuritySearchReport {
+  fileId: string;
+  query: string;
+  complete: boolean;
+  /** Number of sources that have finished (answered, failed or timed out) */
+  answered: number;
+  sources: SearchSource[];
+  /** Best match first; securities of the file rank above online hits */
+  results: SecurityHit[];
+  totalCount: number;
 }
 
 export interface SecuritySearchResponse {
