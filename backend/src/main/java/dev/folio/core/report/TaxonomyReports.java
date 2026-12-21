@@ -72,9 +72,8 @@ public final class TaxonomyReports {
             }
 
             List<TaxonomyCategoryNode> topNodes = new ArrayList<>();
-            int[] colorIdx = {0};
             for (Classification child : taxonomy.getRoot().getChildren()) {
-                topNodes.add(buildCategoryNode(child, positionsByVehicle, totalValue, colorIdx));
+                topNodes.add(buildCategoryNode(child, positionsByVehicle, totalValue));
             }
             if (unassigned != 0.0 && unassignedCat != null) {
                 List<TaxonomyLeafItem> unItems = toLeafItems(unassignedCat, totalValue);
@@ -120,11 +119,9 @@ public final class TaxonomyReports {
         // Track top-level categories in taxonomy order + optional Unassigned
         record CatMeta(String id, String name, String color) {}
         Map<String, CatMeta> metaById = new LinkedHashMap<>();
-        int colorIdx = 0;
         for (Classification child : taxonomy.getRoot().getChildren()) {
             metaById.put(child.getId(), new CatMeta(child.getId(), child.getName(),
-                ReportSupport.colorOf(child, colorIdx)));
-            colorIdx++;
+                ReportSupport.colorOf(child)));
         }
 
         // Map every descendant classification ID to its top-level category ID so GroupByTaxonomy leaf buckets roll up cleanly
@@ -239,11 +236,10 @@ public final class TaxonomyReports {
     private static TaxonomyCategoryNode buildCategoryNode(
             Classification cls,
             Map<InvestmentVehicle, AssetPosition> positionsByVehicle,
-            double totalValue,
-            int[] colorIdx) {
+            double totalValue) {
         List<TaxonomyCategoryNode> children = new ArrayList<>();
         for (Classification child : cls.getChildren()) {
-            children.add(buildCategoryNode(child, positionsByVehicle, totalValue, colorIdx));
+            children.add(buildCategoryNode(child, positionsByVehicle, totalValue));
         }
 
         // Accumulate direct assignments on this classification node, splitting by PP assignment weight
@@ -283,15 +279,11 @@ public final class TaxonomyReports {
         Double targetWeight = cls.getWeight() > 0
             ? PpNumberUtil.weight((double) cls.getWeight() / Classification.ONE_HUNDRED_PERCENT)
             : null;
-        // Unlike the donut, only uncolored nodes consume a palette slot here.
-        String color = cls.getColor() != null && !cls.getColor().isBlank()
-            ? cls.getColor()
-            : ReportSupport.fallbackColor(colorIdx[0]++);
 
         return new TaxonomyCategoryNode(
             cls.getId(),
             cls.getName(),
-            color,
+            ReportSupport.colorOf(cls),
             targetWeight,
             round2(actualValue),
             actualWeight,

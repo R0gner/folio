@@ -914,6 +914,7 @@
     "file-too-large": "The file is larger than {{mb}} MB.",
     "instrument-not-found": "This security does not exist (anymore).",
     "taxonomy-not-found": "This classification does not exist (anymore).",
+    "filter-category-not-found": "The category in the filter does not exist (anymore).",
     "filter-not-found": "The account or depot in the filter does not exist (anymore).",
     "transaction-not-found": "This booking does not exist (anymore).",
     "request-too-large": "The request is too large for the server.",

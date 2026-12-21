@@ -61,6 +61,8 @@ public class PortfolioRegistry implements AutoCloseable {
     private final ConcurrentHashMap<Path, String> pathToId = new ConcurrentHashMap<>();
     /** id -> id the pre-#88 rule gave the same file, allocated the same way (for the startup migration). */
     private final ConcurrentHashMap<String, String> legacyIds = new ConcurrentHashMap<>();
+    /** id -> last revision of a file that is gone: another file under this id counts on from there. */
+    private final ConcurrentHashMap<String, Long> lastRevisions = new ConcurrentHashMap<>();
     private final ScheduledExecutorService debounceExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "folio-watch-debounce");
         t.setDaemon(true);
@@ -231,7 +233,8 @@ public class PortfolioRegistry implements AutoCloseable {
             // FOLIO_FILE_PASSWORDS may still name the file by its pre-#88 id.
             if (password == null) password = resolvePassword(legacyId, normalized.getFileName().toString());
             Client client = adapter.load(normalized, password);
-            ManagedPortfolio managed = new ManagedPortfolio(id, normalized, encrypted, password, client, diskMtime, diskSha);
+            ManagedPortfolio managed = new ManagedPortfolio(id, normalized, encrypted, password, client, diskMtime, diskSha,
+                lastRevisions.getOrDefault(id, 0L) + 1);
             portfolios.put(id, managed);
             legacyIds.put(id, legacyId);
             pathToId.put(normalized, id);
@@ -278,6 +281,7 @@ public class PortfolioRegistry implements AutoCloseable {
             pending.cancel(false);
         }
         managed.markDeleted();
+        lastRevisions.put(managed.fileId(), managed.revision());
         pathToId.remove(normalized, managed.fileId());
         portfolios.remove(managed.fileId(), managed);
         legacyIds.remove(managed.fileId());
