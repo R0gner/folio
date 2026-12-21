@@ -1,13 +1,13 @@
 diff --git a/frontend/src/lib/format.ts b/frontend/src/lib/format.ts
-index 3becaab..497abe5 100644
+index df0cae5..83fa8a8 100644
 --- a/frontend/src/lib/format.ts
 +++ b/frontend/src/lib/format.ts
-@@ -128,7 +128,7 @@ export function formatIrr(
+@@ -138,7 +138,7 @@ export function formatIrr(
    if (value === null || value === undefined || Number.isNaN(value)) {
      return '—';
    }
 -  if (value >= 100) {
 +  if (value >= 10) {
-     return locale === 'de' ? '> +9.999 %' : '> +9,999%';
+     return language(locale) === 'de' ? '> +9.999 %' : '> +9,999%';
    }
    if (value <= -100) {
