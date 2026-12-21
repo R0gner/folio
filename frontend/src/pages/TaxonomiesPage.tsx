@@ -27,8 +27,9 @@ import { useEditActions } from '@/hooks/useEditActions';
 import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useFillViewport } from '@/hooks/useFillViewport';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 
@@ -50,12 +51,12 @@ export function TaxonomiesPage() {
   const historyQuery = useTaxonomyHistoryQuery(viewMode === 'history' ? activeTaxonomy?.id : null);
   const [showTree, setShowTree] = usePersistentState('folio.taxonomies.tree', false, { storage: 'local' });
   // Persistent slice labels need the width of a desktop card; phones keep the legend below the ring.
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  const treePanel = isDesktop && showTree;
+  const fromTablet = useMediaQuery(FROM_TABLET);
+  const treePanel = fromTablet && showTree;
   const [treeSheetOpen, setTreeSheetOpen] = useState(false);
   // Phones: the donut view fills the screen and only its legend scrolls (no scroll inside a scrolling page).
   const fillRef = useRef<HTMLDivElement | null>(null);
-  const fillHeight = useFillViewport(fillRef, !isDesktop && viewMode === 'donut' && Boolean(activeTaxonomy));
+  const fillHeight = useFillViewport(fillRef, !fromTablet && viewMode === 'donut' && Boolean(activeTaxonomy));
 
   return (
     <Page>
@@ -90,12 +91,12 @@ export function TaxonomiesPage() {
                 ]}
               />
               <Button
-                variant={isDesktop && showTree ? 'secondary' : 'ghost'}
+                variant={fromTablet && showTree ? 'secondary' : 'ghost'}
                 size="icon"
-                aria-pressed={isDesktop ? showTree : undefined}
+                aria-pressed={fromTablet ? showTree : undefined}
                 aria-label={t('taxonomies.categories')}
                 title={t('taxonomies.categories')}
-                onClick={() => (isDesktop ? setShowTree(!showTree) : setTreeSheetOpen(true))}
+                onClick={() => (fromTablet ? setShowTree(!showTree) : setTreeSheetOpen(true))}
               >
                 <ListTree className="h-4 w-4" />
               </Button>

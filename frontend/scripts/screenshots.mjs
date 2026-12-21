@@ -91,7 +91,8 @@ async function waitForVisuals(page) {
 }
 
 async function shoot(browser, { name, viewport, url, prepare }) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: viewport.width < 768, hasTouch: viewport.width < 768 });
+  const phone = viewport === PHONE;
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone });
   await context.addInitScript(() => {
     localStorage.setItem('folio.theme', 'dark');
     localStorage.setItem('folio.language', 'en');

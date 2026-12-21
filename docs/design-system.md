@@ -79,10 +79,24 @@ Light mode uses a warm Notion-inspired palette (`:root`); Dark mode uses a Linea
 
 ### Breakpoints, z-Index & Touch Targets
 
-- **Breakpoints:** Phone (`< 768 px`, `< md`), Tablet (`768–1023 px`, `md` to `< lg` — still single-pane in `MaskLayout`/`SplitView`), Desktop (`1024–1279 px`, `lg` to `< xl` — two-pane masks active), Wide Desktop (`>= 1280 px`, `xl` — `secondary: true` table columns visible).
+Layout depends on the width only, never on the height, and switches at three fixed boundaries:
+
+| | Phone | Tablet | Desktop | Wide |
+|---|---|---|---|---|
+| **Width** | below 768 px | 768–1023 px | 1024–1279 px | from 1280 px |
+| **Tailwind** | no prefix, `max-md:` | `md:` | `lg:` | `xl:` |
+| **TypeScript** (`lib/breakpoints.ts`) | `BELOW_TABLET` | `FROM_TABLET` | `FROM_DESKTOP` | CSS only |
+| **Shell** | top bar with menu button and drawer, ⋯ sheet, page title in the bar | sidebar, header with the global controls | as tablet | as tablet, header buttons with labels |
+| **Lists** | cards | tables | tables | tables |
+| **Secondary columns** (`secondary: true`) | not on the card | hidden | hidden | shown |
+| **Sheets** (`BottomSheet`, `DetailSheet`, `Select`) | from the bottom edge | centered dialog, side panel, popup | as tablet | as tablet |
+| **Split panes** (`SplitView`, `MaskLayout`) | one pane | one pane | two panes | two panes |
+| **Touch targets** (`tap:`) | 44 px | 44 px with a coarse pointer | 44 px with a coarse pointer | 44 px with a coarse pointer |
+
+- **One source:** the boundaries are Tailwind's own, in rem, so a larger browser font size moves JS and CSS together. CSS uses the variants (`md:`, in a stylesheet `@variant md` or `theme(--breakpoint-md)`), TypeScript the queries from `lib/breakpoints.ts` (`useMediaQuery`, or `matchesMedia` in an event handler), scripts `BREAKPOINT_REM`. A number anywhere else fails `npm run check` (`width-boundary`).
 - **z-Index layers:** `z-10` sticky desktop editor bar & split handle · `z-20` sticky `PageTabs` · `z-30` sticky app top bar, phone `Fab`, fixed phone editor bar · `z-40` floating desktop brand · `z-50` sheets, dialogs, popovers, selects, menus · `z-[60]` skip link & `Snackbar`.
 - **Touch Target Principle (Compact Visual + 44 px Hit Area):**
-  - The custom `@custom-variant tap` (`index.css`) matches both phones (`width < 48rem`) and touch screens at any width (`pointer: coarse`, e.g., tablets).
+  - The custom `@custom-variant tap` (`index.css`) matches both phones (below `md`) and touch screens at any width (`pointer: coarse`, e.g., tablets).
   - **Standard controls** (`Button`, `Input`, `Select`, `Switch`, nav items) stay compact on mouse desktop (`h-8`–`h-9`) and grow visibly to `44 px` (`tap:h-11` / `tap:min-w-11`) on touch input.
   - **Compact pills & mode switchers** (`SegmentedControl`, `TimeframeBar`, `Button size="pill"`) remain **visually slim (`h-8`, 32 px)** on touch so toolbars never look bloated, while reaching the full 44 px vertical hit area through an invisible `::after` extension (`relative tap:after:absolute tap:after:inset-x-0 tap:after:-inset-y-1.5 tap:after:content-[""]`). `::before` stays reserved for visual indicators (such as the active underline dash in `TimeframeBar`).
 

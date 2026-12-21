@@ -4,10 +4,11 @@ import { ChevronLeft, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useOverlayEntry } from '@/hooks/useOverlayEntry';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { useSwipeToClose } from '@/hooks/useSwipe';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 
 interface DialogBaseProps {
@@ -68,7 +69,7 @@ interface SheetShellProps extends DialogBaseProps {
  */
 function useAutoClose(open: boolean, onOpenChange: (open: boolean) => void, phoneOnly: boolean) {
   const { pathname } = useLocation();
-  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const desktop = useMediaQuery(FROM_TABLET);
   const openedOn = useRef(pathname);
   useEffect(() => {
     if (!open) {

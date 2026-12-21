@@ -39,6 +39,7 @@ import { useEditActions } from '@/hooks/useEditActions';
 import { useHistoryOverlay } from '@/hooks/useHistoryOverlay';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
@@ -248,7 +249,7 @@ export function InstrumentDetailPage() {
   // halfway down another tab or bouncing back up to the chart.
   const selectActivityTab = (next: SecurityTab) => {
     setActiveTab(next);
-    if (window.matchMedia('(max-width: 767px)').matches && activityRef.current) {
+    if (matchesMedia(BELOW_TABLET) && activityRef.current) {
       const anchorY = activityRef.current.getBoundingClientRect().top + window.scrollY - 48;
       if (window.scrollY > anchorY) {
         window.scrollTo({ top: Math.max(0, anchorY), behavior: 'instant' });

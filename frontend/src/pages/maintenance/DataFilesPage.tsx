@@ -22,7 +22,7 @@ import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useOpenSection } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
-import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useAddPortfolioFileMutation,
@@ -31,6 +31,7 @@ import {
   useFileBackupsQuery,
   useWriteLockReason,
 } from '@/hooks/useQueries';
+import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
 import { formatDate } from '@/lib/format';
@@ -48,7 +49,7 @@ export function DataFilesPage() {
   const { target } = useParams<{ target: string }>();
   const { files } = usePortfolio();
   const writeLock = useWriteLockReason();
-  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const isSplit = useMediaQuery(FROM_DESKTOP);
   const [toast, setToast] = useState<string | null>(null);
   const open = (next?: string) => navigate(dataFilePath(next), { replace: isSplit || Boolean(target) });
   const file = files.find((f) => f.id === target);

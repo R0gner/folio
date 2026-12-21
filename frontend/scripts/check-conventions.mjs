@@ -22,20 +22,20 @@ function walkWith(dir, match) {
 }
 
 function walk(dir) {
-  return walkWith(dir, (name) => /\.(tsx?|json)$/.test(name));
+  return walkWith(dir, (name) => /\.(tsx?|json|css)$/.test(name));
 }
 
 const files = walk(ROOT).map((abs) => {
   const path = relative(ROOT, abs).split(sep).join('/');
   return { path, text: readFileSync(abs, 'utf8') };
 });
-// Verification scripts live outside frontend/src; the fixed-wait rule scans them too.
+// Verification scripts live outside frontend/src; the rules marked `scripts` scan them too.
 for (const dir of [join(FRONTEND, 'scripts'), join(REPO, '.agents/skills')]) {
   for (const abs of walkWith(dir, (name) => /\.mjs$/.test(name))) {
     files.push({ path: relative(REPO, abs).split(sep).join('/'), text: readFileSync(abs, 'utf8'), external: true });
   }
 }
-const code = files.filter((f) => !f.path.endsWith('.json'));
+const code = files.filter((f) => !/\.(json|css)$/.test(f.path));
 
 const under = (...prefixes) => (path) => prefixes.some((p) => path === p || path.startsWith(p));
 const GALLERY = 'pages/DevComponentsPage.tsx';
@@ -170,7 +170,20 @@ const RULES = [
     message: 'Touch targets need 44 px on touch input: use tap:h-11 / tap:w-11 (or min-w-11) on controls (#537).',
   },
   {
+    id: 'width-boundary',
+    scripts: true,
+    // A width media query with a number, a comparison of a width with one of the boundaries, or an
+    // arbitrary Tailwind breakpoint.
+    pattern:
+      /\((?:(?:min|max)-)?width\s*(?::|[<>]=?)\s*[\d.]+(?:px|r?em)|[\d.]+(?:px|r?em)\s*[<>]=?\s*width\b|\b(?:\w*[wW]idth|v?w)\s*[<>]=?\s*(?:76[78]|102[34]|1279|1280)\b|\b(?:min|max)-\[[\d.]+(?:px|r?em)\]:/,
+    scope: under(''),
+    allow: under('lib/breakpoints.ts'),
+    message:
+      'Layout switches only at the shared widths: Tailwind md/lg/xl, `@variant md` or theme(--breakpoint-md) in CSS, FROM_TABLET/BELOW_TABLET/FROM_DESKTOP (lib/breakpoints) in TypeScript, BREAKPOINT_REM in scripts.',
+  },
+  {
     id: 'fixed-wait',
+    scripts: true,
     pattern: /\bwaitForTimeout\s*\(|\bnew\s+Promise\b[^\n]*\bsetTimeout\s*\(|\b(?:sleep|delay)\s*\(/,
     scope: (path) =>
       path.startsWith('frontend/scripts/') ||
@@ -188,7 +201,7 @@ const allowed = (lines, i, id) => [lines[i], lines[i - 1] ?? ''].some((l) => l.i
 
 for (const rule of RULES) {
   for (const f of files) {
-    if (f.external && rule.id !== 'fixed-wait') continue;
+    if (f.external && !rule.scripts) continue;
     if (!rule.scope(f.path) || rule.allow?.(f.path)) continue;
     const lines = f.text.split('\n');
     lines.forEach((l, i) => {

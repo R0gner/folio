@@ -24,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
+import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -36,6 +37,8 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const ALLOWLIST = fileURLToPath(new URL('e2e-axe-allowlist.json', import.meta.url));
 const CTRL = path.join(root, '.agents/skills/verify-folio/scripts/control-folio.mjs');
 
+/** Where two panes and the desktop layout start, at the browser's default font size. */
+const DESKTOP_PX = BREAKPOINT_REM.desktop * 16;
 const VIEWPORTS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 /** Mask detail single-header guard (below lg / 1024 px): phone and portrait tablet widths. */
 const MASK_HEADER_VIEWPORTS = [
@@ -299,7 +302,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     }
     // Mask detail views below lg (phones and portrait tablets) must show exactly one page title:
     // the parent collection header must unmount while an editor pane is open.
-    if (viewport.width < 1024 && isMaskDetailRoute(route)) {
+    if (viewport.width < DESKTOP_PX && isMaskDetailRoute(route)) {
       const totalTitles = await page.locator('#folio-main [data-page-title]').count();
       const visibleTitles = await page.locator('#folio-main [data-page-title]:visible').count();
       if (visibleTitles !== 1 || totalTitles !== 1) {

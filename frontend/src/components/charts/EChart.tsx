@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { echarts, type ECharts, type EChartsCoreOption } from './echartsCore';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { useFillChartHeight } from '@/hooks/useFillViewport';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { dismissAllChartTooltips, registerChartTooltip, unregisterChartTooltip } from './chartTooltips';
 
 interface EChartProps {
@@ -74,8 +75,8 @@ export function EChart({
 }: EChartProps) {
   const chartId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  const fillHeight = useFillChartHeight(containerRef, fillViewport && isDesktop);
+  const fromTablet = useMediaQuery(FROM_TABLET);
+  const fillHeight = useFillChartHeight(containerRef, fillViewport && fromTablet);
   const instanceRef = useRef<ECharts | null>(null);
   const drawnRef = useRef(false);
   const onChartClickRef = useRef(onChartClick);

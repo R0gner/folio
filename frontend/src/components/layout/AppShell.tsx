@@ -15,13 +15,14 @@ import type { PageAction } from '@/lib/pageActions';
 import { PageActionsContext } from '@/hooks/usePageActions';
 import { useAuth } from '@/hooks/useAuth';
 import { useBack, useOpenSection } from '@/hooks/useAppNavigation';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useOverlayEntry } from '@/hooks/useOverlayEntry';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useStaleScopeReset } from '@/hooks/useScopeOptions';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { useOverlayFocus } from '@/hooks/useReturnFocus';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { useCanWrite, useNoticesQuery } from '@/hooks/useQueries';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -234,9 +235,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   useOverlayFocus(mobileNavOpen, drawerRef);
-  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const fromTablet = useMediaQuery(FROM_TABLET);
   // CSS hides an open drawer on desktop widths: Back must not close what nobody sees.
-  useOverlayEntry(mobileNavOpen && !desktop, () => setMobileNavOpen(false));
+  useOverlayEntry(mobileNavOpen && !fromTablet, () => setMobileNavOpen(false));
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFiles, setImportInitialFiles] = useState<File[] | undefined>(undefined);
