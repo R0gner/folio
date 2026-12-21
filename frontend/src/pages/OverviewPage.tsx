@@ -41,6 +41,7 @@ import {
   useTaxonomiesQuery,
 } from '@/hooks/useQueries';
 import { useSecurityLinkProps } from '@/hooks/useAppNavigation';
+import { useHistoryOverlay } from '@/hooks/useHistoryOverlay';
 import { formatCurrency, formatDate, formatIrr, formatPercent } from '@/lib/format';
 
 export function OverviewPage() {
@@ -54,7 +55,7 @@ export function OverviewPage() {
     resolveActiveTaxonomy,
   } = usePortfolio();
   const [chartMode, setChartMode] = useState<'percent' | 'value'>('value');
-  const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [fullscreenOpen, setFullscreenOpen] = useHistoryOverlay('chart');
 
   const securityLink = useSecurityLinkProps();
   const overviewQuery = useOverviewQuery();
