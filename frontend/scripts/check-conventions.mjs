@@ -182,6 +182,13 @@ const RULES = [
       'Layout switches only at the shared widths: Tailwind md/lg/xl, `@variant md` or theme(--breakpoint-md) in CSS, FROM_TABLET/BELOW_TABLET/FROM_DESKTOP (lib/breakpoints) in TypeScript, BREAKPOINT_REM in scripts.',
   },
   {
+    id: 'import-outside-frontend',
+    pattern: /\b(?:from|import)\s*\(?\s*['"](?:\.\.\/)+(?:docs|backend|fixtures|docker|\.agents)\//,
+    scope: under(''),
+    message:
+      'The Docker image builds frontend/ alone, so this import breaks it. Use the generated types (@/api/types) or a copy inside frontend/.',
+  },
+  {
     id: 'fixed-wait',
     scripts: true,
     pattern: /\bwaitForTimeout\s*\(|\bnew\s+Promise\b[^\n]*\bsetTimeout\s*\(|\b(?:sleep|delay)\s*\(/,
