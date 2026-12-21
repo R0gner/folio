@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.folio.core.PpAccount;
+import dev.folio.core.RedactingPrintStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
 import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -12,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
+import name.abuchen.portfolio.PortfolioLog;
 import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.impl.EODHistoricalDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.PortfolioPerformanceFeed;
@@ -144,6 +150,31 @@ class QuoteSourcesTest {
         }
         assertEquals("api_token=SECRET-abcd1234",
             dev.folio.core.QuoteSourceCatalog.redact("api_token=SECRET-abcd1234"), "a cleared key is no longer known");
+    }
+
+    /** PP's feeds log a latest quote they cannot load through PortfolioLog, which prints to the console itself. */
+    @Test
+    void errorsPpCoreLogsItselfNeverCarryAStoredKey() {
+        PrintStream out = System.out;
+        PrintStream err = System.err;
+        ByteArrayOutputStream console = new ByteArrayOutputStream();
+        dev.folio.core.QuoteSourceCatalog.apply("FINNHUB_API_KEY", "SECRET-abcd1234");
+        try {
+            System.setOut(new PrintStream(console, true, StandardCharsets.UTF_8));
+            System.setErr(System.out);
+            RedactingPrintStream.install();
+            IOException e = new IOException("429 --> https://finnhub.io/api/v1/quote?token=SECRET-abcd1234&symbol=X");
+            PortfolioLog.error(e);
+            PortfolioLog.error(List.of(e));
+            PortfolioLog.abbreviated(List.of(e));
+        } finally {
+            System.setOut(out);
+            System.setErr(err);
+            dev.folio.core.QuoteSourceCatalog.apply("FINNHUB_API_KEY", null);
+        }
+        String logged = console.toString(StandardCharsets.UTF_8);
+        assertFalse(logged.contains("SECRET-abcd1234"), logged);
+        assertTrue(logged.split("token=••••1234", -1).length > 3, logged);
     }
 
     @Test
