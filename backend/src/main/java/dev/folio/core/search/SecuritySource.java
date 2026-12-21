@@ -124,7 +124,7 @@ public record SecuritySource(String id, String name, boolean needsKey, Asker ask
 
     /** Whether the source refuses further requests for now. */
     public static boolean isRateLimit(Throwable e) {
-        return PpErrors.isRateLimit(e);
+        return QuoteSourceCatalog.isRateLimit(e);
     }
 
     /** PP's providers end a truncated hit list with a "More results available" row that is no security. */

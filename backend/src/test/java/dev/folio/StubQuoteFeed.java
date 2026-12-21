@@ -17,7 +17,7 @@ import name.abuchen.portfolio.online.QuoteFeedException;
 /**
  * Quote feed without network, known to PP's {@code Factory} only between {@link #install} and {@link #uninstall}
  * so other tests see PP's own feed list. A test scripts the answers per ticker symbol; an unknown ticker gets an
- * empty answer.
+ * empty answer. Like PP's feeds for web pages, the host of the feed URL is the source the requests are grouped by.
  */
 final class StubQuoteFeed implements QuoteFeed {
 
@@ -25,6 +25,11 @@ final class StubQuoteFeed implements QuoteFeed {
 
     interface Answer<T> {
         T get() throws QuoteFeedException;
+    }
+
+    /** Called on the requesting thread with the security the feed was given, before the scripted answer. */
+    interface Listener {
+        void asked(Security security, String source) throws QuoteFeedException;
     }
 
     record Script(Answer<QuoteFeedData> closes, Answer<Optional<LatestSecurityPrice>> latest,
@@ -49,6 +54,8 @@ final class StubQuoteFeed implements QuoteFeed {
     }
 
     private static final Map<String, Script> SCRIPTS = new ConcurrentHashMap<>();
+    private static final Listener NOBODY = (security, source) -> {};
+    private static volatile Listener listener = NOBODY;
 
     static void install() {
         Factory.getQuoteFeedProvider().add(new StubQuoteFeed());
@@ -63,8 +70,13 @@ final class StubQuoteFeed implements QuoteFeed {
         SCRIPTS.put(ticker, script);
     }
 
+    static void listen(Listener newListener) {
+        listener = newListener;
+    }
+
     static void reset() {
         SCRIPTS.clear();
+        listener = NOBODY;
     }
 
     static LatestSecurityPrice quote(LocalDate date, double value) {
@@ -96,6 +108,7 @@ final class StubQuoteFeed implements QuoteFeed {
     public QuoteFeedData getHistoricalQuotes(Security security, boolean collectRawResponse) throws QuoteFeedException {
         Script script = scriptOf(security);
         script.requests().incrementAndGet();
+        listener.asked(security, getGroupingCriterion(security));
         return script.closes().get();
     }
 
@@ -103,7 +116,18 @@ final class StubQuoteFeed implements QuoteFeed {
     public Optional<LatestSecurityPrice> getLatestQuote(Security security) throws QuoteFeedException {
         Script script = scriptOf(security);
         script.requests().incrementAndGet();
+        listener.asked(security, getLatestGroupingCriterion(security));
         return script.latest().get();
+    }
+
+    @Override
+    public String getGroupingCriterion(Security security) {
+        return getCriterionFrom(security.getFeedURL());
+    }
+
+    @Override
+    public String getLatestGroupingCriterion(Security security) {
+        return getCriterionFrom(security.getLatestFeed() != null ? security.getLatestFeedURL() : security.getFeedURL());
     }
 
     @Override

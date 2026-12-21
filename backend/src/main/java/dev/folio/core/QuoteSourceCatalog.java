@@ -12,6 +12,7 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.QuoteFeed;
+import name.abuchen.portfolio.online.RateLimitExceededException;
 import name.abuchen.portfolio.online.impl.AlphavantageQuoteFeed;
 import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
 import name.abuchen.portfolio.online.impl.DivvyDiaryDividendFeed;
@@ -29,6 +30,7 @@ import name.abuchen.portfolio.online.impl.QuandlQuoteFeed;
 import name.abuchen.portfolio.online.impl.SiftingQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataSearchProvider;
+import name.abuchen.portfolio.util.WebAccess.WebAccessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +59,8 @@ public final class QuoteSourceCatalog {
                          boolean required, String helpUrl) {}
 
     public static final String PP = PortfolioPerformanceFeed.ID;
+
+    private static final int TOO_MANY_REQUESTS = 429;
     public static final String COINGECKO = CoinGeckoQuoteFeed.ID;
     /** Dividend dates and master data only, no quotes. */
     public static final String DIVVYDIARY = "DIVVYDIARY";
@@ -147,6 +151,15 @@ public final class QuoteSourceCatalog {
         } catch (RuntimeException e) {
             log.warn("Could not hand {} to PP core: {}", key, e.getMessage());
         }
+    }
+
+    /** Whether a provider refused because of its rate limit: some PP classes throw PP's exception, others wrap the HTTP error. */
+    public static boolean isRateLimit(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof RateLimitExceededException
+                || (t instanceof WebAccessException w && w.getHttpErrorCode() == TOO_MANY_REQUESTS)) return true;
+        }
+        return false;
     }
 
     /**

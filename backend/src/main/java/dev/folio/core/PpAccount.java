@@ -130,6 +130,15 @@ public final class PpAccount {
         }
     }
 
+    /** Loads a new access token if PP's one has expired; when that fails, the next PP request reports it. */
+    static void renewAccessToken() {
+        try {
+            if (OAuthClient.INSTANCE.isAuthenticated()) OAuthClient.INSTANCE.getAPIAccessToken();
+        } catch (AuthenticationException | RuntimeException e) {
+            log.warn("Could not renew the PP access token: {}", e.getMessage());
+        }
+    }
+
     public Optional<Identity> identity() {
         if (!client.isAuthenticated()) return Optional.empty();
         try {

@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
@@ -90,7 +91,7 @@ public class QuoteUpdateService implements AutoCloseable {
         this.quoteSources = quoteSources;
     }
 
-    /** Quote refreshes also refresh ECB rates, so new prices are never converted with stale rates. */
+    /** Quote refreshes also load the ECB rates and end when both are there, so new prices never meet stale rates. */
     public void setExchangeRates(ExchangeRateService exchangeRates) {
         this.exchangeRates = exchangeRates;
     }
@@ -163,7 +164,7 @@ public class QuoteUpdateService implements AutoCloseable {
             throw new IllegalStateException("Quote refresh is not wired to the MutationExecutor.");
         }
         long start = System.currentTimeMillis();
-        updateExchangeRates();
+        CompletableFuture<Void> rates = loadExchangeRates();
         Operation<AllSecurities> op = Operation.of("quotes.refresh", "Download quotes of every security.",
             AllSecurities.class, "QUOTES_REFRESHED", (client, in, ctx) -> {
                 // The preview cannot know what the feeds return; the commit decides whether anything is saved.
@@ -174,16 +175,25 @@ public class QuoteUpdateService implements AutoCloseable {
                     : OpOutcome.unchanged(null, core, summary);
                 return out.withCount(core.updatedSecurities());
             });
-        ChangesetResponse response = mutations.executeOne(fileId, op, new AllSecurities(), false,
-            source == null || source.isBlank() ? "api" : source);
+        ChangesetResponse response;
+        try {
+            response = mutations.executeOne(fileId, op, new AllSecurities(), false,
+                source == null || source.isBlank() ? "api" : source);
+        } finally {
+            rates.join();
+        }
         QuoteRefreshCoreResult core = (QuoteRefreshCoreResult) response.results().get(0).result();
         return result(fileId, response.revision(), core, response.changed(), start);
     }
 
     /** The nightly refresh of every security. */
     private QuoteRefreshResult refreshScheduled(String fileId) throws IOException {
-        updateExchangeRates();
-        return saveWithoutSnapshot(fileId, "scheduler", client -> fetch(fileId, client));
+        CompletableFuture<Void> rates = loadExchangeRates();
+        try {
+            return saveWithoutSnapshot(fileId, "scheduler", client -> fetch(fileId, client));
+        } finally {
+            rates.join();
+        }
     }
 
     /**
@@ -263,6 +273,15 @@ public class QuoteUpdateService implements AutoCloseable {
         if (readOnly) {
             throw new ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(), "Folio is running in read-only mode (FOLIO_READ_ONLY=true).");
         }
+    }
+
+    /**
+     * Loads the ECB rates while the quotes are downloaded. Join it only after the file's lock is released, so a slow
+     * ECB server never blocks the file.
+     */
+    private CompletableFuture<Void> loadExchangeRates() {
+        return CompletableFuture.runAsync(this::updateExchangeRates,
+            work -> Thread.ofPlatform().daemon().name("folio-refresh-fx-rates").start(work));
     }
 
     private void updateExchangeRates() {
