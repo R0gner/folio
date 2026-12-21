@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -9,8 +9,7 @@ import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
-import { SplitView } from '@/components/ui/SplitView';
-import { useBack } from '@/hooks/useAppNavigation';
+import { SplitView, TabletBack } from '@/components/ui/SplitView';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -46,8 +45,6 @@ export function MaskLayout({
   asideWidth?: { initial: number; min: number; max: number };
 }) {
   const isSplit = useMediaQuery(FROM_DESKTOP);
-  const back = useBack();
-  const { t } = useTranslation();
   const writeLock = useWriteLockReason();
   const showHeader = !selected || isSplit;
   return (
@@ -66,15 +63,7 @@ export function MaskLayout({
         aside={<PageSection>{list}</PageSection>}
       >
         <div className={cn('min-w-0 lg:sticky lg:top-[4.5rem] lg:self-start', !selected && 'hidden lg:block')}>
-          {selected && (
-            /* Tablet (md..lg): MaskLayout hides the list pane while AppShell's mobile back button is md:hidden. */
-            <div className="hidden md:flex lg:hidden items-center gap-2 mb-2">
-              <Button type="button" variant="ghost" size="sm" onClick={back} className="-ml-2 h-8">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                {t('controls.back')}
-              </Button>
-            </div>
-          )}
+          {selected && <TabletBack />}
           {selected ? (
             editor
           ) : (

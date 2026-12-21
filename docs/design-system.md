@@ -86,7 +86,8 @@ Layout depends on the width only, never on the height, and switches at three fix
 | **Width** | below 768 px | 768–1023 px | 1024–1279 px | from 1280 px |
 | **Tailwind** | no prefix, `max-md:` | `md:` | `lg:` | `xl:` |
 | **TypeScript** (`lib/breakpoints.ts`) | `BELOW_TABLET` | `FROM_TABLET` | `FROM_DESKTOP` | CSS only |
-| **Shell** | top bar with menu button and drawer, ⋯ sheet, page title in the bar | sidebar, header with the global controls | as tablet | as tablet, header buttons with labels |
+| **Shell** | top bar with menu button and drawer, ⋯ sheet, page title in the bar | header with menu button and drawer, brand and the global controls | permanent sidebar (collapsible), header with the global controls | as desktop, header buttons with labels |
+| **Fullscreen chart** (`FullscreenCard`) | whole screen | whole screen | content area beside the sidebar | as desktop |
 | **Lists** | cards | tables | tables | tables |
 | **Secondary columns** (`secondary: true`) | not on the card | hidden | hidden | shown |
 | **Sheets** (`BottomSheet`, `DetailSheet`, `Select`) | from the bottom edge | centered dialog, side panel, popup | as tablet | as tablet |
@@ -94,7 +95,7 @@ Layout depends on the width only, never on the height, and switches at three fix
 | **Touch targets** (`tap:`) | 44 px | 44 px with a coarse pointer | 44 px with a coarse pointer | 44 px with a coarse pointer |
 
 - **One source:** the boundaries are Tailwind's own, in rem, so a larger browser font size moves JS and CSS together. CSS uses the variants (`md:`, in a stylesheet `@variant md` or `theme(--breakpoint-md)`), TypeScript the queries from `lib/breakpoints.ts` (`useMediaQuery`, or `matchesMedia` in an event handler), scripts `BREAKPOINT_REM`. A number anywhere else fails `npm run check` (`width-boundary`).
-- **z-Index layers:** `z-10` sticky desktop editor bar & split handle · `z-20` sticky `PageTabs` · `z-30` sticky app top bar, phone `Fab`, fixed phone editor bar · `z-40` floating desktop brand · `z-50` sheets, dialogs, popovers, selects, menus · `z-[60]` skip link & `Snackbar`.
+- **z-Index layers:** `z-10` sticky desktop editor bar & split handle · `z-20` sticky `PageTabs` · `z-30` sticky app top bar, phone `Fab`, fixed phone editor bar · `z-40` floating brand (from `md`) · `z-[44]` fullscreen chart below `lg` (from `lg` it stays under the top bar at `z-20`) · `45` chart scrub popup · `z-50` sheets, dialogs, popovers, selects, menus · `z-[60]` skip link & `Snackbar`.
 - **Touch Target Principle (Compact Visual + 44 px Hit Area):**
   - The custom `@custom-variant tap` (`index.css`) matches both phones (below `md`) and touch screens at any width (`pointer: coarse`, e.g., tablets).
   - **Standard controls** (`Button`, `Input`, `Select`, `Switch`, nav items) stay compact on mouse desktop (`h-8`–`h-9`) and grow visibly to `44 px` (`tap:h-11` / `tap:min-w-11`) on touch input.

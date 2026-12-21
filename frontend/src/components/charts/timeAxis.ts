@@ -1,5 +1,5 @@
 import type { IsoDate } from '@/api/types';
-import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
+import { BELOW_TABLET, FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
 import { isoDateDayNumber } from '@/lib/dates';
 import { formatAxisDate, type SupportedLocale } from '@/lib/format';
 
@@ -61,9 +61,10 @@ export function timeAxisLabels(dates: IsoDate[], locale: SupportedLocale, axisWi
   };
 }
 
-/** Approximate plot width before the chart is laid out: phone full width, desktop minus sidebar and padding. */
+/** Approximate plot width before the chart is laid out: full width minus padding, from desktop also minus the sidebar. */
 export function estimatedAxisWidth(): number {
   if (typeof window === 'undefined') return 600;
   const w = window.innerWidth;
-  return matchesMedia(BELOW_TABLET) ? w - 70 : Math.min(w - 320, 1200);
+  if (matchesMedia(BELOW_TABLET)) return w - 70;
+  return matchesMedia(FROM_DESKTOP) ? Math.min(w - 320, 1200) : w - 96;
 }
