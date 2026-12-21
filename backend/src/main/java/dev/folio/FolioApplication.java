@@ -3,6 +3,7 @@ package dev.folio;
 import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.core.RedactingPrintStream;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
@@ -32,6 +33,7 @@ public final class FolioApplication {
         if (FolioConfig.logFileEnabled()) {
             RotatingLogFile.install(config.dataDir());
         }
+        RedactingPrintStream.install();
         ErrorLogService errorLog = new ErrorLogService(config.dataDir());
         ErrorReporter.setSink(errorLog::record);
         Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {

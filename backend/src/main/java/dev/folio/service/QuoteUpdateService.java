@@ -37,7 +37,7 @@ public class QuoteUpdateService implements AutoCloseable {
         boolean saved,
         long durationMs,
         List<String> errors,
-        /** Skipped because their quote source has no API key / login in Folio (see notices). */
+        /** With a quote source that was not asked because it has no API key / login in Folio (see notices). */
         int missingCredentials
     ) {}
 
@@ -145,7 +145,7 @@ public class QuoteUpdateService implements AutoCloseable {
                 // The preview cannot know what the feeds return; the commit decides whether anything is saved.
                 if (ctx.preview()) return OpOutcome.changed(null, null, "Refresh quotes");
                 QuoteRefreshCoreResult core = fetch(fileId, client);
-                String summary = "Refreshed quotes of " + core.updatedSecurities() + " securities";
+                String summary = summary(core);
                 OpOutcome out = core.updatedSecurities() > 0 ? OpOutcome.changed(null, core, summary)
                     : OpOutcome.unchanged(null, core, summary);
                 return out.withCount(core.updatedSecurities());
@@ -175,7 +175,7 @@ public class QuoteUpdateService implements AutoCloseable {
                     throw e;
                 }
                 if (auditLog != null) {
-                    String summary = "Refreshed quotes of " + coreResult.updatedSecurities() + " securities";
+                    String summary = summary(coreResult);
                     auditLog.append(fileId, "QUOTES_REFRESHED", summary, null, List.of(), "scheduler",
                         List.of("quotes.refresh"), List.of(new AuditLogService.ChangeDetail("quotes.refresh", null,
                             List.of(), coreResult.updatedSecurities(), summary)));
@@ -209,6 +209,13 @@ public class QuoteUpdateService implements AutoCloseable {
             quoteSources.recordRefresh(fileId, coreResult.failures());
         }
         return coreResult;
+    }
+
+    /** Audit text; a replaced series is named because it drops stored prices. */
+    private static String summary(QuoteRefreshCoreResult core) {
+        String summary = "Refreshed quotes of " + core.updatedSecurities() + " securities";
+        return core.replacedSeries().isEmpty() ? summary
+            : summary + "; replaced the price series of '" + String.join("', '", core.replacedSeries()) + "'";
     }
 
     private static QuoteRefreshResult result(String fileId, long revision, QuoteRefreshCoreResult core,

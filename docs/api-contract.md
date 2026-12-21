@@ -821,7 +821,7 @@ Computes matched FIFO trades directly via Portfolio Performance's native `TradeC
 ## 14. Quote Refresh (EoD)
 
 ### `POST /api/v1/files/{id}/quotes/refresh`
-Triggers an on-demand End-of-Day quote refresh for all non-retired securities in the file using Portfolio Performance's configured `QuoteFeed` providers. A refresh that brings new prices is a normal write (one changeset through the operation core): pre-write snapshot, atomic save with optimistic `mtime`/hash guard, `revision` bump, cache invalidation and an audit entry `QUOTES_REFRESHED` (`changes[0].op: "quotes.refresh"`, `count` = updated securities). A refresh without new prices writes nothing (no snapshot, no audit, `saved: false`). Optional query `source` is recorded in the audit entry (default `api`; MCP `folio_refresh_quotes` records `mcp`). The automatic nightly refresh (`FOLIO_QUOTE_REFRESH`) saves without a pre-write snapshot (the daily backup is its restore point) and writes only the audit entry (`source: "scheduler"`).
+Triggers an on-demand End-of-Day quote refresh for all non-retired securities in the file using Portfolio Performance's configured `QuoteFeed` providers. Like PP desktop's price update, it loads per security the closing prices (`feed`) and the latest quote (`latestFeed`, or `feed` when unset), so a stored intraday price does not outlive the close of its day; `instrument.refreshQuotes` and `fetchQuotes` do the same for one security. Closing prices are added to the stored ones (only the newest stored one is overwritten) unless the feed asks PP to replace the series, e.g. Eurostat HICP once after a rebase: then the stored series gives way to the new one and the audit `summary` names the security. An answer that is empty, or has errors where the feed replaces, deletes nothing; a stored latest quote newer than the last close is never replaced by an older one. A refresh that brings new prices is a normal write (one changeset through the operation core): pre-write snapshot, atomic save with optimistic `mtime`/hash guard, `revision` bump, cache invalidation and an audit entry `QUOTES_REFRESHED` (`changes[0].op: "quotes.refresh"`, `count` = updated securities). A refresh without new prices writes nothing (no snapshot, no audit, `saved: false`). Optional query `source` is recorded in the audit entry (default `api`; MCP `folio_refresh_quotes` records `mcp`). The automatic nightly refresh (`FOLIO_QUOTE_REFRESH`) saves without a pre-write snapshot (the daily backup is its restore point) and writes only the audit entry (`source: "scheduler"`).
 
 Response (`200 OK`):
 ```json
@@ -837,7 +837,7 @@ Response (`200 OK`):
   "missingCredentials": 0
 }
 ```
-`skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, and ones whose quote source has no API key / PP login in Folio (those also in `missingCredentials`; they are not sent to the provider and appear in the notices). Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
+`updatedSecurities` counts securities with a new closing price or latest quote. `skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, and ones whose quote source has no API key / PP login in Folio. `missingCredentials` counts securities with such a source for either feed; that source is not asked and appears in the notices, the other feed still loads. A security with a failed feed counts in `failedSecurities`, also when it brought some prices or the other feed did. Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
 
 ### Settings versions
 Settings stored beside the portfolios carry a `version` (opaque string) on every read: accounting rules
@@ -1436,7 +1436,7 @@ Response `200`:
 | `instrument.delete` | `uuid` (only without transactions and savings plans) |
 | `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |
 | `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |
-| `instrument.refreshQuotes` | `uuid` (download historical quotes from the security's feed now) |
+| `instrument.refreshQuotes` | `uuid` (download closing prices and the latest quote from the security's feeds now, see section 14) |
 | `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` (a split needs the ratio new:old shares, e.g. `2:1`) |
 | `instrument.split` | `uuid`, `date` (ex-date), `newShares`, `oldShares`, optional `adjustTransactions`, `adjustPrices` (both default true): converts the shares of bookings and the prices before the ex-date like PP's split wizard and records the `STOCK_SPLIT` event; a ratio that leaves a booking with 0 shares is refused |
 | `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` (needed only when events with different details match; of identical events one is deleted) |

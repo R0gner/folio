@@ -675,11 +675,11 @@ features:
   api:
     status: done
     since: 0.1.0
-    note: POST /quotes/refresh; ab 0.2.8 einzeln per instrument.refreshQuotes
+    note: POST /quotes/refresh; ab 0.2.8 einzeln per instrument.refreshQuotes; ab 0.3.4 ersetzt eine umbasierte Reihe (Eurostat HICP) wie PP
   sources:
   - 'handbuch: en/reference/online.md'
   - 'client: UpdateQuotesHandler, UpdatePricesJob'
-  - 'folio: PortfolioClientAdapter.refreshQuotes'
+  - 'folio: PortfolioClientAdapter.refreshQuotes, QuoteDownload'
 - id: KUR-02
   area: KUR
   name: Aktueller Kurs (Latest-Feed)
@@ -688,9 +688,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: latestFeed wird gespeichert, aber nie abgerufen (SSE geplant v0.4)
+    status: partial
+    since: 0.3.4
+    note: wird bei jeder Kursaktualisierung mit abgerufen und bewertet; ohne Tageshoch/-tief und Volumen, kein Intraday-Takt (SSE geplant v0.4)
   edit:
     status: done
     since: 0.3.0
@@ -698,7 +698,7 @@ features:
   api:
     status: partial
     since: 0.2.2
-    note: latestFeed lesbar (0.2.2) und setzbar (0.2.8), ohne Wirkung
+    note: latestFeed lesbar (0.2.2) und setzbar (0.2.8), wird ab 0.3.4 abgerufen; Tageshoch/-tief und Volumen nicht lesbar
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: LatestQuoteProviderPage'
@@ -2551,15 +2551,16 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: done
+    status: partial
     since: 0.1.0
+    note: Übersicht vergleicht heute mit gestern; solange es keinen Kurs von heute gibt (morgens, Wochenende), ist die Veränderung 0 und wird ausgeblendet statt den letzten Handelstag zu zeigen
   edit:
     status: n/a
     since: null
   api:
-    status: done
+    status: partial
     since: 0.1.0
-    note: dayChange und dayChangePct
+    note: dayChange und dayChangePct; 0, solange es keinen Kurs von heute gibt
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
   - 'folio: OverviewPage dayChange'
