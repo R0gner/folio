@@ -1,5 +1,16 @@
 import { describe, expect, test } from 'vitest';
-import { NAV_ROUTES, dataAccountPath, dataTaxonomyPath, dataTransactionPath, resolveRoute, securityPath, settingsPath } from '@/lib/routes';
+import {
+  NAV_ROUTES,
+  dataAccountPath,
+  dataTaxonomyPath,
+  dataTransactionPath,
+  isAppPath,
+  newSecurityPath,
+  readNewSecurityParams,
+  resolveRoute,
+  securityPath,
+  settingsPath,
+} from '@/lib/routes';
 
 describe('resolveRoute', () => {
   test('every nav entry resolves to itself', () => {
@@ -49,4 +60,22 @@ test('path builders', () => {
   expect(dataTaxonomyPath('t1', 'c1')).toBe('/data/taxonomies/t1?category=c1');
   expect(dataTransactionPath('new', { security: 's1' })).toBe('/data/transactions/new?security=s1');
   expect(dataTransactionPath('t1')).toBe('/data/transactions/t1');
+});
+
+describe('new security', () => {
+  test('every step carries the parameters, and a key survives the URL', () => {
+    const params = { q: 'A&B', watchlist: 'Ideas', returnTo: '/data/transactions/new?type=BUY' };
+    const url = new URL(newSecurityPath({ key: 'a/b:c' }, params), 'http://folio.test');
+    expect(url.pathname).toBe('/data/securities/new/a%2Fb%3Ac');
+    expect(readNewSecurityParams(url.searchParams)).toEqual(params);
+    expect(newSecurityPath('search')).toBe('/data/securities/new');
+    expect(newSecurityPath('manual', { q: 'x' })).toBe('/data/securities/manual?q=x');
+  });
+  test('only pages of the app are a return target', () => {
+    for (const p of ['/', '/watchlists', '/data/transactions/new?type=BUY', '/securities/u1']) expect(isAppPath(p)).toBe(true);
+    for (const p of ['', 'watchlists', '//evil.test/watchlists', '/\\evil.test', '/\t/evil.test', 'https://evil.test/', 'javascript:alert(1)', '/nope']) {
+      expect(isAppPath(p)).toBe(false);
+    }
+    expect(readNewSecurityParams(new URLSearchParams({ return: '//evil.test/watchlists' })).returnTo).toBeUndefined();
+  });
 });

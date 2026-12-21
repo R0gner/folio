@@ -22,7 +22,7 @@ Composition flows strictly **upward** (Tier 1 → Tier 4). Lower tiers never dep
 │ Tier 2 · Primitives                                                     │
 │   Button · Input · Select · ColorPicker · Switch · Badge · FormField ·  │
 │   EditableTitle · PageTabs · SegmentedControl · TimeframeBar · Notice · │
-│   Fab · PageMenu                                                        │
+│   Fab · PageMenu · ChoiceList                                           │
 ├─────────────────────────────────────────────────────────────────────────┤
 │ Tier 1 · Foundations & Tokens                                           │
 │   Semantic colors (Light/Dark + WCAG AA pairs) · Typography &           │
@@ -137,6 +137,12 @@ Every `<Button>` carries one explicit semantic role.
   - **Edit mode:** Auto-focused `<Input>` with `variant="default"` Save (`Check`, `busy` guard) and `variant="secondary"` Cancel (`X`) buttons (`gap-2`), supporting `Enter` to save, `Escape` to cancel, empty/unchanged validation, and inline `MutationError`.
   - **Read-only (`disabled`):** Renders a clean static heading with no edit trigger or hover interaction.
 
+### Choosing one of several
+
+- **`Select`:** many short options (currencies, accounts, watchlists).
+- **`ChoiceList`** (`components/ui/ChoiceList.tsx`): a few options that need a second line to choose between, with an optional small visual on the right (trading venues, quote sources with a `Sparkline`). The whole row is the target; an option that is not available yet stays visible but disabled and says why, and the list's `footer` holds the link that unlocks it or the button that unfolds more.
+- **`SegmentedControl`:** two or three modes of a view, see below.
+
 ### Navigation & View Switchers
 
 | Purpose | Component | Behavior |
@@ -196,7 +202,7 @@ On desktop, `PageActionBar` (`components/ui/PageMenu.tsx`) renders **all** conte
 ### `MaskLayout` `< lg` Single-Owner Header Hierarchy
 
 Maintenance masks pair a collection list with an `EditorPane` inside `MaskLayout` (`components/maintenance/MaskLayout.tsx`):
-- **From `lg` (1024 px):** Both panes are visible side-by-side (`SplitView`). The collection `header` sits above both panes; `EditorPane` uses `PageHeader variant="pane"` (`h2`).
+- **From `lg` (1024 px):** Both panes are visible side-by-side (`SplitView`). The collection `header` sits above both panes; `EditorPane` uses `PageHeader variant="pane"` (`h2`). When Save is not possible yet for a reason the form does not show by itself, pass it as `blocked`: it appears next to the disabled Save.
 - **Below `lg` (phones `< 768 px` and portrait tablets `768–1023 px`):** Only one pane is visible at a time. `MaskLayout` owns the collection `header` prop and **unmounts it whenever `selected` is `true`**. This guarantees parent and child `PageHeader` instances never stack visually or fight over `[data-page-title]` in the top bar.
 
 ### `/data/accounts` Two-Column Accordion

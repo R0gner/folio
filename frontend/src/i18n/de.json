@@ -671,7 +671,9 @@
       "1Y": "1 Jahr",
       "3Y": "3 Jahre",
       "5Y": "5 Jahre"
-    }
+    },
+    "searchOnline": "Online suchen",
+    "searchOnlineFor": "„{{text}}“ online suchen"
   },
   "priceChange": {
     "day": "1T",
@@ -1374,5 +1376,48 @@
       "sand": "Sand",
       "slate": "Schiefer"
     }
+  },
+  "newSecurity": {
+    "searchLabel": "Name, ISIN, Ticker",
+    "idle": "Online suchen",
+    "searchable": "Nach Name, ISIN oder Ticker. Die WKN kennen nur einige Quellen.",
+    "searching": "Suche läuft…",
+    "hits_one": "{{count}} Treffer",
+    "hits_other": "{{count}} Treffer",
+    "firstHits": "Erste {{shown}} von {{total}} Treffern",
+    "none": "Nichts gefunden für „{{text}}“",
+    "allFailed": "Keine Suchquelle hat geantwortet.",
+    "inFile": "In Datei",
+    "byHand": "Von Hand anlegen",
+    "forWatchlist": "Für die Watchlist „{{name}}“",
+    "types": {
+      "SHARE": "Aktie",
+      "ETF": "ETF",
+      "FUND": "Fonds",
+      "BOND": "Anleihe",
+      "CRYPTO": "Kryptowährung",
+      "INDEX": "Index"
+    },
+    "alreadyInFile": "Dieses Wertpapier ist schon in der Datei.",
+    "takeExisting": "Vorhandenes nehmen",
+    "venue": "Handelsplatz",
+    "unknownVenue": "Unbekannter Handelsplatz",
+    "unknownCurrency": "Währung unbekannt",
+    "noVenue": "Kein Handelsplatz gefunden",
+    "otherVenues_one": "{{count}} weiterer Handelsplatz",
+    "otherVenues_other": "{{count}} weitere Handelsplätze",
+    "source": "Kursquelle",
+    "quotesLoading": "Kurse werden geladen…",
+    "noQuotes": "Keine Kurse",
+    "needsLogin": "Anmeldung nötig",
+    "needsKey": "API-Schlüssel nötig",
+    "setUpSources": "Kursquellen einrichten",
+    "noSource": "Ohne Kursquelle",
+    "noSourceHint": "Kurse von Hand eintragen",
+    "chooseSource": "Kursquelle wählen",
+    "chooseCurrency": "Währung wählen",
+    "currencyHint": "Die Kursquelle nennt sie nicht. Eine falsche Währung macht alle Werte falsch. London notiert meist in Pence (GBX).",
+    "watchlist": "Watchlist",
+    "noWatchlist": "Keine"
   }
 }

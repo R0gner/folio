@@ -330,8 +330,9 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.3.4
+    note: Suche über alle Quellen, dann Handelsplatz, Kursquelle mit Vorschau und Watchlist
   api:
     status: done
     since: 0.3.4
@@ -374,9 +375,9 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
-    note: kein Anlegen von Wertpapieren in der Web-UI
+    status: done
+    since: 0.3.4
+    note: über dieselbe Online-Suche (CoinGecko)
   api:
     status: done
     since: 0.3.4

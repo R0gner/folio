@@ -671,7 +671,9 @@
       "1Y": "1 year",
       "3Y": "3 years",
       "5Y": "5 years"
-    }
+    },
+    "searchOnline": "Search online",
+    "searchOnlineFor": "Search online for “{{text}}”"
   },
   "priceChange": {
     "day": "1D",
@@ -1374,5 +1376,48 @@
       "sand": "Sand",
       "slate": "Slate"
     }
+  },
+  "newSecurity": {
+    "searchLabel": "Name, ISIN, ticker",
+    "idle": "Search online",
+    "searchable": "By name, ISIN or ticker. Only some sources know the WKN.",
+    "searching": "Searching…",
+    "hits_one": "{{count}} result",
+    "hits_other": "{{count}} results",
+    "firstHits": "First {{shown}} of {{total}} results",
+    "none": "Nothing found for “{{text}}”",
+    "allFailed": "No search source answered.",
+    "inFile": "In file",
+    "byHand": "Create by hand",
+    "forWatchlist": "For the watchlist “{{name}}”",
+    "types": {
+      "SHARE": "Share",
+      "ETF": "ETF",
+      "FUND": "Fund",
+      "BOND": "Bond",
+      "CRYPTO": "Cryptocurrency",
+      "INDEX": "Index"
+    },
+    "alreadyInFile": "This security is in the file already.",
+    "takeExisting": "Use the existing one",
+    "venue": "Trading venue",
+    "unknownVenue": "Unknown venue",
+    "unknownCurrency": "currency unknown",
+    "noVenue": "No trading venue found",
+    "otherVenues_one": "{{count}} more venue",
+    "otherVenues_other": "{{count}} more venues",
+    "source": "Quote source",
+    "quotesLoading": "Loading quotes…",
+    "noQuotes": "No quotes",
+    "needsLogin": "Login needed",
+    "needsKey": "API key needed",
+    "setUpSources": "Set up quote sources",
+    "noSource": "No quote source",
+    "noSourceHint": "Enter prices by hand",
+    "chooseSource": "Choose a quote source",
+    "chooseCurrency": "Choose a currency",
+    "currencyHint": "The quote source does not state it. A wrong currency makes every value wrong. London mostly quotes in pence (GBX).",
+    "watchlist": "Watchlist",
+    "noWatchlist": "None"
   }
 }

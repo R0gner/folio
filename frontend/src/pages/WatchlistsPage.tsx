@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Columns3, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Columns3, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PeriodChange, Watchlist, WatchlistEntry } from '@/api/types';
 import { PriceChange } from '@/components/domain/PriceChange';
@@ -21,6 +21,7 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { Snackbar } from '@/components/ui/Snackbar';
 import { SplitView } from '@/components/ui/SplitView';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { useOpenNewSecurity, usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -40,6 +41,7 @@ import type { PageAction } from '@/lib/pageActions';
 
 /** Columns until a watchlist has its own (same as the backend's default). */
 const DEFAULT_COLUMNS = ['price', 'change:1D'];
+const WATCHLISTS_PATH = '/watchlists';
 const PERIODS: readonly PeriodChange['period'][] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y'];
 
 type Dialog = 'create' | 'delete' | 'columns' | 'switch' | 'add' | null;
@@ -61,6 +63,7 @@ export function WatchlistsPage() {
   });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [renaming, setRenaming] = useState(false);
+  const picked = usePickedSecurity();
 
   const lists = useMemo(() => query.data?.watchlists ?? [], [query.data]);
   const current = lists.find((w) => w.name === selectedName) ?? lists[0] ?? null;
@@ -122,6 +125,7 @@ export function WatchlistsPage() {
                 key={current.name}
                 watchlist={current}
                 canSwitch={lists.length > 1 || canWrite}
+                added={picked}
                 renaming={renaming}
                 onRenamed={(name) => {
                   setRenaming(false);
@@ -211,12 +215,15 @@ function ListsList({ lists, current, onSelect }: { lists: readonly Watchlist[]; 
 function WatchlistPane({
   watchlist,
   canSwitch,
+  added,
   renaming,
   onRenamed,
   onDialog,
 }: {
   watchlist: Watchlist;
   canSwitch: boolean;
+  /** Security that just came back from the online search; its row is marked. */
+  added: string | null;
   renaming: boolean;
   onRenamed: (name: string | null) => void;
   onDialog: (dialog: Dialog) => void;
@@ -330,6 +337,7 @@ function WatchlistPane({
           onRowClick={(e) => openSecurity(e.uuid)}
           prefetchRow={(e) => prefetchSecurity(e.uuid)}
           getRowAriaLabel={(e) => e.name}
+          getRowClassName={(e) => (e.uuid === added ? 'bg-accent/10' : undefined)}
           emptyTitle={t('watchlists.noEntries')}
           compact
           borderedTop
@@ -598,7 +606,10 @@ function ColumnsDialog({ open, onClose, watchlist }: { open: boolean; onClose: (
   );
 }
 
-/** Picks securities of the file to add; a tap adds one and keeps the sheet open for more. */
+/**
+ * Picks securities of the file to add; a tap adds one and keeps the sheet open for more. Anything else is
+ * searched online: that leaves for "New security" and comes back with it on this list.
+ */
 function AddSecuritySheet({
   open,
   onOpenChange,
@@ -612,6 +623,8 @@ function AddSecuritySheet({
   const instruments = useInstrumentsQuery(open);
   const mutation = useWatchlistMutation();
   const [search, setSearch] = useState('');
+  const openNewSecurity = useOpenNewSecurity();
+  const text = search.trim();
 
   const listed = useMemo(() => new Set(watchlist.securities.map((s) => s.uuid)), [watchlist]);
   const candidates = useMemo(() => {
@@ -666,6 +679,14 @@ function AddSecuritySheet({
             )
           }
         </QueryState>
+        <button
+          type="button"
+          onClick={() => openNewSecurity({ q: text, watchlist: watchlist.name, returnTo: WATCHLISTS_PATH })}
+          className="-mx-5 w-[calc(100%+2.5rem)] flex items-center gap-3 min-h-[52px] border-t border-border px-5 py-2.5 text-left text-sm font-medium text-accent hover:bg-surface-hover active:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover cursor-pointer"
+        >
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 truncate">{text ? t('watchlists.searchOnlineFor', { text }) : t('watchlists.searchOnline')}</span>
+        </button>
       </div>
     </BottomSheet>
   );

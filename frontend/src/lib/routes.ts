@@ -172,10 +172,57 @@ export function dataTransactionPath(target: string, params?: Record<string, stri
 export const SECURITY_EDIT_TABS = ['master', 'quotes', 'events', 'classification'] as const;
 export type SecurityEditTab = (typeof SECURITY_EDIT_TABS)[number];
 
-/** Securities management; `new` creates one. */
+/** Editor of a security of the file; `newSecurityPath` creates one. */
 export function dataSecurityPath(target?: string, tab?: SecurityEditTab): string {
   if (!target) return '/data/securities';
   return tab && tab !== 'master' ? `/data/securities/${target}?tab=${tab}` : `/data/securities/${target}`;
+}
+
+/** What the "New security" pages carry from step to step, in the URL so that a reload keeps it. */
+export interface NewSecurityParams {
+  /** The search text (search page), or what to start the empty form with (by hand). */
+  q?: string;
+  /** Watchlist the security goes on: the one the search was opened from, or the one picked there. */
+  watchlist?: string;
+  /** Page that wants the security back instead of having it opened. */
+  returnTo?: string;
+}
+
+/**
+ * "New security": the online search, `{ key }` the choice of venue and quote source for one hit, and
+ * `'manual'` the empty form. The form is no `new/<key>`, so no hit can ever collide with it.
+ */
+export function newSecurityPath(step: 'search' | 'manual' | { key: string }, params: NewSecurityParams = {}): string {
+  const base =
+    step === 'search'
+      ? '/data/securities/new'
+      : step === 'manual'
+        ? '/data/securities/manual'
+        : `/data/securities/new/${encodeURIComponent(step.key)}`;
+  const query = new URLSearchParams();
+  if (params.q) query.set('q', params.q);
+  if (params.watchlist) query.set('watchlist', params.watchlist);
+  if (params.returnTo) query.set('return', params.returnTo);
+  const text = query.toString();
+  return text ? `${base}?${text}` : base;
+}
+
+export function readNewSecurityParams(query: URLSearchParams): NewSecurityParams {
+  const returnTo = query.get('return');
+  return {
+    q: query.get('q') || undefined,
+    watchlist: query.get('watchlist') || undefined,
+    returnTo: returnTo && isAppPath(returnTo) ? returnTo : undefined,
+  };
+}
+
+/** A path of this app, safe to navigate to when it comes from the URL (never another host). */
+export function isAppPath(path: string): boolean {
+  if (!path.startsWith('/')) return false;
+  const base = 'http://app.invalid';
+  if (!URL.canParse(path, base)) return false;
+  const url = new URL(path, base);
+  return url.origin === base && Boolean(navFor(url.pathname) ?? DETAIL_ROUTES.find((d) => d.pattern.test(url.pathname)));
 }
 
 /** Files mask (`new` creates or imports one). */

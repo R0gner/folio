@@ -303,8 +303,11 @@ function SwipeRow({ row: { className, children, ...row }, onRemove, removeLabel,
       <div className="absolute inset-0 flex items-center justify-end pr-6 bg-negative-solid text-negative-fg" aria-hidden="true">
         <Trash2 className="h-5 w-5" />
       </div>
-      <div {...row} ref={contentRef} aria-description={removeLabel} className={cn('relative bg-surface', className)}>
-        {children}
+      {/* Its own opaque layer: a tinted row (`getRowClassName`) must not let the red bin shine through. */}
+      <div ref={contentRef} className="relative bg-surface">
+        <div {...row} aria-description={removeLabel} className={className}>
+          {children}
+        </div>
       </div>
     </li>
   );

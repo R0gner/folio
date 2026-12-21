@@ -40,7 +40,16 @@ export function ErrorBanner({
   );
 }
 
-export function EmptyState({ title, description }: { title: string; description?: string }) {
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  /** The way on from here (a button). */
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
       <div className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-hover text-fg-subtle mb-3">
@@ -48,6 +57,7 @@ export function EmptyState({ title, description }: { title: string; description?
       </div>
       <p className="text-sm font-medium text-fg">{title}</p>
       {description && <p className="text-xs text-fg-muted mt-1 max-w-sm">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
