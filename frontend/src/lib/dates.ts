@@ -58,6 +58,16 @@ export function todayIsoDate(): IsoDate {
   return toIsoDate(new Date());
 }
 
+/** Last day of the calendar month before `today`. */
+export function endOfLastMonth(today: Date = new Date()): IsoDate {
+  return toIsoDate(localDate(today.getFullYear(), today.getMonth(), 0));
+}
+
+/** December 31 of the year before `today`. */
+export function endOfLastYear(today: Date = new Date()): IsoDate {
+  return toIsoDate(localDate(today.getFullYear() - 1, 11, 31));
+}
+
 /** First day of a `YYYY-MM` month. */
 export function monthStart(yearMonth: string): IsoDate {
   return `${yearMonth}-01` as IsoDate;

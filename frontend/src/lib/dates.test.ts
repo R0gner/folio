@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { IsoDate, TimeframeKey } from '@/api/types';
 import {
   asIsoDate,
-  isIsoDate,
+  endOfLastMonth, endOfLastYear, isIsoDate,
   isoDateDayNumber,
   monthStart,
   parseIsoDate,
@@ -64,6 +64,17 @@ test('isoDateDayNumber counts whole days across DST changes and leap days', () =
   expect(n('2024-03-01') - n('2024-02-28')).toBe(2);
   expect(n('2025-01-01') - n('2024-01-01')).toBe(366);
   expect(n('garbage')).toBe(0);
+});
+
+test('endOfLastMonth and endOfLastYear', () => {
+  const at = (day: string) => {
+    const date = parseIsoDate(day as IsoDate);
+    date.setHours(23, 59);
+    return [endOfLastMonth(date), endOfLastYear(date)];
+  };
+  expect(at('2024-03-31')).toEqual(['2024-02-29', '2023-12-31']);
+  expect(at('2025-01-01')).toEqual(['2024-12-31', '2024-12-31']);
+  expect(at('2025-12-31')).toEqual(['2025-11-30', '2024-12-31']);
 });
 
 test('monthStart', () => {
