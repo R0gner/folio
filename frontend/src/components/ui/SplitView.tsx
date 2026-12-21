@@ -1,5 +1,8 @@
 import { forwardRef, type CSSProperties, type ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
+import { useBack } from '@/hooks/useAppNavigation';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { cn } from '@/lib/cn';
 
@@ -109,6 +112,20 @@ function ResizeHandle({
       )}
     >
       <span className="absolute left-1/2 top-3 bottom-3 w-px -translate-x-1/2 bg-transparent group-hover/handle:bg-accent/60 group-focus-visible/handle:bg-accent transition-colors" />
+    </div>
+  );
+}
+
+/** Tablets show one pane, and unlike the phone's top bar theirs has no Back: it sits above the open item. */
+export function TabletBack() {
+  const { t } = useTranslation();
+  const back = useBack();
+  return (
+    <div className="hidden md:flex lg:hidden print:hidden items-center gap-2 mb-2">
+      <Button type="button" variant="ghost" size="sm" onClick={back} className="-ml-2 h-8">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        {t('controls.back')}
+      </Button>
     </div>
   );
 }

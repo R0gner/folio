@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { SplitView } from '@/components/ui/SplitView';
+import { SplitView, TabletBack } from '@/components/ui/SplitView';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
@@ -85,7 +85,7 @@ export function AccountsPage() {
             ]}
           />
         }
-        className={cn(uuid && 'hidden md:flex')}
+        className={cn(uuid && 'hidden lg:flex')}
       />
 
       {accountsQuery.isError ? (
@@ -113,7 +113,10 @@ export function AccountsPage() {
         >
           <div className={cn('min-w-0', !uuid && 'hidden lg:block')}>
             {uuid ? (
-              <LedgerPanel key={uuid} uuid={uuid} />
+              <>
+                <TabletBack />
+                <LedgerPanel key={uuid} uuid={uuid} />
+              </>
             ) : (
               <Card>
                 <EmptyState title={t('accounts.selectHint')} />
