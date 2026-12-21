@@ -85,9 +85,10 @@ public class PortfolioClientAdapter {
      * counted in {@code missingCredentials}.
      */
     public QuoteRefreshCoreResult refreshQuotes(Client client, Predicate<String> feedReady) {
+        List<Security> active = client.getSecurities().stream().filter(s -> !s.isRetired()).toList();
         int updated = 0;
         int failed = 0;
-        int skipped = 0;
+        int skipped = client.getSecurities().size() - active.size();
         int missingCredentials = 0;
         List<String> errors = new ArrayList<>();
         List<QuoteFailure> failures = new ArrayList<>();
@@ -95,13 +96,11 @@ public class PortfolioClientAdapter {
         Set<String> needsLogin = feedReady.test(QuoteSourceCatalog.PP) ? Set.of()
             : QuoteSourceCatalog.usage(client).getOrDefault(QuoteSourceCatalog.PP, Set.of());
 
-        for (Security security : client.getSecurities()) {
-            if (security.isRetired()) {
-                skipped++;
-                continue;
-            }
-            QuoteDownload.Result result = QuoteDownload.run(security, feedId -> QuoteSourceCatalog.PP.equals(feedId)
-                ? !needsLogin.contains(security.getUUID()) : feedReady.test(feedId));
+        List<QuoteDownload.Result> results = QuoteDownload.run(active, (security, feedId) ->
+            QuoteSourceCatalog.PP.equals(feedId) ? !needsLogin.contains(security.getUUID()) : feedReady.test(feedId));
+        for (int i = 0; i < active.size(); i++) {
+            Security security = active.get(i);
+            QuoteDownload.Result result = results.get(i);
             if (!result.asked()) skipped++;
             if (result.missingCredentials()) missingCredentials++;
             if (result.changed()) updated++;

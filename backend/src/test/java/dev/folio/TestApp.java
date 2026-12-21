@@ -134,6 +134,10 @@ final class TestApp implements AutoCloseable {
         return server;
     }
 
+    QuoteUpdateService quotes() {
+        return quotes;
+    }
+
     HttpResponse<String> send(String method, String path, String body) throws Exception {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", "application/json");
         b.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));

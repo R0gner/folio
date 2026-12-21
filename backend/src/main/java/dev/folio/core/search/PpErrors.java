@@ -1,11 +1,8 @@
 package dev.folio.core.search;
 
 import dev.folio.core.RedactingPrintStream;
-import dev.folio.core.model.Nullable;
 import java.io.PrintStream;
 import java.util.concurrent.Callable;
-import name.abuchen.portfolio.online.RateLimitExceededException;
-import name.abuchen.portfolio.util.WebAccess.WebAccessException;
 import org.eclipse.core.runtime.IStatus;
 
 /**
@@ -16,7 +13,6 @@ import org.eclipse.core.runtime.IStatus;
  */
 final class PpErrors {
 
-    private static final int TOO_MANY_REQUESTS = 429;
     private static final ThreadLocal<Exception[]> SWALLOWED = new ThreadLocal<>();
 
     private PpErrors() {}
@@ -33,14 +29,6 @@ final class PpErrors {
         } finally {
             SWALLOWED.remove();
         }
-    }
-
-    static boolean isRateLimit(@Nullable Throwable e) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof RateLimitExceededException
-                || (t instanceof WebAccessException w && w.getHttpErrorCode() == TOO_MANY_REQUESTS)) return true;
-        }
-        return false;
     }
 
     /** Checked on every call: the log file and test runners replace System.out after class loading. */
