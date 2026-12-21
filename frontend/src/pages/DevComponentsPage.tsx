@@ -50,6 +50,7 @@ import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
 import { PagedList, type RowType } from '@/components/ui/PagedList';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { QueryState } from '@/components/ui/QueryState';
+import { ReorderList } from '@/components/ui/ReorderList';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
@@ -900,6 +901,7 @@ function PatternsTab({
   const [confirmDangerOpen, setConfirmDangerOpen] = useState(false);
   const [galleryColumns, setGalleryColumns] = useState<string[]>(['value', 'return']);
   const [columnsOpen, setColumnsOpen] = useState(false);
+  const [ordered, setOrdered] = useState(SAMPLE_NAMES);
 
   const columns: DataTableColumn<SampleRow>[] = [
     {
@@ -1285,6 +1287,16 @@ function PatternsTab({
             setColumnsOpen(false);
           }}
         />
+      </PageSection>
+
+      <PageSection title="ReorderList">
+        <CardContent className="space-y-3">
+          <p className="text-xs text-fg-muted">
+            Drag a handle (a line marks the drop position, Escape cancels), use the arrow keys on it, or press it for
+            up and down buttons.
+          </p>
+          <ReorderList ids={ordered} onReorder={setOrdered} label="Sample order" itemLabel={(name) => name} />
+        </CardContent>
       </PageSection>
 
       <SplitView
