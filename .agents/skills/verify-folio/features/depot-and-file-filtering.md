@@ -47,4 +47,4 @@ Preconditions:
 - Header selects are Radix selects: open and pick them with `$CTRL browser select` in one step; a plain `click` on the trigger opens a list that closes again when the next command attaches.
 - The File Switcher is intentionally hidden when `FOLIO_DATA_DIR` contains only one portfolio file. Always use `--multi-file` when verifying multi-file switching.
 - Currency conversion uses PP Core's embedded FX tables; if a custom currency pair lacks historical FX quotes in a fixture, PP falls back to the nearest available rate.
-- Every sheet closes when the route changes (browser Back included), and phone-only sheets (`Filters`, `More`, list sort, `Categories`) close when the window widens to the desktop layout (`BottomSheet phoneOnly`).
+- Back goes up one level in the phone's `Filters` sheet (`Accounts & depots` → `Filters`), then closes it, then leaves the page. Every sheet also closes when the route changes, and phone-only sheets (`Filters`, `More`, list sort, `Categories`) close when the window widens to the desktop layout (`BottomSheet phoneOnly`).

@@ -889,6 +889,7 @@ function PatternsTab({
   const [search, setSearch] = useState('');
   const [sheetStandardOpen, setSheetStandardOpen] = useState(false);
   const [sheetDestructiveOpen, setSheetDestructiveOpen] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
   const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
   const [removed, setRemoved] = useState<SampleRow | null>(null);
@@ -996,12 +997,24 @@ function PatternsTab({
                   )}
                 </FormField>
                 <div className="border-t border-border pt-3">
-                  <Button variant="danger" size="sm" onClick={() => setSheetDestructiveOpen(false)}>
+                  <Button variant="danger" size="sm" onClick={() => setConfirmRemoveOpen(true)}>
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Remove stored key
                   </Button>
                 </div>
               </div>
+              <ConfirmDialog
+                open={confirmRemoveOpen}
+                onOpenChange={setConfirmRemoveOpen}
+                title="Remove stored key?"
+                description="Opens on top of the sheet; Back closes one overlay at a time."
+                confirmLabel="Remove"
+                tone="danger"
+                onConfirm={() => {
+                  setConfirmRemoveOpen(false);
+                  setSheetDestructiveOpen(false);
+                }}
+              />
             </BottomSheet>
 
             <Button variant="secondary" size="sm" onClick={() => setSheetRow(sortedRows[0] ?? null)}>

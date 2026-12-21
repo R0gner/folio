@@ -1,0 +1,143 @@
+import type { Navigator } from 'react-router-dom';
+
+/** An open sheet, dialog or drawer (or a sub-level inside one); `close` is what Back does to it. */
+export interface Overlay {
+  close: () => void;
+}
+
+/** What the router (`idx`, `key`) and this module (`overlays`) keep in a history entry. */
+interface EntryState {
+  idx?: number;
+  key?: string;
+  /** How many open overlays the entry stands for; the page's own entry has none. */
+  overlays?: number;
+}
+
+type HistoryWindow = Pick<Window, 'addEventListener' | 'setTimeout' | 'clearTimeout'> & {
+  history: Pick<History, 'state' | 'go' | 'pushState' | 'replaceState'>;
+  location: Pick<Location, 'pathname'>;
+};
+
+/** A traversal without a target (the browser drops the oldest of more than 50 entries) fires no event. */
+const TRAVERSAL_TIMEOUT_MS = 1000;
+
+/**
+ * Gives every open overlay its own history entry on top of the page's, so Back closes the top-most one.
+ * The entries are copies of the page's entry that the router never hears about: opening a sheet renders
+ * nothing but the sheet. `settle` keeps their number equal to the number of open overlays, however these
+ * were closed, and removes them before the router navigates, so none is left between two pages.
+ *
+ * One entry per overlay, added when it opens: Chrome's Back skips entries added without a tap, so an entry
+ * put back after each Back would not hold.
+ */
+export function createOverlayHistory(win: HistoryWindow) {
+  const open: Overlay[] = [];
+  /** Router navigations wait here until the overlay entries are gone. */
+  const waiting: (() => void)[] = [];
+  /** Our own step through the history, under way; `land` runs instead of the router's handling. */
+  let traversal: { land?: () => void; timer: number } | null = null;
+
+  const entry = () => (win.history.state ?? {}) as EntryState;
+  const depth = () => entry().overlays ?? 0;
+  /** The entry the router shows; its overlay entries carry the same key. */
+  let shown = { key: entry().key, path: win.location.pathname };
+
+  const traverse = (delta: number, land?: () => void, miss = land) => {
+    const giveUp = () => {
+      traversal = null;
+      miss?.();
+      settle();
+    };
+    traversal = { land, timer: win.setTimeout(giveUp, TRAVERSAL_TIMEOUT_MS) };
+    win.history.go(delta);
+  };
+  /** Without the page's entry below (dropped by the browser), the overlay's entry becomes the page's. */
+  const adoptEntry = () => win.history.replaceState({ ...entry(), overlays: 0 }, '');
+
+  /** The router moved to another entry. Overlays do not outlive their page (see `useAutoClose`). */
+  const follow = () => {
+    const path = win.location.pathname;
+    if (path !== shown.path) open.length = 0;
+    shown = { key: entry().key, path };
+  };
+
+  const settle = () => {
+    while (!traversal) {
+      const missing = (waiting.length > 0 ? 0 : open.length) - depth();
+      if (missing < 0) {
+        traverse(missing, undefined, adoptEntry);
+      } else if (waiting.length > 0) {
+        waiting.shift()?.();
+      } else if (missing > 0) {
+        const state = entry();
+        win.history.pushState({ ...state, idx: (state.idx ?? 0) + 1, overlays: depth() + 1 }, '');
+      } else {
+        return;
+      }
+    }
+  };
+
+  const run = (step: () => void) => {
+    waiting.push(step);
+    settle();
+  };
+  const navigation = (step: () => void) =>
+    run(() => {
+      step();
+      follow();
+    });
+
+  // Registered before the router's listener (window listeners run in the order they were added).
+  win.addEventListener('popstate', (event) => {
+    const own = traversal;
+    traversal = null;
+    if (own) win.clearTimeout(own.timer);
+    // The user's Back (or a jump in the history menu); Forward onto a closed overlay's entry closes nothing
+    // and `settle` returns from it.
+    else for (const overlay of open.slice(depth()).reverse()) overlay.close();
+
+    const samePage = entry().key === shown.key;
+    if (samePage || own?.land) event.stopImmediatePropagation();
+    else follow();
+    own?.land?.();
+    // After React has rendered the closed overlay: one that refused to close (busy) gets its entry back.
+    queueMicrotask(settle);
+  });
+  // A reload with an open sheet starts on the sheet's entry, but without the sheet.
+  settle();
+
+  return {
+    /** Adds the entry of an overlay that opened; returns the function that removes it when it closed. */
+    add(overlay: Overlay): () => void {
+      open.push(overlay);
+      // Deferred, so an overlay replaced by another in one render (or StrictMode's second effect run) keeps
+      // the entry instead of going back and adding it again.
+      queueMicrotask(settle);
+      return () => {
+        const i = open.indexOf(overlay);
+        if (i !== -1) open.splice(i, 1);
+        queueMicrotask(settle);
+      };
+    },
+
+    /** Position of the page in the entries the app added to this tab's history; 0 is the first one. */
+    pageIndex: () => (entry().idx ?? 0) - depth(),
+
+    /** Goes to the app's first entry without rendering it, then runs `land`. */
+    rewind(land: () => void) {
+      run(() => {
+        const index = entry().idx ?? 0;
+        if (index > 0) traverse(-index, land);
+        else land();
+      });
+    },
+
+    /** The router's navigator, with every navigation starting from the page's own entry. */
+    wrap: (navigator: Navigator): Navigator => ({
+      ...navigator,
+      push: (...args) => navigation(() => navigator.push(...args)),
+      replace: (...args) => navigation(() => navigator.replace(...args)),
+      go: (delta) => run(() => traverse(delta)),
+    }),
+  };
+}
