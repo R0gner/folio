@@ -112,6 +112,19 @@
     "viewAllHoldings": "Alle Bestände ansehen",
     "noData": "Für diese Auswahl sind keine Portfoliodaten verfügbar."
   },
+  "asOf": {
+    "title": "Stichtag",
+    "today": "Stand: heute",
+    "date": "Stand: {{date}}",
+    "optionToday": "Heute",
+    "lastMonth": "Ende letzter Monat",
+    "lastYear": "Ende letztes Jahr",
+    "other": "Anderes Datum",
+    "show": "Anzeigen",
+    "future": "Bitte ein Datum bis heute wählen.",
+    "notice": "Bestände vom {{date}}",
+    "backToToday": "Zurück zu heute"
+  },
   "holdings": {
     "title": "Bestände",
     "searchPlaceholder": "Nach Name, Ticker oder ISIN suchen…",
@@ -125,6 +138,8 @@
     "weight": "Anteil",
     "empty": "Keine Bestände entsprechen dem Filter.",
     "none": "Noch keine Bestände.",
+    "noneAtDate": "Keine Bestände an diesem Tag.",
+    "filterPositions": "Positionen",
     "allocationChart": "Positions-Allokation",
     "other": "Sonstige",
     "closedBadge": "Geschlossen",

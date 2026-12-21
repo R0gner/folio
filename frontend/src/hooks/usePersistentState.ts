@@ -1,15 +1,33 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 
+type StorageKind = 'session' | 'local' | 'memory';
+
 export interface PersistentStateOptions {
-  /** `session` (default) for filters/sort that reset with the tab; `local` for lasting preferences. */
-  storage?: 'session' | 'local';
+  /**
+   * `session` (default) for filters/sort that reset with the tab; `local` for lasting preferences; `memory` for
+   * state that survives navigation but starts over on a reload.
+   */
+  storage?: StorageKind;
   /** Rejects stale or foreign stored values; the fallback is used instead. */
   isValid?: (value: unknown) => boolean;
   /** Removes the stored entry instead of writing this value (e.g. an empty draft). */
   removeWhen?: (value: unknown) => boolean;
 }
 
-function storageFor(kind: 'session' | 'local'): Storage | null {
+const memoryEntries = new Map<string, string>();
+const memoryStorage: Storage = {
+  get length() {
+    return memoryEntries.size;
+  },
+  key: (index) => [...memoryEntries.keys()][index] ?? null,
+  getItem: (key) => memoryEntries.get(key) ?? null,
+  setItem: (key, value) => void memoryEntries.set(key, value),
+  removeItem: (key) => void memoryEntries.delete(key),
+  clear: () => memoryEntries.clear(),
+};
+
+function storageFor(kind: StorageKind): Storage | null {
+  if (kind === 'memory') return memoryStorage;
   try {
     return kind === 'local' ? window.localStorage : window.sessionStorage;
   } catch {
@@ -64,7 +82,7 @@ export const persistentStore = {
 };
 
 /**
- * `useState` that survives navigation (session) or reloads (local). The one way pages keep
+ * `useState` that survives navigation (memory), a reload (session) or the tab (local). The one way pages keep
  * filter, sort and view state; never touch `sessionStorage`/`localStorage` in a page.
  * A `null` key keeps the state in memory only (for reusable hooks with optional persistence).
  */

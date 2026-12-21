@@ -2400,9 +2400,12 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Wertpapierbestände und Konten mit Einstand/Gewinn/Anteil (Summe 100 %), negative Bestände und Positionen ohne Kurs markiert; geschlossene Positionen ausgeblendet
+    status: done
+    since: 0.4.0
+    note: Wertpapierbestände und Konten mit Einstand/Gewinn/Anteil (Summe 100 %) zum Stichtag; negative Bestände und Positionen ohne Kurs markiert; geschlossene Positionen per Filter
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
@@ -2423,9 +2426,9 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: API asOf seit 0.1.0; UI zeigt immer heute
+    status: done
+    since: 0.4.0
+    note: 'Bestände (Liste und Donut): heute, Ende letzter Monat, Ende letztes Jahr oder freies Datum'
   edit:
     status: n/a
     since: null

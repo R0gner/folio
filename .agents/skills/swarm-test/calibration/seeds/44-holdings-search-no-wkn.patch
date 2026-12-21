@@ -1,8 +1,8 @@
 diff --git a/frontend/src/pages/HoldingsPage.tsx b/frontend/src/pages/HoldingsPage.tsx
-index 0d66e60..48a6307 100644
+index 164fe4d..3259998 100644
 --- a/frontend/src/pages/HoldingsPage.tsx
 +++ b/frontend/src/pages/HoldingsPage.tsx
-@@ -115,7 +115,7 @@ export function HoldingsPage() {
+@@ -132,7 +132,7 @@ export function HoldingsPage() {
    const filtered = useMemo(() => {
      const items = data?.holdings ?? [];
      if (!query) return items;
@@ -10,4 +10,4 @@ index 0d66e60..48a6307 100644
 +    return items.filter((h) => [h.name, h.ticker, h.isin].some((field) => field?.toLowerCase().includes(query)));
    }, [data, query]);
    const sortedHoldings = useSortedRows(filtered, sort, COMPARATORS, BY_VALUE_DESC);
-   const rows = useMemo<HoldingsRow[]>(() => {
+   const allShown = sortedHoldings.length === data?.holdings.length;

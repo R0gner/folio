@@ -9,12 +9,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import org.junit.jupiter.api.Test;
@@ -72,6 +75,29 @@ class ReportConsistencyTest {
         assertEquals(5000.0, item.marketValue(), 0.001);
         assertEquals(4000.0, item.unrealizedGain(), 0.001);
         assertEquals(100.0, item.averagePurchasePrice(), 0.001);
+    }
+
+    @Test
+    void holdingsAtAPastDayMatchThePerformanceReportOfThatDay() throws Exception {
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        Client client = loadSample(adapter);
+        Set<Double> totals = new HashSet<>();
+        for (LocalDate day : List.of(LocalDate.of(2019, 1, 31), LocalDate.of(2019, 12, 31), LocalDate.of(2021, 6, 30))) {
+            HoldingsReport holdings = adapter.computeHoldings("sample", client, "all", day, null, true);
+            assertEquals(day, holdings.asOf());
+            PerformanceReport performance = adapter.computePeriodReports("sample", client, "all", null, day, null).performance();
+            assertEquals(performance.kpis().endValue(), holdings.totalValue(), 0.001, "asOf=" + day);
+            totals.add(holdings.totalValue());
+            Set<String> booked = client.getAllTransactions().stream().map(TransactionPair::getTransaction)
+                .filter(tx -> tx.getSecurity() != null && !tx.getDateTime().toLocalDate().isAfter(day))
+                .map(tx -> tx.getSecurity().getUUID()).collect(Collectors.toSet());
+            for (HoldingItem item : holdings.holdings()) {
+                assertTrue(item.currentPriceDate() == null || !item.currentPriceDate().isAfter(day),
+                    item.name() + " is valued with a later quote");
+                assertTrue(booked.contains(item.securityUuid()), item.name() + " was not bought yet");
+            }
+        }
+        assertEquals(3, totals.size(), "the days differ");
     }
 
     @Test

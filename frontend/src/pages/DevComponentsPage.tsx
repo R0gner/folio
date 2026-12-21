@@ -47,6 +47,7 @@ import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { Notice } from '@/components/ui/Notice';
 import { PageMenu } from '@/components/ui/PageMenu';
 import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
+import { OptionList, OptionRow } from '@/components/ui/OptionList';
 import { PagedList, type RowType } from '@/components/ui/PagedList';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { QueryState } from '@/components/ui/QueryState';
@@ -969,6 +970,16 @@ function PatternsTab({
               <p className="text-sm text-fg-muted">
                 Slides up from the bottom on phones (&lt; md) and opens as a centered fixed-width dialog from md.
               </p>
+              <div className="mt-3">
+                <OptionList label="OptionList">
+                  <OptionRow selected onSelect={() => setSheetStandardOpen(false)} detail="detail">
+                    OptionRow (selected)
+                  </OptionRow>
+                  <OptionRow selected={false} onSelect={() => setSheetStandardOpen(false)}>
+                    OptionRow
+                  </OptionRow>
+                </OptionList>
+              </div>
             </BottomSheet>
 
             <BottomSheet

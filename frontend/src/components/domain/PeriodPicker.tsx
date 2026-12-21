@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { CalendarRange, Check, Trash2 } from 'lucide-react';
+import { CalendarRange, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ReportingPeriod } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { OptionList, OptionRow } from '@/components/ui/OptionList';
 import { MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -227,51 +228,42 @@ export function PeriodPicker({
         </div>
       ) : (
         <>
-          <ul className="-mx-5" role={view === 'edit' ? undefined : 'listbox'} aria-label={t('periods.title')}>
-            {reportingPeriods.map((p) => {
-              const label = periodLabel(p, t, locale);
-              const selected = p.code === activeCode;
-              return (
-                <li key={p.code}>
-                  {view === 'edit' ? (
-                    <div
-                      className={cn(
-                        'flex items-center justify-between min-h-[52px] pl-5 pr-3 text-base text-fg',
-                        removing === p.code && 'opacity-60',
-                      )}
+          {view === 'edit' ? (
+            <ul className="-mx-5" aria-label={t('periods.title')}>
+              {reportingPeriods.map((p) => {
+                const label = periodLabel(p, t, locale);
+                return (
+                  <li
+                    key={p.code}
+                    className={cn(
+                      'flex items-center justify-between min-h-[52px] pl-5 pr-3 text-base text-fg',
+                      removing === p.code && 'opacity-60',
+                    )}
+                  >
+                    {label}
+                    <Button
+                      variant="danger"
+                      size="icon"
+                      busy={removing === p.code}
+                      disabled={mutation.isPending && removing !== p.code}
+                      aria-label={t('periods.remove', { label })}
+                      onClick={() => remove(p)}
                     >
-                      {label}
-                      <Button
-                        variant="danger"
-                        size="icon"
-                        busy={removing === p.code}
-                        disabled={mutation.isPending && removing !== p.code}
-                        aria-label={t('periods.remove', { label })}
-                        onClick={() => remove(p)}
-                      >
-                        <Trash2 className="h-5 w-5" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      aria-label={label}
-                      onClick={() => choose(p)}
-                      className={cn(
-                        'w-full flex items-center justify-between min-h-[52px] px-5 text-left text-base cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
-                        selected ? 'bg-accent/10 font-semibold text-fg' : 'text-fg hover:bg-surface-hover',
-                      )}
-                    >
-                      {label}
-                      {selected && <Check className="h-5 w-5 text-accent" aria-hidden="true" />}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                      <Trash2 className="h-5 w-5" aria-hidden="true" />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <OptionList label={t('periods.title')}>
+              {reportingPeriods.map((p) => (
+                <OptionRow key={p.code} selected={p.code === activeCode} onSelect={() => choose(p)}>
+                  {periodLabel(p, t, locale)}
+                </OptionRow>
+              ))}
+            </OptionList>
+          )}
           <MutationError mutation={mutation} />
         </>
       )}

@@ -112,6 +112,19 @@
     "viewAllHoldings": "View all holdings",
     "noData": "No portfolio data available for this selection."
   },
+  "asOf": {
+    "title": "Valuation date",
+    "today": "As of today",
+    "date": "As of {{date}}",
+    "optionToday": "Today",
+    "lastMonth": "End of last month",
+    "lastYear": "End of last year",
+    "other": "Other date",
+    "show": "Show",
+    "future": "Choose a date up to today.",
+    "notice": "Holdings as of {{date}}",
+    "backToToday": "Back to today"
+  },
   "holdings": {
     "title": "Holdings",
     "searchPlaceholder": "Search by name, ticker, or ISIN…",
@@ -125,6 +138,8 @@
     "weight": "Weight",
     "empty": "No holdings match your filter.",
     "none": "No holdings yet.",
+    "noneAtDate": "No holdings on this date.",
+    "filterPositions": "Positions",
     "allocationChart": "Positions Allocation",
     "other": "Other",
     "closedBadge": "Closed",
