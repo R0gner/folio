@@ -518,7 +518,7 @@ public final class InstrumentOps {
     private static void requireUniqueIsin(Client client, String isin, Security self) {
         for (Security other : client.getSecurities()) {
             if (other != self && isin.equalsIgnoreCase(other.getIsin())) {
-                throw new CoreDuplicateException(self == null
+                throw new CoreDuplicateException(ErrorCode.INSTRUMENT_EXISTS, java.util.Map.of("name", other.getName(), "uuid", other.getUUID()), self == null
                     ? "An instrument with ISIN '" + isin + "' already exists (uuid=" + other.getUUID() + ")."
                     : "Another instrument already uses ISIN '" + isin + "' (uuid=" + other.getUUID() + ").");
             }
@@ -533,7 +533,7 @@ public final class InstrumentOps {
         return id;
     }
 
-    private static String optionalCurrency(String raw) {
+    static String optionalCurrency(String raw) {
         if (trimToNull(raw) == null) return null;
         String code = raw.trim().toUpperCase(Locale.ROOT);
         if (name.abuchen.portfolio.money.CurrencyUnit.getInstance(code) == null) {

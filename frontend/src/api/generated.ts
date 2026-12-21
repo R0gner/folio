@@ -757,7 +757,7 @@ export interface MonthlyEarnings {
 
 export interface Notice {
   id: string;
-  kind: 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed' | 'quote-feed-discontinued' | 'file-unreadable';
+  kind: 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed' | 'quote-feed-discontinued' | 'search-source-failed' | 'file-unreadable';
   severity: 'warning' | 'error';
   count: number;
   sourceId: string | null;
@@ -976,7 +976,7 @@ export interface QuoteOffer {
 export interface QuotePreview {
   offer: string;
   feed: string;
-  /** Currency of the quotes, null when neither listing nor feed states it */
+  /** Unit the quotes really come in and the only currency instrument.createFromSearch accepts for this offer; goes before the listing's currency where they differ. Null when neither listing nor feed states it */
   currency: string | null;
   priceCount: number;
   firstDate: IsoDate | null;
@@ -1115,6 +1115,7 @@ export interface SecurityMarket {
 }
 
 export interface SecuritySearchCandidate {
+  key: string;
   name: string | null;
   isin: string | null;
   wkn: string | null;

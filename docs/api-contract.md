@@ -101,7 +101,7 @@ All `4xx`/`5xx` responses return `Content-Type: application/problem+json`:
 
 - Every path under `/api/` answers with a problem body, whatever the `Accept` header: unknown routes are `404` (`not-found`), a request target Jetty cannot parse (e.g. `%zz`, `%00`) is `400`, a body over the server's 1 MB request limit is `413` (`code: request-too-large`). The web UI's SPA fallback serves `index.html` only for other paths; a missing `/assets/*` file is a plain `404`.
 - Not-found errors for entities carry a code: `file-not-found` (`file`), `account-not-found`, `instrument-not-found`, `transaction-not-found` (`uuid`), `taxonomy-not-found` (`id`), `backup-not-found`, `watchlist-not-found`. A `filter` naming an unknown depot or account is `400` with `filter-not-found` (`uuid`), because the request is wrong, not the addressed resource (`POST /reconcile` with an unknown `portfolioUuid`: `422`, same code).
-- Write validation errors carry stable codes too: duplicate names `account-exists` / `depot-exists` (409, `params.name`), deleting accounts or depots with transactions `account-has-transactions` / `depot-has-transactions` (422, `params.name`), changing the currency of an account with transactions `account-currency-locked` (422, `params.name`), deleting a depot's reference account `account-is-reference` (422, `params.name`, `params.depot`), deleting an account or depot used by a savings plan `account-in-plan` (422, `params.name`, `params.plan`), duplicate bookings `duplicate-transaction` (409), batch validation `batch-validation-failed` (422), and malformed values in write bodies `invalid-input` (422).
+- Write validation errors carry stable codes too: duplicate names `account-exists` / `depot-exists` (409, `params.name`), deleting accounts or depots with transactions `account-has-transactions` / `depot-has-transactions` (422, `params.name`), changing the currency of an account with transactions `account-currency-locked` (422, `params.name`), deleting a depot's reference account `account-is-reference` (422, `params.name`, `params.depot`), deleting an account or depot used by a savings plan `account-in-plan` (422, `params.name`, `params.plan`), duplicate bookings `duplicate-transaction` (409), batch validation `batch-validation-failed` (422), and malformed values in write bodies `invalid-input` (422). The security search and creating from it use `instrument-exists` (409, `params.name` and `params.uuid` of the security that is already there; also for a duplicate ISIN of any other instrument write), `search-offer-invalid` (422), `search-currency-required` (422, `params.name`), `search-currency-mismatch` (422, `params.name`, `params.currency`, `params.expected`), `search-hit-not-found` (404, `params.key`), `search-offer-gone` (404, `params.source`) and `search-source-unavailable` (503, `params.source`).
 - JSON body errors: malformed JSON, an empty body or a literal `null` is `400`, as is a malformed `multipart/form-data` upload; well-formed JSON with a wrong value, type or unknown field is `422` (`code: invalid-input`), with the JSON path of the value (`transactions[1].date: invalid value '2026-13-45', expected a date (YYYY-MM-DD)`, `Unrecognized field "bogus".`).
 - Unexpected `500`s carry `code: internal-error` (or `storage-failed` when the data folder could not be read or written) and a generic `detail`; the raw exception goes to the server log and the notices' `errorLog`.
 
@@ -864,7 +864,7 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 | `POST /api/v1/quote-sources/pp/logout` | | status |
 
 ### `GET /api/v1/notices` (UI: "Meldungen" / Alerts)
-Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT), `file-unreadable` (a loaded file changed on disk and no longer parses; `sourceName` = file name, `detail` and `items[0].detail` = the parse error, `items[0].fileId`; Folio keeps serving the last loaded state, writes answer `409 file-unreadable`; gone once the file loads again). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
+Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT), `search-source-failed` (a source with a stored key failed `count` ≥ 3 searches in a row, `detail` = its last error; gone after the next search that works or a key change), `file-unreadable` (a loaded file changed on disk and no longer parses; `sourceName` = file name, `detail` and `items[0].detail` = the parse error, `items[0].fileId`; Folio keeps serving the last loaded state, writes answer `409 file-unreadable`; gone once the file loads again). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
 
 - `POST /api/v1/notices/errors/{id}/resolve` marks one error done; `POST /api/v1/notices/errors/resolve` all. Both return the list.
 
@@ -1004,14 +1004,58 @@ Response (`200 OK`):
 }
 ```
 
+### Security search: `GET /api/v1/files/{id}/search/securities`
+
+One search over the file and all of PP core's search providers. They are asked at the same time, each with its own time limit (5 s), cache (10 minutes) and pause (60 s after a `429`), so a slow or failing one never delays the others.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /files/{id}/search/securities?q=&answered=&limit=` | `SecuritySearchReport`: what the sources have answered so far |
+| `GET /files/{id}/search/securities/{key}` | `SecurityHit`: one hit, every source asked specifically for it (by ISIN, else by ticker), so listings and offers are complete. `404 search-hit-not-found`; `503 search-source-unavailable` when nothing was found and a source did not answer |
+| `GET /files/{id}/search/quote-preview?offer=` | `QuotePreview`: closing prices of the last three months from the offer's feed; saves nothing. Problems of the feed are in `errors` (`200`), a string that is no offer id is `422 search-offer-invalid`. `currency` is the unit the quotes really come in |
+
+**Long poll.** The first request (no `answered`) returns at once: hits of the file, everything still cached, and `sources[].state`. While `complete` is `false`, repeat it with `answered` set to the value just received; it is held back until another source has finished, at the latest when the slowest one runs into its limit (5 s), so no pause between requests is needed. `answered` counts every source that was asked and is no longer `PENDING`. States: `PENDING`, `DONE`, `FAILED` (error or no answer in time; asked again after 30 s), `PAUSED` (rate limit), `SKIPPED` (needs an API key that is not stored).
+
+**Hits.** One per security: sources are merged by ISIN (what a source answers to an ISIN counts as that security even if it states none, as Yahoo does), a hit without ISIN joins the one that lists its ticker, coins are told apart by coin id. Order: securities of the file (`securityUuid` set; same ISIN, else same ticker and currency), then exact ISIN/WKN/ticker, names starting with the query, names with a word starting with it, the rest; within a group bonds and untyped papers come last. Each source contributes its best 50 hits. A `key` stays valid; a hit first known by its ticker (`t~BAYN.DE`) gets its ISIN as key once a source states it, and the old key keeps leading to it.
+
+**Listings.** The file's base currency first, then its subunit (pence for a pound file), then PP's exchange order. `currency` is `null` when no source states it: Yahoo's search does not, and PP desktop would then silently store the file's base currency. A coin is offered in the base currency, EUR and USD.
+
+**Currency.** A security must have the currency its quotes come in, or every value is wrong: London quotes in pence (`GBX`, a hundredth of `GBP`), Johannesburg in cents (`ZAC`). Where a feed says something else than the listing, `quote-preview` and `instrument.createFromSearch` go by the feed; only between `GBP` and `GBX` PP converts the quotes to the listing's currency. Show and send `preview.currency`, and the listing's only without a preview.
+
+**Offers.** PP's quote service when a PP account is signed in, then feeds that need neither account nor key, then feeds with a stored key, blocked ones last (`NEEDS_LOGIN`, `NEEDS_KEY`). An offer id is opaque and needs no server state: it still works after a restart. It is used for the preview and for the operation `instrument.createFromSearch` (section 17).
+
+```json
+{
+  "fileId": "sample", "query": "bayer", "complete": false, "answered": 1,
+  "sources": [
+    { "id": "PP", "name": "Portfolio Performance", "state": "DONE", "hits": 50 },
+    { "id": "YAHOO", "name": "Yahoo Finance", "state": "PENDING", "hits": 0 },
+    { "id": "TWELVEDATA", "name": "Twelve Data", "state": "SKIPPED", "hits": 0 }
+  ],
+  "results": [
+    {
+      "key": "DE000BAY0017", "securityUuid": null, "name": "BAYER AG-REG", "isin": "DE000BAY0017", "wkn": null, "type": "SHARE",
+      "listings": [
+        { "ticker": "BAYN.DE", "currency": "EUR", "exchange": "XETR", "exchangeName": "XETRA",
+          "offers": [{ "id": "WzEs…", "feed": "PP", "feedName": "Portfolio Performance", "state": "NEEDS_LOGIN" }] }
+      ]
+    }
+  ],
+  "totalCount": 50
+}
+```
+
+MCP: `folio_search_securities` (below) finds the hit, `folio_get_search_hit` and `folio_preview_quotes` are the two endpoints above, `folio_apply_changes` creates it.
+
 ### `GET /api/v1/search/securities?q=<query>&limit=50`
-Searches PP Core's native `SecuritySearchProvider`s (Yahoo Finance + Portfolio Report). A `q` that is empty after trimming (spaces, control characters such as `%00`) is `422`; PP's "More results available" marker row is not returned as a result. `limit` (default 50, max 1000) caps `results`; `totalCount` is the number of hits before the cap. One hit per security as PP desktop groups them: `ticker`, `currency`, `exchange` and `feed` are the primary market (the first of PP's exchange order), `markets[]` lists every listing (`ticker`, `currency`, `exchange`; one entry for a hit with a single listing). MCP `folio_search_securities` takes the same `limit`.
+The same search without a file and in one call: waits until every source has answered or timed out (5 s at most). A `q` that is empty after trimming (spaces, control characters such as `%00`) or longer than 200 characters is `422`. `limit` (default 50, max 1000) caps `results`; `totalCount` is the number of hits before the cap. One hit per security: `ticker`, `currency` and `exchange` are the primary market (the first of PP's exchange order), `feed` a feed that serves that ticker, usable ones first, `markets[]` lists every listing (`ticker`, `currency`, `exchange`; `currency` is `null` when no source states it). `key` leads to the full hit (above). MCP `folio_search_securities` takes the same `limit`.
 Response (`200 OK`):
 ```json
 {
   "query": "IE00B4L5Y983",
   "results": [
     {
+      "key": "IE00B4L5Y983",
       "name": "iShares Core MSCI World UCITS ETF USD (Acc)",
       "isin": "IE00B4L5Y983",
       "wkn": "A0RPWH",
@@ -1029,7 +1073,7 @@ Response (`200 OK`):
 ```
 
 ### `POST /api/v1/files/{id}/instruments`
-Creates a new security (rejects duplicate ISIN with `409 conflict`; optional `fetchQuotes: true` runs EoD feed immediately).
+Creates a new security (rejects a duplicate ISIN with `409 instrument-exists`; optional `fetchQuotes: true` runs EoD feed immediately).
 Request:
 ```json
 {
@@ -1350,7 +1394,7 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`, as is an unknown file id, resource or prompt; failures of a known tool are a result with `isError: true`. The request body is limited to 1 MB like every JSON body: a larger one is error `-32600` "Request too large" (import bigger CSV/PDF files with the REST multipart upload).
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
 - `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
@@ -1432,6 +1476,7 @@ Response `200`:
 | `depot.update` | `uuid`, `name`, `referenceAccountUuid`, `note`, `retired` |
 | `depot.delete` | `uuid` (only without transactions) |
 | `instrument.create` | `name`, `isin`, `wkn`, `ticker`, `currency`, `targetCurrency`, `calendar`, `feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `note`, `fetchQuotes` |
+| `instrument.createFromSearch` | `offer` (offer id of a search hit, section 15), `currency` (the unit the quotes come in, as `quote-preview` states it; required when the listing states none, any other currency is refused; left out, the security gets that unit), optional `name` (default: as the offer's source writes it, which can differ from the hit's `name`), `isin`, `wkn` (default: the hit's), `note`, `manualQuotes` (`true` = feed `MANUAL`). PP's own search result creates the security, so feed, feed URL and feed properties are what PP desktop stores. The offer is looked up before any lock is taken; the historical quotes load in the background after the commit and arrive with a later revision (`result.quotesPending`). Errors: `422 search-offer-invalid`, `search-currency-required`, `search-currency-mismatch`; `409 instrument-exists`; `404 search-offer-gone`; `503 search-source-unavailable` |
 | `instrument.update` | `uuid` + any field of `instrument.create`, `retired` (empty string clears optional text fields) |
 | `instrument.delete` | `uuid` (only without transactions and savings plans) |
 | `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |

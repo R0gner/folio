@@ -247,6 +247,8 @@ public class McpRoutes {
             case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
             case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"),
                 optInt(args, "limit", QueryParams.SEARCH_LIMIT, 1, QueryParams.MAX_LIMIT));
+            case "folio_get_search_hit" -> writeService.describeSearchHit(reqStr(args, "fileId"), reqStr(args, "key"));
+            case "folio_preview_quotes" -> writeService.previewQuotes(reqStr(args, "fileId"), reqStr(args, "offer"));
             case "folio_list_backups" -> Map.of("fileId", reqStr(args, "fileId"),
                 "backups", writeService.listBackups(reqStr(args, "fileId")));
             case "folio_get_audit_log" -> writeService.listAudit(reqStr(args, "fileId"),
@@ -422,7 +424,7 @@ public class McpRoutes {
 
             ## Mandatory Step-by-Step Workflow
             1. **Inspect Folio State:** Call `folio_list_files`, `folio_list_accounts`, `folio_list_instruments`, and `folio_list_holdings` to map exact `portfolioUuid`, `accountUuid`, and existing securities.
-            2. **Resolve Missing Accounts & Securities:** If the broker has no cash account or depot in Folio yet, create both in ONE `folio_apply_changes` call (`account.create` with `ref: "$cash"`, then `depot.create` with `referenceAccountUuid: "$cash"`). For any new ISIN/ticker in broker data, call `folio_search_securities` and `folio_create_instrument` first.
+            2. **Resolve Missing Accounts & Securities:** If the broker has no cash account or depot in Folio yet, create both in ONE `folio_apply_changes` call (`account.create` with `ref: "$cash"`, then `depot.create` with `referenceAccountUuid: "$cash"`). For any new ISIN/ticker in broker data, call `folio_search_securities`, then `folio_get_search_hit` with the hit's `key`, and create it with `folio_apply_changes` (`instrument.createFromSearch` with the id of a READY offer in the broker's currency). Use `folio_create_instrument` only for a security no source knows.
             3. **Mandatory Dry-Run:** Call `folio_create_transactions` with `dryRun: true`, `skipDuplicates: true`, and a deterministic `externalId` on every item. Inspect all `created`, `skippedDuplicates`, and `warnings`.
             4. **Commit Batch:** Only after dry-run is clean, call `folio_create_transactions` with `dryRun: false`. Record the returned `backupId`.
             5. **Mandatory Reconciliation:** Call `folio_reconcile_portfolio` comparing live broker holdings & cash balances against Folio.
@@ -492,9 +494,14 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_list_attributes", "List custom attribute types (id, target, kind) and the values set on securities, cash accounts, depots and savings plans.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
-        tools.add(tool("folio_search_securities", "Search PP Core security providers (Yahoo Finance, Portfolio Report) by ISIN, ticker, or name. One hit per security: ticker/currency are its primary market, markets lists every listing; totalCount says how many hits exist beyond limit.",
+        tools.add(tool("folio_search_securities", "Search every online source of Portfolio Performance at once by ISIN, WKN, ticker, or name, best match first. One hit per security: ticker/currency are its primary market, markets lists every listing, currency is null when no source states it; totalCount says how many hits exist beyond limit. To add a hit to a file, pass its key to folio_get_search_hit.",
             objSchema(Map.of("query", strProp("Search query (ISIN, ticker, or name)"),
                 "limit", intProp("Max hits (default 50, max 1000)")), List.of("query"))));
+        tools.add(tool("folio_get_search_hit", "Everything the sources know about one hit of folio_search_securities, for a file: whether the file already has it (securityUuid), and its listings, the best one for the file first, each with its quote offers (state READY, or NEEDS_LOGIN / NEEDS_KEY). Create the security with folio_apply_changes, operation instrument.createFromSearch, and the id of the chosen offer.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "key", strProp("key of the search hit, e.g. DE000BAY0017")),
+                List.of("fileId", "key"))));
+        tools.add(tool("folio_preview_quotes", "Closing prices of the last three months for an offer of folio_get_search_hit, and the currency they are in. Saves nothing. Use it to check an offer, and to learn the currency when the listing states none.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"), "offer", strProp("id of the offer")), List.of("fileId", "offer"))));
         tools.add(tool("folio_list_backups", "List Pre-Write Snapshot Backups for a file.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_get_audit_log", "Get append-only audit log entries for a file, newest first (paged with limit/offset).",

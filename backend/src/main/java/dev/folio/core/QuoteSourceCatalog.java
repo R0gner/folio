@@ -57,6 +57,9 @@ public final class QuoteSourceCatalog {
                          boolean required, String helpUrl) {}
 
     public static final String PP = PortfolioPerformanceFeed.ID;
+    public static final String COINGECKO = CoinGeckoQuoteFeed.ID;
+    /** Dividend dates and master data only, no quotes. */
+    public static final String DIVVYDIARY = "DIVVYDIARY";
 
     private static final List<Source> SOURCES = List.of(
         new Source(PP, "Portfolio Performance", Kind.ACCOUNT, List.of(), Set.of(PortfolioPerformanceFeed.ID), true,
@@ -78,7 +81,7 @@ public final class QuoteSourceCatalog {
         new Source(CoinGeckoQuoteFeed.ID, "CoinGecko", Kind.API_KEY,
             List.of("COINGECKO_API_KEY", "COINGECKO_DEMO_API_KEY"), Set.of(CoinGeckoQuoteFeed.ID), false,
             "https://www.coingecko.com/en/api"),
-        new Source("DIVVYDIARY", "DivvyDiary", Kind.API_KEY, List.of("DIVVYDIARY_API_KEY"), Set.of(), false,
+        new Source(DIVVYDIARY, "DivvyDiary", Kind.API_KEY, List.of("DIVVYDIARY_API_KEY"), Set.of(), false,
             "https://divvydiary.com/")
     );
 
@@ -186,6 +189,14 @@ public final class QuoteSourceCatalog {
             if (!uuids.isEmpty()) result.put(source.id(), uuids);
         }
         return result;
+    }
+
+    /** Whether PP's quote service wants a login for this ticker; its sample tickers work without one. */
+    public static boolean ppNeedsLogin(String ticker) {
+        Security probe = new Security(ticker, null);
+        probe.setFeed(PP);
+        probe.setTickerSymbol(ticker);
+        return feed(PortfolioPerformanceFeed.class).map(f -> !f.requireAuthentication(List.of(probe)).isEmpty()).orElse(true);
     }
 
     /** PP's discontinued Portfolio Report feed; its securities need another feed (e.g. PP's quote service). */

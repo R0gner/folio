@@ -333,14 +333,14 @@ features:
     status: open
     since: null
   api:
-    status: partial
-    since: 0.2.0
-    note: Suche + instrument.create; keine Börsenliste (markets), Feed-Properties des Treffers (PP/CoinGecko) gehen verloren; Kursvorschau erst 0.2.8 (test-feed)
+    status: done
+    since: 0.3.4
+    note: alle 8 Anbieter parallel, Börsenliste, Kursvorschau; instrument.createFromSearch legt mit den Feed-Einstellungen von PP an
   sources:
   - 'handbuch: en/getting-started/adding-securities.md'
   - 'client: SearchSecurityWizard'
   - 'core: SecuritySearchProvider (8)'
-  - 'folio: folio_search_securities'
+  - 'folio: /files/{id}/search/securities, instrument.createFromSearch, folio_search_securities'
 - id: WP-04
   area: WP
   name: Wertpapier manuell anlegen
@@ -378,9 +378,9 @@ features:
     since: null
     note: kein Anlegen von Wertpapieren in der Web-UI
   api:
-    status: partial
-    since: 0.2.0
-    note: Suche + instrument.create mit Feed COINGECKO/Ticker; Coin-ID-Property nicht setzbar
+    status: done
+    since: 0.3.4
+    note: über die Wertpapiersuche (instrument.createFromSearch), mit Coin-ID wie in PP
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: NewDomainElementHandler'
@@ -805,10 +805,12 @@ features:
     status: open
     since: null
   api:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.4
+    note: Kursquellen je Börse über /search/securities/{ISIN}, mit Kursvorschau; nur einzeln, übernehmen per instrument.update ohne Feed-Properties
   sources:
   - 'client: FindQuoteProviderDialog'
+  - 'folio: /files/{id}/search/securities/{key}'
 - id: KUR-08
   area: KUR
   name: 'Kursquelle: PP-Kursdienst'

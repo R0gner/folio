@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.benmanes.caffeine.cache.Ticker;
 import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.core.search.QuoteProbe;
+import dev.folio.core.search.SecuritySource;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
@@ -18,6 +21,7 @@ import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PersistenceService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.QuoteUpdateService;
+import dev.folio.service.SecuritySearchService;
 import dev.folio.service.WriteService;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -27,6 +31,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -42,15 +47,17 @@ final class TestApp implements AutoCloseable {
     final HttpClient http = HttpClient.newHttpClient();
     private final FolioServer server;
     private final QuoteUpdateService quotes;
+    private final SecuritySearchService search;
     private int rpcId;
 
     private TestApp(Path dataDir, PortfolioRegistry registry, QuoteSourceService quoteSources,
-                    FolioServer server, QuoteUpdateService quotes, int port) {
+                    FolioServer server, QuoteUpdateService quotes, SecuritySearchService search, int port) {
         this.dataDir = dataDir;
         this.registry = registry;
         this.quoteSources = quoteSources;
         this.server = server;
         this.quotes = quotes;
+        this.search = search;
         this.base = "http://127.0.0.1:" + port;
     }
 
@@ -85,7 +92,18 @@ final class TestApp implements AutoCloseable {
         return startServer(dataDir, null, readOnly);
     }
 
+    /** On a copy of the sample file, with these search sources instead of none. */
+    static TestApp startWithSearch(Path dataDir, List<SecuritySource> sources) throws Exception {
+        Files.copy(sampleFixture(), dataDir.resolve("sample.xml"));
+        return startServer(dataDir, null, false, sources);
+    }
+
     private static TestApp startServer(Path dataDir, Path staticDir, boolean readOnly) throws Exception {
+        return startServer(dataDir, staticDir, readOnly, List.of());
+    }
+
+    private static TestApp startServer(Path dataDir, Path staticDir, boolean readOnly, List<SecuritySource> sources)
+            throws Exception {
         FolioConfig config = new FolioConfig(
             0, dataDir, staticDir, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
@@ -101,10 +119,15 @@ final class TestApp implements AutoCloseable {
         quoteSources.start(false);
         quotes.setQuoteSources(quoteSources);
         writeService.setQuoteSources(quoteSources);
+        SecuritySearchService search = new SecuritySearchService(registry, quoteSources, sources,
+            SecuritySearchService.Timing.DEFAULT, Ticker.systemTicker(), QuoteProbe::fetch);
+        writeService.setSearch(search);
+        NoticeService notices = new NoticeService(quoteSources, null, registry);
+        notices.setSearch(search);
         FolioServer server = new FolioServer(config, registry, calc, quotes, writeService,
-            new ImportService(writeService.executor()), rules, quoteSources, new NoticeService(quoteSources, null, registry));
+            new ImportService(writeService.executor()), rules, quoteSources, notices);
         int port = server.start(0);
-        return new TestApp(dataDir, registry, quoteSources, server, quotes, port);
+        return new TestApp(dataDir, registry, quoteSources, server, quotes, search, port);
     }
 
     FolioServer server() {
@@ -187,6 +210,7 @@ final class TestApp implements AutoCloseable {
     @Override
     public void close() {
         quotes.close();
+        search.close();
         server.close();
         registry.close();
     }

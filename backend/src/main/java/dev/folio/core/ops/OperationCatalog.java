@@ -2,6 +2,7 @@ package dev.folio.core.ops;
 
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.core.search.OfferResolver;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -17,11 +18,13 @@ public final class OperationCatalog {
 
     private final Map<String, Operation<?>> byName = new LinkedHashMap<>();
 
-    public OperationCatalog(PortfolioWriteAdapter writeAdapter, PortfolioImportAdapter importAdapter) {
+    /** @param offers turns the offer ids of the security search into securities */
+    public OperationCatalog(PortfolioWriteAdapter writeAdapter, PortfolioImportAdapter importAdapter, OfferResolver offers) {
         List<Operation<?>> ops = new ArrayList<>();
         ops.addAll(FileOps.all());
         ops.addAll(AccountOps.all());
         ops.addAll(InstrumentOps.all(writeAdapter));
+        ops.add(CreateFromSearch.operation(offers));
         ops.addAll(TransactionOps.all(writeAdapter));
         ops.addAll(TaxonomyOps.all());
         ops.addAll(WatchlistOps.all());

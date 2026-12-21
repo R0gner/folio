@@ -27,7 +27,7 @@ public class NoticeService {
 
     /**
      * @param kind     stable type the UI translates ({@code quote-source-missing}, ...)
-     * @param count    affected items (e.g. securities)
+     * @param count    affected items (e.g. securities), or failed searches in a row for {@code search-source-failed}
      * @param sourceId quote source the notice is about, if any
      * @param action   where it is fixed ({@code quote-sources})
      * @param message  English one-liner for agents (MCP) and logs
@@ -35,7 +35,7 @@ public class NoticeService {
     public record Notice(
         String id,
         @Doc(allowed = {"quote-source-missing", "quote-source-expired", "quote-key-rejected", "quote-refresh-failed",
-            "quote-feed-discontinued", "file-unreadable"}) String kind,
+            "quote-feed-discontinued", "search-source-failed", "file-unreadable"}) String kind,
         @Doc(allowed = {"warning", "error"}) String severity,
         int count,
         @Nullable String sourceId,
@@ -62,6 +62,12 @@ public class NoticeService {
     private final QuoteSourceService quoteSources;
     private final ErrorLogService errorLogService;
     private final PortfolioRegistry registry;
+    private volatile SecuritySearchService search;
+
+    /** Adds the search sources whose stored key does not work. */
+    public void setSearch(SecuritySearchService search) {
+        this.search = search;
+    }
 
     public NoticeService(QuoteSourceService quoteSources) {
         this(quoteSources, null, null);
@@ -143,6 +149,16 @@ public class NoticeService {
                 feedId, name, sample, source.isPresent() ? "quote-sources" : null,
                 "Last quote refresh: " + securities(count) + " from " + name + " failed (" + sample + ").", items));
         });
+
+        // Only sources with a stored key; one whose key is already reported above needs no second notice.
+        List<SecuritySearchService.FailingSource> failing = search == null ? List.of() : search.failingSources();
+        Set<String> known = notices.stream().map(Notice::sourceId).collect(Collectors.toSet());
+        for (SecuritySearchService.FailingSource f : failing) {
+            if (known.contains(f.id())) continue;
+            notices.add(new Notice("search-source-failed:" + f.id(), "search-source-failed", "warning", f.failures(), f.id(),
+                f.name(), f.error(), "quote-sources", "The security search got no answer from " + f.name() + " "
+                    + f.failures() + " times in a row (" + f.error() + "). Check its API key under Quote sources.", List.of()));
+        }
 
         notices.sort(Comparator.comparing((Notice n) -> -n.count()));
         // A file that no longer loads after an external edit: Folio serves its last loaded state (#224).

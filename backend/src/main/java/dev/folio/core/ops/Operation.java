@@ -1,5 +1,6 @@
 package dev.folio.core.ops;
 
+import java.util.function.Function;
 import name.abuchen.portfolio.model.Client;
 
 /**
@@ -21,6 +22,15 @@ public interface Operation<I> {
 
     OpOutcome apply(Client client, I input, OpContext ctx);
 
+    /**
+     * Fetches what the operation needs from the network, null when it needs nothing. The executor runs it before
+     * it takes any lock and hands the result to every {@link #apply} as {@link OpContext#prepared()}. Refs in the
+     * input are not bound yet.
+     */
+    default Function<I, Object> preparation() {
+        return null;
+    }
+
     /** Audit action recorded when this operation is committed on its own. */
     default String auditAction() {
         return name().toUpperCase(java.util.Locale.ROOT).replace('.', '_');
@@ -36,8 +46,13 @@ public interface Operation<I> {
     }
 
     static <I> Operation<I> of(String name, String description, Class<I> inputType, String auditAction, Body<I> body) {
-        record Simple<I>(String name, String description, Class<I> inputType, String audit, Body<I> body)
-                implements Operation<I> {
+        return of(name, description, inputType, auditAction, null, body);
+    }
+
+    static <I> Operation<I> of(String name, String description, Class<I> inputType, String auditAction,
+                               Function<I, Object> preparation, Body<I> body) {
+        record Simple<I>(String name, String description, Class<I> inputType, String audit,
+                         Function<I, Object> preparation, Body<I> body) implements Operation<I> {
             @Override
             public OpOutcome apply(Client client, I input, OpContext ctx) {
                 return body.apply(client, input, ctx);
@@ -48,6 +63,6 @@ public interface Operation<I> {
                 return audit != null ? audit : Operation.super.auditAction();
             }
         }
-        return new Simple<>(name, description, inputType, auditAction, body);
+        return new Simple<>(name, description, inputType, auditAction, preparation, body);
     }
 }

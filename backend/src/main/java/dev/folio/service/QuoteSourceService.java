@@ -209,6 +209,17 @@ public class QuoteSourceService implements AutoCloseable {
         return s.keys().stream().anyMatch(st.keys::containsKey);
     }
 
+    /** Whether a key of this source is stored (also for sources that work without one). */
+    public boolean hasKey(String sourceId) {
+        State st = state;
+        return QuoteSourceCatalog.byId(sourceId).stream().flatMap(s -> s.keys().stream()).anyMatch(st.keys::containsKey);
+    }
+
+    /** Changes with every change of the source's keys. */
+    public String keyVersion(String sourceId) {
+        return state.revision(sourceId);
+    }
+
     public boolean ppLoginExpired() {
         return pp != null && !pp.isLoggedIn() && state.ppLoginKnown;
     }
@@ -280,6 +291,14 @@ public class QuoteSourceService implements AutoCloseable {
                 .map(f -> new QuoteFailure(f.securityUuid(), f.securityName(), f.feedId(), maskKeys(f.message())))
                 .toList());
         });
+    }
+
+    /** Called after quotes of single securities were loaded; the other securities' failures stay. */
+    public void recordRefresh(String fileId, Set<String> securityUuids, List<QuoteFailure> failures) {
+        List<QuoteFailure> all = new ArrayList<>(state.lastRefreshFailures.getOrDefault(fileId, List.of()));
+        if (!all.removeIf(f -> securityUuids.contains(f.securityUuid())) && failures.isEmpty()) return;
+        all.addAll(failures);
+        recordRefresh(fileId, all);
     }
 
     /** Removes all per-file state stored for a deleted portfolio file. */

@@ -58,7 +58,9 @@ public final class SearchModels {
      * One trading venue of a security.
      *
      * @param currency null when no source states it (Yahoo's search does not): the caller has to choose one,
-     *                 it is never silently the file's base currency
+     *                 it is never silently the file's base currency. The security gets the unit its quotes really
+     *                 come in, which {@link QuotePreview#currency} states; a feed may differ from the listing, for
+     *                 example in pence (GBX) instead of pounds (GBP), which is a factor of 100
      */
     public record SecurityListing(
         @Nullable String ticker,
@@ -87,7 +89,9 @@ public final class SearchModels {
     public record QuotePreview(
         String offer,
         String feed,
-        @Nullable @Doc("Currency of the quotes, null when neither listing nor feed states it") String currency,
+        @Nullable @Doc("Unit the quotes really come in and the only currency instrument.createFromSearch accepts for this offer; "
+            + "goes before the listing's currency where they differ. Null when neither listing nor feed states it")
+        String currency,
         int priceCount,
         @Nullable LocalDate firstDate,
         @Nullable LocalDate lastDate,
