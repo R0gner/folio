@@ -179,10 +179,14 @@ public final class HitMerger {
         return g.hits.stream().sorted(Comparator.comparingInt((SourceHit h) -> sourceOrder.indexOf(h.sourceId()))).toList();
     }
 
-    /** Exchanges abbreviate in capitals ("VANG FTSE AW USDA"); another source may know the real name. */
+    /**
+     * Exchanges abbreviate in capitals ("VANG FTSE AW USDA") and Yahoo cuts some names off ("Vanguard FTSE
+     * All-World UCITS E"); another hit may have the whole one.
+     */
     private static String name(List<SourceHit> hits) {
-        return hits.stream().map(SourceHit::name).filter(n -> !n.equals(n.toUpperCase(Locale.ROOT))).findFirst()
-            .orElse(hits.get(0).name());
+        List<String> names = hits.stream().map(SourceHit::name).toList();
+        String name = names.stream().filter(n -> !n.equals(n.toUpperCase(Locale.ROOT))).findFirst().orElse(names.get(0));
+        return names.stream().filter(n -> n.startsWith(name)).max(Comparator.comparingInt(String::length)).orElse(name);
     }
 
     private static @Nullable String wkn(Group g) {

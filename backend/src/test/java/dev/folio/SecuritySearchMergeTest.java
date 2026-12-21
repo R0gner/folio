@@ -97,6 +97,16 @@ class SecuritySearchMergeTest {
     }
 
     @Test
+    void theNameIsNeitherTheExchangesAbbreviationNorCutOff() {
+        String whole = "Vanguard FTSE All-World UCITS ETF USD Accumulation";
+        List<SecurityHit> hits = merge(EURO_FILE, "vanguard",
+            from("PP", "vanguard", pp("VANG FTSE AW USDA", "IE00BK5BQT80", "ETF", "VWCE.DE EUR XETR", "VWRA.L USD XLON")),
+            from("YAHOO", "vanguard", yahoo("Vanguard FTSE All-World UCITS E", "IE00BK5BQT80.SG", "STU"), yahoo(whole, "VWRA.L", "LSE")));
+        assertEquals(List.of(whole), names(hits));
+        assertEquals("SAP SE", merge(EURO_FILE, "sap", from("PP", "sap", pp("SAP SE", "DE0007164600", "Common Stock", "SAP.DE EUR XETR"))).get(0).name());
+    }
+
+    @Test
     void aTickerThatIsAnIsinIdentifiesTheSecurity() {
         List<SecurityHit> hits = merge(EURO_FILE, "vanguard", from("YAHOO", "vanguard", yahoo("Vanguard FTSE All-World", "IE00BK5BQT80.SG", "STU")),
             from("PP", "vanguard", pp("VANG FTSE AW USDA", "IE00BK5BQT80", "ETF", "VWCE.DE EUR XETR")));
