@@ -1,22 +1,26 @@
 package dev.folio.service;
 
-import dev.folio.core.ErrorCode;
-import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.AsyncCache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.*;
+import dev.folio.core.report.PeriodReports;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Supplier;
 
 /**
  * Application service providing cached, read-locked portfolio calculations.
- * Every cache key includes (fileId, revision) so writes/reloads automatically bypass stale entries.
+ * Every cache key includes (fileId, revision) so writes/reloads automatically bypass stale entries, and
+ * identical requests running at the same time share one computation.
  */
 public class CalculationService {
 
@@ -24,6 +28,8 @@ public class CalculationService {
         String fileId,
         long revision,
         long generation,
+        /** Reports without an end date run up to today. */
+        LocalDate today,
         String operation,
         String filter,
         LocalDate from,
@@ -34,7 +40,7 @@ public class CalculationService {
 
     private final PortfolioRegistry registry;
     private final PortfolioClientAdapter adapter;
-    private final Cache<CacheKey, Object> cache;
+    private final AsyncCache<CacheKey, Object> cache;
     /** Bumped by {@link #invalidateAll()}, so a calculation still running across it is never served. */
     private final AtomicLong generation = new AtomicLong();
 
@@ -44,7 +50,7 @@ public class CalculationService {
         this.cache = Caffeine.newBuilder()
             .maximumSize(500)
             .expireAfterWrite(Duration.ofMinutes(10))
-            .build();
+            .buildAsync();
     }
 
     public AccountsSummary getAccounts(String fileId, LocalDate asOf, String currency) {
@@ -61,18 +67,21 @@ public class CalculationService {
     }
 
     public OverviewReport getOverview(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
-        return computeCached(fileId, "overview", filter, from, to, currency, null,
-            managed -> adapter.computeOverview(fileId, managed.client(), filter, from, to, currency));
+        return getPeriodReports(fileId, filter, from, to, currency).overview();
+    }
+
+    public PerformanceReport getPerformance(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return getPeriodReports(fileId, filter, from, to, currency).performance();
+    }
+
+    private PeriodReports getPeriodReports(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "period", filter, from, to, currency, null,
+            managed -> adapter.computePeriodReports(fileId, managed.client(), filter, from, to, currency));
     }
 
     public HoldingsReport getHoldings(String fileId, String filter, LocalDate asOf, String currency, boolean includeZero) {
         return computeCached(fileId, "holdings", filter, null, asOf, currency, String.valueOf(includeZero),
             managed -> adapter.computeHoldings(fileId, managed.client(), filter, asOf, currency, includeZero));
-    }
-
-    public PerformanceReport getPerformance(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
-        return computeCached(fileId, "performance", filter, from, to, currency, null,
-            managed -> adapter.computePerformance(fileId, managed.client(), filter, from, to, currency));
     }
 
     public InstrumentDetail getInstrumentDetail(String fileId, String securityUuid, String filter,
@@ -94,8 +103,7 @@ public class CalculationService {
     }
 
     public dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport getReportingPeriods(String fileId) {
-        // keyed by day: the intervals are relative to today
-        return computeCached(fileId, "reporting-periods", null, null, java.time.LocalDate.now(), null, null,
+        return computeCached(fileId, "reporting-periods", null, null, null, null, null,
             managed -> dev.folio.core.ops.ReportingPeriodOps.report(fileId, managed.client()));
     }
 
@@ -149,28 +157,54 @@ public class CalculationService {
                 fileId, managed.client(), filter, currency, status, securityUuid, sortBy, sortDir));
     }
 
+    /**
+     * One computation per key: the first request computes, identical ones arriving meanwhile wait for its result.
+     * They wait before taking any portfolio lock, so this cannot deadlock: the computing request may queue behind a
+     * writer, but nobody waiting here holds a lock that writer needs. A failure reaches the requests already waiting
+     * (same question, same answer) and is forgotten before they wake up, so the next request computes again.
+     */
     @SuppressWarnings("unchecked")
     private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to,
                                 String currency, String extra, java.util.function.Function<ManagedPortfolio, T> compute) {
         ManagedPortfolio managed = registry.require(fileId);
-        CacheKey key = new CacheKey(fileId, managed.revision(), generation.get(), op, filter, from, to, currency, extra);
-        Object existing = cache.getIfPresent(key);
+        CacheKey key = new CacheKey(fileId, managed.revision(), generation.get(), LocalDate.now(), op, filter, from, to, currency, extra);
+        CompletableFuture<Object> own = new CompletableFuture<>();
+        CompletableFuture<Object> existing = cache.asMap().putIfAbsent(key, own);
         if (existing != null) {
-            return (T) existing;
+            return (T) await(existing);
         }
-        T computed = registry.readLocked(fileId, m -> {
-            try {
-                return compute.apply(m);
-            } catch (IllegalArgumentException e) {
-                throw new InvalidQueryException(e.getMessage());
-            }
-        });
-        cache.put(key, computed);
-        return computed;
+        try {
+            T computed = registry.readLocked(fileId, m -> {
+                try {
+                    return compute.apply(m);
+                } catch (CoreValidationException e) {
+                    throw new InvalidQueryException(e.code(), e.params(), e.getMessage());
+                } catch (IllegalArgumentException e) {
+                    throw new InvalidQueryException(e.getMessage());
+                }
+            });
+            own.complete(computed);
+            return computed;
+        } catch (Throwable e) {
+            cache.asMap().remove(key, own);
+            own.completeExceptionally(e);
+            throw e;
+        }
+    }
+
+    private static Object await(CompletableFuture<Object> computation) {
+        try {
+            return computation.join();
+        } catch (CompletionException e) {
+            // the original exception decides the HTTP status and error code
+            if (e.getCause() instanceof RuntimeException cause) throw cause;
+            if (e.getCause() instanceof Error cause) throw cause;
+            throw e;
+        }
     }
 
     public void invalidateAll() {
         generation.incrementAndGet();
-        cache.invalidateAll();
+        cache.synchronous().invalidateAll();
     }
 }

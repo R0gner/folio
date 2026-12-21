@@ -27,19 +27,12 @@ import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.util.Interval;
 
 /** Performance index series (TTWROR, invested capital, deltas) with KPIs and the cash flows behind each transfer. */
-public final class PerformanceReports {
+final class PerformanceReports {
 
     private PerformanceReports() {}
 
-    public static PerformanceReport performance(String fileId, Client rawClient, String filter,
-                                                LocalDate from, LocalDate to, String requestedCurrency) {
-        ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
-        Client client = scope.client();
-        Interval interval = scope.interval(from, to);
-
-        List<Exception> warnings = new ArrayList<>();
-        PerformanceIndex index = PerformanceIndex.forClient(client, scope.converter(), interval, warnings);
-
+    static PerformanceReport performance(ReportScope scope, PerformanceIndex index) {
+        Interval interval = index.getReportInterval();
         LocalDate[] dates = index.getDates();
         long[] totals = index.getTotals();
         long[] invested = index.calculateAbsoluteInvestedCapital();
@@ -70,7 +63,7 @@ public final class PerformanceReports {
             ));
         }
 
-        List<CashflowDay> cashflows = buildCashflowDays(client, scope.converter(), nonZeroTransferByDate);
+        List<CashflowDay> cashflows = buildCashflowDays(scope.client(), scope.converter(), nonZeroTransferByDate);
 
         double startValue = totals.length > 0 ? PpNumberUtil.amount(totals[0]) : 0.0;
         double endValue = totals.length > 0 ? PpNumberUtil.amount(totals[totals.length - 1]) : 0.0;
@@ -97,7 +90,7 @@ public final class PerformanceReports {
         );
 
         return new PerformanceReport(
-            fileId,
+            scope.fileId(),
             scope.filter(),
             scope.currency(),
             interval.getStart(),

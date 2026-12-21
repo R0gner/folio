@@ -32,7 +32,7 @@ class ReportConsistencyTest {
         Client client = loadSample(adapter);
         // The default period starts on the first booking (a deposit), so its flow is part of startValue.
         for (LocalDate from : new LocalDate[] {null, LocalDate.of(2018, 12, 1), LocalDate.of(2019, 4, 1)}) {
-            PerformanceKpis k = adapter.computePerformance("sample", client, "all", from, null, null).kpis();
+            PerformanceKpis k = adapter.computePeriodReports("sample", client, "all", from, null, null).performance().kpis();
             assertEquals(k.absoluteGain(), k.endValue() - k.startValue() - k.netTransfers(), 0.02, "from=" + from);
         }
     }
@@ -43,7 +43,7 @@ class ReportConsistencyTest {
         Client client = loadSample(adapter);
         LocalDate from = LocalDate.of(2018, 12, 31);
         for (String currency : List.of("EUR", "USD")) {
-            OverviewReport overview = adapter.computeOverview("sample", client, "all", from, null, currency);
+            OverviewReport overview = adapter.computePeriodReports("sample", client, "all", from, null, currency).overview();
             DividendsReport dividends = adapter.computeDividends("sample", client, "all", from, null, currency);
             assertEquals(dividends.totalDividends(), overview.kpis().dividends(), 0.02, currency);
         }
