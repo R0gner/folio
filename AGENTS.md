@@ -67,7 +67,7 @@ Dependencies flow strictly **downward**:
 
 Every route is built from the same parts, so a new page is mostly configuration. See [docs/design-system.md](docs/design-system.md) for the full visual and interaction rules. `npm run check` (in `frontend/`) enforces the rules marked ✓; fix the code, don't weaken a rule. A justified one-off exception carries `// folio-allow <rule-id>: <reason>` on or above the line (ESLint rules: `// eslint-disable-next-line <rule> -- <reason>`).
 
-1. **Route** — add the nav entry or detail pattern to `lib/routes.ts` (`NAV_ROUTES`, `DETAIL_ROUTES`). AppShell, back navigation (`useBack`) and nav highlighting read it; never add route regexes elsewhere.
+1. **Route** — add the nav entry or detail pattern to `lib/routes.ts` (`NAV_ROUTES`, `DETAIL_ROUTES`). AppShell, back navigation (`useBack`) and nav highlighting read it; never add route regexes elsewhere. Switching to another nav entry goes through `useOpenSection`, so Back stays hierarchical (section → Overview → out of the app).
 2. **Skeleton** ✓ — `<Page>` → exactly one `<PageHeader>` → content blocks as `<PageSection>` (full-bleed on mobile, card on desktop). No page-level padding/border/bleed classes, no raw `<h1>`.
 3. **Title** — `PageHeader` `section` for overview pages, `detail` for detail pages, `pane` inside master/detail (see section 2). Never set the shell title yourself ✓.
 4. **Data states** ✓ — loading, error and empty go through `QueryState` (or `QueryError` for pages that render progressively, `MutationError` for writes). Shape the loading skeleton like the final layout. No `error instanceof Error` boilerplate; use `errorMessage()` from `lib/errors`.

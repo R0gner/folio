@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
+import { useOpenSection } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
 import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -163,7 +164,7 @@ function FileEditor({
   onDeleted: (deletedName: string, remainingCount: number, nextActiveName: string | null) => void;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const openSection = useOpenSection();
   const { selectedFileId, setSelectedFileId, locale } = usePortfolio();
   const mutation = useDataChangesMutation(file.id);
   const backupsQuery = useFileBackupsQuery(file.id);
@@ -218,7 +219,7 @@ function FileEditor({
                 size="sm"
                 onClick={() => {
                   setSelectedFileId(file.id);
-                  navigate('/');
+                  openSection('/');
                 }}
               >
                 <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />

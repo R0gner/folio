@@ -14,7 +14,7 @@ import { PageActionBar } from '@/components/ui/PageMenu';
 import type { PageAction } from '@/lib/pageActions';
 import { PageActionsContext } from '@/hooks/usePageActions';
 import { useAuth } from '@/hooks/useAuth';
-import { useBack } from '@/hooks/useAppNavigation';
+import { useBack, useOpenSection } from '@/hooks/useAppNavigation';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useStaleScopeReset } from '@/hooks/useScopeOptions';
@@ -159,6 +159,7 @@ function NavItem({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
+  const openSection = useOpenSection();
   const { to, labelKey, icon: Icon, end } = route;
   const label = badge ? `${t(labelKey)} (${badge.count})` : t(labelKey);
   // NavLink would only mark its own URL match as current; detail pages highlight their origin (`active`).
@@ -166,7 +167,10 @@ function NavItem({
   return (
     <Link
       to={to}
-      onClick={onNavigate}
+      onClick={(e) => {
+        openSection(to, e);
+        onNavigate?.();
+      }}
       title={variant === 'sidebar' && collapsed ? label : undefined}
       aria-label={badge ? label : undefined}
       aria-current={isActive ? 'page' : undefined}
@@ -285,6 +289,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!largeTitleShown && barTitle !== mobileTitle) setBarTitle(mobileTitle);
 
   const handleBack = useBack();
+  const openSection = useOpenSection();
 
   const [importSession, setImportSession] = useState(0);
   const openImportWith = useCallback((files?: File[], error?: string) => {
@@ -375,6 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           (collapsed, the expand button then fills the narrow sidebar row), so the logo never disappears. First in the DOM after the skip link, so it is also the first navigation Tab stop. */}
       <NavLink
         to="/"
+        onClick={(e) => openSection('/', e)}
         style={{ transform: `translateX(${collapsed ? '5.5rem' : '1.25rem'})` }}
         className={cn(
           'hidden md:flex print:hidden fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',

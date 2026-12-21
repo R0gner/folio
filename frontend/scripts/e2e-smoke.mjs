@@ -349,6 +349,27 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
             }
           };
           await openChart();
+          if (route === '/') {
+            // Long-press scrub: the value popup must be on top of the fullscreen chart, not behind it.
+            const box = await page.locator('[role="dialog"] canvas').first().boundingBox();
+            const cdp = await context.newCDPSession(page);
+            const at = (dx) => ({ touchPoints: [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }] });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', ...at(0) });
+            const popup = page.locator('body > div:not(#root):not([role="dialog"])').filter({ hasText: 'Inv.' });
+            let dx = 0;
+            const onTop = async () => {
+              dx = (dx + 4) % 40;
+              await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', ...at(dx) });
+              if (!(await popup.count())) return false;
+              const [popupZ, chartZ] = await Promise.all(
+                [popup.first(), page.locator('[role="dialog"]:has(canvas)').first()].map((l) => l.evaluate((el) => Number(getComputedStyle(el).zIndex))),
+              );
+              return popupZ > chartZ;
+            };
+            await page.evaluate(() => new Promise(requestAnimationFrame));
+            await waitUntil(onTop, { timeout: 3000, interval: 60, label: 'the scrub popup on top of the fullscreen chart' });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          }
           await page.evaluate(() => history.back());
           await unchanged('Back');
           await openChart();
@@ -360,6 +381,53 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         }
       } catch (e) {
         problems.push(`fullscreen chart history check failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    // Hierarchical Back (desktop dark on '/'): switching sections never piles up history, not even from a
+    // detail page, an open fullscreen chart or with a double click: Back goes to the Overview, then leaves.
+    if (!phone && theme === 'dark' && route === '/') {
+      const nav = page.locator('aside nav');
+      const at = async (pathname, idx) =>
+        waitUntil(
+          async () => {
+            const now = await page.evaluate(() => ({ path: location.pathname, idx: history.state?.idx }));
+            return now.path === pathname && now.idx === idx;
+          },
+          { timeout: 3000, interval: 30, label: `${pathname} at history position ${idx}` },
+        );
+      const section = (name) => nav.getByRole('link', { name, exact: true });
+      try {
+        for (const [name, pathname] of [['Transactions', '/transactions'], ['Overview', '/'], ['Transactions', '/transactions'], ['Holdings', '/holdings']]) {
+          await section(name).click({ timeout: 3000 });
+          await at(pathname, pathname === '/' ? 0 : 1);
+        }
+        await page.goBack();
+        await at('/', 0);
+        await page.getByRole('button', { name: 'Fullscreen chart' }).click({ timeout: 3000 });
+        await at('/', 1);
+        await section('Dividends').evaluate((el) => {
+          el.click();
+          el.click();
+        });
+        await at('/dividends', 1);
+        const security = page.locator('#folio-main a[href*="/securities/"]').first();
+        await section('Overview').click();
+        await at('/', 0);
+        if (await security.count()) {
+          await security.click({ timeout: 3000 });
+          await waitUntil(() => page.evaluate(() => history.state?.idx === 1), { timeout: 3000, interval: 30, label: 'the security page' });
+          await page.getByRole('button', { name: 'Fullscreen chart' }).click({ timeout: 3000 });
+          await waitUntil(() => page.evaluate(() => history.state?.idx === 2), { timeout: 3000, interval: 30, label: 'its fullscreen chart' });
+          await section('Trades').click();
+          await at('/trades', 1);
+          await page.goBack();
+          await at('/', 0);
+        }
+        await settle('[aria-busy="true"]');
+        await page.goto(baseUrl + route, { waitUntil: 'load' });
+        await settle('[aria-busy="true"]');
+      } catch (e) {
+        problems.push(`hierarchical Back failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     // Interactive touch EditableTitle check (phone dark on /data/taxonomies/:id): tapping either the
