@@ -1,6 +1,5 @@
 import { useCallback, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { isOverlayEntry } from '@/hooks/useHistoryOverlay';
 import { overlayHistory } from '@/hooks/useOverlayEntry';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { saveRouteScroll } from '@/hooks/useScrollRestoration';
@@ -22,7 +21,7 @@ let nextSection: string | null = null;
  */
 export function useOpenSection(): (to: string, event?: MouseEvent) => void {
   const navigate = useNavigate();
-  const { pathname, search, state } = useLocation();
+  const { pathname, search } = useLocation();
   return useCallback(
     (to: string, event?: MouseEvent) => {
       if (event) {
@@ -34,7 +33,11 @@ export function useOpenSection(): (to: string, event?: MouseEvent) => void {
         nextSection = to;
         return;
       }
-      if (to === pathname + search && overlayHistory.pageIndex() === (to === '/' ? 0 : 1) && !isOverlayEntry(state)) return;
+      if (to === pathname + search && overlayHistory.pageIndex() === (to === '/' ? 0 : 1)) {
+        // Already there: only an overlay beside the navigation (the fullscreen chart) gives way.
+        overlayHistory.closeAll();
+        return;
+      }
 
       nextSection = to;
       overlayHistory.rewind(() => {
@@ -45,7 +48,7 @@ export function useOpenSection(): (to: string, event?: MouseEvent) => void {
         else window.scrollTo({ top: 0, behavior: 'instant' });
       });
     },
-    [navigate, pathname, search, state],
+    [navigate, pathname, search],
   );
 }
 

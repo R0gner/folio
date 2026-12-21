@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useHistoryOverlay } from '@/hooks/useHistoryOverlay';
 import { usePerformanceQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 
@@ -16,7 +15,7 @@ import { cn } from '@/lib/cn';
 export function PerformancePanel() {
   const { t } = useTranslation();
   const [chartMode, setChartMode] = useState<'percent' | 'value'>('value');
-  const [fullscreenOpen, setFullscreenOpen] = useHistoryOverlay('chart');
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const performanceQuery = usePerformanceQuery();
   const performanceInitialLoading = !performanceQuery.data && performanceQuery.isPending;
 

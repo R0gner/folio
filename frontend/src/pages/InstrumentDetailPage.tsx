@@ -36,7 +36,6 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useEditActions } from '@/hooks/useEditActions';
-import { useHistoryOverlay } from '@/hooks/useHistoryOverlay';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
@@ -74,7 +73,7 @@ export function InstrumentDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
-  const [fullscreenOpen, setFullscreenOpen] = useHistoryOverlay('chart');
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [scrubStore] = useState(createPriceScrubStore);
   const [modalScrubStore] = useState(createPriceScrubStore);
   const [searchParams] = useSearchParams();
