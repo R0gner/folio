@@ -24,6 +24,8 @@ import name.abuchen.portfolio.util.Interval;
  */
 public final class ReportingPeriodOps {
 
+    private static final String KEY = WellKnownConfigurationSets.REPORTING_PERIODS.getKey();
+
     private ReportingPeriodOps() {}
 
     private static final String CODE_DOC = "PP period code: L{years}Y{months} last years/months, D{n} last days, "
@@ -116,7 +118,7 @@ public final class ReportingPeriodOps {
                         String c = parseValid(code).getCode();
                         if (!next.contains(c)) next.add(c);
                     }
-                    if (set(client).getConfigurations().findAny().isPresent() && codes(client).equals(next)) {
+                    if (ConfigurationSets.read(client, KEY).findAny().isPresent() && codes(client).equals(next)) {
                         return OpOutcome.unchanged("reporting-periods", next, "Reporting periods unchanged");
                     }
                     store(client, next);
@@ -126,20 +128,16 @@ public final class ReportingPeriodOps {
     }
 
     public static ReportingPeriodsReport report(String fileId, Client client) {
-        boolean stored = set(client).getConfigurations().findAny().isPresent();
+        boolean stored = ConfigurationSets.read(client, KEY).findAny().isPresent();
         List<PeriodState> periods = codes(client).stream()
             .map(ReportingPeriod::tryFrom).flatMap(Optional::stream)
             .map(ReportingPeriodOps::describe).toList();
         return new ReportingPeriodsReport(fileId, stored, periods);
     }
 
-    private static ConfigurationSet set(Client client) {
-        return client.getSettings().getConfigurationSet(WellKnownConfigurationSets.REPORTING_PERIODS);
-    }
-
     /** The stored codes, or PP desktop's defaults while the file holds none. */
     private static List<String> codes(Client client) {
-        List<String> stored = new ArrayList<>(set(client).getConfigurations().map(Configuration::getData)
+        List<String> stored = new ArrayList<>(ConfigurationSets.read(client, KEY).map(Configuration::getData)
             .filter(c -> c != null && !c.isBlank()).toList());
         if (!stored.isEmpty()) return stored;
         List<String> defaults = new ArrayList<>();
@@ -148,7 +146,7 @@ public final class ReportingPeriodOps {
     }
 
     private static void store(Client client, List<String> codes) {
-        ConfigurationSet set = set(client);
+        ConfigurationSet set = ConfigurationSets.forUpdate(client, KEY);
         set.clear();
         // same shape PP desktop writes (ReportingPeriods#storeReportingPeriods)
         codes.forEach(code -> set.add(new Configuration("", "", code)));

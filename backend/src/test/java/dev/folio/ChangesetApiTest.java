@@ -166,7 +166,7 @@ class ChangesetApiTest {
 
     @Test
     void restAndMcpExposeTheSameCatalogWithGeneratedSchemas() throws Exception {
-        OperationCatalog catalog = new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter());
+        OperationCatalog catalog = new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter(), (offer, manual) -> null);
         Set<String> names = new HashSet<>();
         catalog.all().forEach(op -> names.add(op.name()));
 

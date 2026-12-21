@@ -7,6 +7,9 @@ import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.core.model.SearchModels.QuotePreview;
+import dev.folio.core.model.SearchModels.SecurityHit;
+import dev.folio.core.model.SearchModels.SecuritySearchReport;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.model.WriteModels.*;
@@ -44,6 +47,7 @@ public class WriteService {
     private final OperationCatalog catalog;
     private final PortfolioClientAdapter readAdapter;
     private volatile QuoteSourceService quoteSources;
+    private volatile SecuritySearchService search;
     /** Serializes the last name check and move of new files (create, import) and file deletion. */
     private final Object newFileLock = new Object();
 
@@ -70,6 +74,10 @@ public class WriteService {
         this.quoteSources = quoteSources;
     }
 
+    public void setSearch(SecuritySearchService search) {
+        this.search = search;
+    }
+
     public WriteService(
             FolioConfig config,
             PortfolioRegistry registry,
@@ -86,7 +94,8 @@ public class WriteService {
         this.auditLog = auditLog;
         this.accountingRules = accountingRules;
         this.readAdapter = readAdapter;
-        this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter());
+        this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter(),
+            (offer, manualQuotes) -> requireSearch().resolve(offer, manualQuotes));
         this.executor = new MutationExecutor(config, registry, readAdapter, persistence, calculations, auditLog, catalog);
     }
 
@@ -404,8 +413,30 @@ public class WriteService {
             dev.folio.core.ops.TaxonomyOps.describe(fileId, managed.client())));
     }
 
+    /** Every search source at once, independent of a file. */
     public SecuritySearchResponse searchSecurities(String query, int limit) {
-        return runCore(() -> writeAdapter.searchSecurities(query, limit));
+        return requireSearch().searchAll(query, limit);
+    }
+
+    /** Global search over the file and every online source; see {@link dev.folio.core.model.SearchModels}. */
+    public SecuritySearchReport searchSecurities(String fileId, String query, int answered, int limit) {
+        return requireSearch().search(fileId, query, answered, limit);
+    }
+
+    /** One hit with every source asked specifically for it, so listings and offers are complete. */
+    public SecurityHit describeSearchHit(String fileId, String key) {
+        return requireSearch().describe(fileId, key);
+    }
+
+    /** Downloads recent quotes of an offer; never writes. */
+    public QuotePreview previewQuotes(String fileId, String offer) {
+        return runCore(() -> requireSearch().preview(fileId, offer));
+    }
+
+    private SecuritySearchService requireSearch() {
+        SecuritySearchService s = search;
+        if (s == null) throw new IllegalStateException("The security search is not wired.");
+        return s;
     }
 
     public InstrumentMutationResponse createInstrument(String fileId, InstrumentOps.CreateInput input,

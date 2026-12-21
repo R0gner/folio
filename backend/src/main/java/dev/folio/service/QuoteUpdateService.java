@@ -1,7 +1,12 @@
 package dev.folio.service;
 
+import dev.folio.core.CodedException;
 import dev.folio.core.ErrorCode;
+import dev.folio.core.ErrorReporter;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.QuoteDownload;
+import dev.folio.core.QuoteSourceCatalog;
+import dev.folio.core.model.CoreModels.QuoteFailure;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.ops.OpOutcome;
@@ -13,11 +18,19 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Security;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,13 +66,23 @@ public class QuoteUpdateService implements AutoCloseable {
     private MutationExecutor mutations;
     private AuditLogService auditLog;
 
+    /** Loads quotes of new securities one after the other; more than this waits for the nightly refresh. */
+    private final ThreadPoolExecutor loader = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS,
+        new LinkedBlockingQueue<>(200), r -> {
+            Thread t = new Thread(r, "folio-quote-load");
+            t.setDaemon(true);
+            return t;
+        }, new ThreadPoolExecutor.DiscardPolicy());
+
     /**
-     * Manual refreshes run through the executor (pre-write snapshot + audit, #125); the scheduled refresh
-     * saves directly and only writes an audit entry, so it never fills the snapshot slots.
+     * Manual refreshes run through the executor (pre-write snapshot + audit, #125); the scheduled refresh and
+     * the first quotes of a new security save directly and only write an audit entry, so they never fill the
+     * snapshot slots.
      */
     public void setMutations(MutationExecutor mutations, AuditLogService auditLog) {
         this.mutations = mutations;
         this.auditLog = auditLog;
+        mutations.setQuoteLoader(this::loadInBackground);
     }
 
     /** Credentials gate: feeds without key/login are skipped, failures feed the notices. */
@@ -86,6 +109,7 @@ public class QuoteUpdateService implements AutoCloseable {
         this.schedulerEnabled = schedulerEnabled;
         this.scheduleHourUtc = Math.max(0, Math.min(23, scheduleHourUtc));
         this.readOnly = readOnly;
+        loader.allowCoreThreadTimeOut(true);
     }
 
     public void startScheduler() {
@@ -120,7 +144,7 @@ public class QuoteUpdateService implements AutoCloseable {
                     file.id(), result.updatedSecurities(), result.failedSecurities(), result.saved());
             } catch (Exception e) {
                 log.warn("Nightly quote refresh failed for '{}': {}", file.id(), e.getMessage());
-                if (e instanceof RuntimeException) dev.folio.core.ErrorReporter.report("Nightly quote refresh", e);
+                if (e instanceof RuntimeException) ErrorReporter.report("Nightly quote refresh", e);
             }
         }
     }
@@ -156,15 +180,65 @@ public class QuoteUpdateService implements AutoCloseable {
         return result(fileId, response.revision(), core, response.changed(), start);
     }
 
-    /** The nightly refresh: saves directly (the daily backup is its restore point) and writes an audit entry. */
+    /** The nightly refresh of every security. */
     private QuoteRefreshResult refreshScheduled(String fileId) throws IOException {
-        requireWritable();
-        long start = System.currentTimeMillis();
         updateExchangeRates();
+        return saveWithoutSnapshot(fileId, "scheduler", client -> fetch(fileId, client));
+    }
+
+    /**
+     * Loads the quotes of securities that just got a feed. Nobody waits for it: the caller's change is saved, and
+     * what fails here is reported in the notices and retried by the next refresh.
+     */
+    private void loadInBackground(String fileId, List<String> securityUuids) {
+        loader.execute(() -> {
+            try {
+                load(fileId, Set.copyOf(securityUuids));
+            } catch (Exception e) {
+                log.warn("Loading quotes of new securities of '{}' failed: {}", fileId, QuoteSourceCatalog.redact(e.getMessage()));
+                if (e instanceof RuntimeException && !(e instanceof CodedException)) ErrorReporter.report("Loading quotes of a new security", e);
+            }
+        });
+    }
+
+    private void load(String fileId, Set<String> securityUuids) throws IOException {
+        // The download takes seconds, so it works on copies and no lock is held.
+        Map<String, Security> copies = registry.readLocked(fileId, m -> {
+            Map<String, Security> out = new LinkedHashMap<>();
+            m.client().getSecurities().stream().filter(s -> securityUuids.contains(s.getUUID()))
+                .forEach(s -> out.put(s.getUUID(), s.deepCopy()));
+            return out;
+        });
+        if (copies.isEmpty()) return;
+        updateExchangeRates();
+        Client scratch = new Client();
+        copies.values().forEach(scratch::addSecurity);
+        QuoteRefreshCoreResult fetched = adapter.refreshQuotes(scratch, quoteSources == null ? id -> true : quoteSources::feedReady);
+        if (quoteSources != null) {
+            Map<String, String> originals = new HashMap<>();
+            copies.forEach((uuid, copy) -> originals.put(copy.getUUID(), uuid));
+            quoteSources.recordRefresh(fileId, copies.keySet(), fetched.failures().stream().map(f -> new QuoteFailure(
+                originals.get(f.securityUuid()), f.securityName(), f.feedId(), f.message())).toList());
+        }
+        if (fetched.updatedSecurities() == 0) return;
+        saveWithoutSnapshot(fileId, "folio", client -> {
+            int updated = 0;
+            for (Security live : client.getSecurities()) {
+                Security copy = copies.get(live.getUUID());
+                if (copy != null && QuoteDownload.adopt(copy, live)) updated++;
+            }
+            return new QuoteRefreshCoreResult(updated, 0, 0, List.of(), List.of(), 0, List.of());
+        });
+    }
+
+    /** Changes prices only: saved without snapshot (the daily backup is the restore point), with an audit entry. */
+    private QuoteRefreshResult saveWithoutSnapshot(String fileId, String source, Function<Client, QuoteRefreshCoreResult> update)
+            throws IOException {
+        long start = System.currentTimeMillis();
         return registry.writeLocked(fileId, managed -> {
             // Fix #8: Verify optimistic guard before mutating, and rollback/poison if save fails
             persistence.verifyOptimisticGuard(managed);
-            QuoteRefreshCoreResult coreResult = fetch(fileId, managed.client());
+            QuoteRefreshCoreResult coreResult = update.apply(managed.client());
             boolean saved = false;
             if (coreResult.updatedSecurities() > 0) {
                 try {
@@ -176,7 +250,7 @@ public class QuoteUpdateService implements AutoCloseable {
                 }
                 if (auditLog != null) {
                     String summary = summary(coreResult);
-                    auditLog.append(fileId, "QUOTES_REFRESHED", summary, null, List.of(), "scheduler",
+                    auditLog.append(fileId, "QUOTES_REFRESHED", summary, null, List.of(), source,
                         List.of("quotes.refresh"), List.of(new AuditLogService.ChangeDetail("quotes.refresh", null,
                             List.of(), coreResult.updatedSecurities(), summary)));
                 }
@@ -247,6 +321,7 @@ public class QuoteUpdateService implements AutoCloseable {
 
     @Override
     public void close() {
+        loader.shutdownNow();
         if (scheduler != null) {
             scheduler.shutdownNow();
         }

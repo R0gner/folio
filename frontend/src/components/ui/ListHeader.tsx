@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { OptionList, OptionRow } from '@/components/ui/OptionList';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { SortState } from '@/hooks/useSort';
 import { FROM_TABLET } from '@/lib/breakpoints';
@@ -206,40 +207,34 @@ export function ListHeader<F extends string>({
 
       {sort && (
         <BottomSheet open={sortOpen} onOpenChange={setSortOpen} title={t('list.sort')} phoneOnly>
-          <ul className="-mx-5" role="listbox" aria-label={t('list.sort')}>
+          <OptionList label={t('list.sort')}>
             {sort.options.map((opt) => {
               const active = opt.value === sort.state.sortBy;
               return (
-                <li key={opt.value}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    onClick={() => {
-                      // Tapping the active field flips the direction; another field starts in its default.
-                      if (active) sort.state.toggleDir();
-                      else {
-                        sort.state.setSortField(opt.value);
-                        setSortOpen(false);
-                      }
-                    }}
-                    className={cn(
-                      'w-full flex items-center justify-between min-h-[52px] px-5 text-left text-base cursor-pointer focus:outline-none focus-visible:bg-surface-hover',
-                      active ? 'bg-accent/10 font-semibold text-fg' : 'text-fg hover:bg-surface-hover',
-                    )}
-                  >
-                    {opt.label}
-                    {active &&
-                      (sort.state.sortDir === 'desc' ? (
-                        <ArrowDown className="h-5 w-5 text-accent" aria-label={t('list.descending')} />
-                      ) : (
-                        <ArrowUp className="h-5 w-5 text-accent" aria-label={t('list.ascending')} />
-                      ))}
-                  </button>
-                </li>
+                <OptionRow
+                  key={opt.value}
+                  selected={active}
+                  onSelect={() => {
+                    // Tapping the active field flips the direction; another field starts in its default.
+                    if (active) sort.state.toggleDir();
+                    else {
+                      sort.state.setSortField(opt.value);
+                      setSortOpen(false);
+                    }
+                  }}
+                  marker={
+                    sort.state.sortDir === 'desc' ? (
+                      <ArrowDown className="h-5 w-5 text-accent" aria-label={t('list.descending')} />
+                    ) : (
+                      <ArrowUp className="h-5 w-5 text-accent" aria-label={t('list.ascending')} />
+                    )
+                  }
+                >
+                  {opt.label}
+                </OptionRow>
               );
             })}
-          </ul>
+          </OptionList>
         </BottomSheet>
       )}
 

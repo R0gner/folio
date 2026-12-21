@@ -171,6 +171,7 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | `Intl` formatters only via `lib/format.ts` | none |
 | Zero financial calculation in TypeScript; PP math only from PP core | none (review) |
 | Java DTOs are records | `ArchitectureTest.apiDtosAreRecords`, `dtoRecordsOnlyNestRecords` — CI `Backend` |
+| Reads leave the `Client` unchanged: PP settings lists only through `ConfigurationSets` (PP adds a missing one on access) | `ArchitectureTest.settingsListsOnlyThroughConfigurationSets`, `SettingsReadTest` — CI `Backend` |
 | TS API types match the Java DTOs | `frontend/src/api/generated.ts` and `docs/openapi.json` are generated from the routes (`ApiRouter`) and records (`cd backend && ./gradlew openApi`); `OpenApiContractTest` fails when either is stale; while tests run, `ApiRouter` fails a response with `null` in a non-`@Nullable` field and a handler reading an undeclared parameter — CI `Backend` |
 | Writes keep the file consistent: on disk = in memory = PP reload, cash and share balances add up, a rejected write changes nothing, restoring a write's snapshot undoes it | `WritePropertiesTest` (jqwik: random op sequences on a fixture, fixed seed, 50 tries) — CI `Backend`; 2000 tries, fresh seed — `nightly-backend.yml` |
 | A write never adds orphan references or broken cross entries | `core/Invariants`, checked by `MutationExecutor` after every commit when `-Dfolio.invariants=true` (tests, fuzzing; off in production) — CI `Backend` |

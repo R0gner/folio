@@ -1,6 +1,7 @@
 package dev.folio.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -61,6 +62,30 @@ public final class QuoteDownload {
         if (askLatest) download.guarded(latest, () -> download.storeLatest(latest));
         return new Result(askCloses || askLatest, (closes != null && !askCloses) || (latest != null && !askLatest),
             download.changed, download.seriesReplaced, download.failures.stream().distinct().toList());
+    }
+
+    /**
+     * Stores in {@code live} what {@link #run} loaded into {@code copy}, a copy of the same security made before the
+     * download; false when that changes nothing or the security got another feed in the meantime.
+     */
+    public static boolean adopt(Security copy, Security live) {
+        if (!source(copy).equals(source(live))) return false;
+        boolean first = live.getPrices().isEmpty();
+        boolean changed = live.addAllPrices(copy.getPrices());
+        LatestSecurityPrice latest = copy.getLatest();
+        if (latest != null && (live.getLatest() == null || !latest.getDate().isBefore(live.getLatest().getDate()))
+            && live.setLatest(latest)) changed = true;
+        // Only a series that is the feed's own from start to end counts as loaded; else the next refresh replaces it.
+        Optional<String> identity = copy.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY);
+        if (first && identity.isPresent() && live.setPropertyValue(SecurityProperty.Type.FEED,
+                QuoteFeed.HISTORICAL_DATA_IDENTITY, identity.get())) changed = true;
+        return changed;
+    }
+
+    /** Everything the quotes of a security depend on. */
+    private static List<String> source(Security s) {
+        return Arrays.asList(s.getFeed(), s.getFeedURL(), s.getLatestFeed(), s.getLatestFeedURL(), s.getTickerSymbol(),
+            s.getCurrencyCode());
     }
 
     private static QuoteFeed feed(String id) {

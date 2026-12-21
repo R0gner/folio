@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CheckCircle2, Info, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { CheckCircle2, Info, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -14,6 +14,8 @@ const TONES = {
 
 interface NoticeProps {
   tone?: keyof typeof TONES;
+  /** Replaces the tone's icon. */
+  icon?: LucideIcon;
   children: ReactNode;
   /** Shows a close button. */
   onDismiss?: () => void;
@@ -23,9 +25,10 @@ interface NoticeProps {
 }
 
 /** Inline status line (read-only mode, "saved", tips, data problems). Errors use `ErrorBanner`/`QueryState` instead. */
-export function Notice({ tone = 'info', children, onDismiss, actions, className }: NoticeProps) {
+export function Notice({ tone = 'info', icon, children, onDismiss, actions, className }: NoticeProps) {
   const { t } = useTranslation();
-  const { icon: Icon, className: toneClass, iconClassName } = TONES[tone];
+  const { icon: toneIcon, className: toneClass, iconClassName } = TONES[tone];
+  const Icon = icon ?? toneIcon;
   return (
     <div
       role="status"

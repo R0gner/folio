@@ -43,7 +43,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -55,6 +58,7 @@ import name.abuchen.portfolio.model.Client;
  *
  * <ol>
  *   <li>read-only gate (commits only)</li>
+ *   <li>operations that need the network fetch it now ({@link Operation#preparation}), before any lock</li>
  *   <li>preview: load a throwaway copy of the file (byte-identical to the loaded state, checked by SHA-256)
  *       and apply every change to it. Invalid input fails here, before anything is touched. A dry run
  *       returns this preview.</li>
@@ -64,15 +68,22 @@ import name.abuchen.portfolio.model.Client;
  *       poisons the portfolio. A commit that turns out to change nothing (no new quotes) or that failed
  *       without replacing the file drops its snapshot again</li>
  *   <li>invalidate caches and write one audit entry for the whole changeset</li>
+ *   <li>unlocked again: have the quotes of new securities loaded in the background</li>
  * </ol>
  */
 public class MutationExecutor {
 
     private static final Pattern REF_PATTERN = Pattern.compile("^\\$[A-Za-z0-9_.-]{1,64}$");
 
-    public record PlannedChange(Operation<?> op, String ref, Object input) {}
+    /** @param prepared result of {@link Operation#preparation}, set by the executor */
+    public record PlannedChange(Operation<?> op, String ref, Object input, Object prepared) {
+        public PlannedChange(Operation<?> op, String ref, Object input) {
+            this(op, ref, input, null);
+        }
+    }
 
-    private record Run(List<ChangeResult> results, List<OpOutcome> outcomes, List<WriteWarning> warnings) {
+    private record Run(List<ChangeResult> results, List<OpOutcome> outcomes, List<WriteWarning> warnings,
+                       List<String> newFeeds) {
         boolean changed() {
             return outcomes.stream().anyMatch(OpOutcome::changed);
         }
@@ -86,6 +97,7 @@ public class MutationExecutor {
     private final AuditLogService auditLog;
     private final OperationCatalog catalog;
     private final ObjectMapper strict = JsonInputs.operationInputMapper();
+    private volatile BiConsumer<String, List<String>> quoteLoader = (fileId, securityUuids) -> { };
 
     public MutationExecutor(FolioConfig config, PortfolioRegistry registry, PortfolioClientAdapter readAdapter,
                             PersistenceService persistence, CalculationService calculations,
@@ -97,6 +109,11 @@ public class MutationExecutor {
         this.calculations = calculations;
         this.auditLog = auditLog;
         this.catalog = catalog;
+    }
+
+    /** Where to load quotes of securities a committed changeset gave a feed; called without any lock held. */
+    public void setQuoteLoader(BiConsumer<String, List<String>> quoteLoader) {
+        this.quoteLoader = quoteLoader;
     }
 
     public OperationCatalog catalog() {
@@ -155,7 +172,7 @@ public class MutationExecutor {
     public <I> ChangesetResponse previewOne(String fileId, Operation<I> op, I input, String source,
                                             Consumer<Object> progress) throws IOException {
         String src = source == null || source.isBlank() ? null : source.trim();
-        List<PlannedChange> changes = List.of(new PlannedChange(op, null, input));
+        List<PlannedChange> changes = prepare(fileId, List.of(new PlannedChange(op, null, input)));
         try {
             return registry.readLocked(fileId, managed -> {
                 Run preview = run(loadWorkingCopyUnchecked(managed), changes, true, src, progress);
@@ -166,9 +183,11 @@ public class MutationExecutor {
         }
     }
 
-    public ChangesetResponse execute(String fileId, List<PlannedChange> changes, boolean dryRun, String source)
+    public ChangesetResponse execute(String fileId, List<PlannedChange> planned, boolean dryRun, String source)
             throws IOException {
         String src = source == null || source.isBlank() ? null : source.trim();
+        if (!dryRun) requireWritable();
+        List<PlannedChange> changes = prepare(fileId, planned);
         if (dryRun) {
             try {
                 return registry.readLocked(fileId, managed -> {
@@ -180,8 +199,8 @@ public class MutationExecutor {
             }
         }
 
-        requireWritable();
-        return registry.writeLocked(fileId, managed -> {
+        List<String> newFeeds = new ArrayList<>();
+        ChangesetResponse response = registry.writeLocked(fileId, managed -> {
             Run preview = run(loadWorkingCopy(managed), changes, true, src);
             if (!preview.changed()) {
                 return response(fileId, false, managed.revision(), null, preview);
@@ -209,8 +228,33 @@ public class MutationExecutor {
 
             calculations.invalidateAll();
             audit(fileId, changes, committed, backupId, src);
+            newFeeds.addAll(committed.newFeeds());
             return response(fileId, false, managed.revision(), backupId, committed);
         });
+        if (!newFeeds.isEmpty()) quoteLoader.accept(fileId, newFeeds);
+        return response;
+    }
+
+    private List<PlannedChange> prepare(String fileId, List<PlannedChange> changes) {
+        if (changes.stream().allMatch(c -> c.op().preparation() == null)) return changes;
+        registry.require(fileId);
+        List<PlannedChange> out = new ArrayList<>(changes.size());
+        for (int i = 0; i < changes.size(); i++) {
+            PlannedChange c = changes.get(i);
+            out.add(new PlannedChange(c.op(), c.ref(), c.input(), prepare(c, prefix(changes, i))));
+        }
+        return out;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Object prepare(PlannedChange change, String prefix) {
+        Function<Object, Object> preparation = ((Operation) change.op()).preparation();
+        return preparation == null ? null
+            : coded(prefix, () -> preparation.apply(bind(change, Map.of(), Set.of(), prefix)));
+    }
+
+    private static String prefix(List<PlannedChange> changes, int i) {
+        return changes.size() > 1 ? "changes[" + i + "] (" + changes.get(i).op().name() + "): " : "";
     }
 
     /** Dev/test guard: a write must not leave orphans or broken cross entries behind (rolled back otherwise). */
@@ -243,11 +287,11 @@ public class MutationExecutor {
         }
         List<ChangeResult> results = new ArrayList<>(changes.size());
         List<OpOutcome> outcomes = new ArrayList<>(changes.size());
-        boolean multi = changes.size() > 1;
         for (int i = 0; i < changes.size(); i++) {
             PlannedChange change = changes.get(i);
-            String prefix = multi ? "changes[" + i + "] (" + change.op().name() + "): " : "";
-            OpOutcome out = invoke(change.op(), client, bind(change, refs, declaredRefs, prefix), ctx, prefix);
+            String prefix = prefix(changes, i);
+            OpOutcome out = invoke(change.op(), client, bind(change, refs, declaredRefs, prefix),
+                ctx.withPrepared(change.prepared()), prefix);
             if (change.ref() != null) {
                 if (out.uuid() == null) {
                     throw new ValidationException(prefix + "this operation yields no UUID to bind to ref '"
@@ -262,7 +306,7 @@ public class MutationExecutor {
         for (WriteWarning finding : ConsistencyChecks.negativeShares(client)) {
             if (!negativeBefore.contains(finding.message())) ctx.warn(finding);
         }
-        return new Run(results, outcomes, ctx.warnings());
+        return new Run(results, outcomes, ctx.warnings(), ctx.newFeeds());
     }
 
     private Object bind(PlannedChange change, Map<String, String> refs, Set<String> declaredRefs, String prefix) {
@@ -333,8 +377,13 @@ public class MutationExecutor {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static OpOutcome invoke(Operation op, Client client, Object input, OpContext ctx, String prefix) {
+        return coded(prefix, () -> op.apply(client, input, ctx));
+    }
+
+    /** Core exceptions as service exceptions, naming the change they belong to. */
+    private static <T> T coded(String prefix, Supplier<T> step) {
         try {
-            return op.apply(client, input, ctx);
+            return step.get();
         } catch (CoreValidationException | IllegalArgumentException e) {
             throw new ValidationException(CodedException.codeOf(e), CodedException.paramsOf(e), prefix + e.getMessage());
         } catch (CoreDuplicateException e) {

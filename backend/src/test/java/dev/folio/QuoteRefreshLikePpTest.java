@@ -12,6 +12,7 @@ import com.sun.net.httpserver.HttpServer;
 import dev.folio.StubQuoteFeed.Script;
 import dev.folio.core.ErrorReporter;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.QuoteDownload;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
@@ -347,6 +348,30 @@ class QuoteRefreshLikePpTest {
         }
         new PortfolioClientAdapter().saveNew(client, dir.resolve("quotes.portfolio"), false);
         return TestApp.startEmpty(dir);
+    }
+
+    /** The first quotes of a security created from the search are downloaded into a copy, without a lock. */
+    @Test
+    void aDownloadIntoACopyIsTakenOverCompletelyButNotForAnotherFeed() {
+        Script script = Script.merge(closes(quote(YESTERDAY, 100)), quote(TODAY, 101))
+            .withPolicy(HistoricalUpdatePolicy.REPLACE_IF_SOURCE_CHANGED, DATASET);
+        StubQuoteFeed.script("NEW", script);
+        Security live = new Security("New", "EUR");
+        live.setFeed(StubQuoteFeed.ID);
+        live.setTickerSymbol("NEW");
+        Security copy = live.deepCopy();
+        assertTrue(QuoteDownload.run(copy, feed -> true).changed());
+
+        Security moved = live.deepCopy();
+        moved.setTickerSymbol("OTHER");
+        assertFalse(QuoteDownload.adopt(copy, moved));
+        assertEquals(0, moved.getPrices().size());
+
+        assertTrue(QuoteDownload.adopt(copy, live));
+        assertEquals(copy.getPrices(), live.getPrices());
+        assertEquals(copy.getLatest(), live.getLatest());
+        assertFalse(QuoteDownload.run(live, feed -> true).changed(), "the next refresh finds everything in place");
+        assertFalse(QuoteDownload.adopt(copy, live));
     }
 
     /** Loads the quotes; true when the file was written. */
