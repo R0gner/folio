@@ -25,7 +25,6 @@ import { AuthProvider } from '@/hooks/AuthProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { PortfolioProvider } from '@/hooks/PortfolioProvider';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { isOverlayEntry } from '@/hooks/useHistoryOverlay';
 import { overlayHistory } from '@/hooks/useOverlayEntry';
 import { useFilesQuery, useRevisionSync } from '@/hooks/useQueries';
 import { AccountsPage } from '@/pages/AccountsPage';
@@ -85,7 +84,6 @@ function FolioRoutes() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigationType = useNavigationType();
-  const overlayEntry = isOverlayEntry(location.state);
   const isStandaloneGallery = location.pathname === '/dev/components';
   const { authMode, authenticated, isChecking, proxyAuthExpired, retryExternalAuth } = useAuth();
   const { setFiles } = usePortfolio();
@@ -93,10 +91,10 @@ function FolioRoutes() {
   useRevisionSync(filesQuery.data?.files);
 
   useEffect(() => {
-    if (navigationType === 'PUSH' && !overlayEntry) {
+    if (navigationType === 'PUSH') {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-  }, [location.pathname, navigationType, overlayEntry]);
+  }, [location.pathname, navigationType]);
 
   useEffect(() => {
     if (filesQuery.data?.files) {

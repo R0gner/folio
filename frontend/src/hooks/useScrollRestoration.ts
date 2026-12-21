@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
 const scrollPositions = new Map<string, number>();
@@ -32,16 +33,21 @@ function readRouteScroll(pathname: string): number {
   return 0;
 }
 
+/** Frames without a request or a longer page after which the saved position counts as out of reach. */
+const SETTLED_FRAMES = 24;
+const USER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
 /**
- * Bulletproof per-route scroll restoration using `history.scrollRestoration = 'manual'`.
- * - Continuously records `window.scrollY` per pathname in memory + sessionStorage.
- * - On `POP` (Back/Forward), waits via rAF retry loop (up to ~400ms) until the page
- *   has sufficient `scrollHeight` and restores `window.scrollTo({ top: savedY, behavior: 'instant' })`.
+ * Per-route scroll position (`history.scrollRestoration` is `manual`): recorded per pathname in memory and
+ * sessionStorage, restored on Back/Forward and on a reload once no query is fetching. A list that starts
+ * with its first rows again is followed to its end, where it loads or reveals more, until the page is long
+ * enough. Input from the user ends that.
  */
-export function useScrollRestoration(isReady: boolean): void {
+export function useScrollRestoration(): void {
   const { pathname, key: locationKey } = useLocation();
   const navigationType = useNavigationType();
-  const restoredForRef = useRef<string | null>(null);
+  const queryClient = useQueryClient();
+  const restoring = useRef(false);
 
   // Track scroll position continuously while mounted
   useEffect(() => {
@@ -49,7 +55,7 @@ export function useScrollRestoration(isReady: boolean): void {
     const onScroll = () => {
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
-        saveRouteScroll(pathname);
+        if (!restoring.current) saveRouteScroll(pathname);
         rafId = 0;
       });
     };
@@ -61,37 +67,35 @@ export function useScrollRestoration(isReady: boolean): void {
     };
   }, [pathname]);
 
-  // Restore scroll position on POP navigation once data is ready
   useEffect(() => {
-    if (!isReady) return;
-    const restoreToken = `${locationKey}:${pathname}:${navigationType}`;
-    if (restoredForRef.current === restoreToken) return;
-    restoredForRef.current = restoreToken;
-
     if (navigationType !== 'POP') return;
-
     const savedY = readRouteScroll(pathname);
     if (savedY <= 0) return;
 
-    let attempts = 0;
-    let cancelled = false;
     let rafId = 0;
-
-    const tryRestore = () => {
-      if (cancelled) return;
-      attempts += 1;
-      const docHeight = document.documentElement.scrollHeight;
-      if (docHeight >= savedY + 100 || attempts >= 24) {
-        window.scrollTo({ top: savedY, behavior: 'instant' });
+    let settled = 0;
+    let lastEnd = 0;
+    const stop = () => {
+      restoring.current = false;
+      window.cancelAnimationFrame(rafId);
+      for (const type of USER_INPUT) window.removeEventListener(type, stop);
+    };
+    const step = () => {
+      rafId = window.requestAnimationFrame(step);
+      if (queryClient.isFetching() > 0) {
+        settled = 0;
         return;
       }
-      rafId = window.requestAnimationFrame(tryRestore);
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      settled = end > lastEnd ? 0 : settled + 1;
+      lastEnd = end;
+      window.scrollTo({ top: Math.min(savedY, end), behavior: 'instant' });
+      if (end >= savedY || settled >= SETTLED_FRAMES) stop();
     };
 
-    rafId = window.requestAnimationFrame(tryRestore);
-    return () => {
-      cancelled = true;
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [isReady, pathname, locationKey, navigationType]);
+    restoring.current = true;
+    for (const type of USER_INPUT) window.addEventListener(type, stop, { passive: true });
+    rafId = window.requestAnimationFrame(step);
+    return stop;
+  }, [pathname, locationKey, navigationType, queryClient]);
 }

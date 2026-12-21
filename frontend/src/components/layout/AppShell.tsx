@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { useIsFetching } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
@@ -230,8 +229,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useStaleScopeReset();
   // Every route restores its scroll position on Back/Forward once its data is in (#475, #488, #504): owned
   // here so a new page or mask cannot forget it.
-  useScrollRestoration(useIsFetching() === 0);
-  const [collapsed, setCollapsed] = useState(false);
+  useScrollRestoration();
+  const [collapsed, setCollapsed] = usePersistentState('folio.nav.collapsed', false, { storage: 'local', isValid: (v) => typeof v === 'boolean' });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   useOverlayFocus(mobileNavOpen, drawerRef);

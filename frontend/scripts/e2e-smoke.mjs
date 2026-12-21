@@ -237,6 +237,33 @@ async function checkOverlayHistory(page, route, problems) {
 }
 
 /**
+ * Scroll position (phone, /transactions): a security opened far down in the list, reloaded there, and Back
+ * lead to the same place, although the list starts with its first page again.
+ */
+async function checkScrollAfterReload(page, settle, problems) {
+  const rows = page.locator('#folio-main li [role="button"]');
+  const firstPage = await rows.count();
+  if (firstPage < 50) return;
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForFunction((n) => document.querySelectorAll('#folio-main li [role="button"]').length > n, firstPage, { timeout: 5000 });
+  const row = rows.filter({ hasText: /Buy|Dividend/ }).last();
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  // The position is recorded in the frame after the scroll event.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  const y = await page.evaluate(() => scrollY);
+  await row.evaluate((el) => el.click());
+  await page.getByRole('dialog').getByRole('button', { name: 'To security' }).evaluate((el) => el.click(), undefined, { timeout: 3000 });
+  await page.waitForFunction(() => location.pathname.startsWith('/securities/'), undefined, { timeout: 3000 });
+  await settle('[aria-busy="true"]');
+  await page.reload({ waitUntil: 'load' });
+  await settle('[aria-busy="true"]');
+  await page.goBack();
+  await page.waitForFunction((want) => location.pathname === '/transactions' && Math.abs(scrollY - want) <= 1, y, { timeout: 5000 }).catch(async () => {
+    problems.push(`Back after a reload: the list is at ${await page.evaluate(() => scrollY)} instead of ${y}`);
+  });
+}
+
+/**
  * Reordering by touch (phone, the gallery's column sheet): dragging the first handle past the second row
  * moves that row. The sheet has to stay: its swipe down to close must leave the handle alone.
  */
@@ -489,6 +516,21 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       } catch (e) {
         problems.push(`fullscreen chart history check failed: ${e instanceof Error ? e.message : String(e)}`);
       }
+    }
+    if (!phone && theme === 'dark' && route === '/') {
+      try {
+        await page.getByRole('button', { name: 'Collapse sidebar' }).click({ timeout: 3000 });
+        await page.reload({ waitUntil: 'load' });
+        await page.getByRole('button', { name: 'Expand sidebar' }).click({ timeout: 3000 });
+        await settle('[aria-busy="true"]');
+      } catch (e) {
+        problems.push(`the collapsed sidebar is not remembered: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (phone && theme === 'dark' && route === '/transactions') {
+      await checkScrollAfterReload(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
+      await page.goto(baseUrl + route, { waitUntil: 'load' });
+      await settle('[aria-busy="true"]');
     }
     if (phone && theme === 'dark' && ['/transactions', '/dev/components'].includes(route)) {
       const busy = route === '/dev/components' ? null : '[aria-busy="true"]';

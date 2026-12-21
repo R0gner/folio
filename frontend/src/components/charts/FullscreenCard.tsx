@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
+import { useAutoClose } from '@/hooks/useAutoClose';
+import { useOverlayEntry } from '@/hooks/useOverlayEntry';
 import { useOverlayFocus } from '@/hooks/useReturnFocus';
 import { useScrollLock } from '@/hooks/useScrollLock';
 
@@ -9,7 +11,7 @@ import { useScrollLock } from '@/hooks/useScrollLock';
  * timeframe bar), not a separate layout; only the chart gets the extra height (`flex-1`).
  * - Below lg (phones, also held sideways, and tablets): edge to edge (`fixed inset-0`, dynamic viewport height).
  * - Desktop: fills the content area next to the sidebar, below the top bar.
- * Escape and Back close it (the pages keep `open` in `useHistoryOverlay`); focus moves in and back to the
+ * Escape, Back and a link beside it close it (as with sheets); focus moves in and back to the
  * opener; the page behind does not scroll. Stacks above the page chrome (up to 40) but below the chart's
  * tooltip (45) and sheets (50), which open on top of it.
  */
@@ -28,6 +30,8 @@ export function FullscreenCard({
   const overlayRef = useRef<HTMLDivElement>(null);
   useOverlayFocus(open, overlayRef);
   useScrollLock(open);
+  useAutoClose(open, onOpenChange);
+  useOverlayEntry(open, () => onOpenChange(false));
 
   useEffect(() => {
     if (!open) return;

@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { ChevronLeft, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useAutoClose } from '@/hooks/useAutoClose';
 import { useOverlayEntry } from '@/hooks/useOverlayEntry';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { useSwipeToClose } from '@/hooks/useSwipe';
-import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 
 interface DialogBaseProps {
@@ -61,23 +59,6 @@ interface SheetShellProps extends DialogBaseProps {
    * neither lingers as a stretched sheet nor reopens by itself on the way back to phone width.
    */
   phoneOnly?: boolean;
-}
-
-/**
- * Closes an open sheet when the route changes (a link in or behind it) and, for `phoneOnly`
- * sheets, when the layout switches to desktop. Sheets owned by the app shell outlive the page.
- */
-function useAutoClose(open: boolean, onOpenChange: (open: boolean) => void, phoneOnly: boolean) {
-  const { pathname } = useLocation();
-  const desktop = useMediaQuery(FROM_TABLET);
-  const openedOn = useRef(pathname);
-  useEffect(() => {
-    if (!open) {
-      openedOn.current = pathname;
-      return;
-    }
-    if (pathname !== openedOn.current || (phoneOnly && desktop)) onOpenChange(false);
-  }, [open, pathname, phoneOnly, desktop, onOpenChange]);
 }
 
 /**

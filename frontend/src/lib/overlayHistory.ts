@@ -120,6 +120,10 @@ export function createOverlayHistory(win: HistoryWindow) {
       };
     },
 
+    closeAll() {
+      for (const overlay of [...open].reverse()) overlay.close();
+    },
+
     /** Position of the page in the entries the app added to this tab's history; 0 is the first one. */
     pageIndex: () => (entry().idx ?? 0) - depth(),
 
