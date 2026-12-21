@@ -630,7 +630,15 @@ async function cmdBrowser(positional, flags) {
           return { ok: false, error: 'Element not found', role, name, text, sample: candidates.slice(0, 15).map(getAccName) };
         }
         target.scrollIntoView({ block: 'center', inline: 'center' });
-        target.click();
+        // Radix menu triggers (e.g. the top bar's "Actions" ⋯ menu) open on pointerdown and
+        // ignore a bare click(): send a primary-button pointerdown first, and click only when
+        // that did not open the menu (triggers that open on click).
+        if (target.getAttribute('aria-haspopup') === 'menu' && target.getAttribute('aria-expanded') !== 'true') {
+          target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerType: 'mouse', isPrimary: true }));
+          if (target.getAttribute('aria-expanded') !== 'true') target.click();
+        } else {
+          target.click();
+        }
         return { ok: true, matched: getAccName(target), tag: target.tagName };
       })()`);
       if (!result.ok) {
