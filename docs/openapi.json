@@ -2559,6 +2559,187 @@
         }
       }
     },
+    "/api/v1/files/{id}/search/quote-preview" : {
+      "get" : {
+        "operationId" : "getFilesByIdSearchQuotePreview",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "offer",
+            "in" : "query",
+            "description" : "Offer id of a search hit",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuotePreview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}/search/securities" : {
+      "get" : {
+        "operationId" : "getFilesByIdSearchSecurities",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "q",
+            "in" : "query",
+            "description" : "Name, ISIN, WKN or ticker",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "answered",
+            "in" : "query",
+            "description" : "Wait until more than this many sources have finished (default: answer at once with what is there)",
+            "schema" : {
+              "type" : "integer",
+              "minimum" : -1,
+              "maximum" : 1000,
+              "default" : -1
+            }
+          },
+          {
+            "name" : "limit",
+            "in" : "query",
+            "description" : "Max hits (totalCount says how many there are)",
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 1,
+              "maximum" : 1000,
+              "default" : 50
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SecuritySearchReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}/search/securities/{key}" : {
+      "get" : {
+        "operationId" : "getFilesByIdSearchSecuritiesByKey",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "key",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SecurityHit"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/taxonomies" : {
       "get" : {
         "operationId" : "getFilesByIdTaxonomies",
@@ -7750,6 +7931,93 @@
           "feeds"
         ]
       },
+      "QuoteOffer" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "feed" : {
+            "type" : "string"
+          },
+          "feedName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [
+              "READY",
+              "NEEDS_LOGIN",
+              "NEEDS_KEY"
+            ]
+          }
+        },
+        "required" : [
+          "id",
+          "feed",
+          "feedName",
+          "state"
+        ]
+      },
+      "QuotePreview" : {
+        "type" : "object",
+        "properties" : {
+          "offer" : {
+            "type" : "string"
+          },
+          "feed" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Currency of the quotes, null when neither listing nor feed states it"
+          },
+          "priceCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "firstDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "lastDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "prices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PricePoint"
+            },
+            "description" : "Closing prices of the last months, oldest first"
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [
+          "offer",
+          "feed",
+          "currency",
+          "priceCount",
+          "firstDate",
+          "lastDate",
+          "prices",
+          "errors"
+        ]
+      },
       "QuoteRefreshResult" : {
         "type" : "object",
         "properties" : {
@@ -7988,6 +8256,37 @@
           }
         }
       },
+      "SearchSource" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [
+              "PENDING",
+              "DONE",
+              "FAILED",
+              "PAUSED",
+              "SKIPPED"
+            ]
+          },
+          "hits" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "state",
+          "hits"
+        ]
+      },
       "SecurityDividends" : {
         "type" : "object",
         "properties" : {
@@ -8048,6 +8347,63 @@
           "date",
           "type",
           "details"
+        ]
+      },
+      "SecurityHit" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "securityUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "isin" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "wkn" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [
+              "SHARE",
+              "ETF",
+              "FUND",
+              "BOND",
+              "CRYPTO",
+              "INDEX",
+              "OTHER"
+            ]
+          },
+          "listings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityListing"
+            },
+            "description" : "Trading venues, the best one for the file first (its base currency, then PP's order)"
+          }
+        },
+        "required" : [
+          "key",
+          "securityUuid",
+          "name",
+          "isin",
+          "wkn",
+          "type",
+          "listings"
         ]
       },
       "SecurityInfo" : {
@@ -8139,6 +8495,51 @@
           "latestPriceDate",
           "changePct",
           "previousPriceDate"
+        ]
+      },
+      "SecurityListing" : {
+        "type" : "object",
+        "properties" : {
+          "ticker" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "exchange" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Exchange code of the source, e.g. XETR"
+          },
+          "exchangeName" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Readable name of the exchange"
+          },
+          "offers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuoteOffer"
+            },
+            "description" : "Quote feeds for this listing, the preferred one first: usable feeds before blocked ones, PP's quote service first when signed in, then feeds without account or key"
+          }
+        },
+        "required" : [
+          "ticker",
+          "currency",
+          "exchange",
+          "exchangeName",
+          "offers"
         ]
       },
       "SecurityMarket" : {
@@ -8241,6 +8642,51 @@
           "exchange",
           "source",
           "markets"
+        ]
+      },
+      "SecuritySearchReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "complete" : {
+            "type" : "boolean"
+          },
+          "answered" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Number of sources that have finished (answered, failed or timed out)"
+          },
+          "sources" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SearchSource"
+            }
+          },
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityHit"
+            },
+            "description" : "Best match first; securities of the file rank above online hits"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "fileId",
+          "query",
+          "complete",
+          "answered",
+          "sources",
+          "results",
+          "totalCount"
         ]
       },
       "SecuritySearchResponse" : {

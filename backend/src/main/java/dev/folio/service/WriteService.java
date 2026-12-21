@@ -408,6 +408,22 @@ public class WriteService {
         return runCore(() -> writeAdapter.searchSecurities(query, limit));
     }
 
+    /** Global search over the file and every online source; see {@link dev.folio.core.model.SearchModels}. */
+    public dev.folio.core.model.SearchModels.SecuritySearchReport searchSecurities(
+            String fileId, String query, int answered, int limit) {
+        throw new UnsupportedOperationException("not implemented yet");
+    }
+
+    /** One hit with every source asked specifically for it, so listings and offers are complete. */
+    public dev.folio.core.model.SearchModels.SecurityHit describeSearchHit(String fileId, String key) {
+        throw new UnsupportedOperationException("not implemented yet");
+    }
+
+    /** Downloads recent quotes of an offer; never writes. */
+    public dev.folio.core.model.SearchModels.QuotePreview previewQuotes(String fileId, String offer) {
+        throw new UnsupportedOperationException("not implemented yet");
+    }
+
     public InstrumentMutationResponse createInstrument(String fileId, InstrumentOps.CreateInput input,
                                                        String source) throws IOException {
         return instrumentResponse(fileId, executor.executeOne(fileId, catalog.get("instrument.create"),
