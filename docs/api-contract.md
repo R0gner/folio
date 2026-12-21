@@ -466,6 +466,46 @@ Query params: `filter`, `from`, `to`, `currency`.
 ```
 *Note:* `netTransfers` sums the transfers after `from`: flows booked on `from` itself are already part of `startValue` (PP values the start day after its bookings), so `endValue - startValue - netTransfers == absoluteGain`. `cashflows` contains only dates within `[from, to]` that have non-zero net transferals (`PerformanceIndex.getTransferals()`), respecting `filter` and `currency`. `items` lists the underlying `DEPOSIT`, `REMOVAL`, `DELIVERY_INBOUND`, and `DELIVERY_OUTBOUND` events on that date with signed `amount` (+ inflow, - outflow).
 
+### `GET /api/v1/files/{id}/performance/monthly`
+Query params: `filter`, `from`, `to`, `currency`.
+
+Returns (TTWROR) per calendar month and year, the figures of PP's performance heatmap. The first and last month of the period count in full, so `from` / `to` in the answer are the close of the month before the first one and the end of the last one (never after today).
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "from": "2025-10-31",
+  "to": "2026-12-09",
+  "years": [
+    { "year": 2025, "months": [null, null, null, null, null, null, null, null, null, null, 0.0124, -0.0071], "total": 0.0052 },
+    { "year": 2026, "months": [0.0213, -0.0342, -0.0105, 0.0287, 0.0119, 0.0044, 0.0162, -0.0093, 0.0078, 0.0191, 0.0106, 0.0021], "total": 0.0823 }
+  ]
+}
+```
+`months` always has 12 entries, January first; `null` marks a month outside the period or before the first holding (PP shows 0 % there). `total` is the return over the year's months in the list. Without any holding `years` is empty.
+
+### `GET /api/v1/files/{id}/performance/contributors`
+Query params: `filter`, `from`, `to`, `currency`.
+
+What each security added to the period's result, best first: every security held or booked in the period, sold ones included.
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "from": "2025-12-09",
+  "to": "2026-12-09",
+  "totalGain": 10720.65,
+  "securitiesGain": 10655.40,
+  "otherGain": 65.25,
+  "contributors": [
+    { "securityUuid": "c770a389-...", "name": "iShares Core MSCI Europe UCITS ETF EUR (Dist)", "gain": 1830.20, "ttwror": 0.1244, "closed": false }
+  ]
+}
+```
+`gain` is PP's delta of the security: price gains, realized gains and dividends minus its fees and taxes. `closed` means no shares are left at `to`. `totalGain` equals `kpis.absoluteGain` of `/performance`; `otherGain` is the part no security earned (interest, account fees and taxes, currency gains on cash), so `securitiesGain + otherGain == totalGain`.
+
 ---
 
 ## 9. Instrument Detail
@@ -1397,7 +1437,7 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`, as is an unknown file id, resource or prompt; failures of a known tool are a result with `isError: true`. The request body is limited to 1 MB like every JSON body: a larger one is error `-32600` "Request too large" (import bigger CSV/PDF files with the REST multipart upload).
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
 - `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).

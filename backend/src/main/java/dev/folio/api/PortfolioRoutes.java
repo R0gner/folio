@@ -8,11 +8,13 @@ import dev.folio.service.QuoteUpdateService;
 import dev.folio.api.openapi.ApiParam;
 import dev.folio.api.openapi.ApiRouter;
 import dev.folio.core.model.CoreModels.AccountsSummary;
+import dev.folio.core.model.CoreModels.ContributorsReport;
 import dev.folio.core.model.CoreModels.DividendsReport;
 import dev.folio.core.model.CoreModels.HoldingsReport;
 import dev.folio.core.model.CoreModels.InstrumentDetail;
 import dev.folio.core.model.CoreModels.InstrumentsListReport;
 import dev.folio.core.model.CoreModels.LedgerReport;
+import dev.folio.core.model.CoreModels.MonthlyReturnsReport;
 import dev.folio.core.model.CoreModels.OverviewReport;
 import dev.folio.core.model.CoreModels.PerformanceReport;
 import dev.folio.core.model.CoreModels.TaxonomiesReport;
@@ -110,6 +112,18 @@ public class PortfolioRoutes {
         api.get("/api/v1/files/{id}/performance", PerformanceReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
             return calculations.getPerformance(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
+
+        api.get("/api/v1/files/{id}/performance/monthly", MonthlyReturnsReport.class, ctx -> {
+            QueryParams.Range range = range(ctx);
+            return calculations.getMonthlyReturns(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
+
+        api.get("/api/v1/files/{id}/performance/contributors", ContributorsReport.class, ctx -> {
+            QueryParams.Range range = range(ctx);
+            return calculations.getContributors(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
         }).query(FILTER, FROM, TO, CURRENCY);
 

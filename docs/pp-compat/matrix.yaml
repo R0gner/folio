@@ -2695,8 +2695,9 @@ features:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.4
+    note: Monats- und Jahresrenditen über /performance/monthly
     note: keine periodischen Renditen
   sources:
   - 'handbuch: en/reference/view/reports/performance/performance-chart.md'

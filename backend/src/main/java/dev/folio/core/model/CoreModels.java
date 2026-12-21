@@ -219,6 +219,44 @@ public final class CoreModels {
         List<CashflowDay> cashflows
     ) {}
 
+    /** Returns per calendar month: one row per year from the first holding on, newest year last. */
+    public record MonthlyReturnsReport(
+        String fileId,
+        String filter,
+        String currency,
+        LocalDate from,
+        LocalDate to,
+        List<YearReturns> years
+    ) {}
+
+    /** {@code months} always has 12 entries, January first; null = outside the period or before the first holding. */
+    public record YearReturns(
+        int year,
+        List<@Nullable Double> months,
+        double total
+    ) {}
+
+    /** What each security added to the gain of a period, best first. */
+    public record ContributorsReport(
+        String fileId,
+        String filter,
+        String currency,
+        LocalDate from,
+        LocalDate to,
+        double totalGain,
+        double securitiesGain,
+        double otherGain,
+        List<Contributor> contributors
+    ) {}
+
+    public record Contributor(
+        String securityUuid,
+        String name,
+        double gain,
+        Double ttwror,
+        boolean closed
+    ) {}
+
     public record CashflowDay(
         LocalDate date,
         double netAmount,
