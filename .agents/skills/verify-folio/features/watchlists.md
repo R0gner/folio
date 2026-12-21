@@ -34,7 +34,7 @@ The sample fixture has two watchlists: `Indices` (Dax, Dow Jones, NASDAQ Composi
 - A failed write (e.g. the list was deleted in another tab) refetches the watchlists, so the page falls back to the first remaining list and shows the error inline.
 - PP watchlists have no id; they are addressed by name (unique, case-insensitive). Renaming changes the key the page persists, the page follows the new name.
 - Indices without currency (sample `Indices` watchlist) show their price without a currency sign.
-- Only securities already in the file can be added; adding a new security (online search + `instrument.create`) is not in the UI yet.
+- Only securities already in the file can be added; adding a new security (online search + `instrument.createFromSearch`, in one changeset with `watchlist.update`) is not in the UI yet.
 - Synthetic `KeyboardEvent('keydown', {key: 'Enter'})` does not submit the rename form (no native implicit submission); click `Save` when driving it.
 - A double click on a row's bin removes only that row (the next row slides under the pointer; the repeat press within 500 ms is dropped). Double click or double Enter on Save in the New/Edit dialog sends one request: Enter submits through the Save button.
 - Very long watchlist names: the left pane truncates them, the pane title wraps (two lines at most), the switcher sheet truncates.

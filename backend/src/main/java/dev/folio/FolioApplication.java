@@ -19,6 +19,7 @@ import dev.folio.service.PlanAutoBookingService;
 import dev.folio.service.PortfolioRegistry;
 import dev.folio.service.ExchangeRateService;
 import dev.folio.service.QuoteUpdateService;
+import dev.folio.service.SecuritySearchService;
 import dev.folio.service.WriteService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +68,9 @@ public final class FolioApplication {
         WriteService writeService = new WriteService(
             config, registry, adapter, writeAdapter, persistence, calculations, auditLog, accountingRules);
         writeService.setQuoteSources(quoteSources);
+        SecuritySearchService search = new SecuritySearchService(registry, quoteSources);
+        writeService.setSearch(search);
+        notices.setSearch(search);
         ImportService importService = new ImportService(writeService.executor());
         // Like PP desktop on open: plans flagged "create transactions automatically" book their due executions.
         PlanAutoBookingService planAutoBooking = new PlanAutoBookingService(registry, writeService.executor(), config.readOnly());
@@ -82,6 +86,7 @@ public final class FolioApplication {
             quoteUpdates.close();
             planAutoBooking.close();
             exchangeRates.close();
+            search.close();
             quoteSources.close();
             server.close();
             registry.close();

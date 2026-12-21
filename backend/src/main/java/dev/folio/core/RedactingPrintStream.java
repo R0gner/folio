@@ -6,9 +6,9 @@ import java.io.PrintStream;
  * Masks API keys in console output. PP core logs provider errors itself (PortfolioLog prints to the console
  * without OSGi), and those can echo the request URL with the key.
  */
-public final class RedactingPrintStream extends PrintStream {
+public class RedactingPrintStream extends PrintStream {
 
-    private RedactingPrintStream(PrintStream target) {
+    protected RedactingPrintStream(PrintStream target) {
         super(target, true, target.charset());
     }
 

@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckSecurityRelatedValuesAction;
@@ -44,7 +43,6 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.online.Factory;
-import name.abuchen.portfolio.online.SecuritySearchProvider;
 import name.abuchen.portfolio.snapshot.AccountSnapshot;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.SecurityPosition;
@@ -585,62 +583,6 @@ public class PortfolioWriteAdapter {
         boolean hadCross = pair.getTransaction().getCrossEntry() != null;
         pair.deleteTransaction(client);
         return hadCross;
-    }
-
-    /**
-     * One hit per security as PP's providers group them; a hit with several listings carries its primary market
-     * (PP sorts markets by exchange preference) as ticker/currency and every listing in {@code markets}.
-     */
-    public SecuritySearchResponse searchSecurities(String query, int limit) {
-        // trim() also drops control characters such as NUL, which isBlank() keeps
-        String trimmed = query == null ? "" : query.trim();
-        if (trimmed.isEmpty()) {
-            throw new CoreValidationException("Query parameter 'q' must not be empty.");
-        }
-        List<SecuritySearchCandidate> results = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-
-        for (SecuritySearchProvider provider : Factory.getSearchProvider()) {
-            try {
-                List<SecuritySearchProvider.ResultItem> items = provider.search(trimmed);
-                if (items == null) continue;
-                for (SecuritySearchProvider.ResultItem item : items) {
-                    if (isMoreResultsPlaceholder(item)) continue;
-                    List<SecuritySearchProvider.ResultItem> listings = item.getMarkets() == null || item.getMarkets().isEmpty()
-                        ? List.of(item) : item.getMarkets();
-                    SecuritySearchProvider.ResultItem primary = listings.get(0);
-                    String dedupeKey = (trimToNull(item.getIsin()) != null ? item.getIsin() : "")
-                        + "|" + (trimToNull(primary.getSymbol()) != null ? primary.getSymbol() : "")
-                        + "|" + (trimToNull(item.getName()) != null ? item.getName() : "");
-                    if (!seen.add(dedupeKey.toLowerCase(Locale.ROOT))) {
-                        continue;
-                    }
-                    results.add(new SecuritySearchCandidate(
-                        item.getName(),
-                        trimToNull(item.getIsin()),
-                        trimToNull(item.getWkn()),
-                        trimToNull(primary.getSymbol()),
-                        trimToNull(primary.getCurrencyCode()),
-                        trimToNull(primary.getFeedId()) != null ? primary.getFeedId() : trimToNull(item.getFeedId()),
-                        null,
-                        trimToNull(primary.getExchange()),
-                        trimToNull(item.getSource()) != null ? item.getSource() : provider.getName(),
-                        listings.stream().map(m -> new SecurityMarket(trimToNull(m.getSymbol()),
-                            trimToNull(m.getCurrencyCode()), trimToNull(m.getExchange()))).toList()
-                    ));
-                }
-            } catch (Exception e) {
-                log.warn("SecuritySearchProvider '{}' failed for query '{}': {}", provider.getName(), trimmed, e.getMessage());
-            }
-        }
-        return new SecuritySearchResponse(trimmed, List.copyOf(results.subList(0, Math.min(limit, results.size()))),
-            results.size());
-    }
-
-    /** PP's providers end a truncated hit list with a "More results available" row that is no security. */
-    private static boolean isMoreResultsPlaceholder(SecuritySearchProvider.ResultItem item) {
-        return Messages.MsgMoreResultsAvailable.equals(item.getName())
-            && trimToNull(item.getSymbol()) == null && trimToNull(item.getIsin()) == null;
     }
 
     /**

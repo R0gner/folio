@@ -42,6 +42,8 @@ function useNoticeText() {
         return { title: t('notices.discontinued', { count: n.count, name }), hint: t('notices.discontinuedHint') };
       case 'quote-refresh-failed':
         return { title: t('notices.refreshFailed', { count: n.count, name }), hint: n.detail ?? '' };
+      case 'search-source-failed':
+        return { title: t('notices.searchFailed', { count: n.count, name }), hint: n.detail ?? '' };
       case 'file-unreadable':
         return { title: t('notices.fileUnreadable', { name }), hint: t('notices.fileUnreadableHint') };
       default:
@@ -323,7 +325,8 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
 /** Body of a notice's sheet: what to do, then every affected security with its own error text. */
 function NoticeDetail({ notice, hint }: { notice: FolioNotice; hint: string }) {
   const { t } = useTranslation();
-  const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-key-rejected';
+  const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-key-rejected'
+    || notice.kind === 'search-source-failed';
   const canStop = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-feed-discontinued';
   return (
     <div className="space-y-4">

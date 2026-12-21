@@ -144,6 +144,8 @@ public final class WriteModels {
     ) {}
 
     public record SecuritySearchCandidate(
+        /** Identifies the hit in {@code /files/{id}/search/securities/{key}} and {@code folio_get_search_hit}. */
+        String key,
         @Nullable String name,
         @Nullable String isin,
         @Nullable String wkn,
