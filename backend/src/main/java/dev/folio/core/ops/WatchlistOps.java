@@ -122,7 +122,7 @@ public final class WatchlistOps {
                     List<String> columns = in.columns() != null ? validColumns(in.columns()) : null;
                     client.addWatchlist(w);
                     // A leftover entry of a list deleted outside Folio must not dress up the new one.
-                    columnsEntry(client, name).ifPresent(columnsSet(client)::remove);
+                    columnsEntry(client, name).ifPresent(c -> columnsSet(client).remove(c));
                     if (columns != null) storeColumns(client, name, columns);
                     WatchlistState s = state(client, w);
                     return OpOutcome.changed(name, s, "Created watchlist '" + name + "'").on(name);
@@ -141,7 +141,7 @@ public final class WatchlistOps {
                         Optional<Configuration> stored = columnsEntry(client, nameBefore);
                         // case-insensitive names: a leftover entry under the new name would shadow this list's
                         columnsEntry(client, name).filter(c -> stored.map(o -> o != c).orElse(true))
-                            .ifPresent(columnsSet(client)::remove);
+                            .ifPresent(c -> columnsSet(client).remove(c));
                         w.setName(name);
                         stored.ifPresent(c -> c.setName(name));
                     }
@@ -185,7 +185,7 @@ public final class WatchlistOps {
                     Watchlist w = require(client, in.name());
                     WatchlistState s = state(client, w);
                     client.removeWatchlist(w);
-                    columnsEntry(client, w.getName()).ifPresent(columnsSet(client)::remove);
+                    columnsEntry(client, w.getName()).ifPresent(c -> columnsSet(client).remove(c));
                     return OpOutcome.changed(w.getName(), s, "Deleted watchlist '" + w.getName() + "'").on(w.getName());
                 })
         );
@@ -244,13 +244,13 @@ public final class WatchlistOps {
     }
 
     private static ConfigurationSet columnsSet(Client client) {
-        return client.getSettings().getConfigurationSet(COLUMNS_SET);
+        return ConfigurationSets.forUpdate(client, COLUMNS_SET);
     }
 
     private static Optional<Configuration> columnsEntry(Client client, String name) {
         if (name == null) return Optional.empty();
         String n = name.trim();
-        return columnsSet(client).getConfigurations()
+        return ConfigurationSets.read(client, COLUMNS_SET)
             .filter(c -> c.getName() != null && c.getName().trim().equalsIgnoreCase(n)).findFirst();
     }
 

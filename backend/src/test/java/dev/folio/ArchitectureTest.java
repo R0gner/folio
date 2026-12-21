@@ -41,6 +41,7 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.util.Set;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.ClientSettings;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -149,6 +150,16 @@ class ArchitectureTest {
                 (JavaConstructorCall call) -> coreErrors.test(call.getTargetOwner())
                     && call.getTarget().getRawParameterTypes().size() == 1))
             .because("write errors shown in the UI need an ErrorCode so errors.<code> can translate them")
+            .check(MAIN);
+    }
+
+    /** PP adds a missing settings list on access, which must not happen in a read (they run side by side). */
+    @Test
+    void settingsListsOnlyThroughConfigurationSets() {
+        noClasses().that().doNotHaveFullyQualifiedName("dev.folio.core.ops.ConfigurationSets")
+            .should().callMethodWhere(describe("ClientSettings.getConfigurationSet",
+                (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(ClientSettings.class)
+                    && call.getName().equals("getConfigurationSet")))
             .check(MAIN);
     }
 
