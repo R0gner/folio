@@ -1,6 +1,7 @@
 import { useCallback, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isOverlayEntry } from '@/hooks/useHistoryOverlay';
+import { overlayHistory } from '@/hooks/useOverlayEntry';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { saveRouteScroll } from '@/hooks/useScrollRestoration';
 import { accountPath, resolveRoute, securityPath, type SecurityTab } from '@/lib/routes';
@@ -11,23 +12,8 @@ function useNavRoot(): string {
   return resolveRoute(pathname, state).navRoot;
 }
 
-/** Position in the entries the app added to this tab's history; 0 is the first one (React Router's `idx`). */
-function historyIndex(): number {
-  return (window.history.state as { idx?: number } | null)?.idx ?? 0;
-}
-
-/** Jump back to the first history entry under way: the nav entry picked last, and what to do on landing. */
-let jump: { to: string; land: () => void } | null = null;
-/** The browser drops the oldest of more than 50 entries; the jump then has no target and fires no event. */
-const JUMP_TIMEOUT_MS = 1000;
-
-// Added on import, so before the router's listener (window listeners run in the order they were added):
-// the router must not render the first entry on the way to the picked one.
-window.addEventListener('popstate', (event) => {
-  if (!jump) return;
-  event.stopImmediatePropagation();
-  jump.land();
-});
+/** The nav entry picked last, while the history is on its way back to the first entry. */
+let nextSection: string | null = null;
 
 /**
  * Opens a nav entry so that Back leads one level up instead of through every section visited before: the
@@ -44,31 +30,20 @@ export function useOpenSection(): (to: string, event?: MouseEvent) => void {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
       }
-      if (jump) {
-        jump.to = to;
+      if (nextSection !== null) {
+        nextSection = to;
         return;
       }
-      const index = historyIndex();
-      if (to === pathname + search && index === (to === '/' ? 0 : 1) && !isOverlayEntry(state)) return;
+      if (to === pathname + search && overlayHistory.pageIndex() === (to === '/' ? 0 : 1) && !isOverlayEntry(state)) return;
 
-      const rebuild = (section: string) => {
+      nextSection = to;
+      overlayHistory.rewind(() => {
+        const section = nextSection ?? to;
+        nextSection = null;
         navigate('/', { replace: true });
         if (section !== '/') navigate(section);
         else window.scrollTo({ top: 0, behavior: 'instant' });
-      };
-      if (index === 0) {
-        rebuild(to);
-        return;
-      }
-      const land = () => {
-        window.clearTimeout(timer);
-        const section = jump?.to ?? to;
-        jump = null;
-        rebuild(section);
-      };
-      const timer = window.setTimeout(land, JUMP_TIMEOUT_MS);
-      jump = { to, land };
-      window.history.go(-index);
+      });
     },
     [navigate, pathname, search, state],
   );
@@ -80,7 +55,7 @@ export function useBack(): () => void {
   const openSection = useOpenSection();
   const { pathname, state } = useLocation();
   return useCallback(() => {
-    if (historyIndex() > 0) navigate(-1);
+    if (overlayHistory.pageIndex() > 0) navigate(-1);
     else openSection(resolveRoute(pathname, state).navRoot);
   }, [navigate, openSection, pathname, state]);
 }

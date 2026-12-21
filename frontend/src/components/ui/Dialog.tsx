@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useOverlayEntry } from '@/hooks/useOverlayEntry';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { useSwipeToClose } from '@/hooks/useSwipe';
 import { cn } from '@/lib/cn';
@@ -52,7 +53,7 @@ interface SheetShellProps extends DialogBaseProps {
    * `interactive-widget=resizes-content` lifts only the bottom edge above the keyboard.
    */
   tall?: boolean;
-  /** Sub-level of an in-sheet navigation: "Zurück" top left replaces the close button. */
+  /** Sub-level of an in-sheet navigation: "Zurück" top left replaces the close button; Back runs it too. */
   onBack?: () => void;
   /**
    * Opened from a phone-only control: closes when the viewport widens to the desktop layout, so it
@@ -62,7 +63,7 @@ interface SheetShellProps extends DialogBaseProps {
 }
 
 /**
- * Closes an open sheet when the route changes (browser Back, a link behind it) and, for `phoneOnly`
+ * Closes an open sheet when the route changes (a link in or behind it) and, for `phoneOnly`
  * sheets, when the layout switches to desktop. Sheets owned by the app shell outlive the page.
  */
 function useAutoClose(open: boolean, onOpenChange: (open: boolean) => void, phoneOnly: boolean) {
@@ -80,8 +81,9 @@ function useAutoClose(open: boolean, onOpenChange: (open: boolean) => void, phon
 
 /**
  * Shared frame of `BottomSheet` and `DetailSheet`: slides in (~200 ms, from below; side panels from
- * the right), and on phones a drag on the handle or the content at its top closes it. Closing returns
- * focus to whatever opened it (row, menu, button), not only to a `trigger`.
+ * the right), and on phones a drag on the handle or the content at its top closes it. Back leaves a
+ * sub-level (`onBack`), then closes the sheet. Closing returns focus to whatever opened it (row, menu,
+ * button), not only to a `trigger`.
  */
 export function SheetShell({
   open,
@@ -99,6 +101,8 @@ export function SheetShell({
 }: SheetShellProps) {
   const { t } = useTranslation();
   useAutoClose(open, onOpenChange, phoneOnly);
+  useOverlayEntry(open, () => onOpenChange(false));
+  useOverlayEntry(open && Boolean(onBack), () => onBack?.());
   // Callback ref: Radix mounts the portal content a render after `open` flips.
   const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -191,6 +195,7 @@ export function ModalDialog({
   size = 'md',
   children,
 }: ModalDialogProps) {
+  useOverlayEntry(open, () => onOpenChange(false));
   const returnFocus = useReturnFocus(open);
   const large = size === 'lg';
   return (

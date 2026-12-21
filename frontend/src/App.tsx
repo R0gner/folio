@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useContext, useEffect, useMemo, type ReactNode } from 'react';
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
+  UNSAFE_NavigationContext as NavigationContext,
   useLocation,
   useNavigationType,
   useParams,
@@ -25,6 +26,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PortfolioProvider } from '@/hooks/PortfolioProvider';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { isOverlayEntry } from '@/hooks/useHistoryOverlay';
+import { overlayHistory } from '@/hooks/useOverlayEntry';
 import { useFilesQuery, useRevisionSync } from '@/hooks/useQueries';
 import { AccountsPage } from '@/pages/AccountsPage';
 import { ActivityPage } from '@/pages/ActivityPage';
@@ -70,6 +72,13 @@ const queryClient: QueryClient = new QueryClient({
 function LegacyDividendsRedirect() {
   const { uuid = '' } = useParams<{ uuid: string }>();
   return <Navigate to={securityPath(uuid, 'dividends')} state={{ fromTab: '/dividends' }} replace />;
+}
+
+/** Lets every `navigate` and `<Link>` below leave the history entries of open sheets and dialogs first. */
+function OverlayNavigation({ children }: { children: ReactNode }) {
+  const context = useContext(NavigationContext);
+  const value = useMemo(() => ({ ...context, navigator: overlayHistory.wrap(context.navigator) }), [context]);
+  return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
 }
 
 function FolioRoutes() {
@@ -203,7 +212,9 @@ export function App() {
       <AuthProvider>
         <PortfolioProvider>
           <BrowserRouter basename={import.meta.env.BASE_URL}>
-            <FolioRoutes />
+            <OverlayNavigation>
+              <FolioRoutes />
+            </OverlayNavigation>
           </BrowserRouter>
         </PortfolioProvider>
       </AuthProvider>

@@ -151,6 +151,88 @@ async function chartFill(page) {
   });
 }
 
+/**
+ * Back and overlays (phone): with a sheet, dialog or the nav drawer open, Back closes the top-most one and
+ * nothing else; closing it otherwise, or following a link inside it, leaves no history entry behind.
+ * Each part runs only where the file has the data for it. Adds to `problems`; throws when a step is stuck.
+ */
+async function checkOverlayHistory(page, route, problems) {
+  const timeout = 3000;
+  const position = () => page.evaluate(() => ({ path: location.pathname, idx: history.state?.idx, y: Math.round(scrollY) }));
+  const at = (pathname, idx) =>
+    page.waitForFunction(([p, i]) => location.pathname === p && history.state?.idx === i, [pathname, idx], { timeout });
+  // Not tap(): Playwright would first scroll the button out from under the top bar.
+  const press = (locator, times = 1) =>
+    locator.evaluate((el, n) => Array.from({ length: n }, () => el.click()), times, { timeout });
+  const dialog = (name) => page.getByRole('dialog', { name, exact: true });
+  const gone = (locator) => locator.waitFor({ state: 'detached', timeout });
+  const expectPosition = async (before, how) => {
+    // folio-allow fixed-wait: a wrong second history step arrives late and has no signal to wait for
+    await page.waitForTimeout(200);
+    const after = await position();
+    if (JSON.stringify(after) === JSON.stringify(before)) return;
+    problems.push(`${how}: ${JSON.stringify(before)} became ${JSON.stringify(after)}`);
+  };
+
+  if (route === '/transactions') {
+    await page.evaluate(() => scrollTo(0, 60));
+    const before = await position();
+    const rows = page.locator('#folio-main li [role="button"]');
+    if (await rows.count()) {
+      const button = page.getByRole('button', { name: 'Filter list' });
+      const sheet = dialog('Filter');
+      await press(button);
+      await sheet.waitFor({ timeout });
+      await page.goBack();
+      await expectPosition(before, 'Back with the filter sheet open');
+      await gone(sheet);
+      await press(button);
+      await press(sheet.getByRole('button', { name: 'Close' }), 2);
+      await gone(sheet);
+      await expectPosition(before, 'double tap on the close button of the filter sheet');
+    }
+    // These bookings always have a security to go to.
+    const row = rows.filter({ hasText: /Buy|Dividend/ }).first();
+    if (await row.count()) {
+      await press(row);
+      await press(page.getByRole('dialog').getByRole('button', { name: 'To security' }));
+      await page.waitForFunction((i) => location.pathname.startsWith('/securities/') && history.state?.idx === i, before.idx + 1, { timeout });
+      await page.goBack();
+      await expectPosition(before, 'one Back from a security opened out of a booking sheet');
+    }
+    // A section picked in the open drawer still ends in the history [Overview, section].
+    const menu = page.getByRole('button', { name: 'Open navigation menu' });
+    const drawer = page.locator('#folio-mobile-nav-drawer[aria-modal="true"]');
+    await press(menu);
+    await drawer.waitFor({ timeout });
+    await page.goBack();
+    await gone(drawer);
+    await expectPosition(before, 'Back with the nav drawer open');
+    await press(menu);
+    await press(drawer.getByRole('link', { name: 'Holdings' }));
+    await at('/holdings', 1);
+    await page.goBack();
+    await at('/', 0);
+  } else {
+    await press(page.getByRole('tab', { name: 'Patterns' }));
+    const button = page.getByRole('button', { name: 'BottomSheet (body destructive)' });
+    await button.evaluate((el) => el.scrollIntoView(), undefined, { timeout });
+    const before = await position();
+    const sheet = dialog('API Key (Option-B Body Destructive)');
+    const confirm = dialog('Remove stored key?');
+    await press(button);
+    await press(sheet.getByRole('button', { name: 'Remove stored key' }));
+    await confirm.waitFor({ timeout });
+    await page.goBack();
+    await gone(confirm);
+    await expectPosition({ ...before, idx: before.idx + 1 }, 'Back with a dialog on top of a sheet');
+    if (!(await sheet.count())) problems.push('Back closed the sheet together with the dialog on top of it');
+    await page.goBack();
+    await gone(sheet);
+    await expectPosition(before, 'Back with the sheet left');
+  }
+}
+
 async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, theme) {
   const viewport = VIEWPORTS[viewportName];
   const phone = viewportName === 'phone';
@@ -382,6 +464,13 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       } catch (e) {
         problems.push(`fullscreen chart history check failed: ${e instanceof Error ? e.message : String(e)}`);
       }
+    }
+    if (phone && theme === 'dark' && ['/transactions', '/dev/components'].includes(route)) {
+      const busy = route === '/dev/components' ? null : '[aria-busy="true"]';
+      await checkOverlayHistory(page, route, problems).catch((e) => problems.push(`overlay history check stuck: ${e.message}`));
+      await settle(busy);
+      await page.goto(baseUrl + route, { waitUntil: 'load' });
+      await settle(busy);
     }
     // Hierarchical Back (desktop dark on '/'): switching sections never piles up history, not even from a
     // detail page, an open fullscreen chart or with a double click: Back goes to the Overview, then leaves.
