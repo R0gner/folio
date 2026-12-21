@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, InstrumentsResponse, TransactionDraft, WriteWarning } from '@/api/types';
+import { SecurityField } from '@/components/domain/SecurityPicker';
 import { AccountSelect, EditorPane, FieldRow, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -255,10 +256,6 @@ function BookingForm({
   const typeChoices = isNew ? BOOKING_GROUPS : [groupOf(v.type)];
   const activeOrSelected = <T extends { uuid: string; retired: boolean }>(items: readonly T[], selected: string) =>
     items.filter((i) => !i.retired || i.uuid === selected);
-  const securities = useMemo(
-    () => [...instruments.instruments].sort((a, b) => a.name.localeCompare(b.name, locale)),
-    [instruments.instruments, locale],
-  );
   const amountLabel = `${t(f.price ? 'data.transactions.total' : 'transactions.amount')}${bookingCurrency ? ` (${bookingCurrency})` : ''}`;
 
   return (
@@ -333,23 +330,7 @@ function BookingForm({
         </FieldRow>
 
         {f.security && (
-          <FormField label={t('transactions.security')}>
-            {(field) => (
-              <Select value={v.securityUuid} onValueChange={(next) => setField('securityUuid', next)}>
-                <SelectTrigger {...field} className="w-full">
-                  <SelectValue placeholder={t('data.transactions.choose')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeOrSelected(securities, v.securityUuid).map((s) => (
-                    <SelectItem key={s.uuid} value={s.uuid}>
-                      {s.name}
-                      {s.currency ? ` · ${s.currency}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </FormField>
+          <SecurityField value={v.securityUuid} onChange={(next) => setField('securityUuid', next)} />
         )}
 
         {(f.depot || f.account || f.fromToAccount) && (

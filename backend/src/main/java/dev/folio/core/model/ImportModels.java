@@ -32,6 +32,8 @@ public final class ImportModels {
         @Nullable String securityName,
         @Nullable String isin,
         @Nullable String ticker,
+        @Doc("The file does not have this security yet: booking the item creates it from the document's data")
+        boolean newSecurity,
         double shares,
         double amount,
         double fees,

@@ -424,6 +424,30 @@ class McpAndImportTest {
     }
 
     @Test
+    void importPreviewNamesNewSecuritiesUntilOneWithTheIsinIsInTheFile() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            byte[] pdf = renderPdf(SCALABLE_BUY, false);
+            String url = app.baseUrl() + "/api/v1/files/sample/import/pdf?dryRun=true";
+            JsonNode before = JSON.readTree(TestApp.postMultipart(http, url, "files", "kauf.pdf", "application/pdf", pdf).body());
+            assertTrue(before.at("/items/0/newSecurity").asBoolean(), before.toString());
+
+            HttpResponse<String> created = http.send(
+                HttpRequest.newBuilder(URI.create(app.baseUrl() + "/api/v1/files/sample/changes"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"changes":[{"op":"instrument.create",
+                          "input":{"name":"Found online","isin":"NL0011683594","currency":"EUR"}}]}"""))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            assertTrue(created.statusCode() < 300, created.body());
+
+            JsonNode after = JSON.readTree(TestApp.postMultipart(http, url, "files", "kauf.pdf", "application/pdf", pdf).body());
+            assertFalse(after.at("/items/0/newSecurity").asBoolean(true), after.toString());
+            assertEquals("Found online", after.at("/items/0/securityName").asText(), after.toString());
+        }
+    }
+
+    @Test
     void pdfPreviewStreamsOneLinePerDocumentThenTheResult() throws Exception {
         try (RunningApp app = startApp(false)) {
             HttpClient http = HttpClient.newHttpClient();

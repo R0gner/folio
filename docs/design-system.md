@@ -161,7 +161,7 @@ Every `<Button>` carries one explicit semantic role.
 
 | Use Case | Component | Mobile (`< 768 px`) | Desktop (`>= 768 px`) |
 |---|---|---|---|
-| Short settings, filters, pickers (API key, columns, periods, color picker) | **`BottomSheet`** | Bottom sheet (`rounded-t-2xl`, drag handle, swipe-to-close, `max-h-[85dvh]`) | Centered fixed-width dialog (`w-[28rem]`, `rounded-xl`) |
+| Short settings, filters, pickers (API key, columns, periods, color picker, security: `SecurityField`) | **`BottomSheet`** | Bottom sheet (`rounded-t-2xl`, drag handle, swipe-to-close, `max-h-[85dvh]`) | Centered fixed-width dialog (`w-[28rem]`, `rounded-xl`) |
 | Event row details (booking, trade, backup, activity log) | **`DetailSheet`** + **`DetailFields`** | Bottom sheet | Right side panel (`420 px` wide, full height) |
 | Search / filter tree sheets | **`BottomSheet`** (`tall` + `pinned={<SearchInput />}`) | Fixed top edge (`top-16`), keyboard-safe pinned search | Fixed-height dialog or side panel (`panel`) |
 | Confirmations (delete, restore, apply split) | **`ConfirmDialog`** | Compact centered dialog (`size="sm"`) | Centered dialog (`max-w-sm`) |

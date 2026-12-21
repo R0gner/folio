@@ -1390,6 +1390,7 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "securityName": "iShares Core MSCI World UCITS ETF",
       "isin": "IE00B4L5Y983",
       "ticker": "EUNL.DE",
+      "newSecurity": false,
       "shares": 10.0,
       "amount": 1005.00,
       "fees": 0.99,
@@ -1403,6 +1404,8 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
   ]
 }
 ```
+
+`newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one.
 
 `duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
 

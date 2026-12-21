@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Columns3, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Columns3, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PeriodChange, Watchlist, WatchlistEntry } from '@/api/types';
 import { PriceChange } from '@/components/domain/PriceChange';
+import { SecurityPickerSheet } from '@/components/domain/SecurityPicker';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -13,28 +14,24 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { FormField } from '@/components/ui/FormField';
-import { InfiniteScrollSentinel } from '@/components/ui/InfiniteScrollSentinel';
 import { Input } from '@/components/ui/Input';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
-import { SearchInput } from '@/components/ui/SearchInput';
 import { Snackbar } from '@/components/ui/Snackbar';
 import { SplitView } from '@/components/ui/SplitView';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
-import { useOpenNewSecurity, usePickedSecurity } from '@/hooks/useNewSecurity';
+import { usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useCanWrite,
-  useInstrumentsQuery,
   usePrefetchSecurity,
   useSendChangesOnUnload,
   useWatchlistMutation,
   useWatchlistsQuery,
   useWriteLockReason,
 } from '@/hooks/useQueries';
-import { useRevealedRows } from '@/hooks/useRevealedRows';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPrice } from '@/lib/format';
 import type { PageAction } from '@/lib/pageActions';
@@ -63,7 +60,7 @@ export function WatchlistsPage() {
   });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [renaming, setRenaming] = useState(false);
-  const picked = usePickedSecurity();
+  const picked = usePickedSecurity(WATCHLISTS_PATH);
 
   const lists = useMemo(() => query.data?.watchlists ?? [], [query.data]);
   const current = lists.find((w) => w.name === selectedName) ?? lists[0] ?? null;
@@ -606,10 +603,7 @@ function ColumnsDialog({ open, onClose, watchlist }: { open: boolean; onClose: (
   );
 }
 
-/**
- * Picks securities of the file to add; a tap adds one and keeps the sheet open for more. Anything else is
- * searched online: that leaves for "New security" and comes back with it on this list.
- */
+/** Picks securities of the file to add; a tap adds one and keeps the sheet open for more. */
 function AddSecuritySheet({
   open,
   onOpenChange,
@@ -620,74 +614,19 @@ function AddSecuritySheet({
   watchlist: Watchlist;
 }) {
   const { t } = useTranslation();
-  const instruments = useInstrumentsQuery(open);
   const mutation = useWatchlistMutation();
-  const [search, setSearch] = useState('');
-  const openNewSecurity = useOpenNewSecurity();
-  const text = search.trim();
-
   const listed = useMemo(() => new Set(watchlist.securities.map((s) => s.uuid)), [watchlist]);
-  const candidates = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (instruments.data?.instruments ?? [])
-      .filter((i) => !listed.has(i.uuid) && !i.retired)
-      .filter((i) => !q || [i.name, i.isin, i.wkn, i.ticker].some((v) => v?.toLowerCase().includes(q)))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [instruments.data, listed, search]);
-  const { shown, sentinel } = useRevealedRows(candidates, search);
-
   return (
-    <BottomSheet
+    <SecurityPickerSheet
       open={open}
       onOpenChange={onOpenChange}
       title={t('watchlists.addTo', { name: watchlist.name })}
-      tall
-      pinned={<SearchInput value={search} onValueChange={setSearch} label={t('watchlists.searchSecurity')} />}
-    >
-      <div className="space-y-3">
-        <MutationError mutation={mutation} />
-        <QueryState query={instruments} loading={<ListSkeleton rows={3} rowClassName="h-10" />}>
-          {() =>
-            candidates.length === 0 ? (
-              <EmptyState title={t('watchlists.noCandidates')} />
-            ) : (
-              <>
-              <ul className="divide-y divide-border -mx-5" aria-label={t('watchlists.searchSecurity')}>
-                {shown.map((i) => (
-                  <li key={i.uuid}>
-                    <button
-                      type="button"
-                      disabled={mutation.isPending}
-                      onClick={() =>
-                        mutation.mutate([{ op: 'watchlist.update', input: { name: watchlist.name, add: [i.uuid] } }])
-                      }
-                      className="w-full flex items-center justify-between gap-3 min-h-[52px] px-5 py-2.5 text-left hover:bg-surface-hover active:bg-surface-hover disabled:opacity-60 focus:outline-none focus-visible:bg-surface-hover cursor-pointer"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-fg truncate">{i.name}</span>
-                        <span className="block text-[11px] text-fg-muted truncate">
-                          {[i.ticker, i.isin].filter(Boolean).join(' · ') || i.currency}
-                        </span>
-                      </span>
-                      <Plus className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <InfiniteScrollSentinel {...sentinel} />
-              </>
-            )
-          }
-        </QueryState>
-        <button
-          type="button"
-          onClick={() => openNewSecurity({ q: text, watchlist: watchlist.name, returnTo: WATCHLISTS_PATH })}
-          className="-mx-5 w-[calc(100%+2.5rem)] flex items-center gap-3 min-h-[52px] border-t border-border px-5 py-2.5 text-left text-sm font-medium text-accent hover:bg-surface-hover active:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover cursor-pointer"
-        >
-          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate">{text ? t('watchlists.searchOnlineFor', { text }) : t('watchlists.searchOnline')}</span>
-        </button>
-      </div>
-    </BottomSheet>
+      offered={(i) => !listed.has(i.uuid) && !i.retired}
+      onPick={(uuid) => mutation.mutate([{ op: 'watchlist.update', input: { name: watchlist.name, add: [uuid] } }])}
+      disabled={mutation.isPending}
+      error={<MutationError mutation={mutation} />}
+      icon={() => Plus}
+      search={{ watchlist: watchlist.name, returnTo: WATCHLISTS_PATH }}
+    />
   );
 }

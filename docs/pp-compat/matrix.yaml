@@ -1746,11 +1746,12 @@ features:
   edit:
     status: partial
     since: 0.2.1
-    note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); keine Kursquellen-Vorschlag, keine manuelle Zuordnung zu bestehenden, Vorschau markiert neue nicht
+    note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); ab 0.3.4 nennt die Vorschau neue Wertpapiere mit ISIN und führt je Wertpapier zur Online-Suche mit Kursquelle;
+      keine manuelle Zuordnung zu bestehenden
   api:
     status: partial
     since: 0.2.1
-    note: Wie UI; keine Kursquelle für neue Wertpapiere
+    note: Wie UI (newSecurity je Eintrag, ab 0.3.4); keine Kursquelle für neue Wertpapiere, außer vorher mit instrument.createFromSearch angelegt
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: SelectSecurityPage'

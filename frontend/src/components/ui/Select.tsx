@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -50,6 +50,14 @@ export interface SelectTriggerProps extends SelectPrimitive.SelectTriggerProps {
   size?: 'sm' | 'md';
 }
 
+function triggerClass(size: 'sm' | 'md', className?: string): string {
+  return cn(
+    'inline-flex tap:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer min-w-0 max-w-full',
+    size === 'sm' ? 'h-8 text-xs' : 'h-9 text-sm',
+    className,
+  );
+}
+
 export function SelectTrigger({
   className,
   size = 'md',
@@ -58,11 +66,7 @@ export function SelectTrigger({
 }: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
-      className={cn(
-        'inline-flex tap:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer min-w-0 max-w-full',
-        size === 'sm' ? 'h-8 text-xs' : 'h-9 text-sm',
-        className,
-      )}
+      className={triggerClass(size, className)}
       {...props}
     >
       <span className="truncate">{children}</span>
@@ -70,6 +74,16 @@ export function SelectTrigger({
         <ChevronDown className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
+  );
+}
+
+/** Looks like a closed select, but opens a sheet to choose from (a long list with a search). */
+export function SelectSheetTrigger({ open, className, children, ...props }: ComponentProps<'button'> & { open: boolean }) {
+  return (
+    <button type="button" role="combobox" aria-haspopup="dialog" aria-expanded={open} className={triggerClass('md', className)} {...props}>
+      <span className="truncate">{children}</span>
+      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+    </button>
   );
 }
 

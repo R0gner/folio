@@ -6462,6 +6462,10 @@
               "null"
             ]
           },
+          "newSecurity" : {
+            "type" : "boolean",
+            "description" : "The file does not have this security yet: booking the item creates it from the document's data"
+          },
           "shares" : {
             "type" : "number"
           },
@@ -6508,6 +6512,7 @@
           "securityName",
           "isin",
           "ticker",
+          "newSecurity",
           "shares",
           "amount",
           "fees",

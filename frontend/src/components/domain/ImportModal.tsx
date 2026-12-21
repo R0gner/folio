@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   FileText,
+  Search,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +17,7 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { FormField } from '@/components/ui/FormField';
 import { PagedList } from '@/components/ui/PagedList';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Notice } from '@/components/ui/Notice';
 import { ErrorBanner } from '@/components/ui/QueryState';
 import {
   Select,
@@ -26,13 +28,25 @@ import {
 } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { IMPORT_RETURN, usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useAccountsQuery, useImportMutation } from '@/hooks/useQueries';
+import { useAccountsQuery, useImportMutation, useInstrumentsQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { rememberImportTarget, resolveImportTarget } from '@/lib/importTarget';
 import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
+
+/** What an import needs to go on after one of its securities was searched online. */
+export interface PausedImport {
+  files: File[];
+  csvPreset: CsvImportPreset;
+  portfolioUuid: string;
+  accountUuid: string;
+  manualTarget: boolean;
+  skipDuplicates: boolean;
+  isin: string;
+}
 
 interface ImportModalProps {
   open: boolean;
@@ -41,6 +55,10 @@ interface ImportModalProps {
   initialFiles?: File[];
   /** Shown on open, e.g. when a share from another app could not be received. */
   initialError?: string;
+  /** Goes on with this import instead of starting a new one. */
+  resumed?: PausedImport;
+  /** Leaves for the online search of a security; the import comes back as `resumed`. */
+  onSearchSecurity: (paused: PausedImport) => void;
 }
 
 const CSV_PRESETS: CsvImportPreset[] = ['auto', 'scalable', 'traderepublic', 'xtb', 'generic'];
@@ -52,7 +70,7 @@ function isSkipped(item: ImportPreviewItem, skipDuplicates: boolean): boolean {
   return item.sameDocumentAs !== null || (skipDuplicates && item.duplicate);
 }
 
-export function ImportModal({ open, onOpenChange, initialFiles, initialError }: ImportModalProps) {
+export function ImportModal({ open, onOpenChange, initialFiles, initialError, resumed, onSearchSecurity }: ImportModalProps) {
   const { t } = useTranslation();
   const { locale, currency, selectedFileId } = usePortfolio();
   const { data: accountsData } = useAccountsQuery();
@@ -62,17 +80,17 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileKind, setFileKind] = useState<'pdf' | 'csv' | null>(null);
-  const [csvPreset, setCsvPreset] = useState<CsvImportPreset>('auto');
-  const [portfolioUuid, setPortfolioUuid] = useState<string>('');
-  const [accountUuid, setAccountUuid] = useState<string>('');
-  const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [csvPreset, setCsvPreset] = useState<CsvImportPreset>(resumed?.csvPreset ?? 'auto');
+  const [portfolioUuid, setPortfolioUuid] = useState<string>(resumed?.portfolioUuid ?? '');
+  const [accountUuid, setAccountUuid] = useState<string>(resumed?.accountUuid ?? '');
+  const [skipDuplicates, setSkipDuplicates] = useState(resumed?.skipDuplicates ?? true);
   const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
   const [streamed, setStreamed] = useState<{ files: (ImportFileResult | undefined)[]; done: number } | null>(null);
   const runIdRef = useRef(0);
   // Broker-based depot pre-selection never overrides a manual pick (see lib/importTarget).
-  const manualTargetRef = useRef(false);
+  const manualTargetRef = useRef(resumed?.manualTarget ?? false);
 
   const activePortfolios = useMemo(
     () => (accountsData?.portfolios ?? []).filter((p) => !p.retired),
@@ -252,10 +270,11 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
   // same default portfolio/account as a manual pick would.
   const initialFilesConsumedRef = useRef(false);
   useEffect(() => {
-    if (initialFilesConsumedRef.current || !initialFiles?.length || !accountsData) return;
+    const files = resumed?.files ?? initialFiles;
+    if (initialFilesConsumedRef.current || !files?.length || !accountsData) return;
     initialFilesConsumedRef.current = true;
-    handleFilesSelected(initialFiles, 'replace');
-  }, [accountsData, handleFilesSelected, initialFiles]);
+    handleFilesSelected(files, 'replace');
+  }, [accountsData, handleFilesSelected, initialFiles, resumed]);
 
   const handleCommit = () => {
     if (!fileKind || selectedFiles.length === 0) return;
@@ -291,6 +310,19 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
     if (!preview) return 0;
     return preview.items.filter((it) => !isSkipped(it, skipDuplicates)).length;
   }, [preview, skipDuplicates]);
+
+  // PP finds a document's security by its ISIN, so one added in between is matched by the next preview.
+  const newSecurities = useMemo(() => {
+    const byIsin = new Map<string, ImportPreviewItem>();
+    for (const it of preview?.items ?? []) {
+      if (it.newSecurity && it.isin && !isSkipped(it, skipDuplicates) && !byIsin.has(it.isin)) byIsin.set(it.isin, it);
+    }
+    return [...byIsin.values()];
+  }, [preview, skipDuplicates]);
+  const picked = usePickedSecurity(IMPORT_RETURN);
+  const instruments = useInstrumentsQuery(Boolean(picked)).data?.instruments;
+  const unmatched =
+    newSecurities.some((it) => it.isin === resumed?.isin) && instruments?.find((i) => i.uuid === picked);
 
   const previewColumns = useMemo<DataTableColumn<ImportPreviewItem>[]>(
     () => [
@@ -621,6 +653,60 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError }: 
                 {/* Preview Result */}
                 {preview && (
                   <div className="space-y-3">
+                    {unmatched && !refreshing && (
+                      <Notice tone="warning">
+                        {t('import.stillNew', { name: unmatched.name, isin: resumed?.isin })}
+                      </Notice>
+                    )}
+                    {newSecurities.length > 0 && (
+                      <section className="rounded-lg border border-border overflow-hidden" aria-labelledby="import-new-securities">
+                        <div className="px-3 py-2.5">
+                          <h3 id="import-new-securities" className="text-xs font-semibold text-fg">
+                            {t('import.newSecurities')}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-fg-muted">{t('import.newSecuritiesHint')}</p>
+                        </div>
+                        <PagedList
+                          rows={newSecurities}
+                          rowType="object"
+                          getRowKey={(it) => it.isin!}
+                          getRowAriaLabel={(it) => t('import.searchOnline', { name: it.securityName ?? it.isin })}
+                          isRowClickable={() => !committing}
+                          onRowClick={(it) =>
+                            onSearchSecurity({
+                              files: selectedFiles,
+                              csvPreset,
+                              portfolioUuid,
+                              accountUuid,
+                              manualTarget: manualTargetRef.current,
+                              skipDuplicates,
+                              isin: it.isin!,
+                            })
+                          }
+                          compact
+                          borderedTop
+                          columns={[
+                            {
+                              id: 'name',
+                              header: t('transactions.security'),
+                              fill: true,
+                              cell: (it) => (
+                                <>
+                                  <div className="truncate font-medium text-fg">{it.securityName ?? it.isin}</div>
+                                  <div className="text-[11px] text-fg-subtle truncate">{it.isin}</div>
+                                </>
+                              ),
+                            },
+                            {
+                              id: 'search',
+                              header: '',
+                              align: 'right',
+                              cell: () => <Search className="inline h-4 w-4 text-accent" aria-hidden="true" />,
+                            },
+                          ]}
+                        />
+                      </section>
+                    )}
                     {/* Extracted Items */}
                     <div
                       className={cn('rounded-lg border border-border overflow-hidden transition-opacity', refreshing && 'opacity-50')}

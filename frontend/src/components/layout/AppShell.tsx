@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Menu, PanelLeftClos
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
-import { ImportModal } from '@/components/domain/ImportModal';
+import { ImportModal, type PausedImport } from '@/components/domain/ImportModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet, DialogClose, ModalDialog } from '@/components/ui/Dialog';
@@ -15,6 +15,7 @@ import { PageActionsContext } from '@/hooks/usePageActions';
 import { useAuth } from '@/hooks/useAuth';
 import { useBack, useOpenSection } from '@/hooks/useAppNavigation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { IMPORT_RETURN, useOpenNewSecurity } from '@/hooks/useNewSecurity';
 import { useOverlayEntry } from '@/hooks/useOverlayEntry';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -225,7 +226,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { authMode } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { detailTitle, largeTitleInView, scrolledSectionTitle } = usePortfolio();
+  const { detailTitle, largeTitleInView, scrolledSectionTitle, selectedFileId } = usePortfolio();
   useStaleScopeReset();
   // Every route restores its scroll position on Back/Forward once its data is in (#475, #488, #504): owned
   // here so a new page or mask cannot forget it.
@@ -244,6 +245,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFiles, setImportInitialFiles] = useState<File[] | undefined>(undefined);
   const [importInitialError, setImportInitialError] = useState<string | undefined>(undefined);
+  const [importResumed, setImportResumed] = useState<PausedImport | undefined>(undefined);
+  const openNewSecurity = useOpenNewSecurity();
   const [iosInstallOpen, setIosInstallOpen] = useState(false);
   const { canInstall, isIosFallback, promptInstall } = usePwaInstall();
   const noticeBadge = useNoticeBadge();
@@ -300,9 +303,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const openSection = useOpenSection();
 
   const [importSession, setImportSession] = useState(0);
-  const openImportWith = useCallback((files?: File[], error?: string) => {
+  // An import whose security is searched online comes back with the history entry it was opened on, however the
+  // search ends. Its files stay in memory only, so a reload in between loses them.
+  const pausedImport = useRef<{ at: string; fileId: string | null; state: PausedImport } | null>(null);
+  const openImportWith = useCallback((files?: File[], error?: string, resumed?: PausedImport) => {
+    pausedImport.current = null;
     setImportInitialFiles(files);
     setImportInitialError(error);
+    setImportResumed(resumed);
     setImportSession((n) => n + 1); // remount so a new hand-off replaces an already open dialog
     setImportModalOpen(true);
   }, []);
@@ -312,8 +320,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!open) {
       setImportInitialFiles(undefined);
       setImportInitialError(undefined);
+      setImportResumed(undefined);
     }
   };
+  const searchForImport = (state: PausedImport) => {
+    pausedImport.current = { at: location.key, fileId: selectedFileId, state };
+    handleImportModalOpenChange(false);
+    openNewSecurity({ q: state.isin, returnTo: IMPORT_RETURN });
+  };
+  useEffect(() => {
+    const paused = pausedImport.current;
+    if (paused?.at === location.key && paused.fileId === selectedFileId) openImportWith(undefined, undefined, paused.state);
+  }, [location.key, selectedFileId, openImportWith]);
 
   // Android share sheet: the service worker parked the files in IndexedDB and redirected to ?shared=.
   const sharedHandledRef = useRef(false);
@@ -575,7 +593,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               scope={topBarScope(location.pathname)}
               onOpenImport={() => {
                 dismissAllChartTooltips();
-                setImportModalOpen(true);
+                openImportWith();
               }}
             />
             <PageActionBar actions={pageActions} />
@@ -631,7 +649,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       onOpenImport={() => {
                         setSettingsDrawerOpen(false);
                         dismissAllChartTooltips();
-                        setImportModalOpen(true);
+                        openImportWith();
                       }}
                     />
                   </BottomSheet>
@@ -760,6 +778,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           onOpenChange={handleImportModalOpenChange}
           initialFiles={importInitialFiles}
           initialError={importInitialError}
+          resumed={importResumed}
+          onSearchSecurity={searchForImport}
         />
       )}
     </div>

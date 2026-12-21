@@ -27,6 +27,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 - Security page (`/securities/{uuid}`): ⋯ → `Edit security`.
 - Deep links: `/data/securities/{uuid}`, `?tab=quotes|events`, `/data/securities/new` and `/data/securities/manual`.
 - Watchlist: `Add security` → `Search online for “…”`; the new security lands on that watchlist and the watchlist opens again.
+- Booking and savings plan mask: `Security` → `Search online for “…”`; import: a row under `Not in this file yet`. Both come back with the security.
 
 ## Driving it with control-folio
 
