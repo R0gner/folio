@@ -14,8 +14,9 @@ import type { StructureCategory } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import {
   canDropCategory,
@@ -77,7 +78,7 @@ export function TaxonomyTree({
 }: TaxonomyTreeProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const fromTablet = useMediaQuery(FROM_TABLET);
 
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(() => defaultCollapsedIds(flat));
@@ -279,7 +280,7 @@ export function TaxonomyTree({
             const isCollapsed = collapsed.has(item.node.id) && !isFiltering;
             const isDragging = draggedId === item.node.id;
             const drop = dropTarget?.id === item.node.id ? dropTarget.position : null;
-            const indentPx = Math.min(item.depth, isDesktop ? 5 : 3) * (isDesktop ? 16 : 14);
+            const indentPx = Math.min(item.depth, fromTablet ? 5 : 3) * (fromTablet ? 16 : 14);
             const assignmentCount = item.node.assignments.length;
             const subCount = item.node.children.length;
             const weightText = `${toPercent(item.node.weight, locale)} %`;
@@ -441,7 +442,7 @@ export function TaxonomyTree({
 
             // Include parent + index so duplicate PP category IDs (e.g. sample.xml regions) never leave stale DOM rows.
             const rowKey = `${item.parentId}:${item.node.id}:${index}`;
-            return !isDesktop && !readOnly ? (
+            return !fromTablet && !readOnly ? (
               <SwipeTreeRow
                 key={rowKey}
                 deleteLabel={t('data.taxonomies.deleteCategoryFor', { name: item.node.name })}

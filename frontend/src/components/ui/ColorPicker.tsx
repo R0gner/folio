@@ -14,7 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { FROM_TABLET, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import {
   COLOR_PALETTE,
@@ -72,7 +73,7 @@ export function ColorPicker({
   'aria-label': ariaLabel,
 }: ColorPickerProps) {
   const { t } = useTranslation();
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const fromTablet = useMediaQuery(FROM_TABLET);
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -120,7 +121,7 @@ export function ColorPicker({
   }, []);
 
   useLayoutEffect(() => {
-    if (!open || !isDesktop) {
+    if (!open || !fromTablet) {
       setPositioned(false);
       return;
     }
@@ -132,11 +133,11 @@ export function ColorPicker({
       window.removeEventListener('resize', onResizeOrScroll);
       window.removeEventListener('scroll', onResizeOrScroll, { capture: true });
     };
-  }, [open, isDesktop, updatePosition]);
+  }, [open, fromTablet, updatePosition]);
 
   // Close desktop popover on Escape or outside pointerdown (swallowing touch click-through).
   useEffect(() => {
-    if (!open || !isDesktop) return;
+    if (!open || !fromTablet) return;
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -156,18 +157,18 @@ export function ColorPicker({
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown, { capture: true });
     };
-  }, [open, isDesktop, closeAndReturnFocus]);
+  }, [open, fromTablet, closeAndReturnFocus]);
 
   // Move focus into the desktop popover when opened so keyboard navigation starts immediately.
   useEffect(() => {
-    if (!open || !isDesktop) return;
+    if (!open || !fromTablet) return;
     const frame = requestAnimationFrame(() => {
       const active = popoverRef.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
       const first = popoverRef.current?.querySelector<HTMLElement>('[role="radio"]');
       (active ?? first ?? popoverRef.current)?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, isDesktop]);
+  }, [open, fromTablet]);
 
   const panel = (
     <ColorPickerPanel
@@ -177,7 +178,7 @@ export function ColorPicker({
       usedColors={usedColors}
       onChange={onChange}
       onClose={(returnFocus) => closeAndReturnFocus(returnFocus)}
-      onLayoutChange={isDesktop ? updatePosition : undefined}
+      onLayoutChange={fromTablet ? updatePosition : undefined}
     />
   );
 
@@ -210,7 +211,7 @@ export function ColorPicker({
       </button>
 
       {open &&
-        isDesktop &&
+        fromTablet &&
         createPortal(
           <div
             ref={popoverRef}
@@ -228,7 +229,7 @@ export function ColorPicker({
           document.body,
         )}
 
-      {!isDesktop && (
+      {!fromTablet && (
         <BottomSheet open={open} onOpenChange={setOpen} title={dialogTitle} phoneOnly>
           {panel}
         </BottomSheet>
@@ -299,7 +300,7 @@ function ColorPickerPanel({
   };
 
   const handleSwatchKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const cols = window.matchMedia('(min-width: 768px) and (pointer: fine)').matches ? 8 : 4;
+    const cols = matchesMedia(`${FROM_TABLET} and (pointer: fine)`) ? 8 : 4;
     let next = index;
     if (e.key === 'ArrowRight') next = (index + 1) % COLOR_PALETTE.length;
     else if (e.key === 'ArrowLeft') next = (index - 1 + COLOR_PALETTE.length) % COLOR_PALETTE.length;

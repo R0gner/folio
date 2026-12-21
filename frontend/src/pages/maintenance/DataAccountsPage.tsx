@@ -23,11 +23,12 @@ import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QuerySt
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { useDraft } from '@/hooks/useDraft';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useDataChangesMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { partitionAccounts } from '@/lib/accounts';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { currencyOptions } from '@/lib/currencies';
 import { formatCurrency } from '@/lib/format';
@@ -56,7 +57,7 @@ export function DataAccountsPage() {
   const { locale, selectedFile } = usePortfolio();
   const accountsQuery = useAccountsQuery();
   const writeLock = useWriteLockReason();
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const fromTablet = useMediaQuery(FROM_TABLET);
 
   const [mobileTab, setMobileTab] = useState<MobileTab>(() =>
     target === NEW_DEPOT || routeKind === 'depot' ? 'depots' : 'accounts',
@@ -304,7 +305,7 @@ export function DataAccountsPage() {
         }
       >
         {(current) =>
-          isDesktop ? (
+          fromTablet ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 lg:items-start gap-5">
               {renderAccountsColumn(true, current)}
               {renderDepotsColumn(true, current)}

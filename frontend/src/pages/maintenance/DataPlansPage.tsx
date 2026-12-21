@@ -17,9 +17,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
-import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useDataChangesMutation, useInstrumentsQuery, usePlansQuery, useWriteLockReason } from '@/hooks/useQueries';
+import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { formatNumberInput, parseNumber, parseWholeNumber } from '@/lib/numberInput';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { dataPlanPath } from '@/lib/routes';
@@ -48,7 +49,7 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
   const accountsQuery = useAccountsQuery();
   const instrumentsQuery = useInstrumentsQuery();
   const writeLock = useWriteLockReason();
-  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const isSplit = useMediaQuery(FROM_DESKTOP);
   const open = (next?: string) => navigate(dataPlanPath(next), { replace: isSplit || Boolean(target) });
   const create = () => navigate(dataPlanPath(undefined, true), { replace: isSplit || Boolean(target) });
 

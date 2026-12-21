@@ -1,4 +1,5 @@
 import type { IsoDate } from '@/api/types';
+import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
 import { isoDateDayNumber } from '@/lib/dates';
 import { formatAxisDate, type SupportedLocale } from '@/lib/format';
 
@@ -64,5 +65,5 @@ export function timeAxisLabels(dates: IsoDate[], locale: SupportedLocale, axisWi
 export function estimatedAxisWidth(): number {
   if (typeof window === 'undefined') return 600;
   const w = window.innerWidth;
-  return w < 768 ? w - 70 : Math.min(w - 320, 1200);
+  return matchesMedia(BELOW_TABLET) ? w - 70 : Math.min(w - 320, 1200);
 }

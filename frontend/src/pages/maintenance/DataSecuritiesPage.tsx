@@ -22,7 +22,7 @@ import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
-import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
@@ -34,6 +34,7 @@ import {
   useWriteLockReason,
 } from '@/hooks/useQueries';
 import { formatNumberInput, parseNumber } from '@/lib/bookingForm';
+import { BELOW_TABLET, FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
 import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
 import { splitRatio } from '@/lib/splitRatio';
@@ -62,7 +63,7 @@ export function DataSecuritiesPage() {
   const tab: SecurityEditTab = SECURITY_EDIT_TABS.includes(tabParam as SecurityEditTab) ? (tabParam as SecurityEditTab) : 'master';
   const instrumentsQuery = useInstrumentsQuery();
   const writeLock = useWriteLockReason();
-  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const isSplit = useMediaQuery(FROM_DESKTOP);
   // Desktop split view replaces history on row selection so Back leaves the mask in one click;
   // below lg (single pane), opening the first item pushes so Back returns to the list.
   const open = (next: string, nextTab?: SecurityEditTab) =>
@@ -186,7 +187,7 @@ function SecurityEditor({
   }
   const selectTab = (next: SecurityEditTab) => {
     onTab(next);
-    if (window.matchMedia('(max-width: 767px)').matches && tabsAnchorRef.current) {
+    if (matchesMedia(BELOW_TABLET) && tabsAnchorRef.current) {
       const anchorY = tabsAnchorRef.current.getBoundingClientRect().top + window.scrollY - 48;
       if (window.scrollY > anchorY) {
         window.scrollTo({ top: Math.max(0, anchorY), behavior: 'instant' });

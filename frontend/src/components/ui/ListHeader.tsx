@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { SortState } from '@/hooks/useSort';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 
 export interface SortOption<T extends string> {
@@ -56,8 +57,8 @@ export function ListHeader<F extends string>({
   className,
 }: ListHeaderProps<F>) {
   const { t } = useTranslation();
-  // Phones (< md): search is an icon that turns the row into the field; desktop shows the field inline.
-  const desktop = useMediaQuery(DESKTOP_QUERY);
+  // Phones (< md): search is an icon that turns the row into the field; from md the field is inline.
+  const fromTablet = useMediaQuery(FROM_TABLET);
   const [searchOpen, setSearching] = useState(false);
   const searching = searchOpen || Boolean(search?.value);
   const [sortOpen, setSortOpen] = useState(false);
@@ -77,18 +78,18 @@ export function ListHeader<F extends string>({
       <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <Input
         type="search"
-        autoFocus={!desktop}
+        autoFocus={!fromTablet}
         value={search.value}
         onChange={(e) => search.onChange(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && (desktop ? search.onChange('') : closeSearch())}
+        onKeyDown={(e) => e.key === 'Escape' && (fromTablet ? search.onChange('') : closeSearch())}
         placeholder={search.placeholder}
         aria-label={search.placeholder}
         className={cn(
           'pl-9 h-11 md:h-10 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden',
-          desktop && search.value && 'pr-10',
+          fromTablet && search.value && 'pr-10',
         )}
       />
-      {desktop && search.value && (
+      {fromTablet && search.value && (
         <button
           type="button"
           className={cn(ICON_BUTTON, 'absolute right-0 top-1/2 -translate-y-1/2')}
@@ -110,7 +111,7 @@ export function ListHeader<F extends string>({
         className,
       )}
     >
-      {search && searching && !desktop ? (
+      {search && searching && !fromTablet ? (
         <>
           {searchField}
           {/* Phones: the count joins once something is typed, so the placeholder has the row until then. */}
@@ -138,8 +139,8 @@ export function ListHeader<F extends string>({
             </button>
           )}
           {/* Desktop: the field sits inline, so search, filter and view switch work together. */}
-          {search && desktop && searchField}
-          {search && !desktop && (
+          {search && fromTablet && searchField}
+          {search && !fromTablet && (
             <button
               type="button"
               className={ICON_BUTTON}

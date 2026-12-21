@@ -5,8 +5,9 @@ import { DataTable, ROW_FOCUS, RowLabel, type DataTableColumn } from '@/componen
 import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
 import type { SortState } from '@/hooks/useSort';
-import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
+import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 
 export interface MobileRow {
@@ -85,7 +86,7 @@ const activate = (e: KeyboardEvent, run: () => void) => {
  */
 export function PagedList<T>(props: PagedListProps<T>) {
   // Render only the layout in use: half the DOM, so sheets and scroll locks stay fast on long lists.
-  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const fromTablet = useMediaQuery(FROM_TABLET);
   const {
     rows,
     columns,
@@ -134,7 +135,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
 
   return (
     <div className={className}>
-      {(desktop || !renderMobileRow) && (
+      {(fromTablet || !renderMobileRow) && (
         <DataTable
           data={shown as T[]}
           columns={removable ? [...columns, removeColumn(removable)] : columns}
@@ -153,7 +154,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
         />
       )}
 
-      {!desktop && renderMobileRow && (
+      {!fromTablet && renderMobileRow && (
         // No `md:hidden`: the media query renders one layout, and hiding the cards by CSS first left a
         // frame with neither layout on a resize to desktop, which collapsed the page and lost the scroll.
         <ul className={cn('divide-y divide-border', borderedTop && 'border-t border-border')}>

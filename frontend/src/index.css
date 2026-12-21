@@ -10,7 +10,7 @@
 /* Touch input: phones (below md) and touch screens at any width (tablets, touch laptops). Shared
    primitives give their controls 44 px tap targets with it (`tap:h-11`); mouse desktop stays compact. */
 @custom-variant tap {
-  @media (width < 48rem), (pointer: coarse) {
+  @media (width < theme(--breakpoint-md)), (pointer: coarse) {
     @slot;
   }
 }
@@ -124,9 +124,7 @@ html {
 html {
   --folio-sticky-top: 3rem;
   scroll-padding-top: calc(var(--folio-sticky-top) + 0.5rem);
-}
-@media (min-width: 48rem) {
-  html {
+  @variant md {
     --folio-sticky-top: 3.5rem;
   }
 }
@@ -216,7 +214,7 @@ html body[data-scroll-locked] {
 .folio-sheet[data-state='closed'] {
   animation: folio-sheet-out-y 160ms ease-in forwards;
 }
-@media (min-width: 768px) {
+@media (width >= theme(--breakpoint-md)) {
   .folio-sheet-panel[data-state='open'] {
     animation-name: folio-sheet-in-x;
   }
@@ -239,7 +237,7 @@ html body[data-scroll-locked] {
 
 /* Select on phones: Radix positions the list next to its trigger; pinned to the bottom edge instead,
    it opens like a bottom sheet, with the page dimmed behind it. */
-@media (width < 48rem) {
+@media (width < theme(--breakpoint-md)) {
   [data-radix-popper-content-wrapper]:has(> .folio-select) {
     inset: auto 0 0 0 !important;
     transform: none !important;

@@ -15,13 +15,13 @@ import { usePageActions } from '@/hooks/usePageActions';
 import { useAccountsQuery } from '@/hooks/useQueries';
 import { useEditActions } from '@/hooks/useEditActions';
 import { sortAccounts } from '@/lib/accounts';
+import { FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { accountPath } from '@/lib/routes';
 
 const STATUS_FILTERS = ['active', 'all'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
-const SPLIT_QUERY = '(min-width: 1024px)';
 
 /**
  * "Accounts & Depots": read-only master/detail view of every cash account and depot.
@@ -45,7 +45,7 @@ export function AccountsPage() {
   // Wide screens have room for the statement, so open the first listed item instead of an empty pane
   // (under "Active" never a retired one: the list then shows its no-active hint).
   useEffect(() => {
-    if (uuid || !data || !window.matchMedia(SPLIT_QUERY).matches) return;
+    if (uuid || !data || !matchesMedia(FROM_DESKTOP)) return;
     const sortedAccounts = sortAccounts(data.accounts, locale);
     const sortedPortfolios = sortAccounts(data.portfolios, locale);
     const first =
@@ -58,7 +58,7 @@ export function AccountsPage() {
   const selectItem = useCallback(
     (next: string) => {
       // In the split layout switching rows should not pile up history entries.
-      navigate(accountPath(next), { replace: Boolean(uuid) && window.matchMedia(SPLIT_QUERY).matches });
+      navigate(accountPath(next), { replace: Boolean(uuid) && matchesMedia(FROM_DESKTOP) });
     },
     [navigate, uuid],
   );

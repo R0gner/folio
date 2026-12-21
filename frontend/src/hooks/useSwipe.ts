@@ -1,6 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-
-const PHONE = '(max-width: 767px)';
+import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
 
 /** True when a touch starting at `el` belongs to something that handles horizontal moves itself. */
 function ownsHorizontalGesture(el: Element | null): boolean {
@@ -29,7 +28,7 @@ export function usePageSwipe(enabled: boolean, onSwipe: (direction: 1 | -1) => v
     let start: { x: number; y: number; t: number } | null = null;
     const onStart = (e: TouchEvent) => {
       start =
-        e.touches.length === 1 && window.matchMedia(PHONE).matches && !ownsHorizontalGesture(e.target as Element)
+        e.touches.length === 1 && matchesMedia(BELOW_TABLET) && !ownsHorizontalGesture(e.target as Element)
           ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp }
           : null;
     };
@@ -74,7 +73,7 @@ export function useSwipeToClose(
       el.style.transform = '';
     };
     const onStart = (e: TouchEvent) => {
-      tracking = e.touches.length === 1 && window.matchMedia(PHONE).matches && (scroller.current?.scrollTop ?? 0) <= 0;
+      tracking = e.touches.length === 1 && matchesMedia(BELOW_TABLET) && (scroller.current?.scrollTop ?? 0) <= 0;
       startY = e.touches[0].clientY;
       startT = e.timeStamp;
       dy = 0;

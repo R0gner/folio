@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Snackbar } from '@/components/ui/Snackbar';
 import { useBack } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
-import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useAccountsQuery,
@@ -32,6 +32,7 @@ import {
   useTaxonomyStructureQuery,
   useWriteLockReason,
 } from '@/hooks/useQueries';
+import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { COLOR_PALETTE, contrastInkFor, normalizeHex } from '@/lib/color';
 import { dataTaxonomyPath } from '@/lib/routes';
@@ -93,7 +94,7 @@ export function DataTaxonomiesPage() {
   const rawCategory = params.get('category') ?? undefined;
   const category = rawCategory === TAXONOMY_LEGACY ? undefined : rawCategory;
   const parent = params.get('parent') ?? undefined;
-  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const isSplit = useMediaQuery(FROM_DESKTOP);
 
   const structure = useTaxonomyStructureQuery();
   const instrumentsQuery = useInstrumentsQuery(Boolean(target && target !== NEW));
@@ -726,7 +727,7 @@ function CategoryEditor({
 }) {
   const { t } = useTranslation();
   const { selectedFileId, locale } = usePortfolio();
-  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const isSplit = useMediaQuery(FROM_DESKTOP);
   const writeLock = useWriteLockReason();
   const mutation = useDataChangesMutation();
   const assignMutation = useDataChangesMutation();

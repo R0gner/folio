@@ -11,12 +11,13 @@ import { Notice } from '@/components/ui/Notice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { SplitView } from '@/components/ui/SplitView';
 import { useBack } from '@/hooks/useAppNavigation';
-import { SPLIT_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWriteLockReason } from '@/hooks/useQueries';
 import { parseNumber } from '@/lib/bookingForm';
 import { EmptyState, MutationError } from '@/components/ui/QueryState';
+import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 
 /**
@@ -44,7 +45,7 @@ export function MaskLayout({
   /** Optional width constraints for the left list pane on `>= lg`. */
   asideWidth?: { initial: number; min: number; max: number };
 }) {
-  const isSplit = useMediaQuery(SPLIT_QUERY);
+  const isSplit = useMediaQuery(FROM_DESKTOP);
   const back = useBack();
   const { t } = useTranslation();
   const writeLock = useWriteLockReason();
