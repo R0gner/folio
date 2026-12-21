@@ -21,8 +21,8 @@ class PpQuoteServiceTest {
         assertNotNull(FrameworkUtil.getBundle(PortfolioPerformanceFeed.class));
         assertEquals(FolioConfig.PP_CORE_VERSION,
             FrameworkUtil.getBundle(PortfolioPerformanceFeed.class).getVersion().toString());
-        // PP's logging keeps its non-OSGi fallback (stderr)
-        assertNull(FrameworkUtil.getBundle(PortfolioLog.class));
+        // PP's feeds log a failed latest quote this way; without a bundle the call throws instead of logging
+        assertDoesNotThrow(() -> PortfolioLog.abbreviated(java.util.List.of(new IOException("no latest quote"))));
     }
 
     /** Real fetch of a PP sample symbol (no login needed); skipped without network. */

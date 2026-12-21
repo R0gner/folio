@@ -14,23 +14,15 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.model.Security;
-import name.abuchen.portfolio.model.SecurityPrice;
-import name.abuchen.portfolio.online.Factory;
-import name.abuchen.portfolio.online.QuoteFeed;
-import name.abuchen.portfolio.online.QuoteFeedData;
 import org.eclipse.core.runtime.NullProgressMonitor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Thin, isolated adapter over unmodified Portfolio Performance Core (name.abuchen.portfolio).
@@ -39,9 +31,6 @@ import org.slf4j.LoggerFactory;
  * TTWROR, IRR and taxonomy aggregations to Portfolio Performance.
  */
 public class PortfolioClientAdapter {
-
-    private static final Logger log = LoggerFactory.getLogger(PortfolioClientAdapter.class);
-
 
     public Client load(Path path, char[] password) throws IOException {
         return ClientFactory.load(path.toFile(), password, new NullProgressMonitor());
@@ -91,9 +80,9 @@ public class PortfolioClientAdapter {
     }
 
     /**
-     * Fetches historical quotes through PP's feeds. Securities whose feed cannot work yet
-     * ({@code feedReady} false, i.e. credentials missing) are skipped instead of hitting the
-     * provider; they are counted in {@code missingCredentials}.
+     * Refreshes the quotes of every active security (see {@link QuoteDownload}). A feed that cannot work yet
+     * ({@code feedReady} false, i.e. credentials missing) is not sent to the provider; its securities are
+     * counted in {@code missingCredentials}.
      */
     public QuoteRefreshCoreResult refreshQuotes(Client client, Predicate<String> feedReady) {
         int updated = 0;
@@ -102,70 +91,29 @@ public class PortfolioClientAdapter {
         int missingCredentials = 0;
         List<String> errors = new ArrayList<>();
         List<QuoteFailure> failures = new ArrayList<>();
-        Set<String> needsLogin = new HashSet<>();
-        if (!feedReady.test(QuoteSourceCatalog.PP)) {
-            QuoteSourceCatalog.usage(client).getOrDefault(QuoteSourceCatalog.PP, Set.of())
-                .forEach(needsLogin::add);
-        }
+        List<String> replacedSeries = new ArrayList<>();
+        Set<String> needsLogin = feedReady.test(QuoteSourceCatalog.PP) ? Set.of()
+            : QuoteSourceCatalog.usage(client).getOrDefault(QuoteSourceCatalog.PP, Set.of());
 
         for (Security security : client.getSecurities()) {
             if (security.isRetired()) {
                 skipped++;
                 continue;
             }
-            String feedId = security.getFeed();
-            if (feedId == null || feedId.isBlank() || QuoteFeed.MANUAL.equals(feedId)) {
-                skipped++;
-                continue;
-            }
-            QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
-            if (feed == null) {
-                skipped++;
-                continue;
-            }
-            boolean blocked = QuoteSourceCatalog.PP.equals(feedId)
-                ? needsLogin.contains(security.getUUID())
-                : !feedReady.test(feedId);
-            if (blocked) {
-                skipped++;
-                missingCredentials++;
-                continue;
-            }
-            try {
-                QuoteFeedData data = feed.getHistoricalQuotes(security, true);
-                if (!data.getErrors().isEmpty()) {
-                    failed++;
-                    String message = QuoteSourceCatalog.redact(data.getErrors().get(0).getMessage());
-                    log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, message);
-                    errors.add(security.getName() + ": " + message);
-                    failures.add(new QuoteFailure(
-                        security.getUUID(), security.getName(), feedId, message));
-                } else if (!data.getLatestPrices().isEmpty()) {
-                    boolean changed = security.addAllPrices(
-                        data.getLatestPrices().stream()
-                            .map(p -> new SecurityPrice(p.getDate(), p.getValue()))
-                            .collect(Collectors.toList())
-                    );
-                    if (changed) {
-                        updated++;
-                    }
-                }
-            } catch (Exception e) {
-                failed++;
-                String message = QuoteSourceCatalog.redact(e.getMessage());
-                if (e instanceof RuntimeException) {
-                    log.warn("Quote fetch crashed for '{}' (feed {})", security.getName(), feedId, e);
-                    ErrorReporter.report("Quote fetch (feed " + feedId + ")", e);
-                } else {
-                    log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feedId, message);
-                }
-                errors.add(security.getName() + ": " + message);
-                failures.add(new QuoteFailure(
-                    security.getUUID(), security.getName(), feedId, message));
+            QuoteDownload.Result result = QuoteDownload.run(security, feedId -> QuoteSourceCatalog.PP.equals(feedId)
+                ? !needsLogin.contains(security.getUUID()) : feedReady.test(feedId));
+            if (!result.asked()) skipped++;
+            if (result.missingCredentials()) missingCredentials++;
+            if (result.changed()) updated++;
+            if (result.seriesReplaced()) replacedSeries.add(security.getName());
+            if (!result.failures().isEmpty()) failed++;
+            for (QuoteDownload.Failure f : result.failures()) {
+                errors.add(security.getName() + ": " + f.message());
+                failures.add(new QuoteFailure(security.getUUID(), security.getName(), f.feedId(), f.message()));
             }
         }
 
-        return new QuoteRefreshCoreResult(updated, failed, skipped, errors, failures, missingCredentials);
+        return new QuoteRefreshCoreResult(updated, failed, skipped, errors, failures, missingCredentials, replacedSeries);
     }
 
     public AccountsSummary computeAccounts(String fileId, Client client, LocalDate asOf, String currency) {

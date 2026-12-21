@@ -13,7 +13,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
   - Clicking a close edits it in place: Enter or leaving the field saves, Escape cancels.
   - The bin on a row (swipe on phones) deletes that one price, with `Undo` in a snackbar.
   - The bottom row deletes a date range, or all prices, after a confirmation (`instrument.deletePrices`).
-  - `Refresh EoD quotes` / `Kurse aktualisieren` downloads from the feed for this security only, the same action as the global button (`instrument.refreshQuotes`, only for non-manual feeds).
+  - `Refresh EoD quotes` / `Kurse aktualisieren` downloads closing prices and the latest quote for this security only, by the same rules as the global button (`instrument.refreshQuotes`, only for non-manual feeds; see `eod-quote-like-pp`).
 - `security-events` (tab `Events` / `Ereignisse`, `?tab=events`) adds notes and stock splits (`new:old`). A split with `Adjust holdings and prices` on (default) works like PP's split wizard after a confirmation: shares of every booking and every price (latest quote included) before the date are converted and the event is recorded (`instrument.split`); switched off, the split is only recorded. The ratio needs two different positive sides; a decimal comma is sent as a point. A delete range with `From` after `To` cannot be confirmed. Swiping an event (or the bin on hover) removes it, with `Undo` in a snackbar (`instrument.addEvent|deleteEvent`).
 
 ## How to get to it (user POV)

@@ -12,17 +12,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Answers {@code FrameworkUtil.getBundle(...)} for the few PP core classes that read their own bundle
- * version outside of logging: the PP quote service sends it as User-Agent ("PortfolioPerformance/0.91.0"),
- * the dividend uploaders likewise. Without OSGi the call returns null and every fetch fails with an NPE.
- * Registered via META-INF/services; everything else (PortfolioLog) still gets no bundle, so its
- * stderr fallback stays as it is.
+ * Answers {@code FrameworkUtil.getBundle(...)} for the few PP core classes that need their own bundle: the PP
+ * quote service sends its version as User-Agent ("PortfolioPerformance/0.91.0"), the dividend uploaders likewise.
+ * Without OSGi the call returns null and every fetch fails with an NPE. PortfolioLog throws without a bundle
+ * when a feed logs that it has no latest quote; with one it prints to the console ({@link RedactingPrintStream}).
+ * Registered via META-INF/services.
  */
 public final class PpBundleHelper implements FrameworkUtilHelper {
 
     private static final Logger log = LoggerFactory.getLogger(PpBundleHelper.class);
 
     private static final Set<String> CLASSES = Set.of(
+        "name.abuchen.portfolio.PortfolioLog",
         "name.abuchen.portfolio.online.impl.PortfolioPerformanceFeed",
         "name.abuchen.portfolio.online.impl.DivvyDiaryUploader",
         "name.abuchen.portfolio.online.impl.MyDividends24Uploader");

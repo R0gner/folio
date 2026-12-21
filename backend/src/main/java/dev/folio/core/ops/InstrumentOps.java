@@ -10,6 +10,7 @@ import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
+import dev.folio.core.QuoteDownload;
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.model.WriteModels.AssignTaxonomiesRequest;
@@ -29,13 +30,9 @@ import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.QuoteFeedData;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /** Security (instrument) operations: master data, quotes, events, taxonomy assignment. */
 public final class InstrumentOps {
-
-    private static final Logger log = LoggerFactory.getLogger(InstrumentOps.class);
 
     private InstrumentOps() {}
 
@@ -580,29 +577,9 @@ public final class InstrumentOps {
         return new EventState(sec.getUUID(), e.getDate(), e.getType().name(), e.getDetails());
     }
 
-    /** Downloads historical quotes from the security's feed; false when the feed returned nothing new. */
+    /** Downloads closing prices and the latest quote from the security's feeds; false when nothing changed. */
     static boolean fetchHistorical(Security sec) {
-        String feedId = sec.getFeed();
-        if (feedId == null || feedId.isBlank() || QuoteFeed.MANUAL.equals(feedId)) return false;
-        QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
-        if (feed == null) return false;
-        try {
-            QuoteFeedData data = feed.getHistoricalQuotes(sec, true);
-            if (!data.getLatestPrices().isEmpty()) {
-                return sec.addAllPrices(data.getLatestPrices().stream()
-                    .map(p -> new SecurityPrice(p.getDate(), p.getValue())).toList());
-            }
-            if (!data.getPrices().isEmpty()) {
-                return sec.addAllPrices(data.getPrices());
-            }
-        } catch (RuntimeException e) {
-            // A crash inside PP core (not a provider answer): keep the stack trace.
-            log.warn("Quote fetch crashed for '{}' (feed {})", sec.getName(), sec.getFeed(), e);
-            dev.folio.core.ErrorReporter.report("Quote fetch (feed " + sec.getFeed() + ")", e);
-        } catch (Exception e) {
-            log.warn("Quote fetch failed for '{}': {}", sec.getName(), e.getMessage());
-        }
-        return false;
+        return QuoteDownload.run(sec, feedId -> true).changed();
     }
 
     public static SecurityInfo info(Security sec) {

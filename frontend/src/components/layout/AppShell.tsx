@@ -22,7 +22,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useStaleScopeReset } from '@/hooks/useScopeOptions';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { useOverlayFocus } from '@/hooks/useReturnFocus';
-import { FROM_TABLET } from '@/lib/breakpoints';
+import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { useCanWrite, useNoticesQuery } from '@/hooks/useQueries';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -235,9 +235,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   useOverlayFocus(mobileNavOpen, drawerRef);
-  const fromTablet = useMediaQuery(FROM_TABLET);
-  // CSS hides an open drawer on desktop widths: Back must not close what nobody sees.
-  useOverlayEntry(mobileNavOpen && !fromTablet, () => setMobileNavOpen(false));
+  useOverlayEntry(mobileNavOpen, () => setMobileNavOpen(false));
+  // Widening to the permanent sidebar (a tablet turned to landscape) closes the drawer CSS hides there.
+  const fromDesktop = useMediaQuery(FROM_DESKTOP);
+  useEffect(() => {
+    if (fromDesktop) setMobileNavOpen(false);
+  }, [fromDesktop]);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFiles, setImportInitialFiles] = useState<File[] | undefined>(undefined);
@@ -365,6 +368,30 @@ export function AppShell({ children }: { children: ReactNode }) {
     setSettingsDrawerOpen(open);
   };
 
+  // Opens the drawer: phones have it in their title row, tablets before the brand.
+  const menuButton = (className: string) => (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={() => handleMobileNavOpenChange(true)}
+      aria-label={t('controls.openMenu')}
+      aria-expanded={mobileNavOpen}
+      aria-controls="folio-mobile-nav-drawer"
+      className={cn('relative h-11 w-11 shrink-0 text-fg', className)}
+    >
+      <Menu className="h-5 w-5" />
+      {noticeBadge && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface',
+            BADGE_TONE[noticeBadge.tone],
+          )}
+        />
+      )}
+    </Button>
+  );
+
   return (
     <div
       style={{ '--folio-sidebar-width': collapsed ? '4rem' : '14rem' } as CSSProperties}
@@ -381,28 +408,28 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {t('controls.skipToContent')}
       </a>
-      {/* Desktop brand: one fixed element that glides between the start of the sidebar's top row
-          (expanded, collapse button at the row's right end) and the start of the header bar
+      {/* Brand from md: on tablets it follows the header's menu button. Desktop: one fixed element that
+          glides between the start of the sidebar's top row (expanded, collapse button at the row's right end) and the start of the header bar
           (collapsed, the expand button then fills the narrow sidebar row), so the logo never disappears. First in the DOM after the skip link, so it is also the first navigation Tab stop. */}
       <NavLink
         to="/"
         onClick={(e) => openSection('/', e)}
-        style={{ transform: `translateX(${collapsed ? '5.5rem' : '1.25rem'})` }}
         className={cn(
-          'hidden md:flex print:hidden fixed top-0 left-0 z-40 h-14 items-center gap-2.5 transition-transform',
+          'hidden md:flex print:hidden fixed top-0 left-[env(safe-area-inset-left)] z-40 h-14 items-center gap-2.5 translate-x-16 transition-transform',
           SIDEBAR_MOTION,
+          collapsed ? 'lg:translate-x-22' : 'lg:translate-x-5',
         )}
       >
         <FolioLogo className="h-8 w-8" />
         <span className="text-sm font-semibold tracking-tight text-fg">{t('app.name')}</span>
       </NavLink>
 
-      {/* Desktop Collapsible Sidebar (>= 768px). Nothing is swapped on toggle: the width animates,
-          icons keep a fixed 64px column and labels fade, so collapse/expand is one continuous morph. */}
+      {/* Desktop collapsible sidebar (from lg; the drawer replaces it below). Nothing is swapped on
+          toggle: the width animates, icons keep a fixed 64px column and labels fade, so collapse/expand is one continuous morph. */}
       <aside
         aria-label={t('nav.primary')}
         className={cn(
-          'hidden md:flex print:hidden flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-dvh transition-[width]',
+          'hidden lg:flex print:hidden flex-col shrink-0 overflow-x-hidden border-r border-border bg-surface sticky top-0 h-dvh transition-[width]',
           SIDEBAR_MOTION,
           collapsed ? 'w-16' : 'w-56',
         )}
@@ -472,8 +499,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="print:hidden sticky top-0 z-30 h-12 md:h-14 border-b border-border bg-surface/95 backdrop-blur-md px-2.5 md:px-6 flex items-center justify-between gap-2">
+        {/* Top header. Side insets here and on <main>: a phone held sideways must not hide the menu button under its notch. */}
+        <header className="print:hidden sticky top-0 z-30 h-12 md:h-14 border-b border-border bg-surface/95 backdrop-blur-md pl-[calc(0.625rem+env(safe-area-inset-left))] pr-[calc(0.625rem+env(safe-area-inset-right))] md:pl-[calc(1.5rem+env(safe-area-inset-left))] md:pr-[calc(1.5rem+env(safe-area-inset-right))] flex items-center justify-between gap-2">
           {/* Mobile Left: Persistent Back on detail sub-views, Hamburger Menu on top-level views */}
           <div className="flex md:hidden items-center gap-1 min-w-0 flex-1">
             {isDetailSubView ? (
@@ -487,26 +514,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             ) : (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => handleMobileNavOpenChange(true)}
-                aria-label={t('controls.openMenu')}
-                aria-expanded={mobileNavOpen}
-                aria-controls="folio-mobile-nav-drawer"
-                className="relative h-11 w-11 -ml-1.5 shrink-0 text-fg"
-              >
-                <Menu className="h-5 w-5" />
-                {noticeBadge && (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface',
-                      BADGE_TONE[noticeBadge.tone],
-                    )}
-                  />
-                )}
-              </Button>
+              menuButton('-ml-1.5')
             )}
             <h1
               aria-hidden={largeTitleShown || undefined}
@@ -525,13 +533,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
 
-          {/* Desktop: keeps header controls clear of the gliding brand while the sidebar is collapsed */}
+          {/* Tablet: the drawer's menu button; its wrapper hides it, as Button sets its own display. */}
+          <div className="hidden md:block lg:hidden shrink-0 -ml-3">{menuButton('')}</div>
+
+          {/* Keeps the header controls clear of the brand: always on tablets, on desktop while the sidebar is collapsed */}
           <div
             aria-hidden="true"
             className={cn(
               'hidden md:flex items-center justify-end shrink-0 overflow-hidden transition-[width,opacity]',
               SIDEBAR_MOTION,
-              collapsed ? 'w-[6.25rem] opacity-100' : 'w-0 opacity-0',
+              'w-[6.25rem]',
+              !collapsed && 'lg:w-0 lg:opacity-0',
             )}
           >
             <div className="h-5 w-px bg-border mr-2" />
@@ -631,17 +643,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop (no bottom nav padding!) */}
-        <main id="folio-main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-[1440px] mx-auto px-0 py-0 pb-6 md:px-6 md:py-6 md:pb-8 min-w-0 print:max-w-none print:p-0">
+        <main id="folio-main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-[1440px] mx-auto pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] py-0 pb-6 md:pl-[calc(1.5rem+env(safe-area-inset-left))] md:pr-[calc(1.5rem+env(safe-area-inset-right))] md:py-6 md:pb-8 min-w-0 print:max-w-none print:p-0">
           <PageActionsContext.Provider value={pageActionsContext}>{children}</PageActionsContext.Provider>
         </main>
       </div>
 
-      {/* Mobile Slide-Out Navigation Drawer (Always-mounted CSS transform — zero unmount/blur compositor races!) */}
+      {/* Slide-out navigation drawer below lg (Always-mounted CSS transform — zero unmount/blur compositor races!) */}
       <div
         aria-hidden="true"
         onClick={() => setMobileNavOpen(false)}
         className={cn(
-          'md:hidden fixed inset-0 z-50 bg-black/60 transition-opacity duration-200 motion-reduce:transition-none',
+          'lg:hidden fixed inset-0 z-50 bg-black/60 transition-opacity duration-200 motion-reduce:transition-none',
           mobileNavOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
       />
@@ -655,7 +667,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label={t('nav.mobile')}
         inert={!mobileNavOpen ? true : undefined}
         className={cn(
-          'md:hidden fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] border-r border-border bg-surface flex flex-col transition-[transform,box-shadow] duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none',
+          'lg:hidden fixed inset-y-0 left-0 z-50 w-[calc(16rem+env(safe-area-inset-left))] max-w-[80vw] pl-[env(safe-area-inset-left)] border-r border-border bg-surface flex flex-col transition-[transform,box-shadow] duration-200 ease-out will-change-transform motion-reduce:transition-none focus:outline-none',
           // No shadow while closed: off-screen it would still bleed a grey edge into the light theme.
           mobileNavOpen
             ? 'translate-x-0 pointer-events-auto shadow-2xl'

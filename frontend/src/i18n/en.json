@@ -1303,10 +1303,16 @@
   "columns": {
     "title": "Columns",
     "shown": "Shown columns",
-    "move": "Move {{name}} (arrow keys)",
     "hide": "Hide {{name}}",
     "reset": "Default",
     "apply": "Apply"
+  },
+  "reorder": {
+    "handle": "Move {{name}} (arrow keys)",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "moved": "{{name}} is now at position {{position}} of {{count}}.",
+    "cancelled": "Cancelled. {{name}} stays at position {{position}} of {{count}}."
   },
   "editableTitle": {
     "rename": "Rename",

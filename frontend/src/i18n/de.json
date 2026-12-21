@@ -1303,10 +1303,16 @@
   "columns": {
     "title": "Spalten",
     "shown": "Angezeigte Spalten",
-    "move": "{{name}} verschieben (Pfeiltasten)",
     "hide": "{{name}} ausblenden",
     "reset": "Standard",
     "apply": "Übernehmen"
+  },
+  "reorder": {
+    "handle": "{{name}} verschieben (Pfeiltasten)",
+    "up": "{{name}} nach oben",
+    "down": "{{name}} nach unten",
+    "moved": "{{name}} steht jetzt an Position {{position}} von {{count}}.",
+    "cancelled": "Abgebrochen. {{name}} bleibt an Position {{position}} von {{count}}."
   },
   "editableTitle": {
     "rename": "Umbenennen",

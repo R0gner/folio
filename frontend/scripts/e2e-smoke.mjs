@@ -236,6 +236,28 @@ async function checkOverlayHistory(page, route, problems) {
   }
 }
 
+/**
+ * Reordering by touch (phone, the gallery's column sheet): dragging the first handle past the second row
+ * moves that row. The sheet has to stay: its swipe down to close must leave the handle alone.
+ */
+async function checkReorder(page, baseUrl) {
+  await page.goto(`${baseUrl}/dev/components?tab=patterns`, { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Columns', exact: true }).click({ timeout: 3000 });
+  const rows = page.getByRole('dialog', { name: 'Columns' }).getByRole('list', { name: 'Shown columns' }).getByRole('listitem');
+  await rows.first().waitFor({ timeout: 3000 });
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), undefined, { timeout: 3000 });
+  const [first, ...others] = await rows.allInnerTexts();
+  const grip = await rows.first().getByRole('button', { name: /^Move / }).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const finger = (type, dy) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: dy === undefined ? [] : [{ x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 + dy }] });
+  await finger('touchStart', 0);
+  for (const dy of [20, 60, 100]) await finger('touchMove', dy);
+  await finger('touchEnd');
+  const expected = [...others, first].join();
+  await waitUntil(async () => (await rows.allInnerTexts()).join() === expected, { timeout: 3000, interval: 50, label: `the column order ${expected}` });
+}
+
 async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, theme) {
   const viewport = VIEWPORTS[viewportName];
   const phone = viewportName === 'phone';
@@ -471,6 +493,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     if (phone && theme === 'dark' && ['/transactions', '/dev/components'].includes(route)) {
       const busy = route === '/dev/components' ? null : '[aria-busy="true"]';
       await checkOverlayHistory(page, route, problems).catch((e) => problems.push(`overlay history check stuck: ${e.message}`));
+      if (route === '/dev/components') await checkReorder(page, baseUrl).catch((e) => problems.push(`reordering by touch failed: ${e.message}`));
       await settle(busy);
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle(busy);
@@ -745,6 +768,65 @@ async function checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes) {
   return results;
 }
 
+/**
+ * Tablet shell (768 px, the narrowest table layout): navigation through the drawer instead of a sidebar, no
+ * table or page wider than the screen, the fullscreen chart over the whole window. At 1024 px the sidebar is
+ * back and an open drawer is closed.
+ */
+async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
+  if (!navRoutes.length) return [];
+  const results = [];
+  const width = BREAKPOINT_REM.tablet * 16;
+  const context = await browser.newContext({ viewport: { width, height: 1024 }, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript(([f]) => localStorage.setItem('folio.fileId', f), [fileId]);
+  const page = await context.newPage();
+  const sidebar = page.locator('aside:has(nav)');
+  const menu = page.getByRole('button', { name: 'Open navigation menu' });
+  const drawer = page.locator('#folio-mobile-nav-drawer');
+  const drawerIs = (open) =>
+    waitUntil(async () => (await drawer.getAttribute('aria-modal')) === String(open), { timeout: 3000, interval: 50, label: `the drawer to ${open ? 'open' : 'close'}` });
+  for (const route of navRoutes) {
+    const problems = [];
+    try {
+      await page.goto(baseUrl + route, { waitUntil: 'networkidle' });
+      await page.waitForFunction(() => document.querySelector('#folio-main') && !document.querySelector('[aria-busy="true"]'), undefined, { timeout: 10_000 });
+      if (await sidebar.isVisible()) problems.push('permanent sidebar below the desktop width');
+      const wide = await page.evaluate(() =>
+        [document.documentElement, ...document.querySelectorAll('.folio-table-scroll')]
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => `${el.className || 'page'} by ${el.scrollWidth - el.clientWidth}px`),
+      );
+      if (wide.length) problems.push(`scrolls sideways: ${wide.join(', ')}`);
+      if (route === '/') {
+        const expand = page.getByRole('button', { name: 'Fullscreen chart' });
+        if (await expand.count()) {
+          await expand.click({ timeout: 3000 });
+          const box = await page.getByRole('dialog').filter({ has: page.locator('canvas') }).boundingBox({ timeout: 3000 });
+          if (box.x !== 0 || box.y !== 0 || box.width < width || box.height < 1024) problems.push(`fullscreen chart does not cover the window: ${JSON.stringify(box)}`);
+          await page.getByRole('button', { name: 'Close fullscreen' }).click({ timeout: 3000 });
+        }
+        await menu.click({ timeout: 3000 });
+        await drawerIs(true);
+        await drawer.getByRole('link', { name: 'Holdings' }).click({ timeout: 3000 });
+        await drawerIs(false);
+        await page.waitForURL('**/holdings', { timeout: 3000 });
+        await menu.click({ timeout: 3000 });
+        await drawerIs(true);
+        await page.setViewportSize({ width: DESKTOP_PX, height: 768 });
+        await drawerIs(false);
+        if (!(await sidebar.isVisible())) problems.push('no sidebar at the desktop width');
+        if (await menu.isVisible()) problems.push('menu button next to the permanent sidebar');
+        await page.setViewportSize({ width, height: 1024 });
+      }
+    } catch (e) {
+      problems.push(`tablet shell check failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    results.push({ route, combo: `tablet-${width}`, problems, violations: [] });
+  }
+  await context.close();
+  return results;
+}
+
 const started = performance.now();
 const launched = arg('--url') ? null : launch();
 const baseUrl = (arg('--url') ?? launched.baseUrl).replace(/\/+$/, '');
@@ -767,11 +849,12 @@ try {
   const results = [];
   for (const { fileId, routeList } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
-    const [perCombo, maskHeaderResults] = await Promise.all([
+    const [perCombo, maskHeaderResults, tabletResults] = await Promise.all([
       Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t))),
       checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
+      checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
     ]);
-    const combined = [...perCombo.flat(), ...maskHeaderResults];
+    const combined = [...perCombo.flat(), ...maskHeaderResults, ...tabletResults];
     results.push(...combined.map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
   }
   await browser.close();
