@@ -107,6 +107,14 @@ class SecuritySearchMergeTest {
     }
 
     @Test
+    void whatAHitSaysDoesNotDependOnWhichSourceWasFaster() {
+        String isin = "DE0008474024";
+        List<SourceHit> pp = from("PP", Lookup.isin(isin), pp("DWS Akkumula", isin, "Mutual Fund", "HJUN.DU EUR XDUS"));
+        List<SourceHit> yahoo = from("YAHOO", Lookup.isin(isin), yahoo("Something else", "OTHER", "NMS"));
+        assertEquals(merge(EURO_FILE, isin, pp, yahoo), merge(EURO_FILE, isin, yahoo, pp));
+    }
+
+    @Test
     void aTickerThatIsAnIsinIdentifiesTheSecurity() {
         List<SecurityHit> hits = merge(EURO_FILE, "vanguard", from("YAHOO", "vanguard", yahoo("Vanguard FTSE All-World", "IE00BK5BQT80.SG", "STU")),
             from("PP", "vanguard", pp("VANG FTSE AW USDA", "IE00BK5BQT80", "ETF", "VWCE.DE EUR XETR")));

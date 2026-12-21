@@ -72,6 +72,8 @@ public final class HitMerger {
     /** @param hits in the order the sources answered, each source's hits best first */
     public List<SecurityHit> merge(String query, List<SourceHit> hits) {
         List<Group> groups = group(hits);
+        // What a hit says must not depend on which source was faster.
+        for (Group g : groups) g.hits.sort(Comparator.comparingInt(h -> sourceOrder.indexOf(h.sourceId())));
         for (Group g : groups) g.known = file.find(g.isin, g.coin, quoted(g));
         addMatchesOfTheFile(query, groups);
 
@@ -175,10 +177,6 @@ public final class HitMerger {
 
     // ---- one hit --------------------------------------------------------------------------------
 
-    private List<SourceHit> bySource(Group g) {
-        return g.hits.stream().sorted(Comparator.comparingInt((SourceHit h) -> sourceOrder.indexOf(h.sourceId()))).toList();
-    }
-
     /**
      * Exchanges abbreviate in capitals ("VANG FTSE AW USDA") and Yahoo cuts some names off ("Vanguard FTSE
      * All-World UCITS E"); another hit may have the whole one.
@@ -200,7 +198,7 @@ public final class HitMerger {
     }
 
     private SecurityHit toHit(Group g) {
-        List<SourceHit> hits = bySource(g);
+        List<SourceHit> hits = g.hits;
         String wkn = wkn(g);
         List<SecurityListing> listings = venues(g, hits).stream().map(v -> listing(g, wkn, v)).toList();
         String ticker = listings.stream().map(SecurityListing::ticker).filter(Objects::nonNull).findFirst().orElse(null);
