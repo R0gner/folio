@@ -5,13 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.folio.api.openapi.OpenApiDocument;
 import dev.folio.api.openapi.TypeScriptTypes;
+import dev.folio.core.model.CoreModels.TransactionItem;
+import dev.folio.core.ops.Doc;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.PortfolioTransaction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -41,6 +47,15 @@ class OpenApiContractTest {
             check(repoRoot().resolve("docs/openapi.json"), OpenApiDocument.toJson(doc));
             check(repoRoot().resolve("frontend/src/api/generated.ts"), TypeScriptTypes.render(doc));
         }
+    }
+
+    /** The enum on TransactionItem.type feeds the web UI's type filter (its test compares the two lists). */
+    @Test
+    void transactionItemTypeListsEveryPpType() throws Exception {
+        Set<String> pp = Stream.concat(Arrays.stream(AccountTransaction.Type.values()),
+            Arrays.stream(PortfolioTransaction.Type.values())).map(Enum::name).collect(Collectors.toCollection(TreeSet::new));
+        Doc doc = TransactionItem.class.getDeclaredField("type").getAnnotation(Doc.class);
+        assertEquals(pp, new TreeSet<>(Arrays.asList(doc.allowed())));
     }
 
     private static void check(Path file, String expected) throws Exception {

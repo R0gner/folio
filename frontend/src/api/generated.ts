@@ -1286,7 +1286,8 @@ export interface TransactionItem {
   date: IsoDate;
   dateTime: string;
   source: string;
-  type: string;
+  /** Transaction type (PP's own). */
+  type: 'BUY' | 'SELL' | 'DELIVERY_INBOUND' | 'DELIVERY_OUTBOUND' | 'DEPOSIT' | 'REMOVAL' | 'DIVIDENDS' | 'INTEREST' | 'INTEREST_CHARGE' | 'FEES' | 'FEES_REFUND' | 'TAXES' | 'TAX_REFUND' | 'TRANSFER_IN' | 'TRANSFER_OUT';
   amount: number;
   currency: string;
   amountInReportingCurrency: number;

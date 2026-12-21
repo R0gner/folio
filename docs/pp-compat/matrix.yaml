@@ -908,9 +908,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: nur Kursdiagramm
+    status: done
+    since: 0.3.0
+    note: Kurstabelle in der Wertpapiermaske, Reiter Kurse
   edit:
     status: done
     since: 0.3.0
@@ -1285,9 +1285,12 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Suche + Typfilter; Zinsbelastung, Gebühren-/Steuererstattung fehlen im Filter
+    status: done
+    since: 0.4.0
+    note: Suche + Filter nach allen Buchungstypen
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
@@ -1399,9 +1402,12 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Zinsen/Zinsbelastung in Listen mit Badge sichtbar; Zinsbelastung fehlt im Typfilter
+    status: done
+    since: 0.4.0
+    note: Zinsen und Zinsbelastung in Listen und im Typfilter
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: done
     since: 0.3.0
@@ -1424,9 +1430,12 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Gebühren/Steuern/Erstattungen sichtbar; Erstattungen (FEES_REFUND, TAX_REFUND) fehlen im Typfilter
+    status: done
+    since: 0.4.0
+    note: Gebühren, Steuern und Erstattungen in Listen und im Typfilter
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: done
     since: 0.3.0
@@ -1952,9 +1961,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: kein Download-Button
+    status: done
+    since: 0.3.0
+    note: 'Verwaltung → Dateien: Herunterladen, im Format der Datei (XML oder .portfolio)'
   edit:
     status: n/a
     since: null
@@ -2299,13 +2308,19 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Zuordnungen nur als Positionen im Donut-Drilldown (nur gehaltene); Zuordnungsgewicht nicht sichtbar; Baum (0.2.10) zeigt nur Kategorien
+    status: done
+    since: 0.3.1
+    note: Klassifizierungsmaske zeigt je Kategorie die zugeordneten Wertpapiere und Konten mit Anteil
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
-    status: partial
-    since: 0.3.0
-    note: Wertpapiermaske, Reiter Klassifizierung (Kategorien mit Anteil je Klassifizierung); Konten nur per API
+    status: done
+    since: 0.3.1
+    note: Wertpapiere und Konten in der Klassifizierungsmaske zuordnen, Anteil je Zuordnung; Wertpapiere auch in der Wertpapiermaske
+    history:
+    - v: 0.3.0
+      status: partial
   api:
     status: partial
     since: 0.1.0
