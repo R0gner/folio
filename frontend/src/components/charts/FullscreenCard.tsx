@@ -10,7 +10,8 @@ import { useScrollLock } from '@/hooks/useScrollLock';
  * - Phone: edge to edge (`fixed inset-0`, dynamic viewport height).
  * - Desktop: fills the content area next to the sidebar, below the top bar.
  * Escape and Back close it (the pages keep `open` in `useHistoryOverlay`); focus moves in and back to the
- * opener; the page behind does not scroll.
+ * opener; the page behind does not scroll. Stacks above the page chrome (up to 40) but below the chart's
+ * tooltip (45) and sheets (50), which open on top of it.
  */
 export function FullscreenCard({
   open,
@@ -50,7 +51,7 @@ export function FullscreenCard({
       aria-modal="true"
       aria-label={label}
       tabIndex={-1}
-      className="focus:outline-none fixed inset-0 h-[100dvh] w-screen z-50 flex flex-col bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] overflow-hidden md:top-14 md:left-[var(--folio-sidebar-width,14rem)] md:right-0 md:bottom-0 md:h-auto md:w-auto md:z-20 md:p-5 md:bg-bg"
+      className="focus:outline-none fixed inset-0 h-[100dvh] w-screen z-[44] flex flex-col bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] overflow-hidden md:top-14 md:left-[var(--folio-sidebar-width,14rem)] md:right-0 md:bottom-0 md:h-auto md:w-auto md:z-20 md:p-5 md:bg-bg"
     >
       <div className="flex-1 min-h-0 flex flex-col bg-surface md:rounded-xl md:border md:border-border overflow-hidden">
         {children}
