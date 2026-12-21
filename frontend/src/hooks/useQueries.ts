@@ -30,6 +30,10 @@ import { usePortfolio } from './usePortfolioContext';
 const LIST_STALE_TIME = 5 * 60_000;
 const LIST_GC_TIME = 10 * 60_000;
 const FILES_POLL_INTERVAL = 15_000;
+/** The first quotes of a new security arrive with a later revision, mostly within seconds: look for it this often. */
+const QUOTES_DUE_POLL_INTERVAL = 2_000;
+const QUOTES_DUE_FOR = 20_000;
+let quotesDueUntil = 0;
 /** First part of the keys of everything the online security search loads from other hosts. */
 export const ONLINE_SEARCH_KEY = 'security-search';
 /** Kept when a file changes: a save re-books a draft under a new UUID, so refetching the old one would only
@@ -48,7 +52,7 @@ export function useFilesQuery() {
     enabled: authenticated && !isChecking,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: IS_DEMO_MODE ? false : FILES_POLL_INTERVAL,
+    refetchInterval: IS_DEMO_MODE ? false : () => (Date.now() < quotesDueUntil ? QUOTES_DUE_POLL_INTERVAL : FILES_POLL_INTERVAL),
   });
 }
 
@@ -547,7 +551,10 @@ export function useDataChangesMutation(fileId?: string) {
       if (!target) throw new Error('No file selected');
       return api.applyChanges(target, changes);
     },
-    onSuccess: () => {
+    onSuccess: ({ results }) => {
+      if (results.some((r) => (r.result as { quotesPending?: boolean } | null)?.quotesPending)) {
+        quotesDueUntil = Date.now() + QUOTES_DUE_FOR;
+      }
       void queryClient.invalidateQueries({ queryKey: [ONLINE_SEARCH_KEY], refetchType: 'none' });
       return queryClient.invalidateQueries({ predicate: (q) => !KEPT_ON_CHANGE.includes(q.queryKey[0]) });
     },

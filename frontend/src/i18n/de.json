@@ -1409,6 +1409,8 @@
     "source": "Kursquelle",
     "quotesLoading": "Kurse werden geladen…",
     "noQuotes": "Keine Kurse",
+    "priceCount_one": "Nur ein Kurs",
+    "priceCount_other": "{{count}} Kurse seit {{date}}",
     "needsLogin": "Anmeldung nötig",
     "needsKey": "API-Schlüssel nötig",
     "setUpSources": "Kursquellen einrichten",

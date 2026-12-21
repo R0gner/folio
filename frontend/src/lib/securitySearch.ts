@@ -113,14 +113,20 @@ export function withWatchlist(change: Change, watchlist: string | undefined): Ch
   ];
 }
 
-/** Creates a search hit on the chosen venue; `offer` is an offer id of the listing or `MANUAL_QUOTES`. */
+/**
+ * Creates a search hit on the chosen venue; `offer` is an offer id of the listing or `MANUAL_QUOTES`. Where the
+ * venue states a currency the server settles it with the unit of the quotes, so `currency` counts only without one.
+ */
 export function createFromHit(hit: SecurityHit, listing: SecurityListing, offer: string, currency: string): Change {
-  const known = { name: hit.name, isin: hit.isin ?? undefined, wkn: hit.wkn ?? undefined, currency };
+  const known = { name: hit.name, isin: hit.isin ?? undefined, wkn: hit.wkn ?? undefined };
   const manual = offer === MANUAL_QUOTES;
   // The offer also says which listing is meant, so it is sent even when its quotes are not wanted.
   const source = manual ? listing.offers[0]?.id : offer;
-  if (!source) return { op: 'instrument.create', input: { ...known, ticker: listing.ticker ?? undefined } };
-  return { op: 'instrument.createFromSearch', input: { offer: source, ...known, ...(manual ? { manualQuotes: true } : {}) } };
+  if (!source) return { op: 'instrument.create', input: { ...known, currency, ticker: listing.ticker ?? undefined } };
+  return {
+    op: 'instrument.createFromSearch',
+    input: { offer: source, ...known, ...(listing.currency ? {} : { currency }), ...(manual ? { manualQuotes: true } : {}) },
+  };
 }
 
 export interface SecurityPrefill {

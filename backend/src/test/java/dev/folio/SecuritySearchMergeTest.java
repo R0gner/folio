@@ -75,7 +75,7 @@ class SecuritySearchMergeTest {
             assertEquals(2, hits.size());
             SecurityHit bayer = hits.get(0);
             assertEquals(BAYER, bayer.key());
-            assertEquals("BAYER AG-REG", bayer.name());
+            assertEquals("Bayer AG", bayer.name(), "not the exchange's capitals");
             assertEquals("SHARE", bayer.type());
             assertEquals(List.of("YAHOO", "PP"), bayer.listings().get(0).offers().stream().map(QuoteOffer::feed).toList());
             assertEquals("t~BAYN.MI", hits.get(1).key());
@@ -89,7 +89,7 @@ class SecuritySearchMergeTest {
         List<SecurityHit> hits = merge(EURO_FILE, fund, from("PP", Lookup.isin(fund), pp("DWS AKKUMULA", fund, "Mutual Fund", "HJUN.DU EUR XDUS")),
             from("YAHOO", Lookup.isin(fund), yahoo("DWS ESG Akkumula", "HJUN.F", "FRA")));
         assertEquals(1, hits.size());
-        assertEquals("DWS AKKUMULA", hits.get(0).name());
+        assertEquals("DWS ESG Akkumula", hits.get(0).name());
         assertEquals(List.of("HJUN.DU", "HJUN.F"), tickers(hits.get(0)));
         SecurityListing frankfurt = hits.get(0).listings().get(1);
         assertNull(frankfurt.currency(), "still nobody states it");

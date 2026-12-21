@@ -17,7 +17,7 @@ const yahoo = (ticker) => offer('YAHOO', 'Yahoo Finance', ticker);
 const quoteService = (ticker, state) => offer('PORTFOLIO-REPORT', 'Portfolio Performance', ticker, state);
 
 export const BAYER = {
-  key: 'isin-DE000BAY0017',
+  key: 'DE000BAY0017',
   securityUuid: null,
   name: 'Bayer AG',
   isin: 'DE000BAY0017',
@@ -44,7 +44,7 @@ export const BAYER = {
   ],
 };
 const BAYER_LEVERKUSEN_BOND = {
-  key: 'isin-XS2281343413',
+  key: 'XS2281343413',
   securityUuid: null,
   name: 'Bayer AG 0.625% 2021-2031 senior unsecured notes with a very long name',
   isin: 'XS2281343413',
@@ -53,7 +53,7 @@ const BAYER_LEVERKUSEN_BOND = {
   listings: [venue('XFRA', 'Frankfurt', null, 'EUR', [quoteService('XS2281343413')])],
 };
 const ALL_WORLD = {
-  key: 'isin-IE00BK5BQT80',
+  key: 'IE00BK5BQT80',
   securityUuid: null,
   name: 'Vanguard FTSE All-World UCITS ETF USD Accumulation',
   isin: 'IE00BK5BQT80',
@@ -65,7 +65,7 @@ const ALL_WORLD = {
   ],
 };
 const DEVELOPED_WORLD = {
-  key: 'isin-IE00BKX55T58',
+  key: 'IE00BKX55T58',
   securityUuid: null,
   name: 'Vanguard FTSE Developed World UCITS ETF',
   isin: 'IE00BKX55T58',
@@ -74,7 +74,7 @@ const DEVELOPED_WORLD = {
   listings: [venue('XETR', 'XETRA', 'VGVF.DE', 'EUR', [yahoo('VGVF.DE')])],
 };
 const WORLD_FUND = {
-  key: 'name-world-fund',
+  key: 't~0P0000WRLD.F',
   securityUuid: null,
   name: 'World Equity Fund',
   isin: null,
@@ -83,7 +83,7 @@ const WORLD_FUND = {
   listings: [venue(null, null, '0P0000WRLD.F', null, [yahoo('0P0000WRLD.F')])],
 };
 const BITCOIN = {
-  key: 'coin-bitcoin',
+  key: 'c~bitcoin',
   securityUuid: null,
   name: 'Bitcoin',
   isin: null,
@@ -92,7 +92,7 @@ const BITCOIN = {
   listings: [venue(null, 'CoinGecko', 'BTC', 'EUR', [offer('COINGECKO', 'CoinGecko', 'BTC')])],
 };
 export const WITHOUT_CURRENCY = {
-  key: 'ticker-EXMP',
+  key: 't~EXMP',
   securityUuid: null,
   name: 'Example Robotics Inc.',
   isin: null,
@@ -101,7 +101,7 @@ export const WITHOUT_CURRENCY = {
   listings: [venue('NMS', 'NASDAQ', 'EXMP', null, [yahoo('EXMP')])],
 };
 const BROKEN = {
-  key: 'ticker-BRKN.DE',
+  key: 't~BRKN.DE',
   securityUuid: null,
   name: 'Broken Feed SE',
   isin: null,
@@ -110,10 +110,11 @@ const BROKEN = {
   listings: [venue('XETR', 'XETRA', 'BRKN.DE', 'EUR', [yahoo('BRKN.DE'), quoteService('BRKN.DE')])],
 };
 const HITS = [BAYER, BAYER_LEVERKUSEN_BOND, ALL_WORLD, DEVELOPED_WORLD, WORLD_FUND, BITCOIN, WITHOUT_CURRENCY, BROKEN];
+const LISTINGS = HITS.flatMap((h) => h.listings);
 
 /** What the sources find, one step per answering source; `inFile` stands in for a security of the file. */
 function steps(text, inFile) {
-  const known = inFile && { ...BAYER, key: `file-${inFile.uuid}`, securityUuid: inFile.uuid, name: inFile.name, isin: inFile.isin, wkn: null };
+  const known = inFile && { ...BAYER, key: inFile.isin ?? `s~${inFile.uuid}`, securityUuid: inFile.uuid, name: inFile.name, isin: inFile.isin, wkn: null };
   switch (text.toLowerCase()) {
     case 'bayer':
       return [[known].filter(Boolean), [known, BAYER].filter(Boolean), [known, BAYER_LEVERKUSEN_BOND, BAYER].filter(Boolean)];
@@ -161,7 +162,7 @@ function preview(offerId) {
   return {
     offer: offerId,
     feed,
-    currency: null,
+    currency: LISTINGS.find((l) => l.offers.some((o) => o.id === offerId))?.currency ?? null,
     priceCount: prices.length,
     firstDate: prices[0]?.date ?? null,
     lastDate: prices.at(-1)?.date ?? null,

@@ -1409,6 +1409,8 @@
     "source": "Quote source",
     "quotesLoading": "Loading quotes…",
     "noQuotes": "No quotes",
+    "priceCount_one": "Only one price",
+    "priceCount_other": "{{count}} prices since {{date}}",
     "needsLogin": "Login needed",
     "needsKey": "API key needed",
     "setUpSources": "Set up quote sources",

@@ -179,6 +179,12 @@ public final class HitMerger {
         return g.hits.stream().sorted(Comparator.comparingInt((SourceHit h) -> sourceOrder.indexOf(h.sourceId()))).toList();
     }
 
+    /** Exchanges abbreviate in capitals ("VANG FTSE AW USDA"); another source may know the real name. */
+    private static String name(List<SourceHit> hits) {
+        return hits.stream().map(SourceHit::name).filter(n -> !n.equals(n.toUpperCase(Locale.ROOT))).findFirst()
+            .orElse(hits.get(0).name());
+    }
+
     private static @Nullable String wkn(Group g) {
         if (g.known != null && g.known.wkn() != null) return g.known.wkn();
         return g.hits.stream().map(SourceHit::wkn).filter(Objects::nonNull).findFirst().orElse(null);
@@ -200,7 +206,7 @@ public final class HitMerger {
             : g.known != null ? new HitKey(HitKey.Kind.SECURITY, g.known.uuid())
             : new HitKey(HitKey.Kind.TICKER, hits.get(0).name());
         return new SecurityHit(key.toString(), g.known == null ? null : g.known.uuid(),
-            g.known != null ? g.known.name() : hits.get(0).name(), g.isin, wkn, type(g), listings);
+            g.known != null ? g.known.name() : name(hits), g.isin, wkn, type(g), listings);
     }
 
     private List<Venue> venues(Group g, List<SourceHit> hits) {

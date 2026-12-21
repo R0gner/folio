@@ -926,7 +926,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
       expect('changes of the new security', sent.at(-1)?.changes, [
         {
           op: 'instrument.createFromSearch',
-          input: { offer: 'YAHOO~BAYER.BD', name: BAYER.name, isin: BAYER.isin, wkn: BAYER.wkn, currency: 'HUF' },
+          input: { offer: 'YAHOO~BAYER.BD', name: BAYER.name, isin: BAYER.isin, wkn: BAYER.wkn },
           ref: '$security',
         },
         { op: 'watchlist.update', input: { name: watchlist, add: ['$security'] } },

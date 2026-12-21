@@ -94,9 +94,10 @@ function OfferForm({ hit, flow, byHand }: { hit: SecurityHit; flow: NewSecurity;
       ? chosen.offer
       : preselectOffer(listing.offers, (id) => previews.get(id));
 
-  // Never a silent default: a wrong currency makes every value of the security wrong.
+  // The unit of the quotes goes before what the venue says (pence, not pounds), and nobody stating one is never
+  // a silent default: a wrong currency makes every value of the security wrong.
   const preview = offer ? previews.get(offer) : undefined;
-  const stated = listing.currency ?? preview?.data?.currency ?? null;
+  const stated = preview?.data?.currency ?? listing.currency;
   const askCurrency = !stated && !preview?.isPending;
   const currency = stated ?? (askCurrency ? chosen.currency : '');
   const blocked = !offer
@@ -270,7 +271,16 @@ function SourceChoice({
     }
     return {
       ...base,
-      description: `${formatPrice(last.close, currency ?? preview.data?.currency, locale)} · ${formatDate(last.date, locale)}`,
+      description: (
+        <>
+          <span className="block">
+            {formatPrice(last.close, preview.data?.currency ?? currency, locale)} · {formatDate(last.date, locale)}
+          </span>
+          <span className="block">
+            {t('newSecurity.priceCount', { count: prices.length, date: formatDate(prices[0].date, locale) })}
+          </span>
+        </>
+      ),
       aside: <Sparkline prices={prices} label={offer.feedName} className="h-9 w-24 md:w-40" />,
     };
   };

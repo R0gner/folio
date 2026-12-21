@@ -127,15 +127,19 @@ describe('the changeset', () => {
   const offers: QuoteOffer[] = [{ id: 'o1', feed: 'YAHOO', feedName: 'Yahoo', state: 'READY' }];
   const bayer = hit('k', { name: 'Bayer AG', isin: 'DE000BAY0017' });
 
-  test('creates from the offer with what the page showed', () => {
+  test('creates from the offer; the currency is the server\'s matter unless the venue states none', () => {
     expect(createFromHit(bayer, listing('BAYN.DE', 'EUR', offers), 'o1', 'EUR')).toEqual({
       op: 'instrument.createFromSearch',
-      input: { offer: 'o1', name: 'Bayer AG', isin: 'DE000BAY0017', wkn: undefined, currency: 'EUR' },
+      input: { offer: 'o1', name: 'Bayer AG', isin: 'DE000BAY0017', wkn: undefined },
     });
+    expect(createFromHit(bayer, listing('BAYN.DE', null, offers), 'o1', 'EUR').input).toMatchObject({ currency: 'EUR' });
   });
   test('by hand still names the listing by its offer; without any offer it is a plain security', () => {
     expect(createFromHit(bayer, listing('BAYN.DE', 'EUR', offers), MANUAL_QUOTES, 'EUR').input).toMatchObject({ offer: 'o1', manualQuotes: true });
-    expect(createFromHit(bayer, listing('BAYN.DE'), MANUAL_QUOTES, 'EUR')).toMatchObject({ op: 'instrument.create', input: { ticker: 'BAYN.DE' } });
+    expect(createFromHit(bayer, listing('BAYN.DE'), MANUAL_QUOTES, 'EUR')).toMatchObject({
+      op: 'instrument.create',
+      input: { ticker: 'BAYN.DE', currency: 'EUR' },
+    });
   });
   test('the watchlist joins the same changeset through a ref', () => {
     const change = { op: 'instrument.create', input: {} };
