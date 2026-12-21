@@ -88,17 +88,15 @@ export interface QueryLike<T> {
 export function QueryError({
   query,
   className = 'p-3.5 md:p-0',
-  onRetry,
 }: {
   query: Pick<QueryLike<unknown>, 'error' | 'refetch'>;
   className?: string;
-  onRetry?: () => void;
 }) {
   return (
     <div className={className}>
       <ErrorBanner
         message={errorMessage(query.error)}
-        onRetry={isPermanentError(query.error) ? undefined : (onRetry ?? (() => void query.refetch()))}
+        onRetry={isPermanentError(query.error) ? undefined : () => void query.refetch()}
       />
     </div>
   );

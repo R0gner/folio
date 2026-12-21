@@ -29,6 +29,10 @@
     "dashboard-overview": {
       "sources": [
         "frontend/src/pages/OverviewPage.tsx",
+        "frontend/src/components/domain/OverviewKpis.tsx",
+        "frontend/src/components/domain/PerformancePanel.tsx",
+        "frontend/src/components/domain/AllocationPanel.tsx",
+        "frontend/src/components/domain/TopHoldings.tsx",
         "frontend/src/components/charts/",
         "frontend/src/components/domain/TimeframeBar.tsx",
         "frontend/src/components/domain/PeriodPicker.tsx",
