@@ -69,7 +69,7 @@ Every user-facing feature has a maintained recipe in `.agents/skills/verify-foli
 
 Core harness commands:
 - **Navigate & set viewport:** `$CTRL browser open / --viewport 1440x900` (or `375x812` for Mobile). Viewport is persisted in `state.json` across subsequent commands.
-- **Click by ARIA role & accessible name:** `$CTRL browser click --role button --name "Max"` (roles: `button`, `link`, `tab`, `combobox`, `textbox`, `row`, `switch`, `radio`, `option`, `treeitem`, `checkbox`)
+- **Click by ARIA role & accessible name:** `$CTRL browser click --role button --name "Max"`; a menu trigger (`aria-haspopup="menu"`, e.g. the top bar `"Actions"` ⋯ button) gets a pointerdown first, so `click --name "Actions"` followed by `click --name "<menu item>"` works (roles: `button`, `link`, `tab`, `combobox`, `textbox`, `row`, `switch`, `radio`, `option`, `treeitem`, `checkbox`)
 - **Pick from a select (Radix or native):** `$CTRL browser select --name "Accounts & depots" --option "Brokerage Account"` opens the combobox and picks the option in one step (a separate `click` on the trigger closes again when the next command attaches).
 - **Fill an input by label/placeholder:** `$CTRL browser fill --placeholder "Search" --value "iShares"`
 - **Audit page health:** `$CTRL browser audit` — returns JSON with `errors` (console/page errors), `horizontalOverflow` (`scrollWidth > innerWidth + 1`), `canvasCount`, `brokenCanvasCount`, `themeClass`, and the first visible `h1`/`h2` as `heading`.
