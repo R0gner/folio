@@ -324,6 +324,44 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         problems.push(`mobile touch nav drawer failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    // Fullscreen chart and history (phone dark on '/' and a security page): Back closes it and stays on the
+    // page at the same scroll position, the close button leaves no entry behind, even when tapped twice.
+    if (phone && theme === 'dark' && (route === '/' || /^\/securities\/[^/?]+$/.test(route))) {
+      const expand = page.getByRole('button', { name: 'Fullscreen chart' });
+      const close = page.getByRole('button', { name: 'Close fullscreen' });
+      const position = () => page.evaluate(() => ({ path: location.pathname, idx: history.state?.idx, y: Math.round(scrollY) }));
+      const openChart = async () => {
+        // Not tap(): Playwright would first scroll the button out from under the top bar.
+        await expand.evaluate((el) => el.click());
+        await close.waitFor({ timeout: 3000 });
+      };
+      try {
+        if (await expand.count()) {
+          await page.evaluate(() => scrollTo(0, 60));
+          const before = await position();
+          const unchanged = async (how) => {
+            await close.waitFor({ state: 'detached', timeout: 3000 });
+            // folio-allow fixed-wait: a wrong second history step arrives late and has no signal to wait for
+            await page.waitForTimeout(200);
+            const after = await position();
+            if (JSON.stringify(after) !== JSON.stringify(before)) {
+              problems.push(`fullscreen chart closed by ${how}: ${JSON.stringify(before)} became ${JSON.stringify(after)}`);
+            }
+          };
+          await openChart();
+          await page.evaluate(() => history.back());
+          await unchanged('Back');
+          await openChart();
+          await close.evaluate((el) => {
+            el.click();
+            el.click();
+          });
+          await unchanged('a double tap on the close button');
+        }
+      } catch (e) {
+        problems.push(`fullscreen chart history check failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     // Interactive touch EditableTitle check (phone dark on /data/taxonomies/:id): tapping either the
     // pencil button or the title heading must open and keep open the inline rename input.
     if (phone && theme === 'dark' && !READ_ONLY && /^\/data\/taxonomies\/(?!new$)[^/?]+$/.test(route)) {

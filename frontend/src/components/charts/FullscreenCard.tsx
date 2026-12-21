@@ -9,7 +9,8 @@ import { useScrollLock } from '@/hooks/useScrollLock';
  * timeframe bar), not a separate layout; only the chart gets the extra height (`flex-1`).
  * - Phone: edge to edge (`fixed inset-0`, dynamic viewport height).
  * - Desktop: fills the content area next to the sidebar, below the top bar.
- * Escape closes; focus moves in and back to the opener; the page behind does not scroll.
+ * Escape and Back close it (the pages keep `open` in `useHistoryOverlay`); focus moves in and back to the
+ * opener; the page behind does not scroll.
  */
 export function FullscreenCard({
   open,
@@ -31,13 +32,13 @@ export function FullscreenCard({
     if (!open) return;
     dismissAllChartTooltips();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        dismissAllChartTooltips();
-        onOpenChange(false);
-      }
+      if (e.key === 'Escape') onOpenChange(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      dismissAllChartTooltips();
+    };
   }, [open, onOpenChange]);
 
   if (!open || typeof document === 'undefined') return null;
