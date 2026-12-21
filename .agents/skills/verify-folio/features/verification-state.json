@@ -38,6 +38,7 @@
         "frontend/src/components/domain/PeriodPicker.tsx",
         "frontend/src/components/layout/AppShell.tsx",
         "frontend/src/lib/routes.ts",
+        "backend/src/main/java/dev/folio/core/report/DayChange.java",
         "backend/src/main/java/dev/folio/core/report/OverviewReports.java",
         "backend/src/main/java/dev/folio/core/report/PerformanceReports.java"
       ],

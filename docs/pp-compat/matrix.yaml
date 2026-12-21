@@ -2551,24 +2551,30 @@ features:
 - id: PER-02
   area: PER
   name: Tagesveränderung
-  desc: Veränderung des Portfolios zum Vortag (absolut, %).
+  desc: Veränderung des Portfolios am letzten Handelstag gegenüber dem Vortag (absolut, %).
   logic: core
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Übersicht vergleicht heute mit gestern; solange es keinen Kurs von heute gibt (morgens, Wochenende), ist die Veränderung 0 und wird ausgeblendet statt den letzten Handelstag zu zeigen
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.1.0
+      status: partial
+    note: letzter Tag mit Kursen einer gehaltenen Position, ohne Börsenkalender
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: dayChange und dayChangePct; 0, solange es keinen Kurs von heute gibt
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.1.0
+      status: partial
+    note: dayChange, dayChangePct und dayChangeDate (letzter Tag mit Kursen)
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
-  - 'folio: OverviewPage dayChange'
+  - 'folio: OverviewKpis dayChange'
 - id: PER-03
   area: PER
   name: Performance-Berechnung (Herleitung)

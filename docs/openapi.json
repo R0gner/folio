@@ -7273,6 +7273,13 @@
               "number",
               "null"
             ]
+          },
+          "dayChangeDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
           }
         },
         "required" : [
@@ -7293,7 +7300,8 @@
           "maxDrawdown",
           "volatility",
           "dayChange",
-          "dayChangePct"
+          "dayChangePct",
+          "dayChangeDate"
         ]
       },
       "OverviewReport" : {

@@ -313,7 +313,8 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
     "maxDrawdown": -0.2415,
     "volatility": 0.1432,
     "dayChange": 412.30,
-    "dayChangePct": 0.0032
+    "dayChangePct": 0.0032,
+    "dayChangeDate": "2026-12-09"
   },
   "allocation": {
     "taxonomyId": "asset-classes",
@@ -337,6 +338,8 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
   }
 }
 ```
+`dayChange` / `dayChangePct` are the change of the day `dayChangeDate` against the day before, without deposits, removals and deliveries. `dayChangeDate` is the newest day not after `to` (and not after today) on which a security held at that day's close has a price (closing price or stored latest quote): at weekends, on exchange holidays and before today's quotes arrive it is the last trading day, with a security quoted every day it is that day. It does not depend on `from`. When nothing is held at `to`, or no held security has a price, `dayChangeDate` and `dayChangePct` are `null` and `dayChange` is `0`.
+
 *Note:* If the file has no taxonomies, `allocation` falls back to grouping top holdings + `"Cash"` with `taxonomyId: null` and `taxonomyName: "Holdings"`.
 
 ---

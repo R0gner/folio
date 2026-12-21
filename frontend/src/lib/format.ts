@@ -288,6 +288,13 @@ export function formatDate(
   }).format(parsed);
 }
 
+/** Weekday name of a calendar day: "Friday" / "Freitag". */
+export function formatWeekday(isoDate: IsoDate, locale: SupportedLocale): string {
+  const parsed = parseIsoDate(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return dateFormat(resolveIntlLocale(locale), { weekday: 'long' }).format(parsed);
+}
+
 /**
  * Compact time-axis label: `day` "1.3." / "3/1", `month` "Jun 26" (three letters, no dot), `year` "2026".
  */
