@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Path;
+import java.util.List;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -115,6 +116,17 @@ class ReportingPeriodsAndFilterTest {
             app.json("GET", "/api/v1/files/sample/holdings?filter=" + tax + ":nope", null, 400);
             // PP template category ids (EQUITY, R10, ...) repeat across taxonomies, hence the taxonomy part
             assertTrue(app.get("/api/v1/files/sample/holdings?filter=assetclasses:EQUITY").get("holdings").size() > 0);
+        }
+    }
+
+    @Test
+    void anUnknownDepotOrAccountInTheFilterHasAnErrorCode() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            for (String report : List.of("overview", "performance", "holdings", "dividends", "taxonomies", "transactions", "trades")) {
+                JsonNode problem = app.json("GET", "/api/v1/files/sample/" + report + "?filter=gone", null, 400);
+                assertEquals("filter-not-found", problem.path("code").asText(), report);
+                assertEquals("gone", problem.path("params").path("uuid").asText(), report);
+            }
         }
     }
 

@@ -7,7 +7,6 @@ import dev.folio.core.model.CoreModels.AllocationSlice;
 import dev.folio.core.model.CoreModels.AllocationSummary;
 import dev.folio.core.model.CoreModels.OverviewKpis;
 import dev.folio.core.model.CoreModels.OverviewReport;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -29,7 +28,7 @@ import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.util.Interval;
 
 /** Overview KPIs and the default allocation donut. */
-public final class OverviewReports {
+final class OverviewReports {
 
     private static final List<String> PREFERRED_OVERVIEW_TAXONOMY_KEYWORDS = List.of(
         "wertpapierart", "asset", "anlagekategorien"
@@ -37,15 +36,9 @@ public final class OverviewReports {
 
     private OverviewReports() {}
 
-    public static OverviewReport overview(String fileId, Client rawClient, String filter,
-                                          LocalDate from, LocalDate to, String requestedCurrency) {
-        ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
-        Client client = scope.client();
-        Interval interval = scope.interval(from, to);
-
-        ClientSnapshot endSnapshot = ClientSnapshot.create(client, scope.converter(), interval.getEnd());
-        List<Exception> warnings = new ArrayList<>();
-        PerformanceIndex index = PerformanceIndex.forClient(client, scope.converter(), interval, warnings);
+    static OverviewReport overview(ReportScope scope, PerformanceIndex index) {
+        Interval interval = index.getReportInterval();
+        ClientSnapshot endSnapshot = ClientSnapshot.create(scope.client(), scope.converter(), interval.getEnd());
 
         double totalValue = PpNumberUtil.money(endSnapshot.getMonetaryAssets());
         double securitiesValue = PpNumberUtil.money(endSnapshot.getJointPortfolio().getValue());
@@ -125,10 +118,10 @@ public final class OverviewReports {
             dayChangePct
         );
 
-        AllocationSummary allocation = buildAllocation(rawClient, endSnapshot, totalValue);
+        AllocationSummary allocation = buildAllocation(scope.rawClient(), endSnapshot, totalValue);
 
         return new OverviewReport(
-            fileId,
+            scope.fileId(),
             scope.filter(),
             scope.currency(),
             interval.getStart(),

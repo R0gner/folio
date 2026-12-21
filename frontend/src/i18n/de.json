@@ -886,6 +886,7 @@
     "file-too-large": "Die Datei ist größer als {{mb}} MB.",
     "instrument-not-found": "Dieses Wertpapier gibt es nicht (mehr).",
     "taxonomy-not-found": "Diese Klassifizierung gibt es nicht (mehr).",
+    "filter-not-found": "Das Konto oder Depot im Filter gibt es nicht (mehr).",
     "transaction-not-found": "Diese Buchung gibt es nicht (mehr).",
     "request-too-large": "Die Anfrage ist zu groß für den Server.",
     "storage-failed": "Folio konnte nicht in seinen Datenordner schreiben. Prüfe Schreibrechte und freien Speicher.",

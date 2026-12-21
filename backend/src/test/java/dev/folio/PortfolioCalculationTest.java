@@ -32,7 +32,7 @@ class PortfolioCalculationTest {
 
     @Test
     void computesOverviewAndAllocation() {
-        OverviewReport overview = adapter.computeOverview("sample", client, "all", null, null, null);
+        OverviewReport overview = adapter.computePeriodReports("sample", client, "all", null, null, null).overview();
         assertEquals("EUR", overview.currency());
         assertEquals("all", overview.filter());
         assertTrue(overview.kpis().totalValue() > 0, "Total value should be positive");
@@ -120,14 +120,14 @@ class PortfolioCalculationTest {
     void computesPerformanceTimeseriesAndCurrencyConversion() {
         LocalDate from = LocalDate.of(2019, 1, 1);
         LocalDate to = LocalDate.of(2020, 12, 31);
-        PerformanceReport perfEur = adapter.computePerformance("sample", client, "all", from, to, "EUR");
+        PerformanceReport perfEur = adapter.computePeriodReports("sample", client, "all", from, to, "EUR").performance();
         assertEquals("EUR", perfEur.currency());
         assertFalse(perfEur.series().isEmpty());
         assertEquals(from, perfEur.series().get(0).date());
         assertNotNull(perfEur.kpis().ttwror());
         assertNotNull(perfEur.kpis().maxDrawdown());
 
-        PerformanceReport perfUsd = adapter.computePerformance("sample", client, "all", from, to, "USD");
+        PerformanceReport perfUsd = adapter.computePeriodReports("sample", client, "all", from, to, "USD").performance();
         assertEquals("USD", perfUsd.currency());
         assertEquals(perfEur.series().size(), perfUsd.series().size());
     }
@@ -221,7 +221,7 @@ class PortfolioCalculationTest {
 
     @Test
     void selectsSmartDefaultOverviewTaxonomy() {
-        OverviewReport overview = adapter.computeOverview("sample", client, "all", null, null, null);
+        OverviewReport overview = adapter.computePeriodReports("sample", client, "all", null, null, null).overview();
         assertNotNull(overview.allocation().taxonomyId(), "Should select a taxonomy when present");
         String taxName = overview.allocation().taxonomyName().toLowerCase();
         assertTrue(taxName.contains("asset") || taxName.contains("wertpapierart") || taxName.contains("anlagekategorien")
@@ -503,12 +503,12 @@ class PortfolioCalculationTest {
             name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
         bookTrade(portfolio, account, sec, LocalDate.of(2024, 2, 29), name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY, 10, 1000);
 
-        OverviewReport overview = adapter.computeOverview("fd", synthetic, portfolio.getUUID(), null, null, "EUR");
+        OverviewReport overview = adapter.computePeriodReports("fd", synthetic, portfolio.getUUID(), null, null, "EUR").overview();
         assertEquals(LocalDate.of(2024, 2, 28), overview.from());
         assertEquals(1200.0, overview.kpis().totalValue(), 0.01);
         assertEquals(1000.0, overview.kpis().investedCapital(), 0.01);
         assertEquals(200.0, overview.kpis().absoluteGain(), 0.01);
-        assertEquals(200.0, adapter.computePerformance("fd", synthetic, "all", null, null, "EUR").kpis().absoluteGain(), 0.01);
+        assertEquals(200.0, adapter.computePeriodReports("fd", synthetic, "all", null, null, "EUR").performance().kpis().absoluteGain(), 0.01);
         assertEquals(200.0, adapter.computeHoldings("fd", synthetic, "all", null, "EUR", false)
             .holdings().get(0).unrealizedGain(), 0.01);
 
@@ -685,8 +685,8 @@ class PortfolioCalculationTest {
         assertNull(irrAsc.trades().get(1).irr(), "Null IRR must be last in asc sort");
 
         // Performance cashflows on synthetic + sample
-        PerformanceReport synPerf = adapter.computePerformance(
-            "syn", synthetic, "all", LocalDate.of(2023, 1, 1), LocalDate.of(2023, 12, 31), "EUR");
+        PerformanceReport synPerf = adapter.computePeriodReports(
+            "syn", synthetic, "all", LocalDate.of(2023, 1, 1), LocalDate.of(2023, 12, 31), "EUR").performance();
         assertEquals(1, synPerf.cashflows().size());
         CashflowDay cf = synPerf.cashflows().get(0);
         assertEquals(LocalDate.of(2023, 1, 5), cf.date());
@@ -695,7 +695,7 @@ class PortfolioCalculationTest {
         assertEquals("DEPOSIT", cf.items().get(0).type());
         assertEquals("Main Cash", cf.items().get(0).label());
 
-        PerformanceReport samplePerf = adapter.computePerformance("sample", client, "all", null, null, "EUR");
+        PerformanceReport samplePerf = adapter.computePeriodReports("sample", client, "all", null, null, "EUR").performance();
         assertFalse(samplePerf.cashflows().isEmpty(), "Sample portfolio should have non-zero cashflow days");
         assertTrue(samplePerf.cashflows().stream().allMatch(c -> Math.abs(c.netAmount()) > 0.0));
     }
