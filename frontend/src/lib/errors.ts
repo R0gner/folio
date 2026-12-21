@@ -30,7 +30,7 @@ export function warningMessage(warning: WriteWarning): string {
 }
 
 /** Codes of a write based on an old `version`: the data changed elsewhere since it was loaded (#317). */
-const VERSION_CONFLICT_CODES = new Set(['rules-changed', 'keys-changed']);
+const VERSION_CONFLICT_CODES = new Set(['rules-changed', 'keys-changed', 'dashboards-changed']);
 
 /** The server refused a write whose `expectedVersion` is no longer current; reloading shows the current data. */
 export function isVersionConflict(error: unknown): boolean {

@@ -210,6 +210,11 @@ public final class ReportingPeriodOps {
             removed ? FieldChange.of("end", i.getEnd(), null) : FieldChange.of("end", null, i.getEnd()));
     }
 
+    /** A usable period code with its dates as of today; anything else is a {@code period-invalid} error. */
+    public static PeriodState resolve(String code) {
+        return describe(parseValid(code));
+    }
+
     private static PeriodState describe(ReportingPeriod p) {
         String code = p.getCode();
         Interval interval = p.toInterval(LocalDate.now());

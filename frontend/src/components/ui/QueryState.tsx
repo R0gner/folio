@@ -114,7 +114,7 @@ export function QueryError({
 
 /**
  * Inline error of a failed mutation (save, restore, …); renders nothing otherwise. With `onReload`, a version
- * conflict (`rules-changed` / `keys-changed`: changed elsewhere since the form loaded) offers a reload of the current data.
+ * conflict (e.g. `rules-changed`: changed elsewhere since the form loaded) offers a reload of the current data.
  */
 export function MutationError({
   mutation,
