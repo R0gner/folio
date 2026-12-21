@@ -5,8 +5,7 @@ import dev.folio.core.report.AccountReports;
 import dev.folio.core.report.DividendReports;
 import dev.folio.core.report.HoldingsReports;
 import dev.folio.core.report.InstrumentReports;
-import dev.folio.core.report.OverviewReports;
-import dev.folio.core.report.PerformanceReports;
+import dev.folio.core.report.PeriodReports;
 import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeReports;
 import dev.folio.core.report.TransactionReports;
@@ -178,19 +177,14 @@ public class PortfolioClientAdapter {
         return AccountReports.ledger(fileId, client, ownerUuid, asOf, currency, limit, offset);
     }
 
-    public OverviewReport computeOverview(String fileId, Client client, String filter,
-                                          LocalDate from, LocalDate to, String currency) {
-        return OverviewReports.overview(fileId, client, filter, from, to, currency);
+    public PeriodReports computePeriodReports(String fileId, Client client, String filter,
+                                              LocalDate from, LocalDate to, String currency) {
+        return PeriodReports.of(fileId, client, filter, from, to, currency);
     }
 
     public HoldingsReport computeHoldings(String fileId, Client client, String filter,
                                           LocalDate asOf, String currency, boolean includeZero) {
         return HoldingsReports.holdings(fileId, client, filter, asOf, currency, includeZero);
-    }
-
-    public PerformanceReport computePerformance(String fileId, Client client, String filter,
-                                                LocalDate from, LocalDate to, String currency) {
-        return PerformanceReports.performance(fileId, client, filter, from, to, currency);
     }
 
     public Optional<InstrumentDetail> computeInstrumentDetail(String fileId, Client client, String securityUuid,

@@ -1,5 +1,6 @@
 package dev.folio.core;
 
+import dev.folio.core.CoreErrors.CoreValidationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -149,7 +150,7 @@ public final class ClientViews {
                 return new PortfolioClientFilter(List.of(), List.of(account));
             }
         }
-        throw new IllegalArgumentException("Unknown filter UUID: " + uuid);
+        throw new CoreValidationException(ErrorCode.FILTER_NOT_FOUND, Map.of("uuid", uuid), "Unknown filter UUID: " + uuid);
     }
 
     /**
