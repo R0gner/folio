@@ -287,6 +287,7 @@ class McpAndImportTest {
             assertEquals(200, dupRes.statusCode());
             JsonNode dupJson = JSON.readTree(dupRes.body());
             assertTrue(dupJson.get("items").get(0).get("duplicate").asBoolean());
+            assertFalse(dupJson.at("/items/0/duplicateOf/ownerName").asText().isEmpty(), dupJson.toString());
             assertEquals(1, dupJson.get("skippedDuplicates").asInt());
 
             // 4. PDF endpoint gracefully handles non-matching PDF without 500
@@ -624,6 +625,31 @@ class McpAndImportTest {
         }
         try (RunningApp app = startApp(true)) {
             assertEquals(403, template(HttpClient.newHttpClient(), app.baseUrl(), "PUT", "/My%20bank", mapping).statusCode());
+        }
+    }
+
+    @Test
+    void importNamesTheDepotADuplicateIsBookedIn() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            JsonNode depots = JSON.readTree(http.send(HttpRequest.newBuilder(
+                URI.create(app.baseUrl() + "/api/v1/files/sample/accounts")).build(), HttpResponse.BodyHandlers.ofString()).body());
+            String cash = null;
+            for (JsonNode a : depots.get("accounts")) if ("EUR".equals(a.get("currency").asText())) cash = a.get("uuid").asText();
+            String csv = "Date;Type;Value;Transaction Currency;Shares;ISIN;Security Name\n2025-01-15;BUY;100;EUR;10;XFZZZZZZZZZ9;New fund\n";
+            String url = app.baseUrl() + "/api/v1/files/sample/import/csv?preset=generic&accountUuid=" + cash + "&portfolioUuid=";
+            String booked = depots.at("/portfolios/0/uuid").asText();
+            String other = depots.at("/portfolios/1/uuid").asText();
+            JsonNode fresh = JSON.readTree(postCsv(http, url + booked + "&dryRun=false", csv).body());
+            assertEquals(1, fresh.get("importedCount").asInt(), fresh.toString());
+            assertTrue(fresh.at("/items/0/duplicateOf").isNull(), fresh.toString());
+
+            JsonNode item = JSON.readTree(postCsv(http, url + other + "&dryRun=true", csv).body()).at("/items/0");
+            assertTrue(item.get("duplicate").asBoolean(), item.toString());
+            assertEquals(other, item.get("portfolioUuid").asText());
+            assertEquals(booked, item.at("/duplicateOf/ownerUuid").asText(), item.toString());
+            assertEquals(depots.at("/portfolios/0/name").asText(), item.at("/duplicateOf/ownerName").asText());
+            assertEquals("2025-01-15", item.at("/duplicateOf/date").asText());
         }
     }
 

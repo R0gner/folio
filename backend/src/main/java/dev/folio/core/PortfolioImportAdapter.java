@@ -467,6 +467,7 @@ public class PortfolioImportAdapter {
         }
 
         DetectDuplicatesAction dupDetector = new DetectDuplicatesAction(client);
+        BookedDuplicates booked = new BookedDuplicates(client, dupDetector);
         CheckTransactionDateAction checkDate = new CheckTransactionDateAction();
         CheckValidTypesAction checkTypes = new CheckValidTypesAction();
         CheckCurrenciesAction checkCurrencies = new CheckCurrenciesAction();
@@ -538,6 +539,8 @@ public class PortfolioImportAdapter {
                 || (dupStatus != null && dupStatus.getCode() == ImportAction.Status.Code.WARNING);
             String dupReason = sameDocumentAs != null ? "Same document as " + sameDocumentAs
                 : isDup ? dupStatus.getMessage() : null;
+            booked.reset();
+            if (isDup && sameDocumentAs == null) item.apply(booked, context);
 
             boolean wanted = chosen != null ? chosen.contains(id) : !(isDup && options.skipDuplicates());
             if (importable) importableIds.add(id);
@@ -550,7 +553,7 @@ public class PortfolioImportAdapter {
             }
 
             boolean newSecurity = item.getSecurity() != null && !known.contains(item.getSecurity());
-            previews.add(toPreview(id, idx++, rec.filename(), item, newSecurity, newKey, importable, isDup, dupReason, sameDocumentAs, warnings, destination));
+            previews.add(toPreview(id, idx++, rec.filename(), item, newSecurity, newKey, importable, isDup, dupReason, booked.found(), sameDocumentAs, warnings, destination));
         }
 
         List<String> refused = chosen == null ? List.of() : chosen.stream().filter(id -> !importableIds.contains(id)).sorted().toList();
@@ -643,7 +646,7 @@ public class PortfolioImportAdapter {
     }
 
     private static ImportedItemPreview toPreview(String id, int index, String filename, Extractor.Item item,
-                                                 boolean newSecurity, String newSecurityKey, boolean importable, boolean duplicate, String dupReason, String sameDocumentAs,
+                                                 boolean newSecurity, String newSecurityKey, boolean importable, boolean duplicate, String dupReason, ImportDuplicateOf duplicateOf, String sameDocumentAs,
                                                  List<String> warnings, Destination destination) {
         Annotated subject = item.getSubject();
         Security sec = item.getSecurity();
@@ -686,6 +689,7 @@ public class PortfolioImportAdapter {
             importable,
             duplicate,
             dupReason,
+            duplicateOf,
             sameDocumentAs,
             warnings,
             destination.portfolio() == null ? null : destination.portfolio().getUUID(),

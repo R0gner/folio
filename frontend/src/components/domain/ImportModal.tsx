@@ -420,7 +420,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                 {[item.isin, item.ticker].filter(Boolean).join(' · ')}
               </div>
             )}
-            <WhyNot item={item} />
+            <ItemReason item={item} />
           </div>
         ),
       },
@@ -746,7 +746,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                               <div className="skip-strike font-medium text-fg truncate mt-1">
                                 {it.securityName || it.isin || '—'}
                               </div>
-                              <WhyNot item={it} />
+                              <ItemReason item={it} />
                             </div>
                           ),
                           aside: (
@@ -778,10 +778,15 @@ function StatusBadge({ item }: { item: ImportPreviewItem }) {
   return item.importable ? <Badge variant="positive">{t('import.statusNew')}</Badge> : <Badge variant="negative">{t('import.statusError')}</Badge>;
 }
 
-/** Why an item cannot be ticked. */
-function WhyNot({ item }: { item: ImportPreviewItem }) {
+/** Why an item cannot be ticked, or where the booking stands that makes it a duplicate. */
+function ItemReason({ item }: { item: ImportPreviewItem }) {
   const { t } = useTranslation();
-  if (item.importable) return null;
+  const { locale } = usePortfolio();
+  if (item.importable) {
+    if (!item.duplicateOf) return null;
+    const place = [item.duplicateOf.ownerName, formatDate(item.duplicateOf.date, locale)].filter(Boolean).join(', ');
+    return <div className="text-[11px] break-words text-warning">{t('import.alreadyBooked', { place })}</div>;
+  }
   return (
     <div className={cn('text-[11px] break-words', item.sameDocumentAs ? 'text-warning' : 'text-negative')}>
       {item.sameDocumentAs ? t('import.sameDocumentAs', { name: item.sameDocumentAs }) : item.missingTarget === 'account'
