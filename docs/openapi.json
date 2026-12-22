@@ -1638,6 +1638,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -10436,6 +10439,13 @@
               "null"
             ]
           },
+          "counterpartyName" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "The other side of a transfer: the target of TRANSFER_OUT, the source of TRANSFER_IN."
+          },
           "note" : {
             "type" : [
               "string",
@@ -10472,6 +10482,7 @@
           "taxes",
           "portfolioName",
           "accountName",
+          "counterpartyName",
           "note",
           "exDate",
           "bookingSource"

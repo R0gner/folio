@@ -20,6 +20,7 @@ import { useEditActions } from '@/hooks/useEditActions';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useClientFiltersQuery, useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
 import { useSortState } from '@/hooks/useSort';
+import { bookingPlace } from '@/lib/bookingPlace';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
 import { hasPartialShare } from '@/lib/scopeOptions';
@@ -109,8 +110,8 @@ export function TransactionsPage() {
         secondary: true,
         header: t('transactions.account'),
         sortKey: 'account',
-        cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
-        cell: (tx) => [tx.portfolioName, tx.accountName].filter(Boolean).join(' · ') || '—',
+        cellClassName: 'text-xs text-fg-muted max-w-[300px] truncate',
+        cell: (tx) => bookingPlace(tx) || '—',
       },
       {
         id: 'shares',
@@ -155,7 +156,7 @@ export function TransactionsPage() {
         </div>
         {tx.securityName && <div className="mt-1 text-sm font-medium text-fg truncate">{tx.securityName}</div>}
         <div className="text-[11px] text-fg-muted truncate mt-0.5">
-          {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
+          {bookingPlace(tx)}
         </div>
       </>
     ),
