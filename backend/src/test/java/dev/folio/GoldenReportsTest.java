@@ -75,6 +75,7 @@ class GoldenReportsTest {
         actual.set("calculation", calculation(app.get(path(preset, "performance/calculation?" + range))));
         actual.set("monthlyReturns", app.get(path(preset, "performance/monthly?" + range)).path("years"));
         actual.set("contributors", contributors(app.get(path(preset, "performance/contributors?" + range))));
+        actual.set("risk", app.get(path(preset, "performance/risk?" + range)).path("figures"));
         String text = JSON.writerWithDefaultPrettyPrinter().writeValueAsString(actual) + "\n";
 
         Path golden = GOLDEN.resolve(preset + ".json");

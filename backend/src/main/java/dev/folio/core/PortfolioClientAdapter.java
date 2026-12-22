@@ -12,6 +12,7 @@ import dev.folio.core.report.InstrumentReports;
 import dev.folio.core.report.MonthlyReturnsReports;
 import dev.folio.core.report.PeriodReports;
 import dev.folio.core.report.PlanReports;
+import dev.folio.core.report.RiskReports;
 import dev.folio.core.report.SecurityPerformanceReports;
 import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeReports;
@@ -155,6 +156,11 @@ public class PortfolioClientAdapter {
     public ContributorsReport computeContributors(String fileId, Client client, String filter,
                                                   LocalDate from, LocalDate to, String currency) {
         return ContributorReports.contributors(fileId, client, filter, from, to, currency);
+    }
+
+    public RiskReport computeRisk(String fileId, Client client, String filter,
+                                  LocalDate from, LocalDate to, String currency) {
+        return RiskReports.risk(fileId, client, filter, from, to, currency);
     }
 
     public SecurityPerformanceReport computeSecurityPerformance(String fileId, Client client, String filter,

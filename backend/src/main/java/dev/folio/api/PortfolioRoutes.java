@@ -21,6 +21,7 @@ import dev.folio.core.model.CoreModels.MonthlyReturnsReport;
 import dev.folio.core.model.CoreModels.OverviewReport;
 import dev.folio.core.model.CoreModels.PerformanceCalculation;
 import dev.folio.core.model.CoreModels.PerformanceReport;
+import dev.folio.core.model.CoreModels.RiskReport;
 import dev.folio.core.model.CoreModels.SecurityPerformanceReport;
 import dev.folio.core.model.CoreModels.TaxonomiesReport;
 import dev.folio.core.model.CoreModels.TaxonomyHistoryReport;
@@ -141,6 +142,12 @@ public class PortfolioRoutes {
         api.get("/api/v1/files/{id}/performance/contributors", ContributorsReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
             return reports(ctx).getContributors(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
+
+        api.get("/api/v1/files/{id}/performance/risk", RiskReport.class, ctx -> {
+            QueryParams.Range range = range(ctx);
+            return reports(ctx).getRisk(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
         }).query(FILTER, FROM, TO, CURRENCY, PRICES);
 

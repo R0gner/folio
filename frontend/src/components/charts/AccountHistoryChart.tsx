@@ -1,15 +1,13 @@
 import { useMemo, useRef } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
-import type { IsoDate, PerformanceSeriesPoint } from '@/api/types';
+import type { PerformanceSeriesPoint } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
-import { aboveLineTooltipPosition, baselineVisualMap, getChartThemeTokens } from './chartTheme';
-import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
-
-const GRID_TOP_PX = 10;
+import { baselineVisualMap, getChartThemeTokens } from './chartTheme';
+import { dayChartFrame } from './dayChart';
 
 interface AccountHistoryChartProps {
   kind: 'ACCOUNT' | 'PORTFOLIO';
@@ -90,35 +88,15 @@ export function AccountHistoryChart({ kind, series, currency, className }: Accou
       for (const v of invested) if (v > lineMax) lineMax = v;
     }
 
-    const axisLabels = timeAxisLabels(dates, locale, estimatedAxisWidth());
-
     return {
-      animationDuration: 250,
-      animationDurationUpdate: 0,
-      ...(isAccount ? { visualMap: baselineVisualMap(0, tokens.accent, tokens.negative) } : {}),
-      grid: { top: GRID_TOP_PX, right: 8, bottom: 6, left: 10, containLabel: true },
-      tooltip: {
-        trigger: 'axis',
-        triggerOn: 'mousemove',
-        confine: false,
-        appendTo: 'body',
-        transitionDuration: 0,
-        position: aboveLineTooltipPosition(chartRef, lineMax, GRID_TOP_PX),
-        extraCssText:
-          'z-index: 45; pointer-events: none; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.22); max-width: 260px;',
-        axisPointer: {
-          type: 'line',
-          lineStyle: { type: 'dashed', color: tokens.mutedColor, width: 1 },
-        },
-        backgroundColor: tokens.tooltipBg,
-        borderColor: tokens.tooltipBorder,
-        borderWidth: 1,
-        textStyle: { color: tokens.textColor, fontSize: 12 },
-        formatter: (params: unknown) => {
-          const items = Array.isArray(params) ? params : [];
-          if (items.length === 0) return '';
-          const first = items[0] as { dataIndex?: number };
-          const pt = series[first.dataIndex ?? 0];
+      ...dayChartFrame({
+        chartRef,
+        dates,
+        lineMax,
+        locale,
+        tokens,
+        tooltip: (index) => {
+          const pt = series[index];
           if (!pt) return '';
           const dateLabel = formatDate(pt.date, locale);
           const val = formatCurrency(pt.totalValue, currency, locale);
@@ -137,22 +115,8 @@ export function AccountHistoryChart({ kind, series, currency, className }: Accou
             <div style="font-size:11px;color:${tokens.mutedColor}">${t('overview.investedShort')} ${inv}</div>
           </div>`;
         },
-      },
-      xAxis: {
-        type: 'category',
-        data: dates,
-        boundaryGap: false,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: {
-          color: tokens.mutedColor,
-          fontSize: 10,
-          margin: 10,
-          hideOverlap: true,
-          interval: (index: number) => axisLabels.interval(index),
-          formatter: (val: IsoDate) => axisLabels.formatter(val),
-        },
-      },
+      }),
+      ...(isAccount ? { visualMap: baselineVisualMap(0, tokens.accent, tokens.negative) } : {}),
       yAxis: {
         type: 'value',
         scale: !isAccount,

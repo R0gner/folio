@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Contributors } from '@/components/domain/Contributors';
 import { MonthlyReturns } from '@/components/domain/MonthlyReturns';
 import { PerformanceCalculation } from '@/components/domain/PerformanceCalculation';
+import { Risk } from '@/components/domain/Risk';
 import { SecurityPerformanceSection } from '@/components/domain/SecurityPerformance';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Page, PageSection } from '@/components/layout/Page';
@@ -34,6 +35,9 @@ export function PerformancePage() {
       </PageSection>
       <PageSection title={t('performance.monthly')} aside={t('performance.monthlyHint')} detached>
         <MonthlyReturns />
+      </PageSection>
+      <PageSection title={t('performance.risk')} aside={t('performance.riskHint')} detached>
+        <Risk />
       </PageSection>
       <PageSection title={t('performance.contributors')} aside={t('performance.contributorsHint')} detached>
         <Contributors />

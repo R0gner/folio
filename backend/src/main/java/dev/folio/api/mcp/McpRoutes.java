@@ -246,6 +246,11 @@ public class McpRoutes {
                 yield reports(args).getContributors(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
+            case "folio_get_risk" -> {
+                QueryParams.Range range = optRange(args);
+                yield reports(args).getRisk(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
             case "folio_list_security_performance" -> {
                 QueryParams.Range range = optRange(args);
                 String costMethod = QueryParams.lowerEnum("costMethod", argText(args, "costMethod"), "fifo",
@@ -531,6 +536,8 @@ public class McpRoutes {
         tools.add(tool("folio_get_monthly_returns", "Returns (TTWROR) per calendar month and year. The first and last month of the period count in full. Same as GET /performance/monthly.",
             objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_contributors", "Gain and TTWROR of every security in a period, best first, plus the gain that belongs to no security. Same as GET /performance/contributors.",
+            objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
+        tools.add(tool("folio_get_risk", "Risk of a period: maximum, current and longest drawdown with their dates, longest recovery, volatility, semivolatility, Sharpe ratio with the risk-free rate of the file, highest value, and the drawdown per day. Same as GET /performance/risk.",
             objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_security_performance", "Performance, gains, costs and dividend metrics per security in a period (TTWROR, IRR, realized/unrealized gains, dividends, fees, taxes, cost basis, dividend yields), with FIFO or moving-average cost method. Same as GET /performance/securities.",
             objSchema(withProps(periodProps(), "prices", pricesProp(),
