@@ -50,6 +50,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 - **Saved Filters:** PP's grouped accounts (`CLIENT_FILTER_DEFINITIONS`) as filter, shared with PP desktop, and depot + reference account as one filter ([ADR 0009](adr/0009-filter-tokens-are-a-union.md)). All reports, the API and MCP use them, and Folio creates, changes, sorts and deletes them.
 - **Privacy mode (done):** one switch hides all amounts and share counts on this device; percentages, returns and prices stay.
 - **Share a view as an image (done):** the ⋯ menu makes an image laid out for sharing, without amounts unless they are turned on: overview, securities, holdings, allocation, income and costs, monthly returns.
+- **Savings plans overview (done):** amount per month, next bookings and a page per plan with everything it booked, also as a dashboard tile.
 - **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.
 
 ---
@@ -62,11 +63,10 @@ Dashboards are Folio's own and live beside the portfolio file ([ADR 0007](adr/00
 
 ---
 
-## `v0.6+` — Price Alerts, Savings Plans & Optional Broker Modules
+## `v0.6+` — Price Alerts & Optional Broker Modules
 
 - **Price Alerts:** Watchlists shipped in `v0.2.8`; add configurable price/drawdown alert notifications (Webhook / Pushover / Telegram).
 - **Push notifications (Web Push for the installed PWA):** price alerts and "your agent processed something" (e.g. an import or booking done via MCP). Lives in the pinned sidebar footer next to Alerts and Settings. Open question: one inbox together with the existing Alerts (Meldungen, data problems such as broken quote feeds) with a per-type push switch, or a separate Notifications entry. Not started.
-- **Savings Plans Overview:** Visualize and track PP native `client.getPlans()` (Sparpläne) in the web UI (already writable via REST/MCP since `v0.2.8`).
 - **AI Auto-Classification:** Lightweight workflow to suggest and apply taxonomy classifications for unassigned securities.
 - **Optional Decoupled Broker Modules:** Strictly opt-in, decoupled broker sync/execution adapters (configured externally via user tokens), keeping Folio core 100% broker-agnostic.
 

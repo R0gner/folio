@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Landmark, Layers, Pencil, Plus, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PageAction } from '@/lib/pageActions';
-import { dataAccountPath, dataClientFilterPath, dataDashboardPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath, newDashboardPath } from '@/lib/routes';
+import { dataAccountPath, dataClientFilterPath, dataDashboardPath, dataPlanPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath, newDashboardPath } from '@/lib/routes';
 import { useAccountsQuery, useCanWrite } from './useQueries';
 
 /**
@@ -14,6 +14,8 @@ import { useAccountsQuery, useCanWrite } from './useQueries';
 export type EditContext =
   /** Bookings list (and other views of all bookings): a new booking. */
   | { kind: 'transactions' }
+  /** Savings plans, `selected` = the name of the plan on screen. */
+  | { kind: 'plans'; selected?: string }
   /** Dividends view: a new booking preset to type dividend. */
   | { kind: 'dividends' }
   /** Accounts & depots view, `selected` = the account or depot whose statement is open. */
@@ -58,6 +60,15 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
         ];
       case 'transactions':
         return [newBooking()];
+      case 'plans': {
+        const { selected } = context;
+        return [
+          selected
+            ? { id: 'edit', label: t('plans.edit'), icon: Pencil, group: 'item', onSelect: () => navigate(dataPlanPath(selected)) }
+            : { id: 'manage-plans', label: t('plans.manage'), icon: SlidersHorizontal, group: 'item', onSelect: () => navigate(dataPlanPath()) },
+          { id: 'new-plan', label: t('data.plans.new'), icon: Plus, onSelect: () => navigate(dataPlanPath(undefined, true)) },
+        ];
+      }
       case 'dividends':
         return [{ ...newBooking({ type: 'DIVIDENDS' }), id: 'new-dividend', label: t('data.newDividend') }];
       case 'security':

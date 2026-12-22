@@ -26,7 +26,7 @@
     "mobile": "Mobile navigation",
     "dataSecurities": "Securities",
     "dataTaxonomies": "Classifications",
-    "dataPlans": "Savings plans",
+    "plans": "Savings plans",
     "dataFiles": "Files",
     "dashboard": "Dashboard",
     "dataDashboards": "Dashboards"
@@ -304,6 +304,10 @@
         "name": "Payment calendar",
         "description": "Earnings by month and year, full width"
       },
+      "plans": {
+        "name": "Savings plans",
+        "description": "The next bookings, with the amount per month"
+      },
       "heading": {
         "name": "Heading",
         "description": "Divides the dashboard into sections"
@@ -327,7 +331,8 @@
       "securities_other": "{{count}} securities",
       "kind": "Show",
       "compare": "Return, compared",
-      "costMethod": "Cost method"
+      "costMethod": "Cost method",
+      "plans": "{{count}} savings plans"
     },
     "kpis": {
       "totalValue": "Total value",
@@ -611,6 +616,38 @@
     "incomplete": "Trades incomplete",
     "sellWithoutHoldings": "sold more than held",
     "transferWithoutHoldings": "transferred out more than held"
+  },
+  "plans": {
+    "title": "Savings plans",
+    "manage": "Manage savings plans",
+    "edit": "Edit savings plan",
+    "count_one": "{{count}} savings plan",
+    "count_other": "{{count}} savings plans",
+    "noneActive": "No active savings plans",
+    "empty": "No savings plans for the selected filter",
+    "perMonth": {
+      "PURCHASE_OR_DELIVERY": "Purchases per month",
+      "DEPOSIT": "Deposits per month",
+      "REMOVAL": "Withdrawals per month",
+      "INTEREST": "Interest per month"
+    },
+    "monthly": "{{amount}} per month",
+    "interval": "Interval",
+    "next": "Next booking",
+    "last": "Last booking",
+    "booked": "Booked so far",
+    "bookedShort": "{{amount}} so far",
+    "due": "Due",
+    "dormant": "Dormant",
+    "dormantTitle": "Dormant savings plans",
+    "dormantHint": "Overdue by more than one interval. They do not count towards the monthly amounts.",
+    "details": "Details",
+    "account": "Depot · account",
+    "auto": "Automatic, once due",
+    "manual": "By hand",
+    "booking": "Booking",
+    "bookings": "Bookings",
+    "noBookings": "This savings plan has not booked anything yet."
   },
   "auth": {
     "title": "Sign in to Folio",
@@ -1647,7 +1684,6 @@
       "deleteText": "The depots and accounts stay. Dashboards that use this group lose their filter; in Portfolio Performance they then show everything."
     },
     "plans": {
-      "title": "Savings plans",
       "new": "New savings plan",
       "selectHint": "Select a savings plan",
       "none": "No savings plans",

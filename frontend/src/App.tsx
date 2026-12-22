@@ -48,6 +48,8 @@ import { DataClientFiltersPage } from '@/pages/maintenance/DataClientFiltersPage
 import { DataDashboardsPage, NewDashboardPage } from '@/pages/maintenance/DataDashboardsPage';
 import { EditDashboardPage } from '@/pages/maintenance/EditDashboardPage';
 import { DataFilesPage } from '@/pages/maintenance/DataFilesPage';
+import { PlanDetailPage } from '@/pages/PlanDetailPage';
+import { PlansPage } from '@/pages/PlansPage';
 import { DataPlansPage } from '@/pages/maintenance/DataPlansPage';
 import { DataSecuritiesPage } from '@/pages/maintenance/DataSecuritiesPage';
 import { DataTaxonomiesPage } from '@/pages/maintenance/DataTaxonomiesPage';
@@ -203,6 +205,8 @@ function FolioRoutes() {
           <Route path="/data/dashboards/edit/:id/*" element={<EditDashboardPage />} />
           <Route path="/data/files" element={<DataFilesPage />} />
           <Route path="/data/files/:target" element={<DataFilesPage />} />
+          <Route path="/plans" element={<PlansPage />} />
+          <Route path="/plans/:name" element={<PlanDetailPage />} />
           <Route path="/data/plans" element={<DataPlansPage />} />
           <Route path="/data/plans/new" element={<DataPlansPage creating />} />
           <Route path="/data/plans/edit/:target" element={<DataPlansPage />} />
