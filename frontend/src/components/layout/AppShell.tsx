@@ -337,14 +337,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isSectionOpen = (section: NavSection) =>
     section === openSectionId ? foldedHere !== section : !closedSections.includes(section);
   // When the page changes, not on every render: whoever scrolls the sidebar meanwhile keeps the place. The dashboards
-  // arrive late and push the entries below them down.
+  // arrive late and push the entries below them down, and the entries for editing appear once writing is allowed.
   const sidebarRef = useRef<HTMLElement>(null);
   const drawerNavRef = useRef<HTMLElement>(null);
   const dashboardCount = dashboardRoutes.length;
   useLayoutEffect(() => {
     revealActiveEntry(sidebarRef.current);
     if (mobileNavOpen) revealActiveEntry(drawerNavRef.current);
-  }, [location.pathname, openSectionId, dashboardCount, mobileNavOpen]);
+  }, [location.pathname, openSectionId, dashboardCount, canWrite, mobileNavOpen]);
   const toggleSection = (section: NavSection) => {
     const fold = isSectionOpen(section);
     if (section === openSectionId) setFoldedHere(fold ? section : null);
