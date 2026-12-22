@@ -889,6 +889,47 @@ export interface LedgerReport {
   entries: LedgerEntry[];
 }
 
+export interface LiveGap {
+  securityUuid: string;
+  name: string;
+  reason: 'manual' | 'end-of-day-only' | 'needs-login' | 'needs-key' | 'needs-plan' | 'no-quote' | 'closes-missing' | 'rate-limited' | 'error';
+}
+
+export interface LiveQuote {
+  securityUuid: string;
+  price: number;
+  currency: string | null;
+  /** Ratio to the close before; null without one. */
+  changePct: number | null;
+  date: IsoDate;
+  /** When the price was made; null when the source states only the day. */
+  quotedAt: string | null;
+  feedId: string;
+}
+
+export interface LiveReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  /** Changes whenever a value computed with live quotes can have changed; 0 while there is no live quote. */
+  version: number;
+  /** refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every quote is from a market that is closed now; unavailable: no security has a live quote. */
+  status: 'refreshing' | 'live' | 'closed' | 'unavailable';
+  /** When to ask again. Nothing is loaded unless someone asks. */
+  nextPollSeconds: number;
+  /** The day dayChange belongs to: the newest one with a price of a held security. */
+  day: IsoDate | null;
+  /** Time of the newest live quote of a held security; null when no source states one. */
+  quotedAt: string | null;
+  totalValue: number;
+  dayChange: number;
+  /** Ratio; null without a change to report. */
+  dayChangePct: number | null;
+  quotes: LiveQuote[];
+  /** Securities without a live quote; they count with their last closing price. */
+  gaps: LiveGap[];
+}
+
 export interface LoginCompleteRequest {
   redirectUrl?: string;
 }

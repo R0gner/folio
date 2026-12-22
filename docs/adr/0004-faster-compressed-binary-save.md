@@ -37,10 +37,10 @@ snapshot, and the tiered retention keeps 100+ of them.
    - Streams bytes through a `DigestOutputStream` to return the output file's SHA-256 directly to
      `PersistenceService.saveAtomically`, avoiding a second full disk read pass before atomic rename while
      preserving the exact pre-rename `fsync` + hash + guard protocol.
-2. For `MutationExecutor.loadWorkingCopy`, `PortfolioClientAdapter.tryLoadCompressedBinary` parses SHA-verified
+2. For `WorkingCopies.load`, `PortfolioClientAdapter.tryLoadCompressedBinary` parses SHA-verified
    unencrypted compressed binary bytes directly in memory (`ZipInputStream` + `ProtobufWriter.load` +
    `SaveFlag.COMPRESSED`) without writing a temporary directory/file to disk; XML, encrypted, and other formats
-   fall back in `MutationExecutor` to a temporary file passed to `ClientFactory.load`.
+   fall back there to a temporary file passed to `ClientFactory.load`.
 3. XML, encrypted, and every other save format still go through `ClientFactory` unchanged.
 4. `Client.getSaveFlags()` and `ProtobufWriter` are package-private in PP core and accessed by reflection. If
    either ever fails after a PP core update, Folio logs a warning and falls back cleanly to `ClientFactory`

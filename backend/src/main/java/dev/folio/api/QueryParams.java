@@ -139,6 +139,18 @@ public final class QueryParams {
             .collect(Collectors.toSet());
     }
 
+    /** Comma-separated UUIDs. */
+    public static Set<String> uuids(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Set.of();
+        }
+        return Arrays.stream(raw.split(",")).map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
+    }
+
+    public static String optionalText(String raw) {
+        return raw == null || raw.isBlank() ? null : raw.trim();
+    }
+
     private static InvalidQueryException invalidValue(String param, String raw, Set<String> allowed) {
         return new InvalidQueryException(
             "Invalid value for '" + param + "': " + raw + " (allowed: " + String.join(", ", allowed.stream().sorted().toList()) + ")");

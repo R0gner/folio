@@ -30,7 +30,7 @@ Clients:
 │  │  • Static PWA Assets (React/Vite dist/)                                       │  │
 │  │  • REST API (/api/v1/files/{id}/...)                                          │  │
 │  │  • MCP Endpoint (/mcp, Streamable HTTP — shipped in v0.2)                     │  │
-│  │  • SSE Intraday Stream (/api/v1/files/{id}/quotes/stream — planned v0.4)      │  │
+│  │  • Live quotes by polling (/api/v1/files/{id}/live, in memory only, ADR 0008) │  │
 │  └──────────────────────────────────────┬────────────────────────────────────────┘  │
 │                                         v                                           │
 │  ┌───────────────────────────────────────────────────────────────────────────────┐  │

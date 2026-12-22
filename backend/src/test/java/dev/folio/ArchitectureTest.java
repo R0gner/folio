@@ -25,6 +25,8 @@ import dev.folio.core.CoreErrors;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PpBinaryZipWriter;
+import dev.folio.core.QuoteDownload;
+import dev.folio.core.live.LiveClient;
 import dev.folio.core.ops.AccountOps;
 import dev.folio.core.ops.TransactionOps;
 import dev.folio.service.AuditLogService;
@@ -40,8 +42,10 @@ import java.io.FileOutputStream;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.util.Set;
+import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.ClientSettings;
+import name.abuchen.portfolio.model.Security;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -107,16 +111,17 @@ class ArchitectureTest {
      */
     @Test
     void rawFileWritesOnlyInKnownClasses() {
-        DescribedPredicate<JavaClass> allowed = belongToAnyOf(
+        DescribedPredicate<JavaClass> workingCopies = describe("WorkingCopies",
+            c -> c.getName().equals("dev.folio.service.WorkingCopies")); // working copy in a fresh temp directory
+        DescribedPredicate<JavaClass> allowed = workingCopies.or(belongToAnyOf(
             PersistenceService.class, // the save protocol itself
             SettingsStore.class, // the one write path for settings documents
-            MutationExecutor.class, // preview copy in a fresh temp directory
             WriteService.class, // createFile: new file only, non-replacing rename
             PortfolioImportAdapter.class, // uploaded import documents in temp files
             PpBinaryZipWriter.class, // PP's compressed binary format into the save protocol's temp file (ADR 0004)
             AuditLogService.class, RotatingLogFile.class, // append-only logs
             // Renames Folio's own per-file state (audit, snapshots, rules) once at startup (#88)
-            dev.folio.service.FileIdMigration.class);
+            dev.folio.service.FileIdMigration.class));
         Set<String> writes = Set.of("write", "writeString", "move", "copy", "newOutputStream", "newBufferedWriter");
         noClasses().that(not(allowed))
             .should().callMethodWhere(describe("a file write on java.nio.file.Files",
@@ -161,6 +166,19 @@ class ArchitectureTest {
                 (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(ClientSettings.class)
                     && call.getName().equals("getConfigurationSet")))
             .check(MAIN);
+    }
+
+    /** Live quotes stay out of the loaded portfolio: only the update of closing prices may store a latest quote. */
+    @Test
+    void latestQuotesOnlyFromTheQuoteUpdateAndTheLiveCopy() {
+        noClasses().that(not(belongToAnyOf(QuoteDownload.class, LiveClient.class)))
+            .should().callMethodWhere(describe("Security.setLatest",
+                (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(Security.class)
+                    && call.getName().equals("setLatest")))
+            .check(MAIN);
+        // The copy is made in one place, so a live quote can only reach a client nobody saves.
+        noClasses().that().doNotHaveFullyQualifiedName("dev.folio.service.LivePortfolios")
+            .should().callConstructor(LiveClient.class, Client.class).check(MAIN);
     }
 
     /** API DTOs are records: the core/model holders and every member type declared in api/ (except exceptions). */

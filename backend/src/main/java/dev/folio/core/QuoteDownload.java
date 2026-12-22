@@ -79,13 +79,27 @@ public final class QuoteDownload {
         this.security = security;
         closes = request(security.getFeed(), feedReady, (feed, asked) -> requests.add(
             feed.getGroupingCriterion(asked), () -> feed.getHistoricalQuotes(asked, false)));
-        // PP: the feed of the closing prices also serves the latest quote unless another one is set
-        String latestFeedId = security.getLatestFeed() != null ? security.getLatestFeed() : security.getFeed();
-        latest = request(latestFeedId, feedReady, (feed, asked) -> {
-            security.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.TICKER_SYMBOL_LATEST)
-                .ifPresent(asked::setTickerSymbol);
+        latest = request(latestFeed(security), feedReady, (feed, copy) -> {
+            Security asked = copyForLatest(copy);
             return requests.add(feed.getLatestGroupingCriterion(asked), () -> feed.getLatestQuote(asked));
         });
+    }
+
+    /** PP: the feed of the closing prices also serves the latest quote unless another one is set. */
+    public static String latestFeed(Security security) {
+        return security.getLatestFeed() != null ? security.getLatestFeed() : security.getFeed();
+    }
+
+    /** A copy to ask {@link #latestFeed} with: it may know the security under another ticker. */
+    public static Security copyForLatest(Security security) {
+        Security copy = security.deepCopy();
+        copy.setTickerSymbol(latestTicker(security));
+        return copy;
+    }
+
+    public static String latestTicker(Security security) {
+        return security.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.TICKER_SYMBOL_LATEST)
+            .orElse(security.getTickerSymbol());
     }
 
     /** Null when there is no feed to ask. Every request gets a copy of its own. */

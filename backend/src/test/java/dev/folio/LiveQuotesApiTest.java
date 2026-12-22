@@ -1,0 +1,296 @@
+package dev.folio;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.folio.core.PortfolioClientAdapter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.StreamSupport;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.LatestSecurityPrice;
+import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.online.QuoteFeed;
+import name.abuchen.portfolio.online.QuoteFeedData;
+import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
+import name.abuchen.portfolio.util.WebAccess.WebAccessException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+/** {@code GET /files/{id}/live}: the day with live quotes, and a portfolio file that never notices. */
+@Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+class LiveQuotesApiTest {
+
+    private static final LocalDate TODAY = LocalDate.now();
+    private static final LocalDate YESTERDAY = TODAY.minusDays(1);
+    private static final String API = "/api/v1/files/live";
+
+    @TempDir
+    Path dir;
+
+    private final Client client = new Client();
+    private final Account cash = new Account("Cash");
+    private final Portfolio depot = new Portfolio("Depot");
+    private final FakeYahoo yahoo = new FakeYahoo();
+
+    /** Answers in Yahoo's format from a table; a ticker without a price is refused. */
+    private static final class FakeYahoo extends YahooFinanceQuoteFeed {
+        final Map<String, Double> prices = new ConcurrentHashMap<>();
+        final Map<String, List<SecurityPrice>> closes = new ConcurrentHashMap<>();
+        final AtomicInteger requests = new AtomicInteger();
+        final long now = Instant.now().getEpochSecond();
+        volatile long quotedAt = now;
+        volatile long closesAt = now + 7200;
+        volatile boolean closesBroken;
+
+        @Override
+        public String rpcLatestQuote(Security security) throws IOException {
+            requests.incrementAndGet();
+            Double price = prices.get(security.getTickerSymbol());
+            if (price == null) throw new WebAccessException("gone", 404, List.of(), "");
+            return """
+                {"chart":{"result":[{"meta":{"currency":"EUR","exchangeTimezoneName":"%s","regularMarketTime":%d,\
+                "regularMarketPrice":%s,"regularMarketVolume":5,"currentTradingPeriod":{"regular":{"start":%d,"end":%d}}}}],\
+                "error":null}}""".formatted(ZoneId.systemDefault().getId(), quotedAt, price, now - 7200, closesAt);
+        }
+
+        @Override
+        public QuoteFeedData getHistoricalQuotes(Security security, boolean collectRawResponse) {
+            requests.incrementAndGet();
+            QuoteFeedData data = new QuoteFeedData();
+            if (closesBroken) data.addError(new IOException("broken"));
+            closes.getOrDefault(security.getTickerSymbol(), List.of())
+                .forEach(p -> data.addPrice(new LatestSecurityPrice(p.getDate(), p.getValue())));
+            return data;
+        }
+    }
+
+    @Test
+    void theDayFollowsTheLiveQuotes() throws Exception {
+        Security up = held("UP", price(YESTERDAY, 100));
+        held("DOWN", price(YESTERDAY, 50));
+        AccountTransaction interest = new AccountTransaction(AccountTransaction.Type.INTEREST);
+        interest.setDateTime(TODAY.atStartOfDay());
+        interest.setCurrencyCode("EUR");
+        interest.setAmount(Values.Amount.factorize(3));
+        cash.addTransaction(interest);
+        yahoo.prices.putAll(Map.of("UP", 104.0, "DOWN", 49.0));
+
+        try (TestApp app = start()) {
+            JsonNode first = app.get(API + "/live");
+            assertEquals("refreshing", first.get("status").asText());
+            assertEquals(2, first.get("nextPollSeconds").asInt());
+
+            JsonNode live = settled(app, "");
+            assertEquals("live", live.get("status").asText());
+            assertEquals(300, live.get("nextPollSeconds").asInt(), 5);
+            assertEquals(TODAY.toString(), live.get("day").asText());
+            // 10 x 104 + 10 x 49 + 3 interest, one day before 10 x 100 + 10 x 50
+            assertEquals(1533, live.get("totalValue").asDouble(), 1e-9);
+            assertEquals(33, live.get("dayChange").asDouble(), 1e-9);
+            assertEquals(33 / 1500.0, live.get("dayChangePct").asDouble(), 1e-8);
+
+            JsonNode quote = of(live, "quotes", up);
+            assertEquals(104, quote.get("price").asDouble(), 1e-9);
+            assertEquals(0.04, quote.get("changePct").asDouble(), 1e-8);
+            assertEquals(Instant.ofEpochSecond(yahoo.now).toString(), quote.get("quotedAt").asText());
+            assertEquals(quote.get("quotedAt"), live.get("quotedAt"));
+            assertEquals(0, live.get("gaps").size());
+
+            assertEquals(live.get("version"), app.get(API + "/live").get("version"), "same quotes, same version");
+            assertEquals(2, yahoo.requests.get());
+            JsonNode tool = app.tool("folio_get_live_quotes", "{\"fileId\":\"live\"}");
+            assertEquals(live.get("dayChange"), tool.get("dayChange"));
+        }
+    }
+
+    @Test
+    void theFileNeverNotices() throws Exception {
+        Security share = held("UP", price(YESTERDAY.minusDays(1), 90));
+        yahoo.prices.put("UP", 104.0);
+        yahoo.closes.put("UP", List.of(price(YESTERDAY, 100)));
+        try (TestApp app = start()) {
+            Path file = dir.resolve("live.portfolio");
+            byte[] before = Files.readAllBytes(file);
+            long revision = revision(app);
+            JsonNode live = settled(app, "");
+            assertEquals(40, live.get("dayChange").asDouble(), 1e-9, "against the close the file lacks");
+            assertArrayEquals(before, Files.readAllBytes(file));
+            assertEquals(revision, revision(app));
+            assertEquals(900, app.get(API + "/holdings").get("holdings").get(0).get("marketValue").asDouble(), 1e-9);
+
+            app.json("POST", API + "/changes", """
+                {"changes":[{"op":"transactions.create","input":{"transactions":[\
+                {"type":"DEPOSIT","date":"%s","amount":5,"accountUuid":"%s"}]}}]}""".formatted(TODAY, cash.getUUID()), 200);
+            assertEquals(revision + 1, revision(app));
+            Security saved = new PortfolioClientAdapter().load(file, null).getSecurities().get(0);
+            assertEquals(share.getUUID(), saved.getUUID());
+            assertNull(saved.getLatest());
+            assertEquals(1, saved.getPrices().size());
+
+            int requests = yahoo.requests.get();
+            JsonNode after = app.get(API + "/live");
+            assertEquals("live", after.get("status").asText(), "known quotes are shown again at once");
+            assertEquals(1045, after.get("totalValue").asDouble(), 1e-9);
+            assertEquals(40, after.get("dayChange").asDouble(), 1e-9);
+            assertTrue(after.get("version").asLong() > live.get("version").asLong());
+            assertEquals(requests, yahoo.requests.get());
+        }
+    }
+
+    /** The change of one day would otherwise be the change since the last close Folio knows. */
+    @Test
+    void aQuoteWithoutTheCloseBeforeItIsHeldBack() throws Exception {
+        Security share = held("UP", price(TODAY.minusDays(12), 90));
+        yahoo.prices.put("UP", 104.0);
+        yahoo.closesBroken = true;
+        try (TestApp app = start()) {
+            JsonNode live = settled(app, "");
+            assertEquals("closes-missing", of(live, "gaps", share).get("reason").asText());
+            assertEquals(0, live.get("quotes").size());
+            assertEquals(900, live.get("totalValue").asDouble(), 1e-9);
+        }
+    }
+
+    @Test
+    void namesWhatHasNoLiveQuote() throws Exception {
+        Security gone = held("GONE", price(YESTERDAY, 100));
+        Security manual = held("MANUAL", price(YESTERDAY, 50));
+        manual.setFeed(QuoteFeed.MANUAL);
+        try (TestApp app = start()) {
+            JsonNode live = settled(app, "");
+            assertEquals("unavailable", live.get("status").asText());
+            assertEquals("no-quote", of(live, "gaps", gone).get("reason").asText());
+            assertEquals("manual", of(live, "gaps", manual).get("reason").asText());
+            assertEquals(1500, live.get("totalValue").asDouble(), 1e-9);
+            assertEquals(YESTERDAY.toString(), live.get("day").asText());
+            assertTrue(live.get("quotedAt").isNull());
+            assertEquals(0, live.get("version").asLong());
+        }
+    }
+
+    @Test
+    void securitiesNotHeldAreLoadedOnRequestOnly() throws Exception {
+        held("UP", price(YESTERDAY, 100));
+        Security watched = security("WATCHED", price(YESTERDAY, 10));
+        client.addSecurity(watched);
+        yahoo.prices.putAll(Map.of("UP", 104.0, "WATCHED", 11.0));
+        try (TestApp app = start()) {
+            assertEquals(1, settled(app, "").get("quotes").size());
+            JsonNode live = settled(app, "?securities=" + watched.getUUID() + ",not-in-the-file");
+            assertEquals(11, of(live, "quotes", watched).get("price").asDouble(), 1e-9);
+            assertEquals(40, live.get("dayChange").asDouble(), 1e-9);
+            assertEquals(60, settled(app, "?focus=" + watched.getUUID()).get("nextPollSeconds").asInt(), 5);
+        }
+    }
+
+    @Test
+    void afterTheCloseTheDayStaysAndNothingIsAsked() throws Exception {
+        held("UP", price(YESTERDAY, 100));
+        yahoo.prices.put("UP", 104.0);
+        yahoo.closesAt = yahoo.now - 3600;
+        try (TestApp app = start()) {
+            JsonNode live = settled(app, "");
+            assertEquals("closed", live.get("status").asText());
+            assertEquals(40, live.get("dayChange").asDouble(), 1e-9);
+            assertEquals(1800, live.get("nextPollSeconds").asInt());
+        }
+    }
+
+    @Test
+    void yesterdaysQuoteIsNotLive() throws Exception {
+        held("UP", price(YESTERDAY.minusDays(1), 100), price(YESTERDAY, 103));
+        yahoo.prices.put("UP", 104.0);
+        yahoo.quotedAt = YESTERDAY.atTime(12, 0).atZone(ZoneId.systemDefault()).toEpochSecond();
+        try (TestApp app = start()) {
+            JsonNode live = settled(app, "");
+            assertEquals("closed", live.get("status").asText());
+            assertEquals(YESTERDAY.toString(), live.get("day").asText());
+        }
+    }
+
+    @Test
+    void anUnknownFileIsNotFound() throws Exception {
+        held("UP", price(YESTERDAY, 100));
+        try (TestApp app = start()) {
+            assertEquals("file-not-found", app.json("GET", "/api/v1/files/nope/live", null, 404).get("code").asText());
+        }
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------
+
+    private static JsonNode settled(TestApp app, String query) throws Exception {
+        JsonNode[] last = new JsonNode[1];
+        assertTrue(Poll.until(() -> {
+            try {
+                last[0] = app.get(API + "/live" + query);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            return !"refreshing".equals(last[0].get("status").asText());
+        }, Duration.ofSeconds(60)), () -> String.valueOf(last[0]));
+        return last[0];
+    }
+
+    private static JsonNode of(JsonNode report, String list, Security security) {
+        return StreamSupport.stream(report.get(list).spliterator(), false)
+            .filter(n -> n.get("securityUuid").asText().equals(security.getUUID())).findFirst()
+            .orElseThrow(() -> new AssertionError(security.getName() + " is not in " + report));
+    }
+
+    private static long revision(TestApp app) throws Exception {
+        return app.get("/api/v1/files").get("files").get(0).get("revision").asLong();
+    }
+
+    private static SecurityPrice price(LocalDate date, double value) {
+        return new SecurityPrice(date, Values.Quote.factorize(value));
+    }
+
+    private static Security security(String ticker, SecurityPrice... prices) {
+        Security s = new Security(ticker, "EUR");
+        s.setTickerSymbol(ticker);
+        s.setFeed(YahooFinanceQuoteFeed.ID);
+        for (SecurityPrice p : prices) s.addPrice(p);
+        return s;
+    }
+
+    /** Ten shares. */
+    private Security held(String ticker, SecurityPrice... prices) {
+        Security s = security(ticker, prices);
+        client.addSecurity(s);
+        depot.addTransaction(new PortfolioTransaction(TODAY.minusDays(20).atStartOfDay(), "EUR",
+            Values.Amount.factorize(1000), s, Values.Share.factorize(10),
+            PortfolioTransaction.Type.DELIVERY_INBOUND, 0, 0));
+        return s;
+    }
+
+    private TestApp start() throws Exception {
+        client.setBaseCurrency("EUR");
+        cash.setCurrencyCode("EUR");
+        client.addAccount(cash);
+        depot.setReferenceAccount(cash);
+        client.addPortfolio(depot);
+        Path file = dir.resolve("live.portfolio");
+        new PortfolioClientAdapter().saveNew(client, file, false);
+        return TestApp.startWithLive(dir, id -> QuoteFeed.MANUAL.equals(id) ? null : yahoo);
+    }
+}

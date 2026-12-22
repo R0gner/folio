@@ -54,6 +54,7 @@ public class McpRoutes {
     private final QuoteUpdateService quoteUpdates;
     private final AccountingRulesService accountingRules;
     private dev.folio.service.NoticeService notices;
+    private dev.folio.service.LiveService live;
 
     public McpRoutes(
             ObjectMapper mapper,
@@ -76,6 +77,12 @@ public class McpRoutes {
     /** Enables {@code folio_list_notices} (quote sources without credentials, failed refreshes). */
     public McpRoutes withNotices(dev.folio.service.NoticeService notices) {
         this.notices = notices;
+        return this;
+    }
+
+    /** Enables {@code folio_get_live_quotes}. */
+    public McpRoutes withLive(dev.folio.service.LiveService live) {
+        this.live = live;
         return this;
     }
 
@@ -311,6 +318,11 @@ public class McpRoutes {
             case "folio_list_notices" -> {
                 if (notices == null) throw new IllegalArgumentException("Notices are not available.");
                 yield notices.list();
+            }
+            case "folio_get_live_quotes" -> {
+                if (live == null) throw new IllegalArgumentException("Live quotes are not available.");
+                yield live.report(reqStr(args, "fileId"), optStr(args, "filter"), optCurrency(args),
+                    QueryParams.uuids(optStr(args, "securities")), null);
             }
             case "folio_restore_backup" -> writeService.restoreBackup(
                 reqStr(args, "fileId"), reqStr(args, "backupId"), optStr(args, "source", "mcp"));
@@ -557,6 +569,11 @@ public class McpRoutes {
         tools.add(tool("folio_apply_changes", applyChangesDescription(), applyChangesSchema()));
         tools.add(tool("folio_refresh_quotes", "Refresh End-of-Day quotes via configured PP QuoteFeeds. A refresh that saves new prices creates a pre-write snapshot and an activity entry.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        if (live != null) {
+            tools.add(tool("folio_get_live_quotes", "Value and change of the last trading day with live quotes: total value, day change, quotes with their time, and why a security has no live quote. The first call starts loading and answers status=refreshing; call again after nextPollSeconds. Quotes stay in memory, the file is not changed. Same as GET /live.",
+                objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "currency", strProp("ISO reporting currency"),
+                    "securities", strProp("Comma-separated security UUIDs to load quotes for besides the held ones")), List.of("fileId"))));
+        }
         if (notices != null) {
             tools.add(tool("folio_list_notices", "List open problems that stay until fixed: securities whose quote source has no API key or Portfolio Performance login in Folio, an expired PP login, and quote feeds that failed in the last refresh. Credentials are entered by the user in Folio (Quote sources), never via MCP.",
                 objSchema(Map.of(), List.of())));

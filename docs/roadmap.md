@@ -44,9 +44,9 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 
 ---
 
-## `v0.4` — On-Demand Intraday Quotes (SSE) & Saved Filters
+## `v0.4` — On-Demand Intraday Quotes & Saved Filters
 
-- **On-Demand Intraday Quotes Engine (SSE):** Zero idle polling — intraday/near-time quotes (`Security.latest`) are fetched only while an active browser session is connected, kept strictly in memory (never written into `.portfolio` XML), and streamed via Server-Sent Events (`/api/v1/files/{id}/quotes/stream`).
+- **On-Demand Intraday Quotes:** near-time quotes from the quote feeds of the file, loaded only while somebody looks and kept strictly in memory, never in the portfolio file ([ADR 0008](adr/0008-live-quotes.md)). The API and MCP side is there (`GET /api/v1/files/{id}/live`); the web UI follows.
 - **Saved Filters:** Read and expose PP's native saved `CLIENT_FILTER_DEFINITIONS` (category filter and custom reporting periods shipped in `v0.2.8`).
 - **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.
 

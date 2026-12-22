@@ -16,14 +16,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import name.abuchen.portfolio.online.QuoteFeedData;
 
 /**
- * The feed requests of one quote refresh, sent like PP desktop's price update (UpdatePricesJob): several sources at
- * the same time, the one with the most requests first, and a source one request after the other. A source is PP's
- * grouping criterion, i.e. the feed or the host of a page. Unlike PP, Yahoo and PP's quote service answer a few
- * requests at once, and a source that reports its rate limit is not asked again instead of waited for.
+ * The feed requests of one quote refresh or live update, sent like PP desktop's price update (UpdatePricesJob):
+ * several sources at the same time, the one with the most requests first, and a source one request after the other. A
+ * source is PP's grouping criterion, i.e. the feed or the host of a page. Unlike PP, Yahoo and PP's quote service
+ * answer a few requests at once, and a source that reports its rate limit is not asked again instead of waited for.
  */
-final class QuoteRequests {
+public final class QuoteRequests {
 
-    private static final int MAX_SOURCES = 10;
+    public static final int MAX_SOURCES = 10;
     /**
      * The other sources have tight limits. PP's feeds for these two are safe on several threads: Yahoo's keep no
      * state, PP's shares only a synchronized page cache and the login (see {@link Source#prepare}).
@@ -34,14 +34,14 @@ final class QuoteRequests {
     private final Map<String, Source> sources = new LinkedHashMap<>();
 
     /** The answer is there after {@link #send}; it is cancelled if the source reported its rate limit before. */
-    <T> Future<T> add(String source, Callable<T> request) {
+    public <T> Future<T> add(String source, Callable<T> request) {
         FutureTask<T> task = new FutureTask<>(request);
         sources.computeIfAbsent(source, Source::new).waiting.add(task);
         return task;
     }
 
     /** Sends all requests on threads of its own and returns when every one is answered or cancelled. */
-    void send() {
+    public void send() {
         Semaphore free = new Semaphore(MAX_SOURCES);
         try (ExecutorService threads = Executors.newCachedThreadPool(QuoteRequests::thread)) {
             sources.values().stream().sorted(Comparator.comparingInt((Source s) -> s.waiting.size()).reversed())

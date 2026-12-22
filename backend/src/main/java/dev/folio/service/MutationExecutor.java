@@ -28,14 +28,11 @@ import dev.folio.core.ops.OpOutcome;
 import dev.folio.core.ops.Operation;
 import dev.folio.core.ops.OperationCatalog;
 import dev.folio.service.ServiceExceptions.DuplicateConflictException;
-import dev.folio.service.ServiceExceptions.OptimisticLockConflictException;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import dev.folio.service.ServiceExceptions.ReadOnlyException;
 import dev.folio.service.ServiceExceptions.ValidationException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -92,6 +89,7 @@ public class MutationExecutor {
     private final FolioConfig config;
     private final PortfolioRegistry registry;
     private final PortfolioClientAdapter readAdapter;
+    private final WorkingCopies workingCopies;
     private final PersistenceService persistence;
     private final CalculationService calculations;
     private final AuditLogService auditLog;
@@ -105,6 +103,7 @@ public class MutationExecutor {
         this.config = config;
         this.registry = registry;
         this.readAdapter = readAdapter;
+        this.workingCopies = new WorkingCopies(readAdapter);
         this.persistence = persistence;
         this.calculations = calculations;
         this.auditLog = auditLog;
@@ -201,7 +200,7 @@ public class MutationExecutor {
 
         List<String> newFeeds = new ArrayList<>();
         ChangesetResponse response = registry.writeLocked(fileId, managed -> {
-            Run preview = run(loadWorkingCopy(managed), changes, true, src);
+            Run preview = run(workingCopies.load(managed), changes, true, src);
             if (!preview.changed()) {
                 return response(fileId, false, managed.revision(), null, preview);
             }
@@ -393,43 +392,9 @@ public class MutationExecutor {
         }
     }
 
-    /**
-     * Loads an independent Client from the exact bytes Folio last loaded or saved. The SHA-256 check makes
-     * sure the preview never runs against an external edit the watcher has not reloaded yet.
-     */
-    private Client loadWorkingCopy(ManagedPortfolio managed) throws IOException {
-        byte[] bytes;
-        try {
-            bytes = Files.readAllBytes(managed.path());
-        } catch (NoSuchFileException e) {
-            throw new OptimisticLockConflictException(ErrorCode.FILE_MISSING, java.util.Map.of("file", managed.fileId()),
-                "Portfolio file '" + managed.fileId()
-                + "' no longer exists on disk (externally deleted or renamed). Refusing to write.");
-        }
-        if (!PersistenceService.sha256(bytes).equals(managed.loadedSha256())) {
-            throw PersistenceService.externalChange(managed,
-                "(disk content differs from loaded state); retry after it has been reloaded.");
-        }
-        if (managed.password() == null || managed.password().length == 0) {
-            Client loaded = readAdapter.tryLoadCompressedBinary(bytes);
-            if (loaded != null) {
-                return loaded;
-            }
-        }
-        Path dir = Files.createTempDirectory("folio-changeset-");
-        Path copy = dir.resolve(managed.path().getFileName());
-        try {
-            Files.write(copy, bytes);
-            return readAdapter.load(copy, managed.password());
-        } finally {
-            Files.deleteIfExists(copy);
-            Files.deleteIfExists(dir);
-        }
-    }
-
     private Client loadWorkingCopyUnchecked(ManagedPortfolio managed) {
         try {
-            return loadWorkingCopy(managed);
+            return workingCopies.load(managed);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

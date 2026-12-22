@@ -958,6 +958,26 @@ Response (`200 OK`):
 ```
 `updatedSecurities` counts securities with a new closing price or latest quote. `skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, and ones whose quote source has no API key / PP login in Folio. `missingCredentials` counts securities with such a source for either feed; that source is not asked and appears in the notices, the other feed still loads. A security with a failed feed counts in `failedSecurities`, also when it brought some prices or the other feed did. Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
 
+### `GET /api/v1/files/{id}/live`
+Value and change of the last trading day with live quotes. Query: `filter`, `currency` (as for the overview), `securities` (comma-separated uuids to load besides the held ones, e.g. of a watchlist), `focus` (uuid of the one security whose quote is loaded every minute). Unknown uuids are ignored. The answer comes at once with the quotes there are; only this request makes Folio load any, so the first answer usually says `refreshing`.
+
+```json
+{
+  "fileId": "sample", "filter": "all", "currency": "EUR",
+  "version": 1718356500123, "status": "live", "nextPollSeconds": 300,
+  "day": "2024-06-14", "quotedAt": "2024-06-14T09:15:00Z",
+  "totalValue": 10450.0, "dayChange": 40.0, "dayChangePct": 0.00384246,
+  "quotes": [{ "securityUuid": "...", "price": 104.0, "currency": "EUR", "changePct": 0.04, "date": "2024-06-14", "quotedAt": "2024-06-14T09:15:00Z", "feedId": "YAHOO" }],
+  "gaps": [{ "securityUuid": "...", "name": "Some fund", "reason": "end-of-day-only" }]
+}
+```
+- `status`: `refreshing` (ask again after `nextPollSeconds`), `live`, `closed` (every quote is from a market that is closed now), `unavailable` (no live quote; the values are those of the closing prices). It is always `200`, also offline.
+- `version` changes whenever a value computed with live quotes can have changed; `0` without a live quote.
+- `quotedAt` is the time of the quote as the source states it, often 15 minutes old; `null` where it states only a day.
+- `dayChange` is computed like in the overview.
+- `gaps[].reason`: `manual`, `end-of-day-only`, `needs-login`, `needs-key`, `needs-plan` (the PP plan has no latest quotes), `no-quote`, `closes-missing` (the close before the quote could not be loaded), `rate-limited`, `error`. Such a security counts with its last stored price.
+- Quotes live in memory only: no revision, no save, no activity entry ([ADR 0008](adr/0008-live-quotes.md)). MCP: `folio_get_live_quotes`.
+
 ### Settings versions
 Settings stored beside the portfolios carry a `version` (opaque string) on every read: accounting rules
 (`GET /files/{id}/accounting-rules`, a hash of the rules in effect, `default` for the starter template), the
@@ -1556,7 +1576,7 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`, as is an unknown file id, resource or prompt; failures of a known tool are a result with `isError: true`. The request body is limited to 1 MB like every JSON body: a larger one is error `-32600` "Request too large" (import bigger CSV/PDF files with the REST multipart upload).
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_performance_calculation`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_get_live_quotes`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_performance_calculation`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
 - `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
