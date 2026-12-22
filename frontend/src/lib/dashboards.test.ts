@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filterValue, freeName, parseFilter, placeTiles, resolvePeriod, templateWidgets, toDashboardInput } from './dashboards';
+import en from '@/i18n/en.json';
+import { DASHBOARD_TEMPLATES, filterValue, freeName, parseFilter, placeTiles, resolvePeriod, templateWidgets, toDashboardInput } from './dashboards';
 
 const phone = (widths: number[]) => placeTiles(widths).map((p) => p.phone);
 const tablet = (widths: number[]) => placeTiles(widths).map((p) => p.tablet);
@@ -49,6 +50,10 @@ describe('templates', () => {
   it('give every tile an id of its own', () => {
     const ids = templateWidgets('keyFigures').map((w) => w.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('only use tiles Folio has', () => {
+    const types = DASHBOARD_TEMPLATES.flatMap((template) => templateWidgets(template).map((w) => w.type));
+    expect(types.filter((type) => !(type in en.dashboards.widgets))).toEqual([]);
   });
   it('leave out of the request what is not set', () => {
     const [first] = toDashboardInput({ name: 'A', period: null, filter: null, widgets: templateWidgets('overview') }).widgets!;

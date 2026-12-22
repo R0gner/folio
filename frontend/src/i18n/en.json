@@ -205,7 +205,7 @@
       },
       "earnings": {
         "name": "Earnings",
-        "description": "Dividends, interest and gains"
+        "description": "Dividends and interest as chart, calendar and list"
       },
       "empty": {
         "name": "Empty",
@@ -228,6 +228,46 @@
       "holdings": {
         "name": "Largest holdings",
         "description": "The top 3, 5 or 10 by market value"
+      },
+      "monthly": {
+        "name": "Monthly returns",
+        "description": "Months by year, shaded by return"
+      },
+      "earningsChart": {
+        "name": "Earnings chart",
+        "description": "Dividends and interest per month, quarter or year"
+      },
+      "costsChart": {
+        "name": "Fees and taxes",
+        "description": "Per month, quarter or year, less refunds"
+      },
+      "contributors": {
+        "name": "Winners and losers",
+        "description": "The securities that gained and lost most"
+      },
+      "calculation": {
+        "name": "Calculation",
+        "description": "From the initial to the final value"
+      },
+      "watchlist": {
+        "name": "Watchlist",
+        "description": "One list with prices and the last change"
+      },
+      "earningsList": {
+        "name": "Earnings by security",
+        "description": "The largest payers"
+      },
+      "earningsCalendar": {
+        "name": "Payment calendar",
+        "description": "Earnings by month and year, full width"
+      },
+      "heading": {
+        "name": "Heading",
+        "description": "Divides the dashboard into sections"
+      },
+      "note": {
+        "name": "Note",
+        "description": "Text of your own"
       }
     },
     "options": {
@@ -236,7 +276,14 @@
       "taxonomy": "Classification",
       "count": "Number",
       "positions_one": "{{count}} holding",
-      "positions_other": "{{count}} holdings"
+      "positions_other": "{{count}} holdings",
+      "per": "Bars per",
+      "watchlist": "Watchlist",
+      "text": "Text",
+      "securities_one": "{{count}} security",
+      "securities_other": "{{count}} securities",
+      "kind": "Show",
+      "compare": "Return, compared"
     },
     "kpis": {
       "totalValue": "Total value",
@@ -290,7 +337,18 @@
       "5Y": "5 years",
       "MAX": "Everything"
     },
-    "filePeriods": "Periods of this file"
+    "filePeriods": "Periods of this file",
+    "groups": {
+      "figures": "Figures",
+      "charts": "Charts",
+      "lists": "Lists",
+      "text": "Text"
+    },
+    "firstWatchlist": "First watchlist",
+    "watchlistMissing": "The watchlist chosen here no longer exists.",
+    "watchlistEmpty": "This watchlist is empty",
+    "noteEmpty": "This note has no text yet.",
+    "compareNone": "Choose what to compare with on the Overview."
   },
   "asOf": {
     "title": "Valuation date",

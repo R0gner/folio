@@ -1,13 +1,15 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DashboardWidget, ReportingPeriod } from '@/api/types';
+import { NoteField } from '@/components/maintenance/MaskLayout';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
-import { useTaxonomyTreeQuery } from '@/hooks/useQueries';
-import { MAX_WIDGET_TITLE, WIDTH_LABELS, resolvePeriod, type WidgetWidth } from '@/lib/dashboards';
+import { useTaxonomyTreeQuery, useWatchlistsQuery } from '@/hooks/useQueries';
+import { MAX_OPTION, MAX_WIDGET_TITLE, WIDTH_LABELS, resolvePeriod, type WidgetWidth } from '@/lib/dashboards';
+import { cn } from '@/lib/cn';
 import { widgetDefinition } from './registry';
 import { ScopeFields } from './ScopeFields';
 import { ScopeProvider } from './ScopeProvider';
@@ -34,7 +36,7 @@ export function TileSettings({ widget, onChange, index, count, onMove, periods, 
     <div className="space-y-4">
       <div role="group" aria-label={t('dashboards.preview')}>
         {/* Only to look at: its links would leave the page. */}
-        <div inert className="overflow-hidden rounded-xl border border-border md:border-0">
+        <div inert className={cn('overflow-hidden rounded-xl border border-border md:border-0', definition?.wide && 'lg:[zoom:0.6]')}>
           <ScopeProvider period={dashboard.period ? resolvePeriod(dashboard.period, periods) : null} filter={dashboard.filter}>
             <WidgetTile widget={widget} periods={periods} fixed={Boolean(dashboard.period || dashboard.filter)} />
           </ScopeProvider>
@@ -65,24 +67,28 @@ export function TileSettings({ widget, onChange, index, count, onMove, periods, 
               />
             )}
           </FormField>
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-fg-muted">{t('dashboards.width')}</div>
-            <SegmentedControl
-              ariaLabel={t('dashboards.width')}
-              value={String(widget.width)}
-              onValueChange={(width) => onChange({ width: Number(width) })}
-              options={definition.widths.map((width: WidgetWidth) => ({ value: String(width), label: WIDTH_LABELS[width] }))}
+          {definition.widths.length > 1 && (
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-fg-muted">{t('dashboards.width')}</div>
+              <SegmentedControl
+                ariaLabel={t('dashboards.width')}
+                value={String(widget.width)}
+                onValueChange={(width) => onChange({ width: Number(width) })}
+                options={definition.widths.map((width: WidgetWidth) => ({ value: String(width), label: WIDTH_LABELS[width] }))}
+              />
+              <p className="text-xs text-fg-subtle">{t('dashboards.widthHint')}</p>
+            </div>
+          )}
+          {!definition.unscoped && (
+            <ScopeFields
+              period={widget.period}
+              filter={widget.filter}
+              periods={periods}
+              followPeriod={t('dashboards.followsDashboard')}
+              followFilter={t('dashboards.followsDashboard')}
+              onChange={onChange}
             />
-            <p className="text-xs text-fg-subtle">{t('dashboards.widthHint')}</p>
-          </div>
-          <ScopeFields
-            period={widget.period}
-            filter={widget.filter}
-            periods={periods}
-            followPeriod={t('dashboards.followsDashboard')}
-            followFilter={t('dashboards.followsDashboard')}
-            onChange={onChange}
-          />
+          )}
         </>
       )}
       <div className="space-y-1.5">
@@ -114,10 +120,17 @@ function MoveButton({ end, onMove, children }: { end: boolean; onMove: () => voi
 }
 
 const DEFAULT = 'default';
+/** Before a chosen value, so that a watchlist may be called "default". */
+const CHOSEN = '=';
 
 function OptionField({ option, options, onChange }: { option: WidgetOption; options: WidgetOptions; onChange: (value: string | null) => void }) {
   const { t } = useTranslation();
-  if (option.kind === 'taxonomy') return <TaxonomyField option={option} value={options[option.key]} onChange={onChange} />;
+  const value = options[option.key];
+  if (option.kind === 'taxonomy') return <TaxonomyField option={option} value={value} onChange={onChange} />;
+  if (option.kind === 'watchlist') return <WatchlistField option={option} value={value} onChange={onChange} />;
+  if (option.kind === 'text') {
+    return <NoteField label={t(option.labelKey)} value={value ?? ''} rows={5} maxLength={MAX_OPTION} onChange={(v) => onChange(v || null)} />;
+  }
   return (
     <FormField label={t(option.labelKey)}>
       {(field) => (
@@ -138,22 +151,47 @@ function OptionField({ option, options, onChange }: { option: WidgetOption; opti
   );
 }
 
-function TaxonomyField({ option, value, onChange }: { option: WidgetOption; value?: string; onChange: (value: string | null) => void }) {
+interface ReferenceFieldProps {
+  option: WidgetOption;
+  value?: string;
+  onChange: (value: string | null) => void;
+}
+
+function TaxonomyField(props: ReferenceFieldProps) {
   const { t } = useTranslation();
-  const taxonomies = useTaxonomyTreeQuery().data?.taxonomies;
-  const missing = Boolean(value && taxonomies && !taxonomies.some((tax) => tax.id === value));
+  const choices = useTaxonomyTreeQuery().data?.taxonomies.map((tax) => ({ value: tax.id, label: tax.name }));
+  return <ReferenceField {...props} choices={choices} fallback={t('dashboards.taxonomyOfApp')} missing={t('dashboards.taxonomyMissing')} />;
+}
+
+function WatchlistField(props: ReferenceFieldProps) {
+  const { t } = useTranslation();
+  const choices = useWatchlistsQuery().data?.watchlists.map((w) => ({ value: w.name, label: w.name }));
+  return <ReferenceField {...props} choices={choices} fallback={t('dashboards.firstWatchlist')} missing={t('dashboards.watchlistMissing')} />;
+}
+
+/** Something of the file that may be gone by now; without a choice the tile falls back. */
+function ReferenceField({
+  option,
+  value,
+  onChange,
+  choices,
+  fallback,
+  missing,
+}: ReferenceFieldProps & { choices?: { value: string; label: string }[]; fallback: string; missing: string }) {
+  const { t } = useTranslation();
+  const gone = Boolean(value && choices && !choices.some((c) => c.value === value));
   return (
-    <FormField label={t(option.labelKey)} error={missing ? t('dashboards.taxonomyMissing') : null}>
+    <FormField label={t(option.labelKey)} error={gone ? missing : null}>
       {(field) => (
-        <Select value={value ?? DEFAULT} onValueChange={(v) => onChange(v === DEFAULT ? null : v)}>
+        <Select value={value ? CHOSEN + value : DEFAULT} onValueChange={(v) => onChange(v === DEFAULT ? null : v.slice(CHOSEN.length))}>
           <SelectTrigger {...field} className="w-full">
             <SelectValue placeholder={t('data.transactions.choose')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={DEFAULT}>{t('dashboards.taxonomyOfApp')}</SelectItem>
-            {taxonomies?.map((tax) => (
-              <SelectItem key={tax.id} value={tax.id}>
-                {tax.name}
+            <SelectItem value={DEFAULT}>{fallback}</SelectItem>
+            {choices?.map((c) => (
+              <SelectItem key={c.value} value={CHOSEN + c.value}>
+                {c.label}
               </SelectItem>
             ))}
           </SelectContent>

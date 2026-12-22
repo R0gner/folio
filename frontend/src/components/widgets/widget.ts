@@ -10,7 +10,14 @@ export type WidgetOption =
   /** One of a few fixed values. */
   | { kind: 'select'; key: string; labelKey: string; choices: readonly { value: string; labelKey: string; count?: number }[]; fallback: string }
   /** A taxonomy of the file; unset = the one chosen in the app. */
-  | { kind: 'taxonomy'; key: string; labelKey: string };
+  | { kind: 'taxonomy'; key: string; labelKey: string }
+  /** A watchlist of the file; unset = the first. */
+  | { kind: 'watchlist'; key: string; labelKey: string }
+  /** Free text of several lines. */
+  | { kind: 'text'; key: string; labelKey: string };
+
+/** Heading a type is offered under. */
+export const WIDGET_GROUPS = ['figures', 'charts', 'lists', 'text'] as const;
 
 export interface WidgetContentProps {
   /** Id of the tile, unique within its dashboard. */
@@ -28,6 +35,7 @@ export type WidgetOptions = Readonly<Record<string, string>>;
 
 export interface WidgetDefinition {
   icon: LucideIcon;
+  group: (typeof WIDGET_GROUPS)[number];
   /** Widths it stays readable at. */
   widths: readonly WidgetWidth[];
   defaultWidth: WidgetWidth;
@@ -37,12 +45,22 @@ export interface WidgetDefinition {
   /** Title while the user has not set one; default: the name of the type. */
   defaultTitle?: (options: WidgetOptions, t: TFunction) => string;
   /** Page that shows more of the same. */
-  moreTo?: string;
+  moreTo?: string | ((options: WidgetOptions) => string);
+  /** Shows the same for every period and filter, so it offers neither. */
+  unscoped?: true;
+  /** Text on the page instead of a card. */
+  bare?: true;
+  /** Content laid out for a full row: the preview beside the arrangement shows it smaller. */
+  wide?: true;
   /** The report the tile shows; the frame shows its error so that no tile has to. */
-  useReport: () => QueryLike<unknown>;
+  useReport: (options: WidgetOptions) => QueryLike<unknown>;
   /** Fills the card: header (`WidgetHeader`) and body. */
   Content: ComponentType<WidgetContentProps>;
 }
+
+/** `useReport` of tiles without one. */
+export const useNoReport = (): QueryLike<unknown> => NO_REPORT;
+const NO_REPORT = { data: null, isError: false, error: null, refetch: () => undefined };
 
 /** What a tile is called: the user's title, else what it shows. */
 export function widgetTitle(widget: DashboardWidget, definition: WidgetDefinition | undefined, t: TFunction): string {

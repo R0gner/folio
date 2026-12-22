@@ -205,7 +205,7 @@
       },
       "earnings": {
         "name": "Erträge",
-        "description": "Dividenden, Zinsen und Gewinne"
+        "description": "Dividenden und Zinsen als Diagramm, Kalender und Liste"
       },
       "empty": {
         "name": "Leer",
@@ -228,6 +228,46 @@
       "holdings": {
         "name": "Größte Positionen",
         "description": "Die größten 3, 5 oder 10 nach Marktwert"
+      },
+      "monthly": {
+        "name": "Monatsrenditen",
+        "description": "Monate je Jahr, nach Rendite eingefärbt"
+      },
+      "earningsChart": {
+        "name": "Erträge im Diagramm",
+        "description": "Dividenden und Zinsen je Monat, Quartal oder Jahr"
+      },
+      "costsChart": {
+        "name": "Gebühren und Steuern",
+        "description": "Je Monat, Quartal oder Jahr, abzüglich Erstattungen"
+      },
+      "contributors": {
+        "name": "Gewinner und Verlierer",
+        "description": "Die Wertpapiere mit dem größten Gewinn und Verlust"
+      },
+      "calculation": {
+        "name": "Berechnung",
+        "description": "Vom Anfangswert zum Endwert"
+      },
+      "watchlist": {
+        "name": "Watchlist",
+        "description": "Eine Liste mit Kursen und letzter Änderung"
+      },
+      "earningsList": {
+        "name": "Erträge nach Wertpapier",
+        "description": "Die größten Zahler"
+      },
+      "earningsCalendar": {
+        "name": "Zahlungskalender",
+        "description": "Erträge je Monat und Jahr, volle Breite"
+      },
+      "heading": {
+        "name": "Überschrift",
+        "description": "Gliedert das Dashboard in Abschnitte"
+      },
+      "note": {
+        "name": "Notiz",
+        "description": "Eigener Text"
       }
     },
     "options": {
@@ -236,7 +276,14 @@
       "taxonomy": "Klassifizierung",
       "count": "Anzahl",
       "positions_one": "{{count}} Position",
-      "positions_other": "{{count}} Positionen"
+      "positions_other": "{{count}} Positionen",
+      "per": "Balken je",
+      "watchlist": "Watchlist",
+      "text": "Text",
+      "securities_one": "{{count}} Wertpapier",
+      "securities_other": "{{count}} Wertpapiere",
+      "kind": "Zeigen",
+      "compare": "Rendite im Vergleich"
     },
     "kpis": {
       "totalValue": "Gesamtwert",
@@ -290,7 +337,18 @@
       "5Y": "5 Jahre",
       "MAX": "Gesamter Zeitraum"
     },
-    "filePeriods": "Zeiträume dieser Datei"
+    "filePeriods": "Zeiträume dieser Datei",
+    "groups": {
+      "figures": "Zahlen",
+      "charts": "Diagramme",
+      "lists": "Listen",
+      "text": "Text"
+    },
+    "firstWatchlist": "Erste Watchlist",
+    "watchlistMissing": "Die hier gewählte Watchlist gibt es nicht mehr.",
+    "watchlistEmpty": "Diese Watchlist ist leer",
+    "noteEmpty": "Diese Notiz hat noch keinen Text.",
+    "compareNone": "Womit verglichen wird, wählst du in der Übersicht."
   },
   "asOf": {
     "title": "Stichtag",

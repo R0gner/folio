@@ -40,7 +40,7 @@ export function WidgetTile({ widget, periods, fixed = false, className }: Widget
   const period = widget.period ? resolvePeriod(widget.period, periods) : null;
 
   return (
-    <section ref={setElement} aria-label={title} data-widget={widget.type} className={cn(CARD, className)}>
+    <section ref={setElement} aria-label={title} data-widget={widget.type} className={cn(CARD, className, definition?.bare && 'rounded-none border-0 bg-transparent md:rounded-none md:border-0')}>
       {!definition ? (
         <>
           <WidgetHeader title={title} />
@@ -76,8 +76,9 @@ function WidgetBody({
   fixed: boolean;
 }) {
   const { t } = useTranslation();
-  const report = definition.useReport();
-  const { Content, moreTo } = definition;
+  const report = definition.useReport(widget.options);
+  const { Content } = definition;
+  const moreTo = typeof definition.moreTo === 'function' ? definition.moreTo(widget.options) : definition.moreTo;
   const aside = widget.period || widget.filter ? (
     <ScopeBadges period={widget.period} filter={widget.filter} periods={periods} />
   ) : moreTo && !fixed ? (

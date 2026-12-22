@@ -89,7 +89,12 @@ const TEMPLATE_TILES: Record<DashboardTemplate, Tile[]> = {
     'absoluteGain', 'ttwror', 'ttwrorAnnualized', 'irr',
     'maxDrawdown', 'volatility', 'fees', 'taxes',
   ].map(kpi),
-  earnings: ['dividends', 'interest', 'realizedGain', 'unrealizedGain'].map(kpi),
+  earnings: [
+    ...['dividends', 'interest', 'realizedGain', 'unrealizedGain'].map(kpi),
+    ['earningsChart', 12],
+    ['earningsCalendar', 12],
+    ['earningsList', 12, { count: '10' }],
+  ],
   empty: [],
 };
 
@@ -127,6 +132,8 @@ export function toDashboardInput(d: Omit<Dashboard, 'id'> & { id?: string }): Da
 export const MAX_DASHBOARD_NAME = 60;
 export const MAX_WIDGET_TITLE = 60;
 export const MAX_WIDGETS = 60;
+/** Longest value of a tile's option. */
+export const MAX_OPTION = 2000;
 
 /** `name`, or with a number behind it when a dashboard has that name already. */
 export function freeName(name: string, taken: readonly string[]): string {
