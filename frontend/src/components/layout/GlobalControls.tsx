@@ -33,52 +33,56 @@ function FilterControls({ filters }: { filters: boolean }) {
   const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter } = usePortfolio();
   const { groups, nameOf } = useScopeOptions();
   const unsaved = useHasUnsavedEdits();
+  const fileSwitcher = files.length > 1 && selectedFileId !== null;
+  if (!fileSwitcher && !filters) return null;
 
   return (
-    <div className="flex items-center gap-2">
-      {/* File switcher: rendered ONLY when >1 portfolio file exists */}
-      {files.length > 1 && selectedFileId && (
-        <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
+    <>
+      <div className="flex items-center gap-2">
+        {fileSwitcher && (
+          <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
+            <SelectTrigger
+              size="sm"
+              aria-label={t('controls.portfolioFile')}
+              title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
+              className="max-w-24 lg:max-w-[170px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {files.map((f) => (
+                <SelectItem key={f.id} value={f.id}>
+                  {f.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        {filters && (
+        <>
+        <Select value={depotFilter} onValueChange={setDepotFilter}>
           <SelectTrigger
             size="sm"
-            aria-label={t('controls.portfolioFile')}
-            title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
-            className="max-w-24 lg:max-w-[170px]"
+            aria-label={t('controls.depotFilter')}
+            title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
+            className="max-w-28 lg:max-w-[200px]"
           >
-            <SelectValue />
+            <SelectValue placeholder={t('controls.allDepots')} />
           </SelectTrigger>
           <SelectContent>
-            {files.map((f) => (
-              <SelectItem key={f.id} value={f.id}>
-                {f.name}
-              </SelectItem>
-            ))}
+            <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
+            {groups.length > 0 && <SelectSeparator />}
+            <ScopeSelectItems groups={groups} />
           </SelectContent>
         </Select>
-      )}
 
-      {filters && (
-      <>
-      <Select value={depotFilter} onValueChange={setDepotFilter}>
-        <SelectTrigger
-          size="sm"
-          aria-label={t('controls.depotFilter')}
-          title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
-          className="max-w-28 lg:max-w-[200px]"
-        >
-          <SelectValue placeholder={t('controls.allDepots')} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
-          {groups.length > 0 && <SelectSeparator />}
-          <ScopeSelectItems groups={groups} />
-        </SelectContent>
-      </Select>
-
-      <CategoryFilter />
-      </>
-      )}
-    </div>
+        <CategoryFilter />
+        </>
+        )}
+      </div>
+      <div className="h-4 w-px bg-border" aria-hidden="true" />
+    </>
   );
 }
 
@@ -189,12 +193,7 @@ export function GlobalControls({ layout, onOpenImport, scope = 'analysis' }: Con
           : 'flex items-center gap-2 lg:gap-3 justify-end',
       )}
     >
-      {layout === 'desktop' && scope !== 'app' && (
-        <>
-          <FilterControls filters={scope === 'analysis'} />
-          <div className="h-4 w-px bg-border" aria-hidden="true" />
-        </>
-      )}
+      {layout === 'desktop' && scope !== 'app' && <FilterControls filters={scope === 'analysis'} />}
       <SettingsControls layout={layout} onOpenImport={onOpenImport} scope={scope} />
     </div>
   );
