@@ -731,7 +731,7 @@
   "dividends": {
     "title": "Erträge & Kosten",
     "totalDividends": "Dividenden gesamt",
-    "totalTaxes": "Gezahlte Steuern",
+    "totalTaxes": "Steuern auf Erträge",
     "netDividends": "Nettoerträge",
     "ytdDividends": "Dividenden YTD",
     "monthly": "Monatlich",
@@ -1157,7 +1157,9 @@
     "restoreSuccess": "{{restored}} wiederhergestellt (Sicherheits-Snapshot: {{safety}}).",
     "rulesSourceDefault": "Startvorlage",
     "rulesSourceCustom": "Eigene Regeln",
-    "rulesPathHint": "Gespeichert in /data/{{fileId}}.accounting.md (oder /data/accounting-rules.md).",
+    "rulesSourceGlobal": "Regeln für alle Dateien",
+    "rulesPathHint": "Gespeichert in /data/{{fileId}}.accounting.md.",
+    "rulesPathGlobal": "Aus /data/accounting-rules.md, gilt für alle Dateien ohne eigene Regeln. Beim Speichern entstehen eigene Regeln für diese Datei: /data/{{fileId}}.accounting.md.",
     "starterTemplateHint": "Aktuell wird die neutrale Startvorlage verwendet. Bearbeite deine Buchungsregeln direkt hier oder lass einen KI-Agenten deine Historie über den MCP-Prompt folio-discover-accounting-rules analysieren.",
     "editMode": "Bearbeiten",
     "previewMode": "Vorschau",
@@ -1881,7 +1883,7 @@
     "themeLight": "Hell",
     "themeDark": "Dunkel",
     "reporting": "Berichte",
-    "currencyHint": "Standard für alle Ansichten. Basiswährung der Datei: {{base}}",
+    "currencyHint": "Gilt in allen Ansichten dieser Portfolio-Datei. Ihre Basiswährung: {{base}}",
     "tabRules": "Regeln"
   },
   "treemap": {

@@ -69,7 +69,7 @@
     "components/domain/EarningsKpis.tsx": [
       {"role":"region","en":"Income & costs","de":"Erträge & Kosten","key":"dividends.title","on":"section"},
       {"role":"text","en":"Total Dividends","de":"Dividenden gesamt","key":"dividends.totalDividends","on":"KpiCard"},
-      {"role":"text","en":"Taxes Paid","de":"Gezahlte Steuern","key":"dividends.totalTaxes","on":"KpiCard"},
+      {"role":"text","en":"Taxes on Earnings","de":"Steuern auf Erträge","key":"dividends.totalTaxes","on":"KpiCard"},
       {"role":"text","en":"Net Earnings","de":"Nettoerträge","key":"dividends.netDividends","on":"KpiCard"}
     ],
     "components/domain/ImportModal.tsx": [

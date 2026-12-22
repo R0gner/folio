@@ -99,8 +99,9 @@ export function YahooOfferSheet({ offer, open, onOpenChange }: { offer: YahooOff
       ) : (
         <div className="space-y-3">
           <p className="text-sm text-fg-muted">{t('live.yahoo.explain')}</p>
-          <SecurityList rows={securities.map((s) => ({ ...s, reason: `${feedName(t, s.feed, s.source)}: ${t(`live.yahoo.why.${s.reason}`)}` }))} />
+          {/* Above the list: the button is in the pinned footer, a long list would hide the error below it. */}
           <MutationError mutation={answer} />
+          <SecurityList rows={securities.map((s) => ({ ...s, reason: `${feedName(t, s.feed, s.source)}: ${t(`live.yahoo.why.${s.reason}`)}` }))} />
         </div>
       )}
     </BottomSheet>
