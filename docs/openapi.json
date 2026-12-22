@@ -1758,6 +1758,14 @@
             }
           },
           {
+            "name" : "items",
+            "in" : "query",
+            "description" : "Import exactly these items: comma-separated items[].id of a dry run, also ones already booked. An empty value imports none. Omit it for every item, minus duplicates when skipDuplicates is on",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
             "name" : "portfolioUuid",
             "in" : "query",
             "description" : "Target depot UUID",
@@ -1833,6 +1841,10 @@
                   "skipDuplicates" : {
                     "type" : "boolean",
                     "description" : "Leave out items that are already booked (default true)"
+                  },
+                  "items" : {
+                    "type" : "string",
+                    "description" : "Import exactly these items: comma-separated items[].id of a dry run, also ones already booked. An empty value imports none. Omit it for every item, minus duplicates when skipDuplicates is on"
                   },
                   "portfolioUuid" : {
                     "type" : "string",
@@ -1947,6 +1959,14 @@
             }
           },
           {
+            "name" : "items",
+            "in" : "query",
+            "description" : "Import exactly these items: comma-separated items[].id of a dry run, also ones already booked. An empty value imports none. Omit it for every item, minus duplicates when skipDuplicates is on",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
             "name" : "portfolioUuid",
             "in" : "query",
             "description" : "Target depot UUID",
@@ -2006,6 +2026,10 @@
                   "skipDuplicates" : {
                     "type" : "boolean",
                     "description" : "Leave out items that are already booked (default true)"
+                  },
+                  "items" : {
+                    "type" : "string",
+                    "description" : "Import exactly these items: comma-separated items[].id of a dry run, also ones already booked. An empty value imports none. Omit it for every item, minus duplicates when skipDuplicates is on"
                   },
                   "portfolioUuid" : {
                     "type" : "string",
@@ -9262,6 +9286,10 @@
       "ImportedItemPreview" : {
         "type" : "object",
         "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Stays the same for the same document, whatever else the batch holds; names the item in 'items' of the import"
+          },
           "index" : {
             "type" : "integer",
             "format" : "int32"
@@ -9313,6 +9341,10 @@
           "currency" : {
             "type" : "string"
           },
+          "importable" : {
+            "type" : "boolean",
+            "description" : "False: never booked. Portfolio Performance reports an error (see warnings), or it is in sameDocumentAs"
+          },
           "duplicate" : {
             "type" : "boolean"
           },
@@ -9337,6 +9369,7 @@
           }
         },
         "required" : [
+          "id",
           "index",
           "filename",
           "type",
@@ -9350,6 +9383,7 @@
           "fees",
           "taxes",
           "currency",
+          "importable",
           "duplicate",
           "duplicateReason",
           "sameDocumentAs",

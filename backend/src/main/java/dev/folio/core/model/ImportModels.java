@@ -17,6 +17,20 @@ public final class ImportModels {
         @Doc(value = "File content, base64-encoded.", required = true) byte[] bytes
     ) {}
 
+    /** How to import, the same for PDF and CSV. */
+    public record ImportOptions(
+        @Nullable String portfolioUuid,
+        @Nullable String accountUuid,
+        boolean skipDuplicates,
+        @Nullable List<String> items
+    ) {
+        /** Defaults for what an API caller leaves out. */
+        public static ImportOptions of(@Nullable String portfolioUuid, @Nullable String accountUuid,
+                                       @Nullable Boolean skipDuplicates, @Nullable List<String> items) {
+            return new ImportOptions(portfolioUuid, accountUuid, skipDuplicates == null || skipDuplicates, items);
+        }
+    }
+
     /** Why a file, or one row of it, was not read. {@code message} is Portfolio Performance's English text. */
     public record ImportProblem(
         @Doc("unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other") String code,
@@ -42,6 +56,8 @@ public final class ImportModels {
     }
 
     public record ImportedItemPreview(
+        @Doc("Stays the same for the same document, whatever else the batch holds; names the item in 'items' of the import")
+        String id,
         int index,
         String filename,
         String type,
@@ -56,6 +72,8 @@ public final class ImportModels {
         double fees,
         double taxes,
         String currency,
+        @Doc("False: never booked. Portfolio Performance reports an error (see warnings), or it is in sameDocumentAs")
+        boolean importable,
         boolean duplicate,
         @Nullable String duplicateReason,
         @Doc("Earlier file of the same batch with byte-identical content; such items are never booked")

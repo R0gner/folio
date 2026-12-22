@@ -89,7 +89,9 @@ export interface DataTableProps<T> {
   getRowAriaLabel?: (row: T) => string;
   /** Fires on press, before the click (prefetching the row's target). */
   onRowPointerDown?: (row: T) => void;
-  rowRole?: 'link' | 'button';
+  rowRole?: 'link' | 'button' | 'checkbox';
+  /** With `rowRole="checkbox"`: whether the row is ticked. */
+  isRowChecked?: (row: T) => boolean;
   /** Extra classes per row, e.g. to mute rows that will be skipped. */
   getRowClassName?: (row: T) => string | undefined;
   compact?: boolean;
@@ -119,6 +121,7 @@ export function DataTable<T>({
   getRowAriaLabel,
   onRowPointerDown,
   rowRole = 'link',
+  isRowChecked,
   getRowClassName,
   compact = false,
   fixedLayout = false,
@@ -206,6 +209,7 @@ export function DataTable<T>({
                   tabIndex={clickable ? 0 : undefined}
                   role={clickable ? (isGroup ? 'button' : rowRole) : undefined}
                   aria-expanded={toggle && open}
+                  aria-checked={clickable && !isGroup ? isRowChecked?.(row) : undefined}
                   className={cn(
                     'group/row transition-[background-color] duration-100',
                     isGroup && GROUP_ROW,

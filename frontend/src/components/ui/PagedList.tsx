@@ -1,6 +1,7 @@
 import { useCallback, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
+import { CheckMark } from '@/components/ui/Checkbox';
 import { DataTable, GROUP_ROW, ROW_FOCUS, RowLabel, type DataTableColumn, type RowGroups } from '@/components/ui/DataTable';
 import { InfiniteScrollSentinel, type InfiniteScrollSentinelProps } from '@/components/ui/InfiniteScrollSentinel';
 import { EmptyState } from '@/components/ui/QueryState';
@@ -23,11 +24,22 @@ export interface MobileRow {
  * - `object`: opens the object's detail page (account, depot, holding, watchlist entry).
  * - `aggregate`: drills into the aggregated items (dividends per security → its Dividends tab).
  * - `event`: opens a `DetailSheet` with every field and the actions (trade, booking, backup, activity).
- * - `display`: read-only, no tap, no chevron, no hover (taxonomy table, import preview).
+ * - `choice`: ticks the row for what the page does next (which entries an import takes); a row that cannot be
+ *   ticked (`isRowClickable`) says why in its text.
+ * - `display`: read-only, no tap, no chevron, no hover (taxonomy table).
  */
-export type RowType = 'object' | 'aggregate' | 'event' | 'display';
+export type RowType = 'object' | 'aggregate' | 'event' | 'choice' | 'display';
 
 type RowBehaviour<T> =
+  | {
+      rowType: 'choice';
+      isChosen: (row: T) => boolean;
+      getRowHref?: never;
+      onRowClick: (row: T) => void;
+      isRowClickable?: (row: T) => boolean;
+      getRowAriaLabel: (row: T) => string;
+      prefetchRow?: never;
+    }
   | { rowType: 'display'; onRowClick?: never; getRowHref?: never; isRowClickable?: never; getRowAriaLabel?: never; prefetchRow?: never }
   | ((
       | {
@@ -136,7 +148,9 @@ export function PagedList<T>(props: PagedListProps<T>) {
 
   const behaviour = props.rowType === 'display' ? null : props;
   const rowClick = behaviour?.onRowClick;
-  const onRowClick = rowClick && ((row: T) => acceptPress() && rowClick(row));
+  const isChosen = props.rowType === 'choice' ? props.isChosen : undefined;
+  // Ticking several rows one after the other is no repeat, and ticking a row twice undoes itself.
+  const onRowClick = rowClick && ((row: T) => (isChosen || acceptPress()) && rowClick(row));
   const removable = removableProp && {
     ...removableProp,
     onRemove: (row: T) => acceptPress() && removableProp.onRemove(row),
@@ -146,8 +160,10 @@ export function PagedList<T>(props: PagedListProps<T>) {
   const prefetchRow = behaviour?.prefetchRow;
   const getRowHref = behaviour?.getRowHref;
   // Events open a sheet in place (button); objects and aggregates navigate (link).
-  const rowRole = props.rowType === 'event' ? 'button' : 'link';
+  const rowRole = isChosen ? 'checkbox' : props.rowType === 'event' ? 'button' : 'link';
   const clickable = (row: T) => Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
+
+  const tableColumns = isChosen ? [choiceColumn(isChosen, clickable), ...columns] : columns;
 
   return (
     <div className={className}>
@@ -155,7 +171,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
         <DataTable
           data={shown as T[]}
           columns={[
-            ...columns,
+            ...tableColumns,
             ...(removable ? [removeColumn(removable)] : []),
             // A matrix (`fixedLayout`) has no room to spare; its cells fill the width.
             ...(rowRole === 'link' && onRowClick && !fixedLayout ? [openColumn((row: T) => groups?.isOpen(row) === undefined && clickable(row))] : []),
@@ -171,6 +187,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
           getRowAriaLabel={getRowAriaLabel}
           onRowPointerDown={prefetchRow}
           rowRole={rowRole}
+          isRowChecked={isChosen}
           getRowClassName={getRowClassName}
           compact={compact}
           fixedLayout={fixedLayout}
@@ -193,23 +210,26 @@ export function PagedList<T>(props: PagedListProps<T>) {
             const rowProps: ComponentProps<'div'> = {
               role: isClickable ? (isGroup ? 'button' : rowRole) : undefined,
               'aria-expanded': toggle && open,
+              'aria-checked': isClickable && !isGroup ? isChosen?.(row) : undefined,
               tabIndex: isClickable ? 0 : undefined,
               ...(isClickable && rowHandlers(isGroup ? undefined : getRowHref?.(row), press)),
               onPointerDown: isClickable && !isGroup && prefetchRow ? () => prefetchRow(row) : undefined,
               className: cn(
                 'flex items-center justify-between gap-2 min-h-[52px] px-3.5 py-2.5',
+                isChosen && 'gap-3',
                 isClickable && cn('cursor-pointer active:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
                 isGroup && GROUP_ROW,
                 getRowClassName?.(row),
               ),
               children: (
                 <>
+                  {isChosen && <CheckMark checked={isChosen(row)} disabled={!isClickable} />}
                   <div className="min-w-0 flex-1">
                     {isClickable && <RowLabel label={getRowAriaLabel?.(row)} />}
                     {main}
                   </div>
                   {aside !== undefined && <div className="text-right shrink-0">{aside}</div>}
-                  {isClickable && !isGroup && (
+                  {isClickable && !isGroup && !isChosen && (
                     <ChevronRight className="h-4 w-4 text-fg-subtle shrink-0 -ml-0.5" aria-hidden="true" />
                   )}
                 </>
@@ -246,6 +266,16 @@ function openColumn<T>(leadsOn: (row: T) => boolean): DataTableColumn<T> {
     headerClassName: '!pl-0',
     cellClassName: 'w-8 !pl-0',
     cell: (row) => leadsOn(row) && <ChevronRight className="inline-block h-4 w-4 text-fg-subtle" aria-hidden="true" />,
+  };
+}
+
+function choiceColumn<T>(isChosen: (row: T) => boolean, clickable: (row: T) => boolean): DataTableColumn<T> {
+  return {
+    id: '__choice',
+    header: '',
+    cellClassName: 'w-10 !pr-0',
+    headerClassName: '!pr-0',
+    cell: (row) => <CheckMark checked={isChosen(row)} disabled={!clickable(row)} />,
   };
 }
 

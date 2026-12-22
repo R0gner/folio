@@ -81,7 +81,8 @@ Every route is built from the same parts, so a new page is mostly configuration.
     - `object` (account, depot, holding, watchlist entry): opens the object's detail page; chevron (`PagedList` draws it, in the table and on the cards).
     - `aggregate` (e.g. dividends per security): drills into the aggregated items, e.g. the security page with the matching tab selected and scrolled into view (`useOpenSecurity(..., { tab })`); chevron. No extra sub-view that duplicates a tab of a detail page.
     - `event` (trade, booking, backup, activity entry): opens a detail sheet (`DetailSheet` + `DetailFields`, bookings via `BookingSheet`: BottomSheet on the phone, side panel on desktop) with every field plus the actions (e.g. "Zum Wertpapier", "Wiederherstellen"). Destructive actions only ever run from inside the sheet, never from a row tap.
-    - `display` (taxonomy table, import preview): not clickable, no chevron, no hover.
+    - `choice` (import preview): ticks the row (`isChosen`), with a `Checkbox` for all of them above the list; a row that cannot be ticked says why in its text.
+    - `display` (taxonomy table): not clickable, no chevron, no hover.
     - Optional `removable` (watchlist entries): swipe a card left on phones / bin on hover on desktop; remove optimistically and offer undo with `Snackbar`, write only after it times out. Never on a page with swipe `PageTabs` ✓ (same gesture).
     - One dynamic security page serves every security: the position block shows only with a holding, trades/bookings only with history, price and master data always.
 

@@ -16,7 +16,9 @@ import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,19 +70,11 @@ public class PortfolioImportAdapter {
     /** CSV presets Folio handles itself; any other preset names a PP built-in CSV configuration. */
     private static final List<String> OWN_PRESETS = List.of("auto", "generic", "traderepublic", "xtb");
 
-    public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads,
-                                      String portfolioUuid, String accountUuid,
-                                      boolean dryRun, boolean skipDuplicates) throws IOException {
-        return importPdf(client, uploads, portfolioUuid, accountUuid, dryRun, skipDuplicates, p -> {});
-    }
-
     /**
      * @param onFile called once per document as soon as it is analyzed (from worker threads, in
      *               completion order), with the same summary the result later lists for it
      */
-    public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads,
-                                      String portfolioUuid, String accountUuid,
-                                      boolean dryRun, boolean skipDuplicates,
+    public ImportCoreResult importPdf(Client client, List<UploadedFile> uploads, ImportOptions options,
                                       Consumer<ImportFileProgress> onFile) throws IOException {
         if (uploads == null || uploads.isEmpty()) {
             throw new CoreValidationException("At least one PDF file is required.");
@@ -123,14 +117,16 @@ public class PortfolioImportAdapter {
             List<ExtractedRecord> allItems = new ArrayList<>();
             for (int i = 0; i < total; i++) {
                 FileExtraction file = perFile.get(i);
-                String sameAs = firstByContent.putIfAbsent(sha256(uploads.get(i).bytes()), names.get(i));
+                String hash = sha256(uploads.get(i).bytes());
+                String sameAs = firstByContent.putIfAbsent(hash, names.get(i));
+                String document = documentId(hash, sameAs == null ? 0 : i);
                 fileSummaries.add(file.summary());
                 for (ExtractedRecord rec : file.records()) {
-                    allItems.add(sameAs != null ? rec.withSameDocumentAs(sameAs) : rec);
+                    allItems.add(rec.of(document, sameAs));
                 }
             }
             shareNewSecurities(client, allItems);
-            return evaluateAndApply(client, allItems, fileSummaries, portfolioUuid, accountUuid, dryRun, skipDuplicates);
+            return evaluateAndApply(client, allItems, fileSummaries, options);
         } finally {
             deleteRecursively(tmpDir);
         }
@@ -152,7 +148,11 @@ public class PortfolioImportAdapter {
         List<ExtractedRecord> records = new ArrayList<>();
         String label = null;
         int count = 0;
-        for (Map.Entry<Extractor, List<Extractor.Item>> entry : items.entrySet()) {
+        // PP's map has no order of its own; the items' ids count on a fixed one.
+        List<Map.Entry<Extractor, List<Extractor.Item>>> byExtractor = items.entrySet().stream()
+            .sorted(Comparator.comparing(e -> e.getKey().getLabel()))
+            .toList();
+        for (Map.Entry<Extractor, List<Extractor.Item>> entry : byExtractor) {
             for (Extractor.Item item : entry.getValue()) {
                 String source = item.getSource();
                 boolean own = txt.getName().equals(source) || name.equals(source);
@@ -206,8 +206,7 @@ public class PortfolioImportAdapter {
 
     public ImportCoreResult importCsv(Client client, UploadedFile upload, String preset,
                                       String numberFormat, String language,
-                                      String portfolioUuid, String accountUuid,
-                                      boolean dryRun, boolean skipDuplicates) throws IOException {
+                                      ImportOptions options) throws IOException {
         if (upload == null || upload.bytes() == null || upload.bytes().length == 0) {
             throw new CoreValidationException(ErrorCode.CSV_EMPTY, Map.of(), "A non-empty CSV file is required.");
         }
@@ -271,8 +270,9 @@ public class PortfolioImportAdapter {
                 }
             }
 
+            String document = documentId(sha256(upload.bytes()), 0);
             List<ExtractedRecord> records = items.stream()
-                .map(it -> new ExtractedRecord(safeName, it))
+                .map(it -> new ExtractedRecord(safeName, it).of(document, null))
                 .toList();
             if (problems == null) {
                 problems = errors.stream()
@@ -283,7 +283,7 @@ public class PortfolioImportAdapter {
             List<ImportedFileSummary> fileSummaries = List.of(
                 new ImportedFileSummary(safeName, extractorLabel, csvType, bookings, problems));
 
-            return evaluateAndApply(client, records, fileSummaries, portfolioUuid, accountUuid, dryRun, skipDuplicates);
+            return evaluateAndApply(client, records, fileSummaries, options);
         } finally {
             deleteRecursively(tmpDir);
         }
@@ -410,15 +410,26 @@ public class PortfolioImportAdapter {
         }
     }
 
-    /** {@code sameDocumentAs}: the earlier file of the batch with identical content, or null. */
-    private record ExtractedRecord(String filename, Extractor.Item item, String sameDocumentAs) {
+    /**
+     * {@code document}: the id of its file, see {@link #documentId}. {@code sameDocumentAs}: the earlier file of
+     * the batch with identical content, or null.
+     */
+    private record ExtractedRecord(String filename, Extractor.Item item, String document, String sameDocumentAs) {
         ExtractedRecord(String filename, Extractor.Item item) {
-            this(filename, item, null);
+            this(filename, item, null, null);
         }
 
-        ExtractedRecord withSameDocumentAs(String earlier) {
-            return new ExtractedRecord(filename, item, earlier);
+        ExtractedRecord of(String document, String sameDocumentAs) {
+            return new ExtractedRecord(filename, item, document, sameDocumentAs);
         }
+    }
+
+    /**
+     * Names a document by its content, so its items keep their ids when files are added to or removed from the
+     * batch between preview and import. {@code copy} tells apart a second file with the same content.
+     */
+    private static String documentId(String hash, int copy) {
+        return hash.substring(0, 12) + (copy == 0 ? "" : "c" + copy);
     }
 
     private static String sha256(byte[] bytes) {
@@ -464,11 +475,11 @@ public class PortfolioImportAdapter {
     }
 
     private ImportCoreResult evaluateAndApply(Client client, List<ExtractedRecord> extracted,
-                                              List<ImportedFileSummary> fileSummaries,
-                                              String portfolioUuid, String accountUuid,
-                                              boolean dryRun, boolean skipDuplicates) {
-        Portfolio targetPortfolio = resolvePortfolio(client, portfolioUuid);
-        Account targetAccount = resolveAccount(client, accountUuid, targetPortfolio);
+                                              List<ImportedFileSummary> fileSummaries, ImportOptions options) {
+        Portfolio targetPortfolio = resolvePortfolio(client, options.portfolioUuid());
+        Account targetAccount = resolveAccount(client, options.accountUuid(), targetPortfolio);
+        Set<String> chosen = options.items() == null ? null : Set.copyOf(options.items());
+        Set<String> importableIds = new HashSet<>();
 
         ImportAction.Context context = new ImportAction.Context() {
             @Override
@@ -521,6 +532,10 @@ public class PortfolioImportAdapter {
         List<Extractor.Item> toInsertTransactions = new ArrayList<>();
         List<String> createdUuids = new ArrayList<>();
         int skippedDuplicates = 0;
+        Map<String, Integer> positions = new HashMap<>();
+        // Securities of any booking, and those of the bookings that go in.
+        Set<Security> mentioned = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Security> needed = Collections.newSetFromMap(new IdentityHashMap<>());
 
         int idx = 0;
         for (ExtractedRecord rec : extracted) {
@@ -529,10 +544,14 @@ public class PortfolioImportAdapter {
                 toInsertSecurity.add(item);
                 continue;
             }
+            String id = rec.document() + "-" + positions.merge(rec.document(), 1, Integer::sum);
             if (item.isSkipped()) {
                 continue;
             }
 
+            String sameDocumentAs = rec.sameDocumentAs();
+            // As in PP's import review: an entry with an error cannot be imported, whoever picks it.
+            boolean importable = !item.isFailure() && sameDocumentAs == null;
             List<String> warnings = new ArrayList<>();
             if (item.isFailure() && item.getFailureMessage() != null) {
                 warnings.add(item.getFailureMessage());
@@ -541,42 +560,51 @@ public class PortfolioImportAdapter {
             // Run PP validation checks
             for (ImportAction check : List.of(checkDate, checkTypes, checkCurrencies, checkSecVals)) {
                 ImportAction.Status st = item.apply(check, context);
-                if (st != null && st.getCode() != ImportAction.Status.Code.OK && st.getMessage() != null) {
-                    warnings.add(st.getMessage());
-                }
+                if (st == null || st.getCode() == ImportAction.Status.Code.OK) continue;
+                if (st.getCode() == ImportAction.Status.Code.ERROR) importable = false;
+                if (st.getMessage() != null && !warnings.contains(st.getMessage())) warnings.add(st.getMessage());
             }
 
-            String sameDocumentAs = rec.sameDocumentAs();
             ImportAction.Status dupStatus = item.apply(dupDetector, context);
             boolean isDup = sameDocumentAs != null
                 || (dupStatus != null && dupStatus.getCode() == ImportAction.Status.Code.WARNING);
             String dupReason = sameDocumentAs != null ? "Same document as " + sameDocumentAs
                 : isDup ? dupStatus.getMessage() : null;
 
-            if (sameDocumentAs != null || (isDup && skipDuplicates)) {
-                skippedDuplicates++;
-            } else if (!item.isFailure()) {
+            boolean wanted = chosen != null ? chosen.contains(id) : !(isDup && options.skipDuplicates());
+            if (importable) importableIds.add(id);
+            if (item.getSecurity() != null) mentioned.add(item.getSecurity());
+            if (wanted && importable) {
                 toInsertTransactions.add(item);
+                if (item.getSecurity() != null) needed.add(item.getSecurity());
+            } else if (isDup) {
+                skippedDuplicates++;
             }
 
             boolean newSecurity = item.getSecurity() != null && !known.contains(item.getSecurity());
-            previews.add(toPreview(idx++, rec.filename(), item, newSecurity, isDup, dupReason, sameDocumentAs, warnings));
+            previews.add(toPreview(id, idx++, rec.filename(), item, newSecurity, importable, isDup, dupReason, sameDocumentAs, warnings));
+        }
+
+        List<String> refused = chosen == null ? List.of() : chosen.stream().filter(id -> !importableIds.contains(id)).sorted().toList();
+        if (!refused.isEmpty()) {
+            throw new CoreValidationException(ErrorCode.IMPORT_PREVIEW_OUTDATED, Map.of(),
+                "These items are not in the documents or cannot be imported: " + String.join(", ", refused)
+                    + ". Run the preview (dryRun=true) again.");
         }
 
         int importedCount = 0;
-        if (!dryRun) {
-            // Insert any newly referenced securities first, then transactions
-            for (Extractor.Item secItem : toInsertSecurity) {
-                secItem.apply(insertAction, context);
-            }
-            for (Extractor.Item txItem : toInsertTransactions) {
-                ImportAction.Status st = txItem.apply(insertAction, context);
-                if (st == null || st.getCode() != ImportAction.Status.Code.ERROR) {
-                    importedCount++;
-                    String uuid = extractUuid(txItem.getSubject());
-                    if (uuid != null) {
-                        createdUuids.add(uuid);
-                    }
+        // Securities first, then transactions. One whose bookings are all left out is not created either.
+        for (Extractor.Item secItem : toInsertSecurity) {
+            Security security = secItem.getSecurity();
+            if (needed.contains(security) || !mentioned.contains(security)) secItem.apply(insertAction, context);
+        }
+        for (Extractor.Item txItem : toInsertTransactions) {
+            ImportAction.Status st = txItem.apply(insertAction, context);
+            if (st == null || st.getCode() != ImportAction.Status.Code.ERROR) {
+                importedCount++;
+                String uuid = extractUuid(txItem.getSubject());
+                if (uuid != null) {
+                    createdUuids.add(uuid);
                 }
             }
         }
@@ -584,8 +612,8 @@ public class PortfolioImportAdapter {
         return new ImportCoreResult(importedCount, skippedDuplicates, createdUuids, fileSummaries, previews);
     }
 
-    private static ImportedItemPreview toPreview(int index, String filename, Extractor.Item item,
-                                                 boolean newSecurity, boolean duplicate, String dupReason, String sameDocumentAs,
+    private static ImportedItemPreview toPreview(String id, int index, String filename, Extractor.Item item,
+                                                 boolean newSecurity, boolean importable, boolean duplicate, String dupReason, String sameDocumentAs,
                                                  List<String> warnings) {
         Annotated subject = item.getSubject();
         Security sec = item.getSecurity();
@@ -610,6 +638,7 @@ public class PortfolioImportAdapter {
         }
 
         return new ImportedItemPreview(
+            id,
             index,
             filename,
             type,
@@ -623,6 +652,7 @@ public class PortfolioImportAdapter {
             round2(fees),
             round2(taxes),
             currency,
+            importable,
             duplicate,
             dupReason,
             sameDocumentAs,

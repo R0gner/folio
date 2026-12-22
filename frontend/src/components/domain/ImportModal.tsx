@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { CsvImportPreset, ImportFileResult, ImportPreviewItem, ImportResponse } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { ModalDialog } from '@/components/ui/Dialog';
 import { DropZone } from '@/components/ui/DropZone';
 import type { DataTableColumn } from '@/components/ui/DataTable';
@@ -26,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
-import { Switch } from '@/components/ui/Switch';
 import { ImportFileStatus, ImportProblems } from '@/components/domain/ImportFileStatus';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { IMPORT_RETURN, usePickedSecurity } from '@/hooks/useNewSecurity';
@@ -36,6 +36,7 @@ import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
+import { chooseAll, isChosen, summarizeChoice, type ImportChoice } from '@/lib/importChoice';
 import { rememberImportTarget, resolveImportTarget } from '@/lib/importTarget';
 import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
 
@@ -46,7 +47,7 @@ export interface PausedImport {
   portfolioUuid: string;
   accountUuid: string;
   manualTarget: boolean;
-  skipDuplicates: boolean;
+  choice: ImportChoice;
   isin: string;
 }
 
@@ -64,13 +65,8 @@ interface ImportModalProps {
 }
 
 const CSV_PRESETS: CsvImportPreset[] = ['auto', 'scalable', 'traderepublic', 'xtb', 'generic'];
-// Rows the commit will skip: muted, with security and amount struck through (badge stays readable).
-const SKIPPED_ROW = 'opacity-60 [&_.skip-strike]:line-through';
-
-/** Items the commit leaves out: duplicates while skipping is on, a copy of an earlier file of the batch always. */
-function isSkipped(item: ImportPreviewItem, skipDuplicates: boolean): boolean {
-  return item.sameDocumentAs !== null || (skipDuplicates && item.duplicate);
-}
+// Rows the import leaves out: security and amount muted and struck through.
+const LEFT_OUT_ROW = '[&_.skip-strike]:line-through [&_.skip-strike]:text-fg-muted';
 
 export function ImportModal({ open, onOpenChange, initialFiles, initialError, resumed, onSearchSecurity }: ImportModalProps) {
   const { t } = useTranslation();
@@ -85,7 +81,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   const [csvPreset, setCsvPreset] = useState<CsvImportPreset>(resumed?.csvPreset ?? 'auto');
   const [portfolioUuid, setPortfolioUuid] = useState<string>(resumed?.portfolioUuid ?? '');
   const [accountUuid, setAccountUuid] = useState<string>(resumed?.accountUuid ?? '');
-  const [skipDuplicates, setSkipDuplicates] = useState(resumed?.skipDuplicates ?? true);
+  const [choice, setChoice] = useState<ImportChoice>(resumed?.choice ?? {});
   const [localError, setLocalError] = useState<string | null>(initialError ?? null);
   const [preview, setPreview] = useState<ImportResponse | null>(null);
   const [committed, setCommitted] = useState<ImportResponse | null>(null);
@@ -115,6 +111,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     setSelectedFiles((prev) => (prev.length === 0 ? prev : []));
     setFileKind(null);
     setCsvPreset('auto');
+    setChoice({});
     setLocalError(null);
     setPreview(null);
     setCommitted(null);
@@ -139,7 +136,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         preset?: CsvImportPreset;
         portfolio?: string;
         account?: string;
-        skipDup?: boolean;
       },
     ) => {
       setLocalError(null);
@@ -164,7 +160,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
           dryRun: true,
           portfolioUuid: (opts?.portfolio ?? effectivePortfolioUuid) || undefined,
           accountUuid: (opts?.account ?? effectiveAccountUuid) || undefined,
-          skipDuplicates: opts?.skipDup ?? skipDuplicates,
         },
         {
           onSuccess: (res) => {
@@ -176,7 +171,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         },
       );
     },
-    [csvPreset, effectiveAccountUuid, effectivePortfolioUuid, mutateImport, skipDuplicates],
+    [csvPreset, effectiveAccountUuid, effectivePortfolioUuid, mutateImport],
   );
 
   const handleFilesSelected = useCallback(
@@ -215,8 +210,12 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       return;
     }
     setSelectedFiles(remaining);
-    // A running analysis still includes the removed file, so it restarts (the latest request wins).
-    if (importMutation.isPending) {
+    // A running analysis still includes the removed file, so it restarts (the latest request wins). So it does
+    // when the results do not tell the files apart, or a copy of the removed file is no copy any more.
+    const name = preview?.files[index]?.filename;
+    const ambiguous =
+      preview?.files.some((f, i) => i !== index && f.filename === name) || preview?.items.some((it) => it.sameDocumentAs === name);
+    if (importMutation.isPending || ambiguous) {
       runPreview(remaining, fileKind);
       return;
     }
@@ -278,6 +277,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     handleFilesSelected(files, 'replace');
   }, [accountsData, handleFilesSelected, initialFiles, resumed]);
 
+  const summary = useMemo(() => summarizeChoice(preview?.items ?? [], choice), [preview, choice]);
+
   const handleCommit = () => {
     if (!fileKind || selectedFiles.length === 0) return;
     setLocalError(null);
@@ -289,7 +290,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         dryRun: false,
         portfolioUuid: effectivePortfolioUuid || undefined,
         accountUuid: effectiveAccountUuid || undefined,
-        skipDuplicates,
+        items: summary.chosen,
       },
       {
         onSuccess: (res) => {
@@ -308,19 +309,14 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     );
   };
 
-  const importableCount = useMemo(() => {
-    if (!preview) return 0;
-    return preview.items.filter((it) => !isSkipped(it, skipDuplicates)).length;
-  }, [preview, skipDuplicates]);
-
   // PP finds a document's security by its ISIN, so one added in between is matched by the next preview.
   const newSecurities = useMemo(() => {
     const byIsin = new Map<string, ImportPreviewItem>();
     for (const it of preview?.items ?? []) {
-      if (it.newSecurity && it.isin && !isSkipped(it, skipDuplicates) && !byIsin.has(it.isin)) byIsin.set(it.isin, it);
+      if (it.newSecurity && it.isin && isChosen(it, choice) && !byIsin.has(it.isin)) byIsin.set(it.isin, it);
     }
     return [...byIsin.values()];
-  }, [preview, skipDuplicates]);
+  }, [preview, choice]);
   const picked = usePickedSecurity(IMPORT_RETURN);
   const instruments = useInstrumentsQuery(Boolean(picked)).data?.instruments;
   const unmatched =
@@ -362,11 +358,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                 {[item.isin, item.ticker].filter(Boolean).join(' · ')}
               </div>
             )}
-            {item.sameDocumentAs && (
-              <div className="text-[11px] text-warning truncate">
-                {t('import.sameDocumentAs', { name: item.sameDocumentAs })}
-              </div>
-            )}
+            <WhyNot item={item} />
           </div>
         ),
       },
@@ -392,24 +384,17 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         cellClassName: 'whitespace-nowrap',
         cell: (item) => (
           <div className="inline-flex items-center justify-end gap-1">
-            {item.warnings.length > 0 && (
+            {item.importable && item.warnings.length > 0 && (
               <span title={item.warnings.join('\n')}>
                 <AlertTriangle className="h-3.5 w-3.5 text-warning" aria-label={item.warnings[0]} />
               </span>
             )}
-            <Badge
-              variant={item.duplicate ? 'warning' : 'positive'}
-              title={item.sameDocumentAs ? undefined : item.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
-            >
-              {item.duplicate
-                ? t('import.statusDuplicate')
-                : t('import.statusNew')}
-            </Badge>
+            <StatusBadge item={item} />
           </div>
         ),
       },
     ],
-    [t, locale, currency, skipDuplicates],
+    [t, locale, currency],
   );
 
   const presetLabel = (preset: CsvImportPreset) => {
@@ -440,7 +425,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       <Button
         variant="default"
         size="sm"
-        disabled={importableCount === 0 || mixedBanks || importMutation.isPending}
+        disabled={summary.chosen.length === 0 || mixedBanks || importMutation.isPending}
         busy={importMutation.isPending}
         onClick={handleCommit}
       >
@@ -449,7 +434,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
           ? t('import.importing')
           : analyzing
             ? t('import.previewLoading')
-            : t('import.importButton', { count: importableCount })}
+            : t('import.importButton', { count: summary.chosen.length })}
       </Button>
     </>
   );
@@ -469,10 +454,13 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                 <div>
                   <h3 className="text-base font-semibold text-fg">{t('import.doneTitle')}</h3>
                   <p className="text-sm text-fg-muted mt-1">
-                    {t('import.doneSummary', {
-                      imported: committed.importedCount,
-                      skipped: committed.skippedDuplicates,
-                    })}
+                    {[
+                      t('import.doneImported', { count: committed.importedCount }),
+                      committed.items.length > committed.importedCount &&
+                        t('import.doneLeftOut', { count: committed.items.length - committed.importedCount }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 </div>
                 {/* Said again after the import: these rows still have to be booked by hand. */}
@@ -556,7 +544,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                   </div>
                 )}
 
-                {/* Target Depot, Account, CSV Preset & Skip Duplicates */}
+                {/* Target Depot, Account, CSV Preset */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormField label={t('import.targetDepot')}>
                     {(field) => (
@@ -640,13 +628,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                     </FormField>
                   )}
 
-                  <div className="flex items-center sm:items-end sm:pb-0.5">
-                    <Switch
-                      checked={skipDuplicates}
-                      onCheckedChange={setSkipDuplicates}
-                      label={t('import.skipDuplicates')}
-                    />
-                  </div>
                 </div>
 
                 {/* Preview Result */}
@@ -679,7 +660,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                               portfolioUuid,
                               accountUuid,
                               manualTarget: manualTargetRef.current,
-                              skipDuplicates,
+                              choice,
                               isin: it.isin!,
                             })
                           }
@@ -712,12 +693,34 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                       className={cn('rounded-lg border border-border overflow-hidden transition-opacity', refreshing && 'opacity-50')}
                       aria-busy={refreshing || undefined}
                     >
+                      {summary.possible > 0 && (
+                        <div className="border-b border-border px-3.5 py-1.5 md:px-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <Checkbox
+                              checked={summary.all}
+                              onCheckedChange={(on) => setChoice(chooseAll(preview.items, choice, on))}
+                              label={t(summary.onlyDuplicates ? 'import.chooseAll' : 'import.chooseAllNew')}
+                              disabled={committing}
+                            />
+                            <span className="text-xs text-fg-muted tabular-nums" role="status">
+                              {t('import.chosen', { chosen: summary.chosen.length, total: preview.items.length })}
+                            </span>
+                          </div>
+                          {summary.duplicatesLeft > 0 && (
+                            <p className="pb-1 text-xs text-fg-muted">{t('import.duplicatesLeft', { count: summary.duplicatesLeft })}</p>
+                          )}
+                        </div>
+                      )}
                       <PagedList
                         rows={preview.items}
                         columns={previewColumns}
-                        getRowKey={(it) => `${it.filename}-${it.index}`}
-                        rowType="display"
-                        getRowClassName={(it) => (isSkipped(it, skipDuplicates) ? SKIPPED_ROW : undefined)}
+                        getRowKey={(it) => it.id}
+                        rowType="choice"
+                        isChosen={(it) => isChosen(it, choice)}
+                        onRowClick={(it) => setChoice((prev) => ({ ...prev, [it.id]: !isChosen(it, prev) }))}
+                        isRowClickable={(it) => it.importable && !committing}
+                        getRowAriaLabel={() => t('import.chooseItem')}
+                        getRowClassName={(it) => (isChosen(it, choice) ? undefined : LEFT_OUT_ROW)}
                         compact
                         emptyTitle={t('import.noItems')}
                         renderMobileRow={(it) => ({
@@ -726,21 +729,12 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                               <div className="flex items-center gap-1.5">
                                 <TransactionBadge type={it.type} compact />
                                 <span className="text-fg-muted tabular-nums">{formatDate(it.date, locale, 'short')}</span>
-                                <Badge
-                                  variant={it.duplicate ? 'warning' : 'positive'}
-                                  title={it.sameDocumentAs ? undefined : it.duplicate && skipDuplicates ? t('import.duplicateSkippedHint') : undefined}
-                                >
-                                  {it.duplicate ? t('import.statusDuplicate') : t('import.statusNew')}
-                                </Badge>
+                                <StatusBadge item={it} />
                               </div>
                               <div className="skip-strike font-medium text-fg truncate mt-1">
                                 {it.securityName || it.isin || '—'}
                               </div>
-                              {it.sameDocumentAs && (
-                                <div className="text-[11px] text-warning truncate">
-                                  {t('import.sameDocumentAs', { name: it.sameDocumentAs })}
-                                </div>
-                              )}
+                              <WhyNot item={it} />
                             </div>
                           ),
                           aside: (
@@ -763,5 +757,22 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
               </>
             )}
     </ModalDialog>
+  );
+}
+
+function StatusBadge({ item }: { item: ImportPreviewItem }) {
+  const { t } = useTranslation();
+  if (item.duplicate) return <Badge variant="warning">{t('import.statusDuplicate')}</Badge>;
+  return item.importable ? <Badge variant="positive">{t('import.statusNew')}</Badge> : <Badge variant="negative">{t('import.statusError')}</Badge>;
+}
+
+/** Why an item cannot be ticked. */
+function WhyNot({ item }: { item: ImportPreviewItem }) {
+  const { t } = useTranslation();
+  if (item.importable) return null;
+  return (
+    <div className={cn('text-[11px] break-words', item.sameDocumentAs ? 'text-warning' : 'text-negative')}>
+      {item.sameDocumentAs ? t('import.sameDocumentAs', { name: item.sameDocumentAs }) : item.warnings[0]}
+    </div>
   );
 }
