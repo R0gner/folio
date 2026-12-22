@@ -48,7 +48,7 @@ export const costsChartWidget: WidgetDefinition = {
   options: OPTIONS,
   placeholderClassName: 'min-h-[310px] sm:min-h-[360px]',
   defaultTitle: (options, t) => t(kindOf(options) === 'fees' ? 'costs.feesChartTitle' : 'costs.taxesChartTitle'),
-  moreTo: (options) => `/dividends?tab=${kindOf(options)}`,
+  useMoreTo: (options) => `/dividends?tab=${kindOf(options)}`,
   useReport,
   Content: CostsChartContent,
 };

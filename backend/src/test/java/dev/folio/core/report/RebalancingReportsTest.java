@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.folio.core.model.CoreModels.RebalancingCategory;
 import dev.folio.core.model.CoreModels.RebalancingPosition;
 import dev.folio.core.model.CoreModels.RebalancingReport;
+import dev.folio.core.model.CoreModels.TaxonomyTree;
 import dev.folio.fixtures.Presets;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -85,7 +86,7 @@ class RebalancingReportsTest {
     }
 
     private RebalancingReport report(BigDecimal amount) {
-        return RebalancingReports.rebalancing("f", client, taxonomy.getId(), null, TODAY, null, amount).orElseThrow();
+        return RebalancingReports.rebalancing("f", client, taxonomy.getId(), null, TODAY, null, amount, true).orElseThrow();
     }
 
     /** "name change" per position, `~` = ambiguous, `!` = not exact. */
@@ -254,14 +255,126 @@ class RebalancingReportsTest {
         assertFalse(report.weightsComplete());
         assertEquals(100.0, report.totalValue());
         assertEquals(300.0, report.unassignedValue());
-        assertTrue(RebalancingReports.rebalancing("f", client, "nope", null, TODAY, null, BigDecimal.ZERO).isEmpty());
+        assertTrue(RebalancingReports.rebalancing("f", client, "nope", null, TODAY, null, BigDecimal.ZERO, true).isEmpty());
+    }
+
+    private RebalancingReport ofWhatIsHeld(int amount) {
+        return RebalancingReports.rebalancing("f", client, taxonomy.getId(), null, TODAY, null, BigDecimal.valueOf(amount), false).orElseThrow();
+    }
+
+    /** The positions' changes, by their shares in it, make up what each category needs. */
+    private static void assertChange(double expected, RebalancingReport report, Map<Security, Double> shares) {
+        double sum = shares.entrySet().stream()
+            .mapToDouble(e -> report.positions().stream().filter(p -> p.name().equals(e.getKey().getName())).mapToDouble(p -> p.change() * e.getValue()).sum())
+            .sum();
+        assertEquals(expected, sum, 0.02);
+    }
+
+    @Test
+    void whatWasSoldTakesNoPartInAShrinkingOrGrowingCategory() {
+        Classification x = category(root, "X", 50);
+        Classification y = category(root, "Y", 50);
+        assign(x, a, 100);
+        assign(x, security("Sold in X"), 100);
+        assign(y, b, 100);
+        assign(y, security("Sold in Y"), 100);
+        hold(a, 300);
+        hold(b, 100);
+        assertEquals(4, report().positions().size());
+        assertEquals(List.of("A -100.0", "B 100.0"), changes(ofWhatIsHeld(0)));
+        assertTrue(ofWhatIsHeld(0).positions().stream().noneMatch(p -> p.moreThanHeld() || p.ambiguous() || !p.exact()));
+        assertEquals(List.of("A -50.0", "B 150.0"), changes(ofWhatIsHeld(100)));
+    }
+
+    @Test
+    void aGrowingCategoryWithoutHoldingsBuysAllThatAreNotRetired() {
+        assign(category(root, "X", 50), a, 100);
+        Classification y = category(root, "Y", 50);
+        assign(y, b, 100);
+        assign(y, c, 100);
+        Security retired = security("Retired");
+        retired.setRetired(true);
+        assign(y, retired, 100);
+        hold(a, 400);
+        assertEquals(List.of("A -200.0", "B 100.0~", "C 100.0~"), changes(ofWhatIsHeld(0)));
+    }
+
+    @Test
+    void aCategoryWithNothingToBuyLeavesItsAmountToTheOthers() {
+        assign(category(root, "X", 50), a, 100);
+        assign(category(root, "Y", 25), b, 100);
+        Security retired = security("Retired");
+        retired.setRetired(true);
+        assign(category(root, "Z", 25), retired, 100);
+        hold(a, 100);
+        hold(b, 300);
+        RebalancingReport report = ofWhatIsHeld(0);
+        assertEquals(0, report.positions().stream().mapToDouble(RebalancingPosition::change).sum(), 0.01);
+        assertEquals(2, report.positions().size());
+        assertFalse(position(report, "A").exact());
+    }
+
+    @Test
+    void nestedCategoriesAndSharedSecuritiesStillAddUp() {
+        Classification x = category(root, "X", 60);
+        Classification x1 = category(x, "X1", 50);
+        Classification x2 = category(x, "X2", 50);
+        Classification y = category(root, "Y", 40);
+        Security shared = security("Shared");
+        Security sold = security("Sold");
+        assign(x1, a, 100);
+        assign(x1, sold, 50);
+        assign(x2, shared, 60);
+        assign(y, shared, 40);
+        assign(y, sold, 50);
+        assign(y, b, 100);
+        hold(a, 700);
+        hold(b, 300);
+        RebalancingReport report = ofWhatIsHeld(0);
+        // X2 is empty and has to grow by 300: the shared one is bought, though it is not held.
+        assertTrue(report.positions().stream().noneMatch(p -> p.name().equals("Sold")));
+        assertChange(-400, report, Map.of(a, 1.0));
+        assertChange(300, report, Map.of(shared, 0.6));
+        assertChange(100, report, Map.of(shared, 0.4, b, 1.0));
+        assertEquals(0, report.positions().stream().mapToDouble(RebalancingPosition::change).sum(), 0.02);
+        assertEquals(report().categories(), report.categories());
+    }
+
+    @Test
+    void aWithdrawalIsNotTakenFromWhatIsNotHeld() {
+        assign(category(root, "X", 90), a, 100);
+        assign(category(root, "Y", 10), b, 100);
+        hold(a, 1000);
+        // Y should grow by 100, less its share of what is withdrawn.
+        assertEquals(List.of("A -5000.0!"), changes(ofWhatIsHeld(-5000)));
+    }
+
+    @Test
+    void somethingAssignedToMoreThanAllOfItLeavesTheUnassignedValueAlone() {
+        assign(category(root, "X", 50), a, 100);
+        assign(category(root, "Y", 50), a, 60);
+        hold(a, 100);
+        hold(c, 300);
+        assertEquals(160.0, report().totalValue());
+        assertEquals(300.0, report().unassignedValue());
+    }
+
+    @Test
+    void theUnassignedValueIsThatOfTheAllocation() {
+        client = Presets.find("taxonomies-deep").orElseThrow().build(Presets.DEFAULT_SEED, TODAY, 1);
+        List<TaxonomyTree> trees = TaxonomyReports.taxonomies("f", client, null, TODAY, null).taxonomies();
+        assertTrue(trees.stream().anyMatch(tree -> tree.unassignedValue() != 0));
+        for (TaxonomyTree tree : trees) {
+            taxonomy = client.getTaxonomy(tree.id());
+            assertEquals(tree.unassignedValue(), report().unassignedValue(), tree.name());
+        }
     }
 
     @Test
     void aDeepTreeWithForeignCurrencyAndAFilter() {
         Client deep = Presets.find("taxonomies-deep").orElseThrow().build(Presets.DEFAULT_SEED, Presets.DEFAULT_AS_OF, 1);
         Taxonomy allocation = deep.getTaxonomies().get(0);
-        RebalancingReport report = RebalancingReports.rebalancing("deep", deep, allocation.getId(), null, Presets.DEFAULT_AS_OF, null, BigDecimal.ZERO).orElseThrow();
+        RebalancingReport report = RebalancingReports.rebalancing("deep", deep, allocation.getId(), null, Presets.DEFAULT_AS_OF, null, BigDecimal.ZERO, true).orElseThrow();
         Map<String, RebalancingPosition> byName = report.positions().stream().collect(Collectors.toMap(RebalancingPosition::name, p -> p));
         assertEquals("ACCOUNT", byName.get("Cash Account").kind());
         assertNull(byName.get("Cash Account").changeShares());
@@ -276,7 +389,7 @@ class RebalancingReportsTest {
         assertFalse(report.categories().get(0).children().get(0).weightsComplete(), "Developed Markets: 40 + 50 %");
 
         String depot = deep.getPortfolios().get(0).getUUID();
-        RebalancingReport depotOnly = RebalancingReports.rebalancing("deep", deep, allocation.getId(), depot, Presets.DEFAULT_AS_OF, null, BigDecimal.ZERO).orElseThrow();
+        RebalancingReport depotOnly = RebalancingReports.rebalancing("deep", deep, allocation.getId(), depot, Presets.DEFAULT_AS_OF, null, BigDecimal.ZERO, true).orElseThrow();
         assertEquals(report.totalValue() - byName.get("Cash Account").value(), depotOnly.totalValue(), 0.02);
     }
 

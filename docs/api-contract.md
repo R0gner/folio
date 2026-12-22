@@ -943,7 +943,7 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
 *Note:* `positions` lists all securities (`type: "security"`) and accounts (`type: "account"`) directly assigned to that category node (sorted descending by `marketValue`, in the active reporting `currency`, respecting `filter`). Multi-level taxonomies populate `children` (with their own `actualValue` and `positions`) as well as any direct `positions` at every level, including the `Unassigned` (`"$unassigned$"`) node when present. Like PP's taxonomy view, negative positions (loans, overdrawn accounts) count with their negative value, so top-level `actualWeight`s (including `Unassigned`, which can itself be negative) add up to 1 of the net `totalValue`; a single category can then exceed 100 %.
 
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/rebalancing`
-Query params: `filter`, `to` (or `asOf`), `currency`, `amountToInvest` (reporting currency, at most 2 decimals, negative to withdraw, default 0). MCP: `folio_get_rebalancing`.
+Query params: `filter`, `to` (or `asOf`), `currency`, `amountToInvest` (reporting currency, at most 2 decimals, negative to withdraw, default 0), `includeNotHeld` (default `true`). MCP: `folio_get_rebalancing`.
 
 Target against actual value of every category, and what to buy or sell to get there, like PP's rebalancing view. The amounts per security come from PP's solver (`Rebalancer`). Nothing is booked. An unknown taxonomy is `404 taxonomy-not-found`.
 ```json
@@ -966,12 +966,13 @@ Target against actual value of every category, and what to buy or sell to get th
   ]
 }
 ```
-- `totalValue` is the value of everything assigned; `unassignedValue` is left out of the targets.
+- `totalValue` is the value of everything assigned; `unassignedValue` is left out of the targets and is the same as in `/taxonomies`. Something assigned to more than 100 % counts in `totalValue` with more than its value, as in PP.
 - `targetWeight` and `actualWeight` are shares of the parent category. Securities assigned to a category beside its sub-categories are taken off before the rest is shared out, so `targetValue` can differ from `targetWeight` × the parent's target.
 - `change` is target minus actual: positive = buy, negative = sell. The amounts of the categories are independent of whether a security can move them.
 - `weightsComplete: false`: the weights of the (sub-)categories do not add up to 100 %, so the amounts do not cancel out.
 - `positions` has one entry per security or cash account, buys first; what is neither held nor to be traded is left out. `included: false` is PP's "used for rebalancing" switched off: the position keeps its value and the others make up for it.
 - `amountToInvest` is spread over `positions` on top of what the targets ask for, so their changes add up to it as far as the targets can be met. As in PP, `categories` and `totalValue` do not include it.
+- `includeNotHeld=false` changes only `positions`: securities and accounts without a holding get no amount, in a category that has to shrink as in one that has to grow. If a category has to grow and nothing in it is held, all of it that is not retired takes part; if everything is, its amount goes to the other categories like that of an excluded one (`exact: false`). PP always spreads the amounts over everything assigned, which is the default here. Folio's own page sends `false`.
 - `moreThanHeld: true`: a sell or withdrawal is larger than the position; PP's solver knows no limits. The amount is not cut.
 - `exact: false`: the targets cannot all be met, the amounts are the closest solution. `ambiguous: true`: several distributions meet the targets, for example two funds in one category; PP picks an even one.
 

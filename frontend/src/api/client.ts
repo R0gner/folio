@@ -670,7 +670,7 @@ export const api = {
   getRebalancing: (
     fileId: string,
     taxonomyId: string,
-    params?: { filter?: string; currency?: string; amountToInvest?: number } & PriceParams,
+    params?: { filter?: string; currency?: string; amountToInvest?: number; includeNotHeld?: boolean } & PriceParams,
   ) =>
     IS_DEMO_MODE
       ? fetchDemoJson<RebalancingReport>(
@@ -681,6 +681,7 @@ export const api = {
             filter: params?.filter,
             currency: params?.currency,
             amountToInvest: params?.amountToInvest || undefined,
+            includeNotHeld: params?.includeNotHeld,
             prices: params?.prices,
           })}`,
         ),

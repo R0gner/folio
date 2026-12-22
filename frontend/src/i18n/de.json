@@ -201,6 +201,7 @@
     "colUnrealized": "Nicht real.",
     "colRealized": "Realisiert",
     "colCostBasis": "Einstand",
+    "costBasisHint": "Der Bestand zu Beginn des Zeitraums zählt mit seinem Wert an diesem Tag, spätere Käufe mit ihrem Kaufpreis.",
     "colDividends": "Erträge",
     "colDivYieldCost": "Div % (Einst.)",
     "colFees": "Gebühren",
@@ -594,7 +595,7 @@
     "currentPrice": "Aktueller Kurs",
     "unrealizedGain": "Buchgewinn",
     "realizedGain": "Realisierter Gewinn",
-    "dividendsReceived": "Dividenden",
+    "dividendsReceived": "Dividenden (brutto)",
     "isin": "ISIN",
     "ticker": "Ticker",
     "wkn": "WKN",
@@ -739,7 +740,8 @@
       "direction": "Anlegen oder entnehmen",
       "invest": "Anlegen",
       "withdraw": "Entnehmen",
-      "moreThanHeld": "mehr als vorhanden"
+      "moreThanHeld": "mehr als vorhanden",
+      "includeNotHeld": "Auch einbeziehen, was nicht im Bestand ist"
     }
   },
   "transactions": {

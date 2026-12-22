@@ -44,8 +44,10 @@ export interface WidgetDefinition {
   placeholderClassName: string;
   /** Title while the user has not set one; default: the name of the type. */
   defaultTitle?: (options: WidgetOptions, t: TFunction) => string;
-  /** Page that shows more of the same. */
-  moreTo?: string | ((options: WidgetOptions) => string);
+  /** Page that shows more of the same. The tile's period and filter are added to the link. */
+  moreTo?: string;
+  /** Instead of `moreTo` where the page has to open on what the tile is set to; null = no page shows it now. */
+  useMoreTo?: (options: WidgetOptions) => string | null;
   /** `period`: shows the same for every period, so it offers none; `all`: for every filter, too. */
   unscoped?: 'period' | 'all';
   /** Text on the page instead of a card. */

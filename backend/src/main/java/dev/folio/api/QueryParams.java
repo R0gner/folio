@@ -73,6 +73,10 @@ public final class QueryParams {
     public static final ApiParam AMOUNT_TO_INVEST = ApiParam.number("amountToInvest",
         "Money to spread over the positions on top, in the reporting currency with at most 2 decimals; negative to withdraw (default 0)");
 
+    public static final ApiParam INCLUDE_NOT_HELD = ApiParam.bool("includeNotHeld",
+        "Give amounts to securities and accounts without a holding, too, as PP does (default true). false: only what is held"
+            + " takes part; a category that has to grow and holds nothing gets all that are not retired");
+
     public static final String BENCHMARKS_DOC = "Up to 3 lines to compare with, comma-separated: uuid of a security, "
         + "depot, cash account or grouped account; '<depotUuid>:with-account' for a depot with its reference account; "
         + "'<taxonomyId>:<categoryId>' for a category; 'all' for the whole portfolio";

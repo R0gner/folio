@@ -6,7 +6,7 @@ import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery } from '@/hooks/useQueries';
 import { formatCurrency, formatPercent } from '@/lib/format';
 import { TaxonomyTile } from './TaxonomyTile';
-import { reportOf, TAXONOMY_OPTION, useTileTaxonomy } from './useTileTaxonomy';
+import { reportOf, TAXONOMY_OPTION, useTaxonomyLink, useTileTaxonomy } from './useTileTaxonomy';
 import type { WidgetContentProps, WidgetDefinition } from './widget';
 
 function useGroupedHoldings(taxonomyId: string | undefined) {
@@ -56,7 +56,7 @@ export const holdingGroupsWidget: WidgetDefinition = {
   defaultWidth: 6,
   options: [TAXONOMY_OPTION],
   placeholderClassName: 'min-h-[300px]',
-  moreTo: '/holdings',
+  useMoreTo: (options) => useTaxonomyLink('/holdings', options),
   useReport: (options) => {
     const taxonomy = useTileTaxonomy(options);
     return reportOf(taxonomy, useGroupedHoldings(taxonomy.id));

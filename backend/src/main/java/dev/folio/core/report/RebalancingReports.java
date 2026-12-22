@@ -36,23 +36,34 @@ public final class RebalancingReports {
 
     public static Optional<RebalancingReport> rebalancing(String fileId, Client rawClient, String taxonomyId,
                                                           String filter, LocalDate asOf, String requestedCurrency,
-                                                          BigDecimal amountToInvest) {
+                                                          BigDecimal amountToInvest, boolean includeNotHeld) {
         Taxonomy taxonomy = rawClient.getTaxonomy(taxonomyId);
         if (taxonomy == null) return Optional.empty();
         ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
         LocalDate date = asOf != null ? asOf : LocalDate.now();
         ClientSnapshot snapshot = ClientSnapshot.create(scope.client(), scope.converter(), date);
         RebalancingModel model = new RebalancingModel(taxonomy, snapshot,
-            Money.of(scope.currency(), Values.Amount.factorize(amountToInvest.doubleValue())));
+            Money.of(scope.currency(), Values.Amount.factorize(amountToInvest.doubleValue())), includeNotHeld);
         RebalancingModel.Category root = model.root();
         return Optional.of(new RebalancingReport(fileId, scope.filter(), scope.currency(), date,
             taxonomy.getId(), taxonomy.getName(),
             PpNumberUtil.money(root.actual),
-            PpNumberUtil.money(snapshot.getMonetaryAssets().subtract(root.actual)),
+            unassigned(snapshot, taxonomy),
             amountToInvest.doubleValue(),
             weightsComplete(root),
             root.children.stream().map(child -> category(child, root)).toList(),
-            positions(taxonomy, model.solution(), snapshot, scope.converter(), date)));
+            positions(taxonomy, model, snapshot, scope.converter(), date)));
+    }
+
+    /**
+     * PP's unassigned category, as in the allocation. Not the total less {@code root.actual}: something assigned to
+     * more than 100 % counts there with more than its value.
+     */
+    private static double unassigned(ClientSnapshot snapshot, Taxonomy taxonomy) {
+        return snapshot.groupByTaxonomy(taxonomy).asList().stream()
+            .filter(c -> Classification.UNASSIGNED_ID.equals(c.getClassification().getId()))
+            .mapToDouble(c -> PpNumberUtil.money(c.getValuation()))
+            .sum();
     }
 
     private static RebalancingCategory category(RebalancingModel.Category node, RebalancingModel.Category parent) {
@@ -73,8 +84,9 @@ public final class RebalancingReports {
     }
 
     /** One entry per security or account however many categories it is in: the solver finds one amount for each. */
-    private static List<RebalancingPosition> positions(Taxonomy taxonomy, RebalancingSolution solution,
+    private static List<RebalancingPosition> positions(Taxonomy taxonomy, RebalancingModel model,
                                                        ClientSnapshot snapshot, CurrencyConverter converter, LocalDate date) {
+        RebalancingSolution solution = model.solution();
         Map<InvestmentVehicle, List<String>> categories = new LinkedHashMap<>();
         collect(taxonomy.getRoot(), categories);
 
@@ -83,7 +95,7 @@ public final class RebalancingReports {
             AssetPosition held = snapshot.getPositionsByVehicle().get(vehicle);
             double value = held == null ? 0 : PpNumberUtil.money(held.getValuation());
             boolean included = taxonomy.isUsedForRebalancing(vehicle);
-            Money change = included ? solution.getMoney(vehicle) : null;
+            Money change = model.takesPart(vehicle) ? solution.getMoney(vehicle) : null;
             if (value == 0 && (change == null || change.isZero())) return;
             positions.add(new RebalancingPosition(
                 vehicle instanceof Security ? "SECURITY" : "ACCOUNT", vehicle.getUUID(), vehicle.getName(), names, value, included,

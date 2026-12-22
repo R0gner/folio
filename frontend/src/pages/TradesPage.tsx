@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { Clock, Layers, Target, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
@@ -20,6 +21,7 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
 import { useDebounced } from '@/hooks/useDebounced';
+import { useLinkParams } from '@/hooks/useLinkParams';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery, useTradesQuery } from '@/hooks/useQueries';
@@ -57,6 +59,9 @@ function TradeWarnings({ warnings }: { warnings: TradeWarning[] }) {
   );
 }
 
+/** What a link here hands over: open or closed trades. */
+const LINK_PARAMS = ['status'];
+
 export function TradesPage() {
   const { t } = useTranslation();
   const { currency, locale, filter } = usePortfolio();
@@ -64,6 +69,11 @@ export function TradesPage() {
   const [status, setStatus] = usePersistentState<TradeStatusFilter>('folio.trades.status', 'all', {
     isValid: isOneOf(STATUS_FILTERS),
   });
+  const applyLink = useCallback(
+    (params: URLSearchParams) => setStatus(STATUS_FILTERS.find((s) => s === params.get('status')) ?? 'all'),
+    [setStatus],
+  );
+  useLinkParams(LINK_PARAMS, applyLink);
   const [search, setSearch] = usePersistentState('folio.trades.search', '', { isValid: isString });
   const sort = useSortState<TradeSortField>({
     fields: TRADE_SORT_FIELDS,

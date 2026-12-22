@@ -15,6 +15,7 @@ import type { PageAction } from '@/lib/pageActions';
 import { PageActionsContext } from '@/hooks/usePageActions';
 import { useAuth } from '@/hooks/useAuth';
 import { useBack, useOpenSection } from '@/hooks/useAppNavigation';
+import { useLinkedScope } from '@/hooks/useLinkParams';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { IMPORT_RETURN, useOpenNewSecurity } from '@/hooks/useNewSecurity';
 import { useOverlayEntry } from '@/hooks/useOverlayEntry';
@@ -250,6 +251,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { detailTitle, largeTitleInView, scrolledSectionTitle, selectedFileId, amountsHidden, setAmountsHidden } = usePortfolio();
+  useLinkedScope();
   useStaleScopeReset();
   // Every route restores its scroll position on Back/Forward once its data is in (#475, #488, #504): owned
   // here so a new page or mask cannot forget it.

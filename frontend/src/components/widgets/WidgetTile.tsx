@@ -6,9 +6,11 @@ import { ApiError } from '@/api/client';
 import type { DashboardWidget, ReportingPeriod } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { useNearViewport } from '@/hooks/useNearViewport';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
 import { resolvePeriod } from '@/lib/dashboards';
 import { errorMessage, isPermanentError } from '@/lib/errors';
+import { withScope } from '@/lib/tileLink';
 import { widgetDefinition } from './registry';
 import { ScopeBadges } from './ScopeBadges';
 import { ScopeProvider } from './ScopeProvider';
@@ -20,7 +22,7 @@ interface WidgetTileProps {
   widget: DashboardWidget;
   /** Dates of the PP period codes the dashboards use. */
   periods: readonly ReportingPeriod[];
-  /** The dashboard fixes a period or filter: the page with more follows the app, so there is no link to it. */
+  /** The dashboard fixes a period or filter: the link to the page with more hands them over, as for a tile's own. */
   fixed?: boolean;
   className?: string;
 }
@@ -64,6 +66,8 @@ export function WidgetTile({ widget, periods, fixed = false, className }: Widget
   );
 }
 
+const useNoLink = () => null;
+
 function WidgetBody({
   definition,
   widget,
@@ -79,22 +83,32 @@ function WidgetBody({
 }) {
   const { t } = useTranslation();
   const report = definition.useReport(widget.options);
-  const { Content } = definition;
-  const moreTo = typeof definition.moreTo === 'function' ? definition.moreTo(widget.options) : definition.moreTo;
-  const aside = widget.period || widget.filter ? (
-    <ScopeBadges period={widget.period} filter={widget.filter} periods={periods} />
-  ) : moreTo && !fixed ? (
-    // A tile with a period or filter of its own has no such link either.
-    <Button variant="ghost" size="iconSm" asChild className="-mr-2 shrink-0">
-      <Link to={moreTo} aria-label={t('dashboards.more', { name: title })} title={t('dashboards.more', { name: title })}>
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Link>
-    </Button>
-  ) : null;
+  const { Content, moreTo, useMoreTo = useNoLink } = definition;
+  const linked = useMoreTo(widget.options);
+  // Inside the `ScopeProvider`: what the tile shows, not what the app is set to.
+  const { timeframe, filter } = usePortfolio();
+  const path = moreTo ?? linked;
+  const own = Boolean(widget.period || widget.filter);
+  const more =
+    path && (own || fixed) && definition.unscoped !== 'all'
+      ? withScope(path, { timeframe: definition.unscoped ? undefined : timeframe, filter })
+      : path;
+  const missing = report.error instanceof ApiError && report.error.problem?.code === 'filter-not-found';
+  const aside = (own || more) && (
+    <div className="flex shrink-0 items-center gap-1">
+      <ScopeBadges period={widget.period} filter={widget.filter} periods={periods} />
+      {more && !missing && (
+        <Button variant="ghost" size="iconSm" asChild className="-mr-2 shrink-0">
+          <Link to={more} aria-label={t('dashboards.more', { name: title })} title={t('dashboards.more', { name: title })}>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
 
   // Loaded figures stay on screen when only their refresh fails.
   if (report.isError && report.data === undefined) {
-    const missing = report.error instanceof ApiError && report.error.problem?.code === 'filter-not-found';
     return (
       <>
         <WidgetHeader title={title} aside={aside} />
