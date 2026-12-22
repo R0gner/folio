@@ -230,8 +230,10 @@ public class CalculationService {
     }
 
     public dev.folio.core.ops.AttributeOps.AttributesReport getAttributes(String fileId) {
-        return computeCached(fileId, "attributes", null, null, null, null, null,
-            client -> dev.folio.core.ops.AttributeOps.report(fileId, client));
+        // The day is part of the key: limits compare with the latest price up to today.
+        LocalDate today = LocalDate.now();
+        return computeCached(fileId, "attributes", null, null, today, null, null,
+            client -> dev.folio.core.ops.AttributeOps.report(fileId, client, today));
     }
 
     public DividendsReport getDividends(String fileId, String filter, LocalDate from, LocalDate to, String currency) {

@@ -482,6 +482,17 @@
     "negativeShares": "Negative shares",
     "noQuote": "No quote"
   },
+  "attributes": {
+    "title": "Attributes",
+    "limitReached": "Reached",
+    "limitDistance": "{{distance}} to go",
+    "notSet": "Not set",
+    "inPercent": "{{name}} in %",
+    "linkHint": "Web address, with a name as [name](address).",
+    "limitInvalid": "Enter a price above 0.",
+    "limitOperator": "{{name}}: comparison",
+    "hiddenHint": "Show amounts to edit."
+  },
   "instrument": {
     "priceHistory": "Price History",
     "noPrices": "No prices in this period.",
@@ -1450,6 +1461,7 @@
     "dashboards-changed": "Dashboards were changed meanwhile.",
     "dashboards-limit": "There can be up to {{max}} dashboards.",
     "dashboards-unreadable": "The stored dashboards cannot be read. Check the file in the “dashboards” data folder.",
+    "attribute-link-invalid": "\"{{name}}\" needs a web address, e.g. https://example.com.",
     "rules-changed": "Rules were changed meanwhile.",
     "instrument-exists": "“{{name}}” is already in this file.",
     "instrument-currency-locked": "The currency of “{{name}}” cannot change; it already has transactions.",

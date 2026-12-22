@@ -51,6 +51,7 @@ public enum ErrorCode {
     DASHBOARDS_LIMIT("dashboards-limit"),
     DASHBOARD_NAME_INVALID("dashboard-name-invalid"),
     DASHBOARD_WIDGETS_LIMIT("dashboard-widgets-limit"),
+    ATTRIBUTE_LINK_INVALID("attribute-link-invalid"),
     INSTRUMENT_EXISTS("instrument-exists"),
     INSTRUMENT_CURRENCY_LOCKED("instrument-currency-locked"),
     INSTRUMENT_HAS_TRANSACTIONS("instrument-has-transactions"),

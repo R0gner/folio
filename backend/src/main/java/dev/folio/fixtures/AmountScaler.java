@@ -5,9 +5,12 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AttributeType.AmountConverter;
+import name.abuchen.portfolio.model.AttributeType.ShareConverter;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentPlan;
 import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.money.Money;
@@ -28,6 +31,12 @@ public final class AmountScaler {
             plan.setFees(plan.getFees() * factor);
             plan.setTaxes(plan.getTaxes() * factor);
         }
+        client.getSettings().getAttributeTypes().toList().forEach(t -> {
+            if (!(t.getConverter() instanceof AmountConverter) && !(t.getConverter() instanceof ShareConverter)) return;
+            for (Security s : client.getSecurities()) {
+                if (s.getAttributes().get(t) instanceof Long value) s.getAttributes().put(t, value * factor);
+            }
+        });
     }
 
     private static void scale(Transaction t, int factor) {

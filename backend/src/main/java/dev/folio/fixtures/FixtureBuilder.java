@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
+import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
@@ -318,6 +319,22 @@ final class FixtureBuilder {
         t.setRootNode(root);
         client.addTaxonomy(t);
         return t;
+    }
+
+    /** A custom attribute of securities, added to PP's default ones. */
+    void attributeType(String id, String name, Class<?> type, Class<? extends AttributeType.Converter> converter) {
+        AttributeType t = new AttributeType(id);
+        t.setName(name);
+        t.setColumnLabel(name);
+        t.setTarget(Security.class);
+        t.setType(type);
+        t.setConverter(converter);
+        client.getSettings().addAttributeType(t);
+    }
+
+    void attribute(Security s, String typeId, Object value) {
+        s.getAttributes().put(client.getSettings().getAttributeTypes()
+            .filter(t -> typeId.equals(t.getId()) && t.supports(Security.class)).findFirst().orElseThrow(), value);
     }
 
     Classification category(Classification parent, String name, String color, int weightPercent) {

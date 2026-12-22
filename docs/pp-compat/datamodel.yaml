@@ -17,7 +17,7 @@ entities:
     - {field: latestFeed, read: true, write: true}
     - {field: latestFeedURL, read: true, write: true}
     - {field: isRetired, read: true, write: true}
-    - {field: attributes, read: true, write: true, note: "LimitPrice-, Logo-, Bookmark-Typen nur lesbar"}
+    - {field: attributes, read: true, write: true, note: "Logo nur lesbar"}
     - {field: events, read: true, write: true, note: "nur STOCK_SPLIT/NOTE anlegen; DIVIDEND_PAYMENT nur löschen"}
     - {field: properties, read: false, write: false, note: "Feed-Parameter (z. B. JSON-Pfade) nicht exponiert"}
   SecurityPrice:

@@ -616,7 +616,13 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           // and ListHeader stuck directly underneath (~93px), and swiping to the last tab (Dividends)
           // must keep PageTabs pinned at top=48px without jumping back up to the chart.
           if (/^\/securities\/[^/?]+$/.test(route)) {
-            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            // The end of the list, not of the page: the tabs leave with their section when the master data below is
+            // long. A list shorter than the screen still has to move under the tabs.
+            await page.evaluate(() => {
+              const panel = document.querySelector('#folio-main [role="tabpanel"]').getBoundingClientRect();
+              const tabs = document.querySelector('#folio-main .folio-sticky-tabs').getBoundingClientRect();
+              window.scrollTo(0, scrollY + Math.max(panel.bottom - innerHeight, panel.top - 48 - tabs.height + 20));
+            });
             await page.waitForFunction(() => {
               const tabsEl = document.querySelector('#folio-main .folio-sticky-tabs');
               return Boolean(tabsEl && Math.abs(tabsEl.getBoundingClientRect().top - 48) <= 2);

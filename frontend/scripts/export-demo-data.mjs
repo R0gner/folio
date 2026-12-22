@@ -108,6 +108,7 @@ async function main() {
       writeJson(`${fdir}/rebalancing/${tid}.json`, await fetchJson(`/files/${fid}/taxonomies/${tid}/rebalancing`));
     }
 
+    writeJson(`${fdir}/attributes.json`, await fetchJson(`/files/${fid}/attributes`));
     writeJson(`${fdir}/plans-overview.json`, await fetchJson(`/files/${fid}/plans/overview`));
 
     const trades = await fetchJson(`/files/${fid}/trades`);

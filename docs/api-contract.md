@@ -1915,7 +1915,7 @@ Response `200`:
 | `plan.update` | `name`, `newName` + any field of `plan.create` except `type` (`accountUuid: ""` removes the account) |
 | `plan.delete` | `name` (booked transactions stay) |
 | `plan.execute` | `name`: books every execution due up to today (no-op when nothing is due; also books plans whose security is inactive, matching PP). Folio runs it on its own, shortly after start and then hourly, for every plan with `autoGenerate` (source `savings-plan-auto`; never in read-only mode) |
-| `attributeType.create` | `name` (unique per target), `columnLabel`, `target` (`SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `kind` (`TEXT`, `NUMBER`, `AMOUNT`, `PERCENT` as fraction, `SHARES`, `DATE`, `BOOLEAN`) |
+| `attributeType.create` | `name` (unique per target), `columnLabel`, `target` (`SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `kind` (`TEXT`, `NUMBER`, `AMOUNT`, `PERCENT` as fraction, `PERCENT_PLAIN` (5 = 5%), `SHARES`, `PRICE`, `LIMIT_PRICE` (string, e.g. `>= 120.5`; `>`, `>=`, `<`, `<=`), `DATE`, `BOOLEAN`, `LINK` (URL or `[label](URL)`)) |
 | `attributeType.update` | `id`, `target` (optional: `SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `name`, `columnLabel`. PP's built-in `logo` uses one id for several targets: an id that exists for more than one target needs `target`, else `422` naming the targets |
 | `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |
 | `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
@@ -1926,9 +1926,9 @@ Refs are also substituted in object keys, so `attributes.set` can use `{"values"
 
 Read models for these: `GET /api/v1/files/{id}/reporting-periods` (`stored` false while PP defaults are shown; `periods[]` of `code`, `type`, `params`, `from`, `to` as of today, `from` being PP's exclusive interval start, so passing it on reproduces PP desktop; MCP `folio_list_reporting_periods`), `GET /api/v1/files/{id}/watchlists` (each list: `name`, `columns` (defaults `price`, `change:1D` until set), `securities`; each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`, `changes[]` of `period` (`1D` = against the previous price; `1W` … `5Y` = against the last price on or before that span before the latest price's date; `YTD` = against the last price of the previous year), `pct` and `since` (the reference price's date), `null` without a price that old; price fields `null` without prices). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/plans`
 (interval, amounts, `lastExecution`, `nextExecution`, `transactionCount`), `GET /api/v1/files/{id}/plans/overview` (below) and
-`GET /api/v1/files/{id}/attributes` (`types[]` with `kind`/`target`/`writable`, `values[]` per entity); MCP
+`GET /api/v1/files/{id}/attributes` (`types[]` with `kind`/`target`/`writable`, `values[]` per entity, `limits[]` = every limit price of a security with `operator`, `price`, `distance` to it from the latest price as a ratio (`null` without a price) and `reached`, both as PP computes them); MCP
 `folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`. Attribute types of kinds Folio cannot
-write (e.g. PP's limit price, logo, bookmark) are listed with `writable: false`.
+write (images: PP's logo) are listed with `writable: false`.
 
 ### `GET /api/v1/files/{id}/plans/overview`
 Query params: `filter` (plans whose depot or cash account is one of the filtered ones or in a filtered group, with their full amounts; with categories, plans whose security is in them), `currency`.

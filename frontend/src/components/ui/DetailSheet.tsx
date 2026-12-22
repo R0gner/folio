@@ -84,9 +84,10 @@ export function DetailFields({ fields }: { fields: DetailField[] }) {
   const shown = fields.filter((f) => f.value !== null && f.value !== undefined && f.value !== '');
   return (
     <dl className="divide-y divide-border">
-      {shown.map((f) => (
-        <div key={f.label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-          <dt className="text-fg-muted shrink-0">{f.label}</dt>
+      {shown.map((f, i) => (
+        // Attributes carry names the user chose, so a label can appear twice.
+        <div key={`${f.label} ${i}`} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+          <dt className="text-fg-muted shrink-0 max-w-[60%] break-words">{f.label}</dt>
           <dd
             className={cn(
               'flex items-baseline justify-end gap-1 text-right text-fg tabular-nums min-w-0',
