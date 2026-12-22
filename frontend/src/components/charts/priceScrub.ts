@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { IsoDate } from '@/api/types';
-import type { MappedTrade } from './priceAxis';
+import type { PriceMarker } from './priceAxis';
 
 /** The day under a scrubbing finger or hovering mouse on the price chart. */
 export interface PriceScrub {
@@ -8,8 +8,8 @@ export interface PriceScrub {
   date: IsoDate;
   /** `null` past the quotes (a day with trades only). */
   close: number | null;
-  /** Trades of the booking spot that day belongs to (days closer than a pixel are one spot). */
-  trades: MappedTrade[];
+  /** Shown markers of the spot that day belongs to (days closer than a pixel are one spot). */
+  markers: PriceMarker[];
 }
 
 /**

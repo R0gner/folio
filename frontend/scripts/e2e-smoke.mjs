@@ -445,6 +445,47 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         problems.push(`fullscreen chart history check failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    // Chart options: the choice survives a reload, and the purchase price is never drawn while amounts are hidden.
+    if (!phone && theme === 'dark' && /^\/securities\/[^/?]+$/.test(route)) {
+      try {
+        await page.addInitScript(() => {
+          window.__purchaseLabel = false;
+          window.__chartTexts = 0;
+          const draw = CanvasRenderingContext2D.prototype.fillText;
+          CanvasRenderingContext2D.prototype.fillText = function record(text, ...rest) {
+            window.__chartTexts += 1;
+            if (String(text).startsWith('Ø')) window.__purchaseLabel = true;
+            return draw.call(this, text, ...rest);
+          };
+        });
+        const option = page.getByRole('switch', { name: 'Avg. purchase price' });
+        const toggle = async (expected) => {
+          await page.getByRole('button', { name: 'Chart options' }).click({ timeout: 3000 });
+          if ((await option.getAttribute('aria-checked', { timeout: 3000 })) !== String(expected)) problems.push(`chart option "purchase price" is not ${expected} when opened`);
+          await option.click({ timeout: 3000 });
+          await page.keyboard.press('Escape');
+          await option.waitFor({ state: 'detached', timeout: 3000 });
+        };
+        await toggle(false);
+        await page.reload({ waitUntil: 'load' });
+        await page.waitForFunction(() => window.__purchaseLabel, undefined, { timeout: 5000 });
+        await page.getByRole('button', { name: 'Hide amounts' }).click({ timeout: 3000 });
+        await page.reload({ waitUntil: 'load' });
+        await settle('[aria-busy="true"]');
+        // Turning the option off and on again must draw the chart anew, still without the price.
+        await toggle(true);
+        await page.evaluate(() => {
+          window.__chartTexts = 0;
+        });
+        await toggle(false);
+        await page.waitForFunction(() => window.__chartTexts > 0, undefined, { timeout: 5000 });
+        if (await page.evaluate(() => window.__purchaseLabel)) problems.push('the purchase price is drawn on the chart while amounts are hidden');
+        await page.getByRole('button', { name: 'Show amounts' }).click({ timeout: 3000 });
+        await toggle(true);
+      } catch (e) {
+        problems.push(`chart options check failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     if (!phone && theme === 'dark' && route === '/') {
       try {
         await page.getByRole('button', { name: 'Collapse sidebar' }).click({ timeout: 3000 });

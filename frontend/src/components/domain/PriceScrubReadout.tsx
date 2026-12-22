@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
-import { BUY_MARKER_COLOR, SELL_MARKER_COLOR } from '@/components/charts/PriceHistoryChart';
-import type { MappedTrade } from '@/components/charts/priceAxis';
+import type { PriceMarker } from '@/components/charts/priceAxis';
+import { MARKER_STYLES } from '@/components/charts/priceMarkers';
 import { usePriceScrub, type PriceScrubStore } from '@/components/charts/priceScrub';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
-import { formatDate, formatPercent, formatPrice, formatShares, type DisplayLocale } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, type DisplayLocale } from '@/lib/format';
 import { priceChange } from '@/lib/priceChange';
 import { shareCountText } from '@/lib/shareCount';
 
@@ -86,9 +86,9 @@ export function PriceHeadline({
 }
 
 /** Compact (preview): price rounded to cents, shares to two decimals, so a line never wraps. */
-function tradeDetail(list: MappedTrade[], currency: string | null, locale: DisplayLocale, t: ReturnType<typeof useTranslation>['t']) {
+function tradeDetail(list: InstrumentTransaction[], currency: string | null, locale: DisplayLocale, t: ReturnType<typeof useTranslation>['t']) {
   if (list.length === 1) {
-    const tx: InstrumentTransaction = list[0].tx;
+    const tx = list[0];
     const price = tx.grossPricePerShare
       ? formatPrice(tx.grossPricePerShare, currency, locale, 2)
       : tx.price && tx.price > 0
@@ -97,13 +97,39 @@ function tradeDetail(list: MappedTrade[], currency: string | null, locale: Displ
     const shares = tx.shares && tx.shares > 0 ? formatShares(tx.shares, locale, 2) : '';
     return shares && price ? `${shares} × ${price}` : shares || price;
   }
-  const total = list.reduce((sum, tr) => sum + (tr.tx.shares ?? 0), 0);
+  const total = list.reduce((sum, tx) => sum + (tx.shares ?? 0), 0);
   return total > 0 ? shareCountText(total, t, locale, { maxDecimals: 2 }) : '';
 }
 
+interface MarkerLine {
+  kind: PriceMarker['kind'];
+  label: string;
+  detail: string;
+}
+
+function markerLines(markers: PriceMarker[], currency: string | null, locale: DisplayLocale, t: ReturnType<typeof useTranslation>['t']): MarkerLine[] {
+  const bookings = (kind: 'buy' | 'sell' | 'dividend') => markers.flatMap((m) => (m.kind === kind ? [m.tx] : []));
+  const buys = bookings('buy');
+  const sells = bookings('sell');
+  const dividends = bookings('dividend');
+  const events = markers.flatMap((m) => (m.kind === 'event' ? [m.event] : []));
+  const lines: MarkerLine[] = [];
+  if (buys.length > 0) lines.push({ kind: 'buy', label: t('instrument.buyCount', { count: buys.length }), detail: tradeDetail(buys, currency, locale, t) });
+  if (sells.length > 0) lines.push({ kind: 'sell', label: t('instrument.sellCount', { count: sells.length }), detail: tradeDetail(sells, currency, locale, t) });
+  if (dividends.length > 0) {
+    const detail = dividends.length === 1 ? formatCurrency(dividends[0].amount, dividends[0].currency, locale) : '';
+    lines.push({ kind: 'dividend', label: t('instrument.dividendCount', { count: dividends.length }), detail });
+  }
+  if (events.length > 0) {
+    const split = events.every((e) => e.type === 'STOCK_SPLIT');
+    lines.push({ kind: 'event', label: t(split ? 'instrument.splitMarker' : 'instrument.eventMarker'), detail: events.flatMap((e) => e.details ?? []).join(' · ') });
+  }
+  return lines;
+}
+
 /**
- * The chart's buy/sell legend, replaced by the scrubbed day's trades (one line per kind) while scrubbing
- * over a trade day. Fixed height, so nothing around it moves.
+ * The chart's buy/sell legend, replaced by the scrubbed day's markers (one line per kind) while scrubbing
+ * over a day with any. Fixed height, so nothing around it moves.
  */
 export function ScrubTradeLines({
   store,
@@ -115,9 +141,9 @@ export function ScrubTradeLines({
   className,
 }: {
   store: PriceScrubStore;
-  /** Shown while not over a trade day; nothing when omitted. */
+  /** Shown while not over a day with markers; nothing when omitted. */
   legend?: ReactNode;
-  /** Shown only while not scrubbing at all (e.g. chart buttons that make room for the trades). */
+  /** Shown only while not scrubbing at all (e.g. chart buttons that make room for the lines). */
   idle?: ReactNode;
   /** `false`: no fixed height (the caller reserves the room). */
   fixedHeight?: boolean;
@@ -128,26 +154,23 @@ export function ScrubTradeLines({
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const scrub = usePriceScrub(store);
-  const trades = scrub?.trades ?? [];
+  const lines = markerLines(scrub?.markers ?? [], currency, locale, t);
   const height = fixedHeight && 'h-8';
   if (!scrub && idle) return <div className={cn('flex items-center', height, align === 'end' && 'justify-end', className)}>{idle}</div>;
-  if (trades.length === 0) return <div className={cn('flex items-center', height, align === 'end' && 'justify-end', className)}>{legend}</div>;
-  const lines = (['buy', 'sell'] as const)
-    .map((kind) => ({ kind, list: trades.filter((tr) => tr.kind === kind) }))
-    .filter((l) => l.list.length > 0);
+  if (lines.length === 0) return <div className={cn('flex items-center', height, align === 'end' && 'justify-end', className)}>{legend}</div>;
   return (
     <div className={cn('flex flex-col justify-center text-xs leading-4 tabular-nums', height, className)}>
-      {lines.map(({ kind, list }) => {
-        const isBuy = kind === 'buy';
-        return (
-          <div key={kind} className={cn('flex items-baseline gap-2 whitespace-nowrap', align === 'end' && 'justify-end')}>
-            <span className="font-semibold" style={{ color: isBuy ? BUY_MARKER_COLOR : SELL_MARKER_COLOR }}>
-              {isBuy ? '▲' : '▼'} {t(isBuy ? 'instrument.buyCount' : 'instrument.sellCount', { count: list.length })}
-            </span>
-            <span className="text-fg-muted">{tradeDetail(list, currency, locale, t)}</span>
-          </div>
-        );
-      })}
+      {lines.map(({ kind, label, detail }) => (
+        <div key={kind} className={cn('flex items-baseline gap-2 whitespace-nowrap', align === 'end' && 'justify-end')}>
+          <span className="shrink-0 font-semibold" style={{ color: MARKER_STYLES[kind].color }}>
+            {MARKER_STYLES[kind].glyph} {label}
+          </span>
+          {/* A note can be long: two lines where the room above the chart allows it. */}
+          {detail && (
+            <span className={cn('min-w-0 text-fg-muted', kind === 'event' && (lines.length > 2 ? 'truncate' : 'whitespace-normal line-clamp-2'))}>{detail}</span>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

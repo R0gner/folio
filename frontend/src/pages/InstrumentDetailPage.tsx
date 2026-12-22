@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Coins, Maximize2, Minimize2, Share2, TrendingUp, TriangleAlert } from 'lucide-react';
+import { ArrowLeftRight, Coins, Maximize2, Minimize2, Share2, SlidersHorizontal, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   TRADE_SORT_FIELDS,
@@ -11,12 +11,14 @@ import {
 import { FullscreenCard } from '@/components/charts/FullscreenCard';
 import { PriceHistoryChart } from '@/components/charts/PriceHistoryChart';
 import { buildPriceAxis } from '@/components/charts/priceAxis';
+import { DEFAULT_PRICE_CHART_OPTIONS, isPriceChartOptions } from '@/components/charts/priceChartOptions';
 import { createPriceScrubStore } from '@/components/charts/priceScrub';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { InstrumentMasterDataSection } from '@/components/domain/InstrumentMasterDataSection';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
+import { PriceChartOptionsSheet } from '@/components/domain/PriceChartOptionsSheet';
 import { PriceHeadline, ScrubTradeLines } from '@/components/domain/PriceScrubReadout';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { WatchlistButton } from '@/components/domain/WatchlistButton';
@@ -38,6 +40,7 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useLiveFocus, useQuoteTimes } from '@/hooks/useLive';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePageActions, useShareImage } from '@/hooks/usePageActions';
 import { useEditActions } from '@/hooks/useEditActions';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
@@ -80,6 +83,11 @@ export function InstrumentDetailPage() {
   const { t } = useTranslation();
   const { currency, locale } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [chartOptions, setChartOptions] = usePersistentState('folio.priceChart.options', DEFAULT_PRICE_CHART_OPTIONS, {
+    storage: 'local',
+    isValid: isPriceChartOptions,
+  });
   const [scrubStore] = useState(createPriceScrubStore);
   const [modalScrubStore] = useState(createPriceScrubStore);
   const [searchParams] = useSearchParams();
@@ -295,12 +303,21 @@ export function InstrumentDetailPage() {
 
   // Header and chart are one card: a one-line title row (name | short id, star), then
   // the price row tied to the chart: price with change and date on the left; on the right the chart
-  // buttons, which make room for the scrubbed day's trades while scrubbing.
+  // buttons, which make room for the scrubbed day's markers while scrubbing.
   const shortId = sec?.ticker ?? sec?.wkn ?? null;
   // One card (title row, price row, chart, timeframe bar), shown on the page and, the same, full screen.
   const chartActions = (full: boolean) => (
     // Icons centred on the change/date line like the trade lines (the buttons are taller than the line).
     <div className="flex items-center -mr-2 -mb-2 tap:-mb-3">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setOptionsOpen(true)}
+        aria-label={t('instrument.chartOptions')}
+        title={t('instrument.chartOptions')}
+      >
+        <SlidersHorizontal className="h-4 w-4" />
+      </Button>
       {shareModel && openShareImage && (
         <Button variant="ghost" size="icon" onClick={openShareImage} aria-label={t('share.title')} title={t('share.title')}>
           <Share2 className="h-4 w-4" />
@@ -367,6 +384,9 @@ export function InstrumentDetailPage() {
               <PriceHistoryChart
                 prices={d.prices}
                 transactions={d.transactions}
+                events={d.events}
+                purchasePrice={d.position.averagePurchasePriceInSecurityCurrency}
+                options={chartOptions}
                 currency={d.security.currency}
                 securityName={d.security.name}
                 className={full ? 'flex-1 min-h-0 w-full' : 'h-[240px] sm:h-[290px]'}
@@ -684,6 +704,14 @@ export function InstrumentDetailPage() {
         </div>
       )}
       {sec && <InstrumentMasterDataSection security={sec} />}
+
+      <PriceChartOptionsSheet
+        open={optionsOpen}
+        onOpenChange={setOptionsOpen}
+        options={chartOptions}
+        onChange={setChartOptions}
+        hasPosition={hasPosition}
+      />
 
       <RowSheet sheet={sheet}>
         {(booking, open, close) => (

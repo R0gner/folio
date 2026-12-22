@@ -8949,6 +8949,12 @@
           "averagePurchasePrice" : {
             "type" : "number"
           },
+          "averagePurchasePriceInSecurityCurrency" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
           "unrealizedGain" : {
             "type" : "number"
           },
@@ -8982,6 +8988,7 @@
           "marketValue",
           "costBasis",
           "averagePurchasePrice",
+          "averagePurchasePriceInSecurityCurrency",
           "unrealizedGain",
           "unrealizedGainPct",
           "realizedGain",
