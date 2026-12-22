@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,8 +43,8 @@ public final class RebalancingReports {
         ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
         LocalDate date = asOf != null ? asOf : LocalDate.now();
         ClientSnapshot snapshot = ClientSnapshot.create(scope.client(), scope.converter(), date);
-        RebalancingModel model = new RebalancingModel(taxonomy, snapshot,
-            Money.of(scope.currency(), Values.Amount.factorize(amountToInvest.doubleValue())), includeNotHeld);
+        Money toInvest = Money.of(scope.currency(), Values.Amount.factorize(amountToInvest.doubleValue()));
+        RebalancingModel model = new RebalancingModel(taxonomy, snapshot, toInvest, includeNotHeld);
         RebalancingModel.Category root = model.root();
         return Optional.of(new RebalancingReport(fileId, scope.filter(), scope.currency(), date,
             taxonomy.getId(), taxonomy.getName(),
@@ -52,6 +53,7 @@ public final class RebalancingReports {
             ReportSupport.overAssigned(taxonomy, snapshot),
             amountToInvest.doubleValue(),
             weightsComplete(root),
+            partlyAssigned(taxonomy, model, toInvest),
             root.children.stream().map(child -> category(child, root)).toList(),
             positions(taxonomy, model, snapshot, scope.converter(), date)));
     }
@@ -82,6 +84,26 @@ public final class RebalancingReports {
 
     private static boolean weightsComplete(RebalancingModel.Category node) {
         return node.children.isEmpty() || node.classification.getChildrenWeight() == Classification.ONE_HUNDRED_PERCENT;
+    }
+
+    /** Whether changes of partly (or over-) assigned positions keep the buys and sells from adding up. */
+    private static boolean partlyAssigned(Taxonomy taxonomy, RebalancingModel model, Money toInvest) {
+        Map<InvestmentVehicle, Integer> weights = new HashMap<>();
+        collectWeights(taxonomy.getRoot(), weights);
+        Money sum = Money.of(toInvest.getCurrencyCode(), 0);
+        boolean partly = false;
+        for (Map.Entry<InvestmentVehicle, Integer> entry : weights.entrySet()) {
+            Money change = model.takesPart(entry.getKey()) ? model.solution().getMoney(entry.getKey()) : null;
+            if (change == null || change.isZero()) continue;
+            sum = sum.add(change);
+            partly |= entry.getValue() != Classification.ONE_HUNDRED_PERCENT;
+        }
+        return partly && !sum.equals(toInvest);
+    }
+
+    private static void collectWeights(Classification node, Map<InvestmentVehicle, Integer> weights) {
+        node.getAssignments().forEach(a -> weights.merge(a.getInvestmentVehicle(), a.getWeight(), Integer::sum));
+        node.getChildren().forEach(child -> collectWeights(child, weights));
     }
 
     /** One entry per security or account however many categories it is in: the solver finds one amount for each. */

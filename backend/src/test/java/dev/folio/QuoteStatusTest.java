@@ -82,7 +82,9 @@ class QuoteStatusTest {
 
     @Test
     void missingSourcesAndCredentialsAreNamed() {
-        assertEquals("manual", state(security("MANUAL", 900), true, null));
+        assertEquals("manual", state(security("MANUAL", 900, 29), true, null));
+        assertEquals("manual-old", state(security("MANUAL", 900, 30), true, null));
+        assertEquals("manual-old", state(security(null, 30), true, null));
         assertEquals("no-source", state(security("MANUAL"), true, null));
         assertEquals("no-source", state(security(null), true, null));
         Security pp = security("PP", 1);

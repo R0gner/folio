@@ -13,5 +13,5 @@ export function quoteStatusText(t: TFunction, status: SecurityQuoteStatus, local
   if (status.state === 'current' || status.state === 'manual') return [source, date].filter(Boolean).join(' · ');
   // A security nobody needs prices for states its last one and no problem.
   if (status.state === 'stale' || !status.needsAttention) return date ? t('quoteStatus.stale', { source, date }) : t('quoteStatus.never', { source });
-  return t(`quoteStatus.${status.state}`, { source });
+  return t(`quoteStatus.${status.state}`, { source, date });
 }

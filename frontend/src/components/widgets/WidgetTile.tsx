@@ -17,7 +17,7 @@ import { ScopeBadges } from './ScopeBadges';
 import { ScopeProvider } from './ScopeProvider';
 import { WidgetHeader } from './WidgetHeader';
 import { WidgetMessage } from './WidgetMessage';
-import { widgetTitle, type WidgetDefinition } from './widget';
+import { unscopedBy, widgetTitle, type WidgetDefinition } from './widget';
 
 interface WidgetTileProps {
   widget: DashboardWidget;
@@ -39,8 +39,8 @@ export function WidgetTile({ widget, periods, fixed = false, className }: Widget
   const [element, setElement] = useState<HTMLElement | null>(null);
   const near = useNearViewport(element);
   const definition = widgetDefinition(widget.type);
-  // One stored over the API for a tile that knows no periods would only mislead.
-  const scoped = definition?.unscoped ? { ...widget, period: null } : widget;
+  // One stored for a tile that offers none would only mislead.
+  const scoped = definition && unscopedBy(definition, widget.options) ? { ...widget, period: null } : widget;
   const title = widgetTitle(widget, definition, t);
   const period = scoped.period ? resolvePeriod(scoped.period, periods) : null;
 
@@ -89,10 +89,11 @@ function WidgetBody({
   // Inside the `ScopeProvider`: what the tile shows, not what the app is set to.
   const { timeframe, filter } = usePortfolio();
   const path = moreTo ?? linked;
+  const unscoped = unscopedBy(definition, widget.options);
   const own = Boolean(widget.period || widget.filter);
   const more =
-    path && (own || fixed) && definition.unscoped !== 'all'
-      ? withScope(path, { timeframe: definition.unscoped ? undefined : timeframe, filter })
+    path && (own || fixed) && unscoped !== 'all'
+      ? withScope(path, { timeframe: unscoped === 'period' ? undefined : timeframe, filter })
       : path;
   const missing = report.error instanceof ApiError && report.error.problem?.code === 'filter-not-found';
   const figures = definition.figures?.(widget.options) ?? [];

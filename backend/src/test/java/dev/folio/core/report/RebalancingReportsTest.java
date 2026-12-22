@@ -196,6 +196,22 @@ class RebalancingReportsTest {
     }
 
     @Test
+    void saysWhenPartlyAssignedSecuritiesKeepTheAmountsFromAddingUp() {
+        Classification x = category(root, "X", 50);
+        assign(x, a, 50);
+        assign(category(root, "Y", 50), b, 100);
+        hold(a, 100);
+        hold(b, 150);
+        // X holds 50 of 200 and needs 50 more, which takes 100 of A.
+        assertEquals(List.of("A 100.0", "B -50.0"), changes(report()));
+        assertTrue(report().partlyAssigned());
+
+        assign(x, a, 50);
+        assertFalse(report().partlyAssigned(), "all of A is assigned, in two parts");
+        assertFalse(report(BigDecimal.TEN).partlyAssigned(), "the amounts add up to the one to invest");
+    }
+
+    @Test
     void anAmountToInvestIsSpreadOnTopAndLeavesTheTargetsAlone() {
         assign(category(root, "X", 75), a, 100);
         assign(category(root, "Y", 25), b, 100);

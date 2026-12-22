@@ -1707,6 +1707,18 @@ async function checkTileLinks(browser, baseUrl, fileId, depot) {
     await follow('calculation');
     await loaded;
     await page.getByRole('button', { name: '3Y', exact: true, pressed: true }).waitFor();
+    // Figures of the last day only: a period of their own, stored earlier, neither shows nor counts.
+    widgets = [tile('holdingGroups', { period: '1M' }), tile('kpi', { period: 'Y2024', options: { metric: 'dayChange' } }), tile('calculation', { period: '1M' })];
+    const overviews = [];
+    page.on('request', (r) => r.url().includes('/overview?') && overviews.push(new URL(r.url()).searchParams.get('to')));
+    await page.goto(`${baseUrl}/dashboards/links`, { waitUntil: 'load' });
+    const badges = (name) => page.getByRole('region', { name, exact: true }).getByText(/^(1M|2024)$/);
+    await badges('calculation').waitFor();
+    for (const name of ['holdingGroups', 'kpi']) {
+      await page.getByRole('region', { name, exact: true }).locator('[data-value], button, a, p').first().waitFor();
+      if ((await badges(name).count()) > 0) problems.push(`${name}: shows the badge of a period it does not offer`);
+    }
+    if (overviews.some((to) => to?.startsWith('2024'))) problems.push('Last change follows a period it does not offer');
   } catch (e) {
     problems.push(`tile links: ${e.message}`);
   }

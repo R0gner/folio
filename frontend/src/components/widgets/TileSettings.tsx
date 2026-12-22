@@ -13,7 +13,7 @@ import { cn } from '@/lib/cn';
 import { widgetDefinition } from './registry';
 import { ScopeFields } from './ScopeFields';
 import { ScopeProvider } from './ScopeProvider';
-import { selectValue, widgetTitle, type WidgetOption, type WidgetOptions } from './widget';
+import { selectValue, unscopedBy, widgetTitle, type WidgetOption, type WidgetOptions } from './widget';
 import { WidgetTile } from './WidgetTile';
 
 interface TileSettingsProps {
@@ -32,6 +32,7 @@ interface TileSettingsProps {
 export function TileSettings({ widget, onChange, index, count, onMove, periods, dashboard }: TileSettingsProps) {
   const { t } = useTranslation();
   const definition = widgetDefinition(widget.type);
+  const unscoped = definition && unscopedBy(definition, widget.options);
   return (
     <div className="space-y-4">
       <div role="group" aria-label={t('dashboards.preview')}>
@@ -79,9 +80,9 @@ export function TileSettings({ widget, onChange, index, count, onMove, periods, 
               <p className="text-xs text-fg-subtle">{t('dashboards.widthHint')}</p>
             </div>
           )}
-          {definition.unscoped !== 'all' && (
+          {unscoped !== 'all' && (
             <ScopeFields
-              withPeriod={!definition.unscoped}
+              withPeriod={!unscoped}
               period={widget.period}
               filter={widget.filter}
               periods={periods}

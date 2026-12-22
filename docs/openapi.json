@@ -13750,6 +13750,10 @@
           "weightsComplete" : {
             "type" : "boolean"
           },
+          "partlyAssigned" : {
+            "type" : "boolean",
+            "description" : "The changes do not add up to `amountToInvest` and one of them is for a position assigned to less or more than 100 %: a change is for the whole position, but only its assigned part counts for the categories."
+          },
           "categories" : {
             "type" : "array",
             "items" : {
@@ -13775,6 +13779,7 @@
           "overAssigned",
           "amountToInvest",
           "weightsComplete",
+          "partlyAssigned",
           "categories",
           "positions"
         ]
@@ -15069,9 +15074,10 @@
               "needs-login",
               "needs-key",
               "manual",
+              "manual-old",
               "no-source"
             ],
-            "description" : "`current`; `stale`: the source answers, but its last price is old (more than 7 days, for a source with rarer prices three times their usual distance); `error`: the last download failed and the prices are more than 4 days old; `needs-login` / `needs-key`: not asked without it; `manual`: prices are entered by hand; `no-source`: neither a source nor prices."
+            "description" : "`current`; `stale`: the source answers, but its last price is old (more than 7 days, for a source with rarer prices three times their usual distance); `error`: the last download failed and the prices are more than 4 days old; `needs-login` / `needs-key`: not asked without it; `manual`: prices are entered by hand; `manual-old`: so, and the last one is 30 days old or more; `no-source`: neither a source nor prices."
           },
           "error" : {
             "type" : [

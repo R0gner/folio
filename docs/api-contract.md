@@ -1008,6 +1008,7 @@ Target against actual value of every category, and what to buy or sell to get th
   "overAssigned": [],
   "amountToInvest": 0.0,
   "weightsComplete": true,
+  "partlyAssigned": false,
   "categories": [
     { "id": "cat-uuid-1", "name": "Equity", "color": "#4f46e5", "targetWeight": 0.5, "actualWeight": 0.66666667, "targetValue": 15000.0, "actualValue": 20000.0, "change": -5000.0, "weightsComplete": true, "children": [] }
   ],
@@ -1020,6 +1021,7 @@ Target against actual value of every category, and what to buy or sell to get th
 - `targetWeight` and `actualWeight` are shares of the parent category. Securities assigned to a category beside its sub-categories are taken off before the rest is shared out, so `targetValue` can differ from `targetWeight` × the parent's target.
 - `change` is target minus actual: positive = buy, negative = sell. The amounts of the categories are independent of whether a security can move them.
 - `weightsComplete: false`: the weights of the (sub-)categories do not add up to 100 %, so the amounts do not cancel out.
+- `partlyAssigned: true`: the changes of `positions` do not add up to `amountToInvest`, and one of them is for a position assigned to less or more than 100 %. A change is for the whole position, but only its assigned part counts for the categories.
 - `positions` has one entry per security or cash account, buys first; what is neither held nor to be traded is left out. `included: false` is PP's "used for rebalancing" switched off: the position keeps its value and the others make up for it.
 - `amountToInvest` is spread over `positions` on top of what the targets ask for, so their changes add up to it as far as the targets can be met. As in PP, `categories` and `totalValue` do not include it.
 - `includeNotHeld=false` changes only `positions`: securities and accounts without a holding get no amount, in a category that has to shrink as in one that has to grow. If a category has to grow and nothing in it is held, all of it that is not retired takes part; if everything is, its amount goes to the other categories like that of an excluded one (`exact: false`). PP always spreads the amounts over everything assigned, which is the default here. Folio's own page sends `false`.
@@ -1218,7 +1220,7 @@ Which securities get closing prices, and what keeps the others from it.
   "securities": [{ "uuid": "...", "feed": "PP", "feedName": "Portfolio Performance (built-in)", "lastDate": "2026-12-21", "state": "current", "error": null, "needsAttention": false }] }
 ```
 - `lastRefresh`: the last download of every security, nightly or by `POST /quotes/refresh`; `null` before the first one. `nextRefresh` is `null` when the nightly download is off (`FOLIO_QUOTE_REFRESH_ENABLED`) or Folio is read-only.
-- `securities`: every one that is not retired. `state`: `current`, `stale` (last price older than 7 days, or than three times the usual distance of a source with rarer prices), `error` (the last download failed and the last price is more than 4 days old; `error` says why), `needs-login` / `needs-key` (not asked without it), `manual` (entered by hand), `no-source` (neither source nor prices).
+- `securities`: every one that is not retired. `state`: `current`, `stale` (last price older than 7 days, or than three times the usual distance of a source with rarer prices), `error` (the last download failed and the last price is more than 4 days old; `error` says why), `needs-login` / `needs-key` (not asked without it), `manual` (entered by hand), `manual-old` (entered by hand, the last one 30 days ago or more), `no-source` (neither source nor prices).
 - `needsAttention`: every state except `current` and `manual`, but only for securities whose prices somebody needs: held today, on a watchlist, in an active savings plan (not `DORMANT`), or an exchange rate. Sold ones stay `false`.
 
 ### `POST /api/v1/files/{id}/quotes/refresh`

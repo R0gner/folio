@@ -30,6 +30,8 @@ public final class QuoteStatus {
     private static final int STALE_DAYS = 7;
     /** A long weekend: one failed download is nobody's business while the prices are this fresh. */
     private static final int FRESH_DAYS = 4;
+    /** Prices kept by hand have no rhythm to go by; a monthly statement is recent enough. */
+    private static final int MANUAL_OLD_DAYS = 30;
     private static final int RECENT_PRICES = 12;
 
     public record SecurityQuoteStatus(
@@ -39,8 +41,8 @@ public final class QuoteStatus {
         @Doc("Day of the last closing price.") @Nullable LocalDate lastDate,
         @Doc(value = "`current`; `stale`: the source answers, but its last price is old (more than 7 days, for a source "
             + "with rarer prices three times their usual distance); `error`: the last download failed and the prices are more than 4 days old; `needs-login` / "
-            + "`needs-key`: not asked without it; `manual`: prices are entered by hand; `no-source`: neither a source nor prices.",
-            allowed = {"current", "stale", "error", "needs-login", "needs-key", "manual", "no-source"}) String state,
+            + "`needs-key`: not asked without it; `manual`: prices are entered by hand; `manual-old`: so, and the last one is 30 days old or more; `no-source`: neither a source nor prices.",
+            allowed = {"current", "stale", "error", "needs-login", "needs-key", "manual", "manual-old", "no-source"}) String state,
         @Doc("What the source answered (`error` only).") @Nullable String error,
         @Doc("No new prices arrive although somebody needs them: the security is held, on a watchlist, in an active savings plan or an exchange rate.") boolean needsAttention
     ) {}
@@ -93,12 +95,15 @@ public final class QuoteStatus {
 
     private static String state(@Nullable String feed, List<SecurityPrice> prices, @Nullable LocalDate last,
                                 boolean ready, @Nullable String error, LocalDate today) {
-        if (feed == null || QuoteFeed.MANUAL.equals(feed)) return last == null ? "no-source" : "manual";
+        long age = last == null ? Long.MAX_VALUE : ChronoUnit.DAYS.between(last, today);
+        if (feed == null || QuoteFeed.MANUAL.equals(feed)) {
+            if (last == null) return "no-source";
+            return age >= MANUAL_OLD_DAYS ? "manual-old" : "manual";
+        }
         if (!ready) {
             boolean login = QuoteSourceCatalog.forFeed(feed).filter(s -> s.kind() == Kind.ACCOUNT).isPresent();
             return login ? "needs-login" : "needs-key";
         }
-        long age = last == null ? Long.MAX_VALUE : ChronoUnit.DAYS.between(last, today);
         if (error != null && age > FRESH_DAYS) return "error";
         return age > staleAfter(prices) ? "stale" : "current";
     }
