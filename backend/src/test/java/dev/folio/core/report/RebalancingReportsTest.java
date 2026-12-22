@@ -270,10 +270,12 @@ class RebalancingReportsTest {
 
     @Test
     void theUnassignedValueIsThatOfTheAllocation() {
-        Client deep = Presets.find("taxonomies-deep").orElseThrow().build(Presets.DEFAULT_SEED, Presets.DEFAULT_AS_OF, 1);
-        for (TaxonomyTree tree : TaxonomyReports.taxonomies("deep", deep, null, Presets.DEFAULT_AS_OF, null).taxonomies()) {
-            RebalancingReport report = RebalancingReports.rebalancing("deep", deep, tree.id(), null, Presets.DEFAULT_AS_OF, null, BigDecimal.ZERO).orElseThrow();
-            assertEquals(tree.unassignedValue(), report.unassignedValue(), tree.name());
+        client = Presets.find("taxonomies-deep").orElseThrow().build(Presets.DEFAULT_SEED, TODAY, 1);
+        List<TaxonomyTree> trees = TaxonomyReports.taxonomies("f", client, null, TODAY, null).taxonomies();
+        assertTrue(trees.stream().anyMatch(tree -> tree.unassignedValue() != 0));
+        for (TaxonomyTree tree : trees) {
+            taxonomy = client.getTaxonomy(tree.id());
+            assertEquals(tree.unassignedValue(), report().unassignedValue(), tree.name());
         }
     }
 
