@@ -8,6 +8,7 @@ import dev.folio.core.model.DashboardModels.DashboardsResponse;
 import dev.folio.core.model.DashboardModels.SaveDashboardsRequest;
 import dev.folio.core.model.ImportModels.ImportOptions;
 import dev.folio.core.model.ImportModels.ImportResponse;
+import dev.folio.core.model.ImportModels.ImportSecurity;
 import dev.folio.core.model.ImportModels.ImportTarget;
 import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SecurityHitReport;
@@ -86,6 +87,9 @@ public class WriteRoutes {
         "Target cash account UUID; a booking in another currency goes to an account in that currency");
     private static final ApiParam TARGETS = ApiParam.string("targets",
         "Targets for single documents or banks, a JSON array of {document|bank, portfolioUuid, accountUuids}");
+    private static final ApiParam SECURITIES = ApiParam.string("securities",
+        "Securities of the file to book on instead of creating new ones, a JSON array of {key, securityUuid} with "
+            + "newSecurities[].key of a dry run");
     private static final ApiParam CONVERT_TO_DELIVERY = ApiParam.bool("convertToDelivery",
         "Book purchases and sales as deliveries, without a cash account (default false)");
     private static final ApiParam REMOVE_DIVIDENDS = ApiParam.bool("removeDividends",
@@ -301,7 +305,7 @@ public class WriteRoutes {
                 ImportResponse res = importService.importPdf(id, uploads, options, dryRun, source);
                 ctx.status(res.dryRun() ? 200 : 201);
                 return res;
-            }).form(FILES, FILE, IMPORT_DRY_RUN, SKIP_DUPLICATES, ITEMS, PORTFOLIO_UUID, ACCOUNT_UUID, TARGETS,
+            }).form(FILES, FILE, IMPORT_DRY_RUN, SKIP_DUPLICATES, ITEMS, PORTFOLIO_UUID, ACCOUNT_UUID, TARGETS, SECURITIES,
                 CONVERT_TO_DELIVERY, REMOVE_DIVIDENDS, IMPORT_NOTES, SOURCE,
                 ApiParam.bool("stream", "With dryRun: answer as NDJSON, one line per analyzed file, then the result"))
               .status(200, 201)
@@ -323,7 +327,7 @@ public class WriteRoutes {
                     id, uploads.get(0), preset, numberFormat, language, options, dryRun, source);
                 ctx.status(res.dryRun() ? 200 : 201);
                 return res;
-            }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, ITEMS, PORTFOLIO_UUID, ACCOUNT_UUID, TARGETS,
+            }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, ITEMS, PORTFOLIO_UUID, ACCOUNT_UUID, TARGETS, SECURITIES,
                 CONVERT_TO_DELIVERY, REMOVE_DIVIDENDS, IMPORT_NOTES, SOURCE,
                 ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"),
                 ApiParam.string("numberFormat", "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); "
@@ -411,18 +415,20 @@ public class WriteRoutes {
         // Not paramOrForm: an empty list means none, a missing one means all.
         String items = ctx.queryParam("items") != null ? ctx.queryParam("items") : ctx.formParam("items");
         return new ImportOptions(paramOrForm(ctx, "portfolioUuid"), paramOrForm(ctx, "accountUuid"),
-            importTargets(paramOrForm(ctx, "targets")), parseImportBool(ctx, "skipDuplicates", true),
+            jsonList(ctx, "targets", ImportTarget[].class, "{document|bank, portfolioUuid, accountUuids}"),
+            jsonList(ctx, "securities", ImportSecurity[].class, "{key, securityUuid}"), parseImportBool(ctx, "skipDuplicates", true),
             items == null ? null : Stream.of(items.split(",")).map(String::trim).filter(id -> !id.isEmpty()).toList(),
             parseImportBool(ctx, "convertToDelivery", false), parseImportBool(ctx, "removeDividends", false),
             parseImportBool(ctx, "importNotes", true));
     }
 
-    private static List<ImportTarget> importTargets(String json) {
+    private static <T> List<T> jsonList(Context ctx, String name, Class<T[]> type, String element) {
+        String json = paramOrForm(ctx, name);
         if (json == null) return List.of();
         try {
-            return List.of(LENIENT.readValue(json, ImportTarget[].class));
+            return List.of(LENIENT.readValue(json, type));
         } catch (JsonProcessingException | NullPointerException e) {
-            throw new InvalidQueryException("Invalid 'targets': expected a JSON array of {document|bank, portfolioUuid, accountUuids}.");
+            throw new InvalidQueryException("Invalid '" + name + "': expected a JSON array of " + element + ".");
         }
     }
 

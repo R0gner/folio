@@ -18,6 +18,12 @@ import type { NewSecurityParams } from '@/lib/routes';
 export const PICKER_ROW =
   'w-full flex items-center gap-3 min-h-[52px] px-5 py-2.5 text-left hover:bg-surface-hover active:bg-surface-hover disabled:opacity-60 focus:outline-none focus-visible:bg-surface-hover cursor-pointer';
 
+/**
+ * Who wants the security that is searched online, see `useNewSecurity`; a function for who has to put something
+ * away before that page opens.
+ */
+type OnlineSearch = Omit<NewSecurityParams, 'q'> | ((text: string) => void);
+
 interface SecurityPickerSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,21 +32,21 @@ interface SecurityPickerSheetProps {
   offered: (security: InstrumentMetadata) => boolean;
   onPick: (uuid: string) => void;
   disabled?: boolean;
-  error?: ReactNode;
+  /** Above the list. */
+  intro?: ReactNode;
   /** Sign at the end of a row. */
   icon: (uuid: string) => LucideIcon | null;
-  /** Who wants the security that is searched online, see `useNewSecurity`. */
-  search: Omit<NewSecurityParams, 'q'>;
+  search: OnlineSearch;
 }
 
 /** Last row of a picker's list: leaves for "New security". */
-export function SearchOnlineRow({ text, search }: { text: string; search: Omit<NewSecurityParams, 'q'> }) {
+export function SearchOnlineRow({ text, search }: { text: string; search: OnlineSearch }) {
   const { t } = useTranslation();
   const openNewSecurity = useOpenNewSecurity();
   return (
     <button
       type="button"
-      onClick={() => openNewSecurity({ ...search, q: text })}
+      onClick={() => (typeof search === 'function' ? search(text) : openNewSecurity({ ...search, q: text }))}
       className={cn(PICKER_ROW, '-mx-5 w-[calc(100%+2.5rem)] border-t border-border text-sm font-medium text-accent')}
     >
       <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -51,7 +57,7 @@ export function SearchOnlineRow({ text, search }: { text: string; search: Omit<N
 
 /** Picks a security of the file. Any other one is searched online: that leaves for "New security" and comes back. */
 export function SecurityPickerSheet(props: SecurityPickerSheetProps) {
-  const { open, onOpenChange, title, offered, onPick, disabled, error, icon, search } = props;
+  const { open, onOpenChange, title, offered, onPick, disabled, intro, icon, search } = props;
   const { t } = useTranslation();
   const query = useInstrumentsQuery(open);
   const [typed, setTyped] = useState('');
@@ -76,7 +82,7 @@ export function SecurityPickerSheet(props: SecurityPickerSheetProps) {
       pinned={<SearchInput value={typed} onValueChange={setTyped} label={t('securityPicker.search')} />}
     >
       <div className="space-y-3">
-        {error}
+        {intro}
         <QueryState query={query} loading={<ListSkeleton rows={3} rowClassName="h-10" />}>
           {() =>
             candidates.length === 0 ? (

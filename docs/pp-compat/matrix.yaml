@@ -1770,11 +1770,11 @@ features:
     status: partial
     since: 0.2.1
     note: Vorschau, Depot und ein Konto je Währung, je Bank oder Datei; Einträge einzeln wählbar (Duplikate abgewählt, Fehler gesperrt wie in PP); Optionen Einlieferung statt Kauf, Dividende entnehmen, Notizen;
-      Gegenkonto von Umbuchungen automatisch; keine Wertpapierzuordnung
+      Gegenkonto von Umbuchungen automatisch
   api:
     status: partial
     since: 0.2.1
-    note: dryRun, skipDuplicates, items (einzelne Einträge), targets (Depot/Konten je Dokument oder Bank), convertToDelivery, removeDividends, importNotes; keine Wertpapierzuordnung
+    note: dryRun, skipDuplicates, items (einzelne Einträge), targets (Depot/Konten je Dokument oder Bank), convertToDelivery, removeDividends, importNotes, securities (Zuordnung)
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: ReviewExtractedItemsPage, ImportController'
@@ -1791,12 +1791,12 @@ features:
   edit:
     status: partial
     since: 0.2.1
-    note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); ab 0.3.4 nennt die Vorschau neue Wertpapiere mit ISIN und führt je Wertpapier zur Online-Suche mit Kursquelle;
-      keine manuelle Zuordnung zu bestehenden
+    note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); ab 0.3.4 nennt die Vorschau neue Wertpapiere und führt je Wertpapier zur Online-Suche mit Kursquelle;
+      Zuordnung zu einem bestehenden wählbar und für den nächsten Import gemerkt
   api:
     status: partial
     since: 0.2.1
-    note: Wie UI (newSecurity je Eintrag, ab 0.3.4); keine Kursquelle für neue Wertpapiere, außer vorher mit instrument.createFromSearch angelegt
+    note: Wie UI (newSecurities, securities); keine Kursquelle für neue Wertpapiere, außer vorher mit instrument.createFromSearch angelegt
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: SelectSecurityPage'

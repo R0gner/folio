@@ -366,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const searchForImport = (state: PausedImport) => {
     pausedImport.current = { at: location.key, fileId: selectedFileId, state };
     handleImportModalOpenChange(false);
-    openNewSecurity({ q: state.isin, returnTo: IMPORT_RETURN });
+    openNewSecurity({ q: state.search.text, returnTo: IMPORT_RETURN });
   };
   useEffect(() => {
     const paused = pausedImport.current;

@@ -45,14 +45,14 @@ public class ImportService {
                                     boolean dryRun, String source) throws IOException {
         ChangesetResponse res = executor.executeOne(fileId, executor.catalog().get("import.csv"),
             new ImportOps.CsvInput(upload, preset, numberFormat, language,
-                options.portfolioUuid(), options.accountUuid(), options.targets(),
+                options.portfolioUuid(), options.accountUuid(), options.targets(), options.securities(),
                 options.skipDuplicates(), options.items(), options.convertToDelivery(), options.removeDividends(), options.importNotes()),
             dryRun, defaultSource(source, "csv-import"));
         return toResponse(fileId, res);
     }
 
     private static ImportOps.PdfInput pdfInput(List<UploadedFile> uploads, ImportOptions options) {
-        return new ImportOps.PdfInput(uploads, options.portfolioUuid(), options.accountUuid(), options.targets(),
+        return new ImportOps.PdfInput(uploads, options.portfolioUuid(), options.accountUuid(), options.targets(), options.securities(),
                 options.skipDuplicates(), options.items(), options.convertToDelivery(), options.removeDividends(), options.importNotes());
     }
 
@@ -61,7 +61,7 @@ public class ImportService {
         // A preview reports what would be imported in 'items'; importedCount counts committed items only.
         int imported = res.dryRun() || res.backupId() == null ? 0 : r.importedCount();
         return new ImportResponse(fileId, res.dryRun(), res.revision(), res.backupId(),
-            imported, r.skippedDuplicates(), r.files(), r.items());
+            imported, r.skippedDuplicates(), r.files(), r.items(), r.newSecurities());
     }
 
     private static String defaultSource(String source, String fallback) {

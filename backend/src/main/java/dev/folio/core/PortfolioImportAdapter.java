@@ -465,6 +465,20 @@ public class PortfolioImportAdapter {
         });
     }
 
+    /** The file's securities by the key of the document's one they stand for. */
+    private static Map<String, Security> assignedSecurities(Client client, List<ImportSecurity> chosen) {
+        Map<String, Security> assigned = new HashMap<>();
+        for (ImportSecurity choice : chosen == null ? List.<ImportSecurity>of() : chosen) {
+            if (trimToNull(choice.key()) == null || trimToNull(choice.securityUuid()) == null) {
+                throw new CoreValidationException("Every entry of 'securities' needs a key and a securityUuid.");
+            }
+            assigned.put(choice.key(), client.getSecurities().stream()
+                .filter(s -> s.getUUID().equals(choice.securityUuid())).findFirst()
+                .orElseThrow(() -> new CoreValidationException("Security not found: " + choice.securityUuid())));
+        }
+        return assigned;
+    }
+
     private static Set<Security> securitiesOf(Client client) {
         Set<Security> known = Collections.newSetFromMap(new IdentityHashMap<>());
         known.addAll(client.getSecurities());
@@ -500,6 +514,8 @@ public class PortfolioImportAdapter {
         insertAction.setRemoveDividends(Boolean.TRUE.equals(options.removeDividends()));
 
         Set<Security> known = securitiesOf(client);
+        Map<String, Security> assigned = assignedSecurities(client, options.securities());
+        Map<String, ImportNewSecurity> newSecurities = new LinkedHashMap<>();
         List<ImportedItemPreview> previews = new ArrayList<>();
         List<Extractor.Item> toInsertSecurity = new ArrayList<>();
         Map<Extractor.Item, ImportAction.Context> toInsertTransactions = new LinkedHashMap<>();
@@ -512,11 +528,21 @@ public class PortfolioImportAdapter {
 
         int idx = 0;
         for (ExtractedRecord rec : extracted) {
-            Extractor.Item item = Boolean.TRUE.equals(options.convertToDelivery()) ? asDelivery(rec.item()) : rec.item();
-            if (item instanceof Extractor.SecurityItem) {
-                toInsertSecurity.add(item);
+            String newKey = rec.item().getSecurity() == null || known.contains(rec.item().getSecurity()) ? null
+                : securityKey(rec.item().getSecurity());
+            if (rec.item() instanceof Extractor.SecurityItem) {
+                if (!assigned.containsKey(newKey)) toInsertSecurity.add(rec.item());
                 continue;
             }
+            if (newKey != null) {
+                Security named = rec.item().getSecurity();
+                Security instead = assigned.get(newKey);
+                newSecurities.putIfAbsent(newKey, new ImportNewSecurity(newKey, named.getName(), trimToNull(named.getIsin()),
+                    trimToNull(named.getWkn()), trimToNull(named.getTickerSymbol()), named.getCurrencyCode(),
+                    instead == null ? null : instead.getUUID()));
+                if (instead != null) rec.item().setSecurity(instead);
+            }
+            Extractor.Item item = Boolean.TRUE.equals(options.convertToDelivery()) ? asDelivery(rec.item()) : rec.item();
             String id = rec.document() + "-" + positions.merge(rec.document(), 1, Integer::sum);
             if (item.isSkipped()) {
                 continue;
@@ -563,7 +589,7 @@ public class PortfolioImportAdapter {
             }
 
             boolean newSecurity = item.getSecurity() != null && !known.contains(item.getSecurity());
-            previews.add(toPreview(id, idx++, rec.filename(), item, newSecurity, importable, isDup, dupReason, sameDocumentAs, warnings, destination));
+            previews.add(toPreview(id, idx++, rec.filename(), item, newSecurity, newKey, importable, isDup, dupReason, sameDocumentAs, warnings, destination));
         }
 
         List<String> refused = chosen == null ? List.of() : chosen.stream().filter(id -> !importableIds.contains(id)).sorted().toList();
@@ -598,7 +624,8 @@ public class PortfolioImportAdapter {
                 .toList();
             return file.withTarget(portfolio == null ? null : portfolio.getUUID(), accounts);
         }).toList();
-        return new ImportCoreResult(importedCount, skippedDuplicates, createdUuids, files, previews);
+        return new ImportCoreResult(importedCount, skippedDuplicates, createdUuids, files, previews,
+            List.copyOf(newSecurities.values()));
     }
 
     /**
@@ -655,7 +682,7 @@ public class PortfolioImportAdapter {
     }
 
     private static ImportedItemPreview toPreview(String id, int index, String filename, Extractor.Item item,
-                                                 boolean newSecurity, boolean importable, boolean duplicate, String dupReason, String sameDocumentAs,
+                                                 boolean newSecurity, String newSecurityKey, boolean importable, boolean duplicate, String dupReason, String sameDocumentAs,
                                                  List<String> warnings, Destination destination) {
         Annotated subject = item.getSubject();
         Security sec = item.getSecurity();
@@ -689,6 +716,7 @@ public class PortfolioImportAdapter {
             sec != null ? trimToNull(sec.getIsin()) : null,
             sec != null ? trimToNull(sec.getTickerSymbol()) : null,
             newSecurity,
+            newSecurityKey,
             shares,
             round2(amount),
             round2(fees),
