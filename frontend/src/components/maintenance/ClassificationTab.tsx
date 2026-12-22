@@ -149,7 +149,7 @@ function AssignmentForm({
                   busy={mutation.isPending}
                   disabled={!valid}
                   onClick={() =>
-                    mutation.mutate([
+                    draft.save(mutation, [
                       {
                         op: 'taxonomy.assign',
                         input: {
@@ -157,7 +157,7 @@ function AssignmentForm({
                           assignments: [{ uuid, categories: rows.map((r, i) => ({ categoryId: r.categoryId, weight: weights[i] ?? 10000 })) }],
                         },
                       },
-                    ], { onSuccess: () => draft.reset() })
+                    ])
                   }
                 >
                   {t('data.save')}

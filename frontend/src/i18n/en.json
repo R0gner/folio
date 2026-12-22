@@ -1583,6 +1583,7 @@
     "negativeNotInChart": "Negative values not shown"
   },
   "data": {
+    "missing": "Missing: {{field}}",
     "delete": "Delete",
     "cancel": "Cancel",
     "discard": "Discard",
@@ -1648,6 +1649,7 @@
       "toAccount": "To account",
       "total": "Total",
       "fxRate": "Exchange rate ({{to}} per {{from}})",
+      "fxRateShort": "Exchange rate",
       "fxRateTransfer": "Exchange rate ({{to}} per {{from}})",
       "notANumber": "Not a valid number",
       "duplicate": "Duplicate",
@@ -2115,7 +2117,6 @@
     "urlHint": "Placeholders: {ISIN}, {TICKER}, {WKN}, {DATE:yyyy-MM-dd}, {PAGE}",
     "more": "More settings",
     "default": "Default",
-    "missing": "Missing: {{field}}",
     "testLatest": "Live quote: {{price}} on {{date}}.",
     "testLatestNone": "No live quote found.",
     "label": {

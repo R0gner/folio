@@ -214,9 +214,8 @@ function GroupEditor({
             ...(draft.changed.shares !== undefined && { elements }),
           },
         };
-    mutation.mutate([change], {
+    draft.save(mutation, [change], {
       onSuccess: (res) => {
-        draft.reset();
         onSaved(res.results[0]?.uuid ?? target);
       },
     });
@@ -288,9 +287,8 @@ function GroupEditor({
         tone="danger"
         busy={mutation.isPending}
         onConfirm={() =>
-          mutation.mutate([{ op: 'clientFilter.delete', input: { uuid: target } }], {
+          draft.save(mutation, [{ op: 'clientFilter.delete', input: { uuid: target } }], {
             onSuccess: () => {
-              draft.reset();
               setConfirmDelete(false);
               onClosed();
             },

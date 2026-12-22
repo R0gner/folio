@@ -839,9 +839,8 @@ function CategoryEditor({
       if (c.parentId !== undefined) input.parentId = targetParent;
       change = { op: 'category.update', input };
     }
-    mutation.mutate([change], {
+    draft.save(mutation, [change], {
       onSuccess: (res) => {
-        draft.reset();
         const id = isNew ? res.results[0]?.uuid : categoryId;
         if (id) onSaved(id);
       },
@@ -1187,9 +1186,8 @@ function CategoryEditor({
         busy={mutation.isPending}
         error={mutation.isError ? mutation.error : undefined}
         onConfirm={() =>
-          mutation.mutate([{ op: 'category.delete', input: { taxonomyId: taxonomy.id, id: categoryId } }], {
+          draft.save(mutation, [{ op: 'category.delete', input: { taxonomyId: taxonomy.id, id: categoryId } }], {
             onSuccess: () => {
-              draft.reset();
               setConfirmDelete(false);
               onDeleted();
             },

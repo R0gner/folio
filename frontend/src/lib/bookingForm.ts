@@ -140,6 +140,10 @@ export function fromDraft(d: TransactionDraft, locale: string): BookingValues {
   };
 }
 
+/** A depot transfer moves no money, so its amount may stay empty; everywhere else empty means forgotten. */
+const bookingAmount = (v: BookingValues, locale: string) =>
+  v.type === 'SECURITY_TRANSFER' && !v.amount.trim() ? 0 : parseNumber(v.amount, locale);
+
 /** Field that blocks saving, or null when the form is complete (the server validates everything again). */
 export function missingField(v: BookingValues, locale: string): keyof BookingValues | null {
   const f = fieldsOf(v.type);
@@ -148,7 +152,8 @@ export function missingField(v: BookingValues, locale: string): keyof BookingVal
   if (f.depot && !v.portfolioUuid) return 'portfolioUuid';
   if (f.toDepot && !v.toPortfolioUuid) return 'toPortfolioUuid';
   if (f.account && !v.accountUuid) return 'accountUuid';
-  if (f.fromToAccount && (!v.fromAccountUuid || !v.toAccountUuid)) return 'toAccountUuid';
+  if (f.fromToAccount && !v.fromAccountUuid) return 'fromAccountUuid';
+  if (f.fromToAccount && !v.toAccountUuid) return 'toAccountUuid';
   // Every visible number field must parse: an unreadable price, fee or tax would otherwise be dropped silently.
   const typed = (field: 'shares' | 'price' | 'fees' | 'taxes' | 'fxRate') => v[field].trim() !== '' && parseNumber(v[field], locale) === null;
   for (const field of ['shares', 'price', 'fees', 'taxes', 'fxRate'] as const) {
@@ -156,7 +161,7 @@ export function missingField(v: BookingValues, locale: string): keyof BookingVal
   }
   if (f.shares && groupOf(v.type).id !== 'dividend' && !(parseNumber(v.shares, locale) ?? 0)) return 'shares';
   // '0' and '-0' parse but book nothing (#502); only deliveries and depot transfers may carry no value.
-  const amount = parseNumber(v.amount, locale);
+  const amount = bookingAmount(v, locale);
   const zeroOk = v.type === 'DELIVERY_INBOUND' || v.type === 'DELIVERY_OUTBOUND' || v.type === 'SECURITY_TRANSFER';
   if (amount === null || amount < 0 || (amount === 0 && !zeroOk)) return 'amount';
   return null;
@@ -170,7 +175,7 @@ function toInput(v: BookingValues, locale: string): Record<string, unknown> {
     type: v.type,
     date: v.date,
     time: v.time || '00:00',
-    amount: num(v.amount),
+    amount: bookingAmount(v, locale),
     note: v.note.trim(),
   };
   if (f.security) input.securityUuid = v.securityUuid;

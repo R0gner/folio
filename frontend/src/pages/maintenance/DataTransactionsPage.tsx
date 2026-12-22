@@ -235,9 +235,8 @@ function BookingForm({
   // Different currencies need a rate: without one the total would be computed at 1 (#518).
   const missing = missingField(v, locale) ?? (currenciesDiffer && !((parseNumber(v.fxRate, locale) ?? 0) > 0) ? 'fxRate' : null);
   const save = () =>
-    mutation.mutate(toChanges(v, locale, isNew ? undefined : target), {
+    draft.save(mutation, toChanges(v, locale, isNew ? undefined : target), {
       onSuccess: (res) => {
-        draft.reset();
         // An update re-books the transaction under a new UUID (result.uuid); a create names it in results[].uuid.
         const first = res.results[0];
         const uuid = isNew ? first?.uuid : ((first?.result as { uuid?: string } | null)?.uuid ?? first?.uuid);
@@ -245,9 +244,8 @@ function BookingForm({
       },
     });
   const remove = () =>
-    mutation.mutate([{ op: 'transaction.delete', input: { uuid: target } }], {
+    draft.save(mutation, [{ op: 'transaction.delete', input: { uuid: target } }], {
       onSuccess: () => {
-        draft.reset();
         setConfirmDelete(false);
         onClosed();
       },
@@ -260,7 +258,22 @@ function BookingForm({
   const heading = title ?? `${t(`transactions.types.${v.type}`)} · ${security?.name ?? bookingAccount?.name ?? ''}`;
   if (stored && amountsHidden) return <AmountsGate variant="detail" title={heading} />;
 
-  const amountLabel = `${t(f.price ? 'data.transactions.total' : 'transactions.amount')}${bookingCurrency ? ` (${bookingCurrency})` : ''}`;
+  const labels: Partial<Record<keyof BookingValues, string>> = {
+    date: t('transactions.date'),
+    securityUuid: t('transactions.security'),
+    portfolioUuid: f.toDepot ? t('data.transactions.fromDepot') : t('transactions.portfolio'),
+    toPortfolioUuid: t('data.transactions.toDepot'),
+    accountUuid: f.depot ? t('data.transactions.counterAccount') : t('transactions.cashAccount'),
+    fromAccountUuid: t('data.transactions.fromAccount'),
+    toAccountUuid: t('data.transactions.toAccount'),
+    shares: t('transactions.shares'),
+    price: t('sheet.price'),
+    fees: t('transactions.fees'),
+    taxes: t('transactions.taxes'),
+    fxRate: t('data.transactions.fxRateShort'),
+    amount: t(f.price ? 'data.transactions.total' : 'transactions.amount'),
+  };
+  const amountLabel = `${labels.amount}${bookingCurrency ? ` (${bookingCurrency})` : ''}`;
 
   return (
     <>
@@ -284,7 +297,7 @@ function BookingForm({
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
-        canSave={missing === null}
+        blocked={missing ? t('data.missing', { field: labels[missing] }) : undefined}
         extraActions={
           !isNew && (
             <Button type="button" variant="ghost" onClick={() => onDuplicate(target)} disabled={draft.dirty}>
@@ -341,7 +354,7 @@ function BookingForm({
           <FieldRow>
             {f.depot && (
               <AccountSelect
-                label={f.toDepot ? t('data.transactions.fromDepot') : t('transactions.portfolio')}
+                label={labels.portfolioUuid!}
                 value={v.portfolioUuid}
                 onChange={setDepot}
                 options={activeOrSelected(accounts.portfolios, v.portfolioUuid)}
@@ -349,7 +362,7 @@ function BookingForm({
             )}
             {f.toDepot && (
               <AccountSelect
-                label={t('data.transactions.toDepot')}
+                label={labels.toPortfolioUuid!}
                 value={v.toPortfolioUuid}
                 onChange={(next) => setField('toPortfolioUuid', next)}
                 options={activeOrSelected(accounts.portfolios, v.toPortfolioUuid).filter((p) => p.uuid !== v.portfolioUuid)}
@@ -357,7 +370,7 @@ function BookingForm({
             )}
             {f.account && (
               <AccountSelect
-                label={f.depot ? t('data.transactions.counterAccount') : t('transactions.cashAccount')}
+                label={labels.accountUuid!}
                 value={v.accountUuid}
                 onChange={(next) => setField('accountUuid', next)}
                 options={activeOrSelected(accounts.accounts, v.accountUuid)}
@@ -367,14 +380,14 @@ function BookingForm({
             {f.fromToAccount && (
               <>
                 <AccountSelect
-                  label={t('data.transactions.fromAccount')}
+                  label={labels.fromAccountUuid!}
                   value={v.fromAccountUuid}
                   onChange={(next) => setField('fromAccountUuid', next)}
                   options={activeOrSelected(accounts.accounts, v.fromAccountUuid)}
                   withCurrency
                 />
                 <AccountSelect
-                  label={t('data.transactions.toAccount')}
+                  label={labels.toAccountUuid!}
                   value={v.toAccountUuid}
                   onChange={(next) => setField('toAccountUuid', next)}
                   options={activeOrSelected(accounts.accounts, v.toAccountUuid).filter((a) => a.uuid !== v.fromAccountUuid)}

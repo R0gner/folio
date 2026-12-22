@@ -236,9 +236,7 @@ function FileEditor({
           </>
         }
         onSubmit={() =>
-          mutation.mutate([{ op: 'file.update', input: { baseCurrency: draft.values.baseCurrency } }], {
-            onSuccess: () => draft.reset(),
-          })
+          draft.save(mutation, [{ op: 'file.update', input: { baseCurrency: draft.values.baseCurrency } }])
         }
         dirty={draft.dirty}
         isNew={false}

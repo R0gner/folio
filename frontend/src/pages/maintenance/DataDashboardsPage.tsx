@@ -139,11 +139,11 @@ function NewDashboard({ data, onReload }: { data: DashboardsResponse; onReload: 
   const create = () => {
     const widgets = copied ? copied.widgets : templateWidgets(template);
     const created = { name: name.trim(), period: copied?.period ?? null, filter: copied?.filter ?? null, widgets };
-    save.mutate(
+    draft.save(
+      save,
       { dashboards: [...dashboards, created], version },
       {
         onSuccess: (res) => {
-          draft.reset();
           const { id } = res.dashboards[res.dashboards.length - 1];
           // Nothing to look at yet: straight on to adding tiles.
           navigate(widgets.length > 0 ? dashboardPath(id) : dataDashboardPath(id), { replace: true });

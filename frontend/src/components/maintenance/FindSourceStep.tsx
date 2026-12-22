@@ -13,7 +13,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDataChangesMutation, useStoredInstrumentQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { useQuotePreviews, useSearchHitQuery } from '@/hooks/useSecuritySearch';
 import { overlayHistory } from '@/hooks/useOverlayEntry';
-import { clearStoredDraft } from '@/hooks/useDraft';
+import { holdStoredDraft } from '@/hooks/useDraft';
 import { formatDate, formatPrice } from '@/lib/format';
 import { dataSecurityPath } from '@/lib/routes';
 import { MANUAL_QUOTES, currentOffer, feedDraftKey, fileHitKey, isSilent, listingId, listingsIn, preselectOffer } from '@/lib/securitySearch';
@@ -143,14 +143,13 @@ function OfferForm({
             ? t('findSource.otherCurrency', { quoted: quoted ?? '?', currency: security.currency })
             : undefined;
 
-  const save = () =>
-    mutation.mutate([{ op: 'instrument.setQuoteSource', input: { uuid: security.uuid, offer } }], {
-      onSuccess: () => {
-        // Unsaved edits of the old source must not lie over the new one.
-        clearStoredDraft(feedDraftKey(selectedFileId, security.uuid));
-        leave();
-      },
-    });
+  const save = () => {
+    // Unsaved edits of the old source must not lie over the new one.
+    const putBack = holdStoredDraft(feedDraftKey(selectedFileId, security.uuid));
+    mutation
+      .mutateAsync([{ op: 'instrument.setQuoteSource', input: { uuid: security.uuid, offer } }], { onSuccess: leave })
+      .catch(putBack);
+  };
 
   return (
     <EditorPane

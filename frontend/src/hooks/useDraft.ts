@@ -8,8 +8,27 @@ export interface Draft<T extends object> {
   /** Fields whose edited value differs from the stored one (what a save sends). */
   changed: Partial<T>;
   dirty: boolean;
-  /** Drops every unsaved edit (Discard, or after a successful save). */
+  /** Drops every unsaved edit (Discard). */
   reset: () => void;
+  /** Takes the stored edits away while a save runs; the returned function puts them back (`holdStoredDraft`). */
+  hold: () => () => void;
+  /**
+   * Runs the mutation that saves (or deletes) what the draft is about and settles the draft with it, also when the
+   * mask is left while it runs. The callbacks only run while the mask is open, like those of `mutate`.
+   */
+  save: <V, R>(mutation: DraftMutation<V, R>, variables: V, callbacks?: SaveCallbacks<R>) => void;
+}
+
+interface SaveCallbacks<R> {
+  onSuccess?: (result: R) => void;
+  onError?: () => void;
+  /** Further drafts the same mutation saves. */
+  also?: readonly Pick<Draft<object>, 'reset' | 'hold'>[];
+}
+
+/** The part of a TanStack mutation `Draft.save` needs. */
+interface DraftMutation<V, R> {
+  mutateAsync: (variables: V, callbacks: { onSuccess: (result: R) => void; onError: () => void }) => Promise<R>;
 }
 
 export interface DraftOptions {
@@ -28,6 +47,18 @@ export const sameValue = (a: unknown, b: unknown): boolean =>
 export function clearStoredDraft(key: string, clearPrefix?: string): void {
   persistentStore.write(key, undefined);
   if (clearPrefix) persistentStore.removePrefix(clearPrefix);
+}
+
+/**
+ * Takes a draft out of the storage while its save runs: opened again in the meantime, the mask starts empty instead
+ * of with what is being saved. After a failed save the returned function puts it back, unless there is a newer one.
+ */
+export function holdStoredDraft(key: string, clearPrefix?: string): () => void {
+  const held = persistentStore.read<unknown>(key, undefined);
+  clearStoredDraft(key, clearPrefix);
+  return () => {
+    if (held !== undefined && persistentStore.read<unknown>(key, undefined) === undefined) persistentStore.write(key, held);
+  };
 }
 
 /**
@@ -57,5 +88,20 @@ export function useDraft<T extends object>(key: string, stored: T, opts: DraftOp
     clearStoredDraft(key, clearPrefix);
     setEdits({});
   }, [key, clearPrefix, setEdits]);
-  return { values, set, changed, dirty: Object.keys(changed).length > 0, reset };
+  const hold = useCallback(() => holdStoredDraft(key, clearPrefix), [key, clearPrefix]);
+  const save: Draft<T>['save'] = (mutation, variables, { onSuccess, onError, also = [] } = {}) => {
+    const drafts = [{ reset, hold }, ...also];
+    const putBack = drafts.map((d) => d.hold());
+    mutation
+      .mutateAsync(variables, {
+        onSuccess: (result) => {
+          drafts.forEach((d) => d.reset());
+          onSuccess?.(result);
+        },
+        onError: () => onError?.(),
+      })
+      // On the promise: TanStack skips the callbacks once the mask is gone. The mutation itself shows the error.
+      .catch(() => putBack.forEach((restore) => restore()));
+  };
+  return { values, set, changed, dirty: Object.keys(changed).length > 0, reset, hold, save };
 }
