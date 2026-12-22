@@ -27,11 +27,18 @@ quotes. Operations run under the file's write lock (ADR 0002), and a slow feed m
 5. **Quotes of a new security load after the commit.** `QuoteUpdateService` downloads them on detached copies
    without a lock and then saves like the nightly refresh: write lock, optimistic guard, atomic save, no snapshot,
    audit entry with source `folio`. Prices are dropped when the feed was changed in the meantime.
+6. **A download that depends on the file is planned under the lock and sent without it.** A quote refresh needs feed
+   settings and stored prices, which `preparation()` cannot see, and refs may be bound only by the same changeset. So
+   the operation asks for it in the preview (`OpContext.downloaded`), on copies of the securities. `MutationExecutor`
+   then releases the lock, sends the requests, takes the lock again, previews once more on the file as it is now and
+   commits. The nightly refresh and the first quotes of a new security do the same without a changeset. The answers
+   are stored in the live security only if its quote settings and prices are still the ones the feeds were asked with.
 
 ## Consequences
 
 - Creating answers without waiting for a download. The quotes arrive with a later revision; if the download fails,
   the security stays, the failure appears under Alerts and the next refresh tries again.
+- Reads and edits of a file never wait for a quote feed. Refreshes of the same file run one after the other.
 - A preparation sees the raw input: refs of the same changeset are not bound yet.
 - An offer can disappear between search and creation (`search-offer-gone`), and a source can be down
   (`search-source-unavailable`). Nothing is written then.

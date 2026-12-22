@@ -21,16 +21,13 @@ import dev.folio.core.report.TransactionReports;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.SaveFlag;
-import name.abuchen.portfolio.model.Security;
 import org.eclipse.core.runtime.NullProgressMonitor;
 
 /**
@@ -82,46 +79,6 @@ public class PortfolioClientAdapter {
     /** Writes a brand-new file: PP compressed binary format (what PP itself loads back), or XML when {@code xml}. */
     public void saveNew(Client client, Path targetFile, boolean xml) throws IOException {
         ClientFactory.saveAs(client, targetFile.toFile(), null, xml ? EnumSet.of(SaveFlag.XML) : EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED));
-    }
-
-    public QuoteRefreshCoreResult refreshQuotes(Client client) {
-        return refreshQuotes(client, feedId -> true);
-    }
-
-    /**
-     * Refreshes the quotes of every active security (see {@link QuoteDownload}). A feed that cannot work yet
-     * ({@code feedReady} false, i.e. credentials missing) is not sent to the provider; its securities are
-     * counted in {@code missingCredentials}.
-     */
-    public QuoteRefreshCoreResult refreshQuotes(Client client, Predicate<String> feedReady) {
-        List<Security> active = client.getSecurities().stream().filter(s -> !s.isRetired()).toList();
-        int updated = 0;
-        int failed = 0;
-        int skipped = client.getSecurities().size() - active.size();
-        int missingCredentials = 0;
-        List<String> errors = new ArrayList<>();
-        List<QuoteFailure> failures = new ArrayList<>();
-        List<String> replacedSeries = new ArrayList<>();
-        Set<String> needsLogin = feedReady.test(QuoteSourceCatalog.PP) ? Set.of()
-            : QuoteSourceCatalog.usage(client).getOrDefault(QuoteSourceCatalog.PP, Set.of());
-
-        List<QuoteDownload.Result> results = QuoteDownload.run(active, (security, feedId) ->
-            QuoteSourceCatalog.PP.equals(feedId) ? !needsLogin.contains(security.getUUID()) : feedReady.test(feedId));
-        for (int i = 0; i < active.size(); i++) {
-            Security security = active.get(i);
-            QuoteDownload.Result result = results.get(i);
-            if (!result.asked()) skipped++;
-            if (result.missingCredentials()) missingCredentials++;
-            if (result.changed()) updated++;
-            if (result.seriesReplaced()) replacedSeries.add(security.getName());
-            if (!result.failures().isEmpty()) failed++;
-            for (QuoteDownload.Failure f : result.failures()) {
-                errors.add(security.getName() + ": " + f.message());
-                failures.add(new QuoteFailure(security.getUUID(), security.getName(), f.feedId(), f.message()));
-            }
-        }
-
-        return new QuoteRefreshCoreResult(updated, failed, skipped, errors, failures, missingCredentials, replacedSeries);
     }
 
     public AccountsSummary computeAccounts(String fileId, Client client, LocalDate asOf, String currency) {

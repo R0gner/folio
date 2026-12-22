@@ -6,7 +6,7 @@
 //   PersistenceService.saveAtomically / createPreWriteSnapshot / restoreBackup / deleteFile / verifyOptimisticGuard
 //   MutationExecutor.execute (commit of every changeset; the preview on a copy only reads the file)
 //   MutationExecutor.rollbackFromSnapshotOrPoison (rollback on failed write)
-//   QuoteUpdateService.refreshFile (non-structural save) / rollbackFromDiskOrPoison
+//   QuoteUpdateService.refreshWithoutSnapshot (non-structural save) / rollbackFromDiskOrPoison
 //   WriteService.createFile / deleteFile (including delete -> immediate recreate)
 //   PortfolioRegistry.loadOrReloadFile / watcher debounce task / removeFile / unregisterUnderWriteLock
 // A file read is one atomic step; two reads of the same file (hash, then parse) are two steps.
@@ -36,7 +36,7 @@ const FLAGS = {
   parseMatchesHash:  'reloads (watcher, quote rollback) hash the file again after parsing it and drop the parse when the SHA changed (the parse may be newer than the fingerprint)',
   snapshotIsLoaded:  'createPreWriteSnapshot refuses (409) when the copied snapshot is not exactly the loaded content, so a write rollback from it restores the loaded state',
   rollbackFallback:  'if a rollback cannot load a clean Client (snapshot or file unreadable), the portfolio is poisoned (503) instead of serving the mutated Client',
-  quoteRollback:      'QuoteUpdateService.refreshFile rolls back the in-memory Client when its save fails',
+  quoteRollback:      'QuoteUpdateService.refreshWithoutSnapshot rolls back the in-memory Client when its save fails',
   watcherLocked:      'the watcher computes the disk fingerprint and parses the file under the write lock, from the same bytes',
   deleteGuard:        'deleteFile verifies the optimistic guard before taking a pre-delete snapshot or unlinking the live file',
   deleteSnapshot:     'deleteFile(deleteBackups=false) creates and fsyncs a final pre-delete snapshot of the live file before unlinking it',
@@ -177,7 +177,7 @@ function successors(s, F) {
       step('Folio', 'a changeset commit (MutationExecutor.execute) acquires the write lock', (n) => {
         n.ops++; n.lock = 'F'; n.f = { op: 'WRITE', pc: 'snapGuard' };
       });
-      step('Folio', 'POST /quotes/refresh (QuoteUpdateService.refreshFile) acquires the write lock', (n) => {
+      step('Folio', 'the nightly quote refresh (QuoteUpdateService.refreshWithoutSnapshot) acquires the write lock', (n) => {
         n.ops++; n.lock = 'F'; n.f = { op: 'QUOTE', pc: 'qMutate' };
       });
       for (const sn of s.snaps) {
@@ -264,7 +264,7 @@ function successors(s, F) {
         });
         break;
       case 'qMutate':
-        step('Folio', 'PortfolioClientAdapter.refreshQuotes mutates the live Client (new prices)', (n) => {
+        step('Folio', 'QuoteRefresh.store mutates the live Client (new prices)', (n) => {
           n.mem.dirty = true; n.f.prevLoaded = n.mem.loaded; n.f.pc = 'saveGuard';
         });
         break;
@@ -336,7 +336,7 @@ function successors(s, F) {
             rollbackFailure(s, F, step, `rollbackFromSnapshotOrPoison: parse of snapshot ${tokName(s, f.snapTok)} fails`);
           }
         } else if (!F.quoteRollback) {
-          step('Folio', 'refreshFile propagates the save error; write lock released WITHOUT rolling back the Client', (n) => {
+          step('Folio', 'refreshWithoutSnapshot propagates the save error; write lock released WITHOUT rolling back the Client', (n) => {
             n.tmp = null; release(n);
           });
         } else if (F.reloadHashFirst) {

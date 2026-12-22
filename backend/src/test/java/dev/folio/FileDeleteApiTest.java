@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -41,8 +42,8 @@ class FileDeleteApiTest {
             Files.createDirectories(dailyDir);
             Files.writeString(dailyDir.resolve("sample-2026-12-10.xml"), "daily-sample");
             Path siblingDaily = Files.writeString(dailyDir.resolve("sample-2-2026-12-10.xml"), "daily-sibling");
-            app.quoteSources.recordRefresh("sample", List.of(new QuoteFailure("sec-1", "ACME", "YAHOO", "404")));
-            app.quoteSources.recordRefresh("other", List.of(new QuoteFailure("sec-2", "BETA", "YAHOO", "500")));
+            app.quoteSources.recordRefresh("sample", Set.of("sec-1"), Set.of(), List.of(new QuoteFailure("sec-1", "ACME", "YAHOO", "404")), null);
+            app.quoteSources.recordRefresh("other", Set.of("sec-2"), Set.of(), List.of(new QuoteFailure("sec-2", "BETA", "YAHOO", "500")), null);
 
             // Verify extended GET /files/{id}/backups summary before delete
             JsonNode backupsBefore = app.get("/api/v1/files/sample/backups");
@@ -144,7 +145,7 @@ class FileDeleteApiTest {
             Files.writeString(dailyDir.resolve("sample-2026-12-10.xml"), "daily-1");
             Files.writeString(dailyDir.resolve("sample-2026-12-11.xml"), "daily-2");
             Path siblingDaily = Files.writeString(dailyDir.resolve("sample-2-2026-12-10.xml"), "keep-me");
-            app.quoteSources.recordRefresh("sample", List.of(new QuoteFailure("sec-1", "ACME", "YAHOO", "404")));
+            app.quoteSources.recordRefresh("sample", Set.of("sec-1"), Set.of(), List.of(new QuoteFailure("sec-1", "ACME", "YAHOO", "404")), null);
 
             JsonNode res = app.json("DELETE", "/api/v1/files/sample?deleteBackups=true&source=web-ui", null, 200);
             assertTrue(res.get("deletedBackups").asBoolean());

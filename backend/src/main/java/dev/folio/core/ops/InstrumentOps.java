@@ -165,7 +165,7 @@ public final class InstrumentOps {
                     if (in.feedProperties() != null) FeedSettings.write(sec, in.feedProperties());
                     sec.setNote(trimToNull(in.note()));
                     client.addSecurity(sec);
-                    boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview() && fetchHistorical(sec);
+                    boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && fetchHistorical(sec, ctx);
                     return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched),
                         "Created instrument '" + name + "' (" + sec.getUUID() + ")").on(name);
                 }),
@@ -207,7 +207,7 @@ public final class InstrumentOps {
                     if (in.note() != null) sec.setNote(trimToNull(in.note()));
                     if (in.retired() != null) sec.setRetired(in.retired());
                     boolean fetch = Boolean.TRUE.equals(in.fetchQuotes());
-                    boolean fetched = fetch && !ctx.preview() && fetchHistorical(sec);
+                    boolean fetched = fetch && fetchHistorical(sec, ctx);
                     java.util.Map<String, Object> after = masterData(sec);
                     List<FieldChange> values = FieldChange.between(before, after);
                     InstrumentResult result = new InstrumentResult(info(sec), fetched);
@@ -293,7 +293,7 @@ public final class InstrumentOps {
                     int before = sec.getPrices().size();
                     // The preview cannot know what the feed returns; it reports a change so the commit runs.
                     // A commit that finds no new quotes is a no-op, and the executor then writes nothing.
-                    boolean fetched = !ctx.preview() && fetchHistorical(sec);
+                    boolean fetched = fetchHistorical(sec, ctx);
                     if (!ctx.preview() && !fetched) {
                         ctx.warn(WriteWarning.of(WarningCode.NO_NEW_QUOTES, java.util.Map.of("security", sec.getName()),
                             "No new quotes for '" + sec.getName() + "'."));
@@ -613,9 +613,10 @@ public final class InstrumentOps {
         return new EventState(sec.getUUID(), e.getDate(), e.getType().name(), e.getDetails());
     }
 
-    /** Downloads closing prices and the latest quote from the security's feeds; false when nothing changed. */
-    static boolean fetchHistorical(Security sec) {
-        return QuoteDownload.run(sec, feedId -> true).changed();
+    /** Loads closing prices and the latest quote from the security's feeds; false when nothing changed or in a preview. */
+    private static boolean fetchHistorical(Security sec, OpContext ctx) {
+        return ctx.downloaded(() -> QuoteDownload.plan(List.of(sec), (s, feedId) -> true))
+            .flatMap(batch -> batch.downloads().get(0).store(sec)).map(QuoteDownload.Result::changed).orElse(false);
     }
 
     public static SecurityInfo info(Security sec) {

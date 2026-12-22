@@ -32,7 +32,8 @@ import org.slf4j.LoggerFactory;
  * the last close, so a stored intraday price would otherwise hide the close of its day.
  *
  * <p>The feeds are asked on several threads ({@link QuoteRequests}). PP's model is not thread-safe, so they only see
- * copies of the securities; the calling thread stores the answers once all of them are there.
+ * copies of the securities; the calling thread stores the answers once all of them are there. So a download has three
+ * steps: {@link #plan} and {@link #store} need the file's lock, {@link Batch#send} in between does not.
  */
 public final class QuoteDownload {
 
@@ -53,33 +54,34 @@ public final class QuoteDownload {
     /** One feed and its answer. */
     private record Request<T>(QuoteFeed feed, Future<T> answer) {}
 
-    private final Security security;
+    private final List<Object> source;
     private final Request<QuoteFeedData> closes;
     private final Request<Optional<LatestSecurityPrice>> latest;
     private boolean missingCredentials;
-    private boolean changed;
-    private boolean seriesReplaced;
-    private final List<Failure> failures = new ArrayList<>();
 
-    /** {@code feedReady} is false for a feed id whose credentials are missing; such a feed is not asked. */
-    public static Result run(Security security, Predicate<String> feedReady) {
-        return run(List.of(security), (s, feedId) -> feedReady.test(feedId)).get(0);
+    /** The downloads of several securities, in their order. */
+    public record Batch(QuoteRequests requests, List<QuoteDownload> downloads) implements Download {
+        @Override
+        public void send() {
+            requests.send();
+        }
     }
 
-    /** Refreshes several securities; the results have their order. */
-    public static List<Result> run(List<Security> securities, BiPredicate<Security, String> feedReady) {
+    /**
+     * Copies what the feeds need to know, so {@link Batch#send} runs without the file's lock. {@code feedReady} is
+     * false for a feed id whose credentials are missing; such a feed is not asked.
+     */
+    public static Batch plan(List<Security> securities, BiPredicate<Security, String> feedReady) {
         QuoteRequests requests = new QuoteRequests();
-        List<QuoteDownload> downloads = securities.stream()
-            .map(s -> new QuoteDownload(s, feedId -> feedReady.test(s, feedId), requests)).toList();
-        requests.send();
-        return downloads.stream().map(QuoteDownload::store).toList();
+        return new Batch(requests, securities.stream()
+            .map(s -> new QuoteDownload(s, feedId -> feedReady.test(s, feedId), requests)).toList());
     }
 
     private QuoteDownload(Security security, Predicate<String> feedReady, QuoteRequests requests) {
-        this.security = security;
-        closes = request(security.getFeed(), feedReady, (feed, asked) -> requests.add(
+        source = source(security);
+        closes = request(security, security.getFeed(), feedReady, (feed, asked) -> requests.add(
             feed.getGroupingCriterion(asked), () -> feed.getHistoricalQuotes(asked, false)));
-        latest = request(latestFeed(security), feedReady, (feed, copy) -> {
+        latest = request(security, latestFeed(security), feedReady, (feed, copy) -> {
             Security asked = copyForLatest(copy);
             return requests.add(feed.getLatestGroupingCriterion(asked), () -> feed.getLatestQuote(asked));
         });
@@ -103,7 +105,7 @@ public final class QuoteDownload {
     }
 
     /** Null when there is no feed to ask. Every request gets a copy of its own. */
-    private <T> Request<T> request(String feedId, Predicate<String> feedReady,
+    private <T> Request<T> request(Security security, String feedId, Predicate<String> feedReady,
                                    BiFunction<QuoteFeed, Security, Future<T>> send) {
         QuoteFeed feed = feedId == null || QuoteFeed.MANUAL.equals(feedId) ? null : Factory.getQuoteFeedProvider(feedId);
         if (feed == null) return null;
@@ -114,11 +116,13 @@ public final class QuoteDownload {
         return new Request<>(feed, send.apply(feed, security.deepCopy()));
     }
 
-    private Result store() {
-        if (closes != null) guarded(closes.feed(), () -> storeCloses(closes.feed(), answer(closes)));
-        if (latest != null) guarded(latest.feed(), () -> storeLatest(answer(latest)));
-        return new Result(closes != null || latest != null, missingCredentials, changed, seriesReplaced,
-            failures.stream().distinct().toList());
+    /**
+     * Stores the answers in {@code live}, the security as it is after the download. Empty, and nothing stored, when
+     * its quote settings or prices changed since {@link #plan}: the feeds were asked for something else, e.g. only
+     * for the days after a close that is gone.
+     */
+    public Optional<Result> store(Security live) {
+        return source.equals(source(live)) ? Optional.of(new Storing(live).run()) : Optional.empty();
     }
 
     /** What the feed returned or threw; a request its source got no more fails with the limit, in PP's own words. */
@@ -134,104 +138,105 @@ public final class QuoteDownload {
         throw (RuntimeException) failure;
     }
 
-    /**
-     * Stores in {@code live} what {@link #run} loaded into {@code copy}, a copy of the same security made before the
-     * download; false when that changes nothing or the security got another feed in the meantime.
-     */
-    public static boolean adopt(Security copy, Security live) {
-        if (!source(copy).equals(source(live))) return false;
-        boolean first = live.getPrices().isEmpty();
-        boolean changed = live.addAllPrices(copy.getPrices());
-        LatestSecurityPrice latest = copy.getLatest();
-        if (latest != null && (live.getLatest() == null || !latest.getDate().isBefore(live.getLatest().getDate()))
-            && live.setLatest(latest)) changed = true;
-        // Only a series that is the feed's own from start to end counts as loaded; else the next refresh replaces it.
-        Optional<String> identity = copy.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY);
-        if (first && identity.isPresent() && live.setPropertyValue(SecurityProperty.Type.FEED,
-                QuoteFeed.HISTORICAL_DATA_IDENTITY, identity.get())) changed = true;
-        return changed;
-    }
-
-    /** Everything the quotes of a security depend on. */
+    /** Everything the answers of the feeds depend on. */
     private static List<Object> source(Security s) {
         return Arrays.asList(s.getFeed(), s.getFeedURL(), s.getLatestFeed(), s.getLatestFeedURL(), s.getTickerSymbol(),
-            s.getCurrencyCode(), FeedSettings.read(s));
+            s.getCurrencyCode(), FeedSettings.read(s), s.getPrices().size(), s.getPrices().hashCode());
     }
 
-    /** Task.HistoricalTask */
-    private void storeCloses(QuoteFeed feed, QuoteFeedData data) {
-        data.getErrors().stream().findFirst().ifPresent(e -> fail(feed, e));
-
-        HistoricalUpdatePolicy policy = feed.getHistoricalUpdatePolicy(security);
-        Optional<String> source = feed.getHistoricalDataIdentity(security);
-        if (policy == HistoricalUpdatePolicy.REPLACE) {
-            replaceCloses(data, null);
-        } else if (policy == HistoricalUpdatePolicy.REPLACE_IF_SOURCE_CHANGED && source.isPresent()
-                && !source.equals(security.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY))) {
-            replaceCloses(data, source.get());
-        } else if (security.addAllPrices(data.getPrices())) {
-            changed = true;
-        }
-    }
-
-    /**
-     * Unlike PP, a series replaced by the same prices is no change (nothing to save), and an answer PP would store
-     * nothing of (future prices only) counts as empty instead of leaving the security without prices.
-     */
-    private void replaceCloses(QuoteFeedData data, String source) {
-        // Built aside, so an answer PP core chokes on cannot cost the stored series.
-        Security aside = new Security();
-        aside.addAllPrices(data.getPrices());
-        List<SecurityPrice> series = List.copyOf(aside.getPrices());
-        if (!data.getErrors().isEmpty() || series.isEmpty()) return;
-
-        List<SecurityPrice> before = List.copyOf(security.getPrices());
-        if (!series.equals(before)) {
-            security.removeAllPrices();
-            security.addAllPrices(series);
-            changed = true;
-            seriesReplaced = !new HashSet<>(series).containsAll(before);
-        }
-        if (security.setPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY, source)) {
-            changed = true;
-        }
-    }
-
-    /** Task.LatestTask */
-    private void storeLatest(Optional<LatestSecurityPrice> answer) {
-        if (answer.isEmpty() || losesNewerQuote(answer.get())) return;
-        if (security.setLatest(answer.get())) changed = true;
-    }
-
-    /** Unlike PP, a feed that lags behind never takes away a stored quote that is newer than the last close. */
-    private boolean losesNewerQuote(LatestSecurityPrice answer) {
-        LatestSecurityPrice stored = security.getLatest();
-        if (stored == null || !answer.getDate().isBefore(stored.getDate())) return false;
-        List<SecurityPrice> closes = security.getPrices();
-        return closes.isEmpty() || closes.get(closes.size() - 1).getDate().isBefore(stored.getDate());
-    }
-
-    private interface Storing {
+    private interface Step {
         void run() throws QuoteFeedException;
     }
 
-    /** A feed that fails leaves what is stored alone and does not hold back the answer of the other feed. */
-    private void guarded(QuoteFeed feed, Storing storing) {
-        try {
-            storing.run();
-        } catch (QuoteFeedException e) {
-            fail(feed, e);
-        } catch (RuntimeException e) {
-            // A crash inside PP core (not a provider answer): keep the stack trace.
-            log.warn("Quote fetch crashed for '{}' (feed {})", security.getName(), feed.getId(), e);
-            ErrorReporter.report("Quote fetch (feed " + feed.getId() + ")", e);
+    private final class Storing {
+
+        private final Security security;
+        private final List<Failure> failures = new ArrayList<>();
+        private boolean changed;
+        private boolean seriesReplaced;
+
+        Storing(Security security) {
+            this.security = security;
+        }
+
+        Result run() {
+            if (closes != null) guarded(closes.feed(), () -> storeCloses(closes.feed(), answer(closes)));
+            if (latest != null) guarded(latest.feed(), () -> storeLatest(answer(latest)));
+            return new Result(closes != null || latest != null, missingCredentials, changed, seriesReplaced,
+                failures.stream().distinct().toList());
+        }
+
+        /** Task.HistoricalTask */
+        private void storeCloses(QuoteFeed feed, QuoteFeedData data) {
+            data.getErrors().stream().findFirst().ifPresent(e -> fail(feed, e));
+
+            HistoricalUpdatePolicy policy = feed.getHistoricalUpdatePolicy(security);
+            Optional<String> source = feed.getHistoricalDataIdentity(security);
+            if (policy == HistoricalUpdatePolicy.REPLACE) {
+                replaceCloses(data, null);
+            } else if (policy == HistoricalUpdatePolicy.REPLACE_IF_SOURCE_CHANGED && source.isPresent()
+                    && !source.equals(security.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY))) {
+                replaceCloses(data, source.get());
+            } else if (security.addAllPrices(data.getPrices())) {
+                changed = true;
+            }
+        }
+
+        /**
+         * Unlike PP, a series replaced by the same prices is no change (nothing to save), and an answer PP would store
+         * nothing of (future prices only) counts as empty instead of leaving the security without prices.
+         */
+        private void replaceCloses(QuoteFeedData data, String source) {
+            // Built aside, so an answer PP core chokes on cannot cost the stored series.
+            Security aside = new Security();
+            aside.addAllPrices(data.getPrices());
+            List<SecurityPrice> series = List.copyOf(aside.getPrices());
+            if (!data.getErrors().isEmpty() || series.isEmpty()) return;
+
+            List<SecurityPrice> before = List.copyOf(security.getPrices());
+            if (!series.equals(before)) {
+                security.removeAllPrices();
+                security.addAllPrices(series);
+                changed = true;
+                seriesReplaced = !new HashSet<>(series).containsAll(before);
+            }
+            if (security.setPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY, source)) {
+                changed = true;
+            }
+        }
+
+        /** Task.LatestTask */
+        private void storeLatest(Optional<LatestSecurityPrice> answer) {
+            if (answer.isEmpty() || losesNewerQuote(answer.get())) return;
+            if (security.setLatest(answer.get())) changed = true;
+        }
+
+        /** Unlike PP, a feed that lags behind never takes away a stored quote that is newer than the last close. */
+        private boolean losesNewerQuote(LatestSecurityPrice answer) {
+            LatestSecurityPrice stored = security.getLatest();
+            if (stored == null || !answer.getDate().isBefore(stored.getDate())) return false;
+            List<SecurityPrice> closes = security.getPrices();
+            return closes.isEmpty() || closes.get(closes.size() - 1).getDate().isBefore(stored.getDate());
+        }
+
+        /** A feed that fails leaves what is stored alone and does not hold back the answer of the other feed. */
+        private void guarded(QuoteFeed feed, Step step) {
+            try {
+                step.run();
+            } catch (QuoteFeedException e) {
+                fail(feed, e);
+            } catch (RuntimeException e) {
+                // A crash inside PP core (not a provider answer): keep the stack trace.
+                log.warn("Quote fetch crashed for '{}' (feed {})", security.getName(), feed.getId(), e);
+                ErrorReporter.report("Quote fetch (feed " + feed.getId() + ")", e);
+                failures.add(new Failure(feed.getId(), message(e)));
+            }
+        }
+
+        private void fail(QuoteFeed feed, Exception e) {
+            log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feed.getId(), message(e));
             failures.add(new Failure(feed.getId(), message(e)));
         }
-    }
-
-    private void fail(QuoteFeed feed, Exception e) {
-        log.warn("Quote fetch failed for '{}' (feed {}): {}", security.getName(), feed.getId(), message(e));
-        failures.add(new Failure(feed.getId(), message(e)));
     }
 
     private static String message(Exception e) {

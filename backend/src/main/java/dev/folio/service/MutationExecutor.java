@@ -22,6 +22,7 @@ import dev.folio.core.model.ChangeModels.ChangesetRequest;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
 import dev.folio.core.model.ChangeModels.OperationInfo;
 import dev.folio.core.model.WriteModels.WriteWarning;
+import dev.folio.core.ops.DownloadSlot;
 import dev.folio.core.ops.JsonSchemas;
 import dev.folio.core.ops.OpContext;
 import dev.folio.core.ops.OpOutcome;
@@ -40,6 +41,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -60,6 +62,8 @@ import name.abuchen.portfolio.model.Client;
  *       and apply every change to it. Invalid input fails here, before anything is touched. A dry run
  *       returns this preview.</li>
  *   <li>if the preview changed nothing (e.g. only duplicates), return without snapshot or save</li>
+ *   <li>if an operation asked for a download that depends on the file ({@link OpContext#downloaded}), release the
+ *       lock, download, and preview again on the file as it is then</li>
  *   <li>commit under the write lock: one pre-write snapshot, apply all changes to the live client,
  *       one atomic save (mtime/SHA guard); any failure restores the client from the snapshot or
  *       poisons the portfolio. A commit that turns out to change nothing (no new quotes) or that failed
@@ -72,10 +76,13 @@ public class MutationExecutor {
 
     private static final Pattern REF_PATTERN = Pattern.compile("^\\$[A-Za-z0-9_.-]{1,64}$");
 
-    /** @param prepared result of {@link Operation#preparation}, set by the executor */
-    public record PlannedChange(Operation<?> op, String ref, Object input, Object prepared) {
+    /**
+     * @param prepared result of {@link Operation#preparation}, set by the executor
+     * @param download what the preview asked for with {@link OpContext#downloaded}
+     */
+    public record PlannedChange(Operation<?> op, String ref, Object input, Object prepared, DownloadSlot download) {
         public PlannedChange(Operation<?> op, String ref, Object input) {
-            this(op, ref, input, null);
+            this(op, ref, input, null, new DownloadSlot());
         }
     }
 
@@ -199,11 +206,23 @@ public class MutationExecutor {
         }
 
         List<String> newFeeds = new ArrayList<>();
-        ChangesetResponse response = registry.writeLocked(fileId, managed -> {
+        Optional<ChangesetResponse> response;
+        while ((response = commit(fileId, changes, src, newFeeds)).isEmpty()) {
+            changes.forEach(c -> c.download().send());
+        }
+        if (!newFeeds.isEmpty()) quoteLoader.accept(fileId, newFeeds);
+        return response.get();
+    }
+
+    /** Previews and commits under the write lock; empty when a download has to run first, without the lock. */
+    private Optional<ChangesetResponse> commit(String fileId, List<PlannedChange> changes, String src,
+                                               List<String> newFeeds) throws IOException {
+        return registry.writeLocked(fileId, managed -> {
             Run preview = run(workingCopies.load(managed), changes, true, src);
             if (!preview.changed()) {
-                return response(fileId, false, managed.revision(), null, preview);
+                return Optional.of(response(fileId, false, managed.revision(), null, preview));
             }
+            if (changes.stream().anyMatch(c -> c.download().waiting())) return Optional.empty();
 
             Instant prevMtime = managed.loadedMtime();
             String prevSha = managed.loadedSha256();
@@ -216,7 +235,7 @@ public class MutationExecutor {
                     // Only operations whose preview cannot know the outcome (quote downloads) get here; an
                     // operation that reports no change has not touched the Client, so nothing is saved.
                     persistence.discardSnapshotIfUnchanged(managed, backupId);
-                    return response(fileId, false, managed.revision(), null, committed);
+                    return Optional.of(response(fileId, false, managed.revision(), null, committed));
                 }
                 if (Invariants.ENABLED) requireInvariants(violationsBefore, managed.client());
                 persistence.saveAtomically(managed, false);
@@ -228,10 +247,8 @@ public class MutationExecutor {
             calculations.invalidateAll();
             audit(fileId, changes, committed, backupId, src);
             newFeeds.addAll(committed.newFeeds());
-            return response(fileId, false, managed.revision(), backupId, committed);
+            return Optional.of(response(fileId, false, managed.revision(), backupId, committed));
         });
-        if (!newFeeds.isEmpty()) quoteLoader.accept(fileId, newFeeds);
-        return response;
     }
 
     private List<PlannedChange> prepare(String fileId, List<PlannedChange> changes) {
@@ -240,7 +257,7 @@ public class MutationExecutor {
         List<PlannedChange> out = new ArrayList<>(changes.size());
         for (int i = 0; i < changes.size(); i++) {
             PlannedChange c = changes.get(i);
-            out.add(new PlannedChange(c.op(), c.ref(), c.input(), prepare(c, prefix(changes, i))));
+            out.add(new PlannedChange(c.op(), c.ref(), c.input(), prepare(c, prefix(changes, i)), c.download()));
         }
         return out;
     }
@@ -290,7 +307,7 @@ public class MutationExecutor {
             PlannedChange change = changes.get(i);
             String prefix = prefix(changes, i);
             OpOutcome out = invoke(change.op(), client, bind(change, refs, declaredRefs, prefix),
-                ctx.withPrepared(change.prepared()), prefix);
+                ctx.withPrepared(change.prepared()).withDownload(change.download()), prefix);
             if (change.ref() != null) {
                 if (out.uuid() == null) {
                     throw new ValidationException(prefix + "this operation yields no UUID to bind to ref '"
