@@ -50,9 +50,9 @@ final class PerformanceReports {
             // would break endValue - startValue - netTransfers == absoluteGain.
             if (i > 0) {
                 netTransfersSum += transfer;
-            }
-            if (transfers[i] != 0L) {
-                nonZeroTransferByDate.put(dates[i], round2(transfer));
+                if (transfers[i] != 0L) {
+                    nonZeroTransferByDate.put(dates[i], round2(transfer));
+                }
             }
             series.add(new PerformancePoint(
                 dates[i],

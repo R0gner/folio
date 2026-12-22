@@ -40,7 +40,11 @@ public final class QueryParams {
 
     public static final ApiParam FILTER = ApiParam.string("filter",
         "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated");
-    public static final ApiParam FROM = ApiParam.date("from", "First day of the period (YYYY-MM-DD)");
+    public static final String PERIOD_FROM_DOC = "Start of the period (YYYY-MM-DD): it is valued at the close of this day,"
+        + " bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31";
+    public static final String LIST_FROM_DOC = "First day of the list (YYYY-MM-DD), inclusive";
+    public static final ApiParam FROM = ApiParam.date("from", PERIOD_FROM_DOC);
+    public static final ApiParam LIST_FROM = ApiParam.date("from", LIST_FROM_DOC);
     public static final ApiParam TO = ApiParam.date("to", "Last day of the period (YYYY-MM-DD, default today)");
     public static final ApiParam AS_OF = ApiParam.date("asOf", "Valuation day (YYYY-MM-DD, default today)");
     public static final ApiParam CURRENCY = ApiParam.string("currency",

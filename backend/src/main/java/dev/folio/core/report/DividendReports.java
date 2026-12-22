@@ -88,7 +88,7 @@ public final class DividendReports {
                     continue;
                 }
                 LocalDate date = tx.getDateTime().toLocalDate();
-                if (date.isBefore(interval.getStart()) || date.isAfter(interval.getEnd())) {
+                if (!interval.contains(date)) {
                     continue;
                 }
 

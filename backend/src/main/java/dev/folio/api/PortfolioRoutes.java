@@ -41,6 +41,7 @@ import static dev.folio.api.QueryParams.AS_OF;
 import static dev.folio.api.QueryParams.CURRENCY;
 import static dev.folio.api.QueryParams.FILTER;
 import static dev.folio.api.QueryParams.FROM;
+import static dev.folio.api.QueryParams.LIST_FROM;
 import static dev.folio.api.QueryParams.LIMIT;
 import static dev.folio.api.QueryParams.OFFSET;
 import static dev.folio.api.QueryParams.PRICES;
@@ -201,7 +202,7 @@ public class PortfolioRoutes {
             int offset = intParam(ctx, "offset", 0, 0, Integer.MAX_VALUE);
             return calculations.getTransactions(
                 id, filter, range.from(), range.to(), currency, types, securityUuid, search, sortBy, sortDir, limit, offset);
-        }).query(FILTER, FROM, TO, CURRENCY,
+        }).query(FILTER, LIST_FROM, TO, CURRENCY,
             ApiParam.string("type", "Comma-separated transaction types (e.g. BUY,SELL)"),
             ApiParam.string("securityUuid", "Only transactions of this security"),
             ApiParam.string("search", "Text search over security, account, depot and note"),
@@ -258,7 +259,7 @@ public class PortfolioRoutes {
             ctx.result(csv.bytes());
         }).query(
             ApiParam.oneOf("kind", "What to export as CSV", QueryParams.CSV_EXPORT_KINDS, null),
-            FILTER, FROM, TO,
+            FILTER, LIST_FROM, TO,
             ApiParam.string("uuid", "Account/depot UUID (kind=account) or security UUID (kind=prices)"),
             ApiParam.string("type", "Comma-separated transaction types (kind=transactions)"),
             ApiParam.string("securityUuid", "Only transactions of this security (kind=transactions)"),

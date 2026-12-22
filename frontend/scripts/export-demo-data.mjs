@@ -35,7 +35,7 @@ function rangeForTimeframe(tf) {
   const start = new Date(today);
   if (tf === '1M') start.setMonth(start.getMonth() - 1);
   else if (tf === '3M') start.setMonth(start.getMonth() - 3);
-  else if (tf === 'YTD') start.setMonth(0, 1);
+  else if (tf === 'YTD') start.setFullYear(start.getFullYear() - 1, 11, 31);
   else if (tf === '1Y') start.setFullYear(start.getFullYear() - 1);
   else if (tf === '3Y') start.setFullYear(start.getFullYear() - 3);
   else if (tf === '5Y') start.setFullYear(start.getFullYear() - 5);

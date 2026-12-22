@@ -101,10 +101,13 @@ const TIMEFRAME_MONTHS: Record<Exclude<TimeframeKey, 'MAX' | 'YTD'>, number> = {
   '5Y': 60,
 };
 
-/** First day of a preset timeframe ending today (local calendar); `undefined` for `MAX`. */
+/**
+ * Start of a preset timeframe ending today (local calendar); `undefined` for `MAX`. Like PP, a period is
+ * valued from the close of its start day and counts bookings from the next one, so a year starts on 31 December.
+ */
 export function timeframeStart(timeframe: TimeframeKey, today: Date = new Date()): IsoDate | undefined {
   if (timeframe === 'MAX') return undefined;
-  if (timeframe === 'YTD') return toIsoDate(localDate(today.getFullYear(), 0, 1));
+  if (timeframe === 'YTD') return endOfLastYear(today);
   return toIsoDate(monthsBefore(today, TIMEFRAME_MONTHS[timeframe]));
 }
 

@@ -115,7 +115,7 @@ public final class CostReports {
             Account fallbackAccount = ReadOnlyAccount.unwrap(account);
             for (AccountTransaction tx : account.getTransactions()) {
                 LocalDate date = tx.getDateTime().toLocalDate();
-                if (date.isBefore(interval.getStart()) || date.isAfter(interval.getEnd())) {
+                if (!interval.contains(date)) {
                     continue;
                 }
                 Account rawAccount = realAccountByTxUuid.getOrDefault(tx.getUUID(), fallbackAccount);
@@ -149,7 +149,7 @@ public final class CostReports {
             Portfolio rawPortfolio = ReadOnlyPortfolio.unwrap(portfolio);
             for (PortfolioTransaction tx : portfolio.getTransactions()) {
                 LocalDate date = tx.getDateTime().toLocalDate();
-                if (date.isBefore(interval.getStart()) || date.isAfter(interval.getEnd())) {
+                if (!interval.contains(date)) {
                     continue;
                 }
                 Money unit = tx.getUnitSum(kind.unitType, converter);

@@ -134,7 +134,7 @@ public final class InstrumentReports {
                 continue;
             }
             LocalDate txDate = tx.getDateTime().toLocalDate();
-            if (txDate.isBefore(interval.getStart()) || txDate.isAfter(interval.getEnd())) {
+            if (!interval.contains(txDate)) {
                 continue;
             }
             TxOwner owner = TxOwner.of(pair);
