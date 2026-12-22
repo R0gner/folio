@@ -52,7 +52,7 @@ import {
   type ImportTarget,
   type ImportTargets,
 } from '@/lib/importTarget';
-import { detectImportKind, withImportExtension } from '@/lib/sharedFiles';
+import { addImportFiles, detectImportKind, withImportExtension } from '@/lib/sharedFiles';
 
 /** What an import needs to go on after one of its securities was searched online. */
 export interface PausedImport {
@@ -217,9 +217,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         return;
       }
       const normalized = incoming.map((f, i) => withImportExtension(f, kinds[i] as 'pdf' | 'csv'));
-      const base = mode === 'add' ? selectedFiles : [];
-      const isSame = (x: File, y: File) => x.name === y.name && x.size === y.size;
-      const combined = [...base, ...normalized.filter((f) => !base.some((b) => isSame(b, f)))];
+      const combined = addImportFiles(mode === 'add' ? selectedFiles : [], normalized);
 
       const combinedKinds = new Set(combined.map((f) => detectImportKind(f)));
       if (combinedKinds.size > 1 || (combinedKinds.has('csv') && combined.length > 1)) {

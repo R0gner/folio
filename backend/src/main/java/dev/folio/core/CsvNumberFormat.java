@@ -2,6 +2,7 @@ package dev.folio.core;
 
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.text.DecimalFormatSymbols;
+import java.text.ParsePosition;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -13,13 +14,20 @@ import name.abuchen.portfolio.datatransfer.csv.CSVImporter;
  * shows the guess for the user to correct; here nobody can, so the format comes from, in this order:
  * the caller's explicit {@code numberFormat}, the column's own values, the values of the file's other
  * amount columns (one exporter writes one format), the caller's UI language, and only then PP's guess.
- * The chosen format is one of PP's own amount formats, so PP still does the parsing.
+ * The chosen format is one of PP's two, but strict, see {@link CsvAmountFormat}.
  */
 final class CsvNumberFormat {
 
     /** The accepted {@code numberFormat} values, each naming its decimal separator by example. */
     static final String DECIMAL_COMMA = "1.234,56";
     static final String DECIMAL_POINT = "1,234.56";
+
+    /** PP's codes of its two amount formats. */
+    private static final String COMMA_CODE = "0.000,00";
+    private static final String POINT_CODE = "0,000.00";
+
+    private static final CsvAmountFormat COMMA = new CsvAmountFormat(',');
+    private static final CsvAmountFormat POINT = new CsvAmountFormat('.');
 
     private CsvNumberFormat() {}
 
@@ -64,11 +72,15 @@ final class CsvNumberFormat {
         Character fileWide = decide(commaVotes, pointVotes);
         for (int c = 0; c < amountColumns.size(); c++) {
             Character sep = firstNonNull(override, detected.get(c), fileWide, languageHint);
-            if (sep == null) continue;
             CSVImporter.Column column = amountColumns.get(c);
-            // PP's own amount format codes: "0.000,00" parses a decimal comma, "0,000.00" a decimal point.
-            column.setFormat(column.getField().textToFormat(sep == ',' ? "0.000,00" : "0,000.00"));
+            if (sep == null) sep = POINT_CODE.equals(column.getFormat().getCode()) ? '.' : ',';
+            column.setFormat(format(sep));
         }
+    }
+
+    private static CSVImporter.FieldFormat format(char decimalSeparator) {
+        return new CSVImporter.FieldFormat(decimalSeparator == ',' ? COMMA_CODE : POINT_CODE,
+            String.valueOf(decimalSeparator), decimalSeparator == ',' ? COMMA : POINT);
     }
 
     private static Character decide(int commaVotes, int pointVotes) {
@@ -85,31 +97,13 @@ final class CsvNumberFormat {
     }
 
     /**
-     * The decimal separator a single value proves, or null when it proves none: no separator at all, or
-     * one separator followed by exactly three digits ("1.234", "12,345"), which reads as a thousands group
-     * in one format and as a decimal in the other.
+     * The decimal separator a single value proves, or null when it proves none: no separator at all, one that reads
+     * as a thousands group in one format and as a decimal in the other ("1.234"), or no number in either.
      */
     static Character decimalSeparatorOf(String value) {
         if (value == null) return null;
-        StringBuilder sb = new StringBuilder();
-        for (char ch : value.toCharArray()) {
-            if (Character.isDigit(ch) || ch == ',' || ch == '.') sb.append(ch);
-        }
-        String s = sb.toString();
-        int lastComma = s.lastIndexOf(',');
-        int lastPoint = s.lastIndexOf('.');
-        if (lastComma >= 0 && lastPoint >= 0) return lastComma > lastPoint ? ',' : '.';
-        int at = Math.max(lastComma, lastPoint);
-        if (at < 0) return null;
-        char sep = s.charAt(at);
-        char other = sep == ',' ? '.' : ',';
-        // A separator that repeats groups thousands: "1.234.567".
-        if (s.indexOf(sep) != at) return other;
-        String integer = s.substring(0, at);
-        int fractionDigits = s.length() - at - 1;
-        if (fractionDigits != 3) return sep;
-        // A thousands group never follows a lone zero or more than three digits: "0,125", "1234,567".
-        if (integer.isEmpty() || "0".equals(integer) || integer.length() > 3) return sep;
-        return null;
+        boolean comma = COMMA.parseObject(value, new ParsePosition(0)) != null;
+        boolean point = POINT.parseObject(value, new ParsePosition(0)) != null;
+        return comma == point ? null : comma ? ',' : '.';
     }
 }
