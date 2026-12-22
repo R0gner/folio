@@ -987,16 +987,18 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: API liefert nur priceCount
+    status: done
+    since: 0.4.0
+    note: 'Verwaltung > Wertpapiere > Kurse: Zahl der Handelstage ohne Kurs mit Zeiträumen'
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.2.2
-    note: nur priceCount und latestPriceDate, keine fehlenden Kurstage
+    status: done
+    since: 0.4.0
+    history:
+    - v: 0.2.2
+      status: partial
   sources:
   - 'handbuch: en/concepts/portfolio-performance-terminology.md'
   - 'client: HistoricalPricesDataQualityPane'
@@ -2924,15 +2926,14 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
   edit:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
-    note: keine Risikokennzahlen je Wertpapier
+    status: done
+    since: 0.4.0
   sources:
   - 'handbuch: en/reference/view/reports/performance/securities.md'
   - 'core: LazySecurityPerformanceSnapshot'

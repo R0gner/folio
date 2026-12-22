@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DrawdownChart } from '@/components/charts/DrawdownChart';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
@@ -6,7 +7,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useRiskQuery } from '@/hooks/useQueries';
 import { RiskFreeRateButton } from '@/components/domain/RiskFreeRate';
 import { cn } from '@/lib/cn';
-import { RISK_METRICS, riskFigure } from '@/lib/riskMetrics';
+import { RISK_METRICS, riskFigure, type RiskFigure, type RiskMetric } from '@/lib/riskMetrics';
 
 /** Drawdown over the period and the risk figures, each with a sentence that says what it means. */
 export function Risk() {
@@ -31,26 +32,50 @@ export function Risk() {
           <div className="px-1 md:px-4">
             <DrawdownChart series={report.series} className="h-[180px] sm:h-[220px]" />
           </div>
-          <dl className="mt-2 grid gap-px border-t border-border bg-border @[41rem]:grid-cols-2">
-            {RISK_METRICS.map((metric) => {
-              const { value, notes } = riskFigure(metric, { report, locale, t });
-              return (
-                <div key={metric} className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-baseline gap-x-3 bg-surface px-3.5 py-3 @[41rem]:last:odd:col-span-2 md:px-5">
-                  <dt className="text-sm font-medium text-fg">{t(`dashboards.kpis.${metric}`)}</dt>
-                  <dd className="text-base font-semibold tabular-nums text-fg">{value}</dd>
-                  {notes.length > 0 && (
-                    <dd className="col-span-2 mt-0.5 flex items-center gap-1 text-xs tabular-nums text-fg-muted">
-                      {notes.join(' · ')}
-                      {metric === 'sharpeRatio' && <RiskFreeRateButton rate={report.figures.riskFreeRate} />}
-                    </dd>
-                  )}
-                  <dd className="col-span-2 mt-1 text-xs text-fg-muted">{t(`performance.riskHints.${metric}`)}</dd>
-                </div>
-              );
-            })}
-          </dl>
+          <RiskFigureList
+            className="mt-2"
+            metrics={RISK_METRICS}
+            figureOf={(metric) => riskFigure(metric, { figures: report.figures, currency: report.currency, locale, t })}
+            noteAction={(metric) => metric === 'sharpeRatio' && <RiskFreeRateButton rate={report.figures.riskFreeRate} />}
+          />
         </div>
       )}
     </QueryState>
+  );
+}
+
+/** Risk figures side by side where they fit, each with what belongs to it and a sentence that explains it. */
+export function RiskFigureList<M extends RiskMetric>({
+  metrics,
+  figureOf,
+  noteAction,
+  className,
+}: {
+  metrics: readonly M[];
+  figureOf: (metric: M) => RiskFigure;
+  /** A button after the notes of a figure. */
+  noteAction?: (metric: M) => ReactNode;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <dl className={cn('grid gap-px border-t border-border bg-border @[41rem]:grid-cols-2', className)}>
+      {metrics.map((metric) => {
+        const { value, notes } = figureOf(metric);
+        return (
+          <div key={metric} className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-baseline gap-x-3 bg-surface px-3.5 py-3 @[41rem]:last:odd:col-span-2 md:px-5">
+            <dt className="text-sm font-medium text-fg">{t(`dashboards.kpis.${metric}`)}</dt>
+            <dd className="text-base font-semibold tabular-nums text-fg">{value}</dd>
+            {notes.length > 0 && (
+              <dd className="col-span-2 mt-0.5 flex items-center gap-1 text-xs tabular-nums text-fg-muted">
+                {notes.join(' · ')}
+                {noteAction?.(metric)}
+              </dd>
+            )}
+            <dd className="col-span-2 mt-1 text-xs text-fg-muted">{t(`performance.riskHints.${metric}`)}</dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }

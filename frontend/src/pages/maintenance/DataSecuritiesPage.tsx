@@ -29,6 +29,7 @@ import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
 import { SELECTED_ROW } from '@/components/ui/DataTable';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
@@ -820,6 +821,10 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
             ))}
           </Notice>
         )}
+        <MissingQuotes
+          uuid={security.uuid}
+          onReload={draft.dirty || writeLock || v.feed === MANUAL ? undefined : () => setConfirmReload(true)}
+        />
         <MutationError mutation={test} />
       </EditorPane>
       <ConfirmDialog
@@ -835,6 +840,39 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
       />
       <PriceTable security={security} writeLock={writeLock} />
     </>
+  );
+}
+
+/** Trading days without a stored quote; nothing while there is none. */
+function MissingQuotes({ uuid, onReload }: { uuid: string; onReload?: () => void }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const found = useStoredInstrumentQuery(uuid).data;
+  if (found?.security.uuid !== uuid || !found.quoteCompleteness?.missing) return null;
+  const { missing, gaps } = found.quoteCompleteness;
+  return (
+    <Disclosure label={t('data.securities.missingQuotes', { count: missing, date: formatDate(gaps[0].from, locale) })}>
+      <ul
+        tabIndex={0}
+        aria-label={t('data.securities.missingQuotesList')}
+        className="max-h-60 divide-y divide-border overflow-y-auto rounded-lg border border-border text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        {[...gaps].reverse().map((gap) => (
+          <li key={gap.from} className="flex justify-between gap-3 px-3 py-2">
+            <span className="text-fg">
+              {gap.from === gap.to ? formatDate(gap.from, locale) : `${formatDate(gap.from, locale)} – ${formatDate(gap.to, locale)}`}
+            </span>
+            <span className="shrink-0 text-fg-muted">{t('data.securities.tradingDays', { count: gap.days })}</span>
+          </li>
+        ))}
+      </ul>
+      {onReload && (
+        <Button type="button" size="sm" variant="secondary" className="mt-2" onClick={onReload}>
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          {t('data.securities.reloadHistory')}
+        </Button>
+      )}
+    </Disclosure>
   );
 }
 

@@ -604,6 +604,8 @@ export const api = {
       return {
         ...full,
         prices: filteredPrices.length > 0 ? filteredPrices : full.prices,
+        // Exported for the whole history only: no figure rather than one of another period.
+        risk: null,
       };
     }
     return request<InstrumentDetailResponse>(

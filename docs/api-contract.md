@@ -387,6 +387,8 @@ Like PP's statement of assets, `totalValue` = `securitiesValue` + `cashValue`, a
 - **Negative position** (a depot sold or transferred out more shares than it held): the security stays in the list with its negative `shares` and PP's (negative) `marketValue`, `closed: false`, and `negativeShares: true` (set whenever one depot holds negative shares of it, PP's consistency check).
 - **No quote** (no price at all, or only zero prices): PP still values the position from its bookings, so `marketValue` stays PP's value, but `currentPrice`, `currentPriceDate` and `unrealizedGainPct` are `null` (the UI shows "No quote").
 
+`risk` is the risk of the position since its first booking, like `ttwror`, with the fields of `risk` in section 9; `null` without a quote.
+
 ```json
 {
   "fileId": "sample",
@@ -422,7 +424,12 @@ Like PP's statement of assets, `totalValue` = `securitiesValue` + `cashValue`, a
       "weight": 0.11309746,
       "dividendsTotal": 845.20,
       "retired": false,
-      "negativeShares": false
+      "negativeShares": false,
+      "risk": {
+        "maxDrawdown": -0.2134, "maxDrawdownHigh": "2025-02-18", "maxDrawdownLow": "2025-04-09", "maxDrawdownRecovered": "2025-07-03",
+        "longestDrawdown": { "from": "2025-02-18", "to": "2025-07-03", "days": 135, "open": false },
+        "volatility": 0.2611, "volatilityAnnualized": 0.1523, "semiVolatility": 0.1874
+      }
     }
   ],
   "cashAccounts": [
@@ -744,6 +751,15 @@ Query params: `filter`, `from`, `to`, `currency`.
   ],
   "allTimeRange": { "high": 34.10, "highDate": "2026-08-21", "low": 14.02, "lowDate": "2020-03-18", "fromHigh": -0.05718475 },
   "periodRange": { "high": 34.10, "highDate": "2026-08-21", "low": 28.90, "lowDate": "2026-01-14", "fromHigh": -0.05718475 },
+  "risk": {
+    "maxDrawdown": -0.0812, "maxDrawdownHigh": "2026-02-27", "maxDrawdownLow": "2026-04-07", "maxDrawdownRecovered": null,
+    "longestDrawdown": { "from": "2026-02-27", "to": "2026-12-09", "days": 285, "open": true },
+    "volatility": 0.1187, "volatilityAnnualized": 0.1192, "semiVolatility": 0.0853
+  },
+  "quoteCompleteness": {
+    "from": "2020-01-02", "to": "2026-12-08", "expected": 1772, "present": 1769, "missing": 3,
+    "gaps": [ { "from": "2024-01-12", "to": "2024-01-16", "days": 3 } ]
+  },
   "transactions": [
     {
       "uuid": "tx-uuid-1",
@@ -769,6 +785,10 @@ Query params: `filter`, `from`, `to`, `currency`.
 `position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `counterpartyName` is the other depot of a transfer (`TRANSFER_OUT`: the target), else `null`. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
 
 `allTimeRange` and `periodRange` are the highest and lowest price ever and in the period, up to `to`, in the security's quote currency, as PP's columns "All-time high" and "Quote range" count them: the latest quote is included, the price of the start day is not. `fromHigh` is the distance of the last price to the high as a ratio (0 at the high). `null` without prices. `GET /performance/securities` carries both per security.
+
+`risk` has PP's risk columns for the holding in the period, measured on its return, so purchases and sales do not count. The fields mean the same as in `/performance/risk`. `null` when the security was not held in the period (a watched one, or only a dividend after the sale) or has no quote.
+
+`quoteCompleteness` is PP's data quality of the stored quotes, always over the whole history: `expected` = `present` + `missing` days by the trading calendar of the security, and in `gaps` the stretches without a quote, oldest first, with their number of trading `days`. Unlike PP it does not count the running day, and it ends with the last stored quote for a security that is inactive or has no quote source, as PP does for manual quotes. `null` without stored quotes.
 
 ### `GET /api/v1/files/{id}/security-prices`
 Query params: `asOf` / `to` (default today), `prices`.

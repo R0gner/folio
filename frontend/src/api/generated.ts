@@ -843,6 +843,12 @@ export interface FilesResponse {
   locked: LockedFile[];
 }
 
+export interface Gap {
+  from: IsoDate;
+  to: IsoDate;
+  days: number;
+}
+
 export interface HealthResponse {
   status: string;
   version: string;
@@ -908,6 +914,7 @@ export interface HoldingItem {
   dividendsTotal: number;
   retired: boolean;
   negativeShares: boolean;
+  risk: SecurityRisk | null;
 }
 
 export interface HoldingReconcileItem {
@@ -1076,6 +1083,8 @@ export interface InstrumentDetail {
   events: SecurityEventInfo[];
   allTimeRange: PriceRange | null;
   periodRange: PriceRange | null;
+  risk: SecurityRisk | null;
+  quoteCompleteness: QuoteCompleteness | null;
 }
 
 export interface InstrumentMetadata {
@@ -1676,6 +1685,19 @@ export interface QuarterlyEarnings {
   paymentsCount: number;
 }
 
+export interface QuoteCompleteness {
+  /** Day of the first stored quote. */
+  from: IsoDate;
+  /** Last day that counts: today, or the last stored quote when nothing fetches new ones. */
+  to: IsoDate;
+  /** Days that should have a quote: present + missing. */
+  expected: number;
+  present: number;
+  missing: number;
+  /** The stretches of missing trading days, oldest first. */
+  gaps: Gap[];
+}
+
 export interface QuoteFeedInfo {
   id: string;
   name: string;
@@ -2064,6 +2086,17 @@ export interface SecurityQuoteStatus {
   error: string | null;
   /** No new prices arrive although somebody needs them: the security is held, on a watchlist, in an active savings plan or an exchange rate. */
   needsAttention: boolean;
+}
+
+export interface SecurityRisk {
+  maxDrawdown: number | null;
+  maxDrawdownHigh: IsoDate | null;
+  maxDrawdownLow: IsoDate | null;
+  maxDrawdownRecovered: IsoDate | null;
+  longestDrawdown: RiskSpan | null;
+  volatility: number | null;
+  volatilityAnnualized: number | null;
+  semiVolatility: number | null;
 }
 
 export interface SecuritySearchCandidate {

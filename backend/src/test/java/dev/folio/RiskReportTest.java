@@ -8,13 +8,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.folio.core.ClientViews;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.model.CoreModels.InstrumentDetail;
 import dev.folio.core.model.CoreModels.RiskFigures;
 import dev.folio.core.model.CoreModels.RiskReport;
 import dev.folio.core.model.CoreModels.RiskSpan;
+import dev.folio.core.model.CoreModels.SecurityRisk;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import name.abuchen.portfolio.math.Risk;
 import name.abuchen.portfolio.model.Account;
@@ -27,6 +30,7 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
+import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
 import name.abuchen.portfolio.util.Interval;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -202,6 +206,98 @@ class RiskReportTest {
     }
 
     private static final LocalDate MONDAY = LocalDate.of(2024, 1, 8);
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sample", "edge-basic", "retired", "oversell", "multi-currency"})
+    void everySecurityHasTheFiguresOfPpsColumns(String file) throws Exception {
+        Client client = load(file);
+        LocalDate first = ClientViews.earliestTransactionDate(client);
+        int compared = 0;
+        for (String filter : List.of("all", client.getPortfolios().get(0).getUUID())) {
+            for (Interval interval : List.of(Interval.of(first.minusDays(40), first.plusYears(2)),
+                    Interval.of(first.plusMonths(3), first.plusMonths(9)))) {
+                Client view = ClientViews.applyFilter(client, filter);
+                var converter = ClientViews.createConverter(client, "USD");
+                var records = LazySecurityPerformanceSnapshot.create(view, converter, interval);
+                for (Security security : client.getSecurities()) {
+                    SecurityRisk risk = detail(client, security, filter, interval, "USD").risk();
+                    String where = file + " " + security.getName() + " " + filter + " " + interval;
+                    PerformanceIndex index = PerformanceIndex.forInvestment(view, converter, security, interval, new ArrayList<>());
+                    if (index.getFirstDataPoint().isEmpty()) {
+                        assertNull(risk, where);
+                        continue;
+                    }
+                    if (risk == null) {
+                        assertTrue(security.getPrices().stream().noneMatch(p -> !p.getDate().isAfter(interval.getEnd()) && p.getValue() != 0), where);
+                        continue;
+                    }
+                    var record = records.getRecord(security).orElseThrow();
+                    Risk.Drawdown drawdown = record.getDrawdown();
+                    assertEquals(-drawdown.getMaxDrawdown(), risk.maxDrawdown(), EXACT, where);
+                    if (drawdown.getMaxDrawdown() > 0) {
+                        assertEquals(drawdown.getIntervalOfMaxDrawdown(), Interval.of(risk.maxDrawdownHigh(), risk.maxDrawdownLow()), where);
+                        assertSpan(drawdown.getMaxDrawdownDuration(), risk.longestDrawdown(), where);
+                        double[] series = drawdown.getMaxDrawdownSerie();
+                        assertEquals(index.getDates().length, series.length, where);
+                        if (risk.maxDrawdownRecovered() != null) {
+                            assertEquals(0, series[Arrays.asList(index.getDates()).indexOf(risk.maxDrawdownRecovered())], EXACT, where);
+                        }
+                    }
+                    if (record.getVolatility().getCount() > 1) {
+                        assertFigure(record.getVolatility().getStandardDeviation(), risk.volatility(), where);
+                        assertFigure(record.getVolatility().getAnnualizedStandardDeviation(), risk.volatilityAnnualized(), where);
+                        if (risk.volatility() != null) {
+                            assertFigure(record.getVolatility().getSemiDeviation(), risk.semiVolatility(), where);
+                        }
+                    }
+                    compared++;
+                }
+            }
+        }
+        assertTrue(compared > 0);
+    }
+
+    @Test
+    void aSecurityHasNoRiskWhileItIsNotHeld() {
+        Client client = holding(100, 110, 88, 99, 120, 120, 120, 108, 108, 108);
+        Account account = new Account("Cash");
+        account.setCurrencyCode("EUR");
+        client.addAccount(account);
+        client.getPortfolios().get(0).setReferenceAccount(account);
+        Security held = client.getSecurities().get(0);
+        Interval week = Interval.of(MONDAY.minusDays(1), MONDAY.plusDays(9));
+        SecurityRisk risk = detail(client, held, "all", week, "EUR").risk();
+        assertEquals(-0.2, risk.maxDrawdown(), EXACT);
+        assertEquals(MONDAY.plusDays(4), risk.maxDrawdownRecovered());
+        assertEquals(new RiskSpan(MONDAY.plusDays(4), MONDAY.plusDays(9), 5, true), risk.longestDrawdown());
+        assertEquals(risk, ADAPTER.computeHoldings("t", client, "all", MONDAY.plusDays(9), "EUR", false, null)
+            .orElseThrow().holdings().get(0).risk(), "the column of the holdings is the one since the first booking");
+
+        Security watched = new Security("Watched", "EUR");
+        watched.addPrice(new SecurityPrice(MONDAY, Values.Quote.factorize(5)));
+        watched.addPrice(new SecurityPrice(MONDAY.plusDays(1), Values.Quote.factorize(4)));
+        client.addSecurity(watched);
+        assertNull(detail(client, watched, "all", week, "EUR").risk());
+
+        PortfolioTransaction sale = new PortfolioTransaction();
+        sale.setType(PortfolioTransaction.Type.DELIVERY_OUTBOUND);
+        sale.setDateTime(MONDAY.plusDays(5).atStartOfDay());
+        sale.setSecurity(held);
+        sale.setShares(Values.Share.factorize(1));
+        sale.setCurrencyCode("EUR");
+        sale.setAmount(Values.Amount.factorize(120));
+        client.getPortfolios().get(0).addTransaction(sale);
+        account.addTransaction(new AccountTransaction(MONDAY.plusDays(8).atStartOfDay(), "EUR", Values.Amount.factorize(1), held,
+            AccountTransaction.Type.DIVIDENDS));
+        assertEquals(-0.2, detail(client, held, "all", week, "EUR").risk().maxDrawdown(), EXACT);
+        assertNull(detail(client, held, "all", Interval.of(MONDAY.plusDays(6), MONDAY.plusDays(9)), "EUR").risk(),
+            "a dividend after the sale is no holding");
+    }
+
+    private static InstrumentDetail detail(Client client, Security security, String filter, Interval interval, String currency) {
+        return ADAPTER.computeInstrumentDetail("t", client, security.getUUID(), filter, interval.getStart(), interval.getEnd(), currency)
+            .orElseThrow();
+    }
 
     private static RiskReport risk(Client client, LocalDate to) {
         return ADAPTER.computeRisk("t", client, "all", MONDAY.minusDays(1), to, "EUR");

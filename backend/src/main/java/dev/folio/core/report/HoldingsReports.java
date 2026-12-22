@@ -140,7 +140,8 @@ public final class HoldingsReports {
                 ReportSupport.share(marketValue, totalValue),
                 round2(dividendsTotal),
                 sec.isRetired(),
-                negativeShares
+                negativeShares,
+                RiskReports.ofSecurity(rec, fullInterval)
             ));
         }
         holdings.sort(ITEM_ORDER);
@@ -329,6 +330,6 @@ public final class HoldingsReports {
             h.totalGainPct(), h.ttwror(), h.irr(), h.closed(),
             ReportSupport.share(marketValue, totalValue),
             round2(PpNumberUtil.money(part(rec.getSumOfDividends(), shares, allShares))),
-            h.retired(), h.negativeShares());
+            h.retired(), h.negativeShares(), h.risk());
     }
 }

@@ -9,6 +9,7 @@ import dev.folio.core.FeedSettings;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
 import dev.folio.core.PriceRange;
+import dev.folio.core.QuoteCompleteness;
 import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.model.CoreModels.InstrumentDetail;
 import dev.folio.core.model.CoreModels.InstrumentMetadata;
@@ -19,6 +20,7 @@ import dev.folio.core.model.CoreModels.InstrumentsListReport;
 import dev.folio.core.model.CoreModels.PricePoint;
 import dev.folio.core.model.CoreModels.SecurityEventInfo;
 import dev.folio.core.model.CoreModels.SecurityInfo;
+import dev.folio.core.model.CoreModels.SecurityRisk;
 import dev.folio.core.report.ReportSupport.TxOwner;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -138,6 +140,9 @@ public final class InstrumentReports {
             position = new InstrumentPosition(0.0, 0.0, 0.0, 0.0, null, 0.0, null, 0.0, 0.0, null, null);
         }
 
+        SecurityRisk risk = LazySecurityPerformanceSnapshot.create(client, scope.converter(), interval)
+            .getRecord(security).map(rec -> RiskReports.ofSecurity(rec, interval)).orElse(null);
+
         // Like PP's price chart: the latest quote ends the line. "Max" of a security without bookings is its whole
         // history, whenever the file's first booking was.
         boolean wholeHistory = from == null && client.getAllTransactions().stream()
@@ -202,7 +207,8 @@ public final class InstrumentReports {
             .map(e -> new SecurityEventInfo(e.getDate(), e.getType().name(), blankToNull(e.getDetails())))
             .toList();
         return Optional.of(new InstrumentDetail(fileId, scope.currency(), secInfo, position, prices, txs, events,
-            PriceRange.allTime(security, interval.getEnd()), PriceRange.in(security, interval)));
+            PriceRange.allTime(security, interval.getEnd()), PriceRange.in(security, interval), risk,
+            QuoteCompleteness.of(security)));
     }
 
     public static InstrumentsListReport list(String fileId, Client client, boolean includeRetired) {

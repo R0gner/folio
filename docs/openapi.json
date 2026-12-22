@@ -9733,6 +9733,28 @@
           "locked"
         ]
       },
+      "Gap" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "days"
+        ]
+      },
       "HealthResponse" : {
         "type" : "object",
         "properties" : {
@@ -9976,6 +9998,16 @@
           },
           "negativeShares" : {
             "type" : "boolean"
+          },
+          "risk" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/SecurityRisk"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -10002,7 +10034,8 @@
           "weight",
           "dividendsTotal",
           "retired",
-          "negativeShares"
+          "negativeShares",
+          "risk"
         ]
       },
       "HoldingReconcileItem" : {
@@ -10701,6 +10734,26 @@
                 "type" : "null"
               }
             ]
+          },
+          "risk" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/SecurityRisk"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "quoteCompleteness" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/QuoteCompleteness"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -10712,7 +10765,9 @@
           "transactions",
           "events",
           "allTimeRange",
-          "periodRange"
+          "periodRange",
+          "risk",
+          "quoteCompleteness"
         ]
       },
       "InstrumentMetadata" : {
@@ -13206,6 +13261,49 @@
           "paymentsCount"
         ]
       },
+      "QuoteCompleteness" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Day of the first stored quote."
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Last day that counts: today, or the last stored quote when nothing fetches new ones."
+          },
+          "expected" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Days that should have a quote: present + missing."
+          },
+          "present" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "missing" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gaps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Gap"
+            },
+            "description" : "The stretches of missing trading days, oldest first."
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "expected",
+          "present",
+          "missing",
+          "gaps"
+        ]
+      },
       "QuoteFeedInfo" : {
         "type" : "object",
         "properties" : {
@@ -14954,6 +15052,76 @@
           "state",
           "error",
           "needsAttention"
+        ]
+      },
+      "SecurityRisk" : {
+        "type" : "object",
+        "properties" : {
+          "maxDrawdown" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "maxDrawdownHigh" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "maxDrawdownLow" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "maxDrawdownRecovered" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "longestDrawdown" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/RiskSpan"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "volatility" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "volatilityAnnualized" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "semiVolatility" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "maxDrawdown",
+          "maxDrawdownHigh",
+          "maxDrawdownLow",
+          "maxDrawdownRecovered",
+          "longestDrawdown",
+          "volatility",
+          "volatilityAnnualized",
+          "semiVolatility"
         ]
       },
       "SecuritySearchCandidate" : {

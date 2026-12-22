@@ -1,14 +1,19 @@
 import type { TFunction } from 'i18next';
-import type { RiskReport, RiskSpan } from '@/api/types';
+import type { RiskFigures, RiskSpan, SecurityRisk } from '@/api/types';
 import { formatCurrency, formatDate, formatPercent, formatRatio, type DisplayLocale } from '@/lib/format';
 
-interface RiskContext {
-  report: RiskReport;
+interface SecurityRiskContext {
+  figures: SecurityRisk;
   locale: DisplayLocale;
   t: TFunction;
 }
 
-interface RiskFigure {
+interface RiskContext extends SecurityRiskContext {
+  figures: RiskFigures;
+  currency: string;
+}
+
+export interface RiskFigure {
   value: string;
   /** What belongs to the value, most important first; empty while the figure is undefined. */
   notes: string[];
@@ -16,7 +21,7 @@ interface RiskFigure {
 
 const percent = (value: number | null, locale: DisplayLocale) => formatPercent(value, locale, { isRatio: true });
 
-const span = (value: RiskSpan | null, { locale, t }: RiskContext): RiskFigure =>
+const span = (value: RiskSpan | null, { locale, t }: SecurityRiskContext): RiskFigure =>
   value === null
     ? { value: '—', notes: [] }
     : {
@@ -28,9 +33,9 @@ const span = (value: RiskSpan | null, { locale, t }: RiskContext): RiskFigure =>
         ],
       };
 
-/** The figures of the risk report: one table for the Performance page and the KPI tile. */
-const METRICS = {
-  maxDrawdown: ({ report: { figures: f }, locale, t }) => ({
+/** What PP also measures for a single security. */
+const SECURITY_METRICS = {
+  maxDrawdown: ({ figures: f, locale, t }) => ({
     value: percent(f.maxDrawdown, locale),
     notes:
       f.maxDrawdownLow === null
@@ -42,7 +47,18 @@ const METRICS = {
               : t('performance.riskNotes.recovered', { date: formatDate(f.maxDrawdownRecovered, locale) }),
           ],
   }),
-  currentDrawdown: ({ report: { figures: f }, locale, t }) => ({
+  longestDrawdown: (c) => span(c.figures.longestDrawdown, c),
+  volatility: ({ figures: f, locale }) => ({
+    value: percent(f.volatility, locale),
+    notes: f.volatilityAnnualized === null ? [] : [`${percent(f.volatilityAnnualized, locale)} p.a.`],
+  }),
+  semiVolatility: ({ figures: f, locale }) => ({ value: percent(f.semiVolatility, locale), notes: [] }),
+} satisfies Record<string, (context: SecurityRiskContext) => RiskFigure>;
+
+/** The figures of the risk report: one table for the Performance page and the KPI tile. */
+const METRICS = {
+  maxDrawdown: SECURITY_METRICS.maxDrawdown,
+  currentDrawdown: ({ figures: f, locale, t }) => ({
     value: percent(f.currentDrawdown, locale),
     notes:
       f.lastHigh === null
@@ -54,22 +70,19 @@ const METRICS = {
             }),
           ],
   }),
-  longestDrawdown: (c) => span(c.report.figures.longestDrawdown, c),
-  longestRecovery: (c) => span(c.report.figures.longestRecovery, c),
-  volatility: ({ report: { figures: f }, locale }) => ({
-    value: percent(f.volatility, locale),
-    notes: f.volatilityAnnualized === null ? [] : [`${percent(f.volatilityAnnualized, locale)} p.a.`],
-  }),
-  semiVolatility: ({ report: { figures: f }, locale }) => ({ value: percent(f.semiVolatility, locale), notes: [] }),
-  sharpeRatio: ({ report: { figures: f }, locale, t }) => ({
+  longestDrawdown: SECURITY_METRICS.longestDrawdown,
+  longestRecovery: (c) => span(c.figures.longestRecovery, c),
+  volatility: SECURITY_METRICS.volatility,
+  semiVolatility: SECURITY_METRICS.semiVolatility,
+  sharpeRatio: ({ figures: f, locale, t }) => ({
     value: formatRatio(f.sharpeRatio, locale),
     notes: [t('performance.riskNotes.riskFreeRate', { rate: percent(f.riskFreeRate, locale) })],
   }),
-  highestValue: ({ report: { figures: f, currency }, locale }) => ({
+  highestValue: ({ figures: f, currency, locale }) => ({
     value: formatCurrency(f.highestValue, currency, locale),
     notes: f.highestValueDate === null ? [] : [formatDate(f.highestValueDate, locale)],
   }),
-  belowHighestValue: ({ report: { figures: f, currency }, locale }) => ({
+  belowHighestValue: ({ figures: f, currency, locale }) => ({
     value: percent(f.belowHighestValue, locale),
     notes:
       f.belowHighestValue === null
@@ -84,4 +97,12 @@ export const RISK_METRICS = Object.keys(METRICS) as RiskMetric[];
 
 export function riskFigure(metric: RiskMetric, context: RiskContext): RiskFigure {
   return METRICS[metric](context);
+}
+
+type SecurityRiskMetric = keyof typeof SECURITY_METRICS;
+
+export const SECURITY_RISK_METRICS = Object.keys(SECURITY_METRICS) as SecurityRiskMetric[];
+
+export function securityRiskFigure(metric: SecurityRiskMetric, context: SecurityRiskContext): RiskFigure {
+  return SECURITY_METRICS[metric](context);
 }
