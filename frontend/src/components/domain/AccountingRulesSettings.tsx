@@ -53,6 +53,8 @@ export function AccountingRulesSettings() {
   const isStarterTemplate =
     rulesQuery.data !== undefined && (rulesQuery.data.custom === false || rulesQuery.data.source === 'default');
 
+  const isGlobal = rulesQuery.data?.source === 'global';
+
   const handleCopyRules = async () => {
     if (!activeRulesText) return;
     try {
@@ -95,7 +97,7 @@ export function AccountingRulesSettings() {
         <div className="flex flex-wrap items-center gap-2">
           {rulesQuery.data && (
             <Badge variant={isStarterTemplate ? 'default' : 'accent'}>
-              {isStarterTemplate ? t('activity.rulesSourceDefault') : t('activity.rulesSourceCustom')}
+              {t(isStarterTemplate ? 'activity.rulesSourceDefault' : isGlobal ? 'activity.rulesSourceGlobal' : 'activity.rulesSourceCustom')}
             </Badge>
           )}
           {hasUnsavedRules && <Badge variant="default">{t('activity.unsavedChanges')}</Badge>}
@@ -131,7 +133,7 @@ export function AccountingRulesSettings() {
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-xs text-fg-muted">
-          {t('activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
+          {t(isGlobal ? 'activity.rulesPathGlobal' : 'activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
         </p>
         {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
         <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">

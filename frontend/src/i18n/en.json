@@ -731,7 +731,7 @@
   "dividends": {
     "title": "Income & costs",
     "totalDividends": "Total Dividends",
-    "totalTaxes": "Taxes Paid",
+    "totalTaxes": "Taxes on Earnings",
     "netDividends": "Net Earnings",
     "ytdDividends": "YTD Dividends",
     "monthly": "Monthly",
@@ -1157,7 +1157,9 @@
     "restoreSuccess": "Restored {{restored}} (safety snapshot: {{safety}}).",
     "rulesSourceDefault": "Starter template",
     "rulesSourceCustom": "Custom rules",
-    "rulesPathHint": "Saved to /data/{{fileId}}.accounting.md (or /data/accounting-rules.md).",
+    "rulesSourceGlobal": "Rules for all files",
+    "rulesPathHint": "Saved to /data/{{fileId}}.accounting.md.",
+    "rulesPathGlobal": "From /data/accounting-rules.md, used by every file without rules of its own. Saving creates rules for this file alone: /data/{{fileId}}.accounting.md.",
     "starterTemplateHint": "Using the neutral starter template. Edit your portfolio conventions directly below, or let an AI agent analyze your portfolio history via the folio-discover-accounting-rules MCP prompt.",
     "editMode": "Edit",
     "previewMode": "Preview",
@@ -1881,7 +1883,7 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "reporting": "Reports",
-    "currencyHint": "Default for every view. Base currency of the file: {{base}}",
+    "currencyHint": "Used in every view of this portfolio file. Its base currency: {{base}}",
     "tabRules": "Rules"
   },
   "treemap": {

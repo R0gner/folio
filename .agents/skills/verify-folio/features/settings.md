@@ -35,7 +35,7 @@ Preconditions:
 
 - `Rules` names the page tab, the `Preview | Edit` group and the textarea: pass `--role tab`, `--role group` or `--role textbox`.
 - Segmented control options are buttons with `aria-pressed` inside a `group` named after the setting; if a name is ambiguous, check the ARIA snapshot (`$CTRL browser snapshot --aria`).
-- Theme, language and currency persist per device in localStorage; a fresh headless profile always starts with the defaults.
+- Theme and language persist per device in localStorage, the reporting currency per device and portfolio file; a fresh headless profile always starts with the defaults.
 - An unsaved rules draft (and the Preview/Edit mode) is kept per file in session storage, so switching Settings tabs or pages does not drop it; Save or Discard clears it.
 - The rules preview hides HTML comments (the starter template's per-section notes); Edit shows them.
 - Saves carry the rules `version` the draft started from: if another tab or agent saved meanwhile, the save answers `409 rules-changed` and the tab shows `Rules were changed meanwhile.` with `Reload` (drops the draft) and `Save anyway` (overwrites). API/MCP clients without `expectedVersion` keep last-write-wins. An edit of the `.md` file on disk moves the version too (it is a content hash; the starter template is `default` in every language).

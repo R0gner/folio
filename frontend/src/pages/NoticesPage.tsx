@@ -216,7 +216,7 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
           <div className="flex items-start gap-3">
             <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-negative" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="font-medium text-fg">{e.where}</div>
+              <div className="font-medium text-fg wrap-anywhere">{e.where}</div>
               <div className="text-xs text-fg-muted line-clamp-1 wrap-anywhere">
                 {shortType(e.type)}
                 {e.message ? `: ${e.message}` : ''}
@@ -271,7 +271,7 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
             <div className="flex items-start gap-3">
               <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-negative" aria-hidden="true" />
               <div className="min-w-0">
-                <div className="text-sm font-medium text-fg">{e.where}</div>
+                <div className="text-sm font-medium text-fg wrap-anywhere">{e.where}</div>
                 <div className="text-[11px] text-fg-muted line-clamp-2 wrap-anywhere">
                   {shortType(e.type)}
                   {e.message ? `: ${e.message}` : ''}
