@@ -157,6 +157,15 @@ async function main() {
       }
     }
 
+    // The day the "Biggest movers" tile asks for: the last one with prices.
+    const { dayChangeDate: day } = (await fetchJson(`/files/${fid}/overview`)).kpis;
+    if (day) {
+      const before = new Date(`${day}T00:00:00Z`);
+      before.setUTCDate(before.getUTCDate() - 1);
+      const qs = buildQuery({ from: before.toISOString().slice(0, 10), to: day });
+      writeJson(`${fdir}/performance-contributors/DAY.json`, await fetchJson(`/files/${fid}/performance/contributors${qs}`));
+    }
+
     // Collect every referenced security UUID (open holdings + transactions + taxonomy positions)
     const secUuids = new Set();
     for (const h of holdings.holdings ?? []) {

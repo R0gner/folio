@@ -17,7 +17,7 @@ import { ScopeFields } from '@/components/widgets/ScopeFields';
 import { TileArrangement } from '@/components/widgets/TileArrangement';
 import { TileSettings } from '@/components/widgets/TileSettings';
 import { TileTypeList } from '@/components/widgets/TileTypeList';
-import { widgetTitle } from '@/components/widgets/widget';
+import { widgetTitle, type WidgetOptions } from '@/components/widgets/widget';
 import { useDraft } from '@/hooks/useDraft';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -100,10 +100,10 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
   // A tile that is gone (removed, discarded, an old link) leaves its settings.
   const lost = Boolean(level && typeof level === 'object' && !tile);
 
-  const add = (type: string) => {
+  const add = (type: string, options?: WidgetOptions) => {
     const definition = widgetDefinition(type);
     if (!definition) return;
-    const widget = newWidget(type, definition.defaultWidth);
+    const widget = newWidget(type, definition.defaultWidth, options);
     setWidgets([...widgets, widget]);
     open({ tile: widget.id }, true);
   };

@@ -124,6 +124,10 @@ public final class CoreModels {
         double securitiesValue,
         double cashValue,
         double investedCapital,
+        /** Final less initial total value of the period, deposits and removals included. */
+        double absoluteChange,
+        /** Deposits less removals of the period, transfers of securities included. */
+        double netTransfers,
         double absoluteGain,
         double unrealizedGain,
         double realizedGain,
@@ -383,6 +387,8 @@ public final class CoreModels {
         /** Largest total value, deposits included; PP calls it the all-time high. */
         Double highestValue,
         @Nullable LocalDate highestValueDate,
+        /** How far the last total value is below {@code highestValue}, as a negative fraction; null without a value above 0. */
+        Double belowHighestValue,
         /** Over the length of the period, like PP's "Volatility"; null with fewer than two trading days. */
         Double volatility,
         Double volatilityAnnualized,

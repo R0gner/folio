@@ -10875,6 +10875,12 @@
           "investedCapital" : {
             "type" : "number"
           },
+          "absoluteChange" : {
+            "type" : "number"
+          },
+          "netTransfers" : {
+            "type" : "number"
+          },
           "absoluteGain" : {
             "type" : "number"
           },
@@ -10954,6 +10960,8 @@
           "securitiesValue",
           "cashValue",
           "investedCapital",
+          "absoluteChange",
+          "netTransfers",
           "absoluteGain",
           "unrealizedGain",
           "realizedGain",
@@ -12478,6 +12486,12 @@
             ],
             "format" : "date"
           },
+          "belowHighestValue" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
           "volatility" : {
             "type" : [
               "number",
@@ -12521,6 +12535,7 @@
           "lastHighReturn",
           "highestValue",
           "highestValueDate",
+          "belowHighestValue",
           "volatility",
           "volatilityAnnualized",
           "semiVolatility",

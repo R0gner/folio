@@ -27,7 +27,7 @@ export const noteWidget: WidgetDefinition = {
   options: [{ kind: 'text', key: 'text', labelKey: 'dashboards.options.text' }],
   placeholderClassName: 'min-h-20',
   defaultTitle: (options, t) => options.text?.trim().split('\n')[0] || t('dashboards.widgets.note.name'),
-  unscoped: true,
+  unscoped: 'all',
   useReport: useNoReport,
   Content: NoteContent,
 };

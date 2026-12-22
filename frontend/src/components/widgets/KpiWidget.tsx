@@ -8,12 +8,14 @@ import { KPI_METRICS, kpiFigure, type KpiFigure, type KpiMetric } from '@/lib/kp
 import { RISK_METRICS, riskFigure, type RiskMetric } from '@/lib/riskMetrics';
 import { selectValue, type WidgetContentProps, type WidgetDefinition, type WidgetOptions } from './widget';
 
+export const KPI_FIGURES: readonly (KpiMetric | RiskMetric)[] = [...KPI_METRICS, ...RISK_METRICS];
+
 const OPTIONS: WidgetDefinition['options'] = [
   {
     kind: 'select',
     key: 'metric',
     labelKey: 'dashboards.options.metric',
-    choices: [...KPI_METRICS, ...RISK_METRICS].map((value) => ({ value, labelKey: `dashboards.kpis.${value}` })),
+    choices: KPI_FIGURES.map((value) => ({ value, labelKey: `dashboards.kpis.${value}` })),
     fallback: 'totalValue',
   },
 ];

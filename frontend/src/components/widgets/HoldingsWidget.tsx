@@ -44,7 +44,7 @@ function HoldingsContent({ options, title, aside }: WidgetContentProps) {
 
 export const holdingsWidget: WidgetDefinition = {
   icon: ListOrdered,
-  group: 'lists',
+  group: 'holdings',
   widths: [4, 6, 8, 12],
   defaultWidth: 6,
   options: OPTIONS,

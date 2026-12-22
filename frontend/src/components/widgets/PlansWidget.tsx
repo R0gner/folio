@@ -65,7 +65,7 @@ function PlansContent({ options, title, aside }: WidgetContentProps) {
 
 export const plansWidget: WidgetDefinition = {
   icon: CalendarSync,
-  group: 'lists',
+  group: 'prices',
   widths: [4, 6, 8, 12],
   defaultWidth: 6,
   options: OPTIONS,

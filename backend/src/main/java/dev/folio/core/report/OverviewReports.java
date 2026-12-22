@@ -8,6 +8,7 @@ import dev.folio.core.model.CoreModels.AllocationSummary;
 import dev.folio.core.model.CoreModels.OverviewKpis;
 import dev.folio.core.model.CoreModels.OverviewReport;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -63,6 +64,10 @@ final class OverviewReports {
             ? PpNumberUtil.amount(investedArr[investedArr.length - 1])
             : 0.0;
 
+        // As in PP's widgets "Absolute change" and "Performance neutral transfers"; the first entry is the day before.
+        long[] totals = index.getTotals();
+        long transfers = Arrays.stream(index.getTransferals()).skip(1).sum();
+
         Optional<ClientPerformanceSnapshot> perfSnapOpt = index.getClientPerformanceSnapshot();
         double absoluteGain = 0.0;
         double realizedGain = 0.0;
@@ -105,6 +110,8 @@ final class OverviewReports {
             round2(securitiesValue),
             round2(cashValue),
             round2(investedCapital),
+            round2(PpNumberUtil.amount(totals[totals.length - 1] - totals[0])),
+            round2(PpNumberUtil.amount(transfers)),
             round2(absoluteGain),
             round2(unrealizedGain),
             round2(realizedGain),

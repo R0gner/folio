@@ -104,6 +104,10 @@ class RiskReportTest {
         if (highestValue > 0) {
             assertEquals(highestValue / 100.0, figures.highestValue(), 0.001, where);
             assertEquals(highestValueDate, figures.highestValueDate(), where);
+            long last = index.getTotals()[index.getTotals().length - 1];
+            assertEquals((last - highestValue) / (double) highestValue, figures.belowHighestValue(), EXACT, where);
+        } else {
+            assertNull(figures.belowHighestValue(), where);
         }
 
         Risk.Volatility volatility = index.getVolatility();

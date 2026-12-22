@@ -36,8 +36,10 @@ export function WidgetTile({ widget, periods, fixed = false, className }: Widget
   const [element, setElement] = useState<HTMLElement | null>(null);
   const near = useNearViewport(element);
   const definition = widgetDefinition(widget.type);
+  // One stored over the API for a tile that knows no periods would only mislead.
+  const scoped = definition?.unscoped ? { ...widget, period: null } : widget;
   const title = widgetTitle(widget, definition, t);
-  const period = widget.period ? resolvePeriod(widget.period, periods) : null;
+  const period = scoped.period ? resolvePeriod(scoped.period, periods) : null;
 
   return (
     <section ref={setElement} aria-label={title} data-widget={widget.type} className={cn(CARD, className, definition?.bare && 'rounded-none border-0 bg-transparent md:rounded-none md:border-0')}>
@@ -46,14 +48,14 @@ export function WidgetTile({ widget, periods, fixed = false, className }: Widget
           <WidgetHeader title={title} />
           <WidgetMessage action={null}>{t('dashboards.unknownWidget')}</WidgetMessage>
         </>
-      ) : widget.period && !period ? (
+      ) : scoped.period && !period ? (
         <>
           <WidgetHeader title={title} />
           <WidgetMessage>{t('dashboards.periodMissing')}</WidgetMessage>
         </>
       ) : near ? (
         <ScopeProvider period={period} filter={widget.filter}>
-          <WidgetBody key={widget.type} definition={definition} widget={widget} title={title} periods={periods} fixed={fixed} />
+          <WidgetBody key={widget.type} definition={definition} widget={scoped} title={title} periods={periods} fixed={fixed} />
         </ScopeProvider>
       ) : (
         <div aria-hidden="true" className={definition.placeholderClassName} />

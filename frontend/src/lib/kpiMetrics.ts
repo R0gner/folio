@@ -77,6 +77,15 @@ const METRICS = {
   }),
   securitiesValue: amount('securitiesValue'),
   investedCapital: amount('investedCapital'),
+  absoluteChange: (c) => ({
+    ...amount('absoluteChange', true)(c),
+    subValue: c.t('overview.transfersOf', {
+      amount: formatCurrency(c.report.kpis.netTransfers, c.report.currency, c.locale, { signed: true }),
+    }),
+  }),
+  netTransfers: ({ report, locale }) => ({
+    value: formatCurrency(report.kpis.netTransfers, report.currency, locale, { signed: true }),
+  }),
   unrealizedGain: amount('unrealizedGain', true),
   realizedGain: amount('realizedGain', true),
   dividends: amount('dividends'),

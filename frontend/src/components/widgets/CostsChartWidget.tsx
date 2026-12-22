@@ -42,7 +42,7 @@ function CostsChartContent({ options, title, aside }: WidgetContentProps) {
 
 export const costsChartWidget: WidgetDefinition = {
   icon: Receipt,
-  group: 'charts',
+  group: 'earnings',
   widths: [6, 8, 12],
   defaultWidth: 6,
   options: OPTIONS,

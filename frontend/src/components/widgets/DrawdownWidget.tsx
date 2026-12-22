@@ -34,7 +34,7 @@ function DrawdownContent({ title, aside }: WidgetContentProps) {
 
 export const drawdownWidget: WidgetDefinition = {
   icon: TrendingDown,
-  group: 'charts',
+  group: 'performance',
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: [],

@@ -79,8 +79,9 @@ export function TileSettings({ widget, onChange, index, count, onMove, periods, 
               <p className="text-xs text-fg-subtle">{t('dashboards.widthHint')}</p>
             </div>
           )}
-          {!definition.unscoped && (
+          {definition.unscoped !== 'all' && (
             <ScopeFields
+              withPeriod={!definition.unscoped}
               period={widget.period}
               filter={widget.filter}
               periods={periods}

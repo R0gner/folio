@@ -3320,9 +3320,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
+    status: done
     since: 0.5.0
-    note: 'Kachel Kennzahl: Gesamtwert, investiertes Kapital, Gewinne, letzte Änderung; Transferbewegungen und Höchststand fehlen'
+    note: 'Kachel Kennzahl: Gesamtwert, Wertänderung, Gewinne, investiertes Kapital, Ein- und Auszahlungen, höchster Wert und Abstand dazu'
   edit:
     status: n/a
     since: null
@@ -3340,9 +3340,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
+    status: done
     since: 0.5.0
-    note: 'Kachel Kennzahl: TTWROR, IZF, maximaler Rückgang, Volatilität; Berechnung und Sharpe fehlen'
+    note: 'Kachel Kennzahl: TTWROR, IZF, Rückgang, Volatilität, Semivolatilität, Sharpe-Ratio; Kachel Berechnung'
   edit:
     status: n/a
     since: null
@@ -3362,7 +3362,7 @@ features:
   view:
     status: partial
     since: 0.5.0
-    note: 'Kacheln Wertentwicklung (eine Reihe) und Aufteilung nach Klassifizierung; übrige Diagramme fehlen'
+    note: 'Kacheln Wertentwicklung (auch im Vergleich), Aufteilung nach Klassifizierung, Aufteilung im Zeitverlauf, Soll und Ist, Rückgang; frei wählbare Datenreihen fehlen'
   edit:
     status: n/a
     since: null
@@ -3402,7 +3402,7 @@ features:
   view:
     status: partial
     since: 0.5.0
-    note: 'Kacheln Erträge im Diagramm (Monat, Quartal, Jahr), Erträge nach Wertpapier, Zahlungskalender, Gebühren oder Steuern im Diagramm; nach Klassifizierung fehlt'
+    note: 'Kacheln Erträge im Diagramm (Monat, Quartal, Jahr, Jahresvergleich), Erträge nach Wertpapier, Zahlungskalender, Gebühren oder Steuern im Diagramm; nach Klassifizierung fehlt'
   edit:
     status: n/a
     since: null
@@ -3420,8 +3420,9 @@ features:
   weight: 1
   pp_since: '0.59'
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.5.0
+    note: 'Kachel Trades: die letzten geschlossenen oder offenen mit Gewinn und Haltedauer; Umschlagsrate in der Kachel Kennzahl; Handelsaktivität fehlt'
   edit:
     status: n/a
     since: null
@@ -3439,8 +3440,9 @@ features:
   weight: 1
   pp_since: '0.56'
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.5.0
+    note: 'Kacheln Watchlist (Kurse), Schlusskurse (Wertpapiere ohne neue Kurse), Überschrift und Notiz; Limits, Termine, Ereignisse, Wechselkurs und Website fehlen'
   edit:
     status: n/a
     since: null
@@ -3460,7 +3462,7 @@ features:
   view:
     status: partial
     since: 0.3.4
-    note: Gewinner und Verlierer auf der Performance-Seite und als Kachel; übrige Widgets fehlen
+    note: Gewinner und Verlierer auf der Performance-Seite und als Kachel, größte Bewegungen des letzten Handelstags als Kachel; übrige Widgets fehlen
   edit:
     status: n/a
     since: null

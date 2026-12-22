@@ -126,7 +126,8 @@
     "compareRemove": "Stop comparing with {{name}}",
     "compareNoPrices": "no prices",
     "compareLimit": "At most {{max}} comparisons",
-    "compareUntil": "to {{date}}"
+    "compareUntil": "to {{date}}",
+    "transfersOf": "Transfers: {{amount}}"
   },
   "performance": {
     "title": "Performance",
@@ -299,7 +300,7 @@
       },
       "earningsChart": {
         "name": "Earnings chart",
-        "description": "Dividends and interest per month, quarter or year"
+        "description": "Dividends and interest per month, quarter or year, or years compared"
       },
       "costsChart": {
         "name": "Fees and taxes",
@@ -344,6 +345,30 @@
       "drawdown": {
         "name": "Drawdown",
         "description": "How far the return is below its last high"
+      },
+      "allocationHistory": {
+        "name": "Allocation over time",
+        "description": "Share or value of every category"
+      },
+      "holdingGroups": {
+        "name": "Holdings by category",
+        "description": "Value, share and gain per category"
+      },
+      "rebalancing": {
+        "name": "Target and actual",
+        "description": "How far each category is from its target weight"
+      },
+      "dayMovers": {
+        "name": "Biggest movers",
+        "description": "What moved the portfolio on the last trading day"
+      },
+      "trades": {
+        "name": "Trades",
+        "description": "The latest closed or open trades with their gain"
+      },
+      "quoteStatus": {
+        "name": "Closing prices",
+        "description": "Securities that get no new prices"
       }
     },
     "options": {
@@ -387,7 +412,10 @@
       "semiVolatility": "Semivolatility",
       "sharpeRatio": "Sharpe ratio",
       "highestValue": "Highest value",
-      "turnoverRate": "Turnover rate"
+      "turnoverRate": "Turnover rate",
+      "absoluteChange": "Change in value",
+      "netTransfers": "Deposits and withdrawals",
+      "belowHighestValue": "Below highest value"
     },
     "done": "Done",
     "tiles": "Tiles",
@@ -425,15 +453,30 @@
     "filePeriods": "Periods of this file",
     "groups": {
       "figures": "Figures",
-      "charts": "Charts",
-      "lists": "Lists",
+      "performance": "Return and trades",
+      "holdings": "Holdings and allocation",
+      "earnings": "Earnings and costs",
+      "prices": "Prices and plans",
       "text": "Text"
     },
     "firstWatchlist": "First watchlist",
     "watchlistMissing": "The watchlist chosen here no longer exists.",
     "watchlistEmpty": "This watchlist is empty",
     "noteEmpty": "This note has no text yet.",
-    "compareNone": "Choose what to compare with on the Overview."
+    "compareNone": "Choose what to compare with on the Overview.",
+    "searchTiles": "Search tiles and figures…",
+    "noTileFound": "No tile matches your search.",
+    "earningsCompared": "Earnings, years compared",
+    "moreCategories_one": "+ {{count}} more",
+    "moreCategories_other": "+ {{count}} more",
+    "trades": {
+      "open": "Open trades",
+      "closed": "Closed trades",
+      "none": {
+        "open": "No open trades",
+        "closed": "No closed trades"
+      }
+    }
   },
   "asOf": {
     "title": "Valuation date",

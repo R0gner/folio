@@ -16,7 +16,7 @@ function MonthlyContent({ title, aside }: WidgetContentProps) {
 
 export const monthlyWidget: WidgetDefinition = {
   icon: Grid3x3,
-  group: 'charts',
+  group: 'performance',
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: [],

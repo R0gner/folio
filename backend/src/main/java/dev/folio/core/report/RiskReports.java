@@ -42,7 +42,7 @@ public final class RiskReports {
     }
 
     private static RiskFigures nothingHeld(double riskFreeRate) {
-        return new RiskFigures(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+        return new RiskFigures(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
             PpNumberUtil.rate(riskFreeRate));
     }
 
@@ -76,6 +76,7 @@ public final class RiskReports {
             PpNumberUtil.rate(index.getAccumulatedPercentage()[lastHigh]),
             PpNumberUtil.amount(index.getTotals()[highestValue]),
             dates[highestValue],
+            belowHighest(index.getTotals(), highestValue),
             measurable ? PpNumberUtil.rate(volatility.getStandardDeviation()) : null,
             measurable ? PpNumberUtil.rate(annualized) : null,
             measurable ? PpNumberUtil.rate(volatility.getSemiDeviation()) : null,
@@ -103,6 +104,10 @@ public final class RiskReports {
             if (accumulated[i] > accumulated[high]) high = i;
         }
         return high;
+    }
+
+    private static Double belowHighest(long[] totals, int highest) {
+        return totals[highest] <= 0 ? null : PpNumberUtil.rate(totals[totals.length - 1] / (double) totals[highest] - 1);
     }
 
     private static int highestValue(long[] totals) {
