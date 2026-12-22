@@ -28,7 +28,8 @@ export function FormField({ label, labelAside, error, hint, children }: FormFiel
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="space-y-1.5">
+    // `gap`, not `space-y`: Radix puts a hidden native select behind a Select, which `space-y` counts as one more child.
+    <div className="flex flex-col gap-1.5">
       {labelAside ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <label htmlFor={id} className="block text-xs font-medium text-fg-muted">

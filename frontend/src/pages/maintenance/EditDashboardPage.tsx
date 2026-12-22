@@ -3,9 +3,8 @@ import { ChevronRight, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { Dashboard, DashboardsResponse, DashboardWidget } from '@/api/types';
-import { Page, PageSection } from '@/components/layout/Page';
-import { PageHeader } from '@/components/layout/PageHeader';
-import { EditorPane } from '@/components/maintenance/MaskLayout';
+import { Page } from '@/components/layout/Page';
+import { EditorPane, MaskFooter, MaskFrame } from '@/components/maintenance/MaskLayout';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Notice } from '@/components/ui/Notice';
@@ -200,7 +199,8 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
       <EditorPane
         formId="dashboard-edit"
         variant="detail"
-        title={t('dashboards.edit')}
+        wide
+        title={dashboard.name}
         onSubmit={() =>
           draft.save(
             save,
@@ -343,30 +343,26 @@ function LevelPage({
     (document.activeElement as HTMLElement | null)?.blur();
   }, []);
   return (
-    <>
-      <PageHeader variant="detail" title={title} />
-      <PageSection className="overflow-visible">
-        <fieldset disabled={Boolean(writeLock)} className="m-0 min-w-0 space-y-4 border-0 px-3.5 py-4 md:px-5">
-          {writeLock && <Notice tone="warning">{writeLock}</Notice>}
-          {children}
-        </fieldset>
-        {bar && (
-          <>
-            <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />
-            <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-2 border-t border-border bg-surface px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:sticky md:inset-x-auto md:z-10 md:rounded-b-xl md:px-5 md:pb-2.5">
-              {onRemove && !writeLock && (
-                <Button variant="danger" onClick={onRemove}>
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  {t('dashboards.removeTile')}
-                </Button>
-              )}
-              <Button onClick={onDone} className="ml-auto">
-                {t('dashboards.done')}
+    <MaskFrame variant="detail" title={title}>
+      <fieldset disabled={Boolean(writeLock)} className="m-0 min-w-0 space-y-4 border-0 px-3.5 py-4 md:px-5">
+        {writeLock && <Notice tone="warning">{writeLock}</Notice>}
+        {children}
+      </fieldset>
+      {bar && (
+        <MaskFooter
+          aside={
+            onRemove &&
+            !writeLock && (
+              <Button variant="danger" onClick={onRemove}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {t('dashboards.removeTile')}
               </Button>
-            </div>
-          </>
-        )}
-      </PageSection>
-    </>
+            )
+          }
+        >
+          <Button onClick={onDone}>{t('dashboards.done')}</Button>
+        </MaskFooter>
+      )}
+    </MaskFrame>
   );
 }

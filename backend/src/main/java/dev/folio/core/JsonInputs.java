@@ -2,6 +2,7 @@ package dev.folio.core;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
@@ -44,6 +45,8 @@ public final class JsonInputs {
                 CoercionInputShape.Boolean, CoercionInputShape.Integer, CoercionInputShape.Float}) {
             mapper.coercionConfigFor(LogicalType.Textual).setCoercion(shape, CoercionAction.Fail);
         }
+        // A choice is named: 0 would silently pick whichever constant is declared first.
+        mapper.enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS);
         mapper.registerModule(new SimpleModule("folio-input")
             .addDeserializer(String.class, new TextDeserializer())
             .addDeserializer(java.time.LocalDate.class, new DateDeserializer()));

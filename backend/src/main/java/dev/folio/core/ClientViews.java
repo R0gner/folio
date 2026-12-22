@@ -3,6 +3,7 @@ package dev.folio.core;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -147,6 +148,13 @@ public final class ClientViews {
             if (weight > 0) out.addAssignment(new Classification.Assignment(vehicle, weight));
         });
         return out;
+    }
+
+    /** The sub-categories in the order PP shows them: sorting in PP changes only their rank, not the stored list. */
+    public static List<Classification> children(Classification category) {
+        List<Classification> children = new ArrayList<>(category.getChildren());
+        children.sort(Comparator.comparingInt(Classification::getRank));
+        return children;
     }
 
     private static void collect(Classification c, Map<InvestmentVehicle, Integer> weights) {

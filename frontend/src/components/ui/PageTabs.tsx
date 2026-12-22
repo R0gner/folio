@@ -109,6 +109,8 @@ export function PageTabs<T extends string>({
   // Hide count badges on phones once 3+ tabs share the row (e.g. Buchungen · Trades · Dividenden)
   // so they fit without horizontal scrolling; 2-tab bars (Protokoll, Meldungen) keep them.
   const hideCountOnPhone = tabs.length >= 3;
+  // With four, the icons go too: the labels then fit a 375 px screen instead of ending in the middle of a word.
+  const hideIconOnPhone = tabs.length >= 4;
 
   return (
     <div className={cn('relative border-b border-border', className)}>
@@ -137,7 +139,7 @@ export function PageTabs<T extends string>({
                 active ? 'text-fg' : 'text-fg-muted hover:text-fg',
               )}
             >
-              {Icon && <Icon className={cn('h-4 w-4 shrink-0', active && 'text-accent')} aria-hidden="true" />}
+              {Icon && <Icon className={cn('h-4 w-4 shrink-0', hideIconOnPhone && 'max-md:hidden', active && 'text-accent')} aria-hidden="true" />}
               <span>{tab.label}</span>
               {tab.count !== undefined && (
                 <>

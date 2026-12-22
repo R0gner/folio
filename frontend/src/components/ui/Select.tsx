@@ -59,8 +59,8 @@ export interface SelectTriggerProps extends SelectPrimitive.SelectTriggerProps {
 
 function triggerClass(size: 'sm' | 'md', className?: string): string {
   return cn(
-    'inline-flex tap:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer min-w-0 max-w-full',
-    size === 'sm' ? 'h-8 text-xs' : 'h-9 text-sm',
+    'inline-flex tap:h-11 items-center justify-between gap-2 rounded-lg border border-border bg-surface font-medium text-fg hover:bg-surface-hover hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer min-w-0 max-w-full',
+    size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-sm',
     className,
   );
 }

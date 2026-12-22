@@ -3,7 +3,13 @@ package dev.folio;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.folio.core.PortfolioClientAdapter;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import name.abuchen.portfolio.model.Classification;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Taxonomy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -99,6 +105,35 @@ class TaxonomyOpsTest {
             assertTrue(app.changes("""
                 {"changes":[{"op":"taxonomy.create","input":{"template":"nope"}}]}""", 422)
                 .get("detail").asText().contains("industry-gics"));
+        }
+    }
+
+    @Test
+    void orderCopyAndRebalancingSwitchSurviveTheFile() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
+            JsonNode res = app.changes("""
+                {"changes":[
+                  {"op":"taxonomy.create","ref":"$tax","input":{"name":"Risk"}},
+                  {"op":"category.create","ref":"$b","input":{"taxonomyId":"$tax","name":"B"}},
+                  {"op":"category.create","ref":"$a","input":{"taxonomyId":"$tax","name":"A"}},
+                  {"op":"taxonomy.assign","input":{"taxonomyId":"$tax","assignments":[
+                    {"uuid":"%s","categories":[{"categoryId":"$b"}]}]}},
+                  {"op":"taxonomy.setRebalancing","input":{"taxonomyId":"$tax","vehicles":[{"uuid":"%s","used":false}]}},
+                  {"op":"category.sort","input":{"taxonomyId":"$tax","by":"NAME"}},
+                  {"op":"taxonomy.copy","input":{"id":"$tax","name":"Risk 2"}}
+                ]}""".formatted(sec, sec), 200);
+            String copy = res.get("results").get(6).get("uuid").asText();
+            List<String> ids = new ArrayList<>();
+            app.get("/api/v1/files/sample/taxonomy-structure").get("taxonomies").forEach(t -> ids.addFirst(t.get("id").asText()));
+            assertEquals(copy, ids.getFirst());
+            app.changes("{\"changes\":[{\"op\":\"taxonomy.reorder\",\"input\":{\"ids\":[\"" + String.join("\",\"", ids) + "\"]}}]}", 200);
+
+            Client saved = new PortfolioClientAdapter().load(tempDir.resolve("sample.xml"), null);
+            assertEquals(ids, saved.getTaxonomies().stream().map(Taxonomy::getId).toList());
+            Taxonomy reloaded = saved.getTaxonomies().getFirst();
+            assertEquals(List.of("A", "B"), reloaded.getRoot().getChildren().stream().map(Classification::getName).toList());
+            assertFalse(reloaded.isUsedForRebalancing(reloaded.getRoot().getChildren().get(1).getAssignments().getFirst().getInvestmentVehicle()));
         }
     }
 
