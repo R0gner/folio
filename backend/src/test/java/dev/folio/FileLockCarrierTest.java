@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,10 +44,14 @@ class FileLockCarrierTest {
                 CompletableFuture<Void> write = write(app, written);
                 List<CompletableFuture<HttpResponse<String>>> waiting = new ArrayList<>();
                 for (int i = 0; i < WAITING; i++) waiting.add(send(app, path, 60));
-                Thread.sleep(100);
+                ReentrantReadWriteLock lock = app.registry.require("sample").lock();
                 try {
-                    if (send(app, "/api/v1/health", 2).handle((response, e) -> e != null).join()) stuck.add(path);
-                    if (waiting.stream().noneMatch(CompletableFuture::isDone)) waited++;
+                    Poll.until(() -> lock.hasQueuedThreads() || waiting.stream().anyMatch(CompletableFuture::isDone), Duration.ofSeconds(5));
+                    if (lock.hasQueuedThreads()) waited++;
+                    // Several, because the last of the waiting requests may still be on their way.
+                    if (IntStream.range(0, 20).anyMatch(i -> send(app, "/api/v1/health", 2).handle((response, e) -> e != null).join())) {
+                        stuck.add(path);
+                    }
                 } finally {
                     written.countDown();
                 }
