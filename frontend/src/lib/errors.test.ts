@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError } from '@/api/client';
-import { retryQuery } from './errors';
+import i18n from '@/i18n';
+import { retryQuery, warningMessage } from './errors';
 
 describe('retryQuery', () => {
   const answer = (status: number) => new ApiError(status, 'x');
@@ -15,4 +16,10 @@ describe('retryQuery', () => {
       expect(retryQuery(1, error)).toBe(false);
     }
   });
+});
+
+it('shows the share count of a warning in the format of the UI language', async () => {
+  await i18n.changeLanguage('de');
+  const warning = { code: 'negative-shares', params: { security: 'A', portfolio: 'B', shares: -954.876543 }, message: '' };
+  expect(warningMessage(warning, 'de')).toContain('-954,876543');
 });

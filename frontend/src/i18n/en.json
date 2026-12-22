@@ -2015,8 +2015,9 @@
       "deleteFrom": "Delete from",
       "deleteTo": "to",
       "deletePricesTitle": "Delete quotes?",
-      "deletePricesRange": "All quotes from {{from}} to {{to}} are deleted.",
-      "deletePricesAll": "All {{count}} quotes are deleted.",
+      "deletePricesRange_one": "{{count}} quote from {{from}} is deleted.",
+      "deletePricesRange_other": "{{count}} quotes from {{from}} to {{to}} are deleted.",
+      "deletePricesAll": "All {{count}} quotes from {{from}} to {{to}} are deleted.",
       "eventType": "Type",
       "eventText": "Text",
       "eventTypes": {

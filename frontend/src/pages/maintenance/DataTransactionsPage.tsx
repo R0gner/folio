@@ -312,7 +312,7 @@ function BookingForm({
         {warnings.length > 0 && !dirty && (
           <Notice tone="warning">
             {warnings.map((w) => (
-              <p key={`${w.code}:${w.message}`}>{warningMessage(w)}</p>
+              <p key={`${w.code}:${w.message}`}>{warningMessage(w, locale)}</p>
             ))}
           </Notice>
         )}
