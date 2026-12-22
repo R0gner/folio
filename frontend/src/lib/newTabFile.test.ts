@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { storedFiles, storeFile, takeFileFromAddress, withFile } from './newTabFile';
+import { keepFileInTab, storedFiles, storeFile, takeFileFromAddress, withFile } from './newTabFile';
 
 const storage = () => {
   const data = new Map<string, string>();
@@ -38,5 +38,15 @@ describe('the file of a new tab', () => {
     takeFileFromAddress();
     expect(replaceState).not.toHaveBeenCalled();
     expect(storedFiles()).toEqual([]);
+  });
+
+  it('stays when another tab chooses a different one, but gives way to a choice in this tab', () => {
+    localStorage.setItem('folio.fileId', 'erste');
+    keepFileInTab('erste');
+    localStorage.setItem('folio.fileId', 'zweite');
+    expect(storedFiles()[0]).toBe('erste');
+    storeFile('dritte');
+    keepFileInTab('vierte');
+    expect(storedFiles()).toEqual(['dritte', 'dritte']);
   });
 });

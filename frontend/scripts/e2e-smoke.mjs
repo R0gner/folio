@@ -1319,7 +1319,8 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
         if (await nav.evaluate((el) => el.scrollTop)) problems.push('the sidebar scrolls back by itself');
         await low.getByRole('link', { name: 'Overview' }).first().click();
         await low.waitForURL(baseUrl + '/');
-        if (!(await shows())) problems.push('the sidebar entry is out of view after changing the page');
+        // The address changes a moment before the page does.
+        await waitUntil(shows, { timeout: 2000, interval: 50, label: 'x' }).catch(() => problems.push('the sidebar entry is out of view after changing the page'));
         if (await low.evaluate(() => scrollY)) problems.push('showing the sidebar entry scrolled the page');
         await low.close();
       }
@@ -1471,6 +1472,15 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
       if (name !== 'desktop') await page.getByRole('button', { name: 'Done' }).click();
       await expectOrder('added a figure found by its name', [...start, 'Move Sharpe ratio (arrow keys)']);
       await page.getByRole('button', { name: 'Discard' }).click();
+      if (name === 'desktop') {
+        // A tile's settings become a page of their own when the window gets narrow: Back leads to the arrangement.
+        await items.first().getByRole('button').last().click();
+        await page.waitForURL('**/tile/*');
+        await page.setViewportSize({ width: 900, height: 1100 });
+        await page.getByRole('button', { name: 'Done' }).waitFor();
+        await page.goBack();
+        await page.waitForURL(`**/data/dashboards/edit/${id}`);
+      }
     } catch (e) {
       problems.push(`dashboard editor: ${e.message}`);
     }
@@ -1782,9 +1792,16 @@ async function checkLinksKeepTheFile(browser, baseUrl, fileId) {
   };
   try {
     await choose(page, fileId);
+    const plain = await context.newPage();
+    await plain.goto(`${baseUrl}/holdings`, { waitUntil: 'load' });
+    await switcher(plain).filter({ hasText: fileId }).waitFor();
     const other = await context.newPage();
     await choose(other, empty);
     await other.close();
+    step = 'reload a tab that never chose a file';
+    await plain.reload();
+    await switcher(plain).filter({ hasText: fileId }).waitFor();
+    await plain.close();
     const row = page.locator('#folio-main tbody tr[tabindex="0"]').first();
     const link = page.getByRole('link', { name: 'Accounts & Depots' });
     const ways = {

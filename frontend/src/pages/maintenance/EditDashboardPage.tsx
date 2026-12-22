@@ -92,6 +92,15 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
   const open = (next: DashboardEditLevel | undefined, replace = wide) =>
     navigate(dataDashboardPath(dashboard.id, next), { replace, state: replace ? state : { below: true } });
   const close = () => (state?.below ? navigate(-1) : open(undefined, true));
+  // A level that became a page without being opened as one (the window got narrower, a tablet was turned, a link led
+  // here) gets the arrangement below it, so Back leads there and not out of the editor.
+  const rootless = Boolean(level) && !wide && !state?.below;
+  useEffect(() => {
+    if (!rootless) return;
+    const here = location.pathname;
+    navigate(dataDashboardPath(dashboard.id), { replace: true, state });
+    navigate(here, { state: { below: true } });
+  }, [rootless, navigate, location.pathname, dashboard.id, state]);
 
   const index = level && typeof level === 'object' ? widgets.findIndex((w) => w.id === level.tile) : -1;
   const tile = index >= 0 ? widgets[index] : undefined;
