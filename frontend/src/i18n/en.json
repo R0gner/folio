@@ -592,7 +592,7 @@
     "currentPrice": "Latest Price",
     "unrealizedGain": "Unrealized Gain",
     "realizedGain": "Realized Gain",
-    "dividendsReceived": "Dividends",
+    "dividendsReceived": "Dividends (gross)",
     "isin": "ISIN",
     "ticker": "Ticker",
     "wkn": "WKN",

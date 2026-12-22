@@ -4,6 +4,10 @@ import { registerSW } from 'virtual:pwa-register';
 import '@/i18n';
 import '@/index.css';
 import { App } from '@/App';
+import { nameFileInLinks, takeFileFromAddress } from '@/lib/newTabFile';
+
+takeFileFromAddress();
+nameFileInLinks();
 
 if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual';

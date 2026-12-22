@@ -1,4 +1,5 @@
 import type { HTMLAttributes, KeyboardEvent, MouseEvent } from 'react';
+import { withFile } from '@/lib/newTabFile';
 
 type RowHandlers = Pick<HTMLAttributes<HTMLElement>, 'onClick' | 'onMouseDown' | 'onAuxClick' | 'onKeyDown'>;
 
@@ -8,7 +9,7 @@ const onControl = (e: MouseEvent) => (e.target as Element).closest('button, a, i
 /** Opens a page of the app in a new tab, behind this one where the browser allows it. */
 function openInNewTab(path: string): void {
   const link = document.createElement('a');
-  link.href = import.meta.env.BASE_URL.replace(/\/$/, '') + path;
+  link.href = withFile(import.meta.env.BASE_URL.replace(/\/$/, '') + path);
   link.target = '_blank';
   link.rel = 'noopener';
   // The browser decides by the modifiers: Ctrl (Cmd on a Mac) is its own way to open a tab in the background.
