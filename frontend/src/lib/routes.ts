@@ -162,7 +162,7 @@ export interface ResolvedRoute {
 export type TopBarScope = 'analysis' | 'object' | 'app';
 const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', PERFORMANCE_PATH, '/taxonomies', '/dividends', '/trades', '/dashboards'];
 /** Lists with the filters whose page of one entry shows all of it. */
-const ANALYSIS_LIST_PATHS = ['/plans', '/accounts'];
+const ANALYSIS_LIST_PATHS = ['/plans'];
 const APP_PATHS = ['/settings', '/activity', NOTICES_PATH];
 
 export function topBarScope(pathname: string): TopBarScope {
