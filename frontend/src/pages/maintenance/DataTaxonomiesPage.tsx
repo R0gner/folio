@@ -878,6 +878,7 @@ function CategoryEditor({
           ) : undefined
         }
         isNew={isNew}
+        draft={draft}
         dirty={draft.dirty}
         saving={mutation.isPending}
         canSave={Boolean(v.name.trim()) && weight !== null}

@@ -26,7 +26,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
-import { api, createDashboard, createPlans, detailIds, executablePath, GROUPED_TRADES, groupTrades, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
+import { api, change, createDashboard, createPlans, detailIds, executablePath, GROUPED_TRADES, groupTrades, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -1331,6 +1331,60 @@ async function checkNewSecurityDesktop(browser, baseUrl, fileId, created) {
   return { route: '/data/securities/new', combo: 'mocked search, desktop', problems, violations: [] };
 }
 
+/** A draft never overwrites a newer value unasked: a plan is changed behind the open mask, then saved there. */
+async function checkStaleDraft(browser, baseUrl, fileId, plan) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  const note = page.getByLabel('Note');
+  const notice = page.getByText('This was changed elsewhere since you began editing.');
+  const press = (name) => page.getByRole('button', { name, exact: true }).click();
+  const elsewhere = (input) => change(baseUrl, fileId, [{ op: 'plan.update', input: { name: plan, ...input } }]);
+  const expectStored = async (what, expected) => {
+    const { note: actual } = (await api(baseUrl, `/files/${fileId}/plans`)).plans.find((p) => p.name === plan);
+    if (actual !== expected) problems.push(`${what}: the stored note is ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+  };
+  // Opened anew for each step: a button drops a second press right after the first.
+  const edit = async (text) => {
+    await page.goto(`${baseUrl}/data/plans/edit/${encodeURIComponent(plan)}`, { waitUntil: 'load' });
+    await note.fill(text);
+  };
+  const saved = () => page.getByRole('button', { name: 'Discard', exact: true }).waitFor({ state: 'detached' });
+  let step;
+  try {
+    step = 'Save over a newer note';
+    await edit('mine');
+    await elsewhere({ note: 'theirs' });
+    await press('Save');
+    await notice.waitFor();
+    await expectStored('saved over a newer note', 'theirs');
+    step = 'Reload';
+    await press('Reload');
+    await saved();
+    if ((await note.inputValue()) !== 'theirs') problems.push('Reload did not show the stored note');
+    step = 'Save after another field was changed';
+    await edit('mine');
+    await elsewhere({ amount: 251 });
+    await press('Save');
+    await saved();
+    await expectStored('saved after another field was changed', 'mine');
+    step = 'Save anyway';
+    await edit('mine again');
+    await elsewhere({ note: 'theirs again' });
+    await press('Save');
+    await press('Save anyway');
+    await saved();
+    await expectStored('Save anyway', 'mine again');
+  } catch (e) {
+    problems.push(`stale draft check stuck at "${step}": ${e.message}`);
+  }
+  await context.close();
+  return { route: '/data/plans/edit/:id', combo: 'changed elsewhere', problems, violations: [] };
+}
+
 async function checkNewSecurity(browser, baseUrl, fileId, created) {
   const { watchlists } = await api(baseUrl, `/files/${fileId}/watchlists`);
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
@@ -1553,12 +1607,12 @@ try {
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }
-    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard });
+    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard, plan: ids.plan });
   }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const { fileId, routeList, security, category, dashboard } of plans) {
+  for (const { fileId, routeList, security, category, dashboard, plan } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
     const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
     const [perCombo, ...others] = await Promise.all([
@@ -1573,6 +1627,8 @@ try {
       wizard ? checkNewSecurityDesktop(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
     ]);
+    // On its own: its writes would reload what the other checks look at.
+    if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));
     const combined = [...perCombo.flat(), ...others.flat()];
     results.push(...combined.map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
   }

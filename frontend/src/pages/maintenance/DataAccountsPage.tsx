@@ -10,6 +10,7 @@ import type {
 } from '@/api/types';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { DraftConflict } from '@/components/maintenance/DraftConflict';
 import { NoteField } from '@/components/maintenance/MaskLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +24,7 @@ import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QuerySt
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { useDraft } from '@/hooks/useDraft';
+import { useGuardedSave } from '@/hooks/useGuardedSave';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useDataChangesMutation, useWriteLockReason } from '@/hooks/useQueries';
@@ -881,6 +883,9 @@ function AccountInlineEditor({
     draft.save(saveMutation, changes, { onSuccess: onClose });
   };
 
+  const guarded = useGuardedSave(draft, save);
+  const saving = saveMutation.isPending || guarded.checking;
+
   const remove = () => {
     draft.save(deleteMutation, [{ op: 'account.delete', input: { uuid: account.uuid } }], {
       onSuccess: () => {
@@ -896,7 +901,7 @@ function AccountInlineEditor({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (!writeLock && !saveMutation.isPending && canSave && draft.dirty) save();
+          if (!writeLock && !saving && canSave && draft.dirty) guarded.save();
         }}
         className="space-y-3"
       >
@@ -977,6 +982,7 @@ function AccountInlineEditor({
           </div>
         </fieldset>
 
+        {!writeLock && <DraftConflict className="mt-3" guard={draft} saving={saving} canSave={canSave} onSaveAnyway={save} />}
         <MutationError mutation={saveMutation} />
 
         {!writeLock && (
@@ -985,7 +991,7 @@ function AccountInlineEditor({
               type="button"
               variant="danger"
               size="sm"
-              disabled={Boolean(deleteDisabledReason) || saveMutation.isPending}
+              disabled={Boolean(deleteDisabledReason) || saving}
               title={deleteDisabledReason ?? undefined}
               onClick={() => {
                 deleteMutation.reset();
@@ -1001,7 +1007,7 @@ function AccountInlineEditor({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={saveMutation.isPending}
+                disabled={saving}
                 onClick={() => {
                   draft.reset();
                   saveMutation.reset();
@@ -1013,7 +1019,7 @@ function AccountInlineEditor({
               <Button
                 type="submit"
                 size="sm"
-                busy={saveMutation.isPending}
+                busy={saving}
                 disabled={!canSave || !draft.dirty}
               >
                 {t('data.save')}
@@ -1217,6 +1223,9 @@ function DepotInlineEditor({
     draft.save(saveMutation, changes, { onSuccess: onClose });
   };
 
+  const guarded = useGuardedSave(draft, save);
+  const saving = saveMutation.isPending || guarded.checking;
+
   const remove = () => {
     draft.save(deleteMutation, [{ op: 'depot.delete', input: { uuid: depot.uuid } }], {
       onSuccess: () => {
@@ -1232,7 +1241,7 @@ function DepotInlineEditor({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (!writeLock && !saveMutation.isPending && canSave && draft.dirty) save();
+          if (!writeLock && !saving && canSave && draft.dirty) guarded.save();
         }}
         className="space-y-3"
       >
@@ -1297,6 +1306,7 @@ function DepotInlineEditor({
           </div>
         </fieldset>
 
+        {!writeLock && <DraftConflict className="mt-3" guard={draft} saving={saving} canSave={canSave} onSaveAnyway={save} />}
         <MutationError mutation={saveMutation} />
 
         {!writeLock && (
@@ -1305,7 +1315,7 @@ function DepotInlineEditor({
               type="button"
               variant="danger"
               size="sm"
-              disabled={Boolean(deleteDisabledReason) || saveMutation.isPending}
+              disabled={Boolean(deleteDisabledReason) || saving}
               title={deleteDisabledReason ?? undefined}
               onClick={() => {
                 deleteMutation.reset();
@@ -1321,7 +1331,7 @@ function DepotInlineEditor({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={saveMutation.isPending}
+                disabled={saving}
                 onClick={() => {
                   draft.reset();
                   saveMutation.reset();
@@ -1333,7 +1343,7 @@ function DepotInlineEditor({
               <Button
                 type="submit"
                 size="sm"
-                busy={saveMutation.isPending}
+                busy={saving}
                 disabled={!canSave || !draft.dirty}
               >
                 {t('data.save')}

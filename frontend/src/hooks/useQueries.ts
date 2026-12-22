@@ -111,6 +111,34 @@ export function useRevisionSync(files: PortfolioFileSummary[] | undefined) {
   }, [files, queryClient]);
 }
 
+/** Brings what is on screen up to date with the file before a save; only what changed elsewhere loads again. */
+export function useRefreshChanged() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (fileId: string | null | undefined) => {
+      try {
+        await queryClient.fetchQuery({ queryKey: ['files'], queryFn: () => api.getFiles(), staleTime: 0 });
+      } catch {
+        return; // The save itself reports what is wrong.
+      }
+      await rendered(); // `useRevisionSync` has marked what is out of date.
+      await queryClient.refetchQueries(
+        {
+          type: 'active',
+          predicate: (q) =>
+            q.queryKey[1] === fileId && q.state.isInvalidated && !KEPT_ON_CHANGE.includes(q.queryKey[0]),
+        },
+        { cancelRefetch: false },
+      );
+      await rendered();
+    },
+    [queryClient],
+  );
+}
+
+/** After query results reached the components (TanStack Query hands them over in a timer of its own). */
+const rendered = () => new Promise<void>((resolve) => setTimeout(resolve));
+
 export function useAccountsQuery() {
   const { selectedFileId, currency } = usePortfolio();
   const { authenticated } = useAuth();

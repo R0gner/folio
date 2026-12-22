@@ -227,6 +227,7 @@ function GroupEditor({
         formId="group-editor"
         title={isNew ? t('data.groups.new') : stored.name || t('data.groups.unnamed')}
         onSubmit={save}
+        draft={draft}
         dirty={draft.dirty}
         isNew={isNew}
         saving={mutation.isPending}

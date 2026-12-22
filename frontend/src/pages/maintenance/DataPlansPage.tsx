@@ -317,6 +317,7 @@ function PlanEditor({
           )
         }
         onSubmit={save}
+        draft={draft}
         dirty={draft.dirty}
         isNew={isNew}
         saving={mutation.isPending}

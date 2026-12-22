@@ -239,6 +239,8 @@ function FileEditor({
         onSubmit={() =>
           draft.save(mutation, [{ op: 'file.update', input: { baseCurrency: draft.values.baseCurrency } }])
         }
+        draft={draft}
+        fileId={file.id}
         dirty={draft.dirty}
         isNew={false}
         saving={mutation.isPending}

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { AttributeTypeInfo } from '@/api/types';
-import { useDraft } from '@/hooks/useDraft';
+import { useDraft, type DraftGuard } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAttributesQuery } from '@/hooks/useQueries';
 import { attributeText, attributeValue, securityAttributeTypes } from '@/lib/attributes';
@@ -16,6 +16,7 @@ export interface AttributeDraft {
   valid: boolean;
   reset: () => void;
   hold: () => () => void;
+  guard: DraftGuard;
 }
 
 /** Unsaved edits of a security's attributes; typed numbers belong to the UI language, so each has its own draft. */
@@ -42,5 +43,5 @@ export function useAttributeDraft(uuid: string | undefined): AttributeDraft {
     }
     return { changes: out, valid: allValid };
   }, [types, draft.changed, stored, language]);
-  return { types, values: draft.values, set: draft.set, changes, dirty: Object.keys(changes).length > 0, valid, reset: draft.reset, hold: draft.hold };
+  return { types, values: draft.values, set: draft.set, changes, dirty: Object.keys(changes).length > 0, valid, reset: draft.reset, hold: draft.hold, guard: draft };
 }

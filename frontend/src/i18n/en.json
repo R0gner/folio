@@ -1603,6 +1603,11 @@
     "save": "Save",
     "create": "Create",
     "edit": "Edit",
+    "conflict": {
+      "changed": "This was changed elsewhere since you began editing.",
+      "reload": "Reload",
+      "saveAnyway": "Save anyway"
+    },
     "accounts": {
       "manage": "Manage accounts & depots",
       "backToAccounts": "Back to Accounts & Depots",

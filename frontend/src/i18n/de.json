@@ -1603,6 +1603,11 @@
     "save": "Speichern",
     "create": "Anlegen",
     "edit": "Bearbeiten",
+    "conflict": {
+      "changed": "Das wurde inzwischen an anderer Stelle geändert.",
+      "reload": "Neu laden",
+      "saveAnyway": "Trotzdem speichern"
+    },
     "accounts": {
       "manage": "Konten & Depots verwalten",
       "backToAccounts": "Zurück zu Konten & Depots",

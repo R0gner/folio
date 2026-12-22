@@ -30,6 +30,7 @@ import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useAttributeDraft } from '@/hooks/useAttributeDraft';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useDraft } from '@/hooks/useDraft';
+import { joinGuards } from '@/hooks/useGuardedSave';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNewSecurity, useOpenNewSecurity, type NewSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
@@ -446,6 +447,7 @@ function MasterForm({
         variant={isNew ? 'pane' : 'embedded'}
         title={isNew ? t('data.securities.new') : stored.name}
         onSubmit={save}
+        draft={joinGuards(draft, attributes.guard)}
         dirty={draft.dirty || attributes.dirty}
         isNew={isNew}
         saving={mutation.isPending}
@@ -613,6 +615,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
         contentBelow
         title={t('data.securities.tabs.quotes')}
         onSubmit={save}
+        draft={draft}
         dirty={draft.dirty}
         isNew={false}
         saving={mutation.isPending}
