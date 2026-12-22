@@ -40,6 +40,7 @@ import type {
   NoticeList,
   PrefsImportResult,
   QuoteRefreshResponse,
+  QuoteStatusReport,
   QuoteSourcesStatus,
   QuoteFeedList,
   QuotePreview,
@@ -840,6 +841,12 @@ export const api = {
       })}`,
     );
   },
+
+  /** Which securities get closing prices, what keeps the others from it, and when they are loaded. */
+  getQuoteStatus: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<QuoteStatusReport>({ fileId, lastRefresh: null, nextRefresh: null, securities: [] })
+      : request<QuoteStatusReport>(`/files/${encodeURIComponent(fileId)}/quotes/status`),
 
   refreshQuotes: (fileId: string, signal?: AbortSignal) =>
     IS_DEMO_MODE

@@ -6,6 +6,10 @@ import dev.folio.core.ErrorReporter;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.QuoteDownload;
 import dev.folio.core.QuoteSourceCatalog;
+import dev.folio.core.QuoteStatus;
+import dev.folio.core.QuoteStatus.LastRefresh;
+import dev.folio.core.QuoteStatus.QuoteStatusReport;
+import dev.folio.core.QuoteStatus.SecurityQuoteStatus;
 import dev.folio.core.model.CoreModels.QuoteFailure;
 import dev.folio.core.model.CoreModels.QuoteRefreshCoreResult;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
@@ -16,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.HashMap;
@@ -124,17 +129,39 @@ public class QuoteUpdateService implements AutoCloseable {
             return t;
         });
 
-        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
-        ZonedDateTime nextRun = now.withHour(scheduleHourUtc).withMinute(0).withSecond(0).withNano(0);
-        if (!nextRun.isAfter(now)) {
-            nextRun = nextRun.plusDays(1);
-        }
-        long initialDelaySeconds = Duration.between(now, nextRun).getSeconds();
+        Instant now = Instant.now();
+        long initialDelaySeconds = Duration.between(now, nextRun(now)).getSeconds();
         long periodSeconds = TimeUnit.DAYS.toSeconds(1);
 
         scheduler.scheduleAtFixedRate(this::refreshAllSafe, initialDelaySeconds, periodSeconds, TimeUnit.SECONDS);
         log.info("Scheduled nightly EoD quote refresh at {}:00 UTC (next run in {} min)",
             scheduleHourUtc, initialDelaySeconds / 60);
+    }
+
+    private Instant nextRun(Instant after) {
+        ZonedDateTime now = after.atZone(ZoneOffset.UTC);
+        ZonedDateTime next = now.withHour(scheduleHourUtc).withMinute(0).withSecond(0).withNano(0);
+        return (next.isAfter(now) ? next : next.plusDays(1)).toInstant();
+    }
+
+    /** Where the closing prices of a file come from, whether they arrive, and when they are loaded. */
+    public QuoteStatusReport status(String fileId) {
+        Map<String, QuoteFailure> failures = new HashMap<>();
+        if (quoteSources != null) {
+            quoteSources.lastRefreshFailures().getOrDefault(fileId, List.of()).forEach(f -> failures.putIfAbsent(f.securityUuid() + "/" + f.feedId(), f));
+        }
+        LocalDate today = LocalDate.now();
+        List<SecurityQuoteStatus> securities = registry.readLocked(fileId, managed -> {
+            Set<Security> used = QuoteStatus.used(managed.client(), today);
+            return managed.client().getSecurities().stream().filter(s -> !s.isRetired()).map(s -> {
+                // A failure of a feed the security no longer uses says nothing.
+                QuoteFailure failure = failures.get(s.getUUID() + "/" + s.getFeed());
+                return QuoteStatus.of(s, used.contains(s), feed -> quoteSources == null || quoteSources.feedReady(feed),
+                    failure == null ? null : failure.message(), today);
+            }).toList();
+        });
+        return new QuoteStatusReport(fileId, quoteSources == null ? null : quoteSources.lastRefresh(fileId).orElse(null),
+            scheduler == null ? null : nextRun(Instant.now()), securities);
     }
 
     private void refreshAllSafe() {
@@ -299,7 +326,8 @@ public class QuoteUpdateService implements AutoCloseable {
             ? adapter.refreshQuotes(client)
             : adapter.refreshQuotes(client, quoteSources::feedReady);
         if (quoteSources != null) {
-            quoteSources.recordRefresh(fileId, coreResult.failures());
+            quoteSources.recordFullRefresh(fileId,
+                new LastRefresh(Instant.now(), coreResult.updatedSecurities(), coreResult.failedSecurities()), coreResult.failures());
         }
         return coreResult;
     }

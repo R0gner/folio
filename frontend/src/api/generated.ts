@@ -999,6 +999,12 @@ export interface KeysRequest {
   expectedVersion?: string;
 }
 
+export interface LastRefresh {
+  at: string;
+  updated: number;
+  failed: number;
+}
+
 export interface LatestTest {
   feed: string;
   price: PriceInput | null;
@@ -1520,6 +1526,16 @@ export interface QuoteSourcesStatus {
   prefsFile: PrefsFileStatus;
 }
 
+export interface QuoteStatusReport {
+  fileId: string;
+  /** The last download of all closing prices, nightly or by hand; null when there was none yet. */
+  lastRefresh: LastRefresh | null;
+  /** When the nightly download runs next; null when it is off (`FOLIO_QUOTE_REFRESH_ENABLED`) or Folio is read-only. */
+  nextRefresh: string | null;
+  /** Every security that is not retired. */
+  securities: SecurityQuoteStatus[];
+}
+
 export interface RebalancingCategory {
   id: string;
   name: string;
@@ -1799,6 +1815,22 @@ export interface SecurityPerformanceReport {
   /** Cost method used for cost basis, gains and dividend yield on cost */
   costMethod: 'fifo' | 'moving_average';
   securities: SecurityPerformanceItem[];
+}
+
+export interface SecurityQuoteStatus {
+  uuid: string;
+  /** Feed of the closing prices; null when none was ever set. */
+  feed: string | null;
+  /** PP's name of that feed. */
+  feedName: string | null;
+  /** Day of the last closing price. */
+  lastDate: IsoDate | null;
+  /** `current`; `stale`: the source answers, but its last price is old (more than 7 days, for a source with rarer prices three times their usual distance); `error`: the last download failed and the prices are more than 4 days old; `needs-login` / `needs-key`: not asked without it; `manual`: prices are entered by hand; `no-source`: neither a source nor prices. */
+  state: 'current' | 'stale' | 'error' | 'needs-login' | 'needs-key' | 'manual' | 'no-source';
+  /** What the source answered (`error` only). */
+  error: string | null;
+  /** No new prices arrive although somebody needs them: the security is held, on a watchlist, in an active savings plan or an exchange rate. */
+  needsAttention: boolean;
 }
 
 export interface SecuritySearchCandidate {

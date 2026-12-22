@@ -90,6 +90,11 @@ public final class PlanReports {
         return sum.toMoney();
     }
 
+    /** Not abandoned, see {@link #DORMANT}. */
+    public static boolean isActive(InvestmentPlan plan, LocalDate today) {
+        return !DORMANT.equals(status(plan, PlanOps.state(plan).nextExecution(), today));
+    }
+
     static String status(InvestmentPlan plan, LocalDate next, LocalDate today) {
         if (next == null) return DORMANT;
         if (next.isAfter(today)) return UPCOMING;

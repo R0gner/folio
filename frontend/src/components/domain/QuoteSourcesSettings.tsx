@@ -1,6 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ChevronRight, CircleAlert, CircleCheck, ExternalLink, FileUp, LogIn, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { QuoteSource, QuoteSourcesStatus } from '@/api/types';
 import { LiveGapList } from '@/components/domain/LiveGaps';
@@ -8,6 +9,7 @@ import { YahooOfferSheet } from '@/components/domain/YahooOffer';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { DetailFields } from '@/components/ui/DetailSheet';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -18,9 +20,12 @@ import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QuerySt
 import { Switch } from '@/components/ui/Switch';
 import { useLiveReport, useLiveSettingsMutation, useLiveSettingsQuery, useYahooOffer } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useQuoteSourceMutation, useQuoteSourcesQuery, useWriteLockReason } from '@/hooks/useQueries';
+import { useQuoteSourceMutation, useQuoteSourcesQuery, useQuoteStatusQuery, useWriteLockReason } from '@/hooks/useQueries';
+import { persistentStore } from '@/hooks/usePersistentState';
 import { cn } from '@/lib/cn';
 import { formatTimestamp } from '@/lib/format';
+import { ATTENTION_FILTER_KEY } from '@/lib/quoteStatus';
+import { dataSecurityPath } from '@/lib/routes';
 
 type SourceState = 'missing' | 'rejected' | 'ready' | 'unused';
 
@@ -50,6 +55,7 @@ export function QuoteSourcesSettings() {
 
   return (
     <>
+      <ClosingPricesSection />
       <LiveQuotesSection />
       <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
       {(data) => (
@@ -61,6 +67,59 @@ export function QuoteSourcesSettings() {
       )}
       </QueryState>
     </>
+  );
+}
+
+/** Where closing prices come from, when they were and will be loaded, and which securities get none. */
+function ClosingPricesSection() {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const navigate = useNavigate();
+  const query = useQuoteStatusQuery();
+  const writeLock = useWriteLockReason();
+  return (
+    <PageSection title={t('quoteStatus.closes')} detached>
+      <QueryState query={query} loading={<ListSkeleton rows={2} className="px-3.5 pb-4 md:px-5" />} errorClassName="px-3.5 pb-4 md:px-5">
+        {({ lastRefresh, nextRefresh, securities }) => {
+          const attention = securities.filter((s) => s.needsAttention).length;
+          return (
+            <div className="px-3.5 pb-4 md:px-5 md:pb-5 space-y-4">
+              <p className="text-xs text-fg-muted">{t('quoteStatus.closesHint')}{!nextRefresh && !writeLock && ` ${t('quoteStatus.offHint')}`}</p>
+              <DetailFields
+                fields={[
+                  {
+                    label: t('quoteStatus.last'),
+                    value: lastRefresh
+                      ? `${formatTimestamp(lastRefresh.at, locale)} · ${t('quoteStatus.updated', { count: lastRefresh.updated })}${lastRefresh.failed ? `, ${t('quoteStatus.failed', { count: lastRefresh.failed })}` : ''}`
+                      : t('quoteStatus.notYet'),
+                  },
+                  { label: t('quoteStatus.next'), value: nextRefresh ? formatTimestamp(nextRefresh, locale) : t('quoteStatus.off') },
+                ]}
+              />
+              {attention > 0 && (
+                <Notice
+                  tone="warning"
+                  actions={
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        persistentStore.write(ATTENTION_FILTER_KEY, true);
+                        navigate(dataSecurityPath());
+                      }}
+                    >
+                      {t('quoteStatus.show')}
+                    </Button>
+                  }
+                >
+                  {t('quoteStatus.needAttention', { count: attention })}
+                </Notice>
+              )}
+            </div>
+          );
+        }}
+      </QueryState>
+    </PageSection>
   );
 }
 
@@ -89,7 +148,6 @@ function LiveQuotesSection() {
       }
     >
       <div className="px-3.5 pb-4 md:px-5 md:pb-5 space-y-2 text-xs text-fg-muted">
-        <p>{t('live.closesHint')}</p>
         <p>{t('live.hint')}</p>
         <MutationError mutation={save} />
       </div>

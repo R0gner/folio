@@ -114,4 +114,6 @@ export function isOneOf<T extends string>(values: readonly T[]): (value: unknown
   return (value) => typeof value === 'string' && (values as readonly string[]).includes(value);
 }
 
+export const isBoolean = (value: unknown): boolean => typeof value === 'boolean';
+
 export const isString = (value: unknown): boolean => typeof value === 'string';

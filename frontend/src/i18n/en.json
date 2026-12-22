@@ -1197,14 +1197,14 @@
     "firstAt": "First",
     "lastAt": "Last",
     "stopFetch": "Stop fetching quotes",
-    "fetchStopped": "Quote fetching stopped (manual)"
+    "fetchStopped": "Quote fetching stopped (manual)",
+    "toSecurity": "Check quote source"
   },
   "live": {
     "title": "Live quotes",
     "on": "On",
     "off": "Off",
-    "closesHint": "Folio loads closing prices from the source set for each security and saves them in the file.",
-    "hint": "It asks for the live quote only while Folio is open: from the same source, or from the security's own source for the live quote. It is not saved and can be delayed, so its time is shown.",
+    "hint": "Folio asks for the live quote only while it is open: from the same source, or from the security's own source for the live quote. It is not saved and can be delayed, so its time is shown.",
     "gapCount_one": "{{count}} without live quote",
     "gapCount_other": "{{count}} without live quote",
     "gapsTitle": "Without live quote",
@@ -1214,7 +1214,7 @@
     "lastQuote": "Last {{price}} · {{when}}",
     "feedLive": "Also has live quotes",
     "gap": {
-      "manual": "No quote source set",
+      "manual": "No source for the live quote",
       "end-of-day-only": "Source has closing prices only",
       "needs-login": "Needs a Portfolio Performance login",
       "needs-key": "Needs an API key",
@@ -1994,6 +1994,31 @@
     "MFAPI": "Indian mutual funds (mfapi.in)",
     "GENERIC_HTML_TABLE": "Table on a web page",
     "YAHOO-ADJUSTEDCLOSE": "Yahoo Finance (adjusted close)"
+  },
+  "quoteStatus": {
+    "closes": "Closing prices",
+    "closesHint": "Folio loads them from the source set at the security and stores them in the file. “Refresh EoD quotes” loads them right away.",
+    "last": "Last loaded",
+    "next": "Next download",
+    "notYet": "Not yet",
+    "off": "Automatic download is off",
+    "offHint": "For a nightly download, start Folio with FOLIO_QUOTE_REFRESH_ENABLED=true.",
+    "updated_one": "{{count}} security with a new price",
+    "updated_other": "{{count}} securities with a new price",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "needAttention_one": "{{count}} security needs attention.",
+    "needAttention_other": "{{count}} securities need attention.",
+    "show": "View",
+    "all": "All",
+    "attention": "Needs attention ({{n}})",
+    "allFine": "No security needs attention",
+    "stale": "{{source}} · last price {{date}}",
+    "never": "{{source}} · no price yet",
+    "error": "{{source}} · download failed",
+    "needs-login": "{{source}} · login needed",
+    "needs-key": "{{source}} · API key needed",
+    "no-source": "No quote source"
   },
   "feedSettings": {
     "urlHint": "Placeholders: {ISIN}, {TICKER}, {WKN}, {DATE:yyyy-MM-dd}, {PAGE}",

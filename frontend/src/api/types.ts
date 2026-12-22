@@ -108,6 +108,8 @@ export type {
   SecurityListing,
   SecuritySearchReport,
   FeedSetting,
+  QuoteStatusReport,
+  SecurityQuoteStatus,
   FeedTestInput,
   FeedTestResult,
   ClientFiltersReport as ClientFiltersResponse,
