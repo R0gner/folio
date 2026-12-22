@@ -13,3 +13,27 @@ export async function waitUntil(condition, { timeout = 5000, interval = 50, labe
     await new Promise((resolve) => setTimeout(resolve, Math.min(interval, remaining)));
   }
 }
+
+/** Runs at most `max` of the jobs given to it side by side, in the order they came. */
+export function limiter(max) {
+  let running = 0;
+  const waiting = [];
+  const next = () => {
+    if (running >= max || !waiting.length) return;
+    running += 1;
+    waiting.shift()();
+  };
+  return (job) =>
+    new Promise((resolve, reject) => {
+      waiting.push(() =>
+        Promise.resolve()
+          .then(job)
+          .then(resolve, reject)
+          .finally(() => {
+            running -= 1;
+            next();
+          }),
+      );
+      next();
+    });
+}
