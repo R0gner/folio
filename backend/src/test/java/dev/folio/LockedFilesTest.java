@@ -130,6 +130,54 @@ class LockedFilesTest {
     }
 
     @Test
+    void aLockedFileIsDownloadedAsItIsAndDeletedWithACopyKept() throws Exception {
+        Path file = encrypted("Private.portfolio", SECRET, SaveFlag.AES256);
+        try (TestApp app = TestApp.start(dir)) {
+            app.json("POST", UNLOCK, body(SECRET), 200);
+            app.json("POST", "/api/v1/files/private/changes", WATCHLIST, 200);
+        }
+        byte[] stored = Files.readAllBytes(file);
+        try (TestApp app = TestApp.start(dir)) {
+            HttpResponse<byte[]> download = app.http.send(
+                HttpRequest.newBuilder(URI.create(app.base + "/api/v1/files/private/download")).build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, download.statusCode());
+            assertArrayEquals(stored, download.body());
+
+            JsonNode backups = app.get("/api/v1/files/private/backups").get("backups");
+            assertEquals(1, backups.size());
+            assertTrue(backups.get(0).path("trigger").isMissingNode() || backups.get(0).get("trigger").isNull(),
+                "the log says what is in the file");
+            assertEquals("file-locked", app.json("GET", "/api/v1/files/private/audit", null, 423).get("code").asText());
+
+            app.json("DELETE", "/api/v1/files/private?expectedRevision=99", null, 409);
+            JsonNode deleted = app.json("DELETE", "/api/v1/files/private", null, 200);
+            assertEquals(2, deleted.get("keptBackupsCount").asInt());
+            assertFalse(Files.exists(file));
+            assertEquals(0, app.get("/api/v1/files").get("locked").size());
+            assertEquals(404, app.send("GET", "/api/v1/files/private/download", null).statusCode());
+            try (var kept = Files.walk(dir.resolve("backups/_deleted"))) {
+                Path copy = kept.filter(p -> p.endsWith(deleted.get("preDeleteSnapshotId").asText())).findFirst().orElseThrow();
+                assertArrayEquals(stored, Files.readAllBytes(copy));
+            }
+            // Another file of that name starts anew.
+            encrypted("Private.portfolio", SECRET, SaveFlag.AES256);
+            app.registry.loadOrReloadFile(file);
+            assertEquals(0, app.get("/api/v1/files/private/backups").get("backups").size());
+            app.json("POST", UNLOCK, body(SECRET), 200);
+        }
+    }
+
+    @Test
+    void readOnlyKeepsALockedFile() throws Exception {
+        Path file = encrypted("Private.portfolio", SECRET, SaveFlag.AES256);
+        try (TestApp app = TestApp.start(dir, true)) {
+            app.json("DELETE", "/api/v1/files/private", null, 403);
+        }
+        assertTrue(Files.exists(file));
+    }
+
+    @Test
     void fiveWrongPasswordsInARowCostAMinute() throws Exception {
         encrypted("Private.portfolio", SECRET, SaveFlag.AES256);
         Instant[] now = {Instant.parse("2026-01-01T00:00:00Z")};

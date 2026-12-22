@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { LockOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LockedPortfolioFile, PortfolioFileSummary } from '@/api/types';
@@ -18,12 +18,15 @@ function PasswordForm({
   busy,
   error,
   mask = false,
+  aside,
 }: {
   onSubmit: (password: string, onFailed: () => void) => void;
   busy: boolean;
   error: unknown;
   /** Fills a `MaskFrame`: the button stands in the mask's footer. */
   mask?: boolean;
+  /** With `mask`: left in its footer. */
+  aside?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [password, setPassword] = useState('');
@@ -60,7 +63,7 @@ function PasswordForm({
   return mask ? (
     <form onSubmit={submit}>
       <div className="px-3.5 py-4 md:px-5">{field}</div>
-      <MaskFooter>{button}</MaskFooter>
+      <MaskFooter aside={aside}>{button}</MaskFooter>
     </form>
   ) : (
     <form onSubmit={submit} className="space-y-4">
@@ -75,15 +78,18 @@ export function FileUnlockForm({
   file,
   onOpened,
   mask,
+  aside,
 }: {
   file: LockedPortfolioFile;
   onOpened?: () => void;
   mask?: boolean;
+  aside?: ReactNode;
 }) {
   const unlock = useUnlockFileMutation(onOpened);
   return (
     <PasswordForm
       mask={mask}
+      aside={aside}
       busy={unlock.isPending}
       error={unlock.error}
       onSubmit={(password, onFailed) =>

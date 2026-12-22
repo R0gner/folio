@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Briefcase, ChevronDown, Lock, Plus, Wallet, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -32,6 +32,7 @@ import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { currencyOptions } from '@/lib/currencies';
 import { formatCurrency } from '@/lib/format';
+import { OPENED_IN_PLACE, openedInPlace } from '@/lib/openedInPlace';
 import { dataAccountPath } from '@/lib/routes';
 
 const NEW_ACCOUNT = 'new-account';
@@ -53,6 +54,7 @@ type MobileTab = 'accounts' | 'depots';
 export function DataAccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { kind: routeKind, target } = useParams<{ kind?: string; target?: string }>();
   const { locale, selectedFile } = usePortfolio();
   const accountsQuery = useAccountsQuery();
@@ -119,7 +121,12 @@ export function DataAccountsPage() {
     }
   }, [routeKind, target, isCreatingAccount, isCreatingDepot, matchedAccount, matchedDepot]);
 
-  const openTarget = (next?: string) => navigate(dataAccountPath(next), { replace: true });
+  // The first form that opens adds a history entry, so Back closes it; closing it otherwise leaves that entry again.
+  const openTarget = (next?: string) => {
+    const inPlace = openedInPlace(state);
+    if (!next && inPlace) navigate(-1);
+    else navigate(dataAccountPath(next), { replace: Boolean(target), state: next && (!target || inPlace) ? OPENED_IN_PLACE : null });
+  };
   const toggleUuid = (uuid: string) => {
     const isCurrentlyOpen = matchedAccount?.uuid === uuid || matchedDepot?.uuid === uuid;
     openTarget(isCurrentlyOpen ? undefined : uuid);

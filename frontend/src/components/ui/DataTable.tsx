@@ -22,6 +22,17 @@ export function RowLabel({ label }: { label: string | undefined }) {
 /** Background of a row that heads a group. */
 export const GROUP_ROW = 'bg-surface-subtle';
 
+/** Background of a marked row. Opaque, because the first column stays in place and the others scroll below it. */
+export const SELECTED_ROW = 'bg-[color-mix(in_srgb,var(--color-accent)_10%,var(--color-surface))]';
+
+/** The first column while the table scrolls sideways; it takes the row's background. */
+const PINNED = 'sticky left-0 z-[1] bg-inherit';
+/** Its edge, once other columns are below it. */
+const PINNED_EDGE = 'after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border-strong print:after:hidden';
+/** The cell covers its part of the row's focus outline. */
+const PINNED_FOCUS =
+  'group-focus-visible/row:shadow-[inset_2px_0_0_var(--color-accent),inset_0_2px_0_var(--color-accent),inset_0_-2px_0_var(--color-accent)]';
+
 export interface RowGroups<T> {
   isOpen: (row: T) => boolean | undefined;
   onToggle?: (row: T) => void;
@@ -54,13 +65,17 @@ export interface DataTableColumn<T> {
 /** Hides a secondary column below xl (see `DataTableColumn.secondary`). */
 const SECONDARY = 'max-xl:hidden';
 
-/** True while the table can scroll further right; drives the edge shadow that hints at hidden columns. */
-function useOverflowEnd(ref: RefObject<HTMLDivElement | null>): boolean {
-  const [more, setMore] = useState(false);
+/** Whether columns are hidden behind the first one (`left`) and beyond the right edge (`right`). */
+function useHiddenColumns(ref: RefObject<HTMLDivElement | null>): { left: boolean; right: boolean } {
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    const update = () => {
+      setLeft(el.scrollLeft > 0);
+      setRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    };
     update();
     el.addEventListener('scroll', update, { passive: true });
     const observer = new ResizeObserver(update);
@@ -71,7 +86,7 @@ function useOverflowEnd(ref: RefObject<HTMLDivElement | null>): boolean {
       observer.disconnect();
     };
   }, [ref]);
-  return more;
+  return { left, right };
 }
 
 export interface DataTableProps<T> {
@@ -137,7 +152,8 @@ export function DataTable<T>({
       ? 'px-2.5 first:pl-4 last:pr-4'
       : 'px-4';
   const scrollRef = useRef<HTMLDivElement>(null);
-  const moreRight = useOverflowEnd(scrollRef);
+  const hidden = useHiddenColumns(scrollRef);
+  const pinned = hidden.left || hidden.right;
 
   return (
     <div className={cn('relative', borderedTop && 'border-t border-border', className)}>
@@ -147,7 +163,7 @@ export function DataTable<T>({
           {columns.some((col) => col.header) && (
             <thead>
               <tr className="bg-surface-subtle text-xs">
-                {columns.map((col) => {
+                {columns.map((col, i) => {
                   const isSortable = Boolean(col.sortKey && onSort);
                   const isActive = Boolean(col.sortKey && sortBy === col.sortKey);
                   const isRight = col.align === 'right';
@@ -164,6 +180,8 @@ export function DataTable<T>({
                         isActive ? 'text-fg' : 'text-fg-muted',
                         isRight ? 'text-right' : 'text-left',
                         isSortable && 'tap:py-0',
+                        i === 0 && pinned && PINNED,
+                        i === 0 && hidden.left && PINNED_EDGE,
                         col.secondary && SECONDARY,
                         col.headerClassName,
                       )}
@@ -215,6 +233,7 @@ export function DataTable<T>({
                   aria-checked={clickable && !isGroup ? isRowChecked?.(row) : undefined}
                   className={cn(
                     'group/row transition-[background-color] duration-100',
+                    pinned && 'bg-surface',
                     isGroup && GROUP_ROW,
                     clickable && cn('cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),
                     getRowClassName?.(row),
@@ -231,6 +250,8 @@ export function DataTable<T>({
                         col.align === 'right' ? 'text-right' : 'text-left',
                         col.secondary && SECONDARY,
                         col.fill && 'w-full max-w-0',
+                        i === 0 && pinned && cn(PINNED, clickable && PINNED_FOCUS),
+                        i === 0 && hidden.left && PINNED_EDGE,
                         col.cellClassName,
                       )}
                     >
@@ -249,7 +270,7 @@ export function DataTable<T>({
         aria-hidden="true"
         className={cn(
           'pointer-events-none print:hidden absolute inset-y-0 right-0 w-6 bg-linear-to-l from-black/10 to-transparent transition-opacity duration-150 dark:from-black/50',
-          moreRight ? 'opacity-100' : 'opacity-0',
+          hidden.right ? 'opacity-100' : 'opacity-0',
         )}
       />
     </div>

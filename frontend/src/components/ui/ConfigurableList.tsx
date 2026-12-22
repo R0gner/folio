@@ -67,6 +67,7 @@ export function ConfigurableList<T>({
   summary,
   header,
   byName = false,
+  oneColumn = false,
   ...list
 }: ListProps<T> & {
   rows: readonly T[];
@@ -80,14 +81,17 @@ export function ConfigurableList<T>({
   header?: Pick<ListHeaderProps<string>, 'search' | 'filter'>;
   /** `rows` come sorted by name. */
   byName?: boolean;
+  /** Little room, e.g. beside a mask: only the column the list is sorted by, else the first one. */
+  oneColumn?: boolean;
 }) {
   const { t } = useTranslation();
   const fromTablet = useMediaQuery(FROM_TABLET);
   const [sort, setSort] = usePersistentState<SortChoice | null>(sortKey, null, { isValid: isSortChoice });
-  const shown = useMemo(
-    () => columnIds.map((id) => defs.find((d) => d.id === id)).filter((d): d is ColumnDef<T> => Boolean(d)),
-    [columnIds, defs],
-  );
+  const sortedBy = sort?.by;
+  const shown = useMemo(() => {
+    const chosen = columnIds.map((id) => defs.find((d) => d.id === id)).filter((d): d is ColumnDef<T> => Boolean(d));
+    return oneColumn ? [chosen.find((d) => d.id === sortedBy) ?? chosen[0]].filter(Boolean) : chosen;
+  }, [columnIds, defs, oneColumn, sortedBy]);
 
   const columns = useMemo<DataTableColumn<T>[]>(
     () => [

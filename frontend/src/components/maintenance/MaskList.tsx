@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SELECTED_ROW } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 
 /** What a row of a mask's list says about its object, on every width: the name, then lines of facts. */
@@ -59,7 +60,7 @@ export function MaskList<T>({
       getRowHref={getHref}
       onRowClick={(row) => onSelect(getKey(row))}
       getRowAriaLabel={label}
-      getRowClassName={(row) => (getKey(row) === selected ? 'bg-accent/10' : undefined)}
+      getRowClassName={(row) => (getKey(row) === selected ? SELECTED_ROW : undefined)}
       emptyTitle={emptyTitle}
       columns={[
         { id: 'name', header: '', fill: true, cell: main },

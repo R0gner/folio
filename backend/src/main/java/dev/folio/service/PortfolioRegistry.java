@@ -341,8 +341,7 @@ public class PortfolioRegistry implements AutoCloseable {
     public FileSummary unlock(String fileId, char[] password) throws IOException {
         unlocking.lock(); // one try at a time, so parallel ones cannot pass the limit
         try {
-            Path file = locked.entrySet().stream().filter(e -> e.getValue().id().equals(fileId))
-                .map(Map.Entry::getKey).findFirst().orElse(null);
+            Path file = lockedPath(fileId);
             if (file == null) return summary(require(fileId).fileId());
             String name = file.getFileName().toString();
             if (password.length == 0) throw wrongPassword(name);
@@ -379,6 +378,51 @@ public class PortfolioRegistry implements AutoCloseable {
     /** Password protected files that are not open, by name. */
     public List<LockedFile> lockedFiles() {
         return locked.values().stream().sorted(Comparator.comparing(LockedFile::name)).toList();
+    }
+
+    private Path lockedPath(String fileId) {
+        return locked.entrySet().stream().filter(e -> e.getValue().id().equals(fileId))
+            .map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    public boolean isLocked(String fileId) {
+        return lockedPath(fileId) != null;
+    }
+
+    /** Where a file lies, whether it is open or locked. */
+    public Path pathOf(String fileId) {
+        Path file = lockedPath(fileId);
+        return file != null ? file : require(fileId).path();
+    }
+
+    /**
+     * Runs {@code deletion} on a locked file while nobody can open it. It gets the file as a portfolio without content:
+     * enough to copy and delete the bytes on disk.
+     *
+     * @return false when the file is not locked (any more)
+     */
+    public boolean deleteLocked(String fileId, WriteAction<?> deletion) throws IOException {
+        unlocking.lock();
+        registration.lock();
+        try {
+            Path file = lockedPath(fileId);
+            if (file == null) return false;
+            ManagedPortfolio managed = new ManagedPortfolio(fileId, file, true, null, new Client(),
+                Files.getLastModifiedTime(file).toInstant(), PersistenceService.computeSha256(file),
+                lastRevisions.getOrDefault(fileId, 0L) + 1);
+            managed.lock().writeLock().lock();
+            try {
+                deletion.apply(managed);
+            } finally {
+                managed.lock().writeLock().unlock();
+            }
+            locked.remove(file);
+            wrongPasswords.remove(fileId);
+            return true;
+        } finally {
+            registration.unlock();
+            unlocking.unlock();
+        }
     }
 
     private void removeFile(Path path) {

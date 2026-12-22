@@ -305,6 +305,7 @@ const NOT_IN_GALLERY = new Set([
   'layout/GlobalControls.tsx',
   'layout/LoginScreen.tsx',
   'layout/WelcomeScreen.tsx', // full screen on first start
+  'layout/LockedFileScreen.tsx', // full screen while the file used last is locked
   'ui/DataTable.tsx', // shown through PagedList
   'ui/InfiniteScrollSentinel.tsx', // shown through PagedList
   'ui/MarkdownView.tsx',

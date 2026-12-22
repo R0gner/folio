@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
+import { SELECTED_ROW } from '@/components/ui/DataTable';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -95,19 +96,19 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
   const openNew = useOpenNewSecurity();
   const flow = useNewSecurity();
   const exportAction = useCsvExportAction({ kind: 'securities', includeRetired: true });
-  const listShown = isSplit || !(target || create);
+  const listAlone = !target && !create;
   const columnDefs = useSecurityColumns();
   const columns = useColumnChoice('folio.data.securities.columns', columnDefs, NO_COLUMNS);
   const columnsAction = columns.action;
   const pageActions = useMemo(
-    () => [...(listShown ? [columnsAction] : []), ...(exportAction ? [exportAction] : [])],
-    [exportAction, listShown, columnsAction],
+    () => [...(listAlone ? [columnsAction] : []), ...(exportAction ? [exportAction] : [])],
+    [exportAction, listAlone, columnsAction],
   );
   usePageActions(pageActions);
   // Desktop split view replaces history on row selection so Back leaves the mask in one click;
-  // below lg (single pane), opening the first item pushes so Back returns to the list.
+  // where the list stood alone (below lg, or with columns), opening the first item pushes so Back returns to it.
   const open = (next: string, nextTab?: SecurityEditTab) =>
-    navigate(dataSecurityPath(next, nextTab), { replace: isSplit || Boolean(target) });
+    navigate(dataSecurityPath(next, nextTab), { replace: Boolean(target) || (isSplit && columns.ids.length === 0) });
 
   return (
     <Page>
@@ -124,9 +125,10 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
                 }
               />
             }
-            selected={Boolean(target || create)}
+            selected={!listAlone}
+            fullList={columns.ids.length > 0}
             emptyHint={data.instruments.length > 0 ? t('data.securities.selectHint') : undefined}
-            list={<SecurityList columnIds={columns.ids} instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}
+            list={<SecurityList columnIds={columns.ids} narrow={isSplit && !listAlone} instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}
             editor={
               create ? (
                 <NewSecurityStep step={create} hitKey={key} flow={flow} instruments={data.instruments} />
@@ -208,11 +210,14 @@ function useSecurityColumns(pricesOf: (i: InstrumentMetadata) => SecurityPriceFi
 
 function SecurityList({
   columnIds,
+  narrow,
   instruments,
   selectedUuid,
   onSelect,
 }: {
   columnIds: readonly string[];
+  /** Beside an open security. */
+  narrow: boolean;
   instruments: readonly InstrumentMetadata[];
   selectedUuid?: string;
   onSelect: (uuid: string) => void;
@@ -300,12 +305,13 @@ function SecurityList({
       summary={null}
       header={header}
       byName
+      oneColumn={narrow}
       getRowKey={(i) => i.uuid}
       rowType="object"
       getRowHref={(i) => dataSecurityPath(i.uuid)}
       onRowClick={(i) => onSelect(i.uuid)}
       getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', identifiers(i)].filter(Boolean).join(' ')}
-      getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}
+      getRowClassName={(i) => (i.uuid === selectedUuid ? SELECTED_ROW : undefined)}
       emptyTitle={emptyTitle}
     />
   );

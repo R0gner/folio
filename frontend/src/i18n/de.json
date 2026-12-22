@@ -1426,7 +1426,9 @@
     "locked": "Gesperrt",
     "password": "Passwort der Datei",
     "hint": "Folio speichert es nicht. Nach einem Neustart von Folio fragt es wieder.",
-    "open": "Öffnen"
+    "open": "Öffnen",
+    "lockedDesc": "Diese Datei ist mit einem Passwort geschützt.",
+    "useOther": "Andere Datei verwenden"
   },
   "notices": {
     "title": "Meldungen",

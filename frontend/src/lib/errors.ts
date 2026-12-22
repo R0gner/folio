@@ -42,6 +42,11 @@ export function isVersionConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409 && VERSION_CONFLICT_CODES.has(error.problem?.code ?? '');
 }
 
+/** A query that failed asks once more, unless the answer would be the same. */
+export function retryQuery(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && !isPermanentError(error) && !(error instanceof ApiError && error.status === 401);
+}
+
 /** True when trying again cannot help: the server answered that the request itself is wrong (e.g. 404). */
 export function isPermanentError(error: unknown): boolean {
   return error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 409, 429].includes(error.status);
