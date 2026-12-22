@@ -56,7 +56,7 @@ export function SegmentedControl<T extends string>({
     >
       <span
         aria-hidden="true"
-        className="folio-tabs-indicator absolute inset-y-0.5 left-0 rounded-full bg-accent/20 ring-1 ring-accent/40 transition-[transform,width] duration-200 ease-out"
+        className="folio-tabs-indicator absolute inset-y-0.5 left-0 rounded-full bg-accent/15 ring-1 ring-accent/40 transition-[transform,width] duration-200 ease-out"
         style={thumb}
       />
       {options.map((opt) => {

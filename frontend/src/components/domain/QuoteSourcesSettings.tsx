@@ -146,7 +146,7 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
                 {t('quoteSources.login')}
               </Button>
             </li>
-            <li className={cn('flex items-start gap-3', !started && 'opacity-50')}>
+            <li className="flex items-start gap-3">
               <StepNumber n={2} done={false} />
               <form
                 className="flex-1 min-w-0 space-y-2"

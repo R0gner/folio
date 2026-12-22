@@ -1,15 +1,4 @@
 {
-  "color-contrast": [
-    "/",
-    "/accounts",
-    "/accounts/:uuid",
-    "/dev/components",
-    "/dividends",
-    "/settings",
-    "/settings?tab=quote-sources",
-    "/settings?tab=rules",
-    "/taxonomies"
-  ],
   "label-content-name-mismatch": [
     "/activity",
     "/dev/components",

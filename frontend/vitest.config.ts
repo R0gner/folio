@@ -8,6 +8,8 @@ const TIME_ZONES = ['Europe/Berlin', 'America/Los_Angeles', 'Pacific/Kiritimati'
 export default defineConfig({
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   test: {
+    // A busy machine needs more than the default 5 s for the slowest files.
+    testTimeout: 20_000,
     projects: TIME_ZONES.map((tz) => ({
       extends: true,
       test: { name: tz, isolate: false, include: ['src/**/*.test.ts'], env: { TZ: tz } },

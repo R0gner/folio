@@ -39,7 +39,7 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Text tokens (fg-muted, fg-subtle, positive, negative) keep WCAG AA 4.5:1 on bg, surface and
+/* Text tokens (fg-muted, fg-subtle, positive, negative, warning) keep WCAG AA 4.5:1 on bg, surface and
    surface-hover in both themes: they carry 11-12 px secondary text. */
 
 /* Notion-inspired Light Mode */
@@ -61,7 +61,7 @@
   --folio-negative-bg: rgba(220, 38, 38, 0.1);
   --folio-negative-solid: #cc2222;
   --folio-negative-fg: #ffffff;
-  --folio-warning: #d97706;
+  --folio-warning: #a34a07;
   --folio-warning-bg: rgba(217, 119, 6, 0.12);
   color-scheme: light;
 }

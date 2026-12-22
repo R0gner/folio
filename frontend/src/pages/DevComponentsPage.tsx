@@ -137,7 +137,7 @@ const SEMANTIC_TOKENS = [
   {
     name: 'warning / warning-bg',
     pairClass: 'bg-warning-bg text-warning',
-    light: '#d97706',
+    light: '#a34a07',
     dark: '#fbbf24',
     sample: 'PP Warning',
   },
