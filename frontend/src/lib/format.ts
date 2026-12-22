@@ -3,7 +3,7 @@
  * Invariant (AGENTS.md): ZERO financial math in TypeScript — formatting only.
  */
 import type { IsoDate } from '@/api/types';
-import { parseIsoDate, parseTimestamp } from '@/lib/dates';
+import { monthStart, parseIsoDate, parseTimestamp } from '@/lib/dates';
 
 export type SupportedLocale = 'en' | 'de';
 
@@ -252,6 +252,11 @@ export function formatShares(
     // PP stores shares with 8 decimals (Values.Share) and shows all of them.
     maximumFractionDigits: maxDecimals,
   }).format(value);
+}
+
+/** Short name of a month (0 = January), three letters without a dot: "Jan", "Mär". */
+export function formatMonthName(month: number, locale: SupportedLocale): string {
+  return dateFormat(resolveIntlLocale(locale), { month: 'short' }).format(parseIsoDate(monthStart(`2024-${String(month + 1).padStart(2, '0')}`))).replace('.', '').slice(0, 3);
 }
 
 /** An amount or share count without a unit (activity log values): grouped, at most 2 decimals. */

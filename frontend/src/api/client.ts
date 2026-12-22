@@ -21,6 +21,8 @@ import type {
   ImportResponse,
   InstrumentDetailResponse,
   OverviewResponse,
+  ContributorsResponse,
+  MonthlyReturnsResponse,
   PerformanceCalculationResponse,
   PerformanceResponse,
   ProblemDetail,
@@ -358,6 +360,34 @@ export const api = {
         )
       : request<PerformanceCalculationResponse>(
           `/files/${encodeURIComponent(fileId)}/performance/calculation${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
+
+  getMonthlyReturns: (fileId: string, params?: CommonQueryParams) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<MonthlyReturnsResponse>(
+          `files/${encodeURIComponent(fileId)}/performance-monthly/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<MonthlyReturnsResponse>(
+          `/files/${encodeURIComponent(fileId)}/performance/monthly${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
+
+  getContributors: (fileId: string, params?: CommonQueryParams) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<ContributorsResponse>(
+          `files/${encodeURIComponent(fileId)}/performance-contributors/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<ContributorsResponse>(
+          `/files/${encodeURIComponent(fileId)}/performance/contributors${buildQuery({
             filter: params?.filter,
             from: params?.from,
             to: params?.to,
