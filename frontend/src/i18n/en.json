@@ -231,7 +231,8 @@
       "volatility": "How much the daily returns swing around their average. Higher means a bumpier ride.",
       "semiVolatility": "Like volatility, but only for the days below average.",
       "sharpeRatio": "How much return beyond a risk-free investment each unit of volatility earned. Higher is better.",
-      "highestValue": "The highest total value in the period, deposits included."
+      "highestValue": "The highest total value in the period, deposits included.",
+      "belowHighestValue": "How far the total value is below its highest at the end of the period."
     },
     "riskNotes": {
       "days_one": "{{count}} day",

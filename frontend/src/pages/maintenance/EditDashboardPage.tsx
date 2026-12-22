@@ -213,6 +213,7 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
             },
           )
         }
+        draft={draft}
         dirty={draft.dirty}
         isNew={false}
         saving={save.isPending}

@@ -287,6 +287,8 @@ function BookingForm({
           )
         }
         onSubmit={save}
+        // Every edit books anew under another id, so an outdated mask finds no booking to overwrite.
+        draft={null}
         dirty={draft.dirty}
         isNew={isNew}
         saving={mutation.isPending}

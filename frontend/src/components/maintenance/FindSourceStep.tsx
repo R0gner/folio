@@ -157,6 +157,7 @@ function OfferForm({
       title={t('findSource.title')}
       subtitle={<SecurityFacts security={security} />}
       onSubmit={save}
+      draft={null}
       dirty={false}
       isNew
       submitLabel={t('findSource.take')}

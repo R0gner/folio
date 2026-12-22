@@ -115,8 +115,11 @@ export function EditorPane({
   headerActions?: ReactNode;
   children: ReactNode;
   onSubmit: () => void;
-  /** The draft of a stored object: a save then stops when an edited field was changed elsewhere meanwhile. */
-  draft?: DraftGuard;
+  /**
+   * The draft of a stored object: a save then stops when an edited field was changed elsewhere meanwhile.
+   * Null only for a mask that has no stored values to overwrite.
+   */
+  draft: DraftGuard | null;
   /** File the object belongs to, when that is not the selected one. */
   fileId?: string;
   dirty: boolean;
@@ -145,7 +148,7 @@ export function EditorPane({
   const { t } = useTranslation();
   // A mask reached by link while Folio takes no writes (read-only, demo) shows why and saves nothing.
   const writeLock = useWriteLockReason();
-  const guard = isNew ? undefined : draft;
+  const guard = isNew || !draft ? undefined : draft;
   const guarded = useGuardedSave(guard, onSubmit, fileId);
   const busy = saving || guarded.checking;
   const isEmbedded = variant === 'embedded';

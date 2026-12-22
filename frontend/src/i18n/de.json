@@ -231,7 +231,8 @@
       "volatility": "Wie stark die täglichen Renditen um ihren Durchschnitt schwanken. Höher heißt unruhiger.",
       "semiVolatility": "Wie die Volatilität, aber nur für die Tage unter dem Durchschnitt.",
       "sharpeRatio": "Wie viel Rendite über einer risikofreien Anlage jede Einheit Volatilität gebracht hat. Höher ist besser.",
-      "highestValue": "Der höchste Gesamtwert im Zeitraum, Einzahlungen eingeschlossen."
+      "highestValue": "Der höchste Gesamtwert im Zeitraum, Einzahlungen eingeschlossen.",
+      "belowHighestValue": "Wie weit der Gesamtwert am Ende des Zeitraums unter seinem höchsten liegt."
     },
     "riskNotes": {
       "days_one": "{{count}} Tag",

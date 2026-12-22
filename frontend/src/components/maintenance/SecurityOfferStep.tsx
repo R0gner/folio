@@ -126,6 +126,7 @@ function OfferForm({
       title={hit.name}
       subtitle={<HitFacts hit={hit} venue={single} />}
       onSubmit={save}
+      draft={null}
       dirty={draft.dirty}
       isNew
       saving={mutation.isPending}

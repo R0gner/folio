@@ -628,6 +628,7 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
       <EditorPane
         formId="file-new"
         title={t('data.files.createTitle')}
+        draft={null}
         isNew
         dirty={Boolean(name.trim())}
         saving={create.isPending}

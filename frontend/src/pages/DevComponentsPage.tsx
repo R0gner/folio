@@ -1565,6 +1565,7 @@ function TemplatesTab() {
                     title={selectedMaskItem.name}
                     subtitle={selectedMaskItem.kind}
                     dirty={maskDirty}
+                    draft={null}
                     isNew={false}
                     saving={false}
                     mutation={{ isError: false, error: null }}
