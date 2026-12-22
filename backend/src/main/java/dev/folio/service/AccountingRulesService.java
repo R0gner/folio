@@ -125,13 +125,13 @@ public class AccountingRulesService {
         <!-- Dokumentiere, wie Geld auf Konten gelangt und verschoben wird:
              - Externe Zu-/Abflüsse als `DEPOSIT` / `REMOVAL` auf dem Verrechnungskonto
              - ODER `TRANSFER` zwischen einem gepflegten Girokonto und dem Broker-Verrechnungskonto -->
-        - Cash-Konvention: _noch nicht festgelegt._
+        - Konvention für Geldbewegungen: _noch nicht festgelegt._
 
         ## 3. Fremdwährungen & Devisenkurse
         <!-- Dokumentiere, wie Wertpapiere und Dividenden in Fremdwährung gebucht werden:
              - Wertpapier in Heimatwährung (z. B. USD) mit Wechselkurs (`fxRate` = Kontowährung pro 1 Einheit Wertpapierwährung)
              - ODER direkt in Basiswährung (z. B. EUR-gehandelte ETFs) -->
-        - FX-Konvention: _noch nicht festgelegt._
+        - Fremdwährungs-Konvention: _noch nicht festgelegt._
 
         ## 4. Dividenden, Ausschüttungen & Zinsen
         <!-- Dokumentiere die Ertragsbuchung:
@@ -172,10 +172,10 @@ public class AccountingRulesService {
 
         ## 10. Abgleich-Toleranzen & Abbruchkriterien
         <!-- Lege fest, wann ein Agent stoppen und menschliche Rückfrage einholen muss:
-             - Stückzahl-Toleranz (Standard `0.0001`), Cash-Toleranz (Standard `0.01`)
+             - Stückzahl-Toleranz (Standard `0.0001`), Geld-Toleranz (Standard `0.01`)
              - Vor jedem Commit zwingend `dryRun=true` und nach dem Commit `reconcile` ausführen
-             - Abbruch bei Aktiensplits, Kapitalmaßnahmen, Fusionen oder ungeklärten Bestands-/Cash-Abweichungen -->
-        - Sicherheitsregel: Immer zuerst `dryRun=true` ausführen und danach Bestände & Cash abgleichen; bei unerklärten Abweichungen abbrechen und das Pre-Write-Snapshot wiederherstellen.
+             - Abbruch bei Aktiensplits, Kapitalmaßnahmen, Fusionen oder ungeklärten Bestands- oder Kontostands-Abweichungen -->
+        - Sicherheitsregel: Immer zuerst `dryRun=true` ausführen und danach Bestände und Kontostände abgleichen; bei unerklärten Abweichungen abbrechen und das Backup von vor dem Schreiben wiederherstellen.
         """;
 
     private final Path dataDir;

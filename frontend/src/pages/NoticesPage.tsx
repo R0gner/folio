@@ -40,7 +40,7 @@ function useNoticeText() {
       case 'quote-source-expired':
         return { title: t('notices.expired', { count: n.count, name }), hint: t('notices.expiredHint') };
       case 'quote-key-rejected':
-        return { title: t('notices.keyRejected', { count: n.count, name }), hint: n.detail ?? '' };
+        return { title: t('notices.keyRejected', { count: n.count, name }), hint: t('notices.keyRejectedHint') };
       case 'quote-feed-discontinued':
         return { title: t('notices.discontinued', { count: n.count, name }), hint: t('notices.discontinuedHint') };
       case 'quote-refresh-failed':
@@ -333,8 +333,7 @@ function NoticeDetail({ notice, hint, onLeave }: { notice: FolioNotice; hint: st
   const navigate = useNavigate();
   const { selectedFileId } = usePortfolio();
   const locked = useLockedFiles().find((f) => notice.kind === 'file-locked' && f.id === notice.items[0]?.fileId);
-  const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-key-rejected'
-    || notice.kind === 'search-source-failed';
+  const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'search-source-failed';
   // One login or key fixes all of them; only a source that fails is looked at per security.
   const perSecurity = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-feed-discontinued';
   return (
@@ -370,7 +369,7 @@ function NoticeDetail({ notice, hint, onLeave }: { notice: FolioNotice; hint: st
           )}
         </ul>
       ) : (
-        technical && notice.detail && <ErrorDetail text={notice.detail} />
+        (technical || notice.kind === 'quote-key-rejected') && notice.detail && <ErrorDetail text={notice.detail} />
       )}
     </div>
   );

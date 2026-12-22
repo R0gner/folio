@@ -52,6 +52,8 @@ export function AccountingRulesSettings() {
   const serverRulesContent = rulesQuery.data?.content ?? rulesQuery.data?.markdown ?? '';
   const activeRulesText = rulesDraft !== null ? rulesDraft : serverRulesContent;
   const hasUnsavedRules = rulesDraft !== null && rulesDraft !== serverRulesContent;
+  // The server refuses empty rules.
+  const isBlank = hasUnsavedRules && !activeRulesText.trim();
   const isStarterTemplate =
     rulesQuery.data !== undefined && (rulesQuery.data.custom === false || rulesQuery.data.source === 'default');
 
@@ -76,7 +78,7 @@ export function AccountingRulesSettings() {
   };
   /** `force`: overwrite rules saved elsewhere meanwhile (last write wins). */
   const handleSaveRules = (force = false) => {
-    if (isReadOnly || !hasUnsavedRules) return;
+    if (isReadOnly || !hasUnsavedRules || isBlank) return;
     setRulesSavedNotice(false);
     saveRulesMutation.mutate(
       { content: activeRulesText, scope: 'file', expectedVersion: force ? undefined : (draftBase ?? rulesQuery.data?.version) },
@@ -86,6 +88,10 @@ export function AccountingRulesSettings() {
           setDraftBase(null);
           setRulesSavedNotice(true);
           setTimeout(() => setRulesSavedNotice(false), 4000);
+        },
+        // Badge and hints then describe the rules saved elsewhere; the draft and its base version stay.
+        onError: (error) => {
+          if (errorCode(error) === 'rules-changed') void rulesQuery.refetch();
         },
       },
     );
@@ -140,7 +146,8 @@ export function AccountingRulesSettings() {
             {t('activity.copyFailed')}
           </Notice>
         )}
-        {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
+        {writeLock && <Notice tone="warning">{writeLock}</Notice>}
+        {isStarterTemplate && !isReadOnly && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
         <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
           {() =>
             isEditing ? (
@@ -192,13 +199,13 @@ export function AccountingRulesSettings() {
         </div>
       </CardContent>
       {!isReadOnly && (isEditing || hasUnsavedRules) && (
-        <MaskFooter>
+        <MaskFooter note={isBlank ? t('errors.rules-empty') : undefined}>
           {hasUnsavedRules && (
             <Button variant="secondary" disabled={saveRulesMutation.isPending} onClick={discardDraft}>
               {t('data.discard')}
             </Button>
           )}
-          <Button disabled={!hasUnsavedRules} busy={saveRulesMutation.isPending} onClick={() => handleSaveRules()}>
+          <Button disabled={!hasUnsavedRules || isBlank} busy={saveRulesMutation.isPending} onClick={() => handleSaveRules()}>
             {t('data.save')}
           </Button>
         </MaskFooter>

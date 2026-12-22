@@ -59,6 +59,7 @@ import {
   useStoredInstrumentQuery,
   useInstrumentsQuery,
   useQuoteFeedsQuery,
+  useQuoteSourcesQuery,
   useQuoteStatusQuery,
   useSecurityPricesQuery,
   useTestQuoteFeedMutation,
@@ -83,6 +84,8 @@ import { SECURITY_EDIT_TABS, dataSecurityPath, findSourcePath, settingsPath, typ
 /** Select value for "latest quote from the historical feed" (PP stores an empty latest feed). */
 const SAME_FEED = '__same';
 const MANUAL = 'MANUAL';
+/** Portfolio Report was shut down: only securities that still have it show it. */
+const DISCONTINUED_FEED = 'PORTFOLIO-REPORT';
 
 const byName = (a: InstrumentMetadata, b: InstrumentMetadata) =>
   Number(a.retired) - Number(b.retired) || a.name.localeCompare(b.name);
@@ -613,6 +616,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
   const { selectedFileId, locale } = usePortfolio();
   const navigate = useNavigate();
   const feedsQuery = useQuoteFeedsQuery();
+  const sources = useQuoteSourcesQuery().data?.sources;
   const mutation = useDataChangesMutation();
   const test = useTestQuoteFeedMutation();
   const writeLock = useWriteLockReason();
@@ -640,8 +644,12 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
   const draft = useDraft<FeedValues>(feedDraftKey(selectedFileId, security.uuid), stored);
   const v = draft.values;
   const urlBased = (id: string) => feeds.find((f) => f.id === id)?.urlBased ?? false;
-  // Saved feeds that PP no longer ships still show by their id.
-  const choices = (current: string) => (feeds.some((f) => f.id === current) || current === SAME_FEED ? feeds : [...feeds, { id: current, name: current }]);
+  // Saved feeds that PP no longer ships still show by their id; the one that was shut down only where it is set.
+  const choices = (current: string) =>
+    (feeds.some((f) => f.id === current) || current === SAME_FEED ? feeds : [...feeds, { id: current, name: current }]).filter(
+      (f) => f.id !== DISCONTINUED_FEED || current === DISCONTINUED_FEED,
+    );
+  const needsKey = (id: string) => sources?.some((s) => s.id === id && s.kind === 'api_key' && s.required && !s.ready);
 
   const save = () => {
     const c = draft.changed;
@@ -705,7 +713,8 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           : undefined;
 
   const feedSelect = (field: 'feed' | 'latestFeed', label: string, hint: string | undefined) => (
-    <FormField label={label} hint={hint}>
+    // After saving, the notice above says it.
+    <FormField label={label} hint={draft.dirty && needsKey(v[field]) ? t('data.securities.feedNeedsKey') : hint}>
       {(f) => (
         <Select
           value={v[field]}
@@ -957,7 +966,7 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
           <FormField label={t('data.securities.date')} hint={exists ? t('data.securities.overwrites') : undefined}>
             {(f) => <Input {...f} type="date" value={date} onChange={(e) => draft.set('date', e.target.value)} />}
           </FormField>
-          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={(next) => draft.set('close', next)} positive />
+          <NumberField label={security.currency ? t('data.securities.close', { currency: security.currency }) : t('data.securities.closeNoCurrency')} value={close} onChange={(next) => draft.set('close', next)} positive />
           {/* From md beside the fields, below the height of their labels. */}
           <Button type="submit" className="max-md:col-start-2 max-md:justify-self-end md:mt-[1.375rem]" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
             {exists ? t('data.securities.overwrite') : t('data.securities.setPrice')}

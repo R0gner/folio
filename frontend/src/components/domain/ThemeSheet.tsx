@@ -8,9 +8,10 @@ export function ThemeSheet({ open, onOpenChange }: { open: boolean; onOpenChange
   const { t } = useTranslation();
   const { themeChoice, setThemeChoice } = usePortfolio();
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={t('settings.appearance')}>
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={t('controls.theme')}>
       <ChoiceList
         label={t('controls.theme')}
+        hideLabel
         value={themeChoice}
         onValueChange={setThemeChoice}
         options={[

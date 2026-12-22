@@ -23,7 +23,7 @@ export function ErrorDetail({ text, maxHeightClassName = 'max-h-48', className }
     <div className={cn('relative rounded-lg border border-border bg-surface-subtle', className)}>
       <pre
         className={cn(
-          'overflow-y-auto overscroll-contain whitespace-pre-wrap break-all p-3 pr-11 font-mono text-[11px] leading-relaxed text-fg-muted select-text',
+          'overflow-y-auto overscroll-contain whitespace-pre-wrap wrap-anywhere p-3 pr-11 font-mono text-[11px] leading-relaxed text-fg-muted select-text',
           maxHeightClassName,
         )}
       >

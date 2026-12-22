@@ -13,6 +13,8 @@ export interface Choice<T extends string> {
 
 interface ChoiceListProps<T extends string> {
   label: string;
+  /** The heading above already says it: only screen readers get the label. */
+  hideLabel?: boolean;
   /** `null` while nothing is chosen. */
   value: T | null;
   onValueChange: (value: T) => void;
@@ -25,11 +27,11 @@ interface ChoiceListProps<T extends string> {
  * One of a few options that need more than a word to choose between (radio buttons with a second line and
  * something on the right). The whole row is the target. Many short options are a `Select`.
  */
-export function ChoiceList<T extends string>({ label, value, onValueChange, options, footer }: ChoiceListProps<T>) {
+export function ChoiceList<T extends string>({ label, hideLabel, value, onValueChange, options, footer }: ChoiceListProps<T>) {
   const id = useId();
   return (
     <div className="space-y-1.5">
-      <div id={id} className="text-xs font-medium text-fg-muted">
+      <div id={id} className={hideLabel ? 'sr-only' : 'text-xs font-medium text-fg-muted'}>
         {label}
       </div>
       <div className="overflow-hidden rounded-lg border border-border divide-y divide-border">
