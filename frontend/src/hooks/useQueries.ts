@@ -1079,6 +1079,20 @@ export function useNoticesQuery() {
   });
 }
 
+/** Source, last close and state of every security's closing prices. */
+export function useQuoteStatusQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  const revision = useFilesQuery().data?.files.find((f) => f.id === selectedFileId)?.revision;
+  return useQuery({
+    queryKey: ['quote-status', selectedFileId, revision],
+    queryFn: () => api.getQuoteStatus(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+    placeholderData: (previous) => (previous?.fileId === selectedFileId ? previous : undefined),
+    staleTime: 30_000,
+  });
+}
+
 /** Marks an error (or all with `null`) as done; refreshes the alerts and the nav badge. */
 export function useResolveErrorMutation() {
   const queryClient = useQueryClient();

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
+import type { InstrumentMetadata, PricePoint, SecurityEventInfo, SecurityQuoteStatus } from '@/api/types';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { FeedSettingsFields, FeedTestNotices } from '@/components/maintenance/FeedSettingsFields';
 import { FindSourceStep } from '@/components/maintenance/FindSourceStep';
@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-import { ListHeader } from '@/components/ui/ListHeader';
+import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
@@ -31,7 +31,7 @@ import { useDraft } from '@/hooks/useDraft';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNewSecurity, useOpenNewSecurity, type NewSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
-import { isString, usePersistentState } from '@/hooks/usePersistentState';
+import { isBoolean, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { useLiveSecurity } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
@@ -39,19 +39,22 @@ import {
   useStoredInstrumentQuery,
   useInstrumentsQuery,
   useQuoteFeedsQuery,
+  useQuoteStatusQuery,
   useTestQuoteFeedMutation,
   useWriteLockReason,
 } from '@/hooks/useQueries';
 import { formatNumberInput, parseNumber } from '@/lib/bookingForm';
 import { BELOW_TABLET, FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
+import { cn } from '@/lib/cn';
 import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
 import { changedProperties, missingSetting, settingLabel, settingsFor, withProperty, type FeedProperties } from '@/lib/feedSettings';
 import { feedName } from '@/lib/feedName';
 import { splitRatio } from '@/lib/splitRatio';
-import { formatDate, formatPrice } from '@/lib/format';
+import { formatDate, formatPrice, type DisplayLocale } from '@/lib/format';
 import { feedDraftKey, prefillFrom, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
-import { SECURITY_EDIT_TABS, dataSecurityPath, findSourcePath, type SecurityEditTab } from '@/lib/routes';
+import { ATTENTION_FILTER_KEY, quoteStatusText } from '@/lib/quoteStatus';
+import { SECURITY_EDIT_TABS, dataSecurityPath, findSourcePath, settingsPath, type SecurityEditTab } from '@/lib/routes';
 
 /** Select value for "latest quote from the historical feed" (PP stores an empty latest feed). */
 const SAME_FEED = '__same';
@@ -168,19 +171,39 @@ function SecurityList({
   onSelect: (uuid: string) => void;
 }) {
   const { t } = useTranslation();
+  const { locale } = usePortfolio();
   const [search, setSearch] = usePersistentState('folio.data.securities.search', '', { isValid: isString });
+  const [attentionOnly, setAttentionOnly] = usePersistentState(ATTENTION_FILTER_KEY, false, { isValid: isBoolean });
+  const report = useQuoteStatusQuery().data;
+  const statusOf = useMemo(() => new Map(report?.securities.map((s) => [s.uuid, s])), [report]);
+  const attention = report?.securities.filter((s) => s.needsAttention).length ?? 0;
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     const hit = (i: InstrumentMetadata) =>
       !q || [i.name, i.isin, i.wkn, i.ticker].some((v) => v?.toLowerCase().includes(q));
-    return instruments.filter(hit).sort(byName);
-  }, [instruments, search]);
+    return instruments.filter((i) => hit(i) && (!attentionOnly || statusOf.get(i.uuid)?.needsAttention)).sort(byName);
+  }, [instruments, search, attentionOnly, statusOf]);
 
   return (
     <>
       <ListHeader
         summary={null}
         search={{ value: search, onChange: setSearch, placeholder: t('data.securities.search') }}
+        filter={{
+          activeCount: attentionOnly ? 1 : 0,
+          onReset: () => setAttentionOnly(false),
+          children: (
+            <FilterGroup
+              label={t('quoteStatus.closes')}
+              chips={[
+                { value: 'all', label: t('quoteStatus.all') },
+                { value: 'attention', label: t('quoteStatus.attention', { n: attention }) },
+              ]}
+              value={attentionOnly ? 'attention' : 'all'}
+              onChange={(v) => setAttentionOnly(v === 'attention')}
+            />
+          ),
+        }}
       />
       <PagedList
         rows={rows}
@@ -189,7 +212,7 @@ function SecurityList({
         onRowClick={(i) => onSelect(i.uuid)}
         getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')].filter(Boolean).join(' ')}
         getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}
-        emptyTitle={t('data.securities.none')}
+        emptyTitle={t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none')}
         columns={[
           {
             id: 'name',
@@ -204,12 +227,48 @@ function SecurityList({
                 <div className="text-[11px] text-fg-muted truncate">
                   {[i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')}
                 </div>
+                <QuoteStatusLine status={statusOf.get(i.uuid)} locale={locale} />
               </>
             ),
           },
         ]}
       />
     </>
+  );
+}
+
+function QuoteStatusLine({ status, locale }: { status: SecurityQuoteStatus | undefined; locale: DisplayLocale }) {
+  const { t } = useTranslation();
+  if (!status) return null;
+  return (
+    <div className={cn('text-[11px] truncate', status.needsAttention ? 'text-warning' : 'text-fg-muted')}>
+      {quoteStatusText(t, status, locale)}
+    </div>
+  );
+}
+
+/** Why no new closing prices arrive, and where that is fixed. */
+function QuoteProblem({ uuid }: { uuid: string }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const navigate = useNavigate();
+  const status = useQuoteStatusQuery().data?.securities.find((s) => s.uuid === uuid);
+  if (!status?.needsAttention) return null;
+  const credentials = status.state === 'needs-login' || status.state === 'needs-key';
+  return (
+    <Notice
+      tone="warning"
+      actions={
+        credentials && (
+          <Button type="button" size="sm" variant="secondary" onClick={() => navigate(settingsPath('quote-sources'))}>
+            {t('notices.toQuoteSources')}
+          </Button>
+        )
+      }
+    >
+      <p>{quoteStatusText(t, status, locale)}</p>
+      {status.error && <p className="break-words">{status.error}</p>}
+    </Notice>
   );
 }
 
@@ -577,6 +636,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           )
         }
       >
+        {!draft.dirty && <QuoteProblem uuid={security.uuid} />}
         <FieldRow>
           {feedSelect('feed', t('data.securities.feed'), t('data.securities.feedHint'))}
           {feedSelect('latestFeed', t('data.securities.latestFeed'), liveHint)}

@@ -3862,6 +3862,49 @@
         }
       }
     },
+    "/api/v1/files/{id}/quotes/status" : {
+      "get" : {
+        "operationId" : "getFilesByIdQuotesStatus",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuoteStatusReport"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/reconcile" : {
       "post" : {
         "operationId" : "postFilesByIdReconcile",
@@ -9618,6 +9661,28 @@
           }
         }
       },
+      "LastRefresh" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updated" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "failed" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "at",
+          "updated",
+          "failed"
+        ]
+      },
       "LatestTest" : {
         "type" : "object",
         "properties" : {
@@ -11766,6 +11831,46 @@
           "prefsFile"
         ]
       },
+      "QuoteStatusReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "lastRefresh" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/LastRefresh"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The last download of all closing prices, nightly or by hand; null when there was none yet."
+          },
+          "nextRefresh" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time",
+            "description" : "When the nightly download runs next; null when it is off (`FOLIO_QUOTE_REFRESH_ENABLED`) or Folio is read-only."
+          },
+          "securities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityQuoteStatus"
+            },
+            "description" : "Every security that is not retired."
+          }
+        },
+        "required" : [
+          "fileId",
+          "lastRefresh",
+          "nextRefresh",
+          "securities"
+        ]
+      },
       "RebalancingCategory" : {
         "type" : "object",
         "properties" : {
@@ -13003,6 +13108,69 @@
           "to",
           "costMethod",
           "securities"
+        ]
+      },
+      "SecurityQuoteStatus" : {
+        "type" : "object",
+        "properties" : {
+          "uuid" : {
+            "type" : "string"
+          },
+          "feed" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Feed of the closing prices; null when none was ever set."
+          },
+          "feedName" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "PP's name of that feed."
+          },
+          "lastDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date",
+            "description" : "Day of the last closing price."
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [
+              "current",
+              "stale",
+              "error",
+              "needs-login",
+              "needs-key",
+              "manual",
+              "no-source"
+            ],
+            "description" : "`current`; `stale`: the source answers, but its last price is old (more than 7 days, for a source with rarer prices three times their usual distance); `error`: the last download failed and the prices are more than 4 days old; `needs-login` / `needs-key`: not asked without it; `manual`: prices are entered by hand; `no-source`: neither a source nor prices."
+          },
+          "error" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "What the source answered (`error` only)."
+          },
+          "needsAttention" : {
+            "type" : "boolean",
+            "description" : "Somebody has to do something, or no new prices arrive."
+          }
+        },
+        "required" : [
+          "uuid",
+          "feed",
+          "feedName",
+          "lastDate",
+          "state",
+          "error",
+          "needsAttention"
         ]
       },
       "SecuritySearchCandidate" : {

@@ -2,6 +2,7 @@ package dev.folio.api;
 
 import dev.folio.core.ClientFilters.ClientFiltersReport;
 import dev.folio.core.ErrorCode;
+import dev.folio.core.QuoteStatus.QuoteStatusReport;
 import dev.folio.core.report.CsvExport;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
@@ -306,6 +307,8 @@ public class PortfolioRoutes {
             }
             return quoteUpdates.refreshFile(ctx.pathParam("id"), ctx.queryParam("source"));
         }).query(ApiParam.string("source", "Who asked, recorded in the activity log (default api)"));
+
+        api.get("/api/v1/files/{id}/quotes/status", QuoteStatusReport.class, ctx -> quoteUpdates.status(ctx.pathParam("id")));
     }
 
     private CalculationService reports(Context ctx) {

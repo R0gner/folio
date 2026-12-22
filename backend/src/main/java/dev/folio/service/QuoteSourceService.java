@@ -11,6 +11,7 @@ import dev.folio.core.PpAccount;
 import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.QuoteSourceCatalog.Kind;
 import dev.folio.core.QuoteSourceCatalog.Source;
+import dev.folio.core.QuoteStatus.LastRefresh;
 import dev.folio.core.model.CoreModels.QuoteFailure;
 import dev.folio.core.ops.Doc;
 import dev.folio.service.ServiceExceptions.ValidationException;
@@ -87,6 +88,7 @@ public class QuoteSourceService implements AutoCloseable {
         public Instant ppLastCheckAt;
         public String ppLastCheckResult;
         public Map<String, List<QuoteFailure>> lastRefreshFailures = new HashMap<>();
+        public Map<String, LastRefresh> lastRefreshes = new HashMap<>();
         public Map<String, KeyCheck> keyChecks = new HashMap<>();
         /** Bumped on every change of a source's keys; the API's {@code version} the key forms send back. */
         public Map<String, Long> keyRevisions = new TreeMap<>();
@@ -95,6 +97,7 @@ public class QuoteSourceService implements AutoCloseable {
         State normalized() {
             if (keys == null) keys = new TreeMap<>();
             if (lastRefreshFailures == null) lastRefreshFailures = new HashMap<>();
+            if (lastRefreshes == null) lastRefreshes = new HashMap<>();
             if (keyChecks == null) keyChecks = new HashMap<>();
             if (keyRevisions == null) keyRevisions = new TreeMap<>();
             return this;
@@ -288,7 +291,17 @@ public class QuoteSourceService implements AutoCloseable {
         }
     }
 
-    /** Called after every quote refresh of a file; replaces that file's failures. */
+    public Optional<LastRefresh> lastRefresh(String fileId) {
+        return Optional.ofNullable(state.lastRefreshes.get(fileId));
+    }
+
+    /** Called after a download of every security of a file. */
+    public void recordFullRefresh(String fileId, LastRefresh refresh, List<QuoteFailure> failures) {
+        recordRefresh(fileId, failures);
+        updateQuietly(s -> s.lastRefreshes.put(fileId, refresh));
+    }
+
+    /** Replaces a file's failures. */
     public void recordRefresh(String fileId, List<QuoteFailure> failures) {
         updateQuietly(s -> {
             if (failures == null || failures.isEmpty()) s.lastRefreshFailures.remove(fileId);
@@ -308,7 +321,10 @@ public class QuoteSourceService implements AutoCloseable {
 
     /** Removes all per-file state stored for a deleted portfolio file. */
     public void clearFile(String fileId) {
-        updateQuietly(s -> s.lastRefreshFailures.remove(fileId));
+        updateQuietly(s -> {
+            s.lastRefreshFailures.remove(fileId);
+            s.lastRefreshes.remove(fileId);
+        });
     }
 
     // ---- API keys -------------------------------------------------------------------------------

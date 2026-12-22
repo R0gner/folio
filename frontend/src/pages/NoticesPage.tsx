@@ -23,7 +23,7 @@ import {
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { feedName } from '@/lib/feedName';
 import { formatTimestamp } from '@/lib/format';
-import { settingsPath } from '@/lib/routes';
+import { dataSecurityPath, settingsPath } from '@/lib/routes';
 
 /** Translated title and hint of a notice (the backend sends kind + numbers, never UI text). */
 function useNoticeText() {
@@ -187,7 +187,7 @@ function WarningsList({ notices }: { notices: FolioNotice[] }) {
               )
             }
           >
-            {n && <NoticeDetail notice={n} hint={text(n).hint} />}
+            {n && <NoticeDetail notice={n} hint={text(n).hint} onLeave={close} />}
           </DetailSheet>
         )}
       </RowSheet>
@@ -324,8 +324,10 @@ function ErrorsList({ errors }: { errors: ErrorLogEntry[] }) {
 }
 
 /** Body of a notice's sheet: what to do, then every affected security with its own error text. */
-function NoticeDetail({ notice, hint }: { notice: FolioNotice; hint: string }) {
+function NoticeDetail({ notice, hint, onLeave }: { notice: FolioNotice; hint: string; onLeave: () => void }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { selectedFileId } = usePortfolio();
   const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-key-rejected'
     || notice.kind === 'search-source-failed';
   const canStop = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-feed-discontinued';
@@ -338,6 +340,19 @@ function NoticeDetail({ notice, hint }: { notice: FolioNotice; hint: string }) {
             <li key={`${item.fileId}/${item.securityUuid ?? item.name}`} className="space-y-1.5">
               <div className="text-sm font-medium text-fg">{item.name}</div>
               {item.detail && <ErrorDetail text={item.detail} maxHeightClassName="max-h-32" />}
+              {item.securityUuid && item.fileId === selectedFileId && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onLeave();
+                    navigate(dataSecurityPath(item.securityUuid!, 'quotes'));
+                  }}
+                >
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('notices.toSecurity')}
+                </Button>
+              )}
               {canStop && item.fileId && item.securityUuid && notice.sourceId && (
                 <StopFetchAction fileId={item.fileId} uuid={item.securityUuid} feed={notice.sourceId} />
               )}

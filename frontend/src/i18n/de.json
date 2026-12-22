@@ -1188,14 +1188,14 @@
     "firstAt": "Zuerst",
     "lastAt": "Zuletzt",
     "stopFetch": "Kursabruf abschalten",
-    "fetchStopped": "Kursabruf abgeschaltet (manuell)"
+    "fetchStopped": "Kursabruf abgeschaltet (manuell)",
+    "toSecurity": "Kursquelle prüfen"
   },
   "live": {
     "title": "Live-Kurse",
     "on": "An",
     "off": "Aus",
-    "closesHint": "Schlusskurse lädt Folio von der Quelle, die beim Wertpapier eingetragen ist, und speichert sie in der Datei.",
-    "hint": "Den Live-Kurs fragt es nur ab, solange Folio offen ist: bei derselben Quelle oder der eigenen Quelle für den Live-Kurs. Er wird nicht gespeichert und kann verzögert sein, deshalb steht die Uhrzeit dabei.",
+    "hint": "Den Live-Kurs fragt Folio nur ab, solange Folio offen ist: bei derselben Quelle oder der eigenen Quelle für den Live-Kurs. Er wird nicht gespeichert und kann verzögert sein, deshalb steht die Uhrzeit dabei.",
     "gapCount_one": "{{count}} ohne Live-Kurs",
     "gapCount_other": "{{count}} ohne Live-Kurs",
     "gapsTitle": "Ohne Live-Kurs",
@@ -1205,7 +1205,7 @@
     "lastQuote": "Zuletzt {{price}} · {{when}}",
     "feedLive": "Liefert auch Live-Kurse",
     "gap": {
-      "manual": "Keine Kursquelle eingetragen",
+      "manual": "Keine Quelle für den Live-Kurs",
       "end-of-day-only": "Quelle liefert nur Schlusskurse",
       "needs-login": "Anmeldung bei Portfolio Performance nötig",
       "needs-key": "API-Schlüssel nötig",
@@ -1985,6 +1985,31 @@
     "MFAPI": "Indische Fonds (mfapi.in)",
     "GENERIC_HTML_TABLE": "Tabelle auf einer Webseite",
     "YAHOO-ADJUSTEDCLOSE": "Yahoo Finance (bereinigter Schlusskurs)"
+  },
+  "quoteStatus": {
+    "closes": "Schlusskurse",
+    "closesHint": "Folio lädt sie von der Quelle, die beim Wertpapier eingetragen ist, und speichert sie in der Datei. „Kurse aktualisieren“ lädt sie sofort.",
+    "last": "Zuletzt geladen",
+    "next": "Nächster Abruf",
+    "notYet": "Noch nicht",
+    "off": "Automatischer Abruf ist aus",
+    "offHint": "Für den nächtlichen Abruf Folio mit FOLIO_QUOTE_REFRESH_ENABLED=true starten.",
+    "updated_one": "{{count}} Wertpapier mit neuem Kurs",
+    "updated_other": "{{count}} Wertpapiere mit neuem Kurs",
+    "failed_one": "{{count}} fehlgeschlagen",
+    "failed_other": "{{count}} fehlgeschlagen",
+    "needAttention_one": "{{count}} Wertpapier braucht Aufmerksamkeit.",
+    "needAttention_other": "{{count}} Wertpapiere brauchen Aufmerksamkeit.",
+    "show": "Ansehen",
+    "all": "Alle",
+    "attention": "Braucht Aufmerksamkeit ({{n}})",
+    "allFine": "Alle Wertpapiere bekommen Kurse",
+    "stale": "{{source}} · letzter Kurs {{date}}",
+    "never": "{{source}} · noch kein Kurs",
+    "error": "{{source}} · Abruf fehlgeschlagen",
+    "needs-login": "{{source}} · Anmeldung nötig",
+    "needs-key": "{{source}} · API-Schlüssel nötig",
+    "no-source": "Keine Kursquelle"
   },
   "feedSettings": {
     "urlHint": "Platzhalter: {ISIN}, {TICKER}, {WKN}, {DATE:yyyy-MM-dd}, {PAGE}",
