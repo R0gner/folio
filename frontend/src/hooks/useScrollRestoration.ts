@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
@@ -42,15 +42,19 @@ const USER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
  * sessionStorage, restored on Back/Forward and on a reload once no query is fetching. A list that starts
  * with its first rows again is followed to its end, where it loads or reveals more, until the page is long
  * enough. Input from the user ends that.
+ *
+ * Layout effects: once the new page is in the document the browser may cut the scroll position to its length, and
+ * that scroll event must already count for the new route, not overwrite the position of the one that was left.
  */
 export function useScrollRestoration(): void {
   const { pathname, key: locationKey } = useLocation();
   const navigationType = useNavigationType();
   const queryClient = useQueryClient();
   const restoring = useRef(false);
+  const shown = useRef(pathname);
 
   // Track scroll position continuously while mounted
-  useEffect(() => {
+  useLayoutEffect(() => {
     let rafId = 0;
     const onScroll = () => {
       if (rafId) return;
@@ -67,10 +71,16 @@ export function useScrollRestoration(): void {
     };
   }, [pathname]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const changed = shown.current !== pathname;
+    shown.current = pathname;
     if (navigationType !== 'POP') return;
     const savedY = readRouteScroll(pathname);
-    if (savedY <= 0) return;
+    if (savedY <= 0) {
+      // Left at its top: the page before may have been scrolled.
+      if (changed) window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
 
     let rafId = 0;
     let settled = 0;

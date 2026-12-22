@@ -135,8 +135,13 @@ public final class InstrumentReports {
             position = new InstrumentPosition(0.0, 0.0, 0.0, 0.0, null, 0.0, null, 0.0, 0.0, null, null);
         }
 
-        List<PricePoint> prices = security.getPrices().stream()
-            .filter(p -> !p.getDate().isBefore(interval.getStart()) && !p.getDate().isAfter(interval.getEnd()))
+        // Like PP's price chart: the latest quote ends the line. "Max" of a security without bookings is its whole
+        // history, whenever the file's first booking was.
+        boolean wholeHistory = from == null && client.getAllTransactions().stream()
+            .noneMatch(pair -> pair.getTransaction().getSecurity() != null
+                && securityUuid.equals(pair.getTransaction().getSecurity().getUUID()));
+        List<PricePoint> prices = security.getPricesIncludingLatest().stream()
+            .filter(p -> (wholeHistory || !p.getDate().isBefore(interval.getStart())) && !p.getDate().isAfter(interval.getEnd()))
             .map(p -> new PricePoint(p.getDate(), PpNumberUtil.quoteValue(p.getValue())))
             .toList();
 

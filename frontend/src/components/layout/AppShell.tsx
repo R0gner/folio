@@ -608,7 +608,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Desktop Global Controls */}
-          <div className="hidden md:flex items-center justify-end gap-2 lg:gap-3 min-w-0 shrink-0">
+          <div className="hidden md:flex items-center justify-end gap-2 lg:gap-3 min-w-0">
             {IS_DEMO_MODE && (
               <Badge variant="accent" className="shrink-0">
                 {t('controls.demoBadge')}

@@ -1646,6 +1646,12 @@
   },
   "data": {
     "missing": "Es fehlt: {{field}}",
+    "check": "Bitte prüfen: {{field}}",
+    "numberProblems": {
+      "notANumber": "Keine gültige Zahl",
+      "negative": "Darf nicht negativ sein",
+      "zero": "Muss größer als 0 sein"
+    },
     "delete": "Löschen",
     "cancel": "Abbrechen",
     "discard": "Verwerfen",
@@ -1718,7 +1724,7 @@
       "fxRate": "Wechselkurs ({{to}} je {{from}})",
       "fxRateShort": "Wechselkurs",
       "fxRateTransfer": "Wechselkurs ({{to}} je {{from}})",
-      "notANumber": "Keine gültige Zahl",
+      "typeFixed": "Dieser Typ lässt sich nicht ändern: Buchung löschen und neu anlegen.",
       "duplicate": "Duplizieren",
       "deleteTitle": "Buchung löschen?",
       "deleteTextPair": "Die Gegenbuchung auf dem Konto wird mit gelöscht.",

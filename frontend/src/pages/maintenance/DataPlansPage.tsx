@@ -24,7 +24,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useDataChangesMutation, useInstrumentsQuery, usePlansQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { FROM_DESKTOP } from '@/lib/breakpoints';
-import { formatNumberInput, parseNumber, parseWholeNumber } from '@/lib/numberInput';
+import { formatNumberInput, numberProblem, parseNumber, parseWholeNumber } from '@/lib/numberInput';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { planInterval } from '@/lib/plans';
 import { dataPlanPath } from '@/lib/routes';
@@ -222,19 +222,22 @@ function PlanEditor({
   const every = parseWholeNumber(v.every);
   const everyOk = every !== null && every >= 1 && every <= (v.unit === 'weeks' ? 52 : 12);
   const amount = parseNumber(v.amount, locale);
-  const fees = v.fees.trim() ? parseNumber(v.fees, locale) : 0;
-  const taxes = v.taxes.trim() ? parseNumber(v.taxes, locale) : 0;
+  const fees = parseNumber(v.fees, locale) ?? 0;
+  const taxes = parseNumber(v.taxes, locale) ?? 0;
   const nameTaken = plans.some((p) => p !== plan && p.name.toLowerCase() === v.name.trim().toLowerCase());
-  const canSave =
-    Boolean(v.name.trim()) &&
-    !nameTaken &&
-    Boolean(v.start) &&
-    everyOk &&
-    amount !== null &&
-    amount > 0 &&
-    fees !== null &&
-    taxes !== null &&
-    (securityPlan ? Boolean(v.securityUuid && v.portfolioUuid) : Boolean(v.accountUuid && v.accountUuid !== NONE));
+  const accountLabel = securityPlan ? t('data.transactions.counterAccount') : t('transactions.cashAccount');
+  const blockers: [blocks: boolean, label: string, typed?: string][] = [
+    [!v.name.trim() || nameTaken, t('data.plans.name'), v.name],
+    [securityPlan && !v.securityUuid, t('transactions.security')],
+    [securityPlan && !v.portfolioUuid, t('transactions.portfolio')],
+    [!securityPlan && (!v.accountUuid || v.accountUuid === NONE), accountLabel],
+    [!v.start, t('data.plans.start')],
+    [!everyOk, t('data.plans.interval'), v.every],
+    [amount === null || amount <= 0, t('data.plans.amount'), v.amount],
+    [numberProblem(v.fees, locale) !== null, t('transactions.fees'), v.fees],
+    [numberProblem(v.taxes, locale) !== null, t('transactions.taxes'), v.taxes],
+  ];
+  const blocker = blockers.find(([blocks]) => blocks);
 
   const active = <T extends { uuid: string; retired: boolean }>(items: readonly T[], selected: string) =>
     items.filter((i) => !i.retired || i.uuid === selected);
@@ -328,7 +331,7 @@ function PlanEditor({
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
-        canSave={canSave}
+        blocked={blocker && t(blocker[2]?.trim() ? 'data.check' : 'data.missing', { field: blocker[1] })}
         extraActions={
           plan &&
           !writeLock && (
@@ -391,7 +394,7 @@ function PlanEditor({
             />
           )}
           <AccountSelect
-            label={securityPlan ? t('data.transactions.counterAccount') : t('transactions.cashAccount')}
+            label={accountLabel}
             value={v.accountUuid}
             onChange={(next) => draft.set('accountUuid', next)}
             options={[
@@ -426,6 +429,7 @@ function PlanEditor({
           label={currency ? `${t('data.plans.amount')} (${currency})` : t('data.plans.amount')}
           value={v.amount}
           onChange={(next) => draft.set('amount', next)}
+          positive
         />
         <FieldRow>
           <NumberField label={t('transactions.fees')} value={v.fees} onChange={(next) => draft.set('fees', next)} />

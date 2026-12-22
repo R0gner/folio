@@ -1646,6 +1646,12 @@
   },
   "data": {
     "missing": "Missing: {{field}}",
+    "check": "Please check: {{field}}",
+    "numberProblems": {
+      "notANumber": "Not a valid number",
+      "negative": "Must not be negative",
+      "zero": "Must be more than 0"
+    },
     "delete": "Delete",
     "cancel": "Cancel",
     "discard": "Discard",
@@ -1718,7 +1724,7 @@
       "fxRate": "Exchange rate ({{to}} per {{from}})",
       "fxRateShort": "Exchange rate",
       "fxRateTransfer": "Exchange rate ({{to}} per {{from}})",
-      "notANumber": "Not a valid number",
+      "typeFixed": "This type cannot be changed: delete the transaction and enter it again.",
       "duplicate": "Duplicate",
       "deleteTitle": "Delete transaction?",
       "deleteTextPair": "Its counter entry on the cash account is deleted with it.",

@@ -42,6 +42,13 @@ describe('trade math like PP', () => {
     expect(computePrice({ ...buy, amount: '1002' }, 'de')).toBe(250);
     expect(computePrice({ ...buy, type: 'SELL', amount: '998' }, 'de')).toBe(250);
   });
+  test('a number that cannot be used leaves total and price alone', () => {
+    for (const fees of ['-5', 'abc']) {
+      expect(computeAmount({ ...buy, fees }, 'de')).toBeNull();
+      expect(computePrice({ ...buy, fees, amount: '1002' }, 'de')).toBeNull();
+    }
+    expect(computePrice({ ...buy, amount: '-1002' }, 'de')).toBeNull();
+  });
   test('foreign currency converts the gross value', () => {
     expect(computeAmount({ ...buy, fxRate: '0,9', fees: '' }, 'de')).toBe(900);
   });

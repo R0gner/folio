@@ -17,7 +17,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWriteLockReason } from '@/hooks/useQueries';
-import { parseNumber } from '@/lib/bookingForm';
+import { numberProblem } from '@/lib/numberInput';
 import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
@@ -250,23 +250,28 @@ export function FieldRow({ children }: { children: ReactNode }) {
   return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-/** Decimal input in the UI language's format (`1,5` in German); flags text that is no number. */
+/**
+ * Decimal input in the UI language's format (`1,5` in German). Says at the field why a value cannot be used: text
+ * that is no number, a negative number and, where the form needs one above 0 (`positive`), zero.
+ */
 export function NumberField({
   label,
   value,
   onChange,
+  positive = false,
   className,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  positive?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const invalid = value.trim() !== '' && parseNumber(value, locale) === null;
+  const problem = numberProblem(value, locale, positive);
   return (
-    <FormField label={label} error={invalid ? t('data.transactions.notANumber') : null}>
+    <FormField label={label} error={problem && t(`data.numberProblems.${problem}`)}>
       {(field) => (
         <Input
           {...field}

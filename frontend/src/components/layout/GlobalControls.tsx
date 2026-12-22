@@ -38,14 +38,15 @@ function FilterControls({ filters }: { filters: boolean }) {
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      {/* The names give way when the bar is full, so that no button behind them leaves the screen. */}
+      <div className="flex min-w-0 items-center gap-2">
         {fileSwitcher && (
           <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
             <SelectTrigger
               size="sm"
               aria-label={t('controls.portfolioFile')}
               title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
-              className="max-w-24 lg:max-w-[170px]"
+              className="min-w-0 max-w-24 lg:max-w-[170px]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -66,7 +67,7 @@ function FilterControls({ filters }: { filters: boolean }) {
             size="sm"
             aria-label={t('controls.depotFilter')}
             title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
-            className="max-w-28 lg:max-w-[200px]"
+            className="min-w-0 max-w-28 lg:max-w-[200px]"
           >
             <SelectValue placeholder={t('controls.allDepots')} />
           </SelectTrigger>
@@ -81,7 +82,7 @@ function FilterControls({ filters }: { filters: boolean }) {
         </>
         )}
       </div>
-      <div className="h-4 w-px bg-border" aria-hidden="true" />
+      <div className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
     </>
   );
 }
@@ -116,7 +117,7 @@ export function SettingsControls({ layout, onOpenImport, scope = 'analysis' }: C
   const refreshTitle = refresh === 'idle' ? refreshLabel : [refreshLabel, refreshDetail].filter(Boolean).join(': ');
 
   return (
-    <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
+    <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex shrink-0 items-center gap-2')}>
       {/* Import PDF / CSV (disabled in demo / read-only mode, never hidden on portfolio pages) */}
       {onOpenImport && scope !== 'app' && (
         <Button
@@ -190,7 +191,7 @@ export function GlobalControls({ layout, onOpenImport, scope = 'analysis' }: Con
       className={cn(
         layout === 'mobile'
           ? 'flex flex-col gap-4'
-          : 'flex items-center gap-2 lg:gap-3 justify-end',
+          : 'flex min-w-0 items-center gap-2 lg:gap-3 justify-end',
       )}
     >
       {layout === 'desktop' && scope !== 'app' && <FilterControls filters={scope === 'analysis'} />}
