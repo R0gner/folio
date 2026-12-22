@@ -31,6 +31,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Resource-style write endpoints (v0.2.0 contract) plus search, reconciliation, backups, audit and
@@ -55,7 +57,8 @@ public class WriteService {
     private volatile QuoteSourceService quoteSources;
     private volatile SecuritySearchService search;
     /** Serializes the last name check and move of new files (create, import) and file deletion. */
-    private final Object newFileLock = new Object();
+    /** Never {@code synchronized}: a deletion holds it while it waits for the file, see {@link PortfolioRegistry}. */
+    private final Lock newFileLock = new ReentrantLock();
 
     private static final java.util.regex.Pattern FILE_NAME =
         java.util.regex.Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} _.-]{0,79}$");
@@ -267,13 +270,16 @@ public class WriteService {
      * (a double click, two agents) all pass the early check while their files are being written.
      */
     private void moveIntoPlace(java.nio.file.Path tmp, java.nio.file.Path target) throws IOException {
-        synchronized (newFileLock) {
+        newFileLock.lock();
+        try {
             requireNoClash(target);
             try {
                 java.nio.file.Files.move(tmp, target);
             } catch (java.nio.file.FileAlreadyExistsException e) {
                 throw fileExists(target);
             }
+        } finally {
+            newFileLock.unlock();
         }
     }
 
@@ -306,7 +312,8 @@ public class WriteService {
         requireWritable();
         String actor = (source == null || source.isBlank()) ? "api" : source.trim();
         PersistenceService.DeleteFileResult res;
-        synchronized (newFileLock) {
+        newFileLock.lock();
+        try {
             ManagedPortfolio managed = registry.require(fileId);
             managed.lock().writeLock().lock();
             try {
@@ -330,6 +337,8 @@ public class WriteService {
             } finally {
                 managed.lock().writeLock().unlock();
             }
+        } finally {
+            newFileLock.unlock();
         }
 
         calculations.invalidateAll();
