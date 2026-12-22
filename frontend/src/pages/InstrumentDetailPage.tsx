@@ -54,6 +54,7 @@ import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
 import { shareSubtitle } from '@/lib/shareImage/subtitle';
 import { shareCountText } from '@/lib/shareCount';
+import { netTotals } from '@/lib/netTotals';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 
 const TX_FIELDS = ['date', 'type', 'portfolio', 'account', 'shares', 'fees', 'taxes', 'amount'] as const;
@@ -588,11 +589,13 @@ export function InstrumentDetailPage() {
               ) : activeTab === 'dividends' ? (
                 <ListHeader
                   summary={
-                    pos &&
                     dividends.length > 0 && (
-                      <span className="font-semibold text-positive" title={t('instrument.dividendsReceived')}>
-                        {formatCurrency(pos.dividendsTotal, activeCurrency, locale)}
-                      </span>
+                      <>
+                        {t('dividends.netAmount')}{' '}
+                        <span className="font-semibold text-positive">
+                          {netTotals(dividends).map((sum) => formatCurrency(sum.amount, sum.currency, locale)).join(' + ')}
+                        </span>
+                      </>
                     )
                   }
                   sort={{

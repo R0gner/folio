@@ -10,7 +10,8 @@ Global controls let a user scope all KPIs, charts, holdings, dividends, and tran
 - `filter-by-category` narrows every view to the securities (and cash accounts) of the selected taxonomy categories (OR within a taxonomy, AND across taxonomies, partial weights multiplied), picked in a sheet and applied with `Apply` (`Reset` clears the draft); combinable with a depot/account (`?filter=<depotUuid>,<taxonomyId>:<categoryId>`).
 - `currency-conversion` converts all monetary figures on the backend using PP FX rates.
 - `multi-file-switcher` renders a file selector in the header only when `files.length > 1`.
-- `filter-persistence` keeps the chosen file across reloads (`localStorage` `folio.fileId`) and the reporting currency per file (`folio.currency`); depot/account and category filters are session state and reset to all on reload and on file switch.
+- `file-per-tab`: each tab keeps its own file (`sessionStorage` `folio.fileId`), a tab opened by hand starts with the file chosen last anywhere. A link or list row opened in a new tab or window (Ctrl/Cmd/Shift+click, middle click, context menu) shows the file it was opened from: with more than one file its address carries `?file=<id>`, which the new tab takes over and removes (history replace). An unknown id is ignored. A plain click stays as it is, without a reload.
+- `filter-persistence` keeps the chosen file across reloads (per tab, and as default for new tabs in `localStorage` `folio.fileId`) and the reporting currency per file (`folio.currency`); depot/account and category filters are session state and reset to all on reload and on file switch.
 
 ## How to get to it (user POV)
 

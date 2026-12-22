@@ -592,7 +592,7 @@
     "currentPrice": "Aktueller Kurs",
     "unrealizedGain": "Buchgewinn",
     "realizedGain": "Realisierter Gewinn",
-    "dividendsReceived": "Dividenden",
+    "dividendsReceived": "Dividenden (brutto)",
     "isin": "ISIN",
     "ticker": "Ticker",
     "wkn": "WKN",
