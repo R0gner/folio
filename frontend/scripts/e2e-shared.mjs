@@ -23,6 +23,7 @@ export function routes(ids) {
     ...nav,
     '/dividends?tab=fees',
     '/dividends?tab=taxes',
+    '/taxonomies?tab=rebalancing',
     '/settings?tab=quote-sources',
     '/settings?tab=rules',
     // Detail views only where the file has the entity (the `empty` preset has none).

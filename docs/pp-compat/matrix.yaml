@@ -2374,9 +2374,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: targetWeight im DTO, keine Ansicht (geplant)
+    status: partial
+    since: 0.4.0
+    note: Reiter „Rebalancing“ unter Allokation; „Für Rebalancing verwenden“ wird beachtet, aber nicht gesetzt
   edit:
     status: open
     since: null
