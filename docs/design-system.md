@@ -199,7 +199,7 @@ Every route in `lib/routes.ts` belongs to one of four page types:
 
 ### Desktop `PageActionBar`
 
-On desktop, `PageActionBar` (`components/ui/PageMenu.tsx`) renders **all** contextual page actions inside a single `⋯` dropdown menu. This keeps every analysis and detail top bar calm and guarantees one predictable entry point across the entire app.
+On desktop, `PageActionBar` (`components/ui/PageMenu.tsx`) renders **all** contextual page actions inside a single `⋯` dropdown menu. The shell adds the app-wide `Theme` entry (`System`, `Light`, `Dark`) at the end, below `lg` also the privacy switch, so the menu exists on every page. This keeps every analysis and detail top bar calm and guarantees one predictable entry point across the entire app.
 
 ### Share image
 

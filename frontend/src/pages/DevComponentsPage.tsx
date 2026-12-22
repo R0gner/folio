@@ -286,7 +286,7 @@ const MASK_DEMO_ITEMS = [
 
 export function DevComponentsPage() {
   useShareImage(SAMPLE_SHARE);
-  const { theme, toggleTheme, language, setLocale } = usePortfolio();
+  const { theme, setThemeChoice, language, setLocale } = usePortfolio();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
   const tab: GalleryTab = isGalleryTab(rawTab) ? rawTab : 'foundations';
@@ -320,7 +320,7 @@ export function DevComponentsPage() {
           <Button
             variant="secondary"
             size="iconSm"
-            onClick={toggleTheme}
+            onClick={() => setThemeChoice(theme === 'dark' ? 'light' : 'dark')}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}

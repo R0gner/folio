@@ -1471,6 +1471,8 @@
     "tabGeneral": "Allgemein",
     "tabQuoteSources": "Kursquellen",
     "appearance": "Darstellung",
+    "themeSystem": "System",
+    "themeSystemHint": "Folgt der Einstellung des Geräts",
     "themeLight": "Hell",
     "themeDark": "Dunkel",
     "reporting": "Berichte",

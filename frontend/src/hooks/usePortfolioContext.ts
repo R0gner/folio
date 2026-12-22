@@ -4,6 +4,8 @@ import { timeframeStart, todayIsoDate } from '@/lib/dates';
 import type { DisplayLocale, SupportedLocale } from '@/lib/format';
 
 export type ThemeMode = 'dark' | 'light';
+/** What the user chose; `system` follows the device. */
+export type ThemeChoice = 'system' | ThemeMode;
 
 const PREFERRED_TAXONOMY_RE = /wertpapierart|asset|anlagekategorien/i;
 
@@ -75,8 +77,10 @@ export interface PortfolioContextValue {
   /** An overview page's title (PageHeader `section`, desktop) once it has scrolled out of view; else null. */
   scrolledSectionTitle: string | null;
   setScrolledSectionTitle: (title: string | null) => void;
+  /** The theme on screen. */
   theme: ThemeMode;
-  toggleTheme: () => void;
+  themeChoice: ThemeChoice;
+  setThemeChoice: (choice: ThemeChoice) => void;
   /** The UI language, for everything but formatting: typed numbers, draft keys, requests. */
   language: SupportedLocale;
   /** For the formatters of `lib/format`: the language, and whether amounts are hidden. */

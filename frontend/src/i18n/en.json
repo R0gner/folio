@@ -1471,6 +1471,8 @@
     "tabGeneral": "General",
     "tabQuoteSources": "Quote sources",
     "appearance": "Appearance",
+    "themeSystem": "System",
+    "themeSystemHint": "Follows the setting of the device",
     "themeLight": "Light",
     "themeDark": "Dark",
     "reporting": "Reports",

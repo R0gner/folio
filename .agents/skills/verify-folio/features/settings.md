@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `settings-general-appearance` (section `Appearance`): theme (`Light` / `Dark` segmented control, label `Theme`) and language (`Deutsch` / `English`, label `Language`). Both are device preferences (localStorage) and apply at once.
+- `settings-general-appearance` (section `Appearance`): theme (`System` / `Light` / `Dark` segmented control, label `Theme`; also ⋯ → `Theme` on every page; `System`, the default, follows the device while the page is open) and language (`Deutsch` / `English`, label `Language`). Both are device preferences (localStorage) and apply at once.
 - `settings-general-reporting` (section `Reports`): default reporting currency (`Reporting currency` select, hint names the file's base currency); every view converts into it on the backend.
 - `settings-quote-sources`: PP account login and API keys, see [`quote-sources-and-notices.md`](quote-sources-and-notices.md).
 - `settings-live-quotes` (section `Live quotes` / `Live-Kurse` on the `Quote sources` tab): switch `On` / `Off`, saved at once for all files and devices, plus the held securities without a live quote and the reason of each. See [`quote-sources-and-notices.md`](quote-sources-and-notices.md).
@@ -23,7 +23,7 @@ Preconditions:
 - Folio is launched against a disposable copy of `fixtures/` via `control-folio launch`, `control-folio doctor` reports `ok: true`, and headless Chrome runs via `control-folio browser start`.
 
 - **Open Settings.** `$CTRL browser open /settings --viewport 1440x900` and `$CTRL browser audit`. `heading` is `"Settings"`, `errors` is `[]`, tabs `General`, `Quote sources`, `Rules` are present.
-- **Theme.** `$CTRL browser click --role button --name "Light"` (segmented control option, `aria-pressed`), then `$CTRL browser audit`: `themeClass` is `"light"`. Switch back with `"Dark"`.
+- **Theme.** `$CTRL browser click --role button --name "Light"` (segmented control option, `aria-pressed`), then `$CTRL browser audit`: `themeClass` is `"light"`. Switch back with `"Dark"`. `System` and a device that changes its theme: `./verify e2e --only /settings` (`checkTheme`).
 - **Language.** `$CTRL browser click --role button --name "Deutsch"`, then `audit`: `heading` is `"Einstellungen"`. Switch back with `"English"`.
 - **Currency.** Choose `USD` in the `Reporting currency` select, open `/`: the Overview totals are in USD (compare `$CTRL api GET "/api/v1/files/sample/overview?currency=USD"`).
 - **Rules.** Open `/settings?tab=rules` (badge `Starter template`, `Save` disabled, API `version: "default"`), `$CTRL browser click --role button --name "Edit"`, `$CTRL browser fill --role textbox --name "Rules" --value "# Test rules"` (badge `Unsaved`, `Discard` appears), click `Save`: `Accounting rules saved.`, badge `Custom rules`; `$CTRL api GET /api/v1/files/<selected file>/accounting-rules` returns the new text with `source: "file"` and a hash `version`.
@@ -41,4 +41,6 @@ Preconditions:
 - Saves carry the rules `version` the draft started from: if another tab or agent saved meanwhile, the save answers `409 rules-changed` and the tab shows `Rules were changed meanwhile.` with `Reload` (drops the draft) and `Save anyway` (overwrites). API/MCP clients without `expectedVersion` keep last-write-wins. An edit of the `.md` file on disk moves the version too (it is a content hash; the starter template is `default` in every language).
 - A stored reporting currency the file no longer offers, or one the server rejects as unknown (`currency-unknown`, e.g. a hand-edited `XXX`), falls back to the file's base currency; the API never returns totals labelled with a currency it could not convert to.
 - Switching tabs replaces the history entry (`?tab=` is for deep links): browser Back leaves Settings from any tab, like every other tabbed page.
-- A saved light theme is applied by an inline script in `index.html` before the first paint (class and `theme-color`), so a reload never starts dark.
+- The theme (the saved choice, else the device's) is applied by an inline script in `index.html` before the first paint (class and `theme-color`), so a reload never flashes the other one.
+- Until 0.3 the theme was stored on every visit, chosen or not, so a browser that used Folio before starts with its last theme, not with `System`.
+- The splash screen of the installed app takes its colour from the web manifest, which knows only one: it stays dark.
