@@ -1,13 +1,17 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DividendBarChart, type EarningsGroupMode } from '@/components/charts/DividendBarChart';
 import { PageSection } from '@/components/layout/Page';
+import { earningsShareModel } from '@/components/share/earningsShareModel';
 import { CardContent, CardTitle } from '@/components/ui/Card';
 import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useShareImage } from '@/hooks/usePageActions';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery } from '@/hooks/useQueries';
+import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 const GROUP_MODES: readonly EarningsGroupMode[] = ['monthly', 'quarterly', 'annual'] as const;
 
@@ -68,6 +72,16 @@ export function EarningsChartSection() {
   const [groupMode, setGroupMode] = usePersistentState<EarningsGroupMode>('folio.dividends.group', 'monthly', {
     isValid: isOneOf(GROUP_MODES),
   });
+  const { dateRange, filter, locale } = usePortfolio();
+  const { data } = useDividendsQuery(dateRange);
+  const shareModel = useMemo(
+    () =>
+      data && data.byYear.length > 0
+        ? earningsShareModel(data, { mode: groupMode, subtitle: (lead) => shareSubtitle({ lead, from: data.from, to: data.to, filter }, t, locale) }, t)
+        : null,
+    [data, groupMode, filter, t, locale],
+  );
+  useShareImage(shareModel);
   return (
     <PageSection
       className="overflow-visible"

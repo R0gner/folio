@@ -1960,7 +1960,7 @@ features:
   view:
     status: partial
     since: 0.4.0
-    note: Übersicht, Kursverlauf und Aufteilung als Bild (PNG); weitere Diagramme und CSV fehlen
+    note: Übersicht, Kursverlauf, Bestand, Aufteilung, Erträge und Kosten, Monatsrenditen als Bild (PNG); Diagrammreihen als CSV fehlen
   edit:
     status: n/a
     since: null

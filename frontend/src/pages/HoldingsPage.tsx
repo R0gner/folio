@@ -7,6 +7,7 @@ import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart
 import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { AS_OF_STICKY_TOP, AsOfNotice, AsOfPicker } from '@/components/domain/AsOfPicker';
+import { holdingsShareModel } from '@/components/share/holdingsShareModel';
 import { ringShareModel } from '@/components/share/ringShareModel';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -147,6 +148,24 @@ export function HoldingsPage() {
       ...cash.map((item) => ({ kind: 'cash' as const, item })),
     ];
   }, [sortedHoldings, data, query]);
+
+  const shareModel = useMemo(
+    () =>
+      viewMode === 'list' && data && sortedHoldings.length > 0
+        ? holdingsShareModel(
+            {
+              holdings: sortedHoldings,
+              cash: !query && data.cashAccounts.length > 0 ? { value: data.cashValue, weight: data.cashWeight } : null,
+              totalValue: query ? null : data.totalValue,
+              currency: activeCurrency,
+              subtitle: shareSubtitle({ to: data.asOf, filter: query ? 'search' : filter }, t, locale),
+            },
+            t,
+          )
+        : null,
+    [viewMode, data, sortedHoldings, activeCurrency, query, filter, t, locale],
+  );
+  useShareImage(shareModel);
 
   const columns = useMemo<DataTableColumn<HoldingsRow>[]>(
     () => [

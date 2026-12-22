@@ -917,6 +917,9 @@
     }
   },
   "share": {
+    "earnings": "Dividenden und Zinsen",
+    "moreYears_one": "+{{count}} weiteres Jahr",
+    "moreYears_other": "+{{count}} weitere Jahre",
     "priceChange": "Veränderung im Zeitraum",
     "title": "Bild teilen",
     "showAmounts": "Beträge zeigen",

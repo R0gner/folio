@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { layoutShareImage, MAX_SHARE_ROWS, SHARE_WIDTH, wrapText, type DrawCommand, type Measure, type ShareColors } from './layout';
+import { layoutShareImage, MAX_SHARE_BLOCKS, MAX_SHARE_ROWS, SHARE_WIDTH, wrapText, type DrawCommand, type Measure, type ShareColors } from './layout';
 import { formatCurrency, formatPercent } from '@/lib/format';
 import { hasAmounts, type ShareFigure, type ShareModel } from './model';
 
@@ -36,6 +36,12 @@ function model(count: number, factor = 1, options: Partial<ShareModel> = {}): Sh
         { tone: 'muted' as const, amount: true, text: amount(i === 1 ? -12_345.67 : 123_456.78) },
         { text: percent(i === 1 ? -0.0312 : 0.123) },
       ],
+    })),
+    blocks: Array.from({ length: Math.ceil(count / 2) }, (_, i) => ({
+      id: String(i),
+      title: String(2026 - i),
+      value: { tone: 'positive' as const, text: percent(12.3456) },
+      tiles: Array.from({ length: 12 }, (_, m) => ({ label: () => `Sept${m}`, text: percent(-1.2345), tint: { tone: 'negative' as const, strength: 0.4 } })),
     })),
     moreLabel: (n) => `+${n} more`,
     ...options,
@@ -91,8 +97,9 @@ describe('layoutShareImage', () => {
 
   test('rows beyond the limit are counted', () => {
     const shown = (count: number) => texts(layoutShareImage(model(count), 'en-x-private', 'light', COLORS, measure).commands).map((c) => c.text);
-    expect(shown(MAX_SHARE_ROWS).some((s) => s.startsWith('+'))).toBe(false);
+    expect(shown(Math.min(MAX_SHARE_ROWS, MAX_SHARE_BLOCKS * 2)).some((s) => s.startsWith('+'))).toBe(false);
     expect(shown(MAX_SHARE_ROWS + 7)).toContain('+7 more');
+    expect(shown(MAX_SHARE_BLOCKS * 2 + 6)).toContain('+3 more');
   });
 });
 

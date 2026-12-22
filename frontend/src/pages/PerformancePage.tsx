@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Contributors } from '@/components/domain/Contributors';
 import { MonthlyReturns } from '@/components/domain/MonthlyReturns';
@@ -6,10 +7,25 @@ import { SecurityPerformanceSection } from '@/components/domain/SecurityPerforma
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { monthlyShareModel } from '@/components/share/monthlyShareModel';
+import { useShareImage } from '@/hooks/usePageActions';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useMonthlyReturnsQuery } from '@/hooks/useQueries';
+import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 /** How the result of a period came about. Each section stands on its own (period and filter from `usePortfolio`). */
 export function PerformancePage() {
   const { t } = useTranslation();
+  const { filter, locale } = usePortfolio();
+  const { data } = useMonthlyReturnsQuery();
+  const shareModel = useMemo(
+    () =>
+      data?.years.some((year) => year.total !== null)
+        ? monthlyShareModel(data, shareSubtitle({ from: data.from, to: data.to, filter }, t, locale), t)
+        : null,
+    [data, filter, t, locale],
+  );
+  useShareImage(shareModel);
   return (
     <Page>
       <PageHeader title={t('performance.title')} actions={<TimeframeBar className="w-full md:w-auto" />} />
