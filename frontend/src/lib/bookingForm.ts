@@ -137,7 +137,8 @@ export function fromDraft(d: TransactionDraft, locale: string): BookingValues {
     accountUuid: d.accountUuid ?? '',
     fromAccountUuid: d.fromAccountUuid ?? '',
     toAccountUuid: d.toAccountUuid ?? '',
-    shares: formatNumberInput(d.shares, locale),
+    // PP stores 8 decimals; savings plans and coins use them.
+    shares: formatNumberInput(d.shares, locale, 8),
     price: formatNumberInput(price === null ? null : round(price, 6), locale),
     fees: formatNumberInput(d.fees, locale, 2),
     taxes: formatNumberInput(d.taxes, locale, 2),
@@ -203,10 +204,15 @@ function toInput(v: BookingValues, locale: string): Record<string, unknown> {
   return input;
 }
 
-/** The changeset that saves the form: a new booking, or an update of `uuid`. */
-export function toChanges(v: BookingValues, locale: string, uuid?: string): Change[] {
+/** The changeset that saves the form: a new booking, or an update of `stored.uuid` whose form started as `stored.values`. */
+export function toChanges(v: BookingValues, locale: string, stored?: { uuid: string; values: BookingValues }): Change[] {
   const input = toInput(v, locale);
-  if (uuid) return [{ op: 'transaction.update', input: { uuid, ...input } }];
+  if (stored) {
+    // Only what was changed: a form shows rounded numbers, so an untouched field would overwrite the stored one.
+    const before = toInput(stored.values, locale);
+    const changed = Object.entries(input).filter(([field, value]) => value !== before[field]);
+    return [{ op: 'transaction.update', input: { uuid: stored.uuid, ...Object.fromEntries(changed) } }];
+  }
   // A new booking has no note to clear and no rate unless one was typed.
   if (!input.note) delete input.note;
   if (!input.fxRate) delete input.fxRate;

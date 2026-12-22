@@ -848,7 +848,7 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
                 cell: (p) =>
                   editing === p.date ? (
                     <PriceInput
-                      initial={formatNumberInput(p.close, locale, 6)}
+                      initial={formatNumberInput(p.close, locale, 8)}
                       onDone={(text) => {
                         setEditing(null);
                         const value = text === null ? null : parseNumber(text, locale);
