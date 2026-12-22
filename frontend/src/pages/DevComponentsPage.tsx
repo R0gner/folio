@@ -41,6 +41,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields, DetailSheet } from '@/components/ui/DetailSheet';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { DropZone } from '@/components/ui/DropZone';
 import { EditableTitle } from '@/components/ui/EditableTitle';
 import { ErrorDetail } from '@/components/ui/ErrorDetail';
@@ -791,6 +792,12 @@ function PrimitivesTab() {
               <div className="text-xs font-medium text-fg-muted">EditableTitle (disabled / read-only)</div>
               <EditableTitle as="h3" value="Regions (read-only)" onSave={() => undefined} disabled />
             </div>
+          </div>
+
+          <div className="pt-2 border-t border-border">
+            <Disclosure label="Disclosure (what most people never need)">
+              <p className="text-xs text-fg-muted">Folded until somebody asks for it.</p>
+            </Disclosure>
           </div>
 
           <div className="pt-2 border-t border-border">

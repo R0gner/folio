@@ -22,6 +22,8 @@ import type {
   CostsResponse,
   CostMethod,
   CsvImportPreset,
+  CsvMapping,
+  CsvTemplatesResponse,
   DashboardInput,
   DashboardsResponse,
   DeleteFileResponse,
@@ -1197,6 +1199,8 @@ export const api = {
     params: {
       file: File;
       preset?: CsvImportPreset;
+      /** What the user decided about the columns; without it a template or the file itself says. */
+      mapping?: CsvMapping;
       dryRun: boolean;
       settings?: ImportSettings;
       /** Ids of the previewed items to import. */
@@ -1211,6 +1215,7 @@ export const api = {
     fd.append('dryRun', String(params.dryRun));
     if (params.items) fd.append('items', params.items.join(','));
     if (params.preset) fd.append('preset', params.preset);
+    if (params.mapping) fd.append('mapping', JSON.stringify(params.mapping));
     if (params.settings) appendImportSettings(fd, params.settings);
     if (params.source) fd.append('source', params.source);
     if (params.language) fd.append('language', params.language);
@@ -1222,6 +1227,14 @@ export const api = {
       { method: 'POST', body: fd },
     );
   },
+
+  getCsvTemplates: () => request<CsvTemplatesResponse>('/csv-templates'),
+
+  saveCsvTemplate: (name: string, mapping: CsvMapping) =>
+    request<CsvTemplatesResponse>(`/csv-templates/${encodeURIComponent(name)}`, { method: 'PUT', body: JSON.stringify(mapping) }),
+
+  deleteCsvTemplate: (name: string) =>
+    request<CsvTemplatesResponse>(`/csv-templates/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
   // --- Quote sources & notices (instance-wide, not per file) ---
 

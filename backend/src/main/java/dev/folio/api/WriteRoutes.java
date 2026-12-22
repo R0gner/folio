@@ -8,6 +8,8 @@ import dev.folio.core.model.DashboardModels.DashboardsResponse;
 import dev.folio.core.model.DashboardModels.SaveDashboardsRequest;
 import dev.folio.core.model.ImportModels.ImportOptions;
 import dev.folio.core.model.ImportModels.ImportResponse;
+import dev.folio.core.model.CsvModels.CsvMapping;
+import dev.folio.core.model.CsvModels.CsvTemplatesResponse;
 import dev.folio.core.model.ImportModels.ImportSecurity;
 import dev.folio.core.model.ImportModels.ImportTarget;
 import dev.folio.core.model.SearchModels.QuotePreview;
@@ -295,6 +297,13 @@ public class WriteRoutes {
             writeService.saveBenchmarks(ctx.pathParam("id"), parseBody(ctx, SaveBenchmarksRequest.class))
         ).body(SaveBenchmarksRequest.class);
 
+        api.get("/api/v1/csv-templates", CsvTemplatesResponse.class, ctx -> writeService.csvTemplates());
+        api.put("/api/v1/csv-templates/{name}", CsvTemplatesResponse.class, ctx ->
+            writeService.saveCsvTemplate(ctx.pathParam("name"), parseBody(ctx, CsvMapping.class))
+        ).body(CsvMapping.class);
+        api.delete("/api/v1/csv-templates/{name}", CsvTemplatesResponse.class, ctx ->
+            writeService.deleteCsvTemplate(ctx.pathParam("name")));
+
         if (importService != null) {
             api.post("/api/v1/files/{id}/import/pdf", ImportResponse.class, ctx -> {
                 String id = ctx.pathParam("id");
@@ -328,12 +337,17 @@ public class WriteRoutes {
                 String language = paramOrForm(ctx, "language");
                 String source = paramOrForm(ctx, "source");
                 ImportResponse res = importService.importCsv(
-                    id, uploads.get(0), preset, numberFormat, language, options, dryRun, source);
+                    id, uploads.get(0), preset, numberFormat, language,
+                    json(ctx, "mapping", CsvMapping.class, "a JSON object {kind, delimiter, skipLines, header, columns, types}"),
+                    options, dryRun, source);
                 ctx.status(res.dryRun() ? 200 : 201);
                 return res;
             }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, ITEMS, PORTFOLIO_UUID, ACCOUNT_UUID, TARGETS, SECURITIES,
                 CONVERT_TO_DELIVERY, REMOVE_DIVIDENDS, IMPORT_NOTES, SOURCE,
-                ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"),
+                ApiParam.string("preset", "CSV preset: auto (default), generic, traderepublic, xtb, the name of a saved template, or a part of the name of one of "
+                    + "Portfolio Performance's configurations, such as scalable"),
+                ApiParam.string("mapping", "How to read the columns, a JSON object {kind, delimiter, skipLines, header, columns, types}; "
+                    + "what is left out is detected. files[].csv of a dry run shows the outcome"),
                 ApiParam.string("numberFormat", "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); "
                     + "overrides the detection from the column values"),
                 ApiParam.string("language", "UI language (e.g. de, en); decides the decimal separator only when "
@@ -427,12 +441,21 @@ public class WriteRoutes {
     }
 
     private static <T> List<T> jsonList(Context ctx, String name, Class<T[]> type, String element) {
-        String json = paramOrForm(ctx, name);
-        if (json == null) return List.of();
+        T[] list = json(ctx, name, type, "a JSON array of " + element);
         try {
-            return List.of(LENIENT.readValue(json, type));
-        } catch (JsonProcessingException | NullPointerException e) {
+            return list == null ? List.of() : List.of(list);
+        } catch (NullPointerException e) {
             throw new InvalidQueryException("Invalid '" + name + "': expected a JSON array of " + element + ".");
+        }
+    }
+
+    private static <T> T json(Context ctx, String name, Class<T> type, String expected) {
+        String json = paramOrForm(ctx, name);
+        if (json == null) return null;
+        try {
+            return LENIENT.readValue(json, type);
+        } catch (JsonProcessingException e) {
+            throw new InvalidQueryException("Invalid '" + name + "': expected " + expected + ".");
         }
     }
 

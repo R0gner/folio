@@ -1,5 +1,6 @@
 package dev.folio.core.model;
 
+import dev.folio.core.model.CsvModels.CsvLayout;
 import dev.folio.core.ops.Doc;
 import java.time.LocalDate;
 import java.util.List;
@@ -49,7 +50,7 @@ public final class ImportModels {
 
     /** Why a file, or one row of it, was not read. {@code message} is Portfolio Performance's English text. */
     public record ImportProblem(
-        @Doc("unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other") String code,
+        @Doc("unsupported, unreadable, missing-field, missing-security, invalid-value or other") String code,
         @Doc("Line of the CSV file; such a row is not imported") @Nullable Integer line,
         @Doc("Portfolio Performance's code of the CSV field, e.g. date, value, shares") @Nullable String field,
         @Nullable String value,
@@ -62,6 +63,7 @@ public final class ImportModels {
         @Nullable String extractorLabel,
         @Doc("CSV read by Portfolio Performance's general importer: the kind of rows, e.g. account-transaction")
         @Nullable String csvType,
+        @Doc("CSV read by Portfolio Performance's general importer: how its columns were read") @Nullable CsvLayout csv,
         @Doc("Bookings found in the file; new securities are not counted") int itemCount,
         List<String> errors,
         @Doc("The same errors with a code and their values, for display") List<ImportProblem> problems,
@@ -69,13 +71,13 @@ public final class ImportModels {
         @Doc("Cash account per currency of its bookings") List<ImportTargetAccount> accounts
     ) {
         public ImportedFileSummary(String document, String filename, @Nullable String extractorLabel, @Nullable String csvType,
-                                   int itemCount, List<ImportProblem> problems) {
-            this(document, filename, extractorLabel, csvType, itemCount, problems.stream().map(ImportProblem::message).toList(),
+                                   @Nullable CsvLayout csv, int itemCount, List<ImportProblem> problems) {
+            this(document, filename, extractorLabel, csvType, csv, itemCount, problems.stream().map(ImportProblem::message).toList(),
                 problems, null, List.of());
         }
 
         public ImportedFileSummary withTarget(@Nullable String portfolioUuid, List<ImportTargetAccount> accounts) {
-            return new ImportedFileSummary(document, filename, extractorLabel, csvType, itemCount, errors, problems,
+            return new ImportedFileSummary(document, filename, extractorLabel, csvType, csv, itemCount, errors, problems,
                 portfolioUuid, accounts);
         }
     }

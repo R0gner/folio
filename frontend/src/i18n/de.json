@@ -936,7 +936,7 @@
       "missing-field": "{{field}} fehlt",
       "missing-security": "Wertpapier fehlt (ISIN, WKN, Ticker oder Name)",
       "invalid-value": "„{{value}}“ passt nicht zu {{field}}",
-      "row-too-short": "Eine Zeile hat weniger Spalten als die Kopfzeile."
+      "broken-quotes": "Die Anführungszeichen gehen nicht auf"
     },
     "csvFields": {
       "unknown": "dieser Spalte",
@@ -971,7 +971,50 @@
     "allProblems": "Alle {{count}} anzeigen",
     "csvNothingRead": "Keine Zeile lesbar. Prüfe Kopfzeile, Trennzeichen und Datumsformat.",
     "csvNoRows": "Die Datei enthält keine Buchungen.",
-    "fileFailed": "Nicht gelesen"
+    "fileFailed": "Nicht gelesen",
+    "columns": {
+      "title": "Spalten",
+      "titleTemplate": "Spalten · {{name}}",
+      "unnamed": "Spalte {{number}}",
+      "empty": "keine Werte",
+      "ignore": "Nicht verwendet",
+      "guessed": "Bitte prüfen",
+      "unknown": "Unbekannt",
+      "choose": "Auswählen",
+      "check": "Folio ist nicht sicher, wie diese Datei zu lesen ist. Prüfe, was unten markiert ist.",
+      "missing": "Keine Spalte für: {{fields}}. Wähle sie unter Spalten aus.",
+      "typeless": "Keine Spalte sagt, um was für eine Buchung es geht. Wähle eine aus oder prüfe die Vorschau unten.",
+      "dateFormat": "Datumsformat",
+      "dateOpen": "„{{value}}“ lässt sich auf mehrere Arten lesen.",
+      "dateLetters": "TMJ",
+      "chooseDate": "Datumsformat wählen",
+      "types": "Buchungsarten",
+      "rows_one": "{{count}} Zeile",
+      "rows_other": "{{count}} Zeilen",
+      "leaveOut": "Weglassen",
+      "fileFormat": "Dateiformat",
+      "kind": "Inhalt",
+      "delimiter": "Trennzeichen",
+      "delimiters": {
+        "0": "Semikolon ;",
+        "1": "Komma ,",
+        "2": "Tabulator",
+        "3": "Senkrechter Strich |"
+      },
+      "numbers": "Beträge",
+      "numbersMixed": "Unterschiedlich",
+      "headerLine": "Zeile mit den Spaltennamen",
+      "firstLine": "Erste Zeile",
+      "header": "Die Datei hat Spaltennamen",
+      "remember": "Für die nächste Datei merken",
+      "templateName": "Name",
+      "rememberHint": "Dateien mit denselben Spaltennamen werden dann ohne Nachfrage so gelesen.",
+      "remembered": "Die Spalten sind als „{{name}}“ gemerkt.",
+      "notRemembered": "Die Spalten konnten nicht gemerkt werden.",
+      "deleteTemplate": "Vorlage löschen",
+      "deleteTitle": "„{{name}}“ löschen?",
+      "deleteHint": "Folio erkennt die Spalten solcher Dateien dann wieder selbst. Importierte Buchungen bleiben."
+    }
   },
   "activity": {
     "title": "Protokoll",

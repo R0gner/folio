@@ -25,8 +25,8 @@ final class ImportProblems {
     static final String MISSING_SECURITY = "missing-security";
     /** {@code value} is no valid {@code field} (date, number, ...). */
     static final String INVALID_VALUE = "invalid-value";
-    /** A row has fewer columns than the header, so PP cannot read the columns at all. */
-    static final String ROW_TOO_SHORT = "row-too-short";
+    /** The quotes of a CSV row do not add up, so its values cannot be told apart. */
+    static final String BROKEN_QUOTES = "broken-quotes";
     static final String OTHER = "other";
 
     private ImportProblems() {}
@@ -35,13 +35,29 @@ final class ImportProblems {
         return new ImportProblem(code, null, null, null, message);
     }
 
-    /** One error of PP's CSV importer: an exception per row, its cause being what is wrong with the row. */
-    static ImportProblem ofCsv(Exception error, CSVImporter importer) {
-        String message = describe(error);
-        Object[] row = parse(Messages.CSVLineXwithMsgY, message);
-        if (error.getCause() == null || row == null) return of(OTHER, message);
-        Integer line = lineOf(row[0]);
+    static ImportProblem ofCurrency(int line, String field, String value) {
+        return new ImportProblem(INVALID_VALUE, line, field, value,
+            MessageFormat.format(Messages.CSVLineXwithMsgY, line, "Unknown currency: " + value));
+    }
+
+    static ImportProblem ofQuotes(int line) {
+        return new ImportProblem(BROKEN_QUOTES, line, null, null,
+            MessageFormat.format(Messages.CSVLineXwithMsgY, line, "The quotation marks do not match"));
+    }
+
+    /**
+     * One error of PP's CSV importer: an exception per row, its cause being what is wrong with the row.
+     *
+     * @param rowLines the line in the user's file each row starts in; PP numbers those of the clean copy
+     */
+    static ImportProblem ofCsv(Exception error, CSVImporter importer, List<Integer> rowLines) {
+        Object[] row = parse(Messages.CSVLineXwithMsgY, describe(error));
+        Integer copied = error.getCause() == null || row == null ? null : lineOf(row[0]);
+        int index = copied == null ? -1 : copied - 1 - (importer.isFirstLineHeader() ? 1 : 0);
+        if (index < 0 || index >= rowLines.size()) return of(OTHER, describe(error));
+        Integer line = rowLines.get(index);
         String reason = describe(error.getCause());
+        String message = MessageFormat.format(Messages.CSVLineXwithMsgY, line, reason);
 
         Object[] missing = parse(Messages.CSVImportMissingField, reason);
         if (missing != null) {
@@ -53,7 +69,7 @@ final class ImportProblems {
         Object[] invalid = parse(Messages.MsgErrorParseErrorWithGivenPattern, reason);
         if (invalid != null) {
             String value = String.valueOf(invalid[0]);
-            return new ImportProblem(INVALID_VALUE, line, fieldHolding(importer, line, value), value, message);
+            return new ImportProblem(INVALID_VALUE, line, fieldHolding(importer, index, value), value, message);
         }
         return new ImportProblem(OTHER, line, null, null, message);
     }
@@ -84,10 +100,9 @@ final class ImportProblems {
     }
 
     /** PP does not say which column the value came from; the row does. */
-    private static String fieldHolding(CSVImporter importer, Integer line, String value) {
-        int index = line == null ? -1 : line - 1 - importer.getSkipLines() - (importer.isFirstLineHeader() ? 1 : 0);
+    private static String fieldHolding(CSVImporter importer, int index, String value) {
         List<String[]> rows = importer.getRawValues();
-        if (index < 0 || index >= rows.size()) return null;
+        if (index >= rows.size()) return null;
         String[] row = rows.get(index);
         for (CSVImporter.Column column : importer.getColumns()) {
             int i = column.getColumnIndex();

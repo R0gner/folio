@@ -2,6 +2,7 @@ package dev.folio.core.ops;
 
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioImportAdapter;
+import dev.folio.core.model.CsvModels.CsvMapping;
 import dev.folio.core.model.ImportModels.ImportCoreResult;
 import dev.folio.core.model.ImportModels.ImportOptions;
 import dev.folio.core.model.ImportModels.ImportSecurity;
@@ -36,10 +37,11 @@ public final class ImportOps {
 
     public record CsvInput(
         @Doc(value = "CSV export of a broker.", required = true) UploadedFile file,
-        @Doc("Extractor preset: auto (default), traderepublic, xtb, or a PP CSV configuration name such as scalable.") String preset,
+        @Doc("Extractor preset: auto (default), generic, traderepublic, xtb, the name of a saved CSV template, or a PP CSV configuration name such as scalable.") String preset,
         @Doc("Number format of the amount columns of PP's CSV importer (generic and PP configurations): \"1.234,56\" "
             + "(decimal comma) or \"1,234.56\" (decimal point). Overrides the detection from the column values; "
             + "omit it to detect.") String numberFormat,
+        @Doc("How to read the columns. Omit it for a saved template that fits, else detection; files[].csv of a dry run says what came out.") CsvMapping mapping,
         @Doc("Language of the caller's UI, e.g. de or en. Only decides the decimal separator when every value of "
             + "the file's amount columns is ambiguous, such as 1.234.") String language,
         @Doc("Target depot UUID. Defaults to the first active depot.") String portfolioUuid,
@@ -63,7 +65,7 @@ public final class ImportOps {
                     ctx::report)))),
             Operation.of("import.csv", "Import a broker CSV export.",
                 CsvInput.class, "CSV_IMPORTED",
-                (client, in, ctx) -> outcome(run(() -> adapter.importCsv(client, in.file(), in.preset(), in.numberFormat(), in.language(),
+                (client, in, ctx) -> outcome(run(() -> adapter.importCsv(client, in.file(), in.preset(), in.numberFormat(), in.language(), in.mapping(),
                     new ImportOptions(in.portfolioUuid(), in.accountUuid(), in.targets(), in.securities(), in.skipDuplicates(), in.items(),
                         in.convertToDelivery(), in.removeDividends(), in.importNotes())))))
         );

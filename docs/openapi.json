@@ -118,6 +118,133 @@
         }
       }
     },
+    "/api/v1/csv-templates" : {
+      "get" : {
+        "operationId" : "getCsvTemplates",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CsvTemplatesResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/csv-templates/{name}" : {
+      "put" : {
+        "operationId" : "putCsvTemplatesByName",
+        "parameters" : [
+          {
+            "name" : "name",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CsvMapping"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CsvTemplatesResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/TooLarge"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/Unprocessable"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete" : {
+        "operationId" : "deleteCsvTemplatesByName",
+        "parameters" : [
+          {
+            "name" : "name",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CsvTemplatesResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files" : {
       "get" : {
         "operationId" : "getFiles",
@@ -1960,7 +2087,15 @@
           {
             "name" : "preset",
             "in" : "query",
-            "description" : "CSV preset: auto (default), traderepublic, xtb, scalable, generic",
+            "description" : "CSV preset: auto (default), generic, traderepublic, xtb, the name of a saved template, or a part of the name of one of Portfolio Performance's configurations, such as scalable",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "mapping",
+            "in" : "query",
+            "description" : "How to read the columns, a JSON object {kind, delimiter, skipLines, header, columns, types}; what is left out is detected. files[].csv of a dry run shows the outcome",
             "schema" : {
               "type" : "string"
             }
@@ -2048,7 +2183,11 @@
                   },
                   "preset" : {
                     "type" : "string",
-                    "description" : "CSV preset: auto (default), traderepublic, xtb, scalable, generic"
+                    "description" : "CSV preset: auto (default), generic, traderepublic, xtb, the name of a saved template, or a part of the name of one of Portfolio Performance's configurations, such as scalable"
+                  },
+                  "mapping" : {
+                    "type" : "string",
+                    "description" : "How to read the columns, a JSON object {kind, delimiter, skipLines, header, columns, types}; what is left out is detected. files[].csv of a dry run shows the outcome"
                   },
                   "numberFormat" : {
                     "type" : "string",
@@ -8329,6 +8468,279 @@
           "externalId"
         ]
       },
+      "CsvColumn" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Name in the header; empty without one"
+          },
+          "field" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "format" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "formatChosen" : {
+            "type" : "boolean",
+            "description" : "The caller or the template decided on the format"
+          },
+          "guessed" : {
+            "type" : "boolean",
+            "description" : "The field was guessed from the name or the values"
+          },
+          "formats" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Date: the formats that fit the values as well. More than one means the days are ambiguous"
+          },
+          "samples" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "The first different values"
+          }
+        },
+        "required" : [
+          "index",
+          "name",
+          "field",
+          "format",
+          "formatChosen",
+          "guessed",
+          "formats",
+          "samples"
+        ]
+      },
+      "CsvField" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "code",
+          "required"
+        ]
+      },
+      "CsvLayout" : {
+        "type" : "object",
+        "properties" : {
+          "template" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Saved template or Portfolio Performance configuration that fits the file"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "delimiter" : {
+            "type" : "string"
+          },
+          "skipLines" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "header" : {
+            "type" : "boolean"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CsvColumn"
+            }
+          },
+          "types" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CsvTypeValue"
+            },
+            "description" : "Values of the type column, the most frequent first"
+          },
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CsvField"
+            },
+            "description" : "What a column can be in this kind of file"
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Codes of required fields no column has"
+          },
+          "complete" : {
+            "type" : "boolean",
+            "description" : "False: something is missing, guessed or ambiguous, so the user should look at it before importing"
+          }
+        },
+        "required" : [
+          "template",
+          "kind",
+          "delimiter",
+          "skipLines",
+          "header",
+          "columns",
+          "types",
+          "fields",
+          "missing",
+          "complete"
+        ]
+      },
+      "CsvMapping" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "account-transaction",
+              "portfolio-transaction"
+            ],
+            "description" : "What the rows are: bookings with a cash account, or of a depot only"
+          },
+          "delimiter" : {
+            "type" : "string",
+            "description" : "Separator of the columns: one of , ; | and the tab character"
+          },
+          "skipLines" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Lines before the header, or before the first row without one"
+          },
+          "header" : {
+            "type" : "boolean",
+            "description" : "Whether there is a line with the names of the columns"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CsvMappingColumn"
+            },
+            "description" : "What the columns are; a column that is not listed is ignored. Omit the list to detect them"
+          },
+          "types" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CsvMappingType"
+            },
+            "description" : "What the values of the type column mean; others are detected"
+          }
+        }
+      },
+      "CsvMappingColumn" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Position from 0; counts without a header, and between columns of the same name"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Name in the header"
+          },
+          "field" : {
+            "type" : "string",
+            "description" : "One of csv.fields[].code of a dry run; null: ignored"
+          },
+          "format" : {
+            "type" : "string",
+            "description" : "Date: one of csv.columns[].formats. Amounts: 0.000,00 (decimal comma) or 0,000.00. Null: detected"
+          }
+        }
+      },
+      "CsvMappingType" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : "string",
+            "description" : "Value in the file"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "Booking type such as BUY or DEPOSIT; null: these rows are left out"
+          }
+        },
+        "required" : [
+          "value"
+        ]
+      },
+      "CsvTemplateInfo" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name"
+        ]
+      },
+      "CsvTemplatesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "templates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CsvTemplateInfo"
+            }
+          }
+        },
+        "required" : [
+          "templates"
+        ]
+      },
+      "CsvTypeValue" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Rows with it"
+          },
+          "type" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Booking type; null: unknown, these rows are left out"
+          },
+          "guessed" : {
+            "type" : "boolean",
+            "description" : "The type was guessed"
+          }
+        },
+        "required" : [
+          "value",
+          "count",
+          "type",
+          "guessed"
+        ]
+      },
       "Dashboard" : {
         "type" : "object",
         "properties" : {
@@ -9720,7 +10132,7 @@
         "properties" : {
           "code" : {
             "type" : "string",
-            "description" : "unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other"
+            "description" : "unsupported, unreadable, missing-field, missing-security, invalid-value or other"
           },
           "line" : {
             "type" : [
@@ -9905,6 +10317,17 @@
             ],
             "description" : "CSV read by Portfolio Performance's general importer: the kind of rows, e.g. account-transaction"
           },
+          "csv" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/CsvLayout"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "CSV read by Portfolio Performance's general importer: how its columns were read"
+          },
           "itemCount" : {
             "type" : "integer",
             "format" : "int32",
@@ -9943,6 +10366,7 @@
           "filename",
           "extractorLabel",
           "csvType",
+          "csv",
           "itemCount",
           "errors",
           "problems",

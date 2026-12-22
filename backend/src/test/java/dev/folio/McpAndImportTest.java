@@ -343,11 +343,11 @@ class McpAndImportTest {
             assertEquals("2025-02-29", problem.get("value").asText());
             assertEquals("account-transaction", leap.at("/files/0/csvType").asText());
 
-            // A row shorter than the header is a file error, not a 500.
+            // A row shorter than the header lacks its last columns, nothing more.
             JsonNode shortRow = csvPreview(http, base, "generic", header + "2026-06-15;Deposit\n");
             assertEquals(0, shortRow.get("items").size(), shortRow.toString());
-            assertFalse(shortRow.at("/files/0/errors").isEmpty(), shortRow.toString());
-            assertEquals("row-too-short", shortRow.at("/files/0/problems/0/code").asText(), shortRow.toString());
+            assertEquals("missing-field value", shortRow.at("/files/0/problems/0/code").asText() + " "
+                + shortRow.at("/files/0/problems/0/field").asText(), shortRow.toString());
         }
     }
 
@@ -577,6 +577,54 @@ class McpAndImportTest {
     private static String securities(String key, String uuid) {
         return "&securities=" + java.net.URLEncoder.encode("[{\"key\":\"" + key + "\",\"securityUuid\":\"" + uuid + "\"}]",
             StandardCharsets.UTF_8);
+    }
+
+    private static HttpResponse<String> template(HttpClient http, String base, String method, String name, String body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/csv-templates" + name)).header("Content-Type", "application/json")
+            .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body)).build(),
+            HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void aSavedCsvTemplateReadsTheNextFileWithItsHeader() throws Exception {
+        String mapping = """
+            {"kind":"account-transaction","columns":[{"index":0,"name":"Wann","field":"date","format":"dd.MM.yyyy"},{"index":1,"name":"Was","field":"type"},
+             {"index":2,"name":"Wieviel","field":"value"}],"types":[{"value":"Rein","type":"DEPOSIT"},{"value":"Storno","type":null}]}""";
+        String csv = "Wann;Was;Wieviel\n15.01.2025;Rein;1.234,50\n16.01.2025;Storno;5,00\n";
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String base = app.baseUrl();
+            JsonNode before = csvPreview(http, base, "auto", csv);
+            assertEquals(0, before.get("items").size(), before.toString());
+            assertEquals("value", before.at("/files/0/csv/missing/0").asText(), before.toString());
+
+            String url = base + "/api/v1/files/sample/import/csv?dryRun=true&mapping=";
+            JsonNode mapped = JSON.readTree(postCsv(http, url + java.net.URLEncoder.encode(mapping, StandardCharsets.UTF_8), csv).body());
+            assertEquals(1234.5, mapped.at("/items/0/amount").asDouble(), mapped.toString());
+            assertTrue(mapped.at("/files/0/csv/complete").asBoolean(), mapped.toString());
+            assertEquals(400, postCsv(http, url + "x", csv).statusCode());
+
+            assertEquals(200, template(http, base, "PUT", "/My%20bank", mapping).statusCode());
+            for (String wrong : new String[] {"{}", "{\"columns\":[{\"index\":0,\"name\":\"Wann\"}]}"}) {
+                assertEquals(422, template(http, base, "PUT", "/Other", wrong).statusCode(), wrong);
+            }
+            assertEquals(422, template(http, base, "PUT", "/Auto", mapping).statusCode());
+            assertEquals("{\"templates\":[{\"name\":\"My bank\"}]}", template(http, base, "GET", "", null).body());
+
+            for (String preset : new String[] {"auto", "my%20bank"}) {
+                JsonNode found = csvPreview(http, base, preset, csv);
+                assertEquals("My bank", found.at("/files/0/csv/template").asText(), found.toString());
+                assertEquals(1, found.get("items").size(), found.toString());
+                assertTrue(found.at("/files/0/csv/columns/0/formatChosen").asBoolean(), found.toString());
+                assertFalse(found.at("/files/0/csv/columns/2/formatChosen").asBoolean(), found.toString());
+                assertTrue(found.at("/files/0/csv/complete").asBoolean(), found.toString());
+            }
+            assertEquals("{\"templates\":[]}", template(http, base, "DELETE", "/My%20bank", null).body());
+            assertEquals(0, csvPreview(http, base, "auto", csv).get("items").size());
+        }
+        try (RunningApp app = startApp(true)) {
+            assertEquals(403, template(HttpClient.newHttpClient(), app.baseUrl(), "PUT", "/My%20bank", mapping).statusCode());
+        }
     }
 
     @Test

@@ -16,6 +16,7 @@ import type {
   CostMethod,
   FeedTestInput,
   CsvImportPreset,
+  CsvMapping,
   Dashboard,
   FilesResponse,
   HoldingsResponse,
@@ -1117,6 +1118,7 @@ export function useImportMutation() {
       kind: 'pdf' | 'csv';
       files: File[];
       preset?: CsvImportPreset;
+      mapping?: CsvMapping;
       dryRun: boolean;
       settings?: ImportSettings;
       items?: string[];
@@ -1127,6 +1129,7 @@ export function useImportMutation() {
         return api.importCsv(selectedFileId, {
           file: params.files[0],
           preset: params.preset,
+          mapping: params.mapping,
           dryRun: params.dryRun,
           settings: params.settings,
           items: params.items,
@@ -1148,6 +1151,27 @@ export function useImportMutation() {
         await queryClient.invalidateQueries();
       }
     },
+  });
+}
+
+/** The names of the saved CSV templates, the newest first. */
+export function useCsvTemplatesQuery(enabled: boolean) {
+  return useQuery({ queryKey: ['csv-templates'], queryFn: api.getCsvTemplates, enabled });
+}
+
+export function useSaveCsvTemplateMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, mapping }: { name: string; mapping: CsvMapping }) => api.saveCsvTemplate(name, mapping),
+    onSuccess: (data) => queryClient.setQueryData(['csv-templates'], data),
+  });
+}
+
+export function useDeleteCsvTemplateMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.deleteCsvTemplate(name),
+    onSuccess: (data) => queryClient.setQueryData(['csv-templates'], data),
   });
 }
 

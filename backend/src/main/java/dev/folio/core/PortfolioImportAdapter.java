@@ -4,6 +4,10 @@ import static dev.folio.core.CoreStrings.trimToNull;
 import static dev.folio.core.PpNumberUtil.round2;
 
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.model.CsvModels.CsvLayout;
+import dev.folio.core.model.CsvModels.CsvMapping;
+import dev.folio.core.model.CsvModels.CsvMappingColumn;
+import dev.folio.core.model.CsvModels.CsvTemplate;
 import dev.folio.core.model.ImportModels.*;
 import java.io.File;
 import java.io.IOException;
@@ -12,8 +16,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.text.ParsePosition;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,10 +27,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.SecurityCache;
@@ -38,9 +43,7 @@ import name.abuchen.portfolio.datatransfer.actions.CheckTransactionDateAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckValidTypesAction;
 import name.abuchen.portfolio.datatransfer.actions.DetectDuplicatesAction;
 import name.abuchen.portfolio.datatransfer.actions.InsertAction;
-import name.abuchen.portfolio.datatransfer.csv.CSVConfig;
 import name.abuchen.portfolio.datatransfer.csv.CSVConfigManager;
-import name.abuchen.portfolio.datatransfer.csv.CSVImporter;
 import name.abuchen.portfolio.datatransfer.pdf.PDFImportAssistant;
 import name.abuchen.portfolio.datatransfer.traderepublic.TradeRepublicCSVExtractor;
 import name.abuchen.portfolio.datatransfer.xtb.XTBCSVExtractor;
@@ -70,6 +73,22 @@ public class PortfolioImportAdapter {
 
     /** CSV presets Folio handles itself; any other preset names a PP built-in CSV configuration. */
     private static final List<String> OWN_PRESETS = List.of("auto", "generic", "traderepublic", "xtb");
+
+    /** Whether a preset has this name, so that no template can. */
+    public static boolean isPreset(String name) {
+        return OWN_PRESETS.contains(name.toLowerCase(Locale.ROOT));
+    }
+
+    private final Supplier<List<CsvTemplate>> savedTemplates;
+
+    public PortfolioImportAdapter() {
+        this(List::of);
+    }
+
+    /** @param savedTemplates the user's CSV templates */
+    public PortfolioImportAdapter(Supplier<List<CsvTemplate>> savedTemplates) {
+        this.savedTemplates = savedTemplates;
+    }
 
     /**
      * @param onFile called once per document as soon as it is analyzed (from worker threads, in
@@ -171,7 +190,7 @@ public class PortfolioImportAdapter {
             }
         }
         List<ImportProblem> problems = summarizePdfErrors(errors.getOrDefault(txt, List.of()));
-        return new FileExtraction(new ImportedFileSummary(document, name, label, null, count, problems), records);
+        return new FileExtraction(new ImportedFileSummary(document, name, label, null, null, count, problems), records);
     }
 
     /**
@@ -208,15 +227,22 @@ public class PortfolioImportAdapter {
         return result;
     }
 
+    /**
+     * @param mapping how to read the file, or null: by a template, else detected
+     */
     public ImportCoreResult importCsv(Client client, UploadedFile upload, String preset,
-                                      String numberFormat, String language,
+                                      String numberFormat, String language, CsvMapping mapping,
                                       ImportOptions options) throws IOException {
         if (upload == null || upload.bytes() == null || upload.bytes().length == 0) {
             throw new CoreValidationException(ErrorCode.CSV_EMPTY, Map.of(), "A non-empty CSV file is required.");
         }
         Character decimalOverride = CsvNumberFormat.parseOverride(numberFormat);
         String normPreset = (preset == null || preset.isBlank()) ? "auto" : preset.trim().toLowerCase(Locale.ROOT);
-        if (!OWN_PRESETS.contains(normPreset)) builtInCsvConfig(normPreset);
+        List<CsvTemplate> saved = savedTemplates.get();
+        CsvTemplate requested = OWN_PRESETS.contains(normPreset) ? null : template(preset.trim(), saved);
+        CsvMapper mapper = new CsvMapper(client, upload.bytes(), Stream.concat(saved.stream(),
+            "auto".equals(normPreset) ? BuiltInCsvConfigs.forBookings().stream() : Stream.empty()).toList(),
+            decimalOverride, CsvNumberFormat.languageSeparator(language));
         String safeName = sanitizeFilename(upload.filename(), "upload.csv");
         Path tmpDir = Files.createTempDirectory("folio-csv-import-");
         try {
@@ -227,6 +253,7 @@ public class PortfolioImportAdapter {
             List<Exception> errors = new ArrayList<>();
             List<ImportProblem> problems = null;
             String csvType = null;
+            CsvLayout layout = null;
             List<Extractor.Item> items = new ArrayList<>();
             String extractorLabel = "CSV Importer";
 
@@ -240,7 +267,7 @@ public class PortfolioImportAdapter {
                 items = runExtractor(client, ext, csvFile, errors);
             } else {
                 // Auto or preset ("scalable", "generic", etc.)
-                if ("auto".equals(normPreset)) {
+                if ("auto".equals(normPreset) && mapping == null && !mapper.hasTemplate(saved)) {
                     for (Extractor ext : List.of(new TradeRepublicCSVExtractor(client), new XTBCSVExtractor(client))) {
                         List<Exception> extErrors = new ArrayList<>();
                         List<Extractor.Item> extItems = runExtractor(client, ext, csvFile, extErrors);
@@ -254,23 +281,13 @@ public class PortfolioImportAdapter {
                 }
 
                 if (items.isEmpty()) {
-                    CSVImporter importer = new CSVImporter(client, csvFile);
-                    csvType = importer.getExtractor().getCode();
-                    applyBuiltInPresetIfMatched(importer, normPreset);
-                    try {
-                        processWithDelimiter(importer);
-                        useStrictDateFormats(importer);
-                        CsvNumberFormat.apply(importer, decimalOverride, CsvNumberFormat.languageSeparator(language));
-                        extractorLabel = importer.getExtractor().getLabel();
-                        csvType = importer.getExtractor().getCode();
-                        items = importer.createItems(errors);
-                        problems = errors.stream().map(e -> ImportProblems.ofCsv(e, importer)).toList();
-                    } catch (ArrayIndexOutOfBoundsException e) {
-                        // PP's CSVImporter reads the first value of every mapped column without a bounds
-                        // check, so a data row shorter than the header throws while mapping columns.
-                        problems = List.of(ImportProblems.of(ImportProblems.ROW_TOO_SHORT,
-                            "CSV could not be read: a row has fewer columns than the header."));
-                    }
+                    CsvMapper.Setup setup = mapper.setUp(text -> Files.writeString(csvPath, text), mapping, requested);
+                    layout = setup.layout();
+                    csvType = layout.kind();
+                    extractorLabel = setup.importer().getExtractor().getLabel();
+                    // Without its required columns every row fails with the same message; the layout says it once.
+                    if (layout.missing().isEmpty()) items = setup.importer().createItems(errors);
+                    problems = setup.problems(errors);
                 }
             }
 
@@ -285,7 +302,7 @@ public class PortfolioImportAdapter {
             }
             int bookings = (int) items.stream().filter(it -> !(it instanceof Extractor.SecurityItem)).count();
             List<ImportedFileSummary> fileSummaries = List.of(
-                new ImportedFileSummary(document, safeName, extractorLabel, csvType, bookings, problems));
+                new ImportedFileSummary(document, safeName, extractorLabel, csvType, layout, bookings, problems));
 
             return evaluateAndApply(client, records, fileSummaries, options);
         } finally {
@@ -310,102 +327,46 @@ public class PortfolioImportAdapter {
         return byExtractor.get(extractor);
     }
 
-    /** Reads the file; when it comes out as one column, with the first other delimiter that gives more. */
-    private static void processWithDelimiter(CSVImporter importer) throws IOException {
-        char given = importer.getDelimiter();
-        importer.processFile(true);
-        for (char delimiter : new char[] {';', '\t', '|', ','}) {
-            if (importer.getColumns().length > 1) return;
-            importer.setDelimiter(delimiter);
-            importer.processFile(true);
-        }
-        if (importer.getColumns().length <= 1) {
-            importer.setDelimiter(given);
-            importer.processFile(true);
-        }
+    /** The saved template with this name, else PP's own configuration whose label contains it. */
+    private static CsvTemplate template(String name, List<CsvTemplate> saved) {
+        List<CsvTemplate> builtIn = BuiltInCsvConfigs.ALL;
+        return saved.stream().filter(t -> t.name().equalsIgnoreCase(name)).findFirst()
+            .or(() -> builtIn.stream().filter(t -> t.name().toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT))).findFirst())
+            .orElseThrow(() -> new CoreValidationException("Unknown CSV preset '" + name + "'. Use one of: "
+                + Stream.of(OWN_PRESETS.stream(), saved.stream().map(CsvTemplate::name), builtIn.stream().map(CsvTemplate::name))
+                    .flatMap(names -> names).collect(Collectors.joining(", ")) + "."));
     }
 
     /**
-     * PP guesses a date column's format from its first value with lenient SimpleDateFormats, so
-     * "15.06.2026" matches "yyyy.MM.dd" (year 15, day 2026 rolls over to 0020-12-13) and "2025-02-29"
-     * becomes 2025-03-01. PP desktop shows the guess for the user to correct; here nobody can. So pick
-     * the first of PP's own date formats that parses every value of the column strictly (else PP's guess),
-     * and parse strictly, so an impossible date becomes a line error instead of another day.
-     */
-    private static void useStrictDateFormats(CSVImporter importer) {
-        for (CSVImporter.Column column : importer.getColumns()) {
-            if (!(column.getField() instanceof CSVImporter.DateField field) || column.getFormat() == null
-                || !(column.getFormat().getFormat() instanceof SimpleDateFormat)) {
-                continue;
-            }
-            List<String> values = new ArrayList<>();
-            for (String[] row : importer.getRawValues()) {
-                int i = column.getColumnIndex();
-                if (i < row.length && row[i] != null && !row[i].isBlank()) values.add(row[i].trim());
-            }
-            CSVImporter.FieldFormat chosen = strict(column.getFormat());
-            for (CSVImporter.FieldFormat candidate : field.getAvailableFieldFormats()) {
-                CSVImporter.FieldFormat strictCandidate = strict(candidate);
-                if (strictCandidate != null && !values.isEmpty() && values.stream().allMatch(v -> parsesFully(strictCandidate, v))) {
-                    chosen = strictCandidate;
-                    break;
-                }
-            }
-            column.setFormat(chosen);
-        }
-    }
-
-    private static CSVImporter.FieldFormat strict(CSVImporter.FieldFormat format) {
-        if (!(format.getFormat() instanceof SimpleDateFormat sdf)) return null;
-        // PP shares its format instances statically; a clone is also safe for concurrent imports.
-        SimpleDateFormat copy = (SimpleDateFormat) sdf.clone();
-        copy.setLenient(false);
-        return new CSVImporter.FieldFormat(format.getCode(), format.toString(), copy);
-    }
-
-    /** Whole value only: PP's list ends with "yyyy-MM", which would otherwise match any ISO date's prefix. */
-    private static boolean parsesFully(CSVImporter.FieldFormat format, String value) {
-        ParsePosition pos = new ParsePosition(0);
-        return format.getFormat().parseObject(value, pos) != null && pos.getIndex() == value.length();
-    }
-
-    private static void applyBuiltInPresetIfMatched(CSVImporter importer, String preset) {
-        if ("auto".equals(preset) || "generic".equals(preset)) {
-            return;
-        }
-        builtInCsvConfig(preset).writeTo(importer);
-    }
-
-    /** The PP built-in CSV configuration whose label contains {@code preset}; unknown presets are an error. */
-    private static CSVConfig builtInCsvConfig(String preset) {
-        List<CSVConfig> configs = BuiltInCsvConfigs.ALL;
-        for (CSVConfig cfg : configs) {
-            if (cfg.getLabel() != null && cfg.getLabel().toLowerCase(Locale.ROOT).contains(preset)) return cfg;
-        }
-        List<String> known = new ArrayList<>(OWN_PRESETS);
-        configs.forEach(c -> known.add(c.getLabel()));
-        throw new CoreValidationException("Unknown CSV preset '" + preset + "'. Use one of: "
-            + String.join(", ", known) + ".");
-    }
-
-    /**
-     * PP's built-in CSV configurations (csv-config.json). {@link CSVConfigManager} only loads them when the
+     * PP's built-in CSV configurations (csv-config.json) as templates. {@link CSVConfigManager} only loads them when the
      * Eclipse DI container calls it, so outside OSGi its list stays empty; read PP's own resource instead.
      */
     private static final class BuiltInCsvConfigs {
-        static final List<CSVConfig> ALL = load();
+        static final List<CsvTemplate> ALL = load();
 
-        private static List<CSVConfig> load() {
+        /** Those for bookings; the others read a list of holdings and must be chosen. */
+        static List<CsvTemplate> forBookings() {
+            return ALL.stream().filter(t -> !"portfolio".equals(t.mapping().kind())).toList();
+        }
+
+        private static CsvTemplate template(org.json.simple.JSONObject config) {
+            List<CsvMappingColumn> columns = new ArrayList<>();
+            for (Object o : (org.json.simple.JSONArray) config.get("columns")) {
+                org.json.simple.JSONObject column = (org.json.simple.JSONObject) o;
+                columns.add(new CsvMappingColumn(columns.size(), (String) column.get("label"), (String) column.get("field"), (String) column.get("format")));
+            }
+            return new CsvTemplate((String) config.get("label"), new CsvMapping((String) config.get("target"),
+                (String) config.get("delimiter"), ((Number) config.get("skipLines")).intValue(),
+                (Boolean) config.get("isFirstLineHeader"), columns, null));
+        }
+
+        private static List<CsvTemplate> load() {
             try (var in = CSVConfigManager.class.getResourceAsStream("csv-config.json")) {
                 if (in == null) return List.of();
                 org.json.simple.JSONArray array = (org.json.simple.JSONArray) org.json.simple.JSONValue
                     .parseWithException(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-                List<CSVConfig> configs = new ArrayList<>();
-                for (Object o : array) {
-                    CSVConfig cfg = new CSVConfig();
-                    cfg.fromJSON((org.json.simple.JSONObject) o);
-                    configs.add(cfg);
-                }
+                List<CsvTemplate> configs = new ArrayList<>();
+                for (Object o : array) configs.add(template((org.json.simple.JSONObject) o));
                 return List.copyOf(configs);
             } catch (IOException | org.json.simple.parser.ParseException | RuntimeException e) {
                 LOG.warn("PP built-in CSV configurations could not be read: {}", e.toString());

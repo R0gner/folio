@@ -78,6 +78,11 @@ final class CsvNumberFormat {
         }
     }
 
+    /** The amount format with one of PP's codes, or null. */
+    static CSVImporter.FieldFormat format(String code) {
+        return COMMA_CODE.equals(code) ? format(',') : POINT_CODE.equals(code) ? format('.') : null;
+    }
+
     private static CSVImporter.FieldFormat format(char decimalSeparator) {
         return new CSVImporter.FieldFormat(decimalSeparator == ',' ? COMMA_CODE : POINT_CODE,
             String.valueOf(decimalSeparator), decimalSeparator == ',' ? COMMA : POINT);

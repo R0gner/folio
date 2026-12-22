@@ -936,7 +936,7 @@
       "missing-field": "{{field}} is missing",
       "missing-security": "Security is missing (ISIN, WKN, ticker or name)",
       "invalid-value": "“{{value}}” is not valid for {{field}}",
-      "row-too-short": "A row has fewer columns than the header."
+      "broken-quotes": "The quotation marks do not match"
     },
     "csvFields": {
       "unknown": "this column",
@@ -971,7 +971,50 @@
     "allProblems": "Show all {{count}}",
     "csvNothingRead": "No row can be read. Check the header row, separator and date format.",
     "csvNoRows": "The file has no transactions.",
-    "fileFailed": "Not read"
+    "fileFailed": "Not read",
+    "columns": {
+      "title": "Columns",
+      "titleTemplate": "Columns · {{name}}",
+      "unnamed": "Column {{number}}",
+      "empty": "no values",
+      "ignore": "Not used",
+      "guessed": "Please check",
+      "unknown": "Unknown",
+      "choose": "Choose",
+      "check": "Folio is not sure how to read this file. Check what is marked below.",
+      "missing": "No column for: {{fields}}. Choose it under Columns.",
+      "typeless": "No column says what kind of transaction a row is. Choose one, or check the preview below.",
+      "dateFormat": "Date format",
+      "dateOpen": "“{{value}}” can be read in more than one way.",
+      "dateLetters": "DMY",
+      "chooseDate": "Choose the date format",
+      "types": "Transaction types",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "leaveOut": "Leave out",
+      "fileFormat": "File format",
+      "kind": "Content",
+      "delimiter": "Separator",
+      "delimiters": {
+        "0": "Semicolon ;",
+        "1": "Comma ,",
+        "2": "Tab",
+        "3": "Vertical bar |"
+      },
+      "numbers": "Amounts",
+      "numbersMixed": "Different",
+      "headerLine": "Line with the column names",
+      "firstLine": "First line",
+      "header": "The file has column names",
+      "remember": "Remember for the next file",
+      "templateName": "Name",
+      "rememberHint": "Files with the same column names are then read this way without asking.",
+      "remembered": "The columns are remembered as “{{name}}”.",
+      "notRemembered": "The columns could not be remembered.",
+      "deleteTemplate": "Delete template",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteHint": "Folio then detects the columns of such files again. Imported transactions stay."
+    }
   },
   "activity": {
     "title": "Log",

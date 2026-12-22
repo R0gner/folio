@@ -7,6 +7,10 @@ import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.core.model.CsvModels.CsvMapping;
+import dev.folio.core.model.CsvModels.CsvTemplate;
+import dev.folio.core.model.CsvModels.CsvTemplateInfo;
+import dev.folio.core.model.CsvModels.CsvTemplatesResponse;
 import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SecurityHitReport;
 import dev.folio.core.model.SearchModels.SecuritySearchReport;
@@ -50,6 +54,7 @@ public class WriteService {
     private final AuditLogService auditLog;
     private final AccountingRulesService accountingRules;
     private final DashboardService dashboards;
+    private final CsvTemplateService csvTemplates;
     private final BenchmarkService benchmarks;
     private final MutationExecutor executor;
     private final OperationCatalog catalog;
@@ -105,7 +110,8 @@ public class WriteService {
         this.dashboards = new DashboardService(registry);
         this.benchmarks = new BenchmarkService(registry);
         this.readAdapter = readAdapter;
-        this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter(),
+        this.csvTemplates = new CsvTemplateService(registry.dataDir());
+        this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter(csvTemplates::list),
             this::requireSearch);
         this.executor = new MutationExecutor(config, registry, readAdapter, persistence, calculations, auditLog, catalog);
     }
@@ -605,6 +611,24 @@ public class WriteService {
     public DashboardsResponse saveDashboards(String fileId, SaveDashboardsRequest request) throws IOException {
         requireWritable();
         return dashboards.save(fileId, request.dashboards(), request.expectedVersion());
+    }
+
+    public CsvTemplatesResponse csvTemplates() {
+        return templateNames(csvTemplates.list());
+    }
+
+    private static CsvTemplatesResponse templateNames(List<CsvTemplate> templates) {
+        return new CsvTemplatesResponse(templates.stream().map(t -> new CsvTemplateInfo(t.name())).toList());
+    }
+
+    public CsvTemplatesResponse saveCsvTemplate(String name, CsvMapping mapping) {
+        requireWritable();
+        return templateNames(csvTemplates.save(name, mapping));
+    }
+
+    public CsvTemplatesResponse deleteCsvTemplate(String name) {
+        requireWritable();
+        return templateNames(csvTemplates.delete(name));
     }
 
     public BenchmarksResponse getBenchmarks(String fileId) throws IOException {

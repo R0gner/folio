@@ -508,6 +508,96 @@ export interface CreatedTransactionSummary {
   externalId: string | null;
 }
 
+export interface CsvColumn {
+  index: number;
+  /** Name in the header; empty without one */
+  name: string;
+  field: string | null;
+  format: string | null;
+  /** The caller or the template decided on the format */
+  formatChosen: boolean;
+  /** The field was guessed from the name or the values */
+  guessed: boolean;
+  /** Date: the formats that fit the values as well. More than one means the days are ambiguous */
+  formats: string[];
+  /** The first different values */
+  samples: string[];
+}
+
+export interface CsvField {
+  code: string;
+  required: boolean;
+}
+
+export interface CsvLayout {
+  /** Saved template or Portfolio Performance configuration that fits the file */
+  template: string | null;
+  kind: string;
+  delimiter: string;
+  skipLines: number;
+  header: boolean;
+  columns: CsvColumn[];
+  /** Values of the type column, the most frequent first */
+  types: CsvTypeValue[];
+  /** What a column can be in this kind of file */
+  fields: CsvField[];
+  /** Codes of required fields no column has */
+  missing: string[];
+  /** False: something is missing, guessed or ambiguous, so the user should look at it before importing */
+  complete: boolean;
+}
+
+export interface CsvMapping {
+  /** What the rows are: bookings with a cash account, or of a depot only */
+  kind?: 'account-transaction' | 'portfolio-transaction';
+  /** Separator of the columns: one of , ; | and the tab character */
+  delimiter?: string;
+  /** Lines before the header, or before the first row without one */
+  skipLines?: number;
+  /** Whether there is a line with the names of the columns */
+  header?: boolean;
+  /** What the columns are; a column that is not listed is ignored. Omit the list to detect them */
+  columns?: CsvMappingColumn[];
+  /** What the values of the type column mean; others are detected */
+  types?: CsvMappingType[];
+}
+
+export interface CsvMappingColumn {
+  /** Position from 0; counts without a header, and between columns of the same name */
+  index?: number;
+  /** Name in the header */
+  name?: string;
+  /** One of csv.fields[].code of a dry run; null: ignored */
+  field?: string;
+  /** Date: one of csv.columns[].formats. Amounts: 0.000,00 (decimal comma) or 0,000.00. Null: detected */
+  format?: string;
+}
+
+export interface CsvMappingType {
+  /** Value in the file */
+  value: string;
+  /** Booking type such as BUY or DEPOSIT; null: these rows are left out */
+  type?: string;
+}
+
+export interface CsvTemplateInfo {
+  name: string;
+}
+
+export interface CsvTemplatesResponse {
+  templates: CsvTemplateInfo[];
+}
+
+export interface CsvTypeValue {
+  value: string;
+  /** Rows with it */
+  count: number;
+  /** Booking type; null: unknown, these rows are left out */
+  type: string | null;
+  /** The type was guessed */
+  guessed: boolean;
+}
+
 export interface Dashboard {
   id: string;
   name: string;
@@ -871,7 +961,7 @@ export interface ImportNewSecurity {
 }
 
 export interface ImportProblem {
-  /** unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other */
+  /** unsupported, unreadable, missing-field, missing-security, invalid-value or other */
   code: string;
   /** Line of the CSV file; such a row is not imported */
   line: number | null;
@@ -918,6 +1008,8 @@ export interface ImportedFileSummary {
   extractorLabel: string | null;
   /** CSV read by Portfolio Performance's general importer: the kind of rows, e.g. account-transaction */
   csvType: string | null;
+  /** CSV read by Portfolio Performance's general importer: how its columns were read */
+  csv: CsvLayout | null;
   /** Bookings found in the file; new securities are not counted */
   itemCount: number;
   errors: string[];
