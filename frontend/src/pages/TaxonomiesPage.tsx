@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { ListTree } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { TaxonomyHistoryChart } from '@/components/charts/TaxonomyHistoryChart';
+import { TaxonomyHistoryChart, type HistoryUnit } from '@/components/charts/TaxonomyHistoryChart';
 import { TreemapChart } from '@/components/charts/TreemapChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
 import { TaxonomyTree } from '@/components/domain/TaxonomyTree';
@@ -35,12 +35,18 @@ import { formatCurrency } from '@/lib/format';
 
 const VIEW_MODES = ['donut', 'history', 'treemap'] as const;
 type ViewMode = (typeof VIEW_MODES)[number];
+const HISTORY_UNITS: readonly HistoryUnit[] = ['value', 'share'];
 
 export function TaxonomiesPage() {
   const { t } = useTranslation();
   const { currency, locale, setSelectedTaxonomyId, resolveActiveTaxonomy } = usePortfolio();
   const [viewMode, setViewMode] = usePersistentState<ViewMode>('folio.taxonomies.view', 'donut', {
     isValid: isOneOf(VIEW_MODES),
+  });
+
+  const [historyUnit, setHistoryUnit] = usePersistentState<HistoryUnit>('folio.taxonomies.historyUnit', 'value', {
+    storage: 'local',
+    isValid: isOneOf(HISTORY_UNITS),
   });
 
   const taxonomiesQuery = useTaxonomiesQuery();
@@ -151,10 +157,21 @@ export function TaxonomiesPage() {
                 ) : (
                   <>
                     <CardHeader>
-                      <CardTitle>{activeTaxonomy.name}</CardTitle>
-                      <span className="text-xs text-fg-muted tabular-nums">
-                        {formatCurrency(activeTaxonomy.totalValue, activeCurrency, locale)}
-                      </span>
+                      <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
+                        <CardTitle>{activeTaxonomy.name}</CardTitle>
+                        <span className="text-xs text-fg-muted tabular-nums">
+                          {formatCurrency(activeTaxonomy.totalValue, activeCurrency, locale)}
+                        </span>
+                      </div>
+                      {viewMode === 'history' && (
+                        <SegmentedControl
+                          size="sm"
+                          value={historyUnit}
+                          onValueChange={setHistoryUnit}
+                          ariaLabel={t('taxonomies.historyUnit')}
+                          options={HISTORY_UNITS.map((value) => ({ value, label: t(`taxonomies.unit.${value}`) }))}
+                        />
+                      )}
                     </CardHeader>
                     <CardContent className={viewMode === 'history' ? 'px-1 pb-2.5 md:px-4 md:pb-4' : undefined}>
                       {viewMode === 'history' ? (
@@ -175,6 +192,7 @@ export function TaxonomiesPage() {
                                 dates={history.dates}
                                 categories={history.categories}
                                 currency={history.currency}
+                                unit={historyUnit}
                                 ariaLabel={activeTaxonomy.name}
                                 className="h-[250px] sm:h-[300px]"
                                 fillViewport

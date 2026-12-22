@@ -1902,6 +1902,8 @@ export interface TaxonomyHistoryCategory {
   name: string;
   color: string | null;
   values: number[];
+  /** Share of the total value on each date as a ratio; null while the total is zero or negative. */
+  weights: (number | null)[];
 }
 
 export interface TaxonomyHistoryReport {

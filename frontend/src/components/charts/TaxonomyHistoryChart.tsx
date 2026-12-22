@@ -2,14 +2,18 @@ import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { IsoDate, TaxonomyHistorySeries } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { escapeHtml, formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
+import { escapeHtml, formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import { CHART_PALETTE, getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
+
+export type HistoryUnit = 'value' | 'share';
 
 interface TaxonomyHistoryChartProps {
   dates: string[];
   categories: TaxonomyHistorySeries[];
   currency: string;
+  /** `share`: each category as a part of the total on that date. */
+  unit?: HistoryUnit;
   ariaLabel: string;
   className?: string;
   /** Desktop: grow to fill the window (see `EChart` `fillViewport`). */
@@ -20,6 +24,7 @@ export function TaxonomyHistoryChart({
   dates,
   categories,
   currency,
+  unit = 'value',
   ariaLabel,
   className,
   fillViewport,
@@ -28,6 +33,7 @@ export function TaxonomyHistoryChart({
 
   const option = useMemo<EChartsCoreOption>(() => {
     const tokens = getChartThemeTokens(theme);
+    const share = unit === 'share';
 
     const series = categories.map((cat, idx) => {
       const color = cat.color || CHART_PALETTE[idx % CHART_PALETTE.length];
@@ -37,7 +43,7 @@ export function TaxonomyHistoryChart({
         stack: 'allocation',
         // Negative categories (loans, overdrawn accounts) stack below the zero line with their real values.
         stackStrategy: 'samesign',
-        data: cat.values,
+        data: share ? cat.weights : cat.values,
         showSymbol: false,
         smooth: 0.15,
         lineStyle: { width: 1.5, color },
@@ -76,7 +82,7 @@ export function TaxonomyHistoryChart({
               (it) =>
                 `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
                   <span><span style="display:inline-block;width:7px;height:7px;border-radius:99px;background:${it.color ?? '#6366f1'};margin-right:5px"></span>${escapeHtml(it.seriesName ?? '')}</span>
-                  <strong>${formatCurrency(it.value, currency, locale)}</strong>
+                  <strong>${share ? formatPercent(it.value, locale, { isRatio: true }) : formatCurrency(it.value, currency, locale)}</strong>
                 </div>`,
             )
             .join('');
@@ -100,16 +106,18 @@ export function TaxonomyHistoryChart({
       },
       yAxis: {
         type: 'value',
+        // Without a loan the shares fill the chart up to 100 %; with one the assets exceed it.
+        ...(share && { max: ({ max }: { max: number }) => (Math.abs(max - 1) < 0.005 ? 1 : null) }),
         splitLine: { lineStyle: { color: tokens.borderColor, type: 'dashed' } },
         axisLabel: {
           color: tokens.mutedColor,
           fontSize: 10,
-          formatter: (val: number) => formatCompactAxis(val, currency, locale),
+          formatter: (val: number) => (share ? formatPercentAxis(val, locale) : formatCompactAxis(val, currency, locale)),
         },
       },
       series,
     };
-  }, [dates, categories, currency, theme, locale]);
+  }, [dates, categories, currency, unit, theme, locale]);
 
   return <EChart option={option} className={className} ariaLabel={ariaLabel} touchScrub fillViewport={fillViewport} />;
 }

@@ -595,6 +595,11 @@
     "selectTaxonomy": "Taxonomy",
     "donutView": "Donut",
     "historyView": "Over Time",
+    "historyUnit": "Show as",
+    "unit": {
+      "value": "Value",
+      "share": "Share"
+    },
     "treemapView": "Treemap",
     "categories": "Categories",
     "unassigned": "Unassigned",

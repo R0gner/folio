@@ -13481,13 +13481,24 @@
             "items" : {
               "type" : "number"
             }
+          },
+          "weights" : {
+            "type" : "array",
+            "items" : {
+              "type" : [
+                "number",
+                "null"
+              ]
+            },
+            "description" : "Share of the total value on each date as a ratio; null while the total is zero or negative."
           }
         },
         "required" : [
           "id",
           "name",
           "color",
-          "values"
+          "values",
+          "weights"
         ]
       },
       "TaxonomyHistoryReport" : {

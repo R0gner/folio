@@ -925,7 +925,9 @@ public final class CoreModels {
         String id,
         String name,
         @Nullable String color,
-        List<Double> values
+        List<Double> values,
+        @Doc("Share of the total value on each date as a ratio; null while the total is zero or negative.")
+        List<@Nullable Double> weights
     ) {}
 
     public record PlansOverview(
