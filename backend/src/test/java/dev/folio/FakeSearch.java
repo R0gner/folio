@@ -1,12 +1,16 @@
 package dev.folio;
 
+import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.search.Lookup;
+import dev.folio.core.search.OfferResolver;
+import dev.folio.core.search.ResolvedOffer;
 import dev.folio.core.search.SecuritySource;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
@@ -21,6 +25,21 @@ final class FakeSearch {
     static final String VWCE = "IE00BK5BQT80";
 
     private FakeSearch() {}
+
+    /** Every offer id stands for what {@code resolve} makes of it; there are no quotes. */
+    static OfferResolver offering(BiFunction<String, Boolean, ResolvedOffer> resolve) {
+        return new OfferResolver() {
+            @Override
+            public ResolvedOffer resolve(String offerId, boolean manualQuotes) {
+                return resolve.apply(offerId, manualQuotes);
+            }
+
+            @Override
+            public QuotePreview quotes(String offerId) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
 
     /**
      * One result row. {@link #create} follows PP: a row without currency (Yahoo) falls back to the base currency

@@ -62,6 +62,8 @@ public enum ErrorCode {
     SEARCH_SOURCE_UNAVAILABLE("search-source-unavailable"),
     SEARCH_CURRENCY_REQUIRED("search-currency-required"),
     SEARCH_CURRENCY_MISMATCH("search-currency-mismatch"),
+    QUOTE_SOURCE_EMPTY("quote-source-empty"),
+    QUOTE_SOURCE_PRICE_DIFFERS("quote-source-price-differs"),
     QUOTE_SOURCE_UNKNOWN("quote-source-unknown"),
     QUOTE_KEY_EMPTY("quote-key-empty"),
     PREFS_NO_KEYS("prefs-no-keys"),

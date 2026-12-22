@@ -6,6 +6,7 @@ import dev.folio.core.model.CoreModels.PricePoint;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.model.SearchModels.QuotePreview;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -26,6 +27,10 @@ import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
 public final class QuoteProbe {
 
     static final int MONTHS = 3;
+
+    /** Further apart than any security moves in {@link #RECENT_DAYS}, splits aside. */
+    private static final double LARGEST_FACTOR = 2;
+    private static final int RECENT_DAYS = 30;
 
     /** Downloads the quotes of a listing; replaceable, so tests need no network. */
     @FunctionalInterface
@@ -81,6 +86,16 @@ public final class QuoteProbe {
     /** Whether prices the feed states in {@code stated} mean what they say for a security in {@code listed}. */
     public static boolean fits(@Nullable String listed, @Nullable String stated) {
         return listed != null && listed.equals(unit(listed, SearchText.currency(stated)));
+    }
+
+    /**
+     * Whether {@code quoted} can be a price of the security whose close {@code stored} is. Far apart in time nothing
+     * can be said, so that passes.
+     */
+    public static boolean plausible(SecurityPrice stored, LocalDate day, double quoted) {
+        if (stored.getValue() <= 0 || Math.abs(ChronoUnit.DAYS.between(stored.getDate(), day)) > RECENT_DAYS) return true;
+        double factor = quoted / PpNumberUtil.quoteValue(stored.getValue());
+        return factor <= LARGEST_FACTOR && factor >= 1 / LARGEST_FACTOR;
     }
 
     public static QuotePreview failed(String offerId, OfferId offer, String feed, String error) {

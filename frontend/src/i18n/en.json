@@ -772,6 +772,8 @@
       "instrument_create_other": "{{count}} securities created",
       "instrument_createFromSearch_one": "Security created",
       "instrument_createFromSearch_other": "{{count}} securities created",
+      "instrument_setQuoteSource_one": "Quote source changed",
+      "instrument_setQuoteSource_other": "Quote source of {{count}} securities changed",
       "instrument_update_one": "Security changed",
       "instrument_update_other": "{{count}} securities changed",
       "instrument_delete_one": "Security deleted",
@@ -1342,6 +1344,8 @@
     "search-source-unavailable": "{{source}} did not answer. Please try again in a moment.",
     "search-currency-required": "No source states the currency of “{{name}}”. Please choose one.",
     "search-currency-mismatch": "“{{name}}” is quoted in {{expected}} here, not in {{currency}}.",
+    "quote-source-empty": "{{source}} has no quotes for “{{name}}”.",
+    "quote-source-price-differs": "The quotes of {{source}} are far from the stored ones. It is probably another security.",
     "quote-source-unknown": "Folio does not know this quote source.",
     "quote-key-empty": "Please enter a key.",
     "prefs-no-keys": "The file holds no API key. Expected Portfolio Performance's {{file}} with keys entered.",
@@ -1881,6 +1885,20 @@
     "currencyHint": "The quote source does not state it. A wrong currency makes every value wrong. London mostly quotes in pence (GBX).",
     "watchlist": "Watchlist",
     "noWatchlist": "None"
+  },
+  "findSource": {
+    "open": "Find a matching source",
+    "title": "Find quote source",
+    "hint": "Stored prices stay, new ones are added. Only venues in the currency of the security are listed.",
+    "current": "{{name}} (current source)",
+    "take": "Use this source",
+    "isCurrent": "This is the current source.",
+    "noQuotes": "This source has no quotes.",
+    "otherCurrency": "Quotes in {{quoted}}, security in {{currency}}",
+    "noneIn": "No venue in {{currency}} found",
+    "lastClose": "Last price {{price}} on {{date}}",
+    "noIdentifier": "Folio searches by ISIN or ticker. This security has neither.",
+    "toMasterData": "Enter ISIN"
   },
   "securityPicker": {
     "search": "Search security",

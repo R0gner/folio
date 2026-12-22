@@ -31,7 +31,7 @@ class ActivityLogTranslationsTest {
     @Test
     void everyOperationAndFieldHasALabelInEveryLocale() throws Exception {
         List<String> ops = new ArrayList<>(EXTRA_OPS);
-        new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter(), (offer, manual) -> null).all().stream()
+        new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter(), () -> null).all().stream()
             .map(Operation::name).forEach(ops::add);
         TreeSet<String> fields = new TreeSet<>();
         List<Path> sources = new ArrayList<>(List.of(Path.of("src/main/java/dev/folio/service/WriteService.java")));
