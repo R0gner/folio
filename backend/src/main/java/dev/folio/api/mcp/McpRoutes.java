@@ -487,9 +487,10 @@ public class McpRoutes {
         tools.add(tool("folio_list_holdings", "List open (and optionally closed) holdings and cash accounts.",
             objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date YYYY-MM-DD (default today)"), "currency", strProp("ISO reporting currency"), "includeClosed", boolProp("Include closed positions")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_overview", "Get portfolio KPIs (total value, gain, TTWROR, IRR) and allocation summary.",
-            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "from", strProp("Start date"), "to", strProp("End date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "from", strProp(QueryParams.PERIOD_FROM_DOC), "to", strProp("End date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_transactions", "List paginated, filterable, sortable transactions.",
             objSchema(withProps(periodProps(),
+                "from", strProp(QueryParams.LIST_FROM_DOC),
                 "type", strProp("Comma-separated transaction types (or an array), e.g. BUY,SELL"),
                 "securityUuid", strProp("Only transactions of this security"),
                 "search", strProp("Case-insensitive substring of security name, ISIN, depot/account or note"),
@@ -665,7 +666,7 @@ public class McpRoutes {
         Map<String, Object> props = new java.util.LinkedHashMap<>();
         props.put("fileId", strProp("Portfolio file ID"));
         props.put("filter", strProp(FILTER_DOC));
-        props.put("from", strProp("ISO start date"));
+        props.put("from", strProp(QueryParams.PERIOD_FROM_DOC));
         props.put("to", strProp("ISO end date"));
         props.put("currency", strProp("ISO reporting currency"));
         return props;

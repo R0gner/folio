@@ -1270,7 +1270,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -1512,7 +1512,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -2354,7 +2354,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -2746,7 +2746,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -2839,7 +2839,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -2940,7 +2940,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -3033,7 +3033,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -3126,7 +3126,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -3614,7 +3614,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -3796,7 +3796,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
             "schema" : {
               "type" : "string",
               "format" : "date"
@@ -4063,7 +4063,7 @@
           {
             "name" : "from",
             "in" : "query",
-            "description" : "First day of the period (YYYY-MM-DD)",
+            "description" : "First day of the list (YYYY-MM-DD), inclusive",
             "schema" : {
               "type" : "string",
               "format" : "date"

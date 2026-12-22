@@ -41,6 +41,7 @@ import static dev.folio.api.QueryParams.AS_OF;
 import static dev.folio.api.QueryParams.CURRENCY;
 import static dev.folio.api.QueryParams.FILTER;
 import static dev.folio.api.QueryParams.FROM;
+import static dev.folio.api.QueryParams.LIST_FROM;
 import static dev.folio.api.QueryParams.LIMIT;
 import static dev.folio.api.QueryParams.OFFSET;
 import static dev.folio.api.QueryParams.PRICES;
@@ -201,7 +202,7 @@ public class PortfolioRoutes {
             int offset = intParam(ctx, "offset", 0, 0, Integer.MAX_VALUE);
             return calculations.getTransactions(
                 id, filter, range.from(), range.to(), currency, types, securityUuid, search, sortBy, sortDir, limit, offset);
-        }).query(FILTER, FROM, TO, CURRENCY,
+        }).query(FILTER, LIST_FROM, TO, CURRENCY,
             ApiParam.string("type", "Comma-separated transaction types (e.g. BUY,SELL)"),
             ApiParam.string("securityUuid", "Only transactions of this security"),
             ApiParam.string("search", "Text search over security, account, depot and note"),

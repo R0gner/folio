@@ -35,5 +35,6 @@ Preconditions:
 
 - The `Difference` line is not a Folio bug: PP rounds every converted booking (a few cents), values a trade in a foreign currency with the booked exchange rate but the holding with the day's rate, and counts no gain on shares that were never bought (`oversell`: 267.85 EUR). PP desktop hides the gap.
 - `Initial value` is the close of the period's first day; that day's bookings are part of it. With `Max` it is the day before the first booking, so 0.
+- Earnings, fees and taxes here equal the totals on the Dividends page for the same period: all reports leave out the bookings of the start day. Only the transactions list (`GET /transactions?from=`) includes it.
 - The first and the last month count in full, also when the period starts or ends inside them (as PP's heatmap); the year's total covers the same months.
 - Deliveries count as deposits and removals, as in PP. With a depot filter, a purchase paid from an account outside the filter is a delivery too.
