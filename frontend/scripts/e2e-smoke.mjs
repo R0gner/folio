@@ -20,6 +20,7 @@
  * entries no scenario needs); review the diff.
  */
 import fs from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -27,7 +28,7 @@ import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
 import { api, change, createDashboard, createPlans, detailIds, executablePath, GROUPED_TRADES, groupTrades, launch, navRoutes, openShareImage, routes, settler, writeProtectedFile } from './e2e-shared.mjs';
-import { waitUntil } from './wait.mjs';
+import { limiter, waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -2741,25 +2742,27 @@ try {
   for (const { fileId, routeList, security, category, dashboard, depot, account, plan } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
     const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
+    // Side by side, but not all at once: two dozen pages on a CI runner's four cores stall each other into timeouts.
+    const atOnce = limiter(Math.max(6, availableParallelism()));
     const [perCombo, ...others] = await Promise.all([
-      Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t))),
-      checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
-      checkShareImage(browser, baseUrl, fileId, security ? routeList.filter(isShared) : []),
-      checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
-      security && category && routeList.includes('/holdings') ? checkGroupedHoldings(browser, baseUrl, fileId) : [],
-      routeList.includes('/accounts') ? checkPanes(browser, baseUrl, fileId, '/accounts', 'folio.split.accounts') : [],
-      security && routeList.includes('/data/securities') ? checkPanes(browser, baseUrl, fileId, `/data/securities/${security}`, 'folio.mask.listWidth') : [],
-      routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
-      !READ_ONLY && routeList.includes('/settings') ? checkRulesBar(browser, baseUrl, fileId) : [],
-      routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
-      routeList.includes('/dividends') ? checkEmptyPeriod(browser, baseUrl, fileId) : [],
-      launched && routeList.includes('/dividends') ? checkDividendTotal(browser, baseUrl, fileId) : [],
-      security && routeList.includes('/data/securities') ? checkWideLists(browser, baseUrl, fileId) : [],
-      READ_ONLY ? [] : checkNewDrafts(browser, baseUrl, fileId, NEW_DRAFTS.filter((list) => routeList.includes(list))),
-      wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
-      wizard ? checkNewSecurityDesktop(browser, baseUrl, fileId, security) : [],
-      dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
-      depot && dashboard && routeList.includes(`/dashboards/${dashboard}`) ? checkTileLinks(browser, baseUrl, fileId, depot) : [],
+      Promise.all(combos.map(([v, t]) => atOnce(() => checkCombo(browser, baseUrl, fileId, routeList, v, t)))),
+      atOnce(() => checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes)),
+      atOnce(() => checkShareImage(browser, baseUrl, fileId, security ? routeList.filter(isShared) : [])),
+      atOnce(() => checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r)))),
+      security && category && routeList.includes('/holdings') ? atOnce(() => checkGroupedHoldings(browser, baseUrl, fileId)) : [],
+      routeList.includes('/accounts') ? atOnce(() => checkPanes(browser, baseUrl, fileId, '/accounts', 'folio.split.accounts')) : [],
+      security && routeList.includes('/data/securities') ? atOnce(() => checkPanes(browser, baseUrl, fileId, `/data/securities/${security}`, 'folio.mask.listWidth')) : [],
+      routeList.includes('/settings') ? atOnce(() => checkTheme(browser, baseUrl, fileId, security)) : [],
+      !READ_ONLY && routeList.includes('/settings') ? atOnce(() => checkRulesBar(browser, baseUrl, fileId)) : [],
+      routeList.includes('/dividends') ? atOnce(() => checkEarningsMatrix(browser, baseUrl, fileId)) : [],
+      routeList.includes('/dividends') ? atOnce(() => checkEmptyPeriod(browser, baseUrl, fileId)) : [],
+      launched && routeList.includes('/dividends') ? atOnce(() => checkDividendTotal(browser, baseUrl, fileId)) : [],
+      security && routeList.includes('/data/securities') ? atOnce(() => checkWideLists(browser, baseUrl, fileId)) : [],
+      READ_ONLY ? [] : atOnce(() => checkNewDrafts(browser, baseUrl, fileId, NEW_DRAFTS.filter((list) => routeList.includes(list)))),
+      wizard ? atOnce(() => checkNewSecurity(browser, baseUrl, fileId, security)) : [],
+      wizard ? atOnce(() => checkNewSecurityDesktop(browser, baseUrl, fileId, security)) : [],
+      dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? atOnce(() => checkDashboardEditor(browser, baseUrl, fileId, dashboard)) : [],
+      depot && dashboard && routeList.includes(`/dashboards/${dashboard}`) ? atOnce(() => checkTileLinks(browser, baseUrl, fileId, depot)) : [],
     ]);
     // On its own: its writes would reload what the other checks look at.
     if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));
