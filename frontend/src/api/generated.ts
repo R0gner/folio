@@ -887,7 +887,14 @@ export interface ImportResultLine {
 
 export type ImportStreamLine = ImportFileLine | ImportResultLine | ImportErrorLine;
 
+export interface ImportTargetAccount {
+  currency: string;
+  accountUuid: string | null;
+}
+
 export interface ImportedFileSummary {
+  /** Names the document by its content, for a target of its own */
+  document: string;
   filename: string;
   extractorLabel: string | null;
   /** CSV read by Portfolio Performance's general importer: the kind of rows, e.g. account-transaction */
@@ -897,6 +904,10 @@ export interface ImportedFileSummary {
   errors: string[];
   /** The same errors with a code and their values, for display */
   problems: ImportProblem[];
+  /** Depot its bookings go to; null while the file is only analyzed */
+  portfolioUuid: string | null;
+  /** Cash account per currency of its bookings */
+  accounts: ImportTargetAccount[];
 }
 
 export interface ImportedItemPreview {
@@ -923,6 +934,12 @@ export interface ImportedItemPreview {
   /** Earlier file of the same batch with byte-identical content; such items are never booked */
   sameDocumentAs: string | null;
   warnings: string[];
+  /** Depot it goes to; null when it needs none */
+  portfolioUuid: string | null;
+  /** Cash account it goes to; null when it needs none */
+  accountUuid: string | null;
+  /** What the portfolio file has none of, so the item cannot be imported: a cash account in its currency, or a depot */
+  missingTarget: 'account' | 'depot' | null;
 }
 
 export interface InstrumentDetail {

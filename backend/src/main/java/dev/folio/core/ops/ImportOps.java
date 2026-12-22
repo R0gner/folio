@@ -4,6 +4,7 @@ import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.model.ImportModels.ImportCoreResult;
 import dev.folio.core.model.ImportModels.ImportOptions;
+import dev.folio.core.model.ImportModels.ImportTarget;
 import dev.folio.core.model.ImportModels.UploadedFile;
 import java.io.IOException;
 import java.util.List;
@@ -19,9 +20,13 @@ public final class ImportOps {
     public record PdfInput(
         @Doc(value = "Broker PDF documents (contract notes, dividend notices).", required = true) List<UploadedFile> files,
         @Doc("Target depot UUID. Defaults to the first active depot.") String portfolioUuid,
-        @Doc("Target cash account UUID. Defaults to the depot's reference account.") String accountUuid,
+        @Doc("Target cash account UUID. A booking in another currency goes to an account in that currency. Defaults to the depot's reference account.") String accountUuid,
+        @Doc("Targets for single documents or banks; everything else goes to portfolioUuid and accountUuid.") List<ImportTarget> targets,
         @Doc("Skip documents PP recognises as already booked. Default true.") Boolean skipDuplicates,
-        @Doc(ITEMS_DOC) List<String> items
+        @Doc(ITEMS_DOC) List<String> items,
+        @Doc("Book purchases and sales as deliveries, without a cash account. Default false.") Boolean convertToDelivery,
+        @Doc("Book a withdrawal of the same amount for every dividend. Default false.") Boolean removeDividends,
+        @Doc("Keep the notes from the documents, such as order numbers. Default true.") Boolean importNotes
     ) {}
 
     public record CsvInput(
@@ -33,9 +38,13 @@ public final class ImportOps {
         @Doc("Language of the caller's UI, e.g. de or en. Only decides the decimal separator when every value of "
             + "the file's amount columns is ambiguous, such as 1.234.") String language,
         @Doc("Target depot UUID. Defaults to the first active depot.") String portfolioUuid,
-        @Doc("Target cash account UUID. Defaults to the depot's reference account.") String accountUuid,
+        @Doc("Target cash account UUID. A booking in another currency goes to an account in that currency. Defaults to the depot's reference account.") String accountUuid,
+        @Doc("Targets for single documents or banks; everything else goes to portfolioUuid and accountUuid.") List<ImportTarget> targets,
         @Doc("Skip rows PP recognises as already booked. Default true.") Boolean skipDuplicates,
-        @Doc(ITEMS_DOC) List<String> items
+        @Doc(ITEMS_DOC) List<String> items,
+        @Doc("Book purchases and sales as deliveries, without a cash account. Default false.") Boolean convertToDelivery,
+        @Doc("Book a withdrawal of the same amount for every dividend. Default false.") Boolean removeDividends,
+        @Doc("Keep the notes from the documents, such as order numbers. Default true.") Boolean importNotes
     ) {}
 
     static List<Operation<?>> all(PortfolioImportAdapter adapter) {
@@ -43,12 +52,14 @@ public final class ImportOps {
             Operation.of("import.pdf", "Import broker PDFs with Portfolio Performance's bank extractors.",
                 PdfInput.class, "PDF_IMPORTED",
                 (client, in, ctx) -> outcome(run(() -> adapter.importPdf(client, in.files(),
-                    ImportOptions.of(in.portfolioUuid(), in.accountUuid(), in.skipDuplicates(), in.items()),
+                    new ImportOptions(in.portfolioUuid(), in.accountUuid(), in.targets(), in.skipDuplicates(), in.items(),
+                        in.convertToDelivery(), in.removeDividends(), in.importNotes()),
                     ctx::report)))),
             Operation.of("import.csv", "Import a broker CSV export.",
                 CsvInput.class, "CSV_IMPORTED",
                 (client, in, ctx) -> outcome(run(() -> adapter.importCsv(client, in.file(), in.preset(), in.numberFormat(), in.language(),
-                    ImportOptions.of(in.portfolioUuid(), in.accountUuid(), in.skipDuplicates(), in.items())))))
+                    new ImportOptions(in.portfolioUuid(), in.accountUuid(), in.targets(), in.skipDuplicates(), in.items(),
+                        in.convertToDelivery(), in.removeDividends(), in.importNotes())))))
         );
     }
 

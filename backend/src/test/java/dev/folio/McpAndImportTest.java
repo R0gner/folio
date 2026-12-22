@@ -393,7 +393,7 @@ class McpAndImportTest {
                 2025-01-15;BUY;100;EUR;10;XFZZZZZZZZZ9;Wanted fund
                 2025-01-16;BUY;200;EUR;10;XFYYYYYYYYY8;Unwanted fund
                 2025-01-17;DEPOSIT;300;EUR;;;
-                2025-01-18;DEPOSIT;400;USD;;;
+                2025-01-18;DEPOSIT;400;SEK;;;
                 """;
             JsonNode preview = csvPreview(http, app.baseUrl(), "generic", csv);
             assertEquals(4, preview.get("items").size(), preview.toString());
@@ -401,9 +401,8 @@ class McpAndImportTest {
             String deposit = preview.at("/items/2/id").asText();
             String wrongCurrency = preview.at("/items/3/id").asText();
             assertTrue(preview.at("/items/0/importable").asBoolean(), preview.toString());
-            // The target account is in EUR: PP calls that an error, so nobody can pick it, and nothing is booked.
+            // No account in that currency: nobody can pick it, and nothing is booked.
             assertFalse(preview.at("/items/3/importable").asBoolean(), preview.toString());
-            assertFalse(preview.at("/items/3/warnings").isEmpty(), preview.toString());
 
             for (String bad : new String[] {wrongCurrency, "0-1"}) {
                 HttpResponse<String> refused = postCsv(http, url + "false&items=" + buy + "," + bad, csv);
@@ -430,6 +429,97 @@ class McpAndImportTest {
             JsonNode rest = JSON.readTree(postCsv(http, url + "false", csv).body());
             assertEquals(1, rest.get("importedCount").asInt(), rest.toString());
             assertEquals(2, rest.get("skippedDuplicates").asInt(), rest.toString());
+        }
+    }
+
+    private static JsonNode change(HttpClient http, String base, String changes) throws Exception {
+        HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/changes"))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("{\"changes\":[" + changes + "]}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertTrue(res.statusCode() < 300, res.body());
+        return JSON.readTree(res.body());
+    }
+
+    private static JsonNode transactions(HttpClient http, String base) throws Exception {
+        return JSON.readTree(http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/files/sample/transactions?limit=500")).GET().build(),
+            HttpResponse.BodyHandlers.ofString()).body());
+    }
+
+    @Test
+    void importBooksEachCurrencyIntoAnAccountInItAndSaysWhenThereIsNone() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String csv = "Date;Type;Value;Transaction Currency\n2025-01-17;DEPOSIT;300;EUR\n2025-01-18;DEPOSIT;400;SEK\n";
+            JsonNode before = csvPreview(http, app.baseUrl(), "generic", csv);
+            assertEquals("account", before.at("/items/1/missingTarget").asText(), before.toString());
+            assertFalse(before.at("/items/1/importable").asBoolean(), before.toString());
+            assertTrue(before.at("/items/0/missingTarget").isNull(), before.toString());
+            assertEquals("SEK", before.at("/files/0/accounts/1/currency").asText(), before.toString());
+            assertTrue(before.at("/files/0/accounts/1/accountUuid").isNull(), before.toString());
+
+            change(http, app.baseUrl(), """
+                {"op":"account.create","input":{"name":"Kronor","currency":"SEK"}},
+                {"op":"account.create","input":{"name":"More kronor","currency":"SEK"}}""");
+            JsonNode accounts = JSON.readTree(http.send(HttpRequest.newBuilder(URI.create(app.baseUrl() + "/api/v1/files/sample/accounts"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString()).body()).get("accounts");
+            Map<String, String> uuids = new java.util.HashMap<>();
+            for (JsonNode a : accounts) uuids.put(a.get("name").asText(), a.get("uuid").asText());
+
+            JsonNode after = csvPreview(http, app.baseUrl(), "generic", csv);
+            assertEquals(uuids.get("Kronor"), after.at("/items/1/accountUuid").asText(), after.toString());
+            assertTrue(after.at("/items/1/importable").asBoolean(), after.toString());
+
+            // Chosen for this document; its other currency keeps the default.
+            String targets = java.net.URLEncoder.encode("[{\"document\":\"" + after.at("/files/0/document").asText()
+                + "\",\"accountUuids\":[\"" + uuids.get("More kronor") + "\"]},{\"bank\":\"Other\",\"accountUuids\":[]}]", StandardCharsets.UTF_8);
+            String url = app.baseUrl() + "/api/v1/files/sample/import/csv?preset=generic&dryRun=";
+            JsonNode done = JSON.readTree(postCsv(http, url + "false&targets=" + targets, csv).body());
+            assertEquals(2, done.get("importedCount").asInt(), done.toString());
+            assertEquals(uuids.get("More kronor"), done.at("/items/1/accountUuid").asText(), done.toString());
+            assertEquals(after.at("/items/0/accountUuid").asText(), done.at("/items/0/accountUuid").asText(), done.toString());
+            assertEquals(uuids.get("More kronor"), done.at("/files/0/accounts/1/accountUuid").asText(), done.toString());
+
+            HttpResponse<String> broken = postCsv(http, url + "true&targets=nonsense", csv);
+            assertEquals(400, broken.statusCode(), broken.body());
+        }
+    }
+
+    @Test
+    void importOptionsBookDeliveriesWithdrawDividendsAndLeaveNotesOut() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String csv = """
+                Date;Type;Value;Transaction Currency;Shares;ISIN;Security Name;Fees;Note
+                2025-01-15;BUY;100;EUR;10;XFZZZZZZZZZ9;Fund;1;Order 1
+                2025-02-15;Dividend;7;EUR;10;XFZZZZZZZZZ9;Fund;;Payout 2
+                """;
+            String url = app.baseUrl() + "/api/v1/files/sample/import/csv?preset=generic&convertToDelivery=true&removeDividends=true"
+                + "&importNotes=false&dryRun=";
+            JsonNode preview = JSON.readTree(postCsv(http, url + "true", csv).body());
+            assertEquals("DELIVERY_INBOUND", preview.at("/items/0/type").asText(), preview.toString());
+            assertTrue(preview.at("/items/0/accountUuid").isNull(), preview.toString());
+            assertFalse(preview.at("/items/0/portfolioUuid").isNull(), preview.toString());
+
+            JsonNode done = JSON.readTree(postCsv(http, url + "false", csv).body());
+            assertEquals(2, done.get("importedCount").asInt(), done.toString());
+            java.util.List<String> booked = new java.util.ArrayList<>();
+            for (JsonNode t : transactions(http, app.baseUrl()).get("transactions")) {
+                String day = t.get("date").asText().substring(0, 10);
+                if (day.equals("2025-01-15") || day.equals("2025-02-15")) {
+                    booked.add(t.get("type").asText() + " " + t.get("amount").asDouble() + " " + t.path("note").asText(""));
+                }
+            }
+            java.util.Collections.sort(booked);
+            assertEquals(3, booked.size(), booked.toString());
+            assertTrue(booked.get(0).startsWith("DELIVERY_INBOUND 100.0"), booked.toString());
+            assertTrue(booked.get(1).startsWith("DIVIDENDS 7.0"), booked.toString());
+            assertTrue(booked.get(2).startsWith("REMOVAL 7.0"), booked.toString());
+            assertFalse(booked.toString().contains("Order") || booked.toString().contains("Payout"), booked.toString());
+
+            // The purchase is recognised again, as a delivery and as a purchase.
+            JsonNode again = csvPreview(http, app.baseUrl(), "generic", csv);
+            assertTrue(again.at("/items/0/duplicate").asBoolean(), again.toString());
+            assertTrue(JSON.readTree(postCsv(http, url + "true", csv).body()).at("/items/0/duplicate").asBoolean());
         }
     }
 

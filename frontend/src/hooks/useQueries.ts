@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
+import { IS_DEMO_MODE, api, failWhenOffline, type ImportSettings } from '@/api/client';
 import type {
   BenchmarksResponse,
   Change,
@@ -1069,8 +1069,7 @@ export function useImportMutation() {
       files: File[];
       preset?: CsvImportPreset;
       dryRun: boolean;
-      portfolioUuid?: string;
-      accountUuid?: string;
+      settings?: ImportSettings;
       items?: string[];
       onFile?: (progress: ImportFileProgress) => void;
     }) => {
@@ -1080,8 +1079,7 @@ export function useImportMutation() {
           file: params.files[0],
           preset: params.preset,
           dryRun: params.dryRun,
-          portfolioUuid: params.portfolioUuid,
-          accountUuid: params.accountUuid,
+          settings: params.settings,
           items: params.items,
           source: 'web-ui',
           language,
@@ -1090,8 +1088,7 @@ export function useImportMutation() {
       return api.importPdf(selectedFileId, {
         files: params.files,
         dryRun: params.dryRun,
-        portfolioUuid: params.portfolioUuid,
-        accountUuid: params.accountUuid,
+        settings: params.settings,
         items: params.items,
         source: 'web-ui',
         onFile: params.onFile,
