@@ -95,6 +95,9 @@ export function PerformanceCalculation() {
   );
 }
 
+/** A gap of a few cents comes from adding rounded amounts, not from exchange rates or missing shares. */
+const ROUNDING = 0.1;
+
 function Line({
   line,
   day,
@@ -130,7 +133,11 @@ function Line({
           {t(`performance.line.${line.type}`)}
         </span>
         {day && <span className="block text-xs text-fg-muted tabular-nums">{formatDate(day, locale)}</span>}
-        {line.type === 'DIFFERENCE' && <span className="block text-xs text-fg-muted">{t('performance.differenceHint')}</span>}
+        {line.type === 'DIFFERENCE' && (
+          <span className="block text-xs text-fg-muted">
+            {t(Math.abs(line.amount) < ROUNDING ? 'performance.roundingHint' : 'performance.differenceHint')}
+          </span>
+        )}
       </span>
       <span
         className={cn('text-sm tabular-nums whitespace-nowrap', isValue ? 'font-semibold' : 'font-medium', tone(line.type, line.amount))}

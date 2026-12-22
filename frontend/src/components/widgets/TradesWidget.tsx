@@ -4,7 +4,8 @@ import { SecurityRows } from '@/components/domain/SecurityRows';
 import { EmptyState, ListSkeleton } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTradesQuery } from '@/hooks/useQueries';
-import { formatCurrency, formatDate, formatDurationDays } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
+import { formatTradeDuration } from '@/lib/tradeDuration';
 import { selectValue, type WidgetContentProps, type WidgetDefinition, type WidgetOptions } from './widget';
 import { WidgetHeader } from './WidgetHeader';
 
@@ -53,7 +54,7 @@ function TradesContent({ options, title, aside }: WidgetContentProps) {
               key: trade.id,
               uuid: trade.securityUuid,
               name: trade.securityName,
-              detail: `${formatDate(trade.exitDate ?? trade.entryDate, locale, 'short')} · ${formatDurationDays(trade.holdingPeriodDays, locale)}`,
+              detail: `${formatDate(trade.exitDate ?? trade.entryDate, locale, 'short')} · ${formatTradeDuration(trade, locale)}`,
               value: formatCurrency(trade.profitLoss, trade.currency, locale, { signed: true }),
               change: trade.returnPct,
             }))}
