@@ -1671,7 +1671,7 @@
   },
   "export": {
     "csv": "Als CSV herunterladen",
-    "csvSecurities": "Wertpapiere als CSV herunterladen",
+    "csvStatement": "Umsätze als CSV herunterladen",
     "csvQuotes": "Kurse als CSV herunterladen"
   }
 }

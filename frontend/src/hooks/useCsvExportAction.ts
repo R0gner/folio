@@ -5,7 +5,7 @@ import { csvExportUrl, IS_DEMO_MODE, triggerFileDownload, type CsvExportParams }
 import type { PageAction } from '@/lib/pageActions';
 import { usePortfolio } from './usePortfolioContext';
 
-type CsvExportLabelKey = 'export.csv' | 'export.csvSecurities' | 'export.csvQuotes';
+type CsvExportLabelKey = 'export.csv' | 'export.csvStatement' | 'export.csvQuotes';
 
 /**
  * Read-only "Download as CSV" entry for a page's top-bar ⋯ menu.

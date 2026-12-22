@@ -44,9 +44,9 @@ export function AccountsPage() {
   const selectedExists = Boolean(
     uuid && (data?.accounts.some((a) => a.uuid === uuid) || data?.portfolios.some((p) => p.uuid === uuid)),
   );
-  const exportAction = useCsvExportAction(
-    selectedExists && uuid ? { kind: 'account', uuid } : { kind: 'transactions' },
-  );
+  const exportAction = useCsvExportAction(selectedExists && uuid ? { kind: 'account', uuid } : null, {
+    labelKey: 'export.csvStatement',
+  });
   const actions = useMemo(
     () => (exportAction ? [...editActions, exportAction] : editActions),
     [editActions, exportAction],

@@ -1671,7 +1671,7 @@
   },
   "export": {
     "csv": "Download as CSV",
-    "csvSecurities": "Download securities as CSV",
+    "csvStatement": "Download statement as CSV",
     "csvQuotes": "Download quotes as CSV"
   }
 }
