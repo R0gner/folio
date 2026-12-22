@@ -4,7 +4,7 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { useRebalancingQuery } from '@/hooks/useQueries';
 import { hasTargetWeights } from '@/lib/rebalancing';
 import { TaxonomyTile } from './TaxonomyTile';
-import { reportOf, TAXONOMY_OPTION, useTileTaxonomy } from './useTileTaxonomy';
+import { reportOf, TAXONOMY_OPTION, useTaxonomyLink, useTileTaxonomy } from './useTileTaxonomy';
 import type { WidgetContentProps, WidgetDefinition, WidgetOptions } from './widget';
 
 function useReport(options: WidgetOptions) {
@@ -37,7 +37,7 @@ export const rebalancingWidget: WidgetDefinition = {
   defaultWidth: 6,
   options: [TAXONOMY_OPTION],
   placeholderClassName: 'min-h-[300px]',
-  moreTo: '/taxonomies?tab=rebalancing',
+  useMoreTo: (options) => useTaxonomyLink('/taxonomies?tab=rebalancing', options),
   unscoped: 'period',
   useReport,
   Content: RebalancingContent,

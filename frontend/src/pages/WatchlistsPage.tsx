@@ -20,6 +20,7 @@ import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/component
 import { Snackbar } from '@/components/ui/Snackbar';
 import { SplitView } from '@/components/ui/SplitView';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { useLinkParams } from '@/hooks/useLinkParams';
 import { useLiveSecurities } from '@/hooks/useLive';
 import { usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
@@ -43,6 +44,9 @@ const WATCHLISTS_PATH = '/watchlists';
 
 type Dialog = 'create' | 'delete' | 'columns' | 'switch' | 'add' | null;
 
+/** What a link here hands over: the name of a watchlist. */
+const LINK_PARAMS = ['list'];
+
 /**
  * Portfolio Performance's watchlists. Wide screens: the lists on the left, the open one on the right;
  * narrower ones show the open list, its name switches lists. Entries are object rows to the security
@@ -58,6 +62,8 @@ export function WatchlistsPage() {
     isValid: isString,
     storage: 'local',
   });
+  const applyLink = useCallback((params: URLSearchParams) => setSelectedName(params.get('list') ?? ''), [setSelectedName]);
+  useLinkParams(LINK_PARAMS, applyLink);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [renaming, setRenaming] = useState(false);
   const picked = usePickedSecurity(WATCHLISTS_PATH);

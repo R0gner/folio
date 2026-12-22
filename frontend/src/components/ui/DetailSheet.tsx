@@ -51,6 +51,8 @@ export function RowSheet<T>({
 
 export interface DetailField {
   label: string;
+  /** Small text below the label: what it alone would leave open. */
+  hint?: string;
   /** `null`, `undefined` and `''` hide the field, so callers can list every field unconditionally. */
   value: ReactNode;
   /** Monospace + wrap anywhere (ids, hashes). */
@@ -87,7 +89,10 @@ export function DetailFields({ fields }: { fields: DetailField[] }) {
       {shown.map((f, i) => (
         // Attributes carry names the user chose, so a label can appear twice.
         <div key={`${f.label} ${i}`} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-          <dt className="text-fg-muted shrink-0 max-w-[60%] break-words">{f.label}</dt>
+          <dt className="text-fg-muted shrink-0 max-w-[60%] break-words">
+            {f.label}
+            {f.hint && <span className="mt-0.5 block text-xs text-fg-subtle">{f.hint}</span>}
+          </dt>
           <dd
             className={cn(
               'flex items-baseline justify-end gap-1 text-right text-fg tabular-nums min-w-0',

@@ -73,7 +73,7 @@ export const tradesWidget: WidgetDefinition = {
   options: OPTIONS,
   placeholderClassName: 'min-h-[340px]',
   defaultTitle: (options, t) => t(`dashboards.trades.${statusOf(options)}`),
-  moreTo: '/trades',
+  useMoreTo: (options) => `/trades?status=${statusOf(options)}`,
   unscoped: 'period',
   useReport,
   Content: TradesContent,

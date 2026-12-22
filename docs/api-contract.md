@@ -965,7 +965,7 @@ Target against actual value of every category, and what to buy or sell to get th
   ]
 }
 ```
-- `totalValue` is the value of everything assigned; `unassignedValue` is left out of the targets.
+- `totalValue` is the value of everything assigned; `unassignedValue` is left out of the targets and is the same as in `/taxonomies`. Something assigned to more than 100 % counts in `totalValue` with more than its value, as in PP.
 - `targetWeight` and `actualWeight` are shares of the parent category. Securities assigned to a category beside its sub-categories are taken off before the rest is shared out, so `targetValue` can differ from `targetWeight` × the parent's target.
 - `change` is target minus actual: positive = buy, negative = sell. The amounts of the categories are independent of whether a security can move them.
 - `weightsComplete: false`: the weights of the (sub-)categories do not add up to 100 %, so the amounts do not cancel out.
