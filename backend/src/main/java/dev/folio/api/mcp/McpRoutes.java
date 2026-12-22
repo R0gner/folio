@@ -194,7 +194,7 @@ public class McpRoutes {
 
     private Object dispatchTool(String name, JsonNode args) throws Exception {
         return switch (name) {
-            case "folio_list_files" -> Map.of("files", registry.listFiles());
+            case "folio_list_files" -> Map.of("files", registry.listFiles(), "locked", registry.lockedFiles());
             case "folio_list_accounts" -> reports(args).getAccounts(
                 reqStr(args, "fileId"), optDate(args, "asOf"), optCurrency(args));
             case "folio_get_ledger" -> calculations.getLedger(
@@ -504,7 +504,7 @@ public class McpRoutes {
 
     private List<Map<String, Object>> buildToolDefinitions() {
         List<Map<String, Object>> tools = new ArrayList<>();
-        tools.add(tool("folio_list_files", "List all discovered Portfolio Performance files.", objSchema(Map.of(), List.of())));
+        tools.add(tool("folio_list_files", "List all discovered Portfolio Performance files. `locked`: password protected files that are not open; only the user can open them in Folio's web UI, never ask for the password.", objSchema(Map.of(), List.of())));
         tools.add(tool("folio_list_accounts", "List depots (portfolios) and cash accounts in a file.",
             objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_ledger", "Statement of one cash account (balance + transactions with running balance) or depot (current positions + transactions), newest first. Use it to reconcile Folio against a real broker account.",

@@ -115,6 +115,8 @@ Standard problem types:
 - `not-found` (404)
 - `conflict` (409 — e.g. optimistic `mtime`/hash conflict during save, duplicate transaction/ISIN, or codes `rules-changed` / `keys-changed` / `dashboards-changed`: a settings write whose `expectedVersion` is no longer current, see "Settings versions")
 - `unprocessable-entity` (422 — batch transaction validation error; atomic abort with zero mutation)
+- `locked` (423 — the file is password protected and not open)
+- `too-many-attempts` (429 — too many wrong passwords in a row)
 - `internal-error` (500)
 
 ---
@@ -153,9 +155,14 @@ Lists all discovered `.portfolio` and `.xml` files in `FOLIO_DATA_DIR`.
       "transactionsCount": 420,
       "encrypted": false
     }
-  ]
+  ],
+  "locked": [{ "id": "private", "name": "Private.portfolio" }]
 }
 ```
+`locked`: password protected files that are not open (no matching `FOLIO_FILE_PASSWORDS` entry, nobody entered the password since Folio started, or the password was changed outside Folio). Every other request for such a file is `423` with `file-locked` (`name`).
+
+### `POST /api/v1/files/{id}/unlock`
+Opens a locked file with `{ "password": "..." }` and returns its summary. It is then open for every client until Folio restarts; Folio keeps the password in memory to save the file with it, and never writes or logs it (ADR 0010). Wrong password → `422 file-password-wrong`; after five in a row every further try has to wait a minute, `429 file-password-attempts` (`seconds`). A file that is already open is returned as it is. Works in read-only mode. Not available over MCP.
 
 ### `POST /api/v1/files`
 Creates a new, empty file in `FOLIO_DATA_DIR` and loads it. Body: `name` (file name without extension,
@@ -171,7 +178,8 @@ Copies an existing Portfolio Performance file into `FOLIO_DATA_DIR` and loads it
 screen uses it). Multipart, one field `file` (`*.portfolio` or `*.xml`, at most 200 MB), optional `source`.
 The name is kept, minus characters outside letters/digits/space/`_`/`-`/`.`. The upload is loaded once
 before it lands in the folder, so a broken file never appears there: not a PP file → `422 file-invalid`;
-encrypted without a matching `FOLIO_FILE_PASSWORDS` entry → `422 file-encrypted`; too large →
+encrypted, without the form field `password` or a matching `FOLIO_FILE_PASSWORDS` entry → `422 file-encrypted`, with a wrong
+one → `422 file-password-wrong`; too large →
 `422 file-too-large`; same name (case-insensitive) → `409 file-exists`. Returns `201` with the file summary
 as in `GET /files`. Audited as `FILE_IMPORTED`.
 
@@ -1256,7 +1264,7 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 | `POST /api/v1/quote-sources/pp/logout` | | status |
 
 ### `GET /api/v1/notices` (UI: "Meldungen" / Alerts)
-Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key and whose prices count: held, watched, in an active savings plan or an exchange rate), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT), `search-source-failed` (a source with a stored key failed `count` ≥ 3 searches in a row, `detail` = its last error; gone after the next search that works or a key change), `file-unreadable` (a loaded file changed on disk and no longer parses; `sourceName` = file name, `detail` and `items[0].detail` = the parse error, `items[0].fileId`; Folio keeps serving the last loaded state, writes answer `409 file-unreadable`; gone once the file loads again). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
+Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key and whose prices count: held, watched, in an active savings plan or an exchange rate), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT), `search-source-failed` (a source with a stored key failed `count` ≥ 3 searches in a row, `detail` = its last error; gone after the next search that works or a key change), `file-unreadable` (a loaded file changed on disk and no longer parses; `sourceName` = file name, `detail` and `items[0].detail` = the parse error, `items[0].fileId`; Folio keeps serving the last loaded state, writes answer `409 file-unreadable`; gone once the file loads again), `file-locked` (a password protected file that is not open: no prices, no planned bookings, nothing readable until the user enters its password; `sourceName` = file name, `items[0].fileId`). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
 
 - `POST /api/v1/notices/errors/{id}/resolve` marks one error done; `POST /api/v1/notices/errors/resolve` all. Both return the list.
 

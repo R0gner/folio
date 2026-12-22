@@ -80,8 +80,8 @@ export function launch(runId, scenario, extra = []) {
   const run = (cmd) => spawnSync('node', [CTRL, ...cmd], { encoding: 'utf8' });
   const res = run(['launch', '--run-id', runId, '--scenario', scenario, ...extra]);
   if (res.status !== 0) throw new Error(`control-folio launch failed:\n${res.stderr}${res.stdout}`);
-  const { baseUrl, statePath } = JSON.parse(res.stdout.slice(res.stdout.indexOf('{')));
-  return { baseUrl, stop: () => run(['cleanup', '--state', statePath]) };
+  const { baseUrl, statePath, dataDir } = JSON.parse(res.stdout.slice(res.stdout.indexOf('{')));
+  return { baseUrl, dataDir, stop: () => run(['cleanup', '--state', statePath]) };
 }
 
 /** Opens "Share image" from the page's ⋯ menu and waits for the preview; null where the page shares nothing. */
@@ -104,6 +104,13 @@ export async function openShareImage(page, phone) {
   // Closed, the menu stays in the page for a moment; a caller reading all texts would sometimes find its entries.
   await page.waitForFunction((node) => !node.isConnected, menuNode, { timeout: 3000 });
   return sheet;
+}
+
+/** Writes a small generated portfolio with a password into the data folder of an instance the script started. */
+export function writeProtectedFile(file, password) {
+  const bin = path.join(root, 'backend/build/install/folio-backend/bin/folio-fixtures');
+  const res = spawnSync(bin, ['edge-basic', '--out', file, '--password', password], { encoding: 'utf8' });
+  if (res.status !== 0) throw new Error(`folio-fixtures failed:\n${res.stderr}`);
 }
 
 export async function api(baseUrl, p) {

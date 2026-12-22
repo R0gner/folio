@@ -748,6 +748,7 @@ export interface FileSummary {
 
 export interface FilesResponse {
   files: FileSummary[];
+  locked: LockedFile[];
 }
 
 export interface HealthResponse {
@@ -1245,6 +1246,11 @@ export interface LiveSettingsRequest {
   enabled?: boolean;
 }
 
+export interface LockedFile {
+  id: string;
+  name: string;
+}
+
 export interface LoginCompleteRequest {
   redirectUrl?: string;
 }
@@ -1289,7 +1295,7 @@ export interface MonthlyReturnsReport {
 
 export interface Notice {
   id: string;
-  kind: 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed' | 'quote-feed-discontinued' | 'search-source-failed' | 'file-unreadable';
+  kind: 'quote-source-missing' | 'quote-source-expired' | 'quote-key-rejected' | 'quote-refresh-failed' | 'quote-feed-discontinued' | 'search-source-failed' | 'file-unreadable' | 'file-locked';
   severity: 'warning' | 'error';
   count: number;
   sourceId: string | null;
@@ -2259,6 +2265,10 @@ export interface TypeState {
   target: string | null;
   kind: string | null;
   writable: boolean;
+}
+
+export interface UnlockFileRequest {
+  password?: string;
 }
 
 export interface UpdateInput {

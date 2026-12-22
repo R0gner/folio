@@ -45,6 +45,8 @@ public record ProblemDetail(
         if (e instanceof ForbiddenOriginException) return coded(instance, 403, "forbidden-origin", "Forbidden origin", e);
         if (e instanceof ReadOnlyException) return coded(instance, 403, "read-only", "Read-only mode enabled", e);
         if (e instanceof ServiceUnavailableException) return coded(instance, 503, "service-unavailable", "Portfolio temporarily unavailable", e);
+        if (e instanceof FileLockedException) return coded(instance, 423, "locked", "File is locked", e);
+        if (e instanceof TooManyAttemptsException) return coded(instance, 429, "too-many-attempts", "Too many attempts", e);
         if (e instanceof PortfolioNotFoundException) return coded(instance, 404, "not-found", "Resource not found", e);
         if (e instanceof InvalidQueryException) return coded(instance, 400, "bad-request", "Invalid request", e);
         if (e instanceof ValidationException) return coded(instance, 422, "unprocessable-entity", "Validation failed", e);

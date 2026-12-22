@@ -28,6 +28,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.SaveFlag;
@@ -41,8 +42,22 @@ import org.eclipse.core.runtime.NullProgressMonitor;
  */
 public class PortfolioClientAdapter {
 
+    /** The file is encrypted and the password does not open it. */
+    public static final class WrongPasswordException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        WrongPasswordException(IOException cause) {
+            super("Wrong password", cause);
+        }
+    }
+
     public Client load(Path path, char[] password) throws IOException {
-        return ClientFactory.load(path.toFile(), password, new NullProgressMonitor());
+        try {
+            return ClientFactory.load(path.toFile(), password, new NullProgressMonitor());
+        } catch (IOException e) {
+            if (Messages.MsgIncorrectPassword.equals(e.getMessage())) throw new WrongPasswordException(e);
+            throw e;
+        }
     }
 
     /**
@@ -65,7 +80,10 @@ public class PortfolioClientAdapter {
      */
     public String save(Client client, Path targetFile, char[] password) throws IOException {
         if (password != null && password.length > 0) {
-            ClientFactory.saveAs(client, targetFile.toFile(), password, EnumSet.of(SaveFlag.ENCRYPTED, SaveFlag.BINARY));
+            // Without the flag PP writes AES-128, also for a file that came with AES-256.
+            EnumSet<SaveFlag> flags = EnumSet.of(SaveFlag.ENCRYPTED, SaveFlag.BINARY);
+            if (PpBinaryZipWriter.saveFlags(client).contains(SaveFlag.AES256)) flags.add(SaveFlag.AES256);
+            ClientFactory.saveAs(client, targetFile.toFile(), password, flags);
             return null;
         } else if (targetFile.getFileName().toString().endsWith(".xml")
                 || targetFile.getFileName().toString().contains(".xml.")) {
@@ -82,6 +100,12 @@ public class PortfolioClientAdapter {
     /** Writes a brand-new file: PP compressed binary format (what PP itself loads back), or XML when {@code xml}. */
     public void saveNew(Client client, Path targetFile, boolean xml) throws IOException {
         ClientFactory.saveAs(client, targetFile.toFile(), null, xml ? EnumSet.of(SaveFlag.XML) : EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED));
+    }
+
+    /** Writes a brand-new password protected file, AES-256 like PP desktop. */
+    public void saveNew(Client client, Path targetFile, char[] password) throws IOException {
+        ClientFactory.saveAs(client, targetFile.toFile(), password,
+            EnumSet.of(SaveFlag.ENCRYPTED, SaveFlag.BINARY, SaveFlag.AES256));
     }
 
     public AccountsSummary computeAccounts(String fileId, Client client, LocalDate asOf, String currency) {

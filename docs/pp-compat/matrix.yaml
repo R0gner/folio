@@ -179,9 +179,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Öffnen nur mit Passwort aus FOLIO_FILE_PASSWORDS (Env), kein Passwortdialog
+    status: done
+    since: 0.5.0
+    note: Passwort wird in der Oberfläche abgefragt und nur bis zum Neustart gemerkt (oder FOLIO_FILE_PASSWORDS)
   edit:
     status: open
     since: null
@@ -189,7 +189,7 @@ features:
   api:
     status: partial
     since: 0.1.0
-    note: verschlüsselte Dateien lesbar nur mit Passwort aus FOLIO_FILE_PASSWORDS; kein Verschlüsseln
+    note: 'POST /files/{id}/unlock; Speichern behält Passwort und Schlüssellänge; kein Verschlüsseln'
   sources:
   - 'handbuch: en/reference/file/save.md'
   - 'client: PasswordDialog'

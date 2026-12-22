@@ -63,6 +63,27 @@ class FileLockCarrierTest {
         }
     }
 
+    /** Opening a password protected file takes one try at a time, and each may wait for a file. */
+    @Test
+    void theServerAnswersWhileManyTriesOfAPasswordWait() throws Exception {
+        try (TestApp app = TestApp.start(dir)) {
+            HttpRequest unlock = HttpRequest.newBuilder(URI.create(app.base + API + "/unlock")).timeout(Duration.ofSeconds(60))
+                .header("content-type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"password\":\"x\"}")).build();
+            CountDownLatch written = new CountDownLatch(1);
+            CompletableFuture<Void> write = write(app, written);
+            List<CompletableFuture<HttpResponse<String>>> waiting = new ArrayList<>();
+            try {
+                for (int i = 0; i < WAITING; i++) waiting.add(app.http.sendAsync(unlock, HttpResponse.BodyHandlers.ofString()));
+                Poll.until(() -> app.registry.require("sample").lock().hasQueuedThreads(), Duration.ofSeconds(5));
+                assertTrue(IntStream.range(0, 20).allMatch(i -> send(app, "/api/v1/health", 2).handle((response, e) -> e == null).join()));
+            } finally {
+                written.countDown();
+            }
+            write.get(10, TimeUnit.SECONDS);
+            for (CompletableFuture<HttpResponse<String>> tried : waiting) assertEquals(200, tried.get(30, TimeUnit.SECONDS).statusCode());
+        }
+    }
+
     /** Every GET of a file that needs no other id than that of a security. */
     private static List<String> reads(TestApp app, String security) throws Exception {
         List<String> paths = new ArrayList<>();

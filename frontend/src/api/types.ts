@@ -42,6 +42,7 @@ export type {
   ErrorEntry as ErrorLogEntry,
   FileSummary as PortfolioFileSummary,
   FilesResponse,
+  LockedFile as LockedPortfolioFile,
   HealthResponse,
   HoldingGroup,
   HoldingItem,

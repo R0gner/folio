@@ -1,21 +1,22 @@
 import { useState, type FormEvent } from 'react';
+import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { FileUnlockForm, PortfolioFileImport } from '@/components/domain/FileUnlock';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { DropZone } from '@/components/ui/DropZone';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
-import { useAddPortfolioFileMutation } from '@/hooks/useQueries';
+import { useAddPortfolioFileMutation, useLockedFiles } from '@/hooks/useQueries';
 
 const CURRENCIES = ['EUR', 'USD', 'CHF', 'GBP', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'JPY'];
 
 /** First start without any portfolio file: import one from Portfolio Performance or start a new one. */
 export function WelcomeScreen() {
   const { t } = useTranslation();
-  const importFile = useAddPortfolioFileMutation();
+  const locked = useLockedFiles();
 
   return (
     <main className="min-h-screen bg-bg px-4 py-10 md:py-16">
@@ -23,19 +24,21 @@ export function WelcomeScreen() {
         <div className="flex flex-col items-center text-center">
           <FolioLogo className="h-11 w-11 mb-3" />
           <h1 className="text-lg font-semibold tracking-tight text-fg">{t('welcome.title')}</h1>
-          <p className="text-xs text-fg-muted mt-1">{t('welcome.subtitle')}</p>
+          {locked.length === 0 && <p className="text-xs text-fg-muted mt-1">{t('welcome.subtitle')}</p>}
         </div>
 
+        {locked.map((file) => (
+          <Card key={file.id} className="p-4 space-y-3">
+            <h2 className="flex items-center gap-2 text-sm font-medium text-fg">
+              <Lock className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+              <span className="min-w-0 wrap-anywhere">{file.name}</span>
+            </h2>
+            <FileUnlockForm file={file} />
+          </Card>
+        ))}
+
         <Card className="p-4 space-y-3">
-          <DropZone
-            accept=".portfolio,.xml"
-            onFiles={(files) => importFile.mutate(files[0])}
-            title={t('welcome.importTitle')}
-            hint={t('welcome.importHint')}
-            buttonLabel={t('welcome.choose')}
-            busy={importFile.isPending}
-          />
-          <MutationError mutation={importFile} />
+          <PortfolioFileImport />
         </Card>
 
         <div className="flex items-center gap-3 text-xs text-fg-subtle" aria-hidden="true">

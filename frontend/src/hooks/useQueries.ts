@@ -29,6 +29,7 @@ import type {
   TradeLots,
   TradeResultFilter,
   TradeStatusFilter,
+  LockedPortfolioFile,
 } from '@/api/types';
 import { toDashboardInput } from '@/lib/dashboards';
 import { isPermanentError } from '@/lib/errors';
@@ -59,6 +60,7 @@ function reportPeriod(dateRange: { from?: IsoDate; to: IsoDate }, day: DayPeriod
 const LIST_STALE_TIME = 5 * 60_000;
 const LIST_GC_TIME = 10 * 60_000;
 const FILES_POLL_INTERVAL = 15_000;
+const NO_LOCKED_FILES: readonly LockedPortfolioFile[] = [];
 /** The first quotes of a new security arrive with a later revision, mostly within seconds: look for it this often. */
 const QUOTES_DUE_POLL_INTERVAL = 2_000;
 const QUOTES_DUE_FOR = 20_000;
@@ -83,6 +85,11 @@ export function useFilesQuery() {
     refetchOnWindowFocus: true,
     refetchInterval: IS_DEMO_MODE ? false : () => (Date.now() < quotesDueUntil ? QUOTES_DUE_POLL_INTERVAL : FILES_POLL_INTERVAL),
   });
+}
+
+/** Password protected files that are not open. Reads the list `useFilesQuery` keeps current, never asks itself. */
+export function useLockedFiles(): readonly LockedPortfolioFile[] {
+  return useQuery({ queryKey: ['files'], queryFn: () => api.getFiles(), enabled: false }).data?.locked ?? NO_LOCKED_FILES;
 }
 
 /**
@@ -749,7 +756,7 @@ export function useDeletePortfolioFileMutation() {
       const remaining = files.filter((f) => f.id !== vars.fileId);
       const nextActive = handleFileDeleted(vars.fileId, remaining);
       queryClient.removeQueries({ predicate: (q) => q.queryKey[1] === vars.fileId });
-      queryClient.setQueryData<FilesResponse>(['files'], { files: remaining });
+      queryClient.setQueryData<FilesResponse>(['files'], (old) => ({ files: remaining, locked: old?.locked ?? [] }));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['files'] }),
         queryClient.invalidateQueries({ queryKey: ['notices'] }),
@@ -772,8 +779,9 @@ export function useAddPortfolioFileMutation() {
   const { setSelectedFileId } = usePortfolio();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (source: File | NewPortfolioInput): Promise<PortfolioFileSummary> => {
-      if (source instanceof File) return api.importFile(source);
+    gcTime: 0, // the variables may hold a password
+    mutationFn: async (source: { file: File; password?: string } | NewPortfolioInput): Promise<PortfolioFileSummary> => {
+      if ('file' in source) return api.importFile(source.file, source.password);
       const accountName = source.accountName.trim() || undefined;
       const depotName = source.depotName.trim() || undefined;
       return api.createFile(source.name.trim(), source.baseCurrency, { accountName, depotName });
@@ -781,6 +789,24 @@ export function useAddPortfolioFileMutation() {
     onSuccess: async (file) => {
       setSelectedFileId(file.id);
       await queryClient.invalidateQueries({ queryKey: ['files'] });
+    },
+  });
+}
+
+/** Opens a password protected file and switches to it; `onOpened` also runs when the form is gone by then. */
+export function useUnlockFileMutation(onOpened?: () => void) {
+  const { setSelectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0, // the variables hold the password
+    mutationFn: ({ fileId, password }: { fileId: string; password: string }) => api.unlockFile(fileId, password),
+    onSuccess: async (file) => {
+      onOpened?.();
+      setSelectedFileId(file.id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['files'] }),
+        queryClient.invalidateQueries({ queryKey: ['notices'] }),
+      ]);
     },
   });
 }

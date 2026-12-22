@@ -76,6 +76,7 @@ public class WriteRoutes {
 
     private static final ApiParam FILE = ApiParam.file("file", "The uploaded file");
     private static final ApiParam FILES = ApiParam.files("files", "Uploaded files (several allowed)");
+    private static final ApiParam FILE_PASSWORD = ApiParam.string("password", "Password of an encrypted file");
     private static final ApiParam IMPORT_DRY_RUN = ApiParam.bool("dryRun", "Preview only (default true)");
     private static final ApiParam SKIP_DUPLICATES = ApiParam.bool("skipDuplicates",
         "Leave out items that are already booked (default true)");
@@ -134,8 +135,11 @@ public class WriteRoutes {
             if (uploads.size() != 1) throw new InvalidQueryException("Send exactly one multipart file field 'file'.");
             var upload = uploads.get(0);
             ctx.status(201);
-            return writeService.importFile(upload.filename(), upload.bytes(), paramOrForm(ctx, "source"));
-        }).form(FILE, FILES, SOURCE).status(201);
+            // Form field only: a query parameter would end up in the logs of a proxy.
+            String password = ctx.formParam("password");
+            return writeService.importFile(upload.filename(), upload.bytes(), paramOrForm(ctx, "source"),
+                password == null || password.isEmpty() ? null : password.toCharArray());
+        }).form(FILE, FILES, FILE_PASSWORD, SOURCE).status(201);
 
         api.raw(HandlerType.GET, "/api/v1/files/{id}/download", null, ctx -> {
             WriteService.Download d = writeService.download(ctx.pathParam("id"));

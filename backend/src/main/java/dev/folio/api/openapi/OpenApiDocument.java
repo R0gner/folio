@@ -28,16 +28,18 @@ public final class OpenApiDocument {
     /** Error statuses with their meaning; every error body is a {@link ProblemDetail}. */
     private record ErrorResponse(String name, String description) {}
 
-    private static final Map<Integer, ErrorResponse> ERRORS = new TreeMap<>(Map.of(
-        400, new ErrorResponse("BadRequest", "Invalid parameter or malformed body"),
-        401, new ErrorResponse("Unauthorized", "Authentication required (password mode or API tokens configured)"),
-        403, new ErrorResponse("Forbidden", "Cross-origin request from a non-allowed origin, or Folio runs read-only"),
-        404, new ErrorResponse("NotFound", "Unknown file, object or backup"),
-        409, new ErrorResponse("Conflict", "Duplicate, the file was changed outside Folio since it was loaded, or settings changed since the version the request is based on (codes rules-changed, keys-changed)"),
-        413, new ErrorResponse("TooLarge", "Request body exceeds the size limit"),
-        422, new ErrorResponse("Unprocessable", "Well-formed input that fails validation"),
-        500, new ErrorResponse("ServerError", "Unexpected server error"),
-        503, new ErrorResponse("Unavailable", "The portfolio file is temporarily unavailable")));
+    private static final Map<Integer, ErrorResponse> ERRORS = new TreeMap<>(Map.ofEntries(
+        Map.entry(400, new ErrorResponse("BadRequest", "Invalid parameter or malformed body")),
+        Map.entry(401, new ErrorResponse("Unauthorized", "Authentication required (password mode or API tokens configured)")),
+        Map.entry(403, new ErrorResponse("Forbidden", "Cross-origin request from a non-allowed origin, or Folio runs read-only")),
+        Map.entry(404, new ErrorResponse("NotFound", "Unknown file, object or backup")),
+        Map.entry(409, new ErrorResponse("Conflict", "Duplicate, the file was changed outside Folio since it was loaded, or settings changed since the version the request is based on (codes rules-changed, keys-changed)")),
+        Map.entry(413, new ErrorResponse("TooLarge", "Request body exceeds the size limit")),
+        Map.entry(422, new ErrorResponse("Unprocessable", "Well-formed input that fails validation")),
+        Map.entry(423, new ErrorResponse("Locked", "The file is password protected and not open (see POST /api/v1/files/{id}/unlock)")),
+        Map.entry(429, new ErrorResponse("TooManyAttempts", "Too many wrong passwords in a row; try again later")),
+        Map.entry(500, new ErrorResponse("ServerError", "Unexpected server error")),
+        Map.entry(503, new ErrorResponse("Unavailable", "The portfolio file is temporarily unavailable"))));
 
     private static final Map<String, String> PATH_PARAMS = Map.of(
         "id", "Portfolio file id (see GET /api/v1/files)",
@@ -211,6 +213,8 @@ public final class OpenApiDocument {
         if (mutating && fileRoute) statuses.add(409);
         if (hasBody) statuses.add(413);
         if (hasBody) statuses.add(422);
+        if (fileRoute) statuses.add(423);
+        if (route.path.endsWith("/unlock")) statuses.add(429);
         statuses.add(500);
         if (fileRoute) statuses.add(503);
         return statuses;

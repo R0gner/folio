@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowRightLeft, Check, Download, FileText, Info, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { PortfolioFileSummary } from '@/api/types';
-import { EditorPane, FieldRow, MaskLayout } from '@/components/maintenance/MaskLayout';
+import type { LockedPortfolioFile, PortfolioFileSummary } from '@/api/types';
+import { FileUnlockForm, PortfolioFileImport } from '@/components/domain/FileUnlock';
+import { EditorPane, FieldRow, MaskFrame, MaskLayout } from '@/components/maintenance/MaskLayout';
 import { MaskList } from '@/components/maintenance/MaskList';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -11,7 +12,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BottomSheet } from '@/components/ui/Dialog';
-import { DropZone } from '@/components/ui/DropZone';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
@@ -29,6 +29,7 @@ import {
   useDataChangesMutation,
   useDeletePortfolioFileMutation,
   useFileBackupsQuery,
+  useLockedFiles,
   useWriteLockReason,
 } from '@/hooks/useQueries';
 import { FROM_DESKTOP } from '@/lib/breakpoints';
@@ -52,7 +53,9 @@ export function DataFilesPage() {
   const isSplit = useMediaQuery(FROM_DESKTOP);
   const [toast, setToast] = useState<string | null>(null);
   const open = (next?: string) => navigate(dataFilePath(next), { replace: isSplit || Boolean(target) });
+  const locked = useLockedFiles();
   const file = files.find((f) => f.id === target);
+  const lockedFile = locked.find((f) => f.id === target);
 
   return (
     <Page>
@@ -75,7 +78,7 @@ export function DataFilesPage() {
         }
         selected={Boolean(target)}
         emptyHint={t('data.files.selectHint')}
-        list={<FileList files={files} selected={target} onSelect={open} />}
+        list={<FileList files={files} locked={locked} selected={target} onSelect={open} />}
         editor={
           target === NEW ? (
             <NewFile onCreated={(id) => navigate(dataFilePath(id), { replace: true })} onCancel={() => open()} />
@@ -96,6 +99,14 @@ export function DataFilesPage() {
                 navigate(dataFilePath(), { replace: true });
               }}
             />
+          ) : lockedFile ? (
+            <MaskFrame
+              key={lockedFile.id}
+              title={lockedFile.name}
+              subtitle={<p className="mt-0.5 text-xs text-fg-muted">{t('fileUnlock.locked')}</p>}
+            >
+              <FileUnlockForm mask file={lockedFile} />
+            </MaskFrame>
           ) : (
             target && <MutationError mutation={{ isError: true, error: new Error(t('data.files.notFound')) }} />
           )
@@ -109,16 +120,21 @@ export function DataFilesPage() {
 
 function FileList({
   files,
+  locked,
   selected,
   onSelect,
 }: {
   files: readonly PortfolioFileSummary[];
+  locked: readonly LockedPortfolioFile[];
   selected?: string;
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const { selectedFileId, locale } = usePortfolio();
-  const rows = useMemo(() => [...files].sort((a, b) => a.name.localeCompare(b.name, locale)), [files, locale]);
+  const rows = useMemo<(PortfolioFileSummary | LockedPortfolioFile)[]>(
+    () => [...files, ...locked].sort((a, b) => a.name.localeCompare(b.name, locale)),
+    [files, locked, locale],
+  );
   return (
     <MaskList
       rows={rows}
@@ -128,7 +144,9 @@ function FileList({
       onSelect={onSelect}
       name={(f) => f.name}
       badge={(f) =>
-        f.id === selectedFileId && (
+        !('baseCurrency' in f) ? (
+          <Lock className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+        ) : f.id === selectedFileId && (
           <Badge
             variant="accent"
             className={f.id === selected ? 'shrink-0 bg-surface border border-accent/40' : 'shrink-0'}
@@ -137,7 +155,11 @@ function FileList({
           </Badge>
         )
       }
-      facts={(f) => [[f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')]}
+      facts={(f) => [
+        'baseCurrency' in f
+          ? [f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')
+          : t('fileUnlock.locked'),
+      ]}
       emptyTitle={t('data.files.none')}
     />
   );
@@ -585,7 +607,6 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
   const { t } = useTranslation();
   const writeLock = useWriteLockReason();
   const create = useAddPortfolioFileMutation();
-  const importFile = useAddPortfolioFileMutation();
   const [name, setName] = useState('');
   const [baseCurrency, setBaseCurrency] = useState('EUR');
   const [depotName, setDepotName] = useState(() => t('welcome.defaultDepot'));
@@ -598,15 +619,7 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
       {!writeLock && (
         <PageSection detached title={t('data.files.importTitle')} className="pb-3.5 md:pb-5">
           <div className="px-3.5 md:px-5 space-y-3">
-            <DropZone
-              accept=".portfolio,.xml"
-              onFiles={(files) => importFile.mutate(files[0], { onSuccess: (f) => onCreated(f.id) })}
-              title={t('welcome.importTitle')}
-              hint={t('welcome.importHint')}
-              buttonLabel={t('welcome.choose')}
-              busy={importFile.isPending}
-            />
-            <MutationError mutation={importFile} />
+            <PortfolioFileImport onImported={(f) => onCreated(f.id)} />
           </div>
         </PageSection>
       )}

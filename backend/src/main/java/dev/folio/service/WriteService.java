@@ -173,7 +173,7 @@ public class WriteService {
         } finally {
             java.nio.file.Files.deleteIfExists(tmp);
         }
-        return registerNew(target, "FILE_CREATED", "Created empty file " + target.getFileName() + " (base currency "
+        return registerNew(target, null, "FILE_CREATED", "Created empty file " + target.getFileName() + " (base currency "
             + currency + ")", source, "file.create",
             List.of(dev.folio.core.ops.FieldChange.of("baseCurrency", null, currency)));
     }
@@ -181,9 +181,10 @@ public class WriteService {
     /**
      * Copies an existing Portfolio Performance file (e.g. from the desktop app) into the data folder and
      * registers it. The upload is loaded once before it lands there, so a broken or locked file never
-     * appears in the folder; encrypted files need their password in FOLIO_FILE_PASSWORDS.
+     * appears in the folder; an encrypted file needs {@code given} or its password in FOLIO_FILE_PASSWORDS.
      */
-    public PortfolioRegistry.FileSummary importFile(String uploadName, byte[] bytes, String source) throws IOException {
+    public PortfolioRegistry.FileSummary importFile(String uploadName, byte[] bytes, String source,
+                                                    char @Nullable [] given) throws IOException {
         requireWritable();
         if (bytes == null || bytes.length == 0) {
             throw new ValidationException(ErrorCode.FILE_INVALID, java.util.Map.of(), "The upload is empty.");
@@ -204,15 +205,17 @@ public class WriteService {
         java.nio.file.Path tmp = registry.dataDir().resolve(".folio-import-" + java.util.UUID.randomUUID() + "." + ext);
         try {
             java.nio.file.Files.write(tmp, bytes);
-            char[] password = registry.passwordFor(target.getFileName().toString());
-            if (readAdapter.isEncrypted(tmp) && password == null) {
-                throw new ValidationException(ErrorCode.FILE_ENCRYPTED, java.util.Map.of("name", fileName),
-                    "The file is encrypted. Save it without a password in Portfolio Performance, or set its password "
-                        + "in FOLIO_FILE_PASSWORDS and import it again.");
-            }
+            boolean encrypted = readAdapter.isEncrypted(tmp);
+            // Folio saves with the password it has: one sent along with a plain file must not encrypt it.
+            char[] opened = encrypted ? given : null;
+            char[] password = opened != null ? opened : registry.passwordFor(target.getFileName().toString());
+            if (encrypted && password == null) throw needsPassword(fileName);
             name.abuchen.portfolio.model.Client client;
             try {
                 client = readAdapter.load(tmp, password);
+            } catch (PortfolioClientAdapter.WrongPasswordException e) {
+                if (opened == null) throw needsPassword(fileName);
+                throw PortfolioRegistry.wrongPassword(fileName);
             } catch (Exception e) {
                 // PP core's reason is an XStream debug dump with internal class names: log only.
                 log.info("Import of '{}' rejected: {}", fileName, e.toString());
@@ -220,7 +223,7 @@ public class WriteService {
                     "Not a readable Portfolio Performance file.");
             }
             moveIntoPlace(tmp, target);
-            return registerNew(target, "FILE_IMPORTED", "Imported " + target.getFileName() + " ("
+            return registerNew(target, opened, "FILE_IMPORTED", "Imported " + target.getFileName() + " ("
                 + client.getAccounts().size() + " accounts, " + client.getPortfolios().size() + " depots, "
                 + client.getSecurities().size() + " securities)", source, "file.import",
                 List.of(dev.folio.core.ops.FieldChange.of("accounts", null, client.getAccounts().size()),
@@ -229,6 +232,11 @@ public class WriteService {
         } finally {
             java.nio.file.Files.deleteIfExists(tmp);
         }
+    }
+
+    private static ValidationException needsPassword(String fileName) {
+        return new ValidationException(ErrorCode.FILE_ENCRYPTED, java.util.Map.of("name", fileName),
+            "The file is encrypted. Send its password in the form field 'password'.");
     }
 
     /** "Depot (2)" becomes "Depot 2": file ids and names stay within {@link #FILE_NAME}. */
@@ -289,10 +297,11 @@ public class WriteService {
             "A file named '" + name + "' already exists.");
     }
 
-    private PortfolioRegistry.FileSummary registerNew(java.nio.file.Path target, String action, String summary,
+    private PortfolioRegistry.FileSummary registerNew(java.nio.file.Path target, char @Nullable [] password,
+                                                      String action, String summary,
                                                       String source, String op,
                                                       List<dev.folio.core.ops.FieldChange> values) throws IOException {
-        String id = registry.register(target);
+        String id = registry.register(target, password);
         if (id == null) throw new IOException("Wrote " + target.getFileName() + " but could not load it.");
         auditLog.append(id, action, summary, null, List.of(), source == null || source.isBlank() ? "api" : source.trim(),
             List.of(op), List.of(new AuditLogService.ChangeDetail(op, target.getFileName().toString(),

@@ -1371,6 +1371,12 @@
     "positions_other": "{{count}} Positionen",
     "negativeNotInChart": "Negative Werte nicht im Ring"
   },
+  "fileUnlock": {
+    "locked": "Gesperrt",
+    "password": "Passwort der Datei",
+    "hint": "Folio speichert es nicht. Nach einem Neustart von Folio fragt es wieder.",
+    "open": "Öffnen"
+  },
   "notices": {
     "title": "Meldungen",
     "missingLogin_one": "{{count}} Wertpapier braucht die Anmeldung bei {{name}}",
@@ -1384,6 +1390,8 @@
     "expiredHint": "Unter Kursquellen neu anmelden",
     "fileUnreadable": "„{{name}}“ ist nicht lesbar",
     "fileUnreadableHint": "Folio zeigt den zuletzt geladenen Stand. Repariere die Datei oder stelle ein Backup wieder her.",
+    "fileLocked": "„{{name}}“ ist gesperrt",
+    "fileLockedHint": "Bis du sie mit ihrem Passwort öffnest, bekommt sie keine neuen Kurse.",
     "refreshFailed_one": "{{count}} Wertpapier: {{name}} lieferte keine Kurse",
     "refreshFailed_other": "{{count}} Wertpapiere: {{name}} lieferte keine Kurse",
     "keyRejected_one": "{{name}} lehnt den API-Key ab: {{count}} Wertpapier ohne Kurse",
@@ -1649,7 +1657,10 @@
     "credentials-not-saved": "Die Zugangsdaten konnten nicht gespeichert werden.",
     "quote-check-no-security": "Kein Wertpapier nutzt {{name}}, also gibt es nichts, womit sich der API-Key prüfen lässt.",
     "file-invalid": "Das ist keine Portfolio-Performance-Datei (.portfolio oder .xml).",
-    "file-encrypted": "„{{name}}“ ist mit Passwort geschützt. Speichere sie in Portfolio Performance ohne Passwort oder setze FOLIO_FILE_PASSWORDS auf dem Server.",
+    "file-encrypted": "„{{name}}“ ist mit einem Passwort geschützt.",
+    "file-locked": "„{{name}}“ ist gesperrt. Öffne die Datei zuerst mit ihrem Passwort.",
+    "file-password-wrong": "Das Passwort passt nicht.",
+    "file-password-attempts": "Zu viele falsche Passwörter. In {{seconds}} Sekunden geht es weiter.",
     "file-too-large": "Die Datei ist größer als {{mb}} MB.",
     "benchmark-not-found": "Einen der Vergleiche gibt es nicht (mehr).",
     "instrument-not-found": "Dieses Wertpapier gibt es nicht (mehr).",

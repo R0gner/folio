@@ -3,6 +3,7 @@ import { ArrowRight, Check, CircleAlert, CircleCheck, CirclePause, TriangleAlert
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { ErrorLogEntry, FolioNotice } from '@/api/types';
+import { FileUnlockForm } from '@/components/domain/FileUnlock';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +16,7 @@ import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QuerySt
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useCanWrite,
+  useLockedFiles,
   useNoticesQuery,
   useResolveErrorMutation,
   useSetQuoteFeedMutation,
@@ -47,6 +49,8 @@ function useNoticeText() {
         return { title: t('notices.searchFailed', { count: n.count, name }), hint: n.detail ?? '' };
       case 'file-unreadable':
         return { title: t('notices.fileUnreadable', { name }), hint: t('notices.fileUnreadableHint') };
+      case 'file-locked':
+        return { title: t('notices.fileLocked', { name }), hint: t('notices.fileLockedHint') };
       default:
         return { title: n.message, hint: '' };
     }
@@ -328,6 +332,7 @@ function NoticeDetail({ notice, hint, onLeave }: { notice: FolioNotice; hint: st
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { selectedFileId } = usePortfolio();
+  const locked = useLockedFiles().find((f) => notice.kind === 'file-locked' && f.id === notice.items[0]?.fileId);
   const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-key-rejected'
     || notice.kind === 'search-source-failed';
   // One login or key fixes all of them; only a source that fails is looked at per security.
@@ -335,7 +340,8 @@ function NoticeDetail({ notice, hint, onLeave }: { notice: FolioNotice; hint: st
   return (
     <div className="space-y-4">
       {!technical && hint && <p className="text-sm text-fg-muted">{hint}</p>}
-      {notice.items.length > 0 ? (
+      {locked && <FileUnlockForm file={locked} onOpened={onLeave} />}
+      {notice.kind === 'file-locked' ? null : notice.items.length > 0 ? (
         <ul className={perSecurity ? 'space-y-4' : 'space-y-1.5'} aria-label={t('notices.affected')}>
           {notice.items.map((item) => (
             <li key={`${item.fileId}/${item.securityUuid ?? item.name}`} className="space-y-1.5">

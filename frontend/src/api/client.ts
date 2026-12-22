@@ -86,6 +86,7 @@ import type {
   SaveAccountingRulesRequest,
   SaveBenchmarksRequest,
   SaveDashboardsRequest,
+  UnlockFileRequest,
 } from './generated';
 import { dayBefore, timeframeStart } from '@/lib/dates';
 
@@ -1010,10 +1011,18 @@ export const api = {
       } satisfies CreateFileRequest),
     }),
 
+  /** Opens a password protected file; Folio keeps the password in memory until it restarts. */
+  unlockFile: (fileId: string, password: string) =>
+    request<PortfolioFileSummary>(`/files/${encodeURIComponent(fileId)}/unlock`, {
+      method: 'POST',
+      body: JSON.stringify({ password } satisfies UnlockFileRequest),
+    }),
+
   /** Copies an existing Portfolio Performance file into the data folder. */
-  importFile: (file: File) => {
+  importFile: (file: File, password?: string) => {
     const fd = new FormData();
     fd.append('file', file);
+    if (password) fd.append('password', password);
     fd.append('source', 'web-ui');
     return request<PortfolioFileSummary>('/files/import', { method: 'POST', body: fd });
   },

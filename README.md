@@ -80,7 +80,7 @@ docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-com
 
 Folio runs on the unchanged Portfolio Performance core, so your desktop data works as is. Take two files from the desktop app:
 
-1. **Your portfolio file** (`*.portfolio` or `*.xml`): import it on Folio's welcome screen, or put it into `FOLIO_DATA_DIR`. Encrypted files need their password in `FOLIO_FILE_PASSWORDS`.
+1. **Your portfolio file** (`*.portfolio` or `*.xml`): import it on Folio's welcome screen, or put it into `FOLIO_DATA_DIR`. Folio asks for the password of an encrypted file and keeps it only until it restarts.
 2. **Recommended: your PP preferences** (`name.abuchen.portfolio.ui.prefs`). They hold the API keys of your quote sources (EODHD, Alpha Vantage, Finnhub, Twelve Data, CoinGecko, ...). Without them, securities on those sources get no prices.
 
    | OS | File |
@@ -107,7 +107,7 @@ See [.env.example](.env.example) for the full list:
 | `AUTH_MODE` | `none` | `none` (behind Authelia/Tailscale) or `password` |
 | `FOLIO_PASSWORD` | *(empty)* | Web UI password when `AUTH_MODE=password` |
 | `FOLIO_API_TOKENS` | *(empty)* | Comma-separated Bearer tokens for API scripts |
-| `FOLIO_FILE_PASSWORDS` | *(empty)* | Comma-separated `filename.portfolio=secret` pairs for encrypted files |
+| `FOLIO_FILE_PASSWORDS` | *(empty)* | Comma-separated `filename.portfolio=secret` pairs, to open encrypted files without asking (for example for the nightly quotes after a restart) |
 | `FOLIO_QUOTE_REFRESH_ENABLED` | `false` | Enable automatic nightly EoD quote updates (writes the portfolio file) |
 | `FOLIO_FX_REFRESH_ENABLED` | `true` | ECB exchange rates: loaded from `<dataDir>/exchange-rates/` at start, fetched from the ECB in the background and daily at `FOLIO_QUOTE_REFRESH_HOUR_UTC`, and with every quote refresh. Never touches portfolio files |
 | `FOLIO_LOG_FILE` | `true` | Also write the log to `<dataDir>/logs/folio.log` (rotated, 5 × 5 MB), so it survives container updates |

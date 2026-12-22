@@ -1,6 +1,9 @@
-import { AlertTriangle, Check, LogOut, RefreshCw, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlertTriangle, Check, Lock, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { LockedPortfolioFile } from '@/api/types';
 import { CategoryFilter } from '@/components/domain/CategoryFilter';
+import { FileUnlockSheet } from '@/components/domain/FileUnlock';
 import { ScopeSelectItems } from '@/components/domain/ScopeSelectItems';
 import { Button } from '@/components/ui/Button';
 import {
@@ -15,7 +18,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useHasUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useRefreshQuotesMutation, useWriteLockReason } from '@/hooks/useQueries';
+import { useLockedFiles, useRefreshQuotesMutation, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errors';
 import type { TopBarScope } from '@/lib/routes';
@@ -33,14 +36,26 @@ function FilterControls({ filters }: { filters: boolean }) {
   const { files, selectedFileId, setSelectedFileId, depotFilter, setDepotFilter } = usePortfolio();
   const { groups, nameOf } = useScopeOptions();
   const unsaved = useHasUnsavedEdits();
-  const fileSwitcher = files.length > 1 && selectedFileId !== null;
+  const locked = useLockedFiles();
+  const [unlocking, setUnlocking] = useState<LockedPortfolioFile | null>(null);
+  const opensUnlock = useRef(false);
+  const fileSwitcher = files.length + locked.length > 1 && selectedFileId !== null;
   if (!fileSwitcher && !filters) return null;
 
   // The names give way when the bar is full, so that no button behind them leaves the screen.
   return (
     <div className="flex min-w-0 items-center gap-2">
       {fileSwitcher && (
-        <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
+        <Select
+          value={selectedFileId}
+          onValueChange={(id) => {
+            const file = locked.find((f) => f.id === id);
+            opensUnlock.current = Boolean(file);
+            if (file) setUnlocking(file);
+            else setSelectedFileId(id);
+          }}
+          disabled={unsaved}
+        >
           <SelectTrigger
             size="sm"
             aria-label={t('controls.portfolioFile')}
@@ -49,15 +64,30 @@ function FilterControls({ filters }: { filters: boolean }) {
           >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent
+            onCloseAutoFocus={(e) => {
+              // The password field takes the focus, not the closed switcher.
+              if (opensUnlock.current) e.preventDefault();
+              opensUnlock.current = false;
+            }}
+          >
             {files.map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {f.name}
               </SelectItem>
             ))}
+            {locked.map((f) => (
+              <SelectItem key={f.id} value={f.id}>
+                <span className="flex items-center gap-1.5 text-fg-muted">
+                  <Lock className="h-3.5 w-3.5 shrink-0" role="img" aria-label={t('fileUnlock.locked')} />
+                  {f.name}
+                </span>
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       )}
+      <FileUnlockSheet file={unlocking} onClose={() => setUnlocking(null)} />
 
       {filters && (
       <>

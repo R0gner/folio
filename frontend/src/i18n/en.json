@@ -1371,6 +1371,12 @@
     "positions_other": "{{count}} positions",
     "negativeNotInChart": "Negative values not in the ring"
   },
+  "fileUnlock": {
+    "locked": "Locked",
+    "password": "Password of the file",
+    "hint": "Folio does not store it and asks again after a restart.",
+    "open": "Open"
+  },
   "notices": {
     "title": "Alerts",
     "missingLogin_one": "{{count}} security needs you to sign in to {{name}}",
@@ -1384,6 +1390,8 @@
     "expiredHint": "Sign in again under Quote sources",
     "fileUnreadable": "“{{name}}” cannot be read",
     "fileUnreadableHint": "Folio shows the last loaded state. Repair the file or restore a backup.",
+    "fileLocked": "“{{name}}” is locked",
+    "fileLockedHint": "It gets no new prices until you open it with its password.",
     "refreshFailed_one": "{{count}} security: {{name}} returned no prices",
     "refreshFailed_other": "{{count}} securities: {{name}} returned no prices",
     "keyRejected_one": "{{name}} rejects the API key: {{count}} security without prices",
@@ -1649,7 +1657,10 @@
     "credentials-not-saved": "The credentials could not be saved.",
     "quote-check-no-security": "No security uses {{name}}, so there is nothing to test the key with.",
     "file-invalid": "This is not a Portfolio Performance file (.portfolio or .xml).",
-    "file-encrypted": "“{{name}}” is password protected. Save it without a password in Portfolio Performance, or set FOLIO_FILE_PASSWORDS on the server.",
+    "file-encrypted": "“{{name}}” is password protected.",
+    "file-locked": "“{{name}}” is locked. Open the file with its password first.",
+    "file-password-wrong": "The password is not correct.",
+    "file-password-attempts": "Too many wrong passwords. You can try again in {{seconds}} seconds.",
     "file-too-large": "The file is larger than {{mb}} MB.",
     "benchmark-not-found": "One of the comparisons does not exist (anymore).",
     "instrument-not-found": "This security does not exist (anymore).",

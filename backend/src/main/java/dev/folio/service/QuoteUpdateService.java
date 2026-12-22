@@ -170,6 +170,9 @@ public class QuoteUpdateService implements AutoCloseable {
     }
 
     private void refreshAllSafe() {
+        for (PortfolioRegistry.LockedFile file : registry.lockedFiles()) {
+            log.info("Nightly quote refresh for '{}' skipped: the file is locked", file.id());
+        }
         for (PortfolioRegistry.FileSummary file : registry.listFiles()) {
             try {
                 QuoteRefreshResult result = refreshScheduled(file.id());
