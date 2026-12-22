@@ -482,6 +482,17 @@
     "negativeShares": "Negativer Bestand",
     "noQuote": "Kein Kurs"
   },
+  "attributes": {
+    "title": "Attribute",
+    "limitReached": "Erreicht",
+    "limitDistance": "noch {{distance}}",
+    "notSet": "Nicht gesetzt",
+    "inPercent": "{{name}} in %",
+    "linkHint": "Webadresse, mit Namen als [Name](Adresse).",
+    "limitInvalid": "Bitte einen Kurs über 0 eingeben.",
+    "limitOperator": "{{name}}: Vergleich",
+    "hiddenHint": "Zum Bearbeiten Beträge anzeigen."
+  },
   "instrument": {
     "priceHistory": "Kursverlauf",
     "noPrices": "Keine Kurse in diesem Zeitraum.",
@@ -1413,6 +1424,7 @@
     "dashboards-changed": "Dashboards wurden inzwischen geändert.",
     "dashboards-limit": "Es sind höchstens {{max}} Dashboards möglich.",
     "dashboards-unreadable": "Die gespeicherten Dashboards sind nicht lesbar. Prüfe die Datei im Datenordner „dashboards“.",
+    "attribute-link-invalid": "„{{name}}“ braucht eine Webadresse, z. B. https://example.com.",
     "rules-changed": "Regeln wurden inzwischen geändert.",
     "instrument-exists": "„{{name}}“ gibt es in dieser Datei schon.",
     "instrument-currency-locked": "Die Währung von „{{name}}“ lässt sich nicht ändern, es gibt schon Buchungen.",

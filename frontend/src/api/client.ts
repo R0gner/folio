@@ -1,4 +1,5 @@
 import type {
+  AttributesReport,
   AccountingRulesResponse,
   AccountMutationResponse,
   AccountsResponse,
@@ -950,6 +951,12 @@ export const api = {
   /** One stored booking in the fields of `transaction.update` (booking editor). */
   getTransactionDraft: (fileId: string, uuid: string) =>
     request<TransactionDraft>(`/files/${encodeURIComponent(fileId)}/transactions/${encodeURIComponent(uuid)}`),
+
+  /** Custom attributes: the types the file defines, the values set, and limit prices against the latest price. */
+  getAttributes: (fileId: string) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<AttributesReport>(`files/${encodeURIComponent(fileId)}/attributes.json`)
+      : request<AttributesReport>(`/files/${encodeURIComponent(fileId)}/attributes`),
 
   /** Every taxonomy's category tree with weights, notes and all assignments (classification masks). */
   /** Plans with their amount per month, status and what they booked so far. */

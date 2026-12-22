@@ -6342,12 +6342,19 @@
             "items" : {
               "$ref" : "#/components/schemas/EntityValues"
             }
+          },
+          "limits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LimitState"
+            }
           }
         },
         "required" : [
           "fileId",
           "types",
-          "values"
+          "values",
+          "limits"
         ]
       },
       "AuditEntry" : {
@@ -9972,6 +9979,40 @@
           "limit",
           "offset",
           "entries"
+        ]
+      },
+      "LimitState" : {
+        "type" : "object",
+        "properties" : {
+          "uuid" : {
+            "type" : "string"
+          },
+          "typeId" : {
+            "type" : "string"
+          },
+          "operator" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "distance" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "reached" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "uuid",
+          "typeId",
+          "operator",
+          "price",
+          "distance",
+          "reached"
         ]
       },
       "LiveBar" : {

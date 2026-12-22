@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentMetadata, PricePoint, SecurityEventInfo, SecurityQuoteStatus } from '@/api/types';
+import { AttributeFields } from '@/components/maintenance/AttributeFields';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { FeedSettingsFields, FeedTestNotices } from '@/components/maintenance/FeedSettingsFields';
 import { FindSourceStep } from '@/components/maintenance/FindSourceStep';
@@ -26,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
+import { useAttributeDraft } from '@/hooks/useAttributeDraft';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useDraft } from '@/hooks/useDraft';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -379,6 +381,7 @@ function MasterForm({
   );
   // One draft per search text: what was typed for another security must not cover this one's prefill.
   const draft = useDraft<MasterValues>(`folio.draft.${selectedFileId}.security.${security?.uuid ?? `new:${create?.flow.params.q ?? ''}`}`, stored);
+  const attributes = useAttributeDraft(security?.uuid);
   const v = draft.values;
   const currencies = useMemo(
     () => currencyOptions([baseCurrency, ...instruments.map((i) => i.currency ?? '').filter(Boolean)]),
@@ -404,13 +407,23 @@ function MasterForm({
       if (c[field] !== undefined) input[field] = v[field].trim();
     }
     if (c.active !== undefined) input.retired = !v.active;
-    mutation.mutate([{ op: 'instrument.update', input }], { onSuccess: () => draft.reset() });
+    const changes = [
+      ...(draft.dirty ? [{ op: 'instrument.update', input }] : []),
+      ...(attributes.dirty ? [{ op: 'attributes.set', input: { uuid: security.uuid, values: attributes.changes } }] : []),
+    ];
+    mutation.mutate(changes, {
+      onSuccess: () => {
+        draft.reset();
+        attributes.reset();
+      },
+    });
   };
 
   const remove = () =>
     mutation.mutate([{ op: 'instrument.delete', input: { uuid: security?.uuid } }], {
       onSuccess: () => {
         draft.reset();
+        attributes.reset();
         setConfirmDelete(false);
         onDeleted?.();
       },
@@ -439,17 +452,18 @@ function MasterForm({
         variant={isNew ? 'pane' : 'embedded'}
         title={isNew ? t('data.securities.new') : stored.name}
         onSubmit={save}
-        dirty={draft.dirty}
+        dirty={draft.dirty || attributes.dirty}
         isNew={isNew}
         saving={mutation.isPending}
         onDiscard={() => {
           draft.reset();
+          attributes.reset();
           mutation.reset();
           create?.flow.cancel();
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
-        canSave={v.name.trim().length > 0}
+        canSave={v.name.trim().length > 0 && attributes.valid}
       >
         {text('name', t('data.securities.name'), { autoFocus: isNew })}
         <FieldRow>
@@ -481,6 +495,7 @@ function MasterForm({
         ) : (
           <Switch checked={v.active} onCheckedChange={(next) => draft.set('active', next)} label={t('data.accounts.active')} />
         )}
+        <AttributeFields draft={attributes} />
       </EditorPane>
 
       <ConfirmDialog

@@ -107,6 +107,7 @@ async function main() {
       writeJson(`${fdir}/holdings-grouped/${tid}.json`, await fetchJson(`/files/${fid}/holdings?groupBy=${tid}`));
     }
 
+    writeJson(`${fdir}/attributes.json`, await fetchJson(`/files/${fid}/attributes`));
     writeJson(`${fdir}/plans-overview.json`, await fetchJson(`/files/${fid}/plans/overview`));
 
     const trades = await fetchJson(`/files/${fid}/trades`);

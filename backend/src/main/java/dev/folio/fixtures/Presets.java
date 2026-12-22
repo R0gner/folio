@@ -10,14 +10,18 @@ import java.util.Map;
 import java.util.Optional;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AttributeType;
+import name.abuchen.portfolio.model.Bookmark;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentPlan;
+import name.abuchen.portfolio.model.LimitPrice;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.money.Values;
 
 /** The named scenarios. Each is realistic PP data; names are generic, ISINs fake (valid check digits). */
 public final class Presets {
@@ -171,6 +175,30 @@ public final class Presets {
         europe.addSecurity(eurEtf);
         europe.addSecurity(ukCo);
         b.client.addWatchlist(europe);
+
+        // One attribute of every kind on the largest position, with a long name, plus PP's logo (never shown).
+        b.attribute(eurEtf, "ter", 0.0022);
+        b.attribute(eurEtf, "aum", Values.AmountPlain.factorize(1_234_567_890.12));
+        b.attribute(eurEtf, "vendor", "Generic Investment Management and Fund Services (Luxembourg) S.A.");
+        b.attribute(eurEtf, "logo", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        b.attributeType("sell-above", "Sell above", LimitPrice.class, AttributeType.LimitPriceConverter.class);
+        b.attributeType("buy-below", "Buy below", LimitPrice.class, AttributeType.LimitPriceConverter.class);
+        b.attributeType("target-value", "Target value", Long.class, AttributeType.AmountConverter.class);
+        b.attributeType("target-shares", "Target shares", Long.class, AttributeType.ShareConverter.class);
+        b.attributeType("fair-price", "Fair price", Long.class, AttributeType.QuoteConverter.class);
+        b.attributeType("tax-free", "Partial tax exemption for private investors (percentage)", Double.class, AttributeType.PercentPlainConverter.class);
+        b.attributeType("reviewed", "Reviewed on", LocalDate.class, AttributeType.DateConverter.class);
+        b.attributeType("accumulating", "Accumulating", Boolean.class, AttributeType.BooleanConverter.class);
+        b.attributeType("factsheet", "Factsheet", Bookmark.class, AttributeType.BookmarkConverter.class);
+        b.attribute(eurEtf, "sell-above", new LimitPrice(LimitPrice.RelationalOperator.GREATER_OR_EQUAL, Values.Quote.factorize(120.5)));
+        b.attribute(eurEtf, "buy-below", new LimitPrice(LimitPrice.RelationalOperator.SMALLER, Values.Quote.factorize(95)));
+        b.attribute(eurEtf, "target-value", Values.Amount.factorize(25_000));
+        b.attribute(eurEtf, "target-shares", Values.Share.factorize(300));
+        b.attribute(eurEtf, "fair-price", Values.Quote.factorize(78.1234));
+        b.attribute(eurEtf, "tax-free", 30.0);
+        b.attribute(eurEtf, "reviewed", LocalDate.of(2025, 11, 3));
+        b.attribute(eurEtf, "accumulating", false);
+        b.attribute(eurEtf, "factsheet", new Bookmark("Factsheet", "https://example.com/factsheet.pdf"));
 
         // Grouped holdings and allocation: a divided security, a divided account, a long name, an unassigned rest.
         Taxonomy classes = b.taxonomy("Asset Classes");

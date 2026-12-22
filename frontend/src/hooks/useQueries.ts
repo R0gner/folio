@@ -885,6 +885,17 @@ export function usePlansOverviewQuery(filterOverride?: string) {
   });
 }
 
+export function useAttributesQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['attributes', selectedFileId],
+    queryFn: () => api.getAttributes(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+  });
+}
+
 export function usePlansQuery() {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();

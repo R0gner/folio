@@ -126,6 +126,7 @@ export interface AttributesReport {
   fileId: string;
   types: TypeState[];
   values: EntityValues[];
+  limits: LimitState[];
 }
 
 export interface AuditEntry {
@@ -1061,6 +1062,15 @@ export interface LedgerReport {
   limit: number;
   offset: number;
   entries: LedgerEntry[];
+}
+
+export interface LimitState {
+  uuid: string;
+  typeId: string;
+  operator: string;
+  price: number;
+  distance: number | null;
+  reached: boolean;
 }
 
 export interface LiveBar {

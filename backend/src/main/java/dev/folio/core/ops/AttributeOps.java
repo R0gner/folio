@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.ErrorCode;
 import dev.folio.core.JsonInputs;
 import dev.folio.core.model.Nullable;
 import java.time.LocalDate;
@@ -16,13 +17,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Attributable;
 import name.abuchen.portfolio.model.AttributeType;
+import name.abuchen.portfolio.model.Bookmark;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentPlan;
+import name.abuchen.portfolio.model.LimitPrice;
+import name.abuchen.portfolio.model.LimitPrice.RelationalOperator;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.Values;
 
 /** Custom attributes: attribute types (columns) and their values on securities, accounts, depots and plans. */
@@ -30,15 +37,22 @@ public final class AttributeOps {
 
     private AttributeOps() {}
 
-    /** The value kinds Folio can write, with PP's Java type and converter for each. */
+    /** As PP writes a limit, but with a decimal point in every locale. */
+    private static final Pattern LIMIT = Pattern.compile("\\s*(>=|<=|>|<)\\s*(\\d{1,10}(?:\\.\\d+)?)\\s*");
+
+    /** The value kinds Folio can write (all of PP's but images), with PP's Java type and converter for each. */
     enum Kind {
         TEXT(String.class, AttributeType.StringConverter.class),
         NUMBER(Long.class, AttributeType.AmountPlainConverter.class),
         AMOUNT(Long.class, AttributeType.AmountConverter.class),
         PERCENT(Double.class, AttributeType.PercentConverter.class),
+        PERCENT_PLAIN(Double.class, AttributeType.PercentPlainConverter.class),
         SHARES(Long.class, AttributeType.ShareConverter.class),
+        PRICE(Long.class, AttributeType.QuoteConverter.class),
+        LIMIT_PRICE(LimitPrice.class, AttributeType.LimitPriceConverter.class),
         DATE(LocalDate.class, AttributeType.DateConverter.class),
-        BOOLEAN(Boolean.class, AttributeType.BooleanConverter.class);
+        BOOLEAN(Boolean.class, AttributeType.BooleanConverter.class),
+        LINK(Bookmark.class, AttributeType.BookmarkConverter.class);
 
         final Class<?> type;
         final Class<? extends AttributeType.Converter> converter;
@@ -77,8 +91,11 @@ public final class AttributeOps {
             allowed = {"SECURITY", "ACCOUNT", "DEPOT", "PLAN"})
         String target,
         @Doc(value = "Value kind: TEXT (string), NUMBER (decimal, 2 places), AMOUNT (money, 2 places), PERCENT "
-            + "(fraction: 0.05 = 5%), SHARES (decimal, 8 places), DATE (YYYY-MM-DD), BOOLEAN.", required = true,
-            allowed = {"TEXT", "NUMBER", "AMOUNT", "PERCENT", "SHARES", "DATE", "BOOLEAN"})
+            + "(fraction: 0.05 = 5%), PERCENT_PLAIN (percentage without the sign: 5 = 5%), SHARES (decimal, 8 places), "
+            + "PRICE (per share, 8 places), LIMIT_PRICE (string: >, >=, < or <= and a price, e.g. \">= 120.5\"), "
+            + "DATE (YYYY-MM-DD), BOOLEAN, LINK (string: a URL or [label](URL)).", required = true,
+            allowed = {"TEXT", "NUMBER", "AMOUNT", "PERCENT", "PERCENT_PLAIN", "SHARES", "PRICE", "LIMIT_PRICE", "DATE",
+                "BOOLEAN", "LINK"})
         String kind
     ) {}
 
@@ -108,7 +125,15 @@ public final class AttributeOps {
 
     public record EntityValues(String target, @Nullable String uuid, String name, Map<String, Object> values) {}
 
-    public record AttributesReport(String fileId, List<TypeState> types, List<EntityValues> values) {}
+    /**
+     * A limit price of a security against its latest price up to today: {@code reached} and {@code distance} (how far
+     * the price has to move to the limit, as a ratio) as PP has them; {@code distance} is null without a price.
+     */
+    public record LimitState(String uuid, String typeId, String operator, double price, @Nullable Double distance,
+                             boolean reached) {}
+
+    public record AttributesReport(String fileId, List<TypeState> types, List<EntityValues> values,
+                                   List<LimitState> limits) {}
 
     public record TypeDeleted(String id, String name, int valuesRemoved) {}
 
@@ -194,8 +219,8 @@ public final class AttributeOps {
                         Object old = owner.getAttributes().get(e.getKey());
                         if (!java.util.Objects.equals(old, e.getValue())) {
                             String label = e.getKey().getName() + " = ";
-                            values.add(FieldChange.of("attribute", old == null ? null : label + old,
-                                e.getValue() == null ? label + "—" : label + e.getValue()));
+                            values.add(FieldChange.of("attribute", old == null ? null : label + text(e.getKey(), old),
+                                e.getValue() == null ? label + "—" : label + text(e.getKey(), e.getValue())));
                         }
                         if (e.getValue() == null) owner.getAttributes().remove(e.getKey());
                         else owner.getAttributes().put(e.getKey(), e.getValue());
@@ -208,7 +233,7 @@ public final class AttributeOps {
         );
     }
 
-    public static AttributesReport report(String fileId, Client client) {
+    public static AttributesReport report(String fileId, Client client, LocalDate today) {
         List<TypeState> types = client.getSettings().getAttributeTypes().map(AttributeOps::state).toList();
         List<EntityValues> values = new ArrayList<>();
         for (Attributable a : attributables(client)) {
@@ -217,7 +242,25 @@ public final class AttributeOps {
                 if (!v.values().isEmpty()) values.add(v);
             }
         }
-        return new AttributesReport(fileId, types, values);
+        return new AttributesReport(fileId, types, values, limits(client, today));
+    }
+
+    private static List<LimitState> limits(Client client, LocalDate today) {
+        List<AttributeType> types = client.getSettings().getAttributeTypes()
+            .filter(t -> Target.of(t) == Target.SECURITY && Kind.of(t) == Kind.LIMIT_PRICE).toList();
+        List<LimitState> out = new ArrayList<>();
+        for (Security s : client.getSecurities()) {
+            for (AttributeType t : types) {
+                if (!s.getAttributes().exists(t) || !(s.getAttributes().get(t) instanceof LimitPrice limit)) continue;
+                SecurityPrice latest = s.getSecurityPrice(today);
+                boolean priced = latest != null && latest.getValue() > 0;
+                out.add(new LimitState(s.getUUID(), t.getId(), limit.getRelationalOperator().getOperatorString(),
+                    limit.getValue() / Values.Quote.divider(),
+                    priced ? limit.calculateRelativeDistance(latest.getValue()) : null,
+                    priced && limit.isExceeded(latest)));
+            }
+        }
+        return out;
     }
 
     private static List<Attributable> attributables(Client client) {
@@ -303,6 +346,24 @@ public final class AttributeOps {
                     throw new CoreValidationException(at + " must be YYYY-MM-DD.");
                 }
             }
+            case LIMIT_PRICE -> {
+                Matcher m = LIMIT.matcher(node.isTextual() ? node.asText() : "");
+                long price = m.matches() ? Values.Quote.factorize(Double.parseDouble(m.group(2))) : 0;
+                if (price == 0) {
+                    throw new CoreValidationException(at + " must be >, >=, < or <= and a price above 0, e.g. \">= 120.5\".");
+                }
+                return new LimitPrice(operator(m.group(1)), price);
+            }
+            case LINK -> {
+                if (!node.isTextual()) throw new CoreValidationException(at + " must be a string.");
+                String link = trimToNull(JsonInputs.requireStorable(node.asText(), at));
+                try {
+                    return link == null ? null : t.getConverter().fromString(link);
+                } catch (IllegalArgumentException e) {
+                    throw new CoreValidationException(ErrorCode.ATTRIBUTE_LINK_INVALID, Map.of("name", t.getName()),
+                        at + " must be a URL or [label](URL).");
+                }
+            }
             default -> {
                 if (!node.isNumber()) throw new CoreValidationException(at + " must be a number.");
                 double d = node.doubleValue();
@@ -310,10 +371,16 @@ public final class AttributeOps {
                     case NUMBER -> Values.AmountPlain.factorize(d);
                     case AMOUNT -> Values.Amount.factorize(d);
                     case SHARES -> Values.Share.factorize(d);
+                    case PRICE -> Values.Quote.factorize(d);
                     default -> d;
                 };
             }
         }
+    }
+
+    private static RelationalOperator operator(String sign) {
+        for (RelationalOperator o : RelationalOperator.values()) if (o.getOperatorString().equals(sign)) return o;
+        throw new IllegalArgumentException(sign);
     }
 
     private static Object read(AttributeType t, Object v) {
@@ -323,9 +390,24 @@ public final class AttributeOps {
             case NUMBER -> ((Long) v) / Values.AmountPlain.divider();
             case AMOUNT -> ((Long) v) / Values.Amount.divider();
             case SHARES -> ((Long) v) / Values.Share.divider();
+            case PRICE -> ((Long) v) / Values.Quote.divider();
+            case LIMIT_PRICE -> ((LimitPrice) v).getRelationalOperator().getOperatorString() + " "
+                + plain(((LimitPrice) v).getValue() / Values.Quote.divider());
+            case LINK -> t.getConverter().toString(v);
             case DATE -> v.toString();
             default -> v;
         };
+    }
+
+    /** For the activity log: numbers without exponent, a fraction as a percentage. */
+    private static String text(AttributeType t, Object v) {
+        Object value = read(t, v);
+        if (Kind.of(t) == Kind.PERCENT) return plain(Math.round((Double) value * 1e8) / 1e6) + " %";
+        return value instanceof Double d ? plain(d) : String.valueOf(value);
+    }
+
+    private static String plain(double d) {
+        return java.math.BigDecimal.valueOf(d).stripTrailingZeros().toPlainString();
     }
 
     private static EntityValues values(Client client, Attributable a) {

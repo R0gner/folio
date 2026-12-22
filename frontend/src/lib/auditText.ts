@@ -103,11 +103,16 @@ function columnName(id: string, t: TFunction): string {
 /** One recorded field as "Name: old → new", "Hinzugefügt: Bayer" (no old value) or just the label. */
 export function valueLine(v: AuditChange['values'][number], t: TFunction, locale: DisplayLocale = 'de'): string {
   const label = t(`activity.fields.${v.field}`, { defaultValue: v.field });
-  const show = (s: string | null) => {
+  const show = (s: string | null): string => {
     if (s === 'true') return t('activity.yes');
     if (s === 'false') return t('activity.no');
     if (v.field === 'parent' && s === '') return t('activity.topLevel');
     if (!s) return '—';
+    // "Name = value": the value reads (and hides) like any other.
+    if (v.field === 'attribute') {
+      const at = s.lastIndexOf(' = ') + 3;
+      if (at > 2) return s.slice(0, at) + show(s.slice(at));
+    }
     // Ids the backend records as PP stores them: show the names the rest of the UI uses.
     if (v.field === 'type') return t(`transactions.types.${s}`, { defaultValue: s });
     if (v.field === 'eventType') return t(`activity.eventTypes.${s}`, { defaultValue: s });
