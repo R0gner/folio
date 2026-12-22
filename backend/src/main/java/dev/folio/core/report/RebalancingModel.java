@@ -20,8 +20,7 @@ import name.abuchen.portfolio.snapshot.ClientSnapshot;
 /**
  * Actual and target values of a taxonomy and the amounts that lead from one to the other. The solver
  * ({@link Rebalancer}) is PP core; the values and constraints it gets are built in PP desktop's UI
- * ({@code TaxonomyModel}, {@code RecalculateTargetsAttachedModel}), ported here unchanged except for the
- * amount to invest, which Folio does not offer yet.
+ * ({@code TaxonomyModel}, {@code RecalculateTargetsAttachedModel}), ported here unchanged.
  */
 final class RebalancingModel {
 
@@ -62,16 +61,17 @@ final class RebalancingModel {
     private final Category root;
     private final RebalancingSolution solution;
 
-    RebalancingModel(Taxonomy taxonomy, ClientSnapshot snapshot) {
+    /** {@code toInvest} is spread over the positions on top (negative: withdrawn); as in PP the targets stay those without it. */
+    RebalancingModel(Taxonomy taxonomy, ClientSnapshot snapshot, Money toInvest) {
         this.taxonomy = taxonomy;
         root = new Category(taxonomy.getRoot(), snapshot);
         // What is not assigned stays as it is, so the assigned part is what gets distributed.
         root.setTarget(share(root.actual, taxonomy.getRoot().getWeight()));
 
         Money nothing = Money.of(snapshot.getCurrencyCode(), 0);
-        FixedSumRebalancer rebalancer = new FixedSumRebalancer(nothing);
+        FixedSumRebalancer rebalancer = new FixedSumRebalancer(toInvest);
         List<InvestmentVehicle> inexact = new ArrayList<>();
-        collectConstraints(root, rebalancer, Map.of(), inexact, nothing);
+        collectConstraints(root, rebalancer, Map.of(), inexact, nothing, toInvest);
         solution = rebalancer.solve();
         solution.markAllAsInexact(inexact);
     }
@@ -95,7 +95,7 @@ final class RebalancingModel {
 
     private void collectConstraints(Category node, FixedSumRebalancer rebalancer,
                                     Map<InvestmentVehicle, Double> inParents, List<InvestmentVehicle> inexact,
-                                    Money unbalancedInParent) {
+                                    Money unbalancedInParent, Money toInvest) {
         double weight = fraction(node.classification.getWeight());
         Map<InvestmentVehicle, Double> inherited = new HashMap<>();
         inParents.forEach((vehicle, share) -> inherited.put(vehicle, share * weight));
@@ -120,7 +120,7 @@ final class RebalancingModel {
                 if (taxonomy.isUsedForRebalancing(vehicle)) equation.merge(vehicle, fraction(assignment.getWeight()), Double::sum);
             }
             rebalancer.addConstraint(new RebalancingConstraint(equation,
-                node.target.subtract(node.actual).add(unbalancedInParent)));
+                node.target.subtract(node.actual).add(unbalancedInParent).add(toInvest)));
             return;
         }
 
@@ -131,7 +131,8 @@ final class RebalancingModel {
         }
         for (Category child : rebalanced) {
             double ratio = child.classification.getWeight() / (double) rebalancedWeight;
-            collectConstraints(child, rebalancer, passedOn, inexact, unbalanced.multiplyAndRound(ratio));
+            collectConstraints(child, rebalancer, passedOn, inexact, unbalanced.multiplyAndRound(ratio),
+                toInvest.multiplyAndRound(ratio));
             if (!unbalanced.isZero()) collectVehicles(child.classification, inexact);
         }
     }

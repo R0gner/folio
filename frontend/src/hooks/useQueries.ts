@@ -577,15 +577,18 @@ export function useTaxonomyHistoryQuery(taxonomyId: string | null | undefined) {
   });
 }
 
-/** Target against actual weights of one taxonomy as of today, and what to buy or sell to get there. */
-export function useRebalancingQuery(taxonomyId: string | null | undefined) {
+/**
+ * Target against actual weights of one taxonomy as of today, and what to buy or sell to get there.
+ * `amountToInvest`: spread over the positions on top; negative to withdraw. The categories do not depend on it.
+ */
+export function useRebalancingQuery(taxonomyId: string | null | undefined, amountToInvest = 0) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
   const live = livePrices();
   return useQuery({
     meta: live.meta,
-    queryKey: ['rebalancing', selectedFileId, taxonomyId, filter, currency],
-    queryFn: () => api.getRebalancing(selectedFileId!, taxonomyId!, { filter, currency, ...live.params }),
+    queryKey: ['rebalancing', selectedFileId, taxonomyId, filter, currency, amountToInvest],
+    queryFn: () => api.getRebalancing(selectedFileId!, taxonomyId!, { filter, currency, amountToInvest, ...live.params }),
     enabled: Boolean(selectedFileId && taxonomyId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,

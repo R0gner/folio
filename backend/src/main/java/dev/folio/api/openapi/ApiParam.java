@@ -20,6 +20,10 @@ public record ApiParam(String name, Map<String, Object> schema, String descripti
         return new ApiParam(name, ordered("type", "string", "format", "date"), description);
     }
 
+    public static ApiParam number(String name, String description) {
+        return new ApiParam(name, Map.of("type", "number"), description);
+    }
+
     public static ApiParam bool(String name, String description) {
         return new ApiParam(name, Map.of("type", "boolean"), description);
     }

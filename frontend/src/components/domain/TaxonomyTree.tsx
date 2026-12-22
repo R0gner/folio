@@ -4,6 +4,7 @@ import type { TaxonomyCategory, TaxonomyDetail } from '@/api/types';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
+import { isFlat } from '@/lib/categoryTree';
 import { formatPercent } from '@/lib/format';
 
 interface CategoryNode<T> {
@@ -48,6 +49,7 @@ export function CategoryTree<T extends CategoryNode<T>>({
       if (expanded.has(cat.id)) collect(cat.children);
     });
   collect(categories);
+  const flat = isFlat(categories);
   const tabStop = focusedId && visible.has(focusedId) ? focusedId : categories[0]?.id;
 
   // WAI-ARIA tree keys. Rows are rendered in visible order, so the DOM order is the navigation order.
@@ -94,11 +96,14 @@ export function CategoryTree<T extends CategoryNode<T>>({
               'focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
               hasChildren ? 'cursor-pointer hover:bg-surface-hover' : 'cursor-default',
             )}
-            style={{ paddingLeft: `calc(0.25rem + ${depth} * var(--tree-indent, 1.25rem))` }}
+            // Without a chevron the dots start at the left edge of the card title.
+            style={{ paddingLeft: flat ? '0.5rem' : `calc(0.25rem + ${depth} * var(--tree-indent, 1.25rem))` }}
           >
-            <span className="w-5 shrink-0 inline-flex justify-center text-fg-subtle" aria-hidden="true">
-              {hasChildren && (isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />)}
-            </span>
+            {!flat && (
+              <span className="w-5 shrink-0 inline-flex justify-center text-fg-subtle" aria-hidden="true">
+                {hasChildren && (isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />)}
+              </span>
+            )}
             <span
               className="h-2 w-2 rounded-full shrink-0"
               style={{ backgroundColor: cat.color ?? CHART_PALETTE[idx % CHART_PALETTE.length] }}

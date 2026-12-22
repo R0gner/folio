@@ -9,6 +9,7 @@ import dev.folio.core.model.CoreModels.RebalancingCategory;
 import dev.folio.core.model.CoreModels.RebalancingPosition;
 import dev.folio.core.model.CoreModels.RebalancingReport;
 import dev.folio.fixtures.Presets;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -80,7 +81,11 @@ class RebalancingReportsTest {
     }
 
     private RebalancingReport report() {
-        return RebalancingReports.rebalancing("f", client, taxonomy.getId(), null, TODAY, null).orElseThrow();
+        return report(BigDecimal.ZERO);
+    }
+
+    private RebalancingReport report(BigDecimal amount) {
+        return RebalancingReports.rebalancing("f", client, taxonomy.getId(), null, TODAY, null, amount).orElseThrow();
     }
 
     /** "name change" per position, `~` = ambiguous, `!` = not exact. */
@@ -190,6 +195,56 @@ class RebalancingReportsTest {
     }
 
     @Test
+    void anAmountToInvestIsSpreadOnTopAndLeavesTheTargetsAlone() {
+        assign(category(root, "X", 75), a, 100);
+        assign(category(root, "Y", 25), b, 100);
+        hold(a, 100);
+        hold(b, 100);
+        RebalancingReport invest = report(new BigDecimal("100.4"));
+        assertEquals(List.of("A 125.3", "B -24.9"), changes(invest), "50 and -50, plus 75 % and 25 % of the amount");
+        assertEquals(100.4, invest.amountToInvest());
+        assertEquals(report().categories(), invest.categories());
+        assertEquals(List.of("A -25.0", "B -75.0"), changes(report(new BigDecimal("-100"))));
+    }
+
+    @Test
+    void amountsToInvestAsInPpsOwnTests() {
+        assign(category(root, "X", 50), a, 100);
+        assign(category(root, "Y", 50), b, 100);
+        hold(a, 100);
+        assertEquals(List.of("A 0.0", "B 100.0"), changes(report(new BigDecimal("100"))));
+        assertEquals(List.of("A -100.0"), changes(report(new BigDecimal("-100"))), "B, without a value, has nothing to do");
+        assertEquals(List.of("A -50.0", "B 50.0"), changes(report(BigDecimal.ZERO)));
+    }
+
+    @Test
+    void anAmountToInvestIsSharedOutThroughAllLevels() {
+        Classification x = category(root, "X", 50);
+        assign(category(x, "XY", 40), a, 100);
+        assign(category(x, "XZ", 60), b, 100);
+        assign(category(root, "Y", 50), c, 100);
+        hold(a, 200);
+        hold(b, 300);
+        hold(c, 500);
+        assertEquals(List.of("A 200.0", "B 300.0", "C 500.0"), changes(report(new BigDecimal("1000"))));
+        taxonomy.setUsedForRebalancing(c, false);
+        assertEquals(List.of("A 400.0", "B 600.0", "C null"), changes(report(new BigDecimal("1000"))), "all of it goes where trading is allowed");
+    }
+
+    @Test
+    void marksWhatWouldTakeMoreThanThereIs() {
+        assign(category(root, "X", 100), a, 100);
+        assign(category(root, "Y", 0), b, 100);
+        hold(a, 100);
+        hold(b, 50);
+        assertFalse(report().positions().stream().anyMatch(RebalancingPosition::moreThanHeld), "selling all of B is possible");
+        RebalancingReport report = report(new BigDecimal("-200"));
+        assertEquals(List.of("A -150.0", "B -50.0"), changes(report));
+        assertTrue(position(report, "A").moreThanHeld());
+        assertFalse(position(report, "B").moreThanHeld());
+    }
+
+    @Test
     void weightsThatDoNotAddUpAndUnassignedValueAreReported() {
         assign(category(root, "X", 50), a, 100);
         assign(category(root, "Y", 40), b, 100);
@@ -199,14 +254,14 @@ class RebalancingReportsTest {
         assertFalse(report.weightsComplete());
         assertEquals(100.0, report.totalValue());
         assertEquals(300.0, report.unassignedValue());
-        assertTrue(RebalancingReports.rebalancing("f", client, "nope", null, TODAY, null).isEmpty());
+        assertTrue(RebalancingReports.rebalancing("f", client, "nope", null, TODAY, null, BigDecimal.ZERO).isEmpty());
     }
 
     @Test
     void aDeepTreeWithForeignCurrencyAndAFilter() {
         Client deep = Presets.find("taxonomies-deep").orElseThrow().build(Presets.DEFAULT_SEED, Presets.DEFAULT_AS_OF, 1);
         Taxonomy allocation = deep.getTaxonomies().get(0);
-        RebalancingReport report = RebalancingReports.rebalancing("deep", deep, allocation.getId(), null, Presets.DEFAULT_AS_OF, null).orElseThrow();
+        RebalancingReport report = RebalancingReports.rebalancing("deep", deep, allocation.getId(), null, Presets.DEFAULT_AS_OF, null, BigDecimal.ZERO).orElseThrow();
         Map<String, RebalancingPosition> byName = report.positions().stream().collect(Collectors.toMap(RebalancingPosition::name, p -> p));
         assertEquals("ACCOUNT", byName.get("Cash Account").kind());
         assertNull(byName.get("Cash Account").changeShares());
@@ -221,7 +276,7 @@ class RebalancingReportsTest {
         assertFalse(report.categories().get(0).children().get(0).weightsComplete(), "Developed Markets: 40 + 50 %");
 
         String depot = deep.getPortfolios().get(0).getUUID();
-        RebalancingReport depotOnly = RebalancingReports.rebalancing("deep", deep, allocation.getId(), depot, Presets.DEFAULT_AS_OF, null).orElseThrow();
+        RebalancingReport depotOnly = RebalancingReports.rebalancing("deep", deep, allocation.getId(), depot, Presets.DEFAULT_AS_OF, null, BigDecimal.ZERO).orElseThrow();
         assertEquals(report.totalValue() - byName.get("Cash Account").value(), depotOnly.totalValue(), 0.02);
     }
 

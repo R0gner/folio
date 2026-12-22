@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RebalancingCategory } from '@/api/types';
-import { hasTargetWeights, positionAction, unevenCategoryIds } from '@/lib/rebalancing';
+import { amountToInvest, hasTargetWeights, positionAction, unevenCategoryIds } from '@/lib/rebalancing';
 
 const category = (targetWeight: number, over: Partial<RebalancingCategory> = {}): RebalancingCategory => ({
   id: String(targetWeight),
@@ -45,4 +45,14 @@ it('names what to do with a position', () => {
   expect(action('ACCOUNT', -5)).toBe('payOut');
   expect(action('SECURITY', 0)).toBe('keep');
   expect(action('SECURITY', null, false)).toBe('excluded');
+});
+
+it('reads the amount to invest', () => {
+  expect(amountToInvest('1.234,567', false, 'de')).toBe(1234.57);
+  expect(amountToInvest('500', true, 'en')).toBe(-500);
+  expect(amountToInvest('-500', false, 'en')).toBe(-500);
+  expect(amountToInvest(' ', true, 'en')).toBe(0);
+  expect(amountToInvest('0', true, 'en')).toBe(0);
+  expect(amountToInvest('abc', false, 'en')).toBeNull();
+  expect(amountToInvest('2000000000000', false, 'en')).toBeNull();
 });

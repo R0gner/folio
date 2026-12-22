@@ -682,7 +682,7 @@
       "actual": "Ist",
       "targetValue": "Sollwert",
       "actualValue": "Istwert",
-      "difference": "Differenz",
+      "difference": "Betrag bis zum Ziel",
       "weightsLine": "Soll {{target}} · Ist {{actual}}",
       "subWeightsOff": "Gewichte ergeben nicht 100 %",
       "weightsOff": "Die Zielgewichte der obersten Ebene ergeben zusammen nicht 100 %. Deshalb gleichen sich Käufe und Verkäufe nicht aus.",
@@ -706,7 +706,13 @@
       "payOut": "Verringern {{amount}}",
       "keep": "Unverändert",
       "excluded": "Ausgenommen",
-      "noPositions": "In dieser Klassifizierung ist nichts zugeordnet, das sich kaufen oder verkaufen lässt."
+      "noPositions": "In dieser Klassifizierung ist nichts zugeordnet, das sich kaufen oder verkaufen lässt.",
+      "amountToInvest": "Betrag zum Anlegen oder Entnehmen ({{currency}})",
+      "amountToInvestHint": "Optional. Er wird auf die Käufe und Verkäufe unten verteilt. Soll und Ist oben bleiben, wie sie sind.",
+      "direction": "Anlegen oder entnehmen",
+      "invest": "Anlegen",
+      "withdraw": "Entnehmen",
+      "moreThanHeld": "mehr als vorhanden"
     }
   },
   "transactions": {

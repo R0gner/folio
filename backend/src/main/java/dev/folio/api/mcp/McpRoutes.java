@@ -284,7 +284,8 @@ public class McpRoutes {
                     range.from(), range.to(), optCurrency(args));
             }
             case "folio_get_rebalancing" -> reports(args).getRebalancing(reqStr(args, "fileId"), reqStr(args, "taxonomyId"),
-                optStr(args, "filter"), optDate(args, "asOf"), optCurrency(args));
+                optStr(args, "filter"), optDate(args, "asOf"), optCurrency(args),
+                QueryParams.amount("amountToInvest", argText(args, "amountToInvest")));
             case "folio_get_taxonomy_history" -> {
                 QueryParams.Range range = optRange(args);
                 yield reports(args).getTaxonomyHistory(reqStr(args, "fileId"), reqStr(args, "taxonomyId"),
@@ -563,7 +564,8 @@ public class McpRoutes {
         tools.add(tool("folio_list_taxes", "Taxes paid and tax refunds per month/quarter/year, calendar, security and account. Same as GET /taxes.",
             objSchema(periodProps(), List.of("fileId"))));
         tools.add(tool("folio_get_rebalancing", "Target against actual value of every category of one taxonomy, and per security and cash account the amount (and shares) to buy or sell to reach the target weights, as in PP's rebalancing view. Books nothing. Same as GET /taxonomies/{taxonomyId}/rebalancing.",
-            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "taxonomyId", strProp("Taxonomy id"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId", "taxonomyId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "taxonomyId", strProp("Taxonomy id"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency"),
+                "amountToInvest", strProp(QueryParams.AMOUNT_TO_INVEST.description())), "prices", pricesProp()), List.of("fileId", "taxonomyId"))));
         tools.add(tool("folio_get_taxonomy_history", "Value of each category of one taxonomy over time. Same as GET /taxonomies/{taxonomyId}/history.",
             objSchema(withProps(periodProps(), "prices", pricesProp(), "taxonomyId", strProp("Taxonomy id")), List.of("fileId", "taxonomyId"))));
         tools.add(tool("folio_create_file", "Create a new, empty portfolio file in the data folder and return its file id. Then build it with folio_apply_changes (accounts, depots, securities, transactions).",

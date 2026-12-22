@@ -682,7 +682,7 @@
       "actual": "Actual",
       "targetValue": "Target value",
       "actualValue": "Actual value",
-      "difference": "Difference",
+      "difference": "Amount to target",
       "weightsLine": "Target {{target}} · Actual {{actual}}",
       "subWeightsOff": "Weights do not add up to 100%",
       "weightsOff": "The target weights at the top level do not add up to 100%, so buys and sells do not balance.",
@@ -706,7 +706,13 @@
       "payOut": "Reduce by {{amount}}",
       "keep": "No change",
       "excluded": "Excluded",
-      "noPositions": "Nothing in this taxonomy can be bought or sold."
+      "noPositions": "Nothing in this taxonomy can be bought or sold.",
+      "amountToInvest": "Amount to invest or withdraw ({{currency}})",
+      "amountToInvestHint": "Optional. It is spread over the buys and sells below. The targets above stay as they are.",
+      "direction": "Invest or withdraw",
+      "invest": "Invest",
+      "withdraw": "Withdraw",
+      "moreThanHeld": "more than there is"
     }
   },
   "transactions": {

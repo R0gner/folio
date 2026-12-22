@@ -4540,6 +4540,14 @@
               ],
               "default" : "stored"
             }
+          },
+          {
+            "name" : "amountToInvest",
+            "in" : "query",
+            "description" : "Money to spread over the positions on top, in the reporting currency with at most 2 decimals; negative to withdraw (default 0)",
+            "schema" : {
+              "type" : "number"
+            }
           }
         ],
         "responses" : {
@@ -12177,6 +12185,9 @@
               "null"
             ]
           },
+          "moreThanHeld" : {
+            "type" : "boolean"
+          },
           "exact" : {
             "type" : "boolean"
           },
@@ -12193,6 +12204,7 @@
           "included",
           "change",
           "changeShares",
+          "moreThanHeld",
           "exact",
           "ambiguous"
         ]
@@ -12225,6 +12237,9 @@
           "unassignedValue" : {
             "type" : "number"
           },
+          "amountToInvest" : {
+            "type" : "number"
+          },
           "weightsComplete" : {
             "type" : "boolean"
           },
@@ -12250,6 +12265,7 @@
           "taxonomyName",
           "totalValue",
           "unassignedValue",
+          "amountToInvest",
           "weightsComplete",
           "categories",
           "positions"

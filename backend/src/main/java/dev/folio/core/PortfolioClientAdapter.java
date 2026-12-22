@@ -19,6 +19,7 @@ import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeQuery;
 import dev.folio.core.report.TradeReports;
 import dev.folio.core.report.TransactionReports;
+import java.math.BigDecimal;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -170,8 +171,9 @@ public class PortfolioClientAdapter {
     }
 
     public Optional<RebalancingReport> computeRebalancing(String fileId, Client client, String taxonomyId,
-                                                           String filter, LocalDate asOf, String currency) {
-        return RebalancingReports.rebalancing(fileId, client, taxonomyId, filter, asOf, currency);
+                                                           String filter, LocalDate asOf, String currency,
+                                                           BigDecimal amountToInvest) {
+        return RebalancingReports.rebalancing(fileId, client, taxonomyId, filter, asOf, currency, amountToInvest);
     }
 
     public Optional<TaxonomyHistoryReport> computeTaxonomyHistory(String fileId, Client client,

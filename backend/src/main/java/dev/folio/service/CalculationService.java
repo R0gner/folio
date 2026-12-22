@@ -18,6 +18,7 @@ import dev.folio.core.report.PeriodReports;
 import dev.folio.core.report.TradeQuery;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -258,9 +259,10 @@ public class CalculationService {
             client -> adapter.computeTaxonomies(fileId, client, filter, asOf, currency));
     }
 
-    public RebalancingReport getRebalancing(String fileId, String taxonomyId, String filter, LocalDate asOf, String currency) {
-        return computeCached(fileId, "rebalancing", filter, null, asOf, currency, taxonomyId,
-            client -> adapter.computeRebalancing(fileId, client, taxonomyId, filter, asOf, currency)
+    public RebalancingReport getRebalancing(String fileId, String taxonomyId, String filter, LocalDate asOf, String currency,
+                                            BigDecimal amountToInvest) {
+        return computeCached(fileId, "rebalancing", filter, null, asOf, currency, taxonomyId + "|" + amountToInvest.toPlainString(),
+            client -> adapter.computeRebalancing(fileId, client, taxonomyId, filter, asOf, currency, amountToInvest)
                 .orElseThrow(() -> taxonomyNotFound(fileId, taxonomyId)));
     }
 
