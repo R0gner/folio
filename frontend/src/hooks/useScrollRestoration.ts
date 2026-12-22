@@ -82,7 +82,8 @@ export function useScrollRestoration(): void {
     };
     const step = () => {
       rafId = window.requestAnimationFrame(step);
-      if (queryClient.isFetching() > 0) {
+      // Live quotes are asked for again and again and add nothing to the length of a page.
+      if (queryClient.isFetching({ predicate: (q) => q.queryKey[0] !== 'live' }) > 0) {
         settled = 0;
         return;
       }
