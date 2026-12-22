@@ -626,7 +626,7 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
         formId="file-new"
         title={t('data.files.createTitle')}
         isNew
-        dirty
+        dirty={Boolean(name.trim())}
         saving={create.isPending}
         canSave={Boolean(name.trim())}
         mutation={create}

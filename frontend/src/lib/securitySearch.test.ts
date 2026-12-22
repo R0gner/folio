@@ -8,6 +8,7 @@ import {
   mergeReport,
   preselectOffer,
   prefillFrom,
+  prefillFromHit,
   withWatchlist,
   type PreviewResult,
 } from '@/lib/securitySearch';
@@ -166,6 +167,12 @@ test('prefillFrom puts codes into their field and everything else into the name'
   expect(prefillFrom('Vanguard FTSE')).toEqual({ name: 'Vanguard FTSE' });
   expect(prefillFrom('')).toEqual({});
   expect(prefillFrom(undefined)).toEqual({});
+});
+
+test('prefillFromHit takes all a hit knows, but no ticker while it has several venues', () => {
+  const hit = { key: 'k', name: 'Bayer AG', isin: 'DE000BAY0017', wkn: null, type: 'SHARE', listings: [listing('BAYN.DE')], securityUuid: null } as unknown as SecurityHit;
+  expect(prefillFromHit(hit)).toEqual({ name: 'Bayer AG', isin: 'DE000BAY0017', ticker: 'BAYN.DE' });
+  expect(prefillFromHit({ ...hit, listings: [listing('BAYN.DE'), listing('BAYN.F')] }).ticker).toBeUndefined();
 });
 
 describe('a new source for a security of the file', () => {

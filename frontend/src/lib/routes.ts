@@ -232,8 +232,12 @@ export function findSourcePath(uuid: string): string {
 
 /** What the "New security" pages carry from step to step, in the URL so that a reload keeps it. */
 export interface NewSecurityParams {
-  /** The search text (search page), or what to start the empty form with (by hand). */
+  /** The search text (search page), or the name to start the empty form with (by hand). */
   q?: string;
+  /** More to start the empty form with. */
+  isin?: string;
+  wkn?: string;
+  ticker?: string;
   /** Watchlist the security goes on: the one the search was opened from, or the one picked there. */
   watchlist?: string;
   /** Page that wants the security back instead of having it opened. */
@@ -252,7 +256,10 @@ export function newSecurityPath(step: 'search' | 'manual' | { key: string }, par
         ? '/data/securities/manual'
         : `/data/securities/new/${encodeURIComponent(step.key)}`;
   const query = new URLSearchParams();
-  if (params.q) query.set('q', params.q);
+  for (const field of ['q', 'isin', 'wkn', 'ticker'] as const) {
+    const value = params[field];
+    if (value) query.set(field, value);
+  }
   if (params.watchlist) query.set('watchlist', params.watchlist);
   if (params.returnTo) query.set('return', params.returnTo);
   const text = query.toString();
@@ -263,6 +270,9 @@ export function readNewSecurityParams(query: URLSearchParams): NewSecurityParams
   const returnTo = query.get('return');
   return {
     q: query.get('q') || undefined,
+    isin: query.get('isin') || undefined,
+    wkn: query.get('wkn') || undefined,
+    ticker: query.get('ticker') || undefined,
     watchlist: query.get('watchlist') || undefined,
     returnTo: returnTo && isAppPath(returnTo) ? returnTo : undefined,
   };

@@ -164,6 +164,12 @@ export interface SecurityPrefill {
   ticker?: string;
 }
 
+/** Everything a hit says about the security; a ticker belongs to a venue, so it counts only when there is just one. */
+export function prefillFromHit({ name, isin, wkn, listings }: SecurityHit): SecurityPrefill {
+  const ticker = listings.length === 1 ? listings[0].ticker : null;
+  return { name, isin: isin ?? undefined, wkn: wkn ?? undefined, ticker: ticker ?? undefined };
+}
+
 /** Puts a search text into the field of the empty form it belongs to; anything unclear is a name. */
 export function prefillFrom(text: string | undefined): SecurityPrefill {
   const value = text?.trim() ?? '';

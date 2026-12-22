@@ -14,7 +14,7 @@ import { useDebounced } from '@/hooks/useDebounced';
 import type { NewSecurity } from '@/hooks/useNewSecurity';
 import { useSecuritySearchQuery } from '@/hooks/useSecuritySearch';
 import { FROM_TABLET, matchesMedia } from '@/lib/breakpoints';
-import { MIN_SEARCH_LENGTH } from '@/lib/securitySearch';
+import { MIN_SEARCH_LENGTH, prefillFrom } from '@/lib/securitySearch';
 
 const SEARCH_DELAY_MS = 200;
 
@@ -40,7 +40,7 @@ export function SecuritySearchStep({ flow }: { flow: NewSecurity }) {
   const byHand = () => {
     // Typed within the delay: Back returns to this text, too.
     setParams({ q: text.trim() });
-    flow.createByHand(text.trim());
+    flow.createByHand(prefillFrom(text));
   };
   const byHandButton = (
     <Button type="button" variant="secondary" size="sm" onClick={byHand}>
@@ -66,12 +66,22 @@ export function SecuritySearchStep({ flow }: { flow: NewSecurity }) {
       <div className="bg-surface px-3.5 pt-3 max-md:sticky max-md:top-[var(--folio-sticky-top)] max-md:z-10 md:px-5">
         <SearchInput value={text} onValueChange={setText} label={t('newSecurity.searchLabel')} autoFocus={autoFocus} />
       </div>
-      <SearchResults text={searched} flow={flow} byHandButton={byHandButton} />
+      <SearchResults text={searched} typed={text.trim()} flow={flow} byHandButton={byHandButton} />
     </PageSection>
   );
 }
 
-function SearchResults({ text, flow, byHandButton }: { text: string; flow: NewSecurity; byHandButton: React.ReactNode }) {
+function SearchResults({
+  text,
+  typed,
+  flow,
+  byHandButton,
+}: {
+  /** What is searched for; `typed` runs ahead of it for a moment. */
+  text: string;
+  typed: string;
+  flow: NewSecurity; byHandButton: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const query = useSecuritySearchQuery(text);
   const columns = useHitColumns();
@@ -81,6 +91,8 @@ function SearchResults({ text, flow, byHandButton }: { text: string; flow: NewSe
   }
   const view = query.data;
   const searching = query.isFetching;
+  // Hits of the text before stay in place until the first answer, but nobody opens one of them by accident.
+  const outdated = query.isPlaceholderData || typed !== text;
   const waiting = view === undefined || (searching && view.hits.length === 0);
 
   return (
@@ -126,6 +138,8 @@ function SearchResults({ text, flow, byHandButton }: { text: string; flow: NewSe
                 rowType="object"
                 getRowKey={(hit) => hit.key}
                 getRowAriaLabel={(hit) => hit.name}
+                isRowClickable={() => !outdated}
+                getRowClassName={() => (outdated ? 'opacity-50' : undefined)}
                 onRowClick={(hit) => (hit.securityUuid ? flow.takeExisting(hit.securityUuid) : flow.choose(hit.key))}
                 columns={columns}
                 renderMobileRow={(hit) => ({ main: <HitName hit={hit} />, aside: hit.securityUuid ? <InFileBadge /> : undefined })}

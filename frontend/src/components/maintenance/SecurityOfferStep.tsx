@@ -18,7 +18,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDataChangesMutation } from '@/hooks/useQueries';
 import { useQuotePreviews, useSearchHitQuery } from '@/hooks/useSecuritySearch';
 import { currencyOptions } from '@/lib/currencies';
-import { MANUAL_QUOTES, createFromHit, isSilent, listingId, preselectOffer, withWatchlist } from '@/lib/securitySearch';
+import { MANUAL_QUOTES, createFromHit, isSilent, listingId, prefillFrom, prefillFromHit, preselectOffer, withWatchlist } from '@/lib/securitySearch';
 
 /** New security, step 2: where one search hit trades and which source delivers its quotes. */
 export function SecurityOfferStep({ hitKey, flow }: { hitKey: string; flow: NewSecurity }) {
@@ -28,7 +28,7 @@ export function SecurityOfferStep({ hitKey, flow }: { hitKey: string; flow: NewS
   const report = query.isPlaceholderData ? undefined : query.data;
   const known = query.data?.hit;
   const byHand = (
-    <Button type="button" variant="secondary" size="sm" onClick={() => flow.createByHand(known?.isin ?? known?.name ?? flow.params.q)}>
+    <Button type="button" variant="secondary" size="sm" onClick={() => flow.createByHand(known ? prefillFromHit(known) : prefillFrom(flow.params.q))}>
       <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
       {t('newSecurity.byHand')}
     </Button>

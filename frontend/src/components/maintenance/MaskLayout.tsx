@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageSection } from '@/components/layout/Page';
@@ -128,18 +128,11 @@ export function EditorPane({
    *  `embedded` below a header of its own (e.g. a tab of a larger editor; `title` then only names the form). */
   variant?: 'pane' | 'detail' | 'embedded';
 }) {
-  useReportUnsavedEdits(dirty || Boolean(isNew));
+  // A new item nobody typed into yet holds nothing to lose, so it does not lock the file switcher.
+  useReportUnsavedEdits(dirty);
   const { t } = useTranslation();
   // A mask reached by link while Folio takes no writes (read-only, demo) shows why and saves nothing.
   const writeLock = useWriteLockReason();
-  const errorRef = useRef<HTMLDivElement>(null);
-  const hadError = useRef(false);
-  useEffect(() => {
-    if (mutation.isError && !hadError.current) {
-      errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-    hadError.current = mutation.isError;
-  }, [mutation.isError]);
   const isEmbedded = variant === 'embedded';
   const ready = canSave && !blocked;
   const blockedId = `${formId}-blocked`;
@@ -185,7 +178,9 @@ export function EditorPane({
             {children}
           </fieldset>
           {mutation.isError && (
-            <div ref={errorRef} className="scroll-mb-24">
+            // Sticks above the action bar, so it is in view however long the form is. Scrolling to it is not enough:
+            // next to a longer list this pane is sticky and does not move with the page.
+            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 rounded-xl bg-surface">
               <MutationError mutation={mutation} onReload={onReload} />
             </div>
           )}
