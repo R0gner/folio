@@ -137,11 +137,11 @@ export const MAX_WIDGETS = 60;
 export const MAX_OPTION = 2000;
 
 /** `name`, or with a number behind it when a dashboard has that name already. */
-export function freeName(name: string, taken: readonly string[]): string {
+export function freeName(name: string, taken: readonly string[], maxLength = MAX_DASHBOARD_NAME): string {
   const used = new Set(taken.map((n) => n.toLowerCase()));
   for (let i = 1; ; i++) {
     const suffix = i === 1 ? '' : ` ${i}`;
-    const candidate = name.slice(0, MAX_DASHBOARD_NAME - suffix.length) + suffix;
+    const candidate = name.slice(0, maxLength - suffix.length) + suffix;
     if (!used.has(candidate.toLowerCase())) return candidate;
   }
 }

@@ -208,8 +208,7 @@ public final class HoldingsReports {
         unvalued.removeAll(groupedShares.keySet());
         Map<String, Set<String>> unvaluedByCategory = new HashMap<>();
         Set<String> assigned = new HashSet<>();
-        List<Classification> categories = new ArrayList<>(taxonomy.getRoot().getChildren());
-        categories.sort(Comparator.comparingInt(Classification::getRank));
+        List<Classification> categories = ClientViews.children(taxonomy.getRoot());
         for (Classification category : categories) {
             category.accept(new Taxonomy.Visitor() {
                 @Override

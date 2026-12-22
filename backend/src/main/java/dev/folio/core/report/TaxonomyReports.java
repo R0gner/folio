@@ -3,6 +3,7 @@ package dev.folio.core.report;
 import static dev.folio.core.CoreStrings.blankToNull;
 import static dev.folio.core.PpNumberUtil.round2;
 
+import dev.folio.core.ClientViews;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.TaxonomiesReport;
 import dev.folio.core.model.CoreModels.TaxonomyCategoryNode;
@@ -73,7 +74,7 @@ public final class TaxonomyReports {
             }
 
             List<TaxonomyCategoryNode> topNodes = new ArrayList<>();
-            for (Classification child : taxonomy.getRoot().getChildren()) {
+            for (Classification child : ClientViews.children(taxonomy.getRoot())) {
                 topNodes.add(buildCategoryNode(child, positionsByVehicle, totalValue));
             }
             if (unassigned != 0.0 && unassignedCat != null) {
@@ -120,14 +121,14 @@ public final class TaxonomyReports {
         // Track top-level categories in taxonomy order + optional Unassigned
         record CatMeta(String id, String name, String color) {}
         Map<String, CatMeta> metaById = new LinkedHashMap<>();
-        for (Classification child : taxonomy.getRoot().getChildren()) {
+        for (Classification child : ClientViews.children(taxonomy.getRoot())) {
             metaById.put(child.getId(), new CatMeta(child.getId(), child.getName(),
                 ReportSupport.colorOf(child)));
         }
 
         // Map every descendant classification ID to its top-level category ID so GroupByTaxonomy leaf buckets roll up cleanly
         Map<String, String> toTopLevelId = new HashMap<>();
-        for (Classification top : taxonomy.getRoot().getChildren()) {
+        for (Classification top : ClientViews.children(taxonomy.getRoot())) {
             mapDescendantsToTop(top, top.getId(), toTopLevelId);
         }
 
@@ -240,7 +241,7 @@ public final class TaxonomyReports {
             Map<InvestmentVehicle, AssetPosition> positionsByVehicle,
             double totalValue) {
         List<TaxonomyCategoryNode> children = new ArrayList<>();
-        for (Classification child : cls.getChildren()) {
+        for (Classification child : ClientViews.children(cls)) {
             children.add(buildCategoryNode(child, positionsByVehicle, totalValue));
         }
 

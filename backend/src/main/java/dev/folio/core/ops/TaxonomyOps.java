@@ -2,6 +2,7 @@ package dev.folio.core.ops;
 
 import static dev.folio.core.CoreStrings.trimToNull;
 
+import dev.folio.core.ClientViews;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
@@ -9,11 +10,14 @@ import dev.folio.core.CoreErrors.CoreValidationException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
@@ -44,6 +48,41 @@ public final class TaxonomyOps {
 
     public record TaxonomyDeleteInput(
         @Doc(value = "Taxonomy id. Deletes the whole tree and all its assignments.", required = true) String id
+    ) {}
+
+    public record TaxonomyCopyInput(
+        @Doc(value = "Taxonomy id to copy.", required = true) String id,
+        @Doc(value = "Name of the copy, unique among taxonomies.", required = true) String name
+    ) {}
+
+    public record TaxonomyReorderInput(
+        @Doc(value = "Ids of all taxonomies in display order.", required = true) List<String> ids
+    ) {}
+
+    public record RebalancingVehicle(
+        @Doc(value = "UUID of a security or cash account assigned in this taxonomy.", required = true) String uuid,
+        @Doc(value = "false: rebalancing suggests no trade for it; its value still counts.", required = true) Boolean used
+    ) {}
+
+    public record SetRebalancingInput(
+        @Doc(value = "Taxonomy id.", required = true) String taxonomyId,
+        @Doc(value = "One entry per security or cash account; the others stay as they are.", required = true)
+        List<RebalancingVehicle> vehicles
+    ) {}
+
+    public record CategoryReorderInput(
+        @Doc(value = "Taxonomy id.", required = true) String taxonomyId,
+        @Doc("Category whose sub-categories are ordered. Omitted = top level.") String parentId,
+        @Doc(value = "Ids of all its direct sub-categories in display order.", required = true) List<String> ids
+    ) {}
+
+    public enum SortBy { NAME, VALUE }
+
+    public record CategorySortInput(
+        @Doc(value = "Taxonomy id.", required = true) String taxonomyId,
+        @Doc("Category whose sub-categories are sorted. Omitted = top level.") String parentId,
+        @Doc(value = "NAME (A to Z) or VALUE (today's value in the whole file, largest first).", required = true) SortBy by,
+        @Doc("Also sort all levels below. Default true.") Boolean recursive
     ) {}
 
     public record CategoryCreateInput(
@@ -120,6 +159,10 @@ public final class TaxonomyOps {
 
     public record Assigned(String taxonomyId, int vehicles, int assignments) {}
 
+    public record TaxonomyOrder(List<String> ids) {}
+
+    public record RebalancingSet(String taxonomyId, int vehicles) {}
+
     static List<Operation<?>> all() {
         return List.of(
             Operation.of("taxonomy.create", "Create a taxonomy (classification), empty or from a PP template.",
@@ -152,8 +195,7 @@ public final class TaxonomyOps {
                     if (in.name() != null) {
                         String name = Inputs.required(in.name(), "name");
                         requireUniqueName(client, name, taxonomy);
-                        taxonomy.setName(name);
-                        taxonomy.getRoot().setName(name);
+                        taxonomy.rename(name);
                     }
                     TaxonomyState s = state(taxonomy, null);
                     return OpOutcome.changed(s.id(), s, "Updated taxonomy '" + s.name() + "' (" + s.id() + ")").on(s.name())
@@ -167,12 +209,104 @@ public final class TaxonomyOps {
                     return OpOutcome.changed(taxonomy.getId(), new TaxonomyDeleted(taxonomy.getId(), taxonomy.getName()),
                         "Deleted taxonomy '" + taxonomy.getName() + "' (" + taxonomy.getId() + ")").on(taxonomy.getName());
                 }),
+            Operation.of("taxonomy.copy", "Copy a taxonomy with its categories, target weights and assignments.",
+                TaxonomyCopyInput.class, "TAXONOMY_COPIED",
+                (client, in, ctx) -> {
+                    Taxonomy original = requireTaxonomy(client, in.id());
+                    String name = Inputs.required(in.name(), "name");
+                    requireUniqueName(client, name, null);
+                    Taxonomy copy = original.copy();
+                    copy.rename(name);
+                    client.addTaxonomy(copy);
+                    TaxonomyState s = state(copy, null);
+                    return OpOutcome.changed(s.id(), s, "Copied taxonomy '" + original.getName() + "' to '" + s.name()
+                        + "' (" + s.id() + ")").on(s.name());
+                }),
+            Operation.of("taxonomy.reorder", "Set the order of the taxonomies.", TaxonomyReorderInput.class,
+                "TAXONOMIES_REORDERED",
+                (client, in, ctx) -> {
+                    List<Taxonomy> before = List.copyOf(client.getTaxonomies());
+                    List<String> ids = requireSameIds(in.ids(), before.stream().map(Taxonomy::getId).toList(), "taxonomy");
+                    List<Taxonomy> next = ids.stream().map(client::getTaxonomy).toList();
+                    TaxonomyOrder result = new TaxonomyOrder(ids);
+                    if (next.equals(before)) return OpOutcome.unchanged("taxonomies", result, "Order of taxonomies unchanged");
+                    // PP only offers swapping two of them.
+                    for (int i = 0; i < next.size(); i++) client.swapTaxonomy(client.getTaxonomies().get(i), next.get(i));
+                    return OpOutcome.changed("taxonomies", result, "Reordered taxonomies").withValues(
+                        List.of(FieldChange.of("order", names(before, Taxonomy::getName), names(next, Taxonomy::getName))));
+                }),
+            Operation.of("taxonomy.setRebalancing", "Choose which securities and cash accounts of a taxonomy are used "
+                    + "for rebalancing (PP's 'Used for rebalancing'). Applies to all categories they are in.",
+                SetRebalancingInput.class, "TAXONOMY_REBALANCING_SET",
+                (client, in, ctx) -> {
+                    Taxonomy taxonomy = requireTaxonomy(client, in.taxonomyId());
+                    List<RebalancingVehicle> vehicles = Inputs.required(in.vehicles(), "vehicles");
+                    if (vehicles.isEmpty()) throw new CoreValidationException("'vehicles' must not be empty.");
+                    List<FieldChange> values = new ArrayList<>();
+                    List<String> changed = new ArrayList<>();
+                    for (RebalancingVehicle entry : vehicles) {
+                        RebalancingVehicle v = Inputs.required(entry, "vehicles[]");
+                        InvestmentVehicle vehicle = requireVehicle(client, Inputs.required(v.uuid(), "uuid"));
+                        boolean used = Inputs.required(v.used(), "used");
+                        if (taxonomy.getClassifications(vehicle).isEmpty()) {
+                            throw new CoreValidationException("'" + vehicle.getName() + "' is not assigned in taxonomy '"
+                                + taxonomy.getName() + "'.");
+                        }
+                        boolean before = taxonomy.isUsedForRebalancing(vehicle);
+                        if (before == used) continue;
+                        taxonomy.setUsedForRebalancing(vehicle, used);
+                        changed.add(vehicle.getName());
+                        values.add(FieldChange.of("usedForRebalancing", before, used));
+                    }
+                    RebalancingSet result = new RebalancingSet(taxonomy.getId(), changed.size());
+                    if (changed.isEmpty()) {
+                        return OpOutcome.unchanged(taxonomy.getId(), result, "Use for rebalancing unchanged in taxonomy '"
+                            + taxonomy.getName() + "'").on(taxonomy.getName());
+                    }
+                    OpOutcome outcome = OpOutcome.changed(taxonomy.getId(), result, "Changed use for rebalancing of "
+                        + String.join(", ", changed) + " in taxonomy '" + taxonomy.getName() + "'").withCount(changed.size());
+                    return changed.size() == 1 ? outcome.on(changed.getFirst()).withValues(values)
+                        : outcome.on(taxonomy.getName());
+                }),
+            Operation.of("category.reorder", "Set the order of the categories of one level.", CategoryReorderInput.class,
+                "TAXONOMY_CATEGORIES_REORDERED",
+                (client, in, ctx) -> {
+                    Taxonomy taxonomy = requireTaxonomy(client, in.taxonomyId());
+                    Classification parent = parent(taxonomy, in.parentId());
+                    List<Classification> before = ClientViews.children(parent);
+                    List<String> ids = requireSameIds(in.ids(), before.stream().map(Classification::getId).toList(), "category");
+                    List<Classification> next = ids.stream()
+                        .map(id -> before.stream().filter(c -> id.equals(c.getId())).findFirst().orElseThrow()).toList();
+                    if (next.equals(before)) {
+                        return OpOutcome.unchanged(parent.getId(), state(taxonomy, null), "Order of categories unchanged in taxonomy '"
+                            + taxonomy.getName() + "'").on(taxonomy.getName());
+                    }
+                    arrange(parent, next);
+                    return ordered(taxonomy, parent, before);
+                }),
+            Operation.of("category.sort", "Sort the categories of a taxonomy by name or by value. The securities and "
+                    + "accounts of a category follow after its sub-categories, sorted the same way.",
+                CategorySortInput.class, "TAXONOMY_CATEGORIES_SORTED",
+                (client, in, ctx) -> {
+                    Taxonomy taxonomy = requireTaxonomy(client, in.taxonomyId());
+                    Classification parent = parent(taxonomy, in.parentId());
+                    boolean recursive = in.recursive() == null || in.recursive();
+                    List<Integer> ranks = ranks(parent);
+                    List<Classification> before = ClientViews.children(parent);
+                    CategorySorter sorter = Inputs.required(in.by(), "by") == SortBy.NAME ? CategorySorter.byName()
+                        : CategorySorter.byValue(client);
+                    sorter.sort(parent, recursive);
+                    if (ranks.equals(ranks(parent))) {
+                        return OpOutcome.unchanged(parent.getId(), state(taxonomy, null),
+                            "Categories of taxonomy '" + taxonomy.getName() + "' already in this order").on(taxonomy.getName());
+                    }
+                    return ordered(taxonomy, parent, before);
+                }),
             Operation.of("category.create", "Add a category to a taxonomy.", CategoryCreateInput.class,
                 "TAXONOMY_CATEGORY_CREATED",
                 (client, in, ctx) -> {
                     Taxonomy taxonomy = requireTaxonomy(client, in.taxonomyId());
-                    Classification parent = trimToNull(in.parentId()) == null ? taxonomy.getRoot()
-                        : requireCategory(taxonomy, in.parentId(), true);
+                    Classification parent = parent(taxonomy, in.parentId());
                     String name = Inputs.required(in.name(), "name");
                     requireUniqueSibling(parent, name, null);
                     String color = in.color() != null ? color(in.color())
@@ -183,6 +317,7 @@ public final class TaxonomyOps {
                     // PP desktop gives a new category what its siblings leave of 100% (TaxonomyNode#addChild).
                     category.setWeight(in.weight() != null ? weight(in.weight(), 0)
                         : Math.max(0, Classification.ONE_HUNDRED_PERCENT - parent.getChildrenWeight()));
+                    category.setRank(Integer.MAX_VALUE);
                     parent.addChild(category);
                     place(parent, category, in.position());
                     CategoryState s = new CategoryState(taxonomy.getId(), info(taxonomy, category));
@@ -212,7 +347,8 @@ public final class TaxonomyOps {
                             parent.getChildren().remove(category);
                             target.addChild(category);
                             category.setParent(target);
-                            renumber(parent);
+                            category.setRank(Integer.MAX_VALUE);
+                            arrange(parent, ClientViews.children(parent));
                             place(target, category, null);
                             parent = target;
                         }
@@ -241,7 +377,7 @@ public final class TaxonomyOps {
                     int assignments = subtree.stream().mapToInt(c -> c.getAssignments().size()).sum();
                     Classification parent = category.getParent();
                     parent.getChildren().remove(category);
-                    renumber(parent);
+                    arrange(parent, ClientViews.children(parent));
                     return OpOutcome.changed(category.getId(),
                         new CategoryDeleted(taxonomy.getId(), category.getId(), category.getName(), subtree.size(),
                             assignments),
@@ -372,33 +508,79 @@ public final class TaxonomyOps {
 
     /** Moves {@code category} to {@code position} among its siblings (null = last) and renumbers ranks. */
     private static void place(Classification parent, Classification category, Integer position) {
-        List<Classification> siblings = new ArrayList<>(parent.getChildren());
-        siblings.sort(Comparator.comparingInt(Classification::getRank));
+        List<Classification> siblings = ClientViews.children(parent);
         siblings.remove(category);
         int at = position == null ? siblings.size() : position;
         if (at < 0 || at > siblings.size()) {
             throw new CoreValidationException("position must be between 0 and " + siblings.size() + ".");
         }
         siblings.add(at, category);
-        for (int i = 0; i < siblings.size(); i++) siblings.get(i).setRank(i);
+        arrange(parent, siblings);
+    }
+
+    /**
+     * Puts the categories of {@code parent} in the given order. PP ranks categories and assignments of a level
+     * together, so the assignments keep their places between them.
+     */
+    private static void arrange(Classification parent, List<Classification> order) {
+        record Row(Classification category, Classification.Assignment assignment, int rank) {}
+        List<Row> rows = new ArrayList<>();
+        parent.getChildren().forEach(c -> rows.add(new Row(c, null, c.getRank())));
+        parent.getAssignments().forEach(a -> rows.add(new Row(null, a, a.getRank())));
+        rows.sort(Comparator.comparingInt(Row::rank));
+        Iterator<Classification> next = order.iterator();
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (row.assignment() != null) row.assignment().setRank(i);
+            else next.next().setRank(i);
+        }
         parent.getChildren().sort(Comparator.comparingInt(Classification::getRank));
+    }
+
+    /** Ranks of everything below {@code node}, to tell whether sorting changed anything. */
+    private static List<Integer> ranks(Classification node) {
+        List<Integer> out = new ArrayList<>();
+        node.getAssignments().forEach(a -> out.add(a.getRank()));
+        node.getChildren().forEach(c -> {
+            out.add(c.getRank());
+            out.addAll(ranks(c));
+        });
+        return out;
+    }
+
+    private static OpOutcome ordered(Taxonomy taxonomy, Classification parent, List<Classification> before) {
+        List<Classification> after = ClientViews.children(parent);
+        String where = parent == taxonomy.getRoot() ? taxonomy.getName() : parent.getPathName(false);
+        OpOutcome outcome = OpOutcome.changed(parent.getId(), state(taxonomy, null),
+            "Reordered categories in '" + where + "' of taxonomy '" + taxonomy.getName() + "'").on(where);
+        return after.equals(before) ? outcome : outcome.withValues(List.of(FieldChange.of("order",
+            names(before, Classification::getName), names(after, Classification::getName))));
+    }
+
+    private static <T> String names(List<T> items, Function<T, String> name) {
+        return items.stream().map(name).collect(Collectors.joining(", "));
+    }
+
+    private static List<String> requireSameIds(List<String> ids, List<String> existing, String kind) {
+        Inputs.required(ids, "ids");
+        if (ids.size() != existing.size() || new HashSet<>(ids).size() != ids.size()
+            || !new HashSet<>(existing).containsAll(ids)) {
+            throw new CoreValidationException("'ids' must list every " + kind + " exactly once.");
+        }
+        return ids;
+    }
+
+    private static Classification parent(Taxonomy taxonomy, String parentId) {
+        return trimToNull(parentId) == null || parentId.equals(taxonomy.getId()) ? taxonomy.getRoot()
+            : requireCategory(taxonomy, parentId, true);
     }
 
     /** The category and all its descendants, depth first in rank order. */
     private static List<Classification> subtree(Classification root) {
         List<Classification> out = new ArrayList<>();
         out.add(root);
-        List<Classification> children = new ArrayList<>(root.getChildren());
-        children.sort(Comparator.comparingInt(Classification::getRank));
-        for (Classification c : children) out.addAll(subtree(c));
+        for (Classification c : ClientViews.children(root)) out.addAll(subtree(c));
         return out;
-    }
-
-    private static void renumber(Classification parent) {
-        List<Classification> sorted = new ArrayList<>(parent.getChildren());
-        sorted.sort(Comparator.comparingInt(Classification::getRank));
-        for (int i = 0; i < sorted.size(); i++) sorted.get(i).setRank(i);
-        parent.getChildren().sort(Comparator.comparingInt(Classification::getRank));
     }
 
     private static CategoryInfo info(Taxonomy taxonomy, Classification c) {
@@ -415,8 +597,8 @@ public final class TaxonomyOps {
         return new TaxonomyState(taxonomy.getId(), taxonomy.getName(), template, cats);
     }
 
-    /** One assigned security or cash account of a category, weight 1..10000. */
-    public record StructureAssignment(String uuid, String name, String kind, int weight) {}
+    /** One assigned security or cash account of a category, weight 1..10000; {@code usedForRebalancing} holds for the whole taxonomy. */
+    public record StructureAssignment(String uuid, String name, String kind, int weight, boolean usedForRebalancing) {}
 
     /** A category with its target weight (0..10000 of its parent), note, sub-categories and assignments. */
     public record StructureCategory(String id, String name, @dev.folio.core.model.Nullable String color,
@@ -432,20 +614,20 @@ public final class TaxonomyOps {
     public static TaxonomyStructure describe(String fileId, Client client) {
         return new TaxonomyStructure(fileId, client.getTaxonomies().stream()
             .map(tx -> new StructureTaxonomy(tx.getId(), tx.getName(), tx.getRoot().getId(),
-                tx.getRoot().getChildren().stream().map(TaxonomyOps::describe).toList()))
+                ClientViews.children(tx.getRoot()).stream().map(c -> describe(tx, c)).toList()))
             .toList());
     }
 
-    private static StructureCategory describe(Classification c) {
+    private static StructureCategory describe(Taxonomy taxonomy, Classification c) {
         List<StructureAssignment> assignments = c.getAssignments().stream()
             .map(a -> {
                 InvestmentVehicle v = a.getInvestmentVehicle();
                 return new StructureAssignment(v.getUUID(), v.getName(), v instanceof Security ? "SECURITY" : "ACCOUNT",
-                    a.getWeight());
+                    a.getWeight(), taxonomy.isUsedForRebalancing(v));
             })
             .sorted(Comparator.comparing(StructureAssignment::name, String.CASE_INSENSITIVE_ORDER))
             .toList();
         return new StructureCategory(c.getId(), c.getName(), c.getColor(), trimToNull(c.getNote()), c.getWeight(),
-            c.getChildren().stream().map(TaxonomyOps::describe).toList(), assignments);
+            ClientViews.children(c).stream().map(child -> describe(taxonomy, child)).toList(), assignments);
     }
 }

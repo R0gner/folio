@@ -1977,6 +1977,7 @@ export interface StructureAssignment {
   name: string;
   kind: string;
   weight: number;
+  usedForRebalancing: boolean;
 }
 
 export interface StructureCategory {
