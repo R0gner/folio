@@ -65,20 +65,28 @@ test('a stored buy round-trips through the form', () => {
   expect(v.price).toBe('250');
   expect(v.amount).toBe('1002');
   expect(missingField(v, 'de')).toBeNull();
-  const [change] = toChanges(v, 'de', 'u');
-  expect(change).toEqual({
-    op: 'transaction.update',
-    input: {
-      uuid: 'u', type: 'BUY', date: '2026-04-01', time: '09:31', amount: 1002, note: '', securityUuid: 's',
-      portfolioUuid: 'p', accountUuid: 'a', shares: 4, fees: 2, taxes: 0, fxRate: 0,
+  const { transactions } = toChanges(v, 'de')[0]?.input as { transactions: object[] };
+  expect(transactions).toEqual([
+    {
+      type: 'BUY', date: '2026-04-01', time: '09:31', amount: 1002, securityUuid: 's', portfolioUuid: 'p', accountUuid: 'a',
+      shares: 4, fees: 2, taxes: 0,
     },
-  });
+  ]);
+});
+
+test('an update sends the changed fields only, so rounded numbers of the form never replace the stored ones', () => {
+  const values = fromDraft({ ...draft, shares: 0.12345678, fxRate: 0.9239582371 }, 'de');
+  expect(values.shares).toBe('0,12345678');
+  const input = (v: typeof values) => toChanges(v, 'de', { uuid: 'u', values })[0];
+  expect(input({ ...values, note: 'Sparplan ' })).toEqual({ op: 'transaction.update', input: { uuid: 'u', note: 'Sparplan' } });
+  expect(input({ ...values, fees: '', shares: '0,2' })?.input).toEqual({ uuid: 'u', fees: 0, shares: 0.2 });
 });
 
 test('the ex-date of a dividend is kept, cleared and left out when a new booking has none', () => {
   const v = fromDraft({ ...draft, type: 'DIVIDENDS', portfolioUuid: null, exDate: '2026-03-28' as TransactionDraft['date'] }, 'de');
-  expect(toChanges(v, 'de', 'u')[0]?.input).toMatchObject({ exDate: '2026-03-28' });
-  expect(toChanges({ ...v, exDate: '' }, 'de', 'u')[0]?.input).toMatchObject({ exDate: '' });
+  const stored = { uuid: 'u', values: v };
+  expect(toChanges({ ...v, exDate: '2026-03-29' }, 'de', stored)[0]?.input).toEqual({ uuid: 'u', exDate: '2026-03-29' });
+  expect(toChanges({ ...v, exDate: '' }, 'de', stored)[0]?.input).toEqual({ uuid: 'u', exDate: '' });
   const created = toChanges({ ...v, exDate: '' }, 'de')[0]?.input as { transactions: object[] };
   expect(created.transactions[0]).not.toHaveProperty('exDate');
 });

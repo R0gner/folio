@@ -69,6 +69,12 @@ const isMaskDetailRoute = (route) =>
 /** Route with ids replaced, so allowlist entries survive a different seed. */
 const routeKey = (route) => route.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':uuid').replace(/^\/data\/files\/[^/?]+/, '/data/files/:id');
 
+/** Steps of a page answer within seconds; loading a page may take longer while all checks run at once. */
+function setTimeouts(page) {
+  page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(20_000);
+}
+
 /** Visits every route in one browser context; returns problems and axe violations per route. */
 /**
  * The visible viewport-filling chart (`EChart fillViewport`): its height and how far the page's end misses
@@ -972,7 +978,7 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
       sessionStorage.setItem('folio.holdings.view', JSON.stringify(view));
     }, [fileId, phone ? 'donut' : 'list']);
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    setTimeouts(page);
     const settle = settler(page);
     const results = [];
     for (const route of shareRoutes) {
@@ -1046,7 +1052,7 @@ async function checkEarningsMatrix(browser, baseUrl, fileId) {
     const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: name !== 'desktop', locale: 'en-US', reducedMotion: 'reduce' });
     await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    setTimeouts(page);
     const problems = [];
     let violations = [];
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
@@ -1095,7 +1101,7 @@ async function checkTheme(browser, baseUrl, fileId, security) {
     const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, locale: 'en-US', colorScheme: 'dark', reducedMotion: 'reduce' });
     await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    setTimeouts(page);
     const settle = settler(page);
     const problems = [];
     const BAR = { dark: '#0b0c0f', light: '#fbfbfa' };
@@ -1157,7 +1163,7 @@ async function checkGroupedHoldings(browser, baseUrl, fileId) {
     const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: name !== 'desktop', locale: 'en-US', reducedMotion: 'reduce' });
     await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    setTimeouts(page);
     const settle = settler(page);
     const problems = [];
     let violations = [];
@@ -1326,7 +1332,7 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
     const context = await browser.newContext({ viewport, isMobile: name === 'phone', hasTouch: touch, locale: 'en-US', reducedMotion: 'reduce' });
     await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    setTimeouts(page);
     const problems = [];
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
@@ -1398,7 +1404,7 @@ async function checkNewSecurityDesktop(browser, baseUrl, fileId, created) {
   await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
   await mockSearch(context, { created });
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  setTimeouts(page);
   const problems = [];
   page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
   const main = page.locator('#folio-main');
@@ -1467,7 +1473,7 @@ async function checkStaleDraft(browser, baseUrl, fileId, plan) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', reducedMotion: 'reduce' });
   await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  setTimeouts(page);
   const problems = [];
   page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
   const note = page.getByLabel('Note');
@@ -1522,7 +1528,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
   await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
   const sent = await mockSearch(context, { created });
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  setTimeouts(page);
   const problems = [];
   const violations = [];
   // The browser logs the refused empty import file itself; the check below asks for its message.

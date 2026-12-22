@@ -236,7 +236,7 @@ function BookingForm({
   // Different currencies need a rate: without one the total would be computed at 1 (#518).
   const missing = missingField(v, locale) ?? (currenciesDiffer && !((parseNumber(v.fxRate, locale) ?? 0) > 0) ? 'fxRate' : null);
   const save = () =>
-    draft.save(mutation, toChanges(v, locale, isNew ? undefined : target), {
+    draft.save(mutation, toChanges(v, locale, isNew ? undefined : { uuid: target, values: initial }), {
       onSuccess: (res) => {
         // An update re-books the transaction under a new UUID (result.uuid); a create names it in results[].uuid.
         const first = res.results[0];
