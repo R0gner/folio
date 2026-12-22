@@ -293,8 +293,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     [...NAV_SECTIONS_COLLAPSED_BY_DEFAULT],
     { storage: 'local', isValid: isSectionList },
   );
-  const toggleSection = (section: NavSection) =>
-    setClosedSections((prev) => (prev.includes(section) ? prev.filter((s) => s !== section) : [...prev, section]));
   const badgeFor = (r: NavRoute) => (r.to === NOTICES_PATH ? noticeBadge : null);
 
   const handleInstallClick = () => {
@@ -313,12 +311,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   const openDashboard = dashboards?.find((d) => dashboardPath(d.id) === location.pathname);
   // The filters change nothing on a dashboard that brings its own.
   const barScope = openDashboard?.filter ? 'object' : topBarScope(location.pathname);
-  // A security opened from Trades keeps "Trades" highlighted, not the NavLink match.
-  const isNavActive = (to: string) => route.sharedEntity && route.navRoot === to;
-  // A closed section keeps showing the entry of the page that is open, so the highlight never vanishes.
+  // The entry a page belongs to, also where its own path matches none: a mask opened from a ⋯ menu highlights the view
+  // it edits, a security opened from Trades keeps "Trades".
+  const isNavActive = (to: string) => route.isDetail && route.navRoot === to;
+  // A folded section unfolds while one of its pages is open. Folded by hand even then, it keeps the entry of that page,
+  // so the highlight never vanishes.
+  const openSectionId = SECTION_ROUTES.find(({ section, routes }) =>
+    (section === 'dashboards' ? dashboardRoutes : routes).some((r) => r.to === route.navRoot),
+  )?.section;
+  const [foldedHere, setFoldedHere] = useState<NavSection | null>(null);
+  if (foldedHere && foldedHere !== openSectionId) setFoldedHere(null);
+  const isSectionOpen = (section: NavSection) =>
+    section === openSectionId ? foldedHere !== section : !closedSections.includes(section);
+  const toggleSection = (section: NavSection) => {
+    const fold = isSectionOpen(section);
+    if (section === openSectionId) setFoldedHere(fold ? section : null);
+    setClosedSections((prev) => (fold ? [...new Set([...prev, section])] : prev.filter((s) => s !== section)));
+  };
   const navSections = SECTION_ROUTES.map(({ section, routes }) => {
     const usable = (section === 'dashboards' ? dashboardRoutes : routes).filter((r) => !r.writeOnly || canWrite);
-    const open = !closedSections.includes(section);
+    const open = isSectionOpen(section);
     return { section, open, routes: open ? usable : usable.filter((r) => route.navRoot === r.to), hidden: usable.length === 0 };
   }).filter((s) => !s.hidden);
   const mobileTitle = (isDetailSubView ? detailTitle : openDashboard?.name) || t(route.titleKey);
@@ -583,14 +595,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div
             aria-hidden="true"
             className={cn(
-              'hidden md:flex items-center justify-end shrink-0 overflow-hidden transition-[width,opacity]',
+              'hidden md:block shrink-0 transition-[width]',
               SIDEBAR_MOTION,
               'w-[6.25rem]',
-              !collapsed && 'lg:w-0 lg:opacity-0',
+              !collapsed && 'lg:w-0',
             )}
-          >
-            <div className="h-5 w-px bg-border mr-2" />
-          </div>
+          />
 
           {/* Desktop compact title of a detail page, once its large title has scrolled away */}
           <div className="hidden md:flex flex-1 min-w-0">

@@ -148,12 +148,10 @@ export function dataClientFilterPath(target?: string): string {
 
 export interface ResolvedRoute {
   isDetail: boolean;
-  /** Nav entry this path belongs to (for detail views: its parent). */
+  /** Nav entry this path belongs to (for detail views: its parent, or where a shared one was opened, `state.fromTab`). */
   navRoot: string;
   /** i18n key of the nav entry, used as bar title fallback. */
   titleKey: string;
-  /** Shared entity detail (security): the nav highlight follows `state.fromTab`. */
-  sharedEntity: boolean;
 }
 
 /**
@@ -188,11 +186,10 @@ export function resolveRoute(pathname: string, state?: unknown): ResolvedRoute {
       isDetail: true,
       navRoot,
       titleKey: navFor(detail.parent)?.labelKey ?? 'app.name',
-      sharedEntity: Boolean(detail.sharedEntity),
     };
   }
   const nav = navFor(pathname);
-  return { isDetail: false, navRoot: nav?.to ?? '/', titleKey: nav?.labelKey ?? 'app.name', sharedEntity: false };
+  return { isDetail: false, navRoot: nav?.to ?? '/', titleKey: nav?.labelKey ?? 'app.name' };
 }
 
 /** Activity tabs of the security page; `?tab=` selects one and scrolls it into view. */

@@ -4,6 +4,7 @@ import { ArrowRightLeft, Check, Download, FileText, Info, Lock } from 'lucide-re
 import { useTranslation } from 'react-i18next';
 import type { PortfolioFileSummary } from '@/api/types';
 import { EditorPane, FieldRow, MaskLayout } from '@/components/maintenance/MaskLayout';
+import { MaskList } from '@/components/maintenance/MaskList';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -14,7 +15,6 @@ import { DropZone } from '@/components/ui/DropZone';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
-import { PagedList } from '@/components/ui/PagedList';
 import { MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Snackbar } from '@/components/ui/Snackbar';
@@ -120,40 +120,25 @@ function FileList({
   const { selectedFileId, locale } = usePortfolio();
   const rows = useMemo(() => [...files].sort((a, b) => a.name.localeCompare(b.name, locale)), [files, locale]);
   return (
-    <PagedList
+    <MaskList
       rows={rows}
-      rowType="object"
-      getRowKey={(f) => f.id}
-      getRowHref={(f) => dataFilePath(f.id)}
-      onRowClick={(f) => onSelect(f.id)}
-      getRowAriaLabel={(f) => `${f.name} ${f.baseCurrency}`}
-      getRowClassName={(f) => (f.id === selected ? 'bg-accent/10' : undefined)}
+      getKey={(f) => f.id}
+      getHref={(f) => dataFilePath(f.id)}
+      selected={selected}
+      onSelect={onSelect}
+      name={(f) => f.name}
+      badge={(f) =>
+        f.id === selectedFileId && (
+          <Badge
+            variant="accent"
+            className={f.id === selected ? 'shrink-0 bg-surface border border-accent/40' : 'shrink-0'}
+          >
+            {t('data.files.active')}
+          </Badge>
+        )
+      }
+      facts={(f) => [[f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')]}
       emptyTitle={t('data.files.none')}
-      columns={[
-        {
-          id: 'name',
-          header: t('data.files.name'),
-          fill: true,
-          cell: (f) => (
-            <>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-medium text-fg truncate">{f.name}</span>
-                {f.id === selectedFileId && (
-                  <Badge
-                    variant="accent"
-                    className={f.id === selected ? 'shrink-0 bg-surface border border-accent/40' : 'shrink-0'}
-                  >
-                    {t('data.files.active')}
-                  </Badge>
-                )}
-              </div>
-              <div className="text-[11px] text-fg-muted truncate tabular-nums">
-                {[f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')}
-              </div>
-            </>
-          ),
-        },
-      ]}
     />
   );
 }

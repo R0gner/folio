@@ -36,54 +36,51 @@ function FilterControls({ filters }: { filters: boolean }) {
   const fileSwitcher = files.length > 1 && selectedFileId !== null;
   if (!fileSwitcher && !filters) return null;
 
+  // The names give way when the bar is full, so that no button behind them leaves the screen.
   return (
-    <>
-      {/* The names give way when the bar is full, so that no button behind them leaves the screen. */}
-      <div className="flex min-w-0 items-center gap-2">
-        {fileSwitcher && (
-          <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
-            <SelectTrigger
-              size="sm"
-              aria-label={t('controls.portfolioFile')}
-              title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
-              className="min-w-0 max-w-24 lg:max-w-[170px]"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {files.map((f) => (
-                <SelectItem key={f.id} value={f.id}>
-                  {f.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-
-        {filters && (
-        <>
-        <Select value={depotFilter} onValueChange={setDepotFilter}>
+    <div className="flex min-w-0 items-center gap-2">
+      {fileSwitcher && (
+        <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
           <SelectTrigger
             size="sm"
-            aria-label={t('controls.depotFilter')}
-            title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
-            className="min-w-0 max-w-28 lg:max-w-[200px]"
+            aria-label={t('controls.portfolioFile')}
+            title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
+            className="min-w-0 max-w-24 lg:max-w-[170px]"
           >
-            <SelectValue placeholder={t('controls.allDepots')} />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
-            {groups.length > 0 && <SelectSeparator />}
-            <ScopeSelectItems groups={groups} />
+            {files.map((f) => (
+              <SelectItem key={f.id} value={f.id}>
+                {f.name}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
+      )}
 
-        <CategoryFilter />
-        </>
-        )}
-      </div>
-      <div className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-    </>
+      {filters && (
+      <>
+      <Select value={depotFilter} onValueChange={setDepotFilter}>
+        <SelectTrigger
+          size="sm"
+          aria-label={t('controls.depotFilter')}
+          title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
+          className="min-w-0 max-w-28 lg:max-w-[200px]"
+        >
+          <SelectValue placeholder={t('controls.allDepots')} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
+          {groups.length > 0 && <SelectSeparator />}
+          <ScopeSelectItems groups={groups} />
+        </SelectContent>
+      </Select>
+
+      <CategoryFilter />
+      </>
+      )}
+    </div>
   );
 }
 

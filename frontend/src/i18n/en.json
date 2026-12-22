@@ -1704,12 +1704,6 @@
     },
     "accounts": {
       "manage": "Manage accounts & depots",
-      "backToAccounts": "Back to Accounts & Depots",
-      "summaryActiveAccounts_one": "{{count}} active account",
-      "summaryActiveAccounts_other": "{{count}} active accounts",
-      "summaryActiveDepots_one": "{{count}} active depot",
-      "summaryActiveDepots_other": "{{count}} active depots",
-      "summaryInactive": "{{count}} inactive",
       "activeCount": "{{count}} active",
       "inactiveAccounts": "Inactive accounts",
       "inactiveDepots": "Inactive depots",
@@ -1729,11 +1723,6 @@
       "active": "Active",
       "bookingsCount_one": "{{count}} booking",
       "bookingsCount_other": "{{count}} bookings",
-      "refForDepots_one": "Ref. for {{count}} depot",
-      "refForDepots_other": "Ref. for {{count}} depots",
-      "currencyLockedHint_one": "Locked ({{count}} booking)",
-      "currencyLockedHint_other": "Locked ({{count}} bookings)",
-      "currencyEditable": "Currency editable",
       "lockedAccountBookingsAndRef_one": "Currency & delete locked ({{count}} booking, reference account)",
       "lockedAccountBookingsAndRef_other": "Currency & delete locked ({{count}} bookings, reference account)",
       "lockedAccountBookings_one": "Currency & delete locked ({{count}} booking)",
@@ -1746,9 +1735,7 @@
       "deleteLockedBookings_other": "Cannot delete while it has {{count}} bookings",
       "deleteLockedReference": "Cannot delete: reference account of {{depot}}",
       "deleteTitle": "Delete “{{name}}”?",
-      "deleteText": "Only possible while it has no transactions. Otherwise set it inactive.",
-      "editAccount": "Edit account",
-      "editDepot": "Edit depot"
+      "deleteText": "Only possible while it has no transactions. Otherwise set it inactive."
     },
     "transactions": {
       "new": "New transaction",

@@ -27,7 +27,8 @@ import { AmountsToggle } from '@/components/layout/AmountsToggle';
 import { MobileFilterSheet } from '@/components/layout/MobileFilterSheet';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { EditorPane, MaskLayout } from '@/components/maintenance/MaskLayout';
+import { MaskList } from '@/components/maintenance/MaskList';
+import { EditorPane, MaskFooter, MaskFrame, MaskLayout } from '@/components/maintenance/MaskLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -1509,7 +1510,7 @@ function TemplatesTab() {
       </PageSection>
 
       <PageSection
-        title="MaskLayout + EditorPane (Single-Owner < lg Header & Save Bar)"
+        title="The Mask Pattern — MaskLayout, MaskList, EditorPane, MaskFrame & MaskFooter"
         aside={
           selectedMaskItem ? (
             <Button variant="secondary" size="sm" className="lg:hidden" onClick={() => setMaskSelectedId(null)}>
@@ -1523,8 +1524,9 @@ function TemplatesTab() {
           <p className="text-xs text-fg-muted">
             <code>MaskLayout</code> owns the collection header and unmounts it below <code>lg</code> (1024 px) while an
             item is selected so parent and child <code>PageHeader</code> titles never collide. <code>EditorPane</code>{' '}
-            renders Delete (left), Discard (<code>secondary</code>), and Save (<code>default</code>) in a bar that is
-            fixed on phones and sticky from md.
+            has its title in the card, Delete and further actions left, Cancel or Discard (<code>secondary</code>) and Save
+            (<code>default</code>) right. On phones the fixed bar holds only the last two; the others end the form.{' '}
+            <code>MaskFrame</code> is the same card without a form.
           </p>
           <div className="rounded-lg border border-dashed border-border p-3 md:p-4">
             <MaskLayout
@@ -1538,25 +1540,16 @@ function TemplatesTab() {
               selected={Boolean(selectedMaskItem)}
               emptyHint="Select an item to preview EditorPane"
               list={
-                <div className="divide-y divide-border">
-                  {MASK_DEMO_ITEMS.map((item) => {
-                    const active = item.id === maskSelectedId;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => selectMaskItem(item.id)}
-                        className={cn(
-                          'w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer hover:bg-surface-hover',
-                          active && 'bg-accent/10 text-accent',
-                        )}
-                      >
-                        <div className="text-sm font-medium text-fg truncate">{item.name}</div>
-                        <div className="text-xs text-fg-muted">{item.kind}</div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <MaskList
+                  rows={MASK_DEMO_ITEMS}
+                  getKey={(item) => item.id}
+                  getHref={() => '/dev/components'}
+                  selected={selectedMaskItem?.id}
+                  onSelect={selectMaskItem}
+                  name={(item) => item.name}
+                  facts={(item) => [item.kind]}
+                  emptyTitle="No items"
+                />
               }
               editor={
                 selectedMaskItem && (
@@ -1586,6 +1579,16 @@ function TemplatesTab() {
                 )
               }
             />
+          </div>
+          <div className="rounded-lg border border-dashed border-border p-3 md:p-4">
+            <MaskFrame title="MaskFrame" subtitle={<p className="text-xs text-fg-muted mt-0.5">With a MaskFooter in the flow</p>}>
+              <div className="px-3.5 py-4 md:px-5">
+                <MaskFooter place="flow" note="Missing: Name" aside={<Button variant="ghost">Further action</Button>}>
+                  <Button variant="secondary">Cancel</Button>
+                  <Button disabled>Create</Button>
+                </MaskFooter>
+              </div>
+            </MaskFrame>
           </div>
           <ConfirmDialog
             open={maskDeleteOpen}

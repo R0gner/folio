@@ -88,6 +88,50 @@ async function chartFill(page) {
   });
 }
 
+/** The mask pattern (docs/design-system.md) as far as it can be measured; returns what breaks it. */
+async function maskFaults(page, phone) {
+  return page.evaluate((onPhone) => {
+    const main = document.querySelector('#folio-main');
+    const faults = [];
+    const box = (el) => el.getBoundingClientRect();
+    const visible = (el) => el.getClientRects().length > 0;
+    for (const form of [...main.querySelectorAll('form')].filter((f) => f.id && visible(f))) {
+      // A row ends with the control or hint of its tallest field: anything below is a gap the other rows do not have.
+      const rows = new Map();
+      for (const label of form.querySelectorAll('fieldset label[for]')) {
+        const field = label.parentElement;
+        const last = [...field.children].filter((c) => visible(c) && c.getAttribute('aria-hidden') !== 'true').at(-1);
+        const row = field.closest('[data-field-row]') ?? field;
+        const rest = box(row).bottom - box(last).bottom;
+        if (!rows.has(row) || rest < rows.get(row).rest) rows.set(row, { rest, name: label.textContent });
+      }
+      for (const { rest, name } of rows.values()) if (Math.abs(rest) > 1) faults.push(`${Math.round(rest)}px below the field "${name}"`);
+      const half = [...form.querySelectorAll('fieldset > .grid')].find((g) => g.children.length === 1 && box(g).width - box(g.firstElementChild).width > 1);
+      if (half) faults.push(`a field alone in a part of its row: "${half.textContent.slice(0, 20)}"`);
+      const start = (el) => parseFloat(getComputedStyle(el).paddingLeft);
+      const input = form.querySelector('fieldset input:not([type="checkbox"]):not([type="radio"]):not([type="search"])');
+      const select = form.querySelector('fieldset button[role="combobox"]');
+      if (input && select && start(input) !== start(select)) faults.push(`text starts ${start(input)}px into an input, ${start(select)}px into a select`);
+      const submit = document.querySelector(`button[type="submit"][form="${CSS.escape(form.id)}"]`);
+      const footer = submit?.closest('[data-mask-footer]');
+      if (!footer) {
+        faults.push(`form "${form.id}" without a MaskFooter`);
+        continue;
+      }
+      const heights = new Set([...footer.querySelectorAll('button')].map((b) => Math.round(box(b).height)));
+      if (heights.size > 1) faults.push(`footer buttons of different height: ${[...heights].join(', ')}`);
+      const shared = [...footer.querySelectorAll('button')].length;
+      if (onPhone && shared > 2) faults.push(`${shared} buttons in one row on a phone`);
+      const bin = footer.parentElement.querySelector('button .lucide-trash-2');
+      const fields = form.querySelector('fieldset');
+      const inBar = bin?.closest('[data-mask-footer]') ?? bin?.closest('div')?.nextElementSibling;
+      if (bin && inBar && !fields.contains(bin) && Math.abs(box(bin).left - box(fields).left) > 1)
+        faults.push(`Delete starts ${Math.round(box(bin).left - box(fields).left)}px off the fields`);
+    }
+    return faults;
+  }, phone);
+}
+
 /** Amount to invest: text that is no number says so and keeps the chosen direction, a number applies and survives a reload. */
 async function checkAmountToInvest(page) {
   const field = page.getByLabel(/^Amount to invest or withdraw/);
@@ -335,6 +379,14 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       const primary = await page.locator(phone ? '[data-fab]:visible' : '[data-primary-action]:visible').count();
       if (editing && !primary) problems.push(`editing page without its ${phone ? 'FAB' : 'filled primary action'}`);
       if (!editing && primary) problems.push(`analysis page floats a ${phone ? 'FAB' : 'primary action'}: use the top bar actions`);
+    }
+    if (route.startsWith('/data/')) problems.push(...(await maskFaults(page, phone)));
+    // Every page belongs to one entry of the sidebar, also a mask that is opened from a menu.
+    if (viewport.width >= DESKTOP_PX && route !== '/dev/components') {
+      const current = await page.locator('aside :is(nav, div) > a[aria-current="page"]').allInnerTexts();
+      // Without write access the "Manage" entries are gone, so their pages have none.
+      const none = READ_ONLY && !current.length && route.startsWith('/data/');
+      if (current.length !== 1 && !none) problems.push(`${current.length} highlighted sidebar entries, expected 1: ${current.join(', ')}`);
     }
     // Mask detail views below lg (phones and portrait tablets) must show exactly one page title:
     // the parent collection header must unmount while an editor pane is open.
