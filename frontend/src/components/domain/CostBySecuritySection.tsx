@@ -10,6 +10,7 @@ import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCostsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate } from '@/lib/format';
 
@@ -161,6 +162,7 @@ export function CostBySecuritySection({ kind }: { kind: 'fees' | 'taxes' }) {
           renderMobileRow={renderMobileRow}
           sort={sort}
           rowType="aggregate"
+          getRowHref={(sec) => securityPath(sec.securityUuid, 'transactions')}
           onRowClick={(sec) => openSecurity(sec.securityUuid, 'transactions')}
           prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
           getRowAriaLabel={(sec) => sec.name}

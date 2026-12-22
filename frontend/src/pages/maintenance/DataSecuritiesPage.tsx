@@ -211,6 +211,7 @@ function SecurityList({
         rows={rows}
         getRowKey={(i) => i.uuid}
         rowType="object"
+        getRowHref={(i) => dataSecurityPath(i.uuid)}
         onRowClick={(i) => onSelect(i.uuid)}
         getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')].filter(Boolean).join(' ')}
         getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}

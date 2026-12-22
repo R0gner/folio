@@ -671,6 +671,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                           getRowKey={(it) => it.isin!}
                           getRowAriaLabel={(it) => t('import.searchOnline', { name: it.securityName ?? it.isin })}
                           isRowClickable={() => !committing}
+                          getRowHref={() => undefined}
                           onRowClick={(it) =>
                             onSearchSecurity({
                               files: selectedFiles,

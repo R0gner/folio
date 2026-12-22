@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ChevronRight, Trash2 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { DataTable, GROUP_ROW, ROW_FOCUS, RowLabel, type DataTableColumn, type RowGroups } from '@/components/ui/DataTable';
@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
+import { rowHandlers } from '@/lib/rowLink';
 
 export interface MobileRow {
   /** Left side: name, badges, meta lines. */
@@ -27,16 +28,25 @@ export interface MobileRow {
 export type RowType = 'object' | 'aggregate' | 'event' | 'display';
 
 type RowBehaviour<T> =
-  | { rowType: 'display'; onRowClick?: never; isRowClickable?: never; getRowAriaLabel?: never; prefetchRow?: never }
-  | {
-      rowType: Exclude<RowType, 'display'>;
+  | { rowType: 'display'; onRowClick?: never; getRowHref?: never; isRowClickable?: never; getRowAriaLabel?: never; prefetchRow?: never }
+  | ((
+      | {
+          rowType: 'object' | 'aggregate';
+          /**
+           * The page the row leads to, for a new tab (Ctrl/Cmd+click, middle click). `undefined` only for a row
+           * without an address of its own (it switches the page in place or hands something back to who asked).
+           */
+          getRowHref: (row: T) => string | undefined;
+        }
+      | { rowType: 'event'; getRowHref?: never }
+    ) & {
       onRowClick: (row: T) => void;
       /** Rows without a target stay static (default: every row is clickable). */
       isRowClickable?: (row: T) => boolean;
       getRowAriaLabel: (row: T) => string;
       /** Starts loading the row's target on press, before the click lands (e.g. `usePrefetchSecurity`). */
       prefetchRow?: (row: T) => void;
-    };
+    });
 
 export type PagedListProps<T> = RowBehaviour<T> & {
   rows: readonly T[];
@@ -80,13 +90,6 @@ export type PagedListProps<T> = RowBehaviour<T> & {
 const RENDER_STEP = 50;
 /** Revealed rows per history entry and list, so Back restores the scroll position into a long list. */
 const revealedRows = new Map<string, number>();
-
-const activate = (e: KeyboardEvent, run: () => void) => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    run();
-  }
-};
 
 /**
  * Canonical list: `DataTable` on desktop, dense cards on mobile, one row-click/keyboard
@@ -141,6 +144,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
   const isRowClickable = behaviour?.isRowClickable;
   const getRowAriaLabel = behaviour?.getRowAriaLabel;
   const prefetchRow = behaviour?.prefetchRow;
+  const getRowHref = behaviour?.getRowHref;
   // Events open a sheet in place (button); objects and aggregates navigate (link).
   const rowRole = props.rowType === 'event' ? 'button' : 'link';
   const clickable = (row: T) => Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
@@ -156,6 +160,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
           sortDir={sort?.sortDir}
           onSort={sort?.onSort}
           onRowClick={onRowClick}
+          getRowHref={getRowHref}
           isRowClickable={isRowClickable}
           groups={groups}
           getRowAriaLabel={getRowAriaLabel}
@@ -184,9 +189,8 @@ export function PagedList<T>(props: PagedListProps<T>) {
               role: isClickable ? (isGroup ? 'button' : rowRole) : undefined,
               'aria-expanded': toggle && open,
               tabIndex: isClickable ? 0 : undefined,
-              onClick: isClickable ? press : undefined,
+              ...(isClickable && rowHandlers(isGroup ? undefined : getRowHref?.(row), press)),
               onPointerDown: isClickable && !isGroup && prefetchRow ? () => prefetchRow(row) : undefined,
-              onKeyDown: isClickable ? (e) => activate(e, press) : undefined,
               className: cn(
                 'flex items-center justify-between gap-2 min-h-[52px] px-3.5 py-2.5',
                 isClickable && cn('cursor-pointer active:bg-surface-hover focus-visible:bg-surface-hover', ROW_FOCUS),

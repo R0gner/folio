@@ -17,7 +17,7 @@ import { useCanWrite, usePrefetchSecurity, useRebalancingQuery } from '@/hooks/u
 import { formatCurrency, formatPercent, formatShares, type DisplayLocale } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { hasTargetWeights, positionAction, unevenCategoryIds } from '@/lib/rebalancing';
-import { dataTaxonomyPath } from '@/lib/routes';
+import { accountPath, dataTaxonomyPath, securityPath } from '@/lib/routes';
 import { shareCountText } from '@/lib/shareCount';
 
 /** Target against actual weight of every category, and what to buy or sell to get there. Nothing is booked. */
@@ -222,6 +222,7 @@ function PositionSection({ report }: { report: RebalancingReport }) {
         columns={columns}
         rowType="object"
         getRowKey={(p) => p.uuid}
+        getRowHref={(p) => (p.kind === 'SECURITY' ? securityPath(p.uuid) : accountPath(p.uuid))}
         onRowClick={(p) => (p.kind === 'SECURITY' ? openSecurity(p.uuid) : openAccount(p.uuid))}
         prefetchRow={(p) => p.kind === 'SECURITY' && prefetchSecurity(p.uuid)}
         getRowAriaLabel={(p) => `${p.name} ${actionText(p, currency, locale, t)}`}

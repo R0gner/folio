@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DividendBySecurity } from '@/api/types';
+import { securityPath } from '@/lib/routes';
 import { EarningsMatrix } from '@/components/domain/EarningsMatrix';
 import { PageSection } from '@/components/layout/Page';
 import { CardTitle } from '@/components/ui/Card';
@@ -132,6 +133,7 @@ export function EarningsBySecurity({ limit }: { limit?: number }) {
           renderMobileRow={renderMobileRow}
           sort={limit ? undefined : sort}
           rowType="aggregate"
+          getRowHref={(sec) => securityPath(sec.securityUuid, 'dividends')}
           onRowClick={(sec) => openSecurity(sec.securityUuid, 'dividends')}
           prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
           getRowAriaLabel={(sec) => sec.name}

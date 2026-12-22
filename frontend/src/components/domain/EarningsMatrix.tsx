@@ -12,6 +12,7 @@ import { useDividendsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { FROM_TABLET, FROM_WIDE } from '@/lib/breakpoints';
 import { calendarAmountFormats } from '@/lib/calendarFormat';
+import { securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { earningsMatrix, type MatrixPeriod, type MatrixRow } from '@/lib/earningsMatrix';
 import { formatCurrency, formatShortMonth } from '@/lib/format';
@@ -156,6 +157,7 @@ export function EarningsMatrix({ period }: { period: MatrixPeriod }) {
         sort={sort}
         rowType="aggregate"
         isRowClickable={(row) => row.kind === 'security'}
+        getRowHref={(row) => securityPath(row.id, 'dividends')}
         onRowClick={(row) => openSecurity(row.id, 'dividends')}
         prefetchRow={(row) => prefetchSecurity(row.id)}
         getRowAriaLabel={nameOf}

@@ -14,6 +14,7 @@ import { useDebounced } from '@/hooks/useDebounced';
 import type { NewSecurity } from '@/hooks/useNewSecurity';
 import { useSecuritySearchQuery } from '@/hooks/useSecuritySearch';
 import { FROM_TABLET, matchesMedia } from '@/lib/breakpoints';
+import { dataSecurityPath, newSecurityPath } from '@/lib/routes';
 import { MIN_SEARCH_LENGTH, prefillFrom } from '@/lib/securitySearch';
 
 const SEARCH_DELAY_MS = 200;
@@ -140,6 +141,11 @@ function SearchResults({
                 getRowAriaLabel={(hit) => hit.name}
                 isRowClickable={() => !outdated}
                 getRowClassName={() => (outdated ? 'opacity-50' : undefined)}
+                getRowHref={(hit) => {
+                  // Picked for a page or a watchlist, a security in the file does more than open.
+                  if (flow.params.returnTo || (hit.securityUuid && flow.params.watchlist)) return undefined;
+                  return hit.securityUuid ? dataSecurityPath(hit.securityUuid) : newSecurityPath({ key: hit.key }, flow.params);
+                }}
                 onRowClick={(hit) => (hit.securityUuid ? flow.takeExisting(hit.securityUuid) : flow.choose(hit.key))}
                 columns={columns}
                 renderMobileRow={(hit) => ({ main: <HitName hit={hit} />, aside: hit.securityUuid ? <InFileBadge /> : undefined })}

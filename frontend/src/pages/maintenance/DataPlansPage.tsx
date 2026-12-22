@@ -119,6 +119,7 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
       rows={rows}
       rowType="object"
       getRowKey={(p) => p.name}
+      getRowHref={(p) => dataPlanPath(p.name)}
       onRowClick={(p) => onSelect(p.name)}
       getRowAriaLabel={(p) => `${p.name} ${subtitle(p)} ${amount(p)}`}
       getRowClassName={(p) => (p.name === selected ? 'bg-accent/10' : undefined)}

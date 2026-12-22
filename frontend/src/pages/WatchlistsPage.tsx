@@ -34,6 +34,7 @@ import {
   useWatchlistsQuery,
   useWriteLockReason,
 } from '@/hooks/useQueries';
+import { securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPrice } from '@/lib/format';
 import type { PageAction } from '@/lib/pageActions';
@@ -199,6 +200,7 @@ function ListsList({ lists, current, onSelect }: { lists: readonly Watchlist[]; 
       columns={columns}
       getRowKey={(w) => w.name}
       rowType="object"
+      getRowHref={() => undefined}
       onRowClick={(w) => onSelect(w.name)}
       getRowAriaLabel={(w) => w.name}
       getRowClassName={(w) => (w.name === current ? 'bg-surface-hover' : undefined)}
@@ -334,6 +336,7 @@ function WatchlistPane({
           removable={canWrite ? { onRemove: remove, label: (e) => t('watchlists.removeEntry', { name: e.name }) } : undefined}
           getRowKey={(e) => e.uuid}
           rowType="object"
+          getRowHref={(e) => securityPath(e.uuid)}
           onRowClick={(e) => openSecurity(e.uuid)}
           prefetchRow={(e) => prefetchSecurity(e.uuid)}
           getRowAriaLabel={(e) => e.name}

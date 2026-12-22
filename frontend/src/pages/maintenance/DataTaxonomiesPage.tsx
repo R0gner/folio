@@ -491,6 +491,7 @@ function TaxonomiesOverview({
               rows={rows}
               rowType="object"
               getRowKey={(r) => r.taxonomy.id}
+              getRowHref={(r) => dataTaxonomyPath(r.taxonomy.id)}
               onRowClick={(r) => navigate(dataTaxonomyPath(r.taxonomy.id))}
               getRowAriaLabel={(r) =>
                 `${r.taxonomy.name}, ${t('data.taxonomies.categoryCount', { count: r.categoryCount })}, ${t('data.taxonomies.assignedVehicleCount', { count: r.assignedCount })}`
