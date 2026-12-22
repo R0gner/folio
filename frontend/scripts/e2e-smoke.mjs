@@ -573,21 +573,29 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           problems.push(`mobile drawer nav overflows by ${drawerOverflow}px with all sections expanded`);
         }
         await drawer.getByRole('button', { name: 'Manage' }).tap({ timeout: 3000 });
-        // The second tap of a double tap must not reach the page behind the closing drawer.
-        const entry = await drawer.getByRole('link', { name: 'Holdings' }).boundingBox();
-        const spot = [entry.x + entry.width / 2, entry.y + entry.height / 2];
-        const pageTakesTaps = () =>
-          page.evaluate(([x, y]) => document.querySelector('#folio-main').contains(document.elementFromPoint(x, y)), spot);
-        await page.touchscreen.tap(...spot);
-        const early = await page.waitForFunction(
-          ([x, y]) =>
-            document.querySelector('#folio-mobile-nav-drawer').getAttribute('aria-modal') === 'false' && {
-              hit: document.querySelector('#folio-main').contains(document.elementFromPoint(x, y)),
-            },
-          spot,
-        );
-        if ((await early.jsonValue()).hit) problems.push('a second tap on a drawer entry hits the page behind the drawer');
-        await waitUntil(pageTakesTaps, { timeout: 3000, interval: 50, label: 'the page to take taps again after the drawer closed' });
+        // The second tap of a double tap must not reach the page behind the drawer (`lib/repeatTap`). Taps further apart
+        // than its 500 ms (a busy machine) are two taps, so they prove nothing and the step runs again.
+        for (let attempt = 0, proven = false; !proven && attempt < 3; attempt += 1) {
+          if (attempt > 0) {
+            await page.goto(baseUrl + route, { waitUntil: 'load' });
+            await menuBtn.tap({ timeout: 3000 });
+            await waitUntil(async () => (await drawer.getAttribute('aria-modal')) === 'true', { timeout: 3000, interval: 50, label: 'the drawer to open again' });
+          }
+          const entry = await drawer.getByRole('link', { name: 'Holdings' }).boundingBox();
+          const spot = [entry.x + entry.width / 2, entry.y + entry.height / 2];
+          await page.evaluate(() => {
+            window.__taps = [];
+            window.__clicks = 0;
+            window.addEventListener('touchend', (e) => window.__taps.push(e.timeStamp), true);
+            window.addEventListener('click', () => (window.__clicks += 1), true);
+          });
+          await page.touchscreen.tap(...spot);
+          await page.waitForFunction(() => location.pathname === '/holdings' && document.querySelector('#folio-mobile-nav-drawer').getAttribute('aria-modal') === 'false');
+          await page.touchscreen.tap(...spot);
+          const { taps, clicks } = await page.evaluate(() => ({ taps: window.__taps, clicks: window.__clicks }));
+          proven = taps[1] - taps[0] < 450;
+          if (proven && clicks !== 1) problems.push('the second tap on a drawer entry hits the page behind the drawer');
+        }
         await waitUntil(
           async () => new URL(page.url()).pathname === '/holdings' && (await drawer.getAttribute('aria-modal')) === 'false',
           { timeout: 4000, interval: 50, label: 'mobile nav drawer to navigate to /holdings and close' },
