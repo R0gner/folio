@@ -147,6 +147,10 @@ html {
 html:has(.folio-sticky-tabs) {
   scroll-padding-top: calc(var(--folio-sticky-top) + 2.75rem + 0.5rem);
 }
+/* The bar of a mask sticks to the bottom of the screen (MaskFooter). */
+html:has([data-mask-footer]) {
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
 html:has(> body[data-scroll-locked]),
 html.folio-scroll-locked {
   overflow-y: hidden;

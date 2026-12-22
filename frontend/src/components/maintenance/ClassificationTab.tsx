@@ -14,6 +14,7 @@ import { useDraft } from '@/hooks/useDraft';
 import { useGuardedSave } from '@/hooks/useGuardedSave';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDataChangesMutation, useTaxonomyStructureQuery, useWriteLockReason } from '@/hooks/useQueries';
+import { numberProblem, parseNumber } from '@/lib/numberInput';
 import { dataTaxonomyPath } from '@/lib/routes';
 import { flattenCategories, fromPercent, toPercent } from '@/lib/taxonomyForm';
 
@@ -97,6 +98,8 @@ function AssignmentForm({
     rows.every((r, i) => r.categoryId && weights[i] !== null && (weights[i] ?? 0) > 0) &&
     new Set(rows.map((r) => r.categoryId)).size === rows.length &&
     sum <= 10000;
+  const problem = rows.map((r) => numberProblem(r.weight, locale)).find(Boolean);
+  const over = sum > 10000 || rows.some((r) => (parseNumber(r.weight, locale) ?? 0) > 100);
   const dirty = draft.dirty;
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const save = () =>
@@ -114,7 +117,7 @@ function AssignmentForm({
   const free = Math.max(0, 10000 - sum);
 
   return (
-    <PageSection detached title={taxonomy.name} aside={rows.length > 0 ? `${toPercent(sum, locale)} %` : undefined}>
+    <PageSection detached title={taxonomy.name} aside={rows.length > 0 && !weights.includes(null) ? `${toPercent(sum, locale)} %` : undefined}>
       <div className="px-3.5 pb-3 md:px-5 space-y-2">
         {rows.length === 0 && <p className="text-sm text-fg-muted py-1">{t('data.taxonomies.unassigned')}</p>}
         {rows.map((r, i) => (
@@ -185,7 +188,8 @@ function AssignmentForm({
             )}
           </div>
         )}
-        {sum > 10000 && <p className="text-xs text-negative">{t('data.taxonomies.overAllocated')}</p>}
+        {problem && <p className="text-xs text-negative">{t(`data.numberProblems.${problem}`)}</p>}
+        {over && <p className="text-xs text-negative">{t('data.taxonomies.overAllocated')}</p>}
         {weights.some((w) => w === 0) && <p className="text-xs text-fg-muted">{t('data.taxonomies.zeroShare')}</p>}
         {!writeLock && <DraftConflict guard={draft} saving={saving} canSave={valid} onSaveAnyway={save} />}
         <MutationError mutation={mutation} />

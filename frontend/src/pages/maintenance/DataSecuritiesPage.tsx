@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -65,6 +65,7 @@ import {
   useWriteLockReason,
 } from '@/hooks/useQueries';
 import { formatNumberInput, parseNumber } from '@/lib/bookingForm';
+import { numberProblem } from '@/lib/numberInput';
 import { BELOW_TABLET, FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { currencyOptions } from '@/lib/currencies';
@@ -730,6 +731,12 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
         formId="security-feed"
         variant="embedded"
         contentBelow
+        result={
+          <>
+            {test.isSuccess && <FeedTestNotices result={test.data} currency={security.currency} />}
+            <MutationError mutation={test} />
+          </>
+        }
         title={t('data.securities.tabs.quotes')}
         onSubmit={save}
         draft={draft}
@@ -794,7 +801,6 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           values={v.properties}
           onChange={setProperty}
         />
-        {test.isSuccess && <FeedTestNotices result={test.data} currency={security.currency} />}
         {difference && (
           <Notice
             tone="warning"
@@ -817,7 +823,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
         {warnings.length > 0 && (
           <Notice tone="warning">
             {warnings.map((w) => (
-              <p key={w.code}>{warningMessage(w)}</p>
+              <p key={w.code}>{warningMessage(w, locale)}</p>
             ))}
           </Notice>
         )}
@@ -825,7 +831,6 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           uuid={security.uuid}
           onReload={draft.dirty || writeLock || v.feed === MANUAL ? undefined : () => setConfirmReload(true)}
         />
-        <MutationError mutation={test} />
       </EditorPane>
       <ConfirmDialog
         open={confirmReload}
@@ -876,24 +881,35 @@ function MissingQuotes({ uuid, onReload }: { uuid: string; onReload?: () => void
   );
 }
 
+const NO_PRICE = { date: '', close: '' };
+
 function PriceTable({ security, writeLock }: { security: InstrumentMetadata; writeLock?: string }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
+  const { selectedFileId, locale, language } = usePortfolio();
   const detail = useStoredInstrumentQuery(security.uuid);
   const mutation = useDataChangesMutation();
-  const [date, setDate] = useState('');
-  const [close, setClose] = useState('');
+  // Typed numbers are read in the UI language, so the key carries it.
+  const draft = useDraft(`folio.draft.${selectedFileId}.security.${security.uuid}.price.${language}`, NO_PRICE);
+  const { date, close } = draft.values;
   const [range, setRange] = useState({ from: '', to: '' });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const closeValue = parseNumber(close, locale);
-  const rows = useMemo(() => [...(detail.data?.prices ?? [])].reverse(), [detail.data]);
+  // Without the latest quote, which ends the chart's line but is not in the price history: it cannot be deleted.
+  const lastStored = security.priceCount > 0 ? security.latestPriceDate : null;
+  const rows = useMemo(
+    () => (detail.data?.prices ?? []).filter((p) => lastStored !== null && p.date <= lastStored).reverse(),
+    [detail.data, lastStored],
+  );
+  const doomed = rows.filter((p) => (!range.from || p.date >= range.from) && (!range.to || p.date <= range.to));
 
   const [editing, setEditing] = useState<string | null>(null);
   const [removed, setRemoved] = useState<PricePoint | null>(null);
   const exists = rows.some((p) => p.date === date);
-  const setPrice = (day: string, value: number, onSuccess?: () => void) =>
-    mutation.mutate([{ op: 'instrument.setPrices', input: { uuid: security.uuid, prices: [{ date: day, close: value }] } }], { onSuccess });
-  const add = () => setPrice(date, closeValue ?? 0, () => setClose(''));
+  const priceChange = (day: string, value: number) => [
+    { op: 'instrument.setPrices', input: { uuid: security.uuid, prices: [{ date: day, close: value }] } },
+  ];
+  const setPrice = (day: string, value: number) => mutation.mutate(priceChange(day, value));
+  const add = () => draft.save(mutation, priceChange(date, closeValue ?? 0), { onSuccess: () => draft.set('date', date) });
   const removeOne = useCallback(
     (p: PricePoint) =>
       mutation.mutate([{ op: 'instrument.deletePrices', input: { uuid: security.uuid, from: p.date, to: p.date } }], {
@@ -916,14 +932,15 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
       detached
       title={t('data.securities.prices')}
       aside={
-        security.feed && security.feed !== MANUAL && !writeLock ? (
-          <Button variant="ghost" size="sm" onClick={refresh} busy={mutation.isPending}>
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('controls.refreshQuotes')}
-          </Button>
-        ) : (
-          t('data.securities.priceCount', { count: security.priceCount })
-        )
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-fg-muted tabular-nums">{t('data.securities.priceCount', { count: security.priceCount })}</span>
+          {security.feed && security.feed !== MANUAL && !writeLock && (
+            <Button variant="ghost" size="sm" onClick={refresh} busy={mutation.isPending}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('controls.refreshQuotes')}
+            </Button>
+          )}
+        </div>
       }
     >
       {!writeLock && (
@@ -933,14 +950,15 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
             e.preventDefault();
             if (date && closeValue !== null && closeValue > 0) add();
           }}
-          className="px-3.5 py-3 md:px-5 grid gap-x-3 gap-y-2 grid-cols-[1fr_1fr_auto] items-end border-b border-border"
+          className="px-3.5 py-3 md:px-5 grid gap-x-3 gap-y-2 grid-cols-2 md:grid-cols-[1fr_1fr_auto] items-start border-b border-border"
         >
-          <p className="col-span-3 text-xs font-medium text-fg-muted">{t('data.securities.addPrice')}</p>
+          <p className="col-span-full text-xs font-medium text-fg-muted">{t('data.securities.addPrice')}</p>
           <FormField label={t('data.securities.date')} hint={exists ? t('data.securities.overwrites') : undefined}>
-            {(f) => <Input {...f} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+            {(f) => <Input {...f} type="date" value={date} onChange={(e) => draft.set('date', e.target.value)} />}
           </FormField>
-          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} positive />
-          <Button type="submit" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
+          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={(next) => draft.set('close', next)} positive />
+          {/* From md beside the fields, below the height of their labels. */}
+          <Button type="submit" className="max-md:col-start-2 max-md:justify-self-end md:mt-[1.375rem]" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
             {exists ? t('data.securities.overwrite') : t('data.securities.setPrice')}
           </Button>
         </form>
@@ -967,10 +985,9 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
                   editing === p.date ? (
                     <PriceInput
                       initial={formatNumberInput(p.close, locale, 8)}
-                      onDone={(text) => {
+                      onDone={(value) => {
                         setEditing(null);
-                        const value = text === null ? null : parseNumber(text, locale);
-                        if (value !== null && value > 0 && value !== p.close) setPrice(p.date, value);
+                        if (value !== null && value !== p.close) setPrice(p.date, value);
                       }}
                       label={t('data.securities.editPrice', { date: formatDate(p.date, locale) })}
                     />
@@ -1011,8 +1028,14 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
           <Button
             type="button"
             variant="danger"
-            disabled={Boolean(range.from && range.to && range.from > range.to)}
-            title={range.from && range.to && range.from > range.to ? t('data.securities.rangeReversed') : undefined}
+            disabled={doomed.length === 0}
+            title={
+              range.from && range.to && range.from > range.to
+                ? t('data.securities.rangeReversed')
+                : doomed.length === 0
+                  ? t('data.securities.noPrices')
+                  : undefined
+            }
             onClick={() => setConfirmDelete(true)}
           >
             {t('data.delete')}
@@ -1024,12 +1047,11 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
         onOpenChange={setConfirmDelete}
         title={t('data.securities.deletePricesTitle')}
         description={
-          range.from || range.to
-            ? t('data.securities.deletePricesRange', {
-                from: range.from ? formatDate(asIsoDate(range.from), locale) : formatDate(rows.at(-1)?.date, locale),
-                to: range.to ? formatDate(asIsoDate(range.to), locale) : formatDate(rows[0]?.date, locale),
-              })
-            : t('data.securities.deletePricesAll', { count: rows.length })
+          t(doomed.length === rows.length && rows.length > 1 ? 'data.securities.deletePricesAll' : 'data.securities.deletePricesRange', {
+            count: doomed.length,
+            from: formatDate(doomed.at(-1)?.date, locale),
+            to: formatDate(doomed[0]?.date, locale),
+          })
         }
         confirmLabel={t('data.delete')}
         cancelLabel={t('data.cancel')}
@@ -1042,15 +1064,17 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
 }
 
 const EVENT_TYPES = ['STOCK_SPLIT', 'NOTE'] as const;
+const NO_EVENT = { date: '', type: 'NOTE' as (typeof EVENT_TYPES)[number], details: '' };
 
 /** Chart events: stock splits (recorded only, like PP's event list) and notes; feed dividends can be removed. */
 function EventsTab({ security }: { security: InstrumentMetadata }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
+  const { selectedFileId, locale } = usePortfolio();
   const detail = useStoredInstrumentQuery(security.uuid);
   const mutation = useDataChangesMutation();
   const writeLock = useWriteLockReason();
-  const [form, setForm] = useState({ date: '', type: 'NOTE' as (typeof EVENT_TYPES)[number], details: '' });
+  const draft = useDraft(`folio.draft.${selectedFileId}.security.${security.uuid}.event`, NO_EVENT);
+  const form = draft.values;
   // A split adjusts bookings and prices like PP's split wizard unless switched off; it is confirmed first.
   const [adjust, setAdjust] = useState(true);
   const [confirmSplit, setConfirmSplit] = useState(false);
@@ -1074,6 +1098,10 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
       ),
     [mutation, security.uuid],
   );
+  const keepDateAndType = () => {
+    draft.set('date', form.date);
+    draft.set('type', form.type);
+  };
   const typeLabel = (type: string) => t(`data.securities.eventTypes.${type}`, { defaultValue: type });
 
   return (
@@ -1088,20 +1116,19 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
               setConfirmSplit(true);
               return;
             }
-            mutation.mutate(
-              [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details } }],
-              { onSuccess: () => setForm((f) => ({ ...f, details: '' })) },
-            );
+            draft.save(mutation, [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details } }], {
+              onSuccess: keepDateAndType,
+            });
           }}
           className="px-3.5 py-3 md:px-5 space-y-3 border-b border-border"
         >
           <FieldRow>
             <FormField label={t('data.securities.date')}>
-              {(f) => <Input {...f} type="date" value={form.date} onChange={(e) => setForm((x) => ({ ...x, date: e.target.value }))} />}
+              {(f) => <Input {...f} type="date" value={form.date} onChange={(e) => draft.set('date', e.target.value)} />}
             </FormField>
             <FormField label={t('data.securities.eventType')}>
               {(f) => (
-                <Select value={form.type} onValueChange={(next) => setForm((x) => ({ ...x, type: next as (typeof EVENT_TYPES)[number] }))}>
+                <Select value={form.type} onValueChange={(next) => draft.set('type', next as (typeof EVENT_TYPES)[number])}>
                   <SelectTrigger {...f} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -1127,7 +1154,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
                 autoComplete="off"
                 value={form.details}
                 maxLength={500}
-                onChange={(e) => setForm((x) => ({ ...x, details: e.target.value }))}
+                onChange={(e) => draft.set('details', e.target.value)}
               />
             )}
           </FormField>
@@ -1154,7 +1181,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
             columns={[
               { id: 'date', header: t('data.securities.date'), cellClassName: 'whitespace-nowrap tabular-nums', cell: (e) => formatDate(e.date, locale) },
               { id: 'type', header: t('data.securities.eventType'), cellClassName: 'whitespace-nowrap', cell: (e) => typeLabel(e.type) },
-              { id: 'details', header: t('data.securities.eventText'), fill: true, cell: (e) => <span className="truncate">{e.details ?? ''}</span> },
+              { id: 'details', header: t('data.securities.eventText'), fill: true, cell: (e) => <span className="block whitespace-normal break-words">{e.details ?? ''}</span> },
             ]}
           />
         )}
@@ -1169,9 +1196,12 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
         busy={mutation.isPending}
         onConfirm={() => {
           const [newShares, oldShares] = ratio ?? [0, 0];
-          mutation.mutate([{ op: 'instrument.split', input: { uuid: security.uuid, date: form.date, newShares, oldShares } }], {
-            onSuccess: () => setForm((f) => ({ ...f, details: '' })),
-            onSettled: () => setConfirmSplit(false),
+          draft.save(mutation, [{ op: 'instrument.split', input: { uuid: security.uuid, date: form.date, newShares, oldShares } }], {
+            onSuccess: () => {
+              keepDateAndType();
+              setConfirmSplit(false);
+            },
+            onError: () => setConfirmSplit(false),
           });
         }}
       />
@@ -1188,30 +1218,48 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
   );
 }
 
-/** In-place editor of one close: Enter or blur saves, Escape cancels (`onDone(null)`). */
-function PriceInput({ initial, onDone, label }: { initial: string; onDone: (text: string | null) => void; label: string }) {
+/**
+ * In-place editor of one close: Enter or blur saves, Escape or an empty field cancels (`onDone(null)`). A value that
+ * cannot be used stays in the field, which says why.
+ */
+function PriceInput({ initial, onDone, label }: { initial: string; onDone: (value: number | null) => void; label: string }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const errorId = useId();
   const [text, setText] = useState(initial);
+  const [tried, setTried] = useState(false);
   const done = useRef(false);
-  const finish = (value: string | null) => {
+  const problem = numberProblem(text, locale, true);
+  const finish = (value: number | null) => {
     if (done.current) return;
     done.current = true;
     onDone(value);
   };
+  const save = () => (problem ? setTried(true) : finish(parseNumber(text, locale)));
   return (
-    <Input
-      autoFocus
-      aria-label={label}
-      inputMode="decimal"
-      autoComplete="off"
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onFocus={(e) => e.currentTarget.select()}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') finish(text);
-        if (e.key === 'Escape') finish(null);
-      }}
-      onBlur={() => finish(text)}
-      className="h-7 w-32 ml-auto tabular-nums text-right"
-    />
+    <>
+      <Input
+        autoFocus
+        aria-label={label}
+        inputMode="decimal"
+        autoComplete="off"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save();
+          if (e.key === 'Escape') finish(null);
+        }}
+        onBlur={save}
+        aria-invalid={(tried && problem !== null) || undefined}
+        aria-describedby={tried && problem ? errorId : undefined}
+        className="h-7 w-32 ml-auto tabular-nums text-right"
+      />
+      {tried && problem && (
+        <p id={errorId} role="alert" className="mt-1 whitespace-normal text-xs text-negative">
+          {t(`data.numberProblems.${problem}`)}
+        </p>
+      )}
+    </>
   );
 }

@@ -34,7 +34,7 @@ class PpReportedStatesTest {
             assertEquals("negative-shares", writeWarning.get("code").asText(), res.toString());
             assertTrue(writeWarning.at("/params/security").asText().contains("Mercedes"), res.toString());
             assertEquals("Brokerage Account", writeWarning.at("/params/portfolio").asText(), res.toString());
-            assertEquals("-2", writeWarning.at("/params/shares").asText(), res.toString());
+            assertEquals("-2.0", writeWarning.at("/params/shares").toString(), "a number, for the client to format");
             assertTrue(writeWarning.get("message").asText().contains("Mercedes"), res.toString());
 
             JsonNode holdings = app.get("/api/v1/files/sample/holdings");

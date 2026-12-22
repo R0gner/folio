@@ -2021,7 +2021,7 @@ Response `200`:
 
 - `warnings`: non-fatal findings as structured objects `{code, params, message}`. `code` + `params` let the
   web UI translate `warnings.<code>`; `message` is the English fallback for agents and logs. Codes:
-  `negative-shares` (`security`, `portfolio`, `shares`; a sale or depot transfer of more shares than the depot
+  `negative-shares` (`security`, `portfolio`, `shares` as a number; a sale or depot transfer of more shares than the depot
   holds is booked like PP desktop, no `422`, and reported once per newly negative position, e.g.
   `Security 'X' in portfolio 'Y' has negative shares: -2`), `duplicate-transaction` (`externalId`; a new
   `externalId` booking that PP's duplicate heuristic matches is booked with a warning), `no-new-quotes`

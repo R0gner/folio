@@ -224,6 +224,7 @@ export function EditorPane({
   canSave = true,
   blocked,
   extraActions,
+  result,
   variant = 'pane',
   wide,
   contentBelow = false,
@@ -260,6 +261,8 @@ export function EditorPane({
   submitLabel?: string;
   /** More buttons next to Delete (e.g. Duplicate): `variant="ghost"`, default size. */
   extraActions?: ReactNode;
+  /** What an action of the bar found (e.g. Test): stays in view above it, like an error. */
+  result?: ReactNode;
   /** `pane` next to a list, `detail` when the mask is the whole page, `embedded` below a header of its own (a tab of a
    *  larger mask), `inline` unfolded in the row that names the object. The last two only use `title` as the form's name. */
   variant?: MaskVariant;
@@ -308,6 +311,7 @@ export function EditorPane({
         >
           {guard && !writeLock && <DraftConflict guard={guard} saving={busy} canSave={ready} onSaveAnyway={onSubmit} />}
           <MutationError mutation={mutation} onReload={onReload} />
+          {result}
         </div>
       </form>
       <MaskFooter

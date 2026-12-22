@@ -47,7 +47,8 @@ public final class ConsistencyChecks {
                     position.getSecurity(), portfolio, shares);
                 if (!labels.contains(label)) continue;
                 warnings.add(WriteWarning.of(WarningCode.NEGATIVE_SHARES,
-                    Map.of("security", position.getSecurity().getName(), "portfolio", portfolio.getName(), "shares", shares),
+                    Map.of("security", position.getSecurity().getName(), "portfolio", portfolio.getName(), "shares",
+                        PpNumberUtil.shares(position.getShares())),
                     label));
                 emitted.add(label);
             }
