@@ -8,7 +8,10 @@ import java.net.URLEncoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -81,6 +84,52 @@ class CsvNumberFormatTest {
                 .formatted(csv));
             assertAmounts(res.at("/results/0/result"), 1234, 5000);
         }
+    }
+
+    @Test
+    void aValueThatIsNoNumberAsAWholeLeavesItsRowOut() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode result = preview(app, """
+                Date;Type;Value;Shares;ISIN;Security Name
+                2025-03-04;BUY;1.234,56;10;DE0007164600;SAP SE
+                2025-03-05;BUY;12a4,00;5;DE0007164600;SAP SE
+                2025-03-06;BUY;1.2o4,56;5;DE0007164600;SAP SE
+                2025-03-07;BUY;12,00;5x7;DE0007164600;SAP SE
+                2025-03-08;BUY;1,2,3;5;DE0007164600;SAP SE
+                2025-03-09;BUY;12-4,00;5;DE0007164600;SAP SE
+                """, "language=de");
+            assertAmounts(result, 1234.56);
+            List<String> problems = new ArrayList<>();
+            for (JsonNode p : result.at("/files/0/problems")) {
+                problems.add(String.join(" ", p.get("code").asText(), p.get("line").asText(), p.get("field").asText(), p.get("value").asText()));
+            }
+            assertEquals(List.of("invalid-value 3 value 12a4,00", "invalid-value 4 value 1.2o4,56", "invalid-value 5 shares 5x7",
+                "invalid-value 6 value 1,2,3", "invalid-value 7 value 12-4,00"), problems);
+        }
+    }
+
+    @Test
+    void everyWayToWriteAnAmountCounts() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String[] valid = {"1.234,50", "1234,5", "1 234,50 €", "1\u00A0234,50", "1'234,50", "CHF 1\u2019234,50", "+1234,50 EUR", "123,45E+1",
+                "-1.234,50", "1.234,50-", "EUR -1234,50", "\u22121234,50", "(1.234,50)", "(1.234,50 EUR)"};
+            double[] expected = new double[valid.length];
+            Arrays.fill(expected, 1234.5);
+            assertAmounts(preview(app, rows(valid), "language=de"), expected);
+
+            JsonNode wrong = preview(app, rows("0,99", "--7,00", "-7,00-", "7,00 S", "1.23,00", "1.2345,00", "1234.567,00", "7,0,0", "7 7,00", "EUR", "-"), "language=de");
+            assertAmounts(wrong, 0.99);
+            assertEquals(10, wrong.at("/files/0/problems").size(), wrong.toString());
+        }
+    }
+
+    /** Deposits, or removals where the amount is negative: PP goes by the sign when there is no type. */
+    private static String rows(String... amounts) {
+        StringBuilder csv = new StringBuilder("Date;Value;Transaction Currency\n");
+        for (int i = 0; i < amounts.length; i++) {
+            csv.append("2025-01-").append(10 + i).append(';').append(amounts[i]).append(";EUR\n");
+        }
+        return csv.toString();
     }
 
     private static JsonNode preview(TestApp app, String csv, String query) throws Exception {

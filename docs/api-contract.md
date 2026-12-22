@@ -1876,9 +1876,12 @@ taxes, exchange rate, ...) are parsed with one of PP's own amount formats, chose
 the file's other amount columns, when every value of the column is ambiguous (`1.234`) or the column
 contradicts itself; the decimal separator of `language`; PP's guess from the server locale. The Trade Republic
 and XTB extractors parse their own formats and ignore both parameters.
+A value counts only when it is a number as a whole: a currency sign or code, a sign on either side, brackets for a
+negative amount and thousands separators in their places (`.` or `,`, space, apostrophe) are fine. Anything else (`12a4,00`,
+`12-4,00`, `1,2,3`) leaves its row out with the problem `invalid-value`.
 
 Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
-Rows PP cannot read (impossible date, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
+Rows PP cannot read (impossible date, an amount that is no number, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
 
 ### `POST /mcp` (Streamable HTTP MCP Server — JSON-RPC 2.0)
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).

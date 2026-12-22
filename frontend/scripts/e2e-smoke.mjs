@@ -1663,13 +1663,19 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     const refusedBox = await refused.boundingBox();
     expect('import error visible without scrolling', refusedBox.y > 0 && refusedBox.y + refusedBox.height < footerTop, true);
     await dialog.getByRole('button', { name: 'Remove empty.csv' }).click();
-    await dialog.locator('input[type="file"]').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Value') });
+    const csv = (content) => dialog.locator('input[type="file"]').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(content) });
+    await csv('Date;Valeu');
     const missing = dialog.getByRole('button', { name: 'Choose a security for BAYER AG NA' });
     const picker = page.getByRole('dialog', { name: 'BAYER AG NA' });
     // Again if it did not open: a tap right after the last one counts as its repeat.
     const pick = () => waitUntil(async () => (await picker.isVisible()) || (await missing.click(), picker.isVisible()), { label: 'the security picker of the import' });
     await missing.waitFor();
     await dialog.getByText('Line 3: Value is missing').waitFor();
+    // A repaired file of the same name and size replaces the listed one.
+    await csv('Date;Value');
+    await waitUntil(() => previews === 2, { label: 'the preview of the repaired file' });
+    expect('files listed after picking the repaired one', await dialog.getByRole('button', { name: 'Remove a.csv' }).count(), 1);
+    await missing.waitFor();
     await axe();
     const ticked = () => dialog.locator('[role="checkbox"]').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-checked')).join());
     expect('import ticks what is new, offers the duplicate and not the error', await ticked(), 'true,true,false');
@@ -1690,13 +1696,13 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await picker.getByRole('button', { name: 'Search online' }).click();
     await createBayer();
     await dialog.getByText('a.csv').waitFor();
-    await waitUntil(() => previews === 4, { label: 'the import preview after the search' });
+    await waitUntil(() => previews === 5, { label: 'the import preview after the search' });
     await missing.filter({ hasText: createdName }).waitFor();
     expect('import back on its page', (await position()).path, before.path);
     expect('what was ticked is kept over the search', await ticked(), 'true,true,true');
     await dialog.getByText('Options', { exact: true }).click();
     await dialog.getByRole('switch', { name: 'Book purchases and sales as deliveries' }).click();
-    await waitUntil(() => previews === 5, { label: 'the preview with deliveries' });
+    await waitUntil(() => previews === 6, { label: 'the preview with deliveries' });
     await dialog.getByRole('button', { name: /^Import 2 / }).click();
     await dialog.getByText('2 transactions imported · 1 left out').waitFor();
     expect('imported items and options', imported, ['a-1,a-2', 'true', 'true']);
