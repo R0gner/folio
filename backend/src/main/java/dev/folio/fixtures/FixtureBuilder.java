@@ -1,23 +1,29 @@
 package dev.folio.fixtures;
 
+import dev.folio.core.ClientFilters;
+import dev.folio.core.ConfigurationSets;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.ConfigurationSet;
+import name.abuchen.portfolio.model.ConfigurationSet.Configuration;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
@@ -51,6 +57,7 @@ final class FixtureBuilder {
     final long seed;
     final LocalDate asOf;
     private int isinCounter;
+    private final Map<String, List<Member>> groups = new LinkedHashMap<>();
 
     FixtureBuilder(String baseCurrency, long seed, LocalDate asOf) {
         this.seed = seed;
@@ -327,6 +334,23 @@ final class FixtureBuilder {
         c.addAssignment(as);
     }
 
+    /** A member of a group: a depot, an account, or null for one that is no longer in the file. */
+    record Member(Object element, int percent) {}
+
+    /** One of PP's grouped accounts; written at the end, when depots and accounts have their final ids. */
+    void group(String name, Member... members) {
+        groups.put(name, List.of(members));
+    }
+
+    private String token(Member m) {
+        String uuid = switch (m.element()) {
+            case Portfolio p -> p.getUUID();
+            case Account a -> a.getUUID();
+            case null, default -> nextId();
+        };
+        return m.percent() == 100 ? uuid : uuid + ":" + m.percent() * Classification.ONE_HUNDRED_PERCENT / 100;
+    }
+
     // ---- determinism -------------------------------------------------------------------------
 
     String nextId() {
@@ -353,6 +377,11 @@ final class FixtureBuilder {
             for (Transaction t : p.getTransactions()) stamp(t, stamp);
         }
         for (Taxonomy t : client.getTaxonomies()) setField(Taxonomy.class, "id", t, nextId());
+        if (!groups.isEmpty()) {
+            ConfigurationSet set = ConfigurationSets.forUpdate(client, ClientFilters.KEY);
+            groups.forEach((name, members) -> set.add(new Configuration(nextId(), name,
+                members.stream().map(this::token).collect(Collectors.joining(",")))));
+        }
         return client;
     }
 

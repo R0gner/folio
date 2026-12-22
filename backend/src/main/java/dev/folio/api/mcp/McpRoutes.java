@@ -39,9 +39,9 @@ import java.util.Set;
  */
 public class McpRoutes {
 
-    private static final String FILTER_DOC = "all (default), or a depot/account UUID, taxonomy categories as "
-        + "'<taxonomyId>:<categoryId>', comma-separated (categories of one taxonomy OR, different taxonomies AND, "
-        + "all AND the depot/account)";
+    private static final String FILTER_DOC = "all (default), or comma-separated: UUIDs of depots, cash accounts and grouped "
+        + "accounts (folio_list_client_filters), several of them together (union), and taxonomy categories as "
+        + "'<taxonomyId>:<categoryId>' (categories of one taxonomy OR, different taxonomies AND, all AND the depots/accounts)";
 
 
     private static final String PROTOCOL_VERSION = "2025-03-26";
@@ -281,6 +281,7 @@ public class McpRoutes {
             case "folio_create_file" -> writeService.createFile(reqStr(args, "name"), optStr(args, "baseCurrency"),
                 optStr(args, "format"), optStr(args, "source", "mcp"));
             case "folio_list_watchlists" -> reports(args).getWatchlists(reqStr(args, "fileId"));
+            case "folio_list_client_filters" -> calculations.getClientFilters(reqStr(args, "fileId"));
             case "folio_list_reporting_periods" -> calculations.getReportingPeriods(reqStr(args, "fileId"));
             case "folio_list_plans" -> calculations.getPlans(reqStr(args, "fileId"));
             case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
@@ -550,6 +551,8 @@ public class McpRoutes {
         tools.add(tool("folio_list_watchlists", "List watchlists (addressed by name) with their securities.",
             objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_reporting_periods", "List the file's custom reporting periods (shared with PP desktop) with their from/to as of today; pass from/to to period-based tools.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        tools.add(tool("folio_list_client_filters", "List the file's grouped accounts (shared with PP desktop): named combinations of depots and cash accounts with an ownership share in percent. Pass a group's uuid as filter to any report.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_list_plans", "List savings plans (addressed by name) with interval, amount, last and next execution.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));

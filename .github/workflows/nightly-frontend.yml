@@ -52,7 +52,7 @@ jobs:
           CHROME_BIN: /usr/bin/google-chrome
         run: >-
           ./verify e2e --all-files
-          --scenario multi-currency,edge-basic,retired,oversell,negative-cash,unicode,taxonomies-deep,plans,empty
+          --scenario multi-currency,edge-basic,retired,oversell,negative-cash,unicode,taxonomies-deep,plans,client-filters,empty
 
       - name: E2E smoke, read-only masks
         env:

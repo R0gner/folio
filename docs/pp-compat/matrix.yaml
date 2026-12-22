@@ -3468,9 +3468,12 @@ features:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: filter=<Depot|Konto>, nur ein Depot/Konto je Filter
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.1.0
+      status: partial
+    note: filter=<uuid>,<uuid>,… beliebige Depots und Konten zusammen
   sources:
   - 'handbuch: en/reference/view/accounts/grouped-accounts.md'
   - 'client: ClientFilterDropDown'
@@ -3486,16 +3489,19 @@ features:
   view:
     status: open
     since: null
-    note: CLIENT_FILTER_DEFINITIONS nicht gelesen (geplant v0.4)
+    note: in der API lesbar, Auswahl in der Oberfläche folgt
   edit:
     status: open
     since: null
   api:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.4
+    note: client-filters lesen und als filter verwenden; anlegen und ändern fehlt
   sources:
   - 'handbuch: en/reference/view/accounts/grouped-accounts.md'
   - 'client: GroupedAccountsListView, EditClientFilterDialog'
+  - 'core: PortfolioClientFilter'
+  - 'folio: ClientFilters'
 - id: FIL-05
   area: FIL
   name: Filter nach Klassifizierung

@@ -1,0 +1,147 @@
+{
+  "overview" : {
+    "totalValue" : 53621.53,
+    "securitiesValue" : 33629.6,
+    "cashValue" : 19991.93,
+    "investedCapital" : 40000.0,
+    "absoluteGain" : 13621.53,
+    "unrealizedGain" : 10516.1,
+    "realizedGain" : 2988.8,
+    "dividends" : 176.0,
+    "interest" : 40.0,
+    "taxes" : 78.27,
+    "fees" : 21.1,
+    "ttwror" : 0.34053825,
+    "ttwrorAnnualized" : 0.10262137,
+    "irr" : 0.10271983,
+    "maxDrawdown" : -0.08427283,
+    "volatility" : 0.12240839,
+    "dayChange" : 217.0,
+    "dayChangePct" : 0.00406333,
+    "dayChangeDate" : "2025-12-31"
+  },
+  "holdings" : {
+    "totalValue" : 53621.53,
+    "securitiesValue" : 33629.6,
+    "cashValue" : 19991.93,
+    "holdings" : [ {
+      "name" : "Generic World ETF",
+      "shares" : 120.0,
+      "currentPrice" : 174.08,
+      "marketValue" : 20889.6,
+      "costBasis" : 9834.84,
+      "unrealizedGain" : 11054.76,
+      "realizedGain" : 2988.8,
+      "dividendsTotal" : 176.0,
+      "ttwror" : 1.18564068,
+      "irr" : 0.30357467,
+      "closed" : false,
+      "retired" : false
+    }, {
+      "name" : "Generic Bond ETF",
+      "shares" : 130.0,
+      "currentPrice" : 98.0,
+      "marketValue" : 12740.0,
+      "costBasis" : 13292.9,
+      "unrealizedGain" : -552.9,
+      "realizedGain" : 0.0,
+      "dividendsTotal" : 0.0,
+      "ttwror" : -0.04303342,
+      "irr" : -0.01496921,
+      "closed" : false,
+      "retired" : false
+    } ],
+    "cashAccounts" : [ {
+      "name" : "Own Cash",
+      "balance" : 7232.09
+    }, {
+      "name" : "Joint Cash",
+      "balance" : 12759.84
+    } ]
+  },
+  "performance" : {
+    "startValue" : 0.0,
+    "endValue" : 53621.53,
+    "netTransfers" : 40000.0,
+    "absoluteGain" : 13621.53,
+    "ttwror" : 0.34053825,
+    "ttwrorAnnualized" : 0.10262137,
+    "irr" : 0.10271983,
+    "volatility" : 0.12240839,
+    "maxDrawdown" : -0.08427283,
+    "maxDrawdownFrom" : "2024-12-04",
+    "maxDrawdownTo" : "2025-03-03"
+  },
+  "calculation" : {
+    "INITIAL_VALUE" : {
+      "amount" : 0.0
+    },
+    "CAPITAL_GAINS" : {
+      "amount" : 10516.1,
+      "Generic Bond ETF" : -543.1,
+      "Generic World ETF" : 11059.2
+    },
+    "REALIZED_CAPITAL_GAINS" : {
+      "amount" : 2988.8,
+      "Generic World ETF" : 2988.8
+    },
+    "EARNINGS" : {
+      "amount" : 216.0,
+      "Generic World ETF" : 176.0,
+      "INTEREST" : 40.0
+    },
+    "FEES" : {
+      "amount" : -21.1,
+      "Generic Bond ETF" : -9.8,
+      "Generic World ETF" : -11.3
+    },
+    "TAXES" : {
+      "amount" : -78.27,
+      "Generic World ETF" : -67.72,
+      "OTHER" : -10.55
+    },
+    "CURRENCY_GAINS" : {
+      "amount" : 0.0
+    },
+    "TRANSFERS" : {
+      "amount" : 40000.0,
+      "DEPOSITS" : 40000.0
+    },
+    "FINAL_VALUE" : {
+      "amount" : 53621.53,
+      "Generic World ETF" : 20889.6,
+      "Joint Cash" : 12759.84,
+      "Generic Bond ETF" : 12740.0,
+      "Own Cash" : 7232.09
+    }
+  },
+  "monthlyReturns" : [ {
+    "year" : 2023,
+    "months" : [ 0.0026025, -0.02920898, 0.00666792, -0.00382728, 0.01260172, 0.03254895, 0.015394, 0.02222463, 0.04161366, -0.02657368, 0.02077228, 0.02574937 ],
+    "total" : 0.1245675
+  }, {
+    "year" : 2024,
+    "months" : [ 0.02217741, 0.01376242, -0.00797415, 0.02504466, 0.0254855, -0.01091231, -0.0485096, 0.00133785, 0.07835423, 0.04002212, 0.00958108, -0.0060774 ],
+    "total" : 0.14597568
+  }, {
+    "year" : 2025,
+    "months" : [ -0.04155845, -0.01331599, 0.02269796, 0.0126546, 0.02859391, -0.00635183, 0.02081007, -0.01226036, 0.01879564, 0.02040715, 0.00631013, -0.01483402 ],
+    "total" : 0.04020343
+  } ],
+  "contributors" : {
+    "totalGain" : 13621.53,
+    "securitiesGain" : 13592.08,
+    "otherGain" : 29.45,
+    "contributors" : [ {
+      "name" : "Generic World ETF",
+      "gain" : 14144.98,
+      "ttwror" : 1.18564068,
+      "closed" : false
+    }, {
+      "name" : "Generic Bond ETF",
+      "gain" : -552.9,
+      "ttwror" : -0.04303342,
+      "closed" : false
+    } ]
+  }
+}

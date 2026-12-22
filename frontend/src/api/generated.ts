@@ -322,6 +322,32 @@ export interface ChangesetResponse {
   warnings: WriteWarning[];
 }
 
+export interface ClientFilterElement {
+  uuid: string;
+  /** What it is */
+  kind: 'PORTFOLIO' | 'ACCOUNT';
+  name: string;
+  /** Ownership share in percent, 0.01 to 100 */
+  sharePercent: number;
+}
+
+export interface ClientFilterState {
+  /** Use it as filter in every report; it stays the same when the group is changed */
+  uuid: string;
+  name: string;
+  /** Depots first, then cash accounts */
+  elements: ClientFilterElement[];
+  /** Entries whose depot or account is no longer in the file; they count for nothing */
+  unknownElements: number;
+  /** false when no depot or account of the group exists any more: such a group cannot be used as filter */
+  usable: boolean;
+}
+
+export interface ClientFiltersReport {
+  fileId: string;
+  filters: ClientFilterState[];
+}
+
 export interface Contributor {
   securityUuid: string;
   name: string;
