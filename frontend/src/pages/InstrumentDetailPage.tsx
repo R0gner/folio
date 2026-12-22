@@ -454,7 +454,7 @@ export function InstrumentDetailPage() {
           <KpiCard
             label={t('instrument.dividendsReceived')}
             value={formatCurrency(pos?.dividendsTotal, activeCurrency, locale)}
-            subValue={pos?.irr !== null && pos?.irr !== undefined ? `IRR ${formatIrr(pos.irr, locale)}` : undefined}
+            subValue={pos?.irr !== null && pos?.irr !== undefined ? `${t('performance.colIrr')} ${formatIrr(pos.irr, locale)}` : undefined}
             loading={isInitialLoading}
           />
         </section>
