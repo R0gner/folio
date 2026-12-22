@@ -348,21 +348,31 @@ async function checkScrollAfterReload(page, settle, problems) {
 }
 
 /** Scroll position (phone, /transactions): a mask opened from the list and scrolled leaves the list where it was. */
-async function checkScrollAfterMask(page, settle, problems) {
+async function checkScrollAfterMask(page, settle, phone, problems) {
   for (const y of [0, 600]) {
     // The touch ends the restoring of an earlier position, as with a real finger.
     const top = await page.evaluate((to) => (dispatchEvent(new Event('touchstart')), scrollTo(0, to), scrollY), y);
     // The position is recorded in the frame after the scroll event.
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
-    await page.getByRole('button', { name: 'More', exact: true }).evaluate((el) => el.click());
-    await page.getByRole('button', { name: 'New transaction' }).evaluate((el) => el.click(), undefined, { timeout: 3000 });
+    if (phone) {
+      await page.getByRole('button', { name: 'More', exact: true }).evaluate((el) => el.click());
+      await page.getByRole('button', { name: 'New transaction' }).evaluate((el) => el.click(), undefined, { timeout: 3000 });
+    } else {
+      // The closing menu gives the focus back to its button, which must not scroll the list. With the mouse itself:
+      // Playwright's own click scrolls the list to bring the button of the sticky bar into view.
+      for (const target of [page.getByRole('button', { name: 'Actions', exact: true }), page.getByRole('menuitem', { name: 'New transaction' })]) {
+        await target.waitFor({ timeout: 3000 });
+        const box = await target.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      }
+    }
     await page.waitForFunction(() => location.pathname === '/data/transactions/new' && document.querySelector('form'), undefined, { timeout: 3000 });
     await settle('[aria-busy="true"]');
     const mask = await page.evaluate(() => (scrollTo(0, document.documentElement.scrollHeight), scrollY));
-    if (!mask) problems.push('the booking mask fits the screen, so this check proves nothing');
+    if (phone && !mask) problems.push('the booking mask fits the screen, so this check proves nothing');
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
     await page.goBack();
-    await page.waitForFunction(() => location.pathname === '/transactions' && document.querySelector('#folio-main li [role="button"]'), undefined, { timeout: 3000 });
+    await page.waitForFunction(() => location.pathname === '/transactions' && document.querySelector('#folio-main li [role="button"], #folio-main tbody tr'), undefined, { timeout: 3000 });
     await settle('[aria-busy="true"]');
     await page.waitForFunction((want) => Math.abs(scrollY - want) <= 1, top, { timeout: 2000 }).catch(async () => {
       problems.push(`Back from a mask scrolled to ${mask}: the list is at ${await page.evaluate(() => scrollY)} instead of ${top}`);
@@ -760,9 +770,9 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         problems.push(`the collapsed sidebar is not remembered: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    if (phone && theme === 'dark' && route === '/transactions') {
-      if (!READ_ONLY) await checkScrollAfterMask(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
-      await checkScrollAfterReload(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
+    if (theme === 'dark' && route === '/transactions') {
+      if (!READ_ONLY) await checkScrollAfterMask(page, settle, phone, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
+      if (phone) await checkScrollAfterReload(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle('[aria-busy="true"]');
     }
