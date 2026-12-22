@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Locale parity gate (part of `npm run check` and CI): every key exists in every locale, and each
- * translation uses the same {{placeholders}} as English. A missing key shows the raw key in the UI;
- * a missing placeholder silently drops a value.
+ * Locale parity gate (part of `npm run check` and CI): every key exists in every locale, each translation uses
+ * the same {{placeholders}} as English, the source uses no unknown key, and no key is left over. A missing key
+ * shows the raw key in the UI; a missing placeholder silently drops a value.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const dir = fileURLToPath(new URL('../src/i18n/', import.meta.url));
+const src = fileURLToPath(new URL('../src/', import.meta.url));
+const dir = src + 'i18n/';
 const BASE = 'en';
 
 const flatten = (obj, prefix = '', out = new Map()) => {
@@ -37,8 +38,23 @@ for (const [locale, keys] of Object.entries(locales)) {
   for (const key of keys.keys()) if (!base.has(key)) problems.push(`${locale}.json  key not in ${BASE}.json  ${key}`);
 }
 
+const source = globSync('**/*.{ts,tsx}', { cwd: src, exclude: (f) => f.endsWith('generated.ts') })
+  .map((f) => readFileSync(src + f, 'utf8'))
+  .join('\n');
+const has = (key) => base.has(key) || base.has(`${key}_other`);
+const matches = (pattern) => new Set([...source.matchAll(pattern)].map((m) => m[1]));
+for (const key of matches(/\bt\(\s*'([^']+)'/g)) if (!has(key)) problems.push(`source  unknown key  ${key}`);
+// Keys also travel through variables, so any string of the key's form counts as use, as does the fixed start of a
+// template (`report.${name}`).
+const literals = matches(/['"`]([a-zA-Z]\w*(?:\.\w+)+)['"`]/g);
+const templates = [...matches(/`((?:[a-zA-Z]\w*\.)+\w*)\$\{/g)];
+for (const key of base.keys()) {
+  const name = key.replace(/_(one|other)$/, '');
+  if (!literals.has(name) && !templates.some((start) => name.startsWith(start))) problems.push(`${BASE}.json  unused key  ${key}`);
+}
+
 if (problems.length) {
-  console.error(`i18n: ${problems.length} problem(s). Add the key to every locale in frontend/src/i18n/.\n`);
+  console.error(`i18n: ${problems.length} problem(s). Add a missing key to every locale in frontend/src/i18n/, remove an unused one.\n`);
   for (const p of problems) console.error('  ' + p);
   process.exit(1);
 }

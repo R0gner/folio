@@ -1,7 +1,6 @@
 {
   "app": {
     "name": "Folio",
-    "subtitle": "Portfolio Performance",
     "demoTag": "Demo"
   },
   "nav": {
@@ -46,8 +45,6 @@
     "currency": "Reporting currency",
     "language": "Language",
     "theme": "Theme",
-    "darkMode": "Dark mode",
-    "lightMode": "Light mode",
     "refreshQuotes": "Refresh EoD quotes",
     "refreshingQuotes": "Refreshing quotes…",
     "quotesRefreshed": "Quotes updated",
@@ -57,7 +54,6 @@
     "writeLockedDemo": "Not available in the demo",
     "writeLockedReadOnly": "Read-only mode is active",
     "filters": "Filters",
-    "settings": "Settings",
     "back": "Back",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
@@ -440,7 +436,6 @@
     "noQuote": "No quote"
   },
   "instrument": {
-    "backToHoldings": "Back to Holdings",
     "priceHistory": "Price History",
     "noPrices": "No prices in this period.",
     "buyMarker": "Buy",
@@ -459,7 +454,6 @@
     "unrealizedGain": "Unrealized Gain",
     "realizedGain": "Realized Gain",
     "dividendsReceived": "Dividends",
-    "weight": "Portfolio Weight",
     "isin": "ISIN",
     "ticker": "Ticker",
     "wkn": "WKN",
@@ -547,7 +541,6 @@
     "treemapView": "Treemap",
     "categories": "Categories",
     "unassigned": "Unassigned",
-    "back": "Back",
     "empty": "No taxonomies configured in this portfolio file.",
     "chartType": "Chart type",
     "breadcrumb": "Allocation breadcrumb"
@@ -556,7 +549,6 @@
     "title": "Transactions",
     "searchPlaceholder": "Search security, account, or note…",
     "fullAmounts": "Transactions show their full amount, even though the group counts only a share.",
-    "allTypes": "All Types",
     "date": "Date",
     "type": "Type",
     "security": "Security",
@@ -598,7 +590,6 @@
     "winRate": "Win Rate",
     "winLoss": "{{wins}} W / {{losses}} L",
     "avgDuration": "Avg. Duration",
-    "statusAll": "All",
     "statusOpen": "Open",
     "statusClosed": "Closed",
     "searchPlaceholder": "Search security or depot…",
@@ -613,8 +604,6 @@
     "pnl": "P&L",
     "returnPct": "Return %",
     "irr": "IRR",
-    "daysShort": "d",
-    "yearsShort": "y",
     "empty": "No trades match your filter.",
     "none": "No trades yet.",
     "count_one": "{{count}} trade",
@@ -655,7 +644,6 @@
     "presetGeneric": "Generic CSV",
     "skipDuplicates": "Skip duplicates",
     "previewLoading": "Analyzing files…",
-    "previewAgain": "Refresh preview",
     "status": "Status",
     "statusNew": "New",
     "statusDuplicate": "Duplicate",
@@ -935,7 +923,6 @@
   "common": {
     "resizePane": "Adjust width",
     "total": "Total",
-    "loading": "Loading…",
     "error": "Something went wrong",
     "retry": "Retry",
     "reload": "Reload",
@@ -973,7 +960,6 @@
     "selectHint": "Select an account or depot to see its balance and bookings.",
     "empty": "This file has no cash accounts or depots.",
     "noneActive": "No active accounts or depots. Switch to “All” to see inactive ones.",
-    "openItem": "Open {{name}}",
     "details": "Details",
     "balanceHistory": "Balance over time",
     "valueHistory": "Value over time",
@@ -990,7 +976,6 @@
     "title": "Watchlist",
     "newList": "New watchlist",
     "addSecurity": "Add security",
-    "add": "Add",
     "addTo": "Add to “{{name}}”",
     "empty": "No watchlist yet",
     "emptyHint": "Watchlists are lists of securities you want to follow, held or not.",
@@ -1043,8 +1028,7 @@
   },
   "priceChange": {
     "day": "1D",
-    "since": "vs. {{date}}",
-    "column": "Change (1D)"
+    "since": "vs. {{date}}"
   },
   "list": {
     "search": "Search",
@@ -1161,7 +1145,6 @@
     }
   },
   "quoteSources": {
-    "title": "Quote sources",
     "importPrefs": "Import PP preferences",
     "imported_one": "{{count}} API key imported: {{names}}",
     "imported_other": "{{count}} API keys imported: {{names}}",
@@ -1393,7 +1376,6 @@
     "create": "Create",
     "edit": "Edit",
     "accounts": {
-      "title": "Accounts & Depots",
       "manage": "Manage accounts & depots",
       "backToAccounts": "Back to Accounts & Depots",
       "summaryActiveAccounts_one": "{{count}} active account",
@@ -1411,10 +1393,7 @@
       "tabsLabel": "Account and depot lists",
       "newAccount": "New account",
       "newDepot": "New depot",
-      "selectHint": "Select an account or depot.",
       "notFound": "This account or depot no longer exists.",
-      "kindAccount": "Cash account",
-      "kindDepot": "Depot",
       "name": "Name",
       "currency": "Currency",
       "note": "Note",
@@ -1445,10 +1424,7 @@
       "editDepot": "Edit depot"
     },
     "transactions": {
-      "title": "Transactions",
       "new": "New transaction",
-      "selectHint": "Select a transaction.",
-      "booking": "Transaction",
       "time": "Time",
       "choose": "Choose",
       "fromDepot": "From depot",
@@ -1564,7 +1540,6 @@
       },
       "name": "Name",
       "nameFromTemplate": "Leave empty for the template's name",
-      "taxonomy": "Classification",
       "renameClassification": "Rename classification",
       "deleteClassification": "Delete classification",
       "deleteClassificationFor": "Delete {{name}}",
