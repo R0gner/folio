@@ -1,12 +1,16 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DividendBySecurity } from '@/api/types';
+import { EarningsMatrix } from '@/components/domain/EarningsMatrix';
 import { PageSection } from '@/components/layout/Page';
+import { CardTitle } from '@/components/ui/Card';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ListHeader } from '@/components/ui/ListHeader';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton } from '@/components/ui/QueryState';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
@@ -142,13 +146,48 @@ export function EarningsBySecurity({ limit }: { limit?: number }) {
   );
 }
 
-/** The list on the earnings page, with the number of securities. */
+/** `total` = the list, `years` = a column per year, a year = its months. */
+type Split = 'total' | 'years' | `${number}`;
+const isSplit = (value: unknown) => typeof value === 'string' && /^(total|years|\d{4})$/.test(value);
+
+/** Earnings per security on the earnings page: the totals of the period, or split by year or by month. */
 export function EarningsBySecuritySection() {
   const { t } = useTranslation();
   const { data } = useDividendsQuery(usePortfolio().dateRange);
+  const [chosen, setChosen] = usePersistentState<Split>('folio.dividends.split', 'total', { isValid: isSplit });
+  const years = data?.calendar.years.map((y) => y.year) ?? [];
+  // The chosen year can lie outside the period.
+  const split = !data || chosen === 'total' || chosen === 'years' || years.includes(Number(chosen)) ? chosen : 'years';
   return (
-    <PageSection title={t('dividends.breakdownTitle')} aside={data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined}>
-      <EarningsBySecurity />
+    <PageSection
+      title={
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <CardTitle>{t('dividends.breakdownTitle')}</CardTitle>
+          {data && (
+            <span className="text-xs text-fg-muted tabular-nums">{t('dividends.securityCount', { count: data.bySecurity.length })}</span>
+          )}
+        </div>
+      }
+      aside={
+        years.length > 0 && (
+          <Select value={split} onValueChange={(value) => setChosen(value as Split)}>
+            <SelectTrigger size="sm" aria-label={t('dividends.split.label')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="total">{t('dividends.split.total')}</SelectItem>
+              <SelectItem value="years">{t('dividends.split.years')}</SelectItem>
+              {years.map((year) => (
+                <SelectItem key={year} value={String(year)}>
+                  {t('dividends.split.months', { year })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )
+      }
+    >
+      {split === 'total' ? <EarningsBySecurity /> : <EarningsMatrix period={split === 'years' ? 'years' : Number(split)} />}
     </PageSection>
   );
 }

@@ -829,6 +829,54 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
   return (await Promise.all([combo('phone', { width: 390, height: 844 }), combo('desktop', { width: 1440, height: 900 })])).flat();
 }
 
+/** Earnings split by year and by month and the comparison of the years: the totals agree, and nothing scrolls sideways. */
+async function checkEarningsMatrix(browser, baseUrl, fileId) {
+  const { calendar } = await api(baseUrl, `/files/${encodeURIComponent(fileId)}/dividends`);
+  if (calendar.years.length < 2) return [];
+  const combo = async (name, viewport) => {
+    const phone = name === 'phone';
+    const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: name !== 'desktop', locale: 'en-US', reducedMotion: 'reduce' });
+    await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const problems = [];
+    let violations = [];
+    page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+    page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+    const main = page.locator('#folio-main');
+    const total = (value) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    // The calendar above shows the same totals.
+    const breakdown = async () => (await main.innerText()).split('Breakdown by Security')[1]?.split('Breakdown by Account')[0] ?? '';
+    const split = async (option, value) => {
+      await main.getByRole('combobox', { name: 'Columns' }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+      await waitUntil(async () => (await breakdown()).includes(total(value)), { timeout: 3000, interval: 50, label: `the total of "${option}"` });
+      const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.folio-table-scroll')].some((el) => el.scrollWidth > el.clientWidth + 1));
+      if (wide) problems.push(`"${option}" scrolls sideways`);
+    };
+    try {
+      await page.goto(`${baseUrl}/dividends`, { waitUntil: 'load' });
+      await settler(page)('[aria-busy="true"]');
+      await split('By year', calendar.grandGross);
+      await split(`Months ${calendar.years[1].year}`, calendar.years[1].gross);
+      violations = (await new AxeBuilder({ page }).withTags(AXE_TAGS).disableRules(AXE_DISABLED_RULES).analyze()).violations
+        .filter((v) => ['serious', 'critical'].includes(v.impact))
+        .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length, target: String(v.nodes[0].target) }));
+      await main.getByRole('button', { name: 'Compare', exact: true }).click();
+      await main.getByRole('img', { name: 'Years compared' }).waitFor();
+    } catch (e) {
+      problems.push(`earnings matrix: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    await context.close();
+    return { route: '/dividends', combo: `${name} matrix`, problems, violations };
+  };
+  return Promise.all([
+    combo('phone', { width: 375, height: 812 }),
+    combo('tablet', { width: 768, height: 1024 }),
+    combo('desktop', { width: 1280, height: 900 }),
+  ]);
+}
+
 /**
  * The theme follows the device until the user chooses one: right before the app's code runs (no flash), live on
  * an open page with its charts and an open shared image, and a choice from the ⋯ menu wins and survives a reload.
@@ -1269,6 +1317,7 @@ try {
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
       security && category && routeList.includes('/holdings') ? checkGroupedHoldings(browser, baseUrl, fileId) : [],
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
+      routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
     ]);

@@ -13,6 +13,7 @@ import dev.folio.core.model.CoreModels.EarningsCalendarRow;
 import dev.folio.core.model.CoreModels.MonthlyEarnings;
 import dev.folio.core.model.CoreModels.QuarterlyEarnings;
 import dev.folio.core.model.CoreModels.SecurityDividends;
+import dev.folio.core.model.CoreModels.SecurityEarningsYear;
 import dev.folio.core.model.CoreModels.YearlyEarnings;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -119,6 +120,7 @@ public final class DividendReports {
                         SecurityDivAcc acc = secAgg.computeIfAbsent(s.getUUID(),
                             k -> new SecurityDivAcc(s.getUUID(), s.getName(), blankToNull(s.getIsin()), currency));
                         acc.total.add(grossConverted);
+                        acc.months.computeIfAbsent(YearMonth.from(date), k -> MutableMoney.of(currency)).add(grossConverted);
                         acc.count++;
                         if (acc.lastDate == null || date.isAfter(acc.lastDate)) {
                             acc.lastDate = date;
@@ -242,12 +244,21 @@ public final class DividendReports {
                 cells.add(b != null ? b.toCalendarCell(m) : emptyCell(m));
             }
             BucketAcc yBucket = yearAgg.get(year);
+            MutableMoney running = MutableMoney.of(currency);
+            List<Double> cumulative = new ArrayList<>(12);
+            for (int m = 1; m <= 12; m++) {
+                BucketAcc b = monthAgg.get(new MonthKey(year, m));
+                if (b != null) running.add(b.dividends.toMoney()).add(b.interest.toMoney());
+                boolean reached = !YearMonth.of(year, m).isAfter(YearMonth.from(interval.getEnd()));
+                cumulative.add(reached ? PpNumberUtil.money(running.toMoney()) : null);
+            }
             calendarRows.add(new EarningsCalendarRow(
                 year,
                 cells,
                 yBucket.grossValue(),
                 yBucket.netValue(),
-                yBucket.count
+                yBucket.count,
+                cumulative
             ));
         }
 
@@ -278,7 +289,8 @@ public final class DividendReports {
                 a.isin,
                 PpNumberUtil.money(a.total.toMoney()),
                 a.count,
-                a.lastDate))
+                a.lastDate,
+                a.years(currency)))
             .sorted(Comparator.comparingDouble(SecurityDividends::totalAmount).reversed()
                 .thenComparing(SecurityDividends::name))
             .toList();
@@ -372,6 +384,7 @@ public final class DividendReports {
         final String name;
         final String isin;
         final MutableMoney total;
+        final TreeMap<YearMonth, MutableMoney> months = new TreeMap<>();
         int count;
         LocalDate lastDate;
 
@@ -380,6 +393,21 @@ public final class DividendReports {
             this.name = name;
             this.isin = isin;
             this.total = MutableMoney.of(currency);
+        }
+
+        List<SecurityEarningsYear> years(String currency) {
+            return months.keySet().stream().map(YearMonth::getYear).distinct().sorted(Comparator.reverseOrder())
+                .map(year -> {
+                    MutableMoney gross = MutableMoney.of(currency);
+                    List<Double> values = new ArrayList<>(12);
+                    for (int m = 1; m <= 12; m++) {
+                        MutableMoney month = months.get(YearMonth.of(year, m));
+                        if (month != null) gross.add(month.toMoney());
+                        values.add(month != null ? PpNumberUtil.money(month.toMoney()) : null);
+                    }
+                    return new SecurityEarningsYear(year, PpNumberUtil.money(gross.toMoney()), values);
+                })
+                .toList();
         }
     }
 

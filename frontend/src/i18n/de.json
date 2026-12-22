@@ -538,6 +538,15 @@
     "monthly": "Monatlich",
     "quarterly": "Quartalsweise",
     "annual": "Jährlich",
+    "compare": "Vergleich",
+    "comparison": "Jahresvergleich",
+    "untilMonth": "Bis {{month}}",
+    "split": {
+      "label": "Spalten",
+      "total": "Summe",
+      "years": "Je Jahr",
+      "months": "Monate {{year}}"
+    },
     "quarterLabel": "Q{{quarter}} {{year}}",
     "chartTitle": "Dividendenerträge",
     "calendarTitle": "Zahlungskalender",

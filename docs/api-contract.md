@@ -716,6 +716,7 @@ Query params: `filter`, `from`, `to`, `currency`.
 ### `GET /api/v1/files/{id}/dividends`
 Query params: `filter`, `from`, `to`, `currency`.
 
+`calendar.years[].cumulative` is the running gross total from January to each month (`null` after the month of `to`), so years compare as lines. `bySecurity[].years` splits the dividends of a security by year (newest first) and month (`null` without a payment).
 ```json
 {
   "fileId": "sample",
@@ -770,7 +771,8 @@ Query params: `filter`, `from`, `to`, `currency`.
         ],
         "gross": 1240.50,
         "net": 1060.50,
-        "paymentsCount": 28
+        "paymentsCount": 28,
+        "cumulative": [95.40, 180.80, 266.20]
       }
     ],
     "monthTotals": [
@@ -787,7 +789,8 @@ Query params: `filter`, `from`, `to`, `currency`.
       "isin": "IE00B1YZSC51",
       "totalAmount": 845.20,
       "paymentsCount": 16,
-      "lastPaymentDate": "2026-09-15"
+      "lastPaymentDate": "2026-09-15",
+      "years": [{ "year": 2026, "gross": 150.20, "months": [null, null, 48.10, null, null, 52.00, null, null, 50.10, null, null, null] }]
     }
   ],
   "byAccount": [

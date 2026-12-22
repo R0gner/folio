@@ -538,6 +538,15 @@
     "monthly": "Monthly",
     "quarterly": "Quarterly",
     "annual": "Annual",
+    "compare": "Compare",
+    "comparison": "Years compared",
+    "untilMonth": "Up to {{month}}",
+    "split": {
+      "label": "Columns",
+      "total": "Total",
+      "years": "By year",
+      "months": "Months {{year}}"
+    },
     "quarterLabel": "Q{{quarter}} {{year}}",
     "chartTitle": "Dividend Income",
     "calendarTitle": "Payment Calendar",

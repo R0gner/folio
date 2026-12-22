@@ -650,6 +650,8 @@ export interface EarningsCalendarRow {
   gross: number;
   net: number;
   paymentsCount: number;
+  /** Gross earnings from January to the end of each month (12 values); null for months after `to`. */
+  cumulative: (number | null)[];
 }
 
 export interface EntityValues {
@@ -1675,6 +1677,15 @@ export interface SecurityDividends {
   totalAmount: number;
   paymentsCount: number;
   lastPaymentDate: IsoDate | null;
+  /** Years with a payment, newest first. */
+  years: SecurityEarningsYear[];
+}
+
+export interface SecurityEarningsYear {
+  year: number;
+  gross: number;
+  /** Gross amount per month (12 values); null without a payment. */
+  months: (number | null)[];
 }
 
 export interface SecurityEventInfo {
