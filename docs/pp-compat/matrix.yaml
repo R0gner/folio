@@ -3629,9 +3629,9 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: geplant v0.4
+    status: done
+    since: 0.3.4
+    note: bis zu drei Wertpapiere im Diagramm der Übersicht, nur im Modus Rendite
   edit:
     status: n/a
     since: null
@@ -3654,8 +3654,9 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.4
+    note: HICP-Wertpapier der Datei als Vergleich; Anlegen mit einem Tipp fehlt
   edit:
     status: n/a
     since: null

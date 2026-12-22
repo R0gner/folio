@@ -114,7 +114,13 @@
     "allocationTaxonomy": "Select allocation taxonomy",
     "topHoldings": "Top Holdings",
     "viewAllHoldings": "View all holdings",
-    "noData": "No portfolio data available for this selection."
+    "noData": "No portfolio data available for this selection.",
+    "compare": "Compare",
+    "compareWith": "Compare with",
+    "comparePortfolio": "My portfolio",
+    "compareRemove": "Stop comparing with {{name}}",
+    "compareNoPrices": "no prices",
+    "compareLimit": "At most {{max}} comparisons"
   },
   "performance": {
     "title": "Performance",

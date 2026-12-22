@@ -1,0 +1,58 @@
+import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { formatPercent } from '@/lib/format';
+
+export interface BenchmarkChip {
+  uuid: string;
+  name: string;
+  color: string;
+  /** Return at the end of the line; null without prices in the period, undefined while loading. */
+  value: number | null | undefined;
+}
+
+const CHIP = 'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 text-xs h-7 tap:h-9';
+
+/** Legend of the compared lines with the return of each; a tap removes a comparison. */
+export function BenchmarkChips({
+  portfolio,
+  benchmarks,
+  onRemove,
+}: {
+  portfolio: { color: string; value: number | null | undefined };
+  benchmarks: readonly BenchmarkChip[];
+  onRemove: (uuid: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const content = (color: string, name: string, value: number | null | undefined) => (
+    <>
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+      <span className="max-w-64 truncate text-fg">{name}</span>
+      {value !== undefined && (
+        <span className="shrink-0 tabular-nums text-fg-muted">
+          {value === null ? t('overview.compareNoPrices') : formatPercent(value, locale, { isRatio: true, signed: true, fractionDigits: 1 })}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <ul className="flex flex-wrap gap-1.5 px-3.5 pt-1 pb-1.5 md:px-5" aria-label={t('overview.compare')}>
+      <li className={CHIP}>{content(portfolio.color, t('overview.comparePortfolio'), portfolio.value)}</li>
+      {benchmarks.map((b) => (
+        <li key={b.uuid} className="min-w-0 max-w-full">
+          <button
+            type="button"
+            onClick={() => onRemove(b.uuid)}
+            title={t('overview.compareRemove', { name: b.name })}
+            className={`${CHIP} relative cursor-pointer hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 tap:after:absolute tap:after:inset-x-0 tap:after:-inset-y-1 tap:after:content-[""]`}
+          >
+            {content(b.color, b.name, b.value)}
+            <X className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+            <span className="sr-only">{t('overview.compareRemove', { name: b.name })}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -25,6 +25,7 @@ export type {
   ChangeDetail as AuditChange,
   ChangeRequest as Change,
   ChangesetResponse as ChangesResponse,
+  BenchmarksResponse,
   Contributor,
   ContributorsReport as ContributorsResponse,
   CostCalendarCell,

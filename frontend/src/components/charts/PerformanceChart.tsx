@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { IsoDate, PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
+import { escapeHtml, formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
@@ -23,7 +23,18 @@ interface PerformanceChartProps {
   mode: 'percent' | 'value';
   currency: string;
   className?: string;
+  /** Lines to compare with, only drawn in percent mode; the portfolio then has a fixed colour too. */
+  benchmarks?: readonly ChartBenchmark[];
 }
+
+export interface ChartBenchmark {
+  name: string;
+  color: string;
+  /** Accumulated return per point of `series`. */
+  values: readonly (number | null)[];
+}
+
+const NO_BENCHMARKS: readonly ChartBenchmark[] = [];
 
 
 export function PerformanceChart({
@@ -32,6 +43,7 @@ export function PerformanceChart({
   mode,
   currency,
   className,
+  benchmarks = NO_BENCHMARKS,
 }: PerformanceChartProps) {
   const { theme, locale } = usePortfolio();
   const { t } = useTranslation();
@@ -79,7 +91,9 @@ export function PerformanceChart({
       mode === 'percent' ? 0 : series.length > 0 ? series[0].totalValue : 0;
 
     const lastVal = (primaryData.length > 0 ? primaryData[primaryData.length - 1] : null) ?? baseline;
-    const dotColor = lastVal >= baseline ? tokens.positive : tokens.negative;
+    const compared = mode === 'percent' ? benchmarks : NO_BENCHMARKS;
+    const comparing = compared.length > 0;
+    const dotColor = comparing ? tokens.accent : lastVal >= baseline ? tokens.positive : tokens.negative;
 
     const investedData = series.map((p) => p.investedCapital);
 
@@ -136,7 +150,8 @@ export function PerformanceChart({
         smooth: 0.15,
         lineStyle: { width: 2 },
         itemStyle: { color: dotColor },
-        areaStyle: { origin: baseline, opacity: 0.14 },
+        // The area belongs to a single line; between several it would only hide them.
+        ...(comparing ? {} : { areaStyle: { origin: baseline, opacity: 0.14 } }),
         z: 3,
       },
       {
@@ -153,6 +168,20 @@ export function PerformanceChart({
         z: 2,
       },
     ];
+
+    for (const benchmark of compared) {
+      chartSeries.push({
+        name: benchmark.name,
+        type: 'line',
+        yAxisIndex: 0,
+        data: benchmark.values,
+        showSymbol: false,
+        smooth: 0.15,
+        lineStyle: { width: 1.75, color: benchmark.color },
+        itemStyle: { color: benchmark.color },
+        z: 2,
+      });
+    }
 
     if (mode === 'value') {
       chartSeries.push({
@@ -233,13 +262,14 @@ export function PerformanceChart({
     // top of the plot, so the line and its dot stay visible while scrubbing.
     let lineMax = baseline;
     for (const v of primaryData) if (v != null && v > lineMax) lineMax = v;
+    for (const { values } of compared) for (const v of values) if (v != null && v > lineMax) lineMax = v;
     if (mode === 'value') for (const v of investedData) if (v != null && v > lineMax) lineMax = v;
 
     const axisLabels = timeAxisLabels(dates, locale, estimatedAxisWidth());
 
     const option: EChartsCoreOption = {
       animationDuration: 250,
-      visualMap: baselineVisualMap(baseline, tokens.positive, tokens.negative),
+      ...(comparing ? {} : { visualMap: baselineVisualMap(baseline, tokens.positive, tokens.negative) }),
       // No point morphing on a new period (it criss-crosses); EChart fades the new chart in instead.
       animationDurationUpdate: 0,
       grid: { top: GRID_TOP_PX, right: 8, bottom: 6, left: 10, containLabel: true },
@@ -273,6 +303,15 @@ export function PerformanceChart({
           const valColor = primaryVal >= baseline ? tokens.positive : tokens.negative;
           if (mode === 'percent') {
             const ret = formatPercent(pt.accumulatedReturn, locale, { signed: true, isRatio: true });
+            if (comparing) {
+              const row = (color: string, name: string, value: number | null) =>
+                `<div style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="flex:none;width:8px;height:8px;border-radius:50%;background:${color}"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(name)}</span><span style="font-weight:600;padding-left:8px">${formatPercent(value, locale, { signed: true, isRatio: true })}</span></div>`;
+              return `<div style="font-variant-numeric:tabular-nums;line-height:1.5;max-width:258px">
+                <div style="font-size:11px;color:${tokens.mutedColor}">${dateLabel}</div>
+                ${row(tokens.accent, t('overview.comparePortfolio'), pt.accumulatedReturn)}
+                ${compared.map((b) => row(b.color, b.name, b.values[idx] ?? null)).join('')}
+              </div>`;
+            }
             const val = formatCurrency(pt.totalValue, currency, locale);
             return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
               <div style="font-size:11px;color:${tokens.mutedColor}">${dateLabel}</div>
@@ -334,7 +373,7 @@ export function PerformanceChart({
       series: chartSeries,
     };
     return { option, barAtMouse };
-  }, [series, cashflows, mode, currency, theme, locale, t, finePointer]);
+  }, [series, cashflows, mode, currency, theme, locale, t, finePointer, benchmarks]);
 
   useEffect(() => {
     barAtMouseRef.current = barAtMouse;
