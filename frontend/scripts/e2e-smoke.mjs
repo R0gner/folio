@@ -1717,10 +1717,15 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
 
     // Two banks in one import: a target each, and one more for a single file of the first.
     let targets;
+    const known = (await api(baseUrl, `/files/${fileId}/instruments`)).instruments[0].uuid;
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/pdf/, (route) => {
+      const commit = /name="dryRun"\s+false/.test(route.request().postData());
       targets = JSON.parse(field(route, 'targets')).map((t) => t.document ?? t.bank);
       const files = [['b', 'Bank B'], ['c', 'Bank B'], ['d', 'Bank D']].map(([document, extractorLabel]) => ({ document, ...inEuro, filename: `${document}.pdf`, extractorLabel, csvType: null, itemCount: 1, errors: [], problems: [] }));
-      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files, items: [], newSecurities: [] };
+      const newSecurities = [{ key: 'isin:N', name: 'New one', isin: null, wkn: null, ticker: null, currency: 'EUR', securityUuid: commit ? known : null }];
+      const boughtNew = { id: 'b-1', index: 0, filename: 'b.pdf', type: 'BUY', date: '2026-03-02', securityName: 'New one', isin: null, ticker: null, newSecurity: true, newSecurityKey: 'isin:N', shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: null, missingTarget: null };
+      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: commit ? 1 : 0, skippedDuplicates: 0, files, items: [boughtNew], newSecurities };
+      if (commit) return route.fulfill({ json: { ...response, dryRun: false } });
       return route.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify({ type: 'result', response })}\n` });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -1735,7 +1740,12 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await dialog.getByRole('button', { name: 'Shared target' }).click();
     await dialog.getByRole('region', { name: 'c.pdf' }).waitFor({ state: 'detached' });
     expect('import on after "Shared target" sends no target for the file', targets.includes('c'), false);
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    // The security it creates is remembered for the next import, which must not start over this one.
+    await dialog.getByRole('button', { name: /^Import 1 / }).click();
+    await dialog.getByText('1 transaction imported').waitFor();
+    await page.waitForLoadState('networkidle');
+    await dialog.getByText('1 transaction imported').waitFor();
+    await dialog.getByRole('button', { name: 'Done' }).click();
     await dialog.waitFor({ state: 'detached' });
 
     await page.goto(`${baseUrl}/data/securities`, { waitUntil: 'load' });

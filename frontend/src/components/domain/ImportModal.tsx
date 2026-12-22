@@ -272,9 +272,10 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   const instruments = useInstrumentsQuery(hasNewSecurities).data?.instruments;
 
   // Pre-select the depot that belongs to each recognized bank (see lib/importTarget), and the securities
-  // an earlier import was booked on.
+  // an earlier import was booked on. Not after the import: it has just remembered both, and another preview
+  // would replace its result.
   useEffect(() => {
-    if (!preview || !selectedFileId || !fileKind) return;
+    if (!preview || committed || !selectedFileId || !fileKind) return;
     const found: Record<string, ImportTarget> = {};
     for (const { key, bank, portfolioUuid } of targetGroups(preview.files, targets)) {
       if (!bank || key in targets) continue;
@@ -286,7 +287,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     );
     if (Object.keys(found).length + Object.keys(recalled).length === 0) return;
     changeDestination({ targets: { ...targets, ...found }, securities: { ...securities, ...recalled } });
-  }, [activeAccounts, activePortfolios, changeDestination, fileKind, instruments, preview, securities, selectedFileId, targets]);
+  }, [activeAccounts, activePortfolios, changeDestination, committed, fileKind, instruments, preview, securities, selectedFileId, targets]);
 
   // Consume OS-provided files exactly once, after accounts load so the preview targets the
   // same default portfolio/account as a manual pick would.
