@@ -15,6 +15,7 @@ import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useBenchmarks } from '@/hooks/useBenchmarks';
+import { useLiveSecurities } from '@/hooks/useLive';
 import { usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePerformanceQuery } from '@/hooks/useQueries';
@@ -32,6 +33,7 @@ export function PerformancePanel() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const comparison = useBenchmarks(picked);
   const comparing = chartMode === 'percent' && comparison.uuids.length > 0;
+  useLiveSecurities(comparing ? comparison.uuids : []);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const performanceQuery = usePerformanceQuery(comparing ? comparison.uuids : undefined);
   const { chosen, slots } = comparison;

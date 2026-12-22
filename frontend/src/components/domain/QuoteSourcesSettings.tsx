@@ -3,6 +3,7 @@ import { ChevronRight, CircleAlert, CircleCheck, ExternalLink, FileUp, LogIn, Tr
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { QuoteSource, QuoteSourcesStatus } from '@/api/types';
+import { LiveGapList } from '@/components/domain/LiveGaps';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
@@ -13,6 +14,8 @@ import { ErrorDetail } from '@/components/ui/ErrorDetail';
 import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
+import { Switch } from '@/components/ui/Switch';
+import { useLiveReport, useLiveSettingsMutation, useLiveSettingsQuery } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useQuoteSourceMutation, useQuoteSourcesQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
@@ -45,7 +48,9 @@ export function QuoteSourcesSettings() {
   const query = useQuoteSourcesQuery();
 
   return (
-    <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
+    <>
+      <LiveQuotesSection />
+      <QueryState query={query} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
       {(data) => (
         <>
           <PpAccountSection data={data} />
@@ -53,7 +58,47 @@ export function QuoteSourcesSettings() {
           <ApiKeysSection data={data} />
         </>
       )}
-    </QueryState>
+      </QueryState>
+    </>
+  );
+}
+
+/** Switch for live quotes, and what has none. */
+function LiveQuotesSection() {
+  const { t } = useTranslation();
+  const settings = useLiveSettingsQuery();
+  const save = useLiveSettingsMutation();
+  const report = useLiveReport('all', {});
+  const writeLock = useWriteLockReason();
+  const enabled = save.isPending ? save.variables : (settings.data?.enabled ?? false);
+  return (
+    <PageSection
+      title={t('live.title')}
+      detached
+      aside={
+        <Switch
+          checked={enabled}
+          onCheckedChange={(next) => save.mutate(next)}
+          disabled={Boolean(writeLock) || !settings.data || save.isPending}
+          title={writeLock}
+          label={t(enabled ? 'live.on' : 'live.off')}
+        />
+      }
+    >
+      <div className="px-3.5 pb-4 md:px-5 md:pb-5 space-y-2 text-xs text-fg-muted">
+        <p>{t('live.closesHint')}</p>
+        <p>{t('live.hint')}</p>
+        <MutationError mutation={save} />
+      </div>
+      {enabled && report && report.gaps.length > 0 && (
+        <>
+          <h3 className="px-3.5 pb-2 md:px-5 text-xs font-medium text-fg-muted">
+            {t('live.gapsTitle')} ({report.gaps.length})
+          </h3>
+          <LiveGapList gaps={report.gaps} />
+        </>
+      )}
+    </PageSection>
   );
 }
 

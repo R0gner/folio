@@ -58,9 +58,10 @@ public final class SettingsStore<T> {
     private final Codec<T> codec;
     private final boolean ownerOnly;
     private final String name;
-    private final ErrorCode conflictCode;
+    private final @Nullable ErrorCode conflictCode;
 
-    private SettingsStore(Path file, Codec<T> codec, boolean ownerOnly, String name, ErrorCode conflictCode) {
+    private SettingsStore(Path file, Codec<T> codec, boolean ownerOnly, String name,
+                          @Nullable ErrorCode conflictCode) {
         this.file = file.toAbsolutePath().normalize();
         this.codec = codec;
         this.ownerOnly = ownerOnly;
@@ -75,6 +76,11 @@ public final class SettingsStore<T> {
     public static <T> SettingsStore<T> of(Path file, String name, Codec<T> codec, boolean ownerOnly,
                                           ErrorCode conflictCode) {
         return new SettingsStore<>(file, codec, ownerOnly, name, conflictCode);
+    }
+
+    /** A document whose updates never state an expected revision, so it has no conflict to report. */
+    public static <T> SettingsStore<T> of(Path file, String name, Codec<T> codec) {
+        return new SettingsStore<>(file, codec, false, name, null);
     }
 
     /** A UTF-8 text document (absent = empty string). {@code name} appears in conflict errors. */

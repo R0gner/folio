@@ -17,14 +17,19 @@ describe('dayChangeText', () => {
     ['seven days later', '2024-04-05', '+355,07 € (+0,38 %) · 29. März 2024', '+€355.07 (+0.38%) · Mar 29, 2024'],
     ['a browser still on the day before', '2024-03-28', '+355,07 € (+0,38 %) · 29. März 2024', '+€355.07 (+0.38%) · Mar 29, 2024'],
   ])('%s', (_, today, de, en) => {
-    expect(plain(dayChangeText(kpis, 'EUR', 'de', d(today)))).toBe(de);
-    expect(plain(dayChangeText(kpis, 'EUR', 'en', d(today)))).toBe(en);
+    expect(plain(dayChangeText(kpis, 'EUR', 'de', undefined, d(today)))).toBe(de);
+    expect(plain(dayChangeText(kpis, 'EUR', 'en', undefined, d(today)))).toBe(en);
   });
 
   test('a day without a change is shown, too', () => {
     const flat = { ...kpis, dayChange: 0, dayChangePct: 0 };
-    expect(plain(dayChangeText(flat, 'EUR', 'de', d('2024-03-29')))).toBe('0,00 € (0,00 %)');
-    expect(plain(dayChangeText(flat, 'EUR', 'en', d('2024-03-30')))).toBe('€0.00 (0.00%) · Friday');
+    expect(plain(dayChangeText(flat, 'EUR', 'de', undefined, d('2024-03-29')))).toBe('0,00 € (0,00 %)');
+    expect(plain(dayChangeText(flat, 'EUR', 'en', undefined, d('2024-03-30')))).toBe('€0.00 (0.00%) · Friday');
+  });
+
+  test('the time of the quote stands for today only', () => {
+    expect(plain(dayChangeText(kpis, 'EUR', 'de', '14:30', d('2024-03-29')))).toBe('+355,07 € (+0,38 %) · 14:30');
+    expect(plain(dayChangeText(kpis, 'EUR', 'de', '14:30', d('2024-03-30')))).toBe('+355,07 € (+0,38 %) · Freitag');
   });
 
   test('no text without a day', () => {

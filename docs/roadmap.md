@@ -46,7 +46,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 
 ## `v0.4` — On-Demand Intraday Quotes & Saved Filters
 
-- **On-Demand Intraday Quotes:** near-time quotes from the quote feeds of the file, loaded only while somebody looks and kept strictly in memory, never in the portfolio file ([ADR 0008](adr/0008-live-quotes.md)). The API and MCP side is there (`GET /api/v1/files/{id}/live`); the web UI follows.
+- **On-Demand Intraday Quotes:** near-time quotes from the quote feeds of the file, loaded only while somebody looks and kept strictly in memory, never in the portfolio file ([ADR 0008](adr/0008-live-quotes.md)). Shown on the overview, holdings, dashboards, watchlists and security pages, with one switch in the settings.
 - **Saved Filters:** Read and expose PP's native saved `CLIENT_FILTER_DEFINITIONS` (category filter and custom reporting periods shipped in `v0.2.8`).
 - **Privacy mode (done):** one switch hides all amounts and share counts on this device; percentages, returns and prices stay.
 - **Share a view as an image (in progress):** the ⋯ menu makes an image laid out for sharing, without amounts unless they are turned on. Done for the allocation and holdings donuts; overview, securities, dividends and the holdings list follow.

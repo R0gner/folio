@@ -28,8 +28,17 @@ import type {
 import { toDashboardInput } from '@/lib/dashboards';
 import { isPermanentError } from '@/lib/errors';
 import { localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
+import { todayIsoDate } from '@/lib/dates';
 import { useAuth } from './useAuth';
 import { usePortfolio } from './usePortfolioContext';
+
+/**
+ * For a report valued up to `to`: live quotes when that is today. `LiveProvider` reloads these queries when a quote
+ * changed, so the quotes need no place in the key.
+ */
+function livePrices(to?: string): { params: { prices?: 'live' }; meta?: { live: true } } {
+  return to === undefined || to >= todayIsoDate() ? { params: { prices: 'live' }, meta: { live: true } } : { params: {} };
+}
 
 const LIST_STALE_TIME = 5 * 60_000;
 const LIST_GC_TIME = 10 * 60_000;
@@ -89,9 +98,11 @@ export function useRevisionSync(files: PortfolioFileSummary[] | undefined) {
 export function useAccountsQuery() {
   const { selectedFileId, currency } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices();
   return useQuery({
+    meta: live.meta,
     queryKey: ['accounts', selectedFileId, currency],
-    queryFn: () => api.getAccounts(selectedFileId!, { currency }),
+    queryFn: () => api.getAccounts(selectedFileId!, { currency, ...live.params }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -121,7 +132,9 @@ export function useOverviewQuery() {
   const { authenticated } = useAuth();
   const { t } = useTranslation();
   const select = useCallback((data: OverviewResponse) => localizeOverview(data, t), [t]);
+  const live = livePrices(dateRange.to);
   return useQuery({
+    meta: live.meta,
     select,
     queryKey: ['overview', selectedFileId, filter, currency, dateRange.from, dateRange.to],
     queryFn: () =>
@@ -130,6 +143,7 @@ export function useOverviewQuery() {
         from: dateRange.from,
         to: dateRange.to,
         currency,
+        ...live.params,
       }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
@@ -140,7 +154,9 @@ export function useOverviewQuery() {
 export function usePerformanceQuery(benchmarks: readonly string[] = []) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
   return useQuery({
+    meta: live.meta,
     queryKey: ['performance', selectedFileId, filter, currency, dateRange.from, dateRange.to, benchmarks],
     queryFn: () =>
       api.getPerformance(selectedFileId!, {
@@ -149,6 +165,7 @@ export function usePerformanceQuery(benchmarks: readonly string[] = []) {
         to: dateRange.to,
         currency,
         benchmarks,
+        ...live.params,
       }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
@@ -161,7 +178,9 @@ export function useAccountPerformanceQuery(uuid: string | undefined, currencyOve
   const { selectedFileId, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
   const targetCurrency = currencyOverride ?? currency;
+  const live = livePrices(dateRange.to);
   return useQuery({
+    meta: live.meta,
     queryKey: ['account-performance', selectedFileId, uuid, targetCurrency, dateRange.from, dateRange.to],
     queryFn: () =>
       api.getPerformance(selectedFileId!, {
@@ -169,6 +188,7 @@ export function useAccountPerformanceQuery(uuid: string | undefined, currencyOve
         from: dateRange.from,
         to: dateRange.to,
         currency: targetCurrency,
+        ...live.params,
       }),
     enabled: !IS_DEMO_MODE && Boolean(selectedFileId && uuid) && authenticated,
     staleTime: 60_000,
@@ -221,10 +241,12 @@ export function useBenchmarksMutation() {
 export function usePerformanceCalculationQuery() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
   return useQuery({
+    meta: live.meta,
     queryKey: ['performance-calculation', selectedFileId, filter, currency, dateRange.from, dateRange.to],
     queryFn: () =>
-      api.getPerformanceCalculation(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency }),
+      api.getPerformanceCalculation(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -235,9 +257,11 @@ export function usePerformanceCalculationQuery() {
 export function useMonthlyReturnsQuery() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
   return useQuery({
+    meta: live.meta,
     queryKey: ['performance-monthly', selectedFileId, filter, currency, dateRange.from, dateRange.to],
-    queryFn: () => api.getMonthlyReturns(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency }),
+    queryFn: () => api.getMonthlyReturns(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -248,9 +272,11 @@ export function useMonthlyReturnsQuery() {
 export function useContributorsQuery() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
   return useQuery({
+    meta: live.meta,
     queryKey: ['performance-contributors', selectedFileId, filter, currency, dateRange.from, dateRange.to],
-    queryFn: () => api.getContributors(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency }),
+    queryFn: () => api.getContributors(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -261,7 +287,9 @@ export function useContributorsQuery() {
 export function useHoldingsQuery(includeZero = false, to?: string) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices(to);
   return useQuery({
+    meta: live.meta,
     queryKey: ['holdings', selectedFileId, filter, currency, includeZero, to],
     queryFn: () =>
       api.getHoldings(selectedFileId!, {
@@ -269,6 +297,7 @@ export function useHoldingsQuery(includeZero = false, to?: string) {
         to,
         currency,
         includeZero,
+        ...live.params,
       }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: LIST_STALE_TIME,
@@ -280,6 +309,7 @@ export function useHoldingsQuery(includeZero = false, to?: string) {
 function useInstrumentDetailOptions() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
   return (uuid: string | undefined) =>
     queryOptions({
       queryKey: ['instrument', selectedFileId, uuid, filter, currency, dateRange.from, dateRange.to],
@@ -289,7 +319,9 @@ function useInstrumentDetailOptions() {
           from: dateRange.from,
           to: dateRange.to,
           currency,
+          ...live.params,
         }),
+      meta: live.meta,
       enabled: Boolean(selectedFileId && uuid) && authenticated,
       staleTime: 60_000,
     });
@@ -298,6 +330,19 @@ function useInstrumentDetailOptions() {
 export function useInstrumentDetailQuery(uuid: string | undefined) {
   const options = useInstrumentDetailOptions();
   return useQuery({ ...options(uuid), placeholderData: keepPreviousData });
+}
+
+/** A security as the file has it, without live quotes: what a mask edits. */
+export function useStoredInstrumentQuery(uuid: string) {
+  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['instrument-stored', selectedFileId, uuid, filter, currency, dateRange.from, dateRange.to],
+    queryFn: () => api.getInstrumentDetail(selectedFileId!, uuid, { filter, from: dateRange.from, to: dateRange.to, currency }),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
 }
 
 /**
@@ -360,13 +405,16 @@ export function useTaxonomiesQuery(to?: string) {
   const { authenticated } = useAuth();
   const { t } = useTranslation();
   const select = useCallback((data: TaxonomiesResponse) => localizeTaxonomies(data, t), [t]);
+  const live = livePrices(to);
   return useQuery({
+    meta: live.meta,
     queryKey: ['taxonomies', selectedFileId, filter, currency, to],
     queryFn: () =>
       api.getTaxonomies(selectedFileId!, {
         filter,
         to,
         currency,
+        ...live.params,
       }),
     select,
     enabled: Boolean(selectedFileId) && authenticated,
@@ -379,9 +427,11 @@ export function useTaxonomiesQuery(to?: string) {
 export function useTaxonomyTreeQuery() {
   const { selectedFileId, currency } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices();
   return useQuery({
+    meta: live.meta,
     queryKey: ['taxonomies', selectedFileId, 'all', currency],
-    queryFn: () => api.getTaxonomies(selectedFileId!, { filter: 'all', currency }),
+    queryFn: () => api.getTaxonomies(selectedFileId!, { filter: 'all', currency, ...live.params }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
   });
@@ -392,7 +442,9 @@ export function useTaxonomyHistoryQuery(taxonomyId: string | null | undefined) {
   const { authenticated } = useAuth();
   const { t } = useTranslation();
   const select = useCallback((data: TaxonomyHistoryResponse) => localizeTaxonomyHistory(data, t), [t]);
+  const live = livePrices(dateRange.to);
   return useQuery({
+    meta: live.meta,
     select,
     queryKey: [
       'taxonomy-history',
@@ -409,6 +461,7 @@ export function useTaxonomyHistoryQuery(taxonomyId: string | null | undefined) {
         from: dateRange.from,
         to: dateRange.to,
         currency,
+        ...live.params,
       }),
     enabled: Boolean(selectedFileId && taxonomyId) && authenticated,
     staleTime: 60_000,
@@ -487,7 +540,9 @@ export function useTradesQuery(params: {
 }) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices();
   return useQuery({
+    meta: live.meta,
     queryKey: [
       'trades',
       selectedFileId,
@@ -506,6 +561,7 @@ export function useTradesQuery(params: {
         security: params.security,
         sortBy: params.sortBy,
         sortDir: params.sortDir,
+        ...live.params,
       }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: LIST_STALE_TIME,
@@ -623,9 +679,11 @@ export function useAddPortfolioFileMutation() {
 export function useWatchlistsQuery() {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
+  const live = livePrices();
   return useQuery({
+    meta: live.meta,
     queryKey: ['watchlists', selectedFileId],
-    queryFn: () => api.getWatchlists(selectedFileId!),
+    queryFn: () => api.getWatchlists(selectedFileId!, live.params),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 30_000,
   });

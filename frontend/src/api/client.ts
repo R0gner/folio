@@ -5,6 +5,8 @@ import type {
   ImportFileProgress,
   ImportStreamLine,
   LedgerResponse,
+  LiveReport,
+  LiveSettings,
   LoginStart,
   PatchAccountRequest,
   AuditResponse,
@@ -61,6 +63,7 @@ import type {
   ChangesetRequest,
   CreateFileRequest,
   KeysRequest,
+  LiveSettingsRequest,
   LoginCompleteRequest,
   LoginRequest,
   SaveAccountingRulesRequest,
@@ -248,7 +251,12 @@ function resolveDemoTimeframe(from?: string): TimeframeKey {
   return DEMO_TIMEFRAMES.find((tf) => timeframeStart(tf, today) === from) ?? 'MAX';
 }
 
-export interface CommonQueryParams {
+/** `live`: valued with the live quotes the server has loaded; without any the same as leaving it out. */
+export interface PriceParams {
+  prices?: 'live';
+}
+
+export interface CommonQueryParams extends PriceParams {
   filter?: string;
   from?: string;
   to?: string;
@@ -312,13 +320,14 @@ export const api = {
   getFiles: () =>
     IS_DEMO_MODE ? fetchDemoJson<FilesResponse>('files.json') : request<FilesResponse>('/files'),
 
-  getAccounts: (fileId: string, params?: { asOf?: string; currency?: string }) =>
+  getAccounts: (fileId: string, params?: { asOf?: string; currency?: string } & PriceParams) =>
     IS_DEMO_MODE
       ? fetchDemoJson<AccountsResponse>(`files/${encodeURIComponent(fileId)}/accounts.json`)
       : request<AccountsResponse>(
           `/files/${encodeURIComponent(fileId)}/accounts${buildQuery({
             asOf: params?.asOf,
             currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 
@@ -355,12 +364,28 @@ export const api = {
             from: params?.from,
             to: params?.to,
             currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 
+  /** Asking makes the server load quotes; it answers at once with those it has. */
+  getLive: (
+    fileId: string,
+    params: { filter: string; currency: string; securities?: string; focus?: string },
+  ) => request<LiveReport>(`/files/${encodeURIComponent(fileId)}/live${buildQuery(params)}`),
+
+  getLiveSettings: () =>
+    IS_DEMO_MODE ? Promise.resolve<LiveSettings>({ enabled: false }) : request<LiveSettings>('/live-settings'),
+
+  setLiveSettings: (enabled: boolean) =>
+    request<LiveSettings>('/live-settings', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled } satisfies LiveSettingsRequest),
+    }),
+
   getHoldings: (
     fileId: string,
-    params?: { filter?: string; to?: string; currency?: string; includeZero?: boolean },
+    params?: { filter?: string; to?: string; currency?: string; includeZero?: boolean } & PriceParams,
   ) =>
     IS_DEMO_MODE
       ? fetchDemoJson<HoldingsResponse>(`files/${encodeURIComponent(fileId)}/holdings.json`)
@@ -369,6 +394,7 @@ export const api = {
             filter: params?.filter,
             to: params?.to,
             currency: params?.currency,
+            prices: params?.prices,
             includeZero: params?.includeZero ? 'true' : undefined,
           })}`,
         ),
@@ -386,6 +412,7 @@ export const api = {
             to: params?.to,
             currency: params?.currency,
             benchmarks: params?.benchmarks?.join(',') || undefined,
+            prices: params?.prices,
           })}`,
         ),
 
@@ -409,6 +436,7 @@ export const api = {
             from: params?.from,
             to: params?.to,
             currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 
@@ -423,6 +451,7 @@ export const api = {
             from: params?.from,
             to: params?.to,
             currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 
@@ -437,6 +466,7 @@ export const api = {
             from: params?.from,
             to: params?.to,
             currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 
@@ -460,6 +490,7 @@ export const api = {
         from: params?.from,
         to: params?.to,
         currency: params?.currency,
+        prices: params?.prices,
       })}`,
     );
   },
@@ -500,7 +531,7 @@ export const api = {
 
   getTaxonomies: (
     fileId: string,
-    params?: { filter?: string; to?: string; currency?: string },
+    params?: { filter?: string; to?: string; currency?: string } & PriceParams,
   ) =>
     IS_DEMO_MODE
       ? fetchDemoJson<TaxonomiesResponse>(`files/${encodeURIComponent(fileId)}/taxonomies.json`)
@@ -509,6 +540,7 @@ export const api = {
             filter: params?.filter,
             to: params?.to,
             currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 
@@ -527,6 +559,7 @@ export const api = {
             from: params?.from,
             to: params?.to,
             currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 
@@ -642,7 +675,7 @@ export const api = {
       security?: string;
       sortBy?: TradeSortField;
       sortDir?: 'asc' | 'desc';
-    },
+    } & PriceParams,
   ) => {
     if (IS_DEMO_MODE) {
       const full = await fetchDemoJson<TradesResponse>(
@@ -736,6 +769,7 @@ export const api = {
       `/files/${encodeURIComponent(fileId)}/trades${buildQuery({
         filter: params?.filter,
         currency: params?.currency,
+        prices: params?.prices,
         status: params?.status,
         security: params?.security,
         sortBy: params?.sortBy,
@@ -779,10 +813,10 @@ export const api = {
       { method: 'PATCH', body: JSON.stringify(body) },
     ),
 
-  getWatchlists: (fileId: string) =>
+  getWatchlists: (fileId: string, params?: PriceParams) =>
     IS_DEMO_MODE
       ? Promise.resolve<WatchlistsResponse>({ fileId, watchlists: [] })
-      : request<WatchlistsResponse>(`/files/${encodeURIComponent(fileId)}/watchlists`),
+      : request<WatchlistsResponse>(`/files/${encodeURIComponent(fileId)}/watchlists${buildQuery({ prices: params?.prices })}`),
 
   getDashboards: (fileId: string) =>
     IS_DEMO_MODE

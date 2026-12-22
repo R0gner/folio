@@ -432,7 +432,7 @@ public class WriteRoutes {
      * Jackson and body-size errors propagate to the central mapping in {@link ProblemDetail#of}. An empty body or a
      * literal {@code null} is rejected first: Javalin answers {@code null} with a NullPointerException (a 500).
      */
-    private static <T> T parseBody(Context ctx, Class<T> clazz) {
+    static <T> T parseBody(Context ctx, Class<T> clazz) {
         String raw = ctx.body().strip();
         if (raw.isEmpty() || raw.equals("null")) {
             throw new InvalidQueryException("Request body must be a JSON object.");

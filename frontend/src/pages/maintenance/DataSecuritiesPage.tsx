@@ -30,10 +30,11 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNewSecurity, useOpenNewSecurity, type NewSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
+import { useLiveSecurity } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
   useDataChangesMutation,
-  useInstrumentDetailQuery,
+  useStoredInstrumentQuery,
   useInstrumentsQuery,
   useQuoteFeedsQuery,
   useTestQuoteFeedMutation,
@@ -471,8 +472,23 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
     mutation.mutate([{ op: 'instrument.update', input }], { onSuccess: () => draft.reset() });
   };
 
-  const feedSelect = (field: 'feed' | 'latestFeed', label: string) => (
-    <FormField label={label}>
+  const liveFeed = v.latestFeed === SAME_FEED ? v.feed : v.latestFeed;
+  const liveState = useLiveSecurity(security.uuid);
+  const canBeLive = feeds.find((f) => f.id === liveFeed)?.live && !(v.latestFeed === SAME_FEED && urlBased(liveFeed));
+  const liveHint =
+    !draft.dirty && liveState.quote
+      ? t('live.lastQuote', {
+          price: formatPrice(liveState.quote.price, security.currency, locale),
+          when: liveState.quote.when,
+        })
+      : !draft.dirty && liveState.gap
+        ? t(`live.gap.${liveState.gap}`)
+        : feeds.length > 0
+          ? t(liveFeed === MANUAL ? 'live.gap.manual' : canBeLive ? 'live.feedLive' : 'live.gap.end-of-day-only')
+          : undefined;
+
+  const feedSelect = (field: 'feed' | 'latestFeed', label: string, hint: string | undefined) => (
+    <FormField label={label} hint={hint}>
       {(f) => (
         <Select
           value={v[field]}
@@ -537,8 +553,8 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
         }
       >
         <FieldRow>
-          {feedSelect('feed', t('data.securities.feed'))}
-          {feedSelect('latestFeed', t('data.securities.latestFeed'))}
+          {feedSelect('feed', t('data.securities.feed'), t('data.securities.feedHint'))}
+          {feedSelect('latestFeed', t('data.securities.latestFeed'), liveHint)}
         </FieldRow>
         {(urlBased(v.feed) || urlBased(v.latestFeed)) && (
           <FieldRow>
@@ -574,7 +590,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
 function PriceTable({ security, writeLock }: { security: InstrumentMetadata; writeLock?: string }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const detail = useInstrumentDetailQuery(security.uuid);
+  const detail = useStoredInstrumentQuery(security.uuid);
   const mutation = useDataChangesMutation();
   const [date, setDate] = useState('');
   const [close, setClose] = useState('');
@@ -742,7 +758,7 @@ const EVENT_TYPES = ['STOCK_SPLIT', 'NOTE'] as const;
 function EventsTab({ security }: { security: InstrumentMetadata }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const detail = useInstrumentDetailQuery(security.uuid);
+  const detail = useStoredInstrumentQuery(security.uuid);
   const mutation = useDataChangesMutation();
   const writeLock = useWriteLockReason();
   const [form, setForm] = useState({ date: '', type: 'NOTE' as (typeof EVENT_TYPES)[number], details: '' });

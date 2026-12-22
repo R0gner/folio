@@ -181,7 +181,7 @@ public class FolioServer implements AutoCloseable {
             new QuoteSourceRoutes(quoteSources, notices, config.readOnly()).register(api);
         }
         if (live != null) {
-            new LiveRoutes(live).register(api);
+            new LiveRoutes(live, config.readOnly()).register(api);
         }
         if (writeService != null) {
             new WriteRoutes(writeService, importService).register(api);

@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SecurityRows } from '@/components/domain/SecurityRows';
 import { EmptyState, ListSkeleton } from '@/components/ui/QueryState';
+import { useLiveSecurities, useQuoteTimes } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWatchlistsQuery } from '@/hooks/useQueries';
 import { formatDate, formatPrice } from '@/lib/format';
@@ -26,6 +28,9 @@ function WatchlistContent({ options, title, named, aside }: WidgetContentProps) 
   const { data } = useWatchlistsQuery();
   const count = Number(selectValue({ options: OPTIONS }, options, 'count'));
   const list = options.watchlist ? data?.watchlists.find((w) => w.name === options.watchlist) : data?.watchlists[0];
+  const shown = useMemo(() => list?.securities.slice(0, count) ?? [], [list, count]);
+  useLiveSecurities(useMemo(() => shown.map((s) => s.uuid), [shown]));
+  const quoteTimeOf = useQuoteTimes();
   return (
     <>
       <WidgetHeader title={named ? title : (list?.name ?? title)} aside={aside} />
@@ -40,10 +45,10 @@ function WatchlistContent({ options, title, named, aside }: WidgetContentProps) 
       ) : (
         <div className="pb-1 md:px-5 md:pb-3">
           <SecurityRows
-            rows={list.securities.slice(0, count).map((s) => ({
+            rows={shown.map((s) => ({
               uuid: s.uuid,
               name: s.name,
-              detail: [s.ticker || s.isin, s.latestPriceDate && formatDate(s.latestPriceDate, locale)].filter(Boolean).join(' · '),
+              detail: [s.ticker || s.isin, quoteTimeOf(s.uuid, s.latestPriceDate) ?? (s.latestPriceDate && formatDate(s.latestPriceDate, locale))].filter(Boolean).join(' · '),
               value: formatPrice(s.latestPrice, s.currency, locale),
               change: s.changePct,
             }))}

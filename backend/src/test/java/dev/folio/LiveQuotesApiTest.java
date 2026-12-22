@@ -282,6 +282,38 @@ class LiveQuotesApiTest {
     }
 
     @Test
+    void turnedOffNothingIsAskedAndTheClosesCount() throws Exception {
+        held("UP", price(YESTERDAY, 100));
+        yahoo.prices.put("UP", 104.0);
+        try (TestApp app = start()) {
+            assertTrue(app.get("/api/v1/live-settings").get("enabled").asBoolean(), "on by default");
+            JsonNode on = settled(app, "");
+            app.json("PUT", "/api/v1/live-settings", "{}", 422);
+            app.json("PUT", "/api/v1/live-settings", "{\"enabled\":false}", 200);
+            int requests = yahoo.requests.get();
+
+            JsonNode off = app.get(API + "/live");
+            assertEquals("off", off.get("status").asText());
+            assertEquals(0, off.get("version").asLong());
+            assertEquals(0, off.get("quotes").size() + off.get("gaps").size());
+            assertEquals(1000, off.get("totalValue").asDouble(), 1e-9);
+            assertEquals(app.get(API + "/overview"), app.get(API + "/overview?prices=live"));
+            assertEquals(requests, yahoo.requests.get());
+
+            app.json("PUT", "/api/v1/live-settings", "{\"enabled\":true}", 200);
+            assertEquals(on.get("version"), app.get(API + "/live").get("version"));
+        }
+        try (TestApp app = TestApp.start(dir, true)) {
+            app.json("PUT", "/api/v1/live-settings", "{\"enabled\":false}", 403);
+        }
+        Path settings = dir.resolve("live-quotes/settings.json");
+        Files.writeString(settings, "{");
+        try (TestApp app = TestApp.start(dir, true)) {
+            assertEquals(false, app.get("/api/v1/live-settings").get("enabled").asBoolean(), "never on by accident");
+        }
+    }
+
+    @Test
     void anUnknownFileIsNotFound() throws Exception {
         held("UP", price(YESTERDAY, 100));
         try (TestApp app = start()) {

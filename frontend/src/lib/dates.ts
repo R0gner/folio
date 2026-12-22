@@ -54,6 +54,11 @@ function toIsoDate(date: Date): IsoDate {
   return `${year}-${month}-${day}` as IsoDate;
 }
 
+/** The calendar day of an instant where the user is. */
+export function localDay(iso: string): IsoDate {
+  return toIsoDate(parseTimestamp(iso));
+}
+
 export function todayIsoDate(): IsoDate {
   return toIsoDate(new Date());
 }

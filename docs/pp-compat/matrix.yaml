@@ -694,7 +694,7 @@ features:
   view:
     status: partial
     since: 0.3.4
-    note: wird bei jeder Kursaktualisierung mit abgerufen und bewertet; ohne Tageshoch/-tief und Volumen, Intraday-Takt bisher nur über GET /files/{id}/live und MCP, ohne die Datei zu ändern (ADR 0008)
+    note: wird bei jeder Kursaktualisierung mit abgerufen und bewertet; Live-Kurse mit Uhrzeit in Übersicht, Bestand, Dashboards, Watchlists und am Wertpapier, ohne die Datei zu ändern (ADR 0008); ohne Tageshoch/-tief und Volumen
   edit:
     status: done
     since: 0.3.0
@@ -738,14 +738,15 @@ features:
   view:
     status: partial
     since: 0.1.0
-    note: nur nächtlicher EoD-Lauf, nicht konfigurierbar
+    note: 'aktuelle Kurse beim Öffnen und alle 5 min, solange Folio offen ist (am Wertpapier jede Minute); Schlusskurse nächtlich, Zeitplan fest'
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: 'Einstellungen: Live-Kurse an/aus; Schlusskurse nicht konfigurierbar'
   api:
-    status: open
-    since: null
-    note: Zeitplan weder lesbar noch konfigurierbar
+    status: partial
+    since: 0.4.0
+    note: Live-Kurse an/aus über /live-settings; Zeitplan der Schlusskurse weder lesbar noch konfigurierbar
   sources:
   - 'handbuch: en/reference/help/preferences.md'
   - 'client: PeriodicUpdatePricesJob'
@@ -760,7 +761,7 @@ features:
   view:
     status: partial
     since: 0.2.8
-    note: Fehler als Hinweise/Warnungen; keine Statusliste je Wertpapier
+    note: 'Fehler als Hinweise/Warnungen; Wertpapiere ohne Live-Kurs mit Grund (Einstellungen, Übersicht); keine volle Statusliste je Wertpapier'
   edit:
     status: n/a
     since: null

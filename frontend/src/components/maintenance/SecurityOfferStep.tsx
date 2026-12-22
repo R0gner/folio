@@ -310,6 +310,7 @@ function SourceChoice({
           <span className="block">
             {t('newSecurity.priceCount', { count: prices.length, date: formatDate(prices[0].date, locale) })}
           </span>
+          <span className="block">{t(offer.live ? 'live.feedLive' : 'live.gap.end-of-day-only')}</span>
         </>
       ),
       aside: <Sparkline prices={prices} label={offer.feedName} className="h-9 w-24 md:w-40" />,

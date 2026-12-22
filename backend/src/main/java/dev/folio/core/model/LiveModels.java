@@ -10,15 +10,20 @@ public final class LiveModels {
 
     private LiveModels() {}
 
+    public record LiveSettings(
+        @Doc("Whether live quotes are loaded while somebody looks; for every file and device of this Folio.")
+        boolean enabled
+    ) {}
+
     public record LiveReport(
         String fileId,
         String filter,
         String currency,
         @Doc("Changes whenever a value computed with live quotes can have changed; 0 while there is no live quote.")
         long version,
-        @Doc(value = "refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every "
+        @Doc(value = "off: live quotes are turned off; refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every "
             + "quote is from a market that is closed now; unavailable: no security has a live quote.",
-            allowed = {"refreshing", "live", "closed", "unavailable"}) String status,
+            allowed = {"off", "refreshing", "live", "closed", "unavailable"}) String status,
         @Doc("When to ask again. Nothing is loaded unless someone asks.") int nextPollSeconds,
         @Doc("The day dayChange belongs to: the newest one with a price of a held security.") @Nullable LocalDate day,
         @Doc("Time of the newest live quote of a held security; null when no source states one.") @Nullable Instant quotedAt,

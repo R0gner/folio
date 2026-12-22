@@ -988,8 +988,8 @@ export interface LiveReport {
   currency: string;
   /** Changes whenever a value computed with live quotes can have changed; 0 while there is no live quote. */
   version: number;
-  /** refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every quote is from a market that is closed now; unavailable: no security has a live quote. */
-  status: 'refreshing' | 'live' | 'closed' | 'unavailable';
+  /** off: live quotes are turned off; refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every quote is from a market that is closed now; unavailable: no security has a live quote. */
+  status: 'off' | 'refreshing' | 'live' | 'closed' | 'unavailable';
   /** When to ask again. Nothing is loaded unless someone asks. */
   nextPollSeconds: number;
   /** The day dayChange belongs to: the newest one with a price of a held security. */
@@ -1003,6 +1003,15 @@ export interface LiveReport {
   quotes: LiveQuote[];
   /** Securities without a live quote; they count with their last closing price. */
   gaps: LiveGap[];
+}
+
+export interface LiveSettings {
+  /** Whether live quotes are loaded while somebody looks; for every file and device of this Folio. */
+  enabled: boolean;
+}
+
+export interface LiveSettingsRequest {
+  enabled?: boolean;
 }
 
 export interface LoginCompleteRequest {
@@ -1286,6 +1295,8 @@ export interface QuoteFeedInfo {
   id: string;
   name: string;
   urlBased: boolean;
+  /** Whether it answers during the trading day, not only with closing prices. PORTFOLIO-PERFORMANCE does so for US tickers only, a page (`urlBased`) when it is set as `latestFeed`. */
+  live: boolean;
 }
 
 export interface QuoteFeedList {
@@ -1297,6 +1308,8 @@ export interface QuoteOffer {
   feed: string;
   feedName: string;
   state: 'READY' | 'NEEDS_LOGIN' | 'NEEDS_KEY';
+  /** Whether it also has quotes of the running day, not only closing prices */
+  live: boolean;
 }
 
 export interface QuotePreview {

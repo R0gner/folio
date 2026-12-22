@@ -1,5 +1,7 @@
 package dev.folio.core;
 
+import dev.folio.core.model.Nullable;
+import dev.folio.core.ops.Doc;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +16,9 @@ import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.RateLimitExceededException;
 import name.abuchen.portfolio.online.impl.AlphavantageQuoteFeed;
+import name.abuchen.portfolio.online.impl.BinanceFuturesUsdsMarginedQuoteFeed;
+import name.abuchen.portfolio.online.impl.BinanceQuoteFeed;
+import name.abuchen.portfolio.online.impl.BitfinexQuoteFeed;
 import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
 import name.abuchen.portfolio.online.impl.DivvyDiaryDividendFeed;
 import name.abuchen.portfolio.online.impl.DivvyDiarySearchProvider;
@@ -23,13 +28,16 @@ import name.abuchen.portfolio.online.impl.FinnhubQuoteFeed;
 import name.abuchen.portfolio.online.impl.FinnhubSearchProvider;
 import name.abuchen.portfolio.online.impl.GenericJSONQuoteFeed;
 import name.abuchen.portfolio.online.impl.HTMLTableQuoteFeed;
+import name.abuchen.portfolio.online.impl.KrakenQuoteFeed;
 import name.abuchen.portfolio.online.impl.LeewayQuoteFeed;
 import name.abuchen.portfolio.online.impl.LeewaySearchProvider;
+import name.abuchen.portfolio.online.impl.MEXCQuoteFeed;
 import name.abuchen.portfolio.online.impl.PortfolioPerformanceFeed;
 import name.abuchen.portfolio.online.impl.QuandlQuoteFeed;
 import name.abuchen.portfolio.online.impl.SiftingQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataSearchProvider;
+import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -272,8 +280,27 @@ public final class QuoteSourceCatalog {
         }
     }
 
+    /** Feeds that answer during the trading day; the others only have closing prices. */
+    private static final Set<String> LIVE_FEEDS = Set.of(YahooFinanceQuoteFeed.ID, "YAHOO-ADJUSTEDCLOSE",
+        KrakenQuoteFeed.ID, BinanceQuoteFeed.ID, BinanceFuturesUsdsMarginedQuoteFeed.ID, BitfinexQuoteFeed.ID,
+        MEXCQuoteFeed.ID, CoinGeckoQuoteFeed.ID, AlphavantageQuoteFeed.ID, TwelveDataQuoteFeed.ID, FinnhubQuoteFeed.ID,
+        SiftingQuoteFeed.ID, PP);
+
+    /** Exchange suffixes for which PP's feed never asks its service for a latest quote. */
+    public static final Set<String> PP_WITHOUT_LATEST = Set.of(
+        "AS", "AT", "BD", "BE", "BR", "CO", "DE", "DU", "F", "HA", "HE", "HM", "IR", "IS", "L", "LS", "MC",
+        "ME", "MI", "MU", "OL", "PA", "PR", "RG", "SC", "ST", "SW", "SX", "TG", "TL", "VI", "VS", "WA");
+
+    /** Whether a feed has quotes of the running day for {@code ticker}; false for pages, which depend on their setup. */
+    public static boolean isLive(String feedId, @Nullable String ticker) {
+        int dot = PP.equals(feedId) && ticker != null ? ticker.lastIndexOf('.') : -1;
+        return LIVE_FEEDS.contains(feedId) && (dot < 0 || !PP_WITHOUT_LATEST.contains(ticker.substring(dot + 1)));
+    }
+
     /** A quote feed of PP core as a choice for a security's historical or latest quotes. */
-    public record QuoteFeedInfo(String id, String name, boolean urlBased) {}
+    public record QuoteFeedInfo(String id, String name, boolean urlBased,
+        @Doc("Whether it answers during the trading day, not only with closing prices. PORTFOLIO-PERFORMANCE does so for "
+            + "US tickers only, a page (`urlBased`) when it is set as `latestFeed`.") boolean live) {}
 
     public record QuoteFeedList(List<QuoteFeedInfo> feeds) {}
 
@@ -282,7 +309,8 @@ public final class QuoteSourceCatalog {
     /** Every quote feed PP core ships, in PP's order (manual first); `urlBased` ones need a feed URL. */
     public static QuoteFeedList feeds() {
         return new QuoteFeedList(Factory.getQuoteFeedProvider().stream()
-            .map(f -> new QuoteFeedInfo(f.getId(), f.getName(), URL_FEEDS.contains(f.getId())))
+            .map(f -> new QuoteFeedInfo(f.getId(), f.getName(), URL_FEEDS.contains(f.getId()),
+                URL_FEEDS.contains(f.getId()) || isLive(f.getId(), null)))
             .toList());
     }
 }

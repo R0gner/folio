@@ -281,7 +281,7 @@ public final class HitMerger {
             OfferId id = new OfferId(e.getValue().hit().sourceId(), e.getValue().hit().lookup(), l.ticker(), l.exchange(),
                 v.currency, g.isin, wkn);
             return new RankedOffer(new QuoteOffer(id.encode(), e.getKey(), QuoteSourceCatalog.feedName(e.getKey()),
-                state.state()), state.rank());
+                state.state(), QuoteSourceCatalog.isLive(e.getKey(), l.ticker())), state.rank());
         }).sorted(Comparator.comparingInt(RankedOffer::rank)).map(RankedOffer::offer).toList();
         return new SecurityListing(v.ticker, v.currency, v.exchange, v.exchangeName, offers);
     }
