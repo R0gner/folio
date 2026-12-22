@@ -3,7 +3,6 @@ package dev.folio.core.report;
 import static dev.folio.core.CoreStrings.blankToNull;
 import static dev.folio.core.CoreStrings.containsIgnoreCase;
 import static dev.folio.core.PpNumberUtil.round2;
-import static dev.folio.core.PpNumberUtil.round4;
 
 import dev.folio.core.ClientViews;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
@@ -14,6 +13,7 @@ import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.TransactionItem;
 import dev.folio.core.model.CoreModels.TransactionsPage;
 import dev.folio.core.ops.PlanOps;
+import dev.folio.core.report.ReportSupport.SharePrice;
 import dev.folio.core.report.ReportSupport.TxOwner;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -130,8 +130,7 @@ public final class TransactionReports {
             double amount = PpNumberUtil.money(tx.getMonetaryAmount());
             double amountInReporting = PpNumberUtil.money(converter.convert(date, tx.getMonetaryAmount()));
             double shares = PpNumberUtil.shares(tx.getShares());
-            // Unit price like PP's "Kurs": gross value per share, fees and taxes excluded (the booking mask's price).
-            Double price = shares > 0.0 ? round4(PpNumberUtil.money(tx.getGrossValue()) / shares) : null;
+            SharePrice price = SharePrice.of(tx, converter);
 
             all.add(new TransactionItem(
                 tx.getUUID(),
@@ -143,7 +142,9 @@ public final class TransactionReports {
                 tx.getCurrencyCode(),
                 round2(amountInReporting),
                 shares,
-                price,
+                price.booked(),
+                price.paid(),
+                price.paidCurrency(),
                 ReportSupport.fees(tx),
                 ReportSupport.taxes(tx),
                 sec != null ? sec.getUUID() : null,
@@ -157,7 +158,7 @@ public final class TransactionReports {
                 noteAndRef[1],
                 cross instanceof AccountTransferEntry transfer
                     ? PpNumberUtil.transferFxRate(transfer)
-                    : tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(u -> u.getExchangeRate().doubleValue()).orElse(null),
+                    : ReportSupport.fxRate(tx),
                 cross != null ? cross.getCrossTransaction(rawTx).getUUID() : null,
                 counterparty != null ? counterparty.uuid() : null,
                 counterparty != null ? counterparty.name() : null,

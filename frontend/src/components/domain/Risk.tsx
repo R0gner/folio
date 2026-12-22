@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DrawdownChart } from '@/components/charts/DrawdownChart';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -25,6 +26,7 @@ export function Risk() {
       }
       isEmpty={(report) => report.series.length === 0}
       emptyTitle={t('performance.monthlyEmpty')}
+      emptyAction={<ShowMaxPerformance />}
       errorClassName="p-3.5 md:px-5 md:pb-5 md:pt-0"
     >
       {(report) => (

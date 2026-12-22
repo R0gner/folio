@@ -91,6 +91,7 @@
     "3Y": "3J",
     "5Y": "5J",
     "MAX": "Max",
+    "showMax": "Max anzeigen",
     "custom": "Eigener Zeitraum",
     "yearUnit": "J",
     "monthUnit": "M",
@@ -642,6 +643,7 @@
     "weight": "Anteil",
     "empty": "Keine Bestände entsprechen dem Filter",
     "none": "Noch keine Bestände",
+    "noneAtPeriodEnd": "Am Ende dieses Zeitraums gibt es keine Bestände",
     "noneAtDate": "Keine Bestände an diesem Tag",
     "filterPositions": "Positionen",
     "allocationChart": "Positions-Allokation",
@@ -723,7 +725,8 @@
     "status": "Status",
     "inactive": "Inaktiv",
     "transactions": "Buchungen dieses Wertpapiers",
-    "noTransactions": "Keine Buchungen für dieses Wertpapier vorhanden"
+    "noTransactions": "Keine Buchungen für dieses Wertpapier vorhanden",
+    "noTransactionsInPeriod": "Keine Buchungen in diesem Zeitraum"
   },
   "dividends": {
     "title": "Erträge & Kosten",

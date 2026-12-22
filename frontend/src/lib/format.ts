@@ -335,6 +335,11 @@ export function formatShares(
   }).format(value);
 }
 
+/** An exchange rate; two more decimals for small ones (yen), so that the booking can be recalculated. */
+export function formatExchangeRate(rate: number, locale: DisplayLocale): string {
+  return numberFormat(resolveIntlLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: rate < 0.1 ? 8 : 6 }).format(rate);
+}
+
 /** A plain ratio that is neither an amount nor a percentage (Sharpe ratio). */
 export function formatRatio(value: number | null | undefined, locale: DisplayLocale): string {
   if (value === null || value === undefined || Number.isNaN(value)) {

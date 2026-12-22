@@ -11039,7 +11039,29 @@
             "type" : [
               "number",
               "null"
-            ]
+            ],
+            "description" : "Price per share in the booking currency, before fees and taxes."
+          },
+          "paidPrice" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Price per share before fees and taxes in the currency it was paid in."
+          },
+          "paidPriceCurrency" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Currency of `paidPrice`: the original one of a converted booking, else the booking's; null without a price."
+          },
+          "fxRate" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Exchange rate of a converted booking: booking currency per unit of `paidPriceCurrency`."
           },
           "grossPricePerShare" : {
             "type" : [
@@ -11103,6 +11125,9 @@
           "currency",
           "shares",
           "price",
+          "paidPrice",
+          "paidPriceCurrency",
+          "fxRate",
           "grossPricePerShare",
           "fees",
           "taxes",
@@ -16335,7 +16360,22 @@
             "type" : [
               "number",
               "null"
-            ]
+            ],
+            "description" : "Price per share in the booking currency, before fees and taxes."
+          },
+          "paidPrice" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Price per share before fees and taxes in the currency it was paid in."
+          },
+          "paidPriceCurrency" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Currency of `paidPrice`: the original one of a converted booking, else the booking's; null without a price."
           },
           "fees" : {
             "type" : "number"
@@ -16448,6 +16488,8 @@
           "amountInReportingCurrency",
           "shares",
           "price",
+          "paidPrice",
+          "paidPriceCurrency",
           "fees",
           "taxes",
           "securityUuid",

@@ -1,7 +1,7 @@
 import { ListOrdered } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { HoldingRows } from '@/components/domain/HoldingRows';
-import { EmptyState, ListSkeleton } from '@/components/ui/QueryState';
+import { NoHoldings } from '@/components/domain/ShowMax';
+import { ListSkeleton } from '@/components/ui/QueryState';
 import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery } from '@/hooks/useQueries';
 import { selectValue, type WidgetContentProps, type WidgetDefinition } from './widget';
@@ -22,8 +22,6 @@ function useReport() {
 }
 
 function HoldingsContent({ options, title, aside }: WidgetContentProps) {
-  const { t } = useTranslation();
-  const { filter } = usePortfolio();
   const { data } = useReport();
   const count = Number(selectValue({ options: OPTIONS }, options, 'count'));
   return (
@@ -33,7 +31,7 @@ function HoldingsContent({ options, title, aside }: WidgetContentProps) {
         {!data ? (
           <ListSkeleton rows={count} className="px-3.5 md:px-0" />
         ) : data.holdings.length === 0 ? (
-          <EmptyState title={t(filter !== 'all' ? 'holdings.empty' : 'holdings.none')} />
+          <NoHoldings />
         ) : (
           <HoldingRows holdings={data.holdings.slice(0, count)} currency={data.currency} />
         )}

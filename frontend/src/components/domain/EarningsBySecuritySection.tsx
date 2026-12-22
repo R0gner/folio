@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DividendBySecurity } from '@/api/types';
+import { ShowMaxEarnings } from '@/components/domain/ShowMax';
 import { securityPath } from '@/lib/routes';
 import { EarningsMatrix } from '@/components/domain/EarningsMatrix';
 import { PageSection } from '@/components/layout/Page';
@@ -138,6 +139,7 @@ export function EarningsBySecurity({ limit }: { limit?: number }) {
           prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
           getRowAriaLabel={(sec) => sec.name}
           emptyTitle={t('dividends.empty')}
+          emptyAction={<ShowMaxEarnings has={(d) => d.bySecurity.length > 0} />}
           borderedTop
           compact
         />
@@ -171,7 +173,7 @@ export function EarningsBySecuritySection() {
         </div>
       }
       aside={
-        years.length > 0 && (
+        data && (
           <Select value={split} onValueChange={(value) => setChosen(value as Split)}>
             <SelectTrigger size="sm" aria-label={t('dividends.split.label')}>
               <SelectValue />

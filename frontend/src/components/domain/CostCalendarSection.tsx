@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CostCalendarCell } from '@/api/types';
 import { CalendarAmount } from '@/components/domain/CalendarAmount';
+import { ShowMaxCosts } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
@@ -212,6 +213,7 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
           renderMobileRow={renderMobileRow}
           rowType="display"
           emptyTitle={emptyTitle}
+          emptyAction={<ShowMaxCosts kind={kind} has={(d) => d.calendar.years.length > 0} />}
           borderedTop
           compact
           fixedLayout

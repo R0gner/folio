@@ -1,6 +1,7 @@
 package dev.folio.core.report;
 
 import static dev.folio.core.PpNumberUtil.round2;
+import static dev.folio.core.PpNumberUtil.round4;
 
 import dev.folio.core.PpNumberUtil;
 import java.time.LocalDate;
@@ -19,6 +20,8 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
@@ -105,6 +108,34 @@ final class ReportSupport {
 
     static double taxes(Transaction tx) {
         return round2(PpNumberUtil.money(tx.getUnitSum(Transaction.Unit.Type.TAX)));
+    }
+
+    /** Exchange rate of a booking converted from the security's currency: booking currency per unit of it; else null. */
+    static Double fxRate(Transaction tx) {
+        return tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(u -> u.getExchangeRate().doubleValue()).orElse(null);
+    }
+
+    /**
+     * Price per share before fees and taxes: in the booking currency and in the one it was paid in, which a
+     * converted booking keeps as the original amount of its gross value. All null without shares.
+     */
+    record SharePrice(Double booked, Double paid, String paidCurrency) {
+
+        static SharePrice of(Transaction tx, CurrencyConverter converter) {
+            if (tx.getShares() <= 0) return new SharePrice(null, null, null);
+            Money gross = tx.getGrossValue();
+            Money original = tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(Transaction.Unit::getForex).orElse(gross);
+            String currency = original.getCurrencyCode();
+            Double paid = tx instanceof PortfolioTransaction ptx
+                ? PpNumberUtil.quote(ptx.getGrossPricePerShare(converter.with(currency)))
+                : perShare(original, tx);
+            return new SharePrice(perShare(gross, tx), paid, currency);
+        }
+
+        /** PP has a price per share for depot bookings only; a dividend's is its gross value per share. */
+        private static double perShare(Money value, Transaction tx) {
+            return round4(PpNumberUtil.money(value) / PpNumberUtil.shares(tx.getShares()));
+        }
     }
 
     /**

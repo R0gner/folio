@@ -66,6 +66,8 @@ export interface PortfolioContextValue {
   dayView: boolean;
   setDayView: (on: boolean) => void;
   dateRange: { from?: IsoDate; to: IsoDate };
+  /** The period is that of a dashboard tile: `setTimeframe` changes the app's, not this one. */
+  ownPeriod?: boolean;
   /** The file's custom reporting periods (shared with PP desktop). */
   reportingPeriods: ReportingPeriod[];
   selectedTaxonomyId: string | null;

@@ -770,6 +770,9 @@ Query params: `filter`, `from`, `to`, `currency`.
       "currency": "EUR",
       "shares": 50.0,
       "price": 30.00,
+      "paidPrice": 30.00,
+      "paidPriceCurrency": "EUR",
+      "fxRate": null,
       "grossPricePerShare": 30.00,
       "fees": 0.0,
       "taxes": 0.0,
@@ -782,7 +785,7 @@ Query params: `filter`, `from`, `to`, `currency`.
 }
 ```
 
-`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `counterpartyName` is the other depot of a transfer (`TRANSFER_OUT`: the target), else `null`. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
+`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the gross value per share in the transaction currency, `paidPrice` the same in the currency it was paid in (`paidPriceCurrency`): for a booking with an exchange rate the security's, as PP shows it (`getGrossPricePerShare`). Both leave out fees and taxes, so `shares` × `paidPrice` × `fxRate` (1 without one) plus or minus `fees` and `taxes` is `amount`. `fxRate` is in transaction currency per unit of `paidPriceCurrency`. `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `counterpartyName` is the other depot of a transfer (`TRANSFER_OUT`: the target), else `null`. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
 
 `allTimeRange` and `periodRange` are the highest and lowest price ever and in the period, up to `to`, in the security's quote currency, as PP's columns "All-time high" and "Quote range" count them: the latest quote is included, the price of the start day is not. `fromHigh` is the distance of the last price to the high as a ratio (0 at the high). `null` without prices. `GET /performance/securities` carries both per security.
 
@@ -1096,7 +1099,9 @@ A `filter` of depots, accounts or grouped accounts lists the real bookings with 
       "currency": "EUR",
       "amountInReportingCurrency": 1500.00,
       "shares": 50.0,
-      "price": 30.00,
+      "price": 29.97,
+      "paidPrice": 29.97,
+      "paidPriceCurrency": "EUR",
       "fees": 1.50,
       "taxes": 0.0,
       "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
@@ -1118,6 +1123,7 @@ A `filter` of depots, accounts or grouped accounts lists the real bookings with 
   ]
 }
 ```
+`price`, `paidPrice` and `paidPriceCurrency` are those of the bookings of a security (section on the security above).
 `exDate` is the ex-dividend date of a dividend; `bookingSource` says where the booking comes from (PP's "source", e.g. the
 imported file). Account statements and the bookings of a security carry both, too.
 `note` is the user's note; `externalId` is the `[ref:…]` marker stored with it in the PP note (not part of `note`).

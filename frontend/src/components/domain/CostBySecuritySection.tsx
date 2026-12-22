@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SecurityCost } from '@/api/types';
+import { ShowMaxCosts } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ListHeader } from '@/components/ui/ListHeader';
@@ -167,6 +168,7 @@ export function CostBySecuritySection({ kind }: { kind: 'fees' | 'taxes' }) {
           prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
           getRowAriaLabel={(sec) => sec.name}
           emptyTitle={emptyTitle}
+          emptyAction={<ShowMaxCosts kind={kind} has={(d) => d.bySecurity.length > 0} />}
           borderedTop
           compact
         />

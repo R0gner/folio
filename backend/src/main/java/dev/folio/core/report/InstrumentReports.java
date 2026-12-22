@@ -2,7 +2,6 @@ package dev.folio.core.report;
 
 import static dev.folio.core.CoreStrings.blankToNull;
 import static dev.folio.core.PpNumberUtil.round2;
-import static dev.folio.core.PpNumberUtil.round4;
 
 import dev.folio.core.ClientViews;
 import dev.folio.core.FeedSettings;
@@ -21,6 +20,7 @@ import dev.folio.core.model.CoreModels.PricePoint;
 import dev.folio.core.model.CoreModels.SecurityEventInfo;
 import dev.folio.core.model.CoreModels.SecurityInfo;
 import dev.folio.core.model.CoreModels.SecurityRisk;
+import dev.folio.core.report.ReportSupport.SharePrice;
 import dev.folio.core.report.ReportSupport.TxOwner;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -169,8 +169,8 @@ public final class InstrumentReports {
             }
 
             double shares = PpNumberUtil.shares(tx.getShares());
-            double grossAmt = PpNumberUtil.money(tx.getMonetaryAmount());
-            Double unitPrice = shares > 0.0 ? round4(grossAmt / shares) : null;
+            double amount = PpNumberUtil.money(tx.getMonetaryAmount());
+            SharePrice sharePrice = SharePrice.of(tx, scope.converter());
             // Execution price as PP shows it (gross value per share, forex unit honored), in the
             // security's quote currency so it sits on the same axis as the price history.
             Double grossPricePerShare = null;
@@ -184,10 +184,13 @@ public final class InstrumentReports {
                 txDate,
                 ReportSupport.dateTime(tx),
                 owner.type(),
-                round2(grossAmt),
+                round2(amount),
                 tx.getCurrencyCode(),
                 shares,
-                unitPrice,
+                sharePrice.booked(),
+                sharePrice.paid(),
+                sharePrice.paidCurrency(),
+                ReportSupport.fxRate(tx),
                 grossPricePerShare,
                 ReportSupport.fees(tx),
                 ReportSupport.taxes(tx),

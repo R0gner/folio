@@ -37,7 +37,7 @@ import { isPermanentError } from '@/lib/errors';
 import { localizeHoldings, localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
 import { todayIsoDate } from '@/lib/dates';
 import { useAuth } from './useAuth';
-import { usePortfolio } from './usePortfolioContext';
+import { timeframeToDateRange, usePortfolio } from './usePortfolioContext';
 
 /**
  * For a report valued up to `to`: live quotes when that is today. `LiveProvider` reloads these queries when a quote
@@ -427,8 +427,9 @@ export function useHoldingsQuery({ includeZero = false, to, groupBy, ready = tru
   });
 }
 
-function useInstrumentDetailOptions() {
-  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+function useInstrumentDetailOptions(range?: { from?: IsoDate; to: IsoDate }) {
+  const { selectedFileId, filter, currency, dateRange: period } = usePortfolio();
+  const dateRange = range ?? period;
   const { authenticated } = useAuth();
   const live = livePrices(dateRange.to);
   return (uuid: string | undefined) =>
@@ -451,6 +452,12 @@ function useInstrumentDetailOptions() {
 export function useInstrumentDetailQuery(uuid: string | undefined) {
   const options = useInstrumentDetailOptions();
   return useQuery({ ...options(uuid), placeholderData: keepPreviousData });
+}
+
+/** The security over the whole time, to tell a period without data from no data at all. */
+export function useInstrumentAtMaxQuery(uuid: string | undefined, enabled = true) {
+  const options = useInstrumentDetailOptions(timeframeToDateRange('MAX'))(uuid);
+  return useQuery({ ...options, enabled: enabled && options.enabled });
 }
 
 /** A security as the file has it, without live quotes: what a mask edits. */

@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { EarningsCalendarCell } from '@/api/types';
 import { CalendarAmount } from '@/components/domain/CalendarAmount';
+import { ShowMaxEarnings } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
@@ -206,6 +207,7 @@ export function EarningsCalendar() {
       renderMobileRow={renderMobileRow}
       rowType="display"
       emptyTitle={t('dividends.empty')}
+      emptyAction={<ShowMaxEarnings has={(d) => d.calendar.years.length > 0} />}
       borderedTop
       compact
       fixedLayout

@@ -79,6 +79,8 @@ export type PagedListProps<T> = RowBehaviour<T> & {
   /** `fetchNextPage` & co. of a `useInfiniteQuery`; pages load automatically, never via a button. */
   pagination?: InfiniteScrollSentinelProps;
   emptyTitle?: string;
+  /** The way on from the empty list (a button). */
+  emptyAction?: ReactNode;
   compact?: boolean;
   /** Equal-width matrix layout passed to `DataTable` (`table-fixed`, tight padding from md). */
   fixedLayout?: boolean;
@@ -122,6 +124,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
     getRowClassName,
     pagination,
     emptyTitle,
+    emptyAction,
     compact = false,
     fixedLayout = false,
     borderedTop = false,
@@ -143,7 +146,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
   const footer: InfiniteScrollSentinelProps | undefined =
     pagination ?? (windowed ? { hasNextPage: true, isFetchingNextPage: false, fetchNextPage: revealMore } : undefined);
   if (rows.length === 0) {
-    return emptyTitle ? <EmptyState title={emptyTitle} /> : null;
+    return emptyTitle ? <EmptyState title={emptyTitle} action={emptyAction} /> : null;
   }
 
   const behaviour = props.rowType === 'display' ? null : props;

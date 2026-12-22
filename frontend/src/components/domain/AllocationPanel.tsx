@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
+import { NoHoldings } from '@/components/domain/ShowMax';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/QueryState';
 import {
@@ -124,6 +125,8 @@ export function AllocationPanel({ tile }: AllocationPanelProps) {
       <CardContent>
         {!overview && overviewPending && !taxonomyReport ? (
           <Skeleton className="h-[250px] w-full" />
+        ) : pastPeriodEnd(dateRange) ? (
+          <NoHoldings />
         ) : (
           <EmptyState title={t('overview.noData')} />
         )}

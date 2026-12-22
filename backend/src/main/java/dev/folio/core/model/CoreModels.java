@@ -664,7 +664,11 @@ public final class CoreModels {
         double amount,
         String currency,
         double shares,
-        Double price,
+        @Doc("Price per share in the booking currency, before fees and taxes.") Double price,
+        @Doc("Price per share before fees and taxes in the currency it was paid in.") Double paidPrice,
+        @Doc("Currency of `paidPrice`: the original one of a converted booking, else the booking's; null without a price.")
+            @Nullable String paidPriceCurrency,
+        @Doc("Exchange rate of a converted booking: booking currency per unit of `paidPriceCurrency`.") Double fxRate,
         Double grossPricePerShare,
         double fees,
         double taxes,
@@ -1071,8 +1075,10 @@ public final class CoreModels {
         String currency,
         double amountInReportingCurrency,
         double shares,
-        /** Price per share in the booking currency, fees and taxes excluded (PP's "Kurs"). */
-        Double price,
+        @Doc("Price per share in the booking currency, before fees and taxes.") Double price,
+        @Doc("Price per share before fees and taxes in the currency it was paid in.") Double paidPrice,
+        @Doc("Currency of `paidPrice`: the original one of a converted booking, else the booking's; null without a price.")
+            @Nullable String paidPriceCurrency,
         double fees,
         double taxes,
         @Nullable String securityUuid,

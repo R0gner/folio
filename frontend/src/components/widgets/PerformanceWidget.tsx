@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { getChartThemeTokens } from '@/components/charts/chartTheme';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
+import { NoPerformance } from '@/components/domain/ShowMax';
 import { benchmarkView } from '@/components/domain/benchmarkView';
-import { EmptyState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { comparedSecurities } from '@/hooks/useBenchmarks';
 import { useLiveSecurities } from '@/hooks/useLive';
@@ -68,7 +68,7 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
           {!data ? (
             <Skeleton className="h-full w-full" />
           ) : !hasPerformance(data.series) ? (
-            <EmptyState title={t('overview.noData')} />
+            <NoPerformance />
           ) : (
             <PerformanceChart
               series={data.series}

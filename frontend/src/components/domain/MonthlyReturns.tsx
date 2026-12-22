@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MonthlyReturnsResponse } from '@/api/types';
 import { PERCENT_TEXT } from '@/components/domain/PriceChange';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import { Button } from '@/components/ui/Button';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -34,6 +35,7 @@ export function MonthlyReturns() {
       loading={<ListSkeleton rows={4} rowClassName="h-9" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />}
       isEmpty={(d) => d.years.every((year) => year.total === null && year.months.every((month) => month === null))}
       emptyTitle={t('performance.monthlyEmpty')}
+      emptyAction={<ShowMaxPerformance />}
       errorClassName="p-3.5 md:px-5 md:pb-5 md:pt-0"
     >
       {(data) => <Heatmap years={data.years} stale={query.isPlaceholderData} />}

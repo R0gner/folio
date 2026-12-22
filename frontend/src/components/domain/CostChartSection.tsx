@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CostBarChart } from '@/components/charts/CostBarChart';
 import type { EarningsGroupMode } from '@/components/charts/DividendBarChart';
+import { ShowMaxCosts } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import { costsShareModel } from '@/components/share/earningsShareModel';
 import { CardContent } from '@/components/ui/Card';
@@ -32,6 +33,7 @@ export function CostChart({ kind, mode }: { kind: 'fees' | 'taxes'; mode: Earnin
         loading={<Skeleton className="h-[260px] w-full mx-2 md:mx-0" />}
         isEmpty={(d) => d.byMonth.length === 0 && d.byYear.length === 0}
         emptyTitle={t(kind === 'fees' ? 'costs.feesEmpty' : 'costs.taxesEmpty')}
+        emptyAction={<ShowMaxCosts kind={kind} has={(d) => d.byYear.length > 0} />}
       >
         {(d) => (
           <CostBarChart

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FullscreenCard } from '@/components/charts/FullscreenCard';
 import { WealthChart } from '@/components/charts/WealthChart';
 import { getChartThemeTokens, wealthColor } from '@/components/charts/chartTheme';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, QueryState } from '@/components/ui/QueryState';
@@ -40,6 +41,7 @@ export function Wealth() {
         }
         isEmpty={(report) => report.dates.length === 0}
         emptyTitle={t('performance.monthlyEmpty')}
+        emptyAction={<ShowMaxPerformance />}
         errorClassName="p-3.5 md:px-5 md:pb-5 md:pt-0"
       >
         {(report) => (
