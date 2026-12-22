@@ -48,7 +48,7 @@ export function formatCurrency(
   value: number | null | undefined,
   currency: string | null | undefined,
   locale: SupportedLocale,
-  options?: { compact?: boolean; signed?: boolean },
+  options?: { compact?: boolean; signed?: boolean; whole?: boolean },
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '—';
@@ -59,15 +59,17 @@ export function formatCurrency(
       ...(currency ? { style: 'currency', currency } : {}),
       notation: options?.compact ? 'compact' : 'standard',
       signDisplay: options?.signed ? 'exceptZero' : 'auto',
-      // A currency brings its own minor-unit digits (JPY 0, EUR 2); only compact and symbol-less values are fixed.
+      // A currency brings its own minor-unit digits (JPY 0, EUR 2); only compact, whole and symbol-less values are fixed.
       ...(options?.compact
         ? { minimumFractionDigits: 1, maximumFractionDigits: 1 }
-        : currency
-          ? {}
-          : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        : options?.whole
+          ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+          : currency
+            ? {}
+            : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     }).format(value);
   } catch {
-    return `${value.toFixed(2)} ${currency ?? ''}`.trim();
+    return `${value.toFixed(options?.whole ? 0 : 2)} ${currency ?? ''}`.trim();
   }
 }
 
@@ -324,6 +326,14 @@ export function formatDate(
     month: 'short',
     year: 'numeric',
   }).format(parsed);
+}
+
+/** Localized short month label (1–12): "Jan", "Feb", "Mär", …, "Dez" / "Dec". */
+export function formatShortMonth(month: number, locale: SupportedLocale): string {
+  const iso = monthStart(`2024-${String(month).padStart(2, '0')}`);
+  const parsed = parseIsoDate(iso);
+  if (Number.isNaN(parsed.getTime())) return String(month);
+  return dateFormat(resolveIntlLocale(locale), { month: 'short' }).format(parsed).replace('.', '');
 }
 
 /** Weekday name of a calendar day: "Friday" / "Freitag". */

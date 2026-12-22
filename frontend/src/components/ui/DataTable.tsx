@@ -80,6 +80,8 @@ export interface DataTableProps<T> {
   /** Extra classes per row, e.g. to mute rows that will be skipped. */
   getRowClassName?: (row: T) => string | undefined;
   compact?: boolean;
+  /** Equal-width matrix layout (`table-fixed` with tight horizontal padding so 12+ columns fit from md). */
+  fixedLayout?: boolean;
   borderedTop?: boolean;
   className?: string;
 }
@@ -104,18 +106,23 @@ export function DataTable<T>({
   rowRole = 'link',
   getRowClassName,
   compact = false,
+  fixedLayout = false,
   borderedTop = false,
   className,
 }: DataTableProps<T>) {
   const cellPy = compact ? 'py-2.5' : 'py-3';
-  const cellPx = compact ? 'px-2.5 first:pl-4 last:pr-4' : 'px-4';
+  const cellPx = fixedLayout
+    ? 'px-0.5 first:pl-2.5 last:pr-2.5 xl:px-2 xl:first:pl-4 xl:last:pr-4'
+    : compact
+      ? 'px-2.5 first:pl-4 last:pr-4'
+      : 'px-4';
   const scrollRef = useRef<HTMLDivElement>(null);
   const moreRight = useOverflowEnd(scrollRef);
 
   return (
     <div className={cn('relative', borderedTop && 'border-t border-border', className)}>
       <div ref={scrollRef} className="folio-table-scroll overflow-x-auto">
-        <table className="w-full text-sm border-separate border-spacing-0">
+        <table className={cn('w-full border-separate border-spacing-0', fixedLayout ? 'table-fixed text-xs' : 'text-sm')}>
           {/* Lists without any column heading (alerts) skip the header row instead of an empty bar. */}
           {columns.some((col) => col.header) && (
             <thead>

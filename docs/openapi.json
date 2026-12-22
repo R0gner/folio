@@ -4449,6 +4449,54 @@
   },
   "components" : {
     "schemas" : {
+      "AccountEarnings" : {
+        "type" : "object",
+        "properties" : {
+          "accountUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "dividends" : {
+            "type" : "number"
+          },
+          "interest" : {
+            "type" : "number"
+          },
+          "totalAmount" : {
+            "type" : "number"
+          },
+          "taxes" : {
+            "type" : "number"
+          },
+          "netAmount" : {
+            "type" : "number"
+          },
+          "paymentsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastPaymentDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          }
+        },
+        "required" : [
+          "accountUuid",
+          "name",
+          "dividends",
+          "interest",
+          "totalAmount",
+          "taxes",
+          "netAmount",
+          "paymentsCount",
+          "lastPaymentDate"
+        ]
+      },
       "AccountItem" : {
         "type" : "object",
         "properties" : {
@@ -6195,16 +6243,31 @@
               "$ref" : "#/components/schemas/MonthlyEarnings"
             }
           },
+          "byQuarter" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuarterlyEarnings"
+            }
+          },
           "byYear" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/YearlyEarnings"
             }
           },
+          "calendar" : {
+            "$ref" : "#/components/schemas/EarningsCalendar"
+          },
           "bySecurity" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SecurityDividends"
+            }
+          },
+          "byAccount" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AccountEarnings"
             }
           },
           "payments" : {
@@ -6225,9 +6288,115 @@
           "totalTaxes",
           "netEarnings",
           "byMonth",
+          "byQuarter",
           "byYear",
+          "calendar",
           "bySecurity",
+          "byAccount",
           "payments"
+        ]
+      },
+      "EarningsCalendar" : {
+        "type" : "object",
+        "properties" : {
+          "years" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EarningsCalendarRow"
+            }
+          },
+          "monthTotals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EarningsCalendarCell"
+            }
+          },
+          "grandGross" : {
+            "type" : "number"
+          },
+          "grandNet" : {
+            "type" : "number"
+          },
+          "grandCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "years",
+          "monthTotals",
+          "grandGross",
+          "grandNet",
+          "grandCount"
+        ]
+      },
+      "EarningsCalendarCell" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gross" : {
+            "type" : "number"
+          },
+          "dividends" : {
+            "type" : "number"
+          },
+          "interest" : {
+            "type" : "number"
+          },
+          "taxes" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "paymentsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "month",
+          "gross",
+          "dividends",
+          "interest",
+          "taxes",
+          "net",
+          "paymentsCount"
+        ]
+      },
+      "EarningsCalendarRow" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "months" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EarningsCalendarCell"
+            }
+          },
+          "gross" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "paymentsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "year",
+          "months",
+          "gross",
+          "net",
+          "paymentsCount"
         ]
       },
       "EntityValues" : {
@@ -7763,6 +7932,10 @@
           },
           "net" : {
             "type" : "number"
+          },
+          "paymentsCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [
@@ -7772,7 +7945,8 @@
           "dividends",
           "interest",
           "taxes",
-          "net"
+          "net",
+          "paymentsCount"
         ]
       },
       "MonthlyReturnsReport" : {
@@ -8734,6 +8908,48 @@
         },
         "required" : [
           "status"
+        ]
+      },
+      "QuarterlyEarnings" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quarter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "yearQuarter" : {
+            "type" : "string"
+          },
+          "dividends" : {
+            "type" : "number"
+          },
+          "interest" : {
+            "type" : "number"
+          },
+          "taxes" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "paymentsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "year",
+          "quarter",
+          "yearQuarter",
+          "dividends",
+          "interest",
+          "taxes",
+          "net",
+          "paymentsCount"
         ]
       },
       "QuoteFeedInfo" : {
@@ -10971,6 +11187,10 @@
           },
           "net" : {
             "type" : "number"
+          },
+          "paymentsCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [
@@ -10978,7 +11198,8 @@
           "dividends",
           "interest",
           "taxes",
-          "net"
+          "net",
+          "paymentsCount"
         ]
       }
     },

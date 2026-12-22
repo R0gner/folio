@@ -8,6 +8,18 @@
  */
 export type IsoDate = string & { readonly __isoDate: true };
 
+export interface AccountEarnings {
+  accountUuid: string;
+  name: string;
+  dividends: number;
+  interest: number;
+  totalAmount: number;
+  taxes: number;
+  netAmount: number;
+  paymentsCount: number;
+  lastPaymentDate: IsoDate | null;
+}
+
 export interface AccountItem {
   uuid: string;
   name: string;
@@ -498,9 +510,38 @@ export interface DividendsReport {
   totalTaxes: number;
   netEarnings: number;
   byMonth: MonthlyEarnings[];
+  byQuarter: QuarterlyEarnings[];
   byYear: YearlyEarnings[];
+  calendar: EarningsCalendar;
   bySecurity: SecurityDividends[];
+  byAccount: AccountEarnings[];
   payments: DividendPayment[];
+}
+
+export interface EarningsCalendar {
+  years: EarningsCalendarRow[];
+  monthTotals: EarningsCalendarCell[];
+  grandGross: number;
+  grandNet: number;
+  grandCount: number;
+}
+
+export interface EarningsCalendarCell {
+  month: number;
+  gross: number;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  net: number;
+  paymentsCount: number;
+}
+
+export interface EarningsCalendarRow {
+  year: number;
+  months: EarningsCalendarCell[];
+  gross: number;
+  net: number;
+  paymentsCount: number;
 }
 
 export interface EntityValues {
@@ -868,6 +909,7 @@ export interface MonthlyEarnings {
   interest: number;
   taxes: number;
   net: number;
+  paymentsCount: number;
 }
 
 export interface MonthlyReturnsReport {
@@ -1089,6 +1131,17 @@ export interface ProblemDetail {
   instance?: string;
   code?: string;
   params?: Record<string, unknown>;
+}
+
+export interface QuarterlyEarnings {
+  year: number;
+  quarter: number;
+  yearQuarter: string;
+  dividends: number;
+  interest: number;
+  taxes: number;
+  net: number;
+  paymentsCount: number;
 }
 
 export interface QuoteFeedInfo {
@@ -1619,4 +1672,5 @@ export interface YearlyEarnings {
   interest: number;
   taxes: number;
   net: number;
+  paymentsCount: number;
 }

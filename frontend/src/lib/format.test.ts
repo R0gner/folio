@@ -14,6 +14,7 @@ import {
   formatPrice,
   formatPriceAxis,
   formatShares,
+  formatShortMonth,
   formatSignedShares,
   formatTimestamp,
 } from '@/lib/format';
@@ -39,9 +40,11 @@ describe('formatCurrency', () => {
     expect(plain(formatCurrency(-5, 'EUR', 'en', { signed: true }))).toBe('-€5.00');
     expect(plain(formatCurrency(0, 'EUR', 'en', { signed: true }))).toBe('€0.00');
   });
-  test('compact', () => {
+  test('compact and whole', () => {
     expect(formatCurrency(1_234_567, 'USD', 'en', { compact: true })).toBe('$1.2M');
     expect(plain(formatCurrency(1_234_567, 'USD', 'de', { compact: true }))).toBe('1,2 Mio. $');
+    expect(plain(formatCurrency(1234.56, 'EUR', 'en', { whole: true }))).toBe('€1,235');
+    expect(plain(formatCurrency(1234.56, 'EUR', 'de', { whole: true }))).toBe('1.235 €');
   });
   test('missing values show a dash', () => {
     expect(formatCurrency(null, 'EUR', 'en')).toBe('—');
@@ -157,6 +160,13 @@ test('formatBytes', () => {
   expect(formatBytes(1_310_720, 'en')).toBe('1.3 MB');
   expect(formatBytes(-1, 'en')).toBe('—');
   expect(formatBytes(Number.POSITIVE_INFINITY, 'en')).toBe('—');
+});
+
+test('formatShortMonth returns localized short month names', () => {
+  expect(formatShortMonth(1, 'en')).toBe('Jan');
+  expect(formatShortMonth(3, 'de')).toBe('Mär');
+  expect(formatShortMonth(12, 'en')).toBe('Dec');
+  expect(formatShortMonth(12, 'de')).toBe('Dez');
 });
 
 test('escapeHtml neutralizes markup in chart tooltip strings', () => {

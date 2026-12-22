@@ -1,13 +1,13 @@
-diff --git a/frontend/src/pages/DividendsPage.tsx b/frontend/src/pages/DividendsPage.tsx
-index 5639de4..2df5703 100644
---- a/frontend/src/pages/DividendsPage.tsx
-+++ b/frontend/src/pages/DividendsPage.tsx
-@@ -224,7 +224,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
-         summary={
-           <>
-             <span className="font-medium text-fg">{t('dividends.breakdownTitle')}</span>
--            {data && ` · ${data.bySecurity.length}`}
-+            {data && ` · ${data.byMonth.length}`}
-           </>
-         }
-         sort={{
+diff --git a/frontend/src/components/domain/EarningsBySecuritySection.tsx b/frontend/src/components/domain/EarningsBySecuritySection.tsx
+index 0000000..1111111 100644
+--- a/frontend/src/components/domain/EarningsBySecuritySection.tsx
++++ b/frontend/src/components/domain/EarningsBySecuritySection.tsx
+@@ -96,7 +96,7 @@ export function EarningsBySecuritySection() {
+     ),
+   });
+ 
+-  const aside = data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined;
++  const aside = data ? t('dividends.securityCount', { count: data.byMonth.length }) : undefined;
+ 
+   return (
+     <PageSection title={t('dividends.breakdownTitle')} aside={aside}>

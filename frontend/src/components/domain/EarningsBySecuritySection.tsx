@@ -1,0 +1,136 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { DividendBySecurity } from '@/api/types';
+import { PageSection } from '@/components/layout/Page';
+import type { DataTableColumn } from '@/components/ui/DataTable';
+import { ListHeader } from '@/components/ui/ListHeader';
+import { PagedList } from '@/components/ui/PagedList';
+import { ListSkeleton } from '@/components/ui/QueryState';
+import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useDividendsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
+import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { formatCurrency, formatDate } from '@/lib/format';
+
+const BREAKDOWN_FIELDS = ['name', 'paymentsCount', 'lastPaymentDate', 'totalAmount'] as const;
+type BreakdownSortField = (typeof BREAKDOWN_FIELDS)[number];
+const BREAKDOWN_COMPARATORS: Record<BreakdownSortField, Comparator<DividendBySecurity>> = {
+  name: byText((s) => s.name),
+  paymentsCount: byNumber((s) => s.paymentsCount),
+  lastPaymentDate: byText((s) => s.lastPaymentDate),
+  totalAmount: byNumber((s) => s.totalAmount),
+};
+const BY_TOTAL_DESC: Comparator<DividendBySecurity> = (a, b) => b.totalAmount - a.totalAmount;
+
+/** Dividends per security (aggregate rows): a row opens the security page on its Dividends tab. */
+export function EarningsBySecuritySection() {
+  const { t } = useTranslation();
+  const { currency, locale, dateRange } = usePortfolio();
+  const openSecurity = useOpenSecurity();
+  const prefetchSecurity = usePrefetchSecurity();
+  const dividendsQuery = useDividendsQuery(dateRange);
+  const data = dividendsQuery.data;
+  const activeCurrency = data?.currency ?? currency;
+
+  const sort = useSortState<BreakdownSortField>({
+    fields: BREAKDOWN_FIELDS,
+    initial: 'totalAmount',
+    ascending: ['name'],
+    persistKey: 'folio.dividends.sort',
+  });
+  const rows = useSortedRows(data?.bySecurity, sort, BREAKDOWN_COMPARATORS, BY_TOTAL_DESC);
+
+  const columns = useMemo<DataTableColumn<DividendBySecurity>[]>(
+    () => [
+      {
+        id: 'name',
+        header: t('dividends.security'),
+        sortKey: 'name',
+        fill: true,
+        cell: (sec) => <div className="font-medium text-fg truncate">{sec.name}</div>,
+      },
+      {
+        id: 'paymentsCount',
+        header: t('dividends.payments'),
+        align: 'right',
+        sortKey: 'paymentsCount',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (sec) => sec.paymentsCount,
+      },
+      {
+        id: 'lastPaymentDate',
+        secondary: true,
+        header: t('dividends.lastPayment'),
+        align: 'right',
+        sortKey: 'lastPaymentDate',
+        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
+        cell: (sec) => formatDate(sec.lastPaymentDate, locale),
+      },
+      {
+        id: 'totalAmount',
+        header: t('dividends.grossAmount'),
+        align: 'right',
+        sortKey: 'totalAmount',
+        cellClassName: 'whitespace-nowrap font-semibold tabular-nums text-positive',
+        cell: (sec) => formatCurrency(sec.totalAmount, activeCurrency, locale),
+      },
+    ],
+    [t, locale, activeCurrency],
+  );
+
+  const renderMobileRow = (sec: DividendBySecurity) => ({
+    main: (
+      <>
+        <div className="text-sm font-medium text-fg truncate">{sec.name}</div>
+        <div className="text-xs text-fg-muted truncate tabular-nums">
+          {t('dividends.paymentsSummary', { count: sec.paymentsCount })}
+          {sec.lastPaymentDate ? ` · ${formatDate(sec.lastPaymentDate, locale)}` : ''}
+        </div>
+      </>
+    ),
+    aside: (
+      <span className="text-sm font-semibold tabular-nums text-positive whitespace-nowrap">
+        {formatCurrency(sec.totalAmount, activeCurrency, locale)}
+      </span>
+    ),
+  });
+
+  const aside = data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined;
+
+  return (
+    <PageSection title={t('dividends.breakdownTitle')} aside={aside}>
+      <ListHeader
+        className="md:hidden border-t border-b-0 border-border"
+        sticky={false}
+        summary={t('list.sort')}
+        sort={{
+          state: sort,
+          options: [
+            { value: 'totalAmount', label: t('dividends.grossAmount') },
+            { value: 'paymentsCount', label: t('dividends.payments') },
+            { value: 'lastPaymentDate', label: t('dividends.lastPayment') },
+            { value: 'name', label: t('dividends.security') },
+          ],
+        }}
+      />
+      {data ? (
+        <PagedList
+          rows={rows}
+          columns={columns}
+          getRowKey={(sec) => sec.securityUuid}
+          renderMobileRow={renderMobileRow}
+          sort={sort}
+          rowType="aggregate"
+          onRowClick={(sec) => openSecurity(sec.securityUuid, 'dividends')}
+          prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
+          getRowAriaLabel={(sec) => sec.name}
+          emptyTitle={t('dividends.empty')}
+          borderedTop
+          compact
+        />
+      ) : (
+        <ListSkeleton className="px-3.5 pb-3.5 md:px-5 md:pb-5" />
+      )}
+    </PageSection>
+  );
+}

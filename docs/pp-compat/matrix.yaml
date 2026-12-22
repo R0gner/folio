@@ -2878,15 +2878,21 @@ features:
   pp_since: vor 2021
   view:
     status: partial
-    since: 0.1.0
-    note: Monats- und Jahresbalken; keine Quartale, kumulierte Linie, Jahresvergleich
+    since: 0.4.0
+    note: Monats-, Quartals- und Jahresbalken; keine kumulierte Linie, kein Jahresvergleich
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: byMonth/byYear; keine Quartale
+    status: done
+    since: 0.4.0
+    note: byMonth, byQuarter und byYear mit Anzahl
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsPerMonthChartBuilder'
@@ -2941,15 +2947,19 @@ features:
   weight: 2
   pp_since: '0.64'
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
+    note: Jahr × Monat-Raster mit Jahres-, Monats- und Gesamtsummen sowie Anzahl
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: Beträge je Monat; Anzahl nur aus payments ableitbar
+    status: done
+    since: 0.4.0
+    note: calendar-Matrix mit Jahres-, Monats- und Gesamtsummen sowie Anzahl
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsYearlyOverviewTab'
@@ -3027,15 +3037,19 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: Dividenden, Zinsen, Steuern, Netto je Konto auf der Dividenden-Seite; Gebühren folgen separat
   edit:
     status: n/a
     since: null
   api:
     status: partial
-    since: 0.1.0
-    note: Dividenden/Zinsen/Steuern per filter=<Konto>; keine Gebühren
+    since: 0.4.0
+    note: byAccount auf GET /dividends (Dividenden, Zinsen, Steuern, Netto); Gebühren separat
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'core: GroupEarningsByAccount'

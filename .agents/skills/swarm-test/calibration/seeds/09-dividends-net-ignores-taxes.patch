@@ -1,13 +1,13 @@
 diff --git a/backend/src/main/java/dev/folio/core/report/DividendReports.java b/backend/src/main/java/dev/folio/core/report/DividendReports.java
-index a723cc2..7712d06 100644
+index 0000000..1111111 100644
 --- a/backend/src/main/java/dev/folio/core/report/DividendReports.java
 +++ b/backend/src/main/java/dev/folio/core/report/DividendReports.java
-@@ -168,7 +168,7 @@ public final class DividendReports {
-             round2(totalDividends),
-             round2(totalInterest),
-             round2(totalTaxes),
--            round2(totalDividends + totalInterest - totalTaxes),
-+            round2(totalDividends + totalInterest),
-             byMonth,
-             byYear,
-             bySecurity,
+@@ -250,7 +250,7 @@ public final class DividendReports {
+         double totalInt = PpNumberUtil.money(totalInterest.toMoney());
+         double totalTax = PpNumberUtil.money(totalTaxes.toMoney());
+         double grandGross = PpNumberUtil.money(totalDividends.toMoney().add(totalInterest.toMoney()));
+-        double grandNet = PpNumberUtil.money(totalDividends.toMoney().add(totalInterest.toMoney()).subtract(totalTaxes.toMoney()));
++        double grandNet = PpNumberUtil.money(totalDividends.toMoney().add(totalInterest.toMoney()));
+ 
+         EarningsCalendar calendar = new EarningsCalendar(
+             calendarRows,

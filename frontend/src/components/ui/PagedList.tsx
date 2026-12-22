@@ -51,6 +51,8 @@ export type PagedListProps<T> = RowBehaviour<T> & {
   pagination?: InfiniteScrollSentinelProps;
   emptyTitle?: string;
   compact?: boolean;
+  /** Equal-width matrix layout passed to `DataTable` (`table-fixed`, tight padding from md). */
+  fixedLayout?: boolean;
   /** Draws a top rule above table and cards, for lists below a section header. */
   borderedTop?: boolean;
   className?: string;
@@ -97,6 +99,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
     pagination,
     emptyTitle,
     compact = false,
+    fixedLayout = false,
     borderedTop = false,
     className,
     removable: removableProp,
@@ -150,6 +153,7 @@ export function PagedList<T>(props: PagedListProps<T>) {
           rowRole={rowRole}
           getRowClassName={getRowClassName}
           compact={compact}
+          fixedLayout={fixedLayout}
           borderedTop={borderedTop}
         />
       )}

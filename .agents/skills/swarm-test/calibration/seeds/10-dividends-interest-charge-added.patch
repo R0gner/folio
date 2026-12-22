@@ -1,13 +1,13 @@
 diff --git a/backend/src/main/java/dev/folio/core/report/DividendReports.java b/backend/src/main/java/dev/folio/core/report/DividendReports.java
-index a723cc2..dcae904 100644
+index 0000000..1111111 100644
 --- a/backend/src/main/java/dev/folio/core/report/DividendReports.java
 +++ b/backend/src/main/java/dev/folio/core/report/DividendReports.java
-@@ -98,7 +98,7 @@ public final class DividendReports {
-                     mVals[1] += gross;
-                     yVals[1] += gross;
+@@ -131,7 +131,7 @@ public final class DividendReports {
+                     moyBucket.interest.add(grossConverted);
+                     acctAcc.interest.add(grossConverted);
                  } else {
--                    totalInterest -= gross;
-+                    totalInterest += gross;
-                     mVals[1] -= gross;
-                     yVals[1] -= gross;
-                 }
+-                    totalInterest.subtract(grossConverted);
++                    totalInterest.add(grossConverted);
+                     mBucket.interest.subtract(grossConverted);
+                     qBucket.interest.subtract(grossConverted);
+                     yBucket.interest.subtract(grossConverted);

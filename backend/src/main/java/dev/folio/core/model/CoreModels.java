@@ -442,8 +442,11 @@ public final class CoreModels {
         double totalTaxes,
         double netEarnings,
         List<MonthlyEarnings> byMonth,
+        List<QuarterlyEarnings> byQuarter,
         List<YearlyEarnings> byYear,
+        EarningsCalendar calendar,
         List<SecurityDividends> bySecurity,
+        List<AccountEarnings> byAccount,
         List<DividendPayment> payments
     ) {}
 
@@ -454,7 +457,19 @@ public final class CoreModels {
         double dividends,
         double interest,
         double taxes,
-        double net
+        double net,
+        int paymentsCount
+    ) {}
+
+    public record QuarterlyEarnings(
+        int year,
+        int quarter,
+        String yearQuarter,
+        double dividends,
+        double interest,
+        double taxes,
+        double net,
+        int paymentsCount
     ) {}
 
     public record YearlyEarnings(
@@ -462,7 +477,34 @@ public final class CoreModels {
         double dividends,
         double interest,
         double taxes,
-        double net
+        double net,
+        int paymentsCount
+    ) {}
+
+    public record EarningsCalendar(
+        List<EarningsCalendarRow> years,
+        List<EarningsCalendarCell> monthTotals,
+        double grandGross,
+        double grandNet,
+        int grandCount
+    ) {}
+
+    public record EarningsCalendarRow(
+        int year,
+        List<EarningsCalendarCell> months,
+        double gross,
+        double net,
+        int paymentsCount
+    ) {}
+
+    public record EarningsCalendarCell(
+        int month,
+        double gross,
+        double dividends,
+        double interest,
+        double taxes,
+        double net,
+        int paymentsCount
     ) {}
 
     public record SecurityDividends(
@@ -470,6 +512,18 @@ public final class CoreModels {
         String name,
         @Nullable String isin,
         double totalAmount,
+        int paymentsCount,
+        @Nullable LocalDate lastPaymentDate
+    ) {}
+
+    public record AccountEarnings(
+        String accountUuid,
+        String name,
+        double dividends,
+        double interest,
+        double totalAmount,
+        double taxes,
+        double netAmount,
         int paymentsCount,
         @Nullable LocalDate lastPaymentDate
     ) {}
