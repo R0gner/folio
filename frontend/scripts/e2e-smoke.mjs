@@ -52,6 +52,8 @@ const BLOCKING = new Set(['serious', 'critical']);
 const AXE_DISABLED_RULES = ['meta-viewport'];
 const READ_ONLY = flag('--read-only');
 if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) process.env.FOLIO_READ_ONLY = 'true';
+/** Masks for something new behind these lists, see `checkNewDrafts`. */
+const NEW_DRAFTS = ['/data/taxonomies', '/data/files', '/data/dashboards'];
 
 /** Nav routes whose purpose is editing (`editing: true`): their New is a PrimaryAction. */
 const { nav: NAV, editing: EDITING } = navRoutes();
@@ -441,6 +443,22 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         }
       } catch (e) {
         problems.push(`watchlist on a phone failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    // Phones: securities have no order of the user's own, so the sort control names the one by name.
+    // The sheet stays open, axe looks at it below.
+    if (phone && theme === 'dark' && route === '/data/securities') {
+      try {
+        await page.evaluate(() => localStorage.setItem('folio.data.securities.columns', '["wkn"]'));
+        await page.reload({ waitUntil: 'load' });
+        await page.getByRole('button', { name: /^Sort: / }).click({ timeout: 3000 });
+        const sheet = page.getByRole('dialog', { name: 'Sort' });
+        await sheet.getByText('WKN', { exact: true }).waitFor({ timeout: 3000 });
+        if (await sheet.getByText('Own order').count()) problems.push('the securities offer an order of their own');
+      } catch (e) {
+        problems.push(`sorting the securities on a phone failed: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        await page.evaluate(() => localStorage.removeItem('folio.data.securities.columns'));
       }
     }
     // Phones: down to the deepest category the open level stays readable in the breadcrumb.
@@ -1572,6 +1590,48 @@ async function checkStaleDraft(browser, baseUrl, fileId, plan) {
   return { route: '/data/plans/edit/:id', combo: 'changed elsewhere', problems, violations: [] };
 }
 
+/** What was typed into a mask for something new is there after Back and Forward, and gone after Cancel, also without a page before it. */
+async function checkNewDrafts(browser, baseUrl, fileId, lists) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  setTimeouts(page);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  const name = page.getByLabel('Name', { exact: true });
+  for (const list of lists) {
+    let step = 'type a name';
+    try {
+      // Some lists replace their history entry, so Back leaves them: a page has to come before.
+      await page.goto(`${baseUrl}/settings`, { waitUntil: 'load' });
+      await page.goto(`${baseUrl}${list}`, { waitUntil: 'load' });
+      await page.getByRole('button', { name: /^New / }).first().click();
+      const original = await name.inputValue();
+      await name.fill('Half typed');
+      step = 'Back and Forward';
+      await page.goBack();
+      await name.waitFor({ state: 'detached' });
+      await page.goForward();
+      await name.waitFor();
+      if ((await name.inputValue()) !== 'Half typed') problems.push(`${list}: Back lost what was typed`);
+      step = 'Cancel after opening the mask by its address';
+      const mask = await context.newPage();
+      setTimeouts(mask);
+      await mask.goto(`${baseUrl}${list}/new`, { waitUntil: 'load' });
+      await mask.getByLabel('Name', { exact: true }).fill('Half typed');
+      await mask.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await mask.waitForURL((url) => url.pathname === list);
+      await mask.getByRole('button', { name: /^New / }).first().click();
+      if ((await mask.getByLabel('Name', { exact: true }).inputValue()) !== original) problems.push(`${list}: Cancel kept what was typed`);
+      await mask.close();
+    } catch (e) {
+      problems.push(`${list}: stuck at "${step}": ${e.message}`);
+    }
+  }
+  await context.close();
+  return { route: '/data/*/new', combo: 'draft of something new', problems, violations: [] };
+}
+
 /**
  * A password protected file: locked in the switcher, opened with its password there, locked again once its password
  * changes outside Folio. The browser keeps no password.
@@ -2047,6 +2107,7 @@ try {
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
       routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
       launched && routeList.includes('/dividends') ? checkDividendTotal(browser, baseUrl, fileId) : [],
+      READ_ONLY ? [] : checkNewDrafts(browser, baseUrl, fileId, NEW_DRAFTS.filter((list) => routeList.includes(list))),
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       wizard ? checkNewSecurityDesktop(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],

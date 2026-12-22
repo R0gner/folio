@@ -56,6 +56,7 @@ const isSortChoice = (v: unknown): boolean => {
  * name column stays first. Column heads sort: a click sorts (numbers largest first, text A–Z), the next
  * one flips, the third returns to the list's own order. Phones show the first two columns on the card and
  * sort through a `ListHeader` with `summary` on its left; `header` adds search and filter and shows it everywhere.
+ * `byName`: the list's own order is the one by name, so it reads as that and not as an order the user made.
  */
 export function ConfigurableList<T>({
   rows,
@@ -65,6 +66,7 @@ export function ConfigurableList<T>({
   sortKey,
   summary,
   header,
+  byName = false,
   ...list
 }: ListProps<T> & {
   rows: readonly T[];
@@ -76,6 +78,8 @@ export function ConfigurableList<T>({
   /** The row count, left in the phone's list header. */
   summary: ReactNode;
   header?: Pick<ListHeaderProps<string>, 'search' | 'filter'>;
+  /** `rows` come sorted by name. */
+  byName?: boolean;
 }) {
   const { t } = useTranslation();
   const fromTablet = useMediaQuery(FROM_TABLET);
@@ -109,8 +113,11 @@ export function ConfigurableList<T>({
     return sortByValue(rows, get, sort.dir);
   }, [rows, sort, fixed, shown]);
 
+  const ownOrder: SortChoice | null = byName ? { by: 'name', dir: 'asc' } : null;
+  const shownSort = sort ?? ownOrder;
   const onSort = (key: string) =>
-    setSort((s) => {
+    setSort((stored) => {
+      const s = stored ?? ownOrder;
       const first = firstDir(key);
       if (s?.by !== key) return { by: key, dir: first };
       return s.dir === first ? { by: key, dir: first === 'asc' ? 'desc' : 'asc' } : null;
@@ -118,16 +125,16 @@ export function ConfigurableList<T>({
 
   // The list's own order is a choice like any other here; a column that is hidden now sorts nothing.
   const phoneOptions = [
-    { value: OWN_ORDER, label: t('list.ownOrder'), plain: true },
+    ...(byName ? [] : [{ value: OWN_ORDER, label: t('list.ownOrder'), plain: true }]),
     { value: 'name', label: fixed.header },
     ...shown.filter((d) => d.sortValue).map((d) => ({ value: d.id, label: d.label })),
   ];
   const phoneSort = {
-    sortBy: phoneOptions.some((o) => o.value === sort?.by) && sort ? sort.by : OWN_ORDER,
-    sortDir: sort?.dir ?? 'desc',
+    sortBy: shownSort && phoneOptions.some((o) => o.value === shownSort.by) ? shownSort.by : byName ? 'name' : OWN_ORDER,
+    sortDir: shownSort?.dir ?? 'desc',
     onSort,
     setSortField: (by: string) => setSort(by === OWN_ORDER ? null : { by, dir: firstDir(by) }),
-    toggleDir: () => setSort((s) => s && { ...s, dir: s.dir === 'desc' ? 'asc' : 'desc' }),
+    toggleDir: () => setSort(shownSort && { ...shownSort, dir: shownSort.dir === 'desc' ? 'asc' : 'desc' }),
   };
 
   const [primary, secondary] = shown;
@@ -146,7 +153,7 @@ export function ConfigurableList<T>({
         borderedTop={fromTablet && !header && list.borderedTop}
         rows={sorted}
         columns={columns}
-        sort={{ sortBy: sort?.by ?? '', sortDir: sort?.dir ?? 'desc', onSort }}
+        sort={{ sortBy: shownSort?.by ?? '', sortDir: shownSort?.dir ?? 'desc', onSort }}
         renderMobileRow={(row) => ({
           main: fixed.mobile(row),
           aside: primary && (

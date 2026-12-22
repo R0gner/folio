@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Change, StructureCategory, StructureTaxonomy } from '@/api/types';
+import type { Change, StructureTaxonomy } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
@@ -10,7 +10,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { useDataChangesMutation } from '@/hooks/useQueries';
-import { siblingsOf, TOP_LEVEL, type FlatCategory } from '@/lib/taxonomyForm';
+import { hasSortableBelow, isSortable, siblingsOf, TOP_LEVEL, type FlatCategory } from '@/lib/taxonomyForm';
 
 interface SheetProps {
   open: boolean;
@@ -64,7 +64,7 @@ export function CategoryOrderSheet({
   const categories = siblingsOf(flat, taxonomy.categories, level);
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const parents = flat.filter((c) => isSortable(c.node));
-  const hasLevelsBelow = categories.some(isSortable);
+  const hasLevelsBelow = hasSortableBelow(categories);
   const parentInput = (id: string) => (id === TOP_LEVEL ? {} : { parentId: id });
 
   const changes: Change[] =
@@ -136,10 +136,6 @@ export function CategoryOrderSheet({
       )}
     </OrderSheet>
   );
-}
-
-function isSortable(node: StructureCategory): boolean {
-  return node.children.length > 1;
 }
 
 /** Sheet around an order that is saved in one go. */

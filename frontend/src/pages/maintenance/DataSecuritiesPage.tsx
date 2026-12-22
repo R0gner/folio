@@ -299,6 +299,7 @@ function SecurityList({
       sortKey="folio.data.securities.sort"
       summary={null}
       header={header}
+      byName
       getRowKey={(i) => i.uuid}
       rowType="object"
       getRowHref={(i) => dataSecurityPath(i.uuid)}

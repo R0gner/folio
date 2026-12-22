@@ -12,7 +12,7 @@ The "Files" / "Dateien" mask (`/data/files`) lists the portfolio files in Folio'
   - Non-empty files (or files with backups/custom rules) open a responsive `BottomSheet` (centered dialog on desktop, bottom sheet on mobile) with a summary card, a one-click `Download first` link, a `<Switch>` (default OFF) to also permanently delete all snapshots, daily backups, and per-file accounting rules, and an exact filename confirmation input gate.
   - With `deleteBackups=false` (default), Folio takes a final `fsync`-backed pre-delete snapshot and archives snapshots, daily backups, and `<fileId>.accounting.md` into `<dataDir>/backups/_deleted/<fileId>-<timestamp>/`. `audit/<fileId>.jsonl` is always kept with a final `FILE_DELETED` entry.
   - Deleting the active file automatically switches to the next remaining file, resets depot/category filters, and clears browser storage/query caches for the deleted file; deleting the last file transitions cleanly to `WelcomeScreen`.
-- `file-new` (`/data/files/new`) imports a Portfolio Performance file (`.portfolio`/`.xml`, `POST /files/import`) or creates an empty one with base currency and optional first depot and account atomically (`POST /files` with optional `accountName`/`depotName`, leaving 0 pre-write snapshots). The new file opens.
+- `file-new` (`/data/files/new`) imports a Portfolio Performance file (`.portfolio`/`.xml`, `POST /files/import`) or creates an empty one with base currency and optional first depot and account atomically (`POST /files` with optional `accountName`/`depotName`, leaving 0 pre-write snapshots). What was typed for an empty file is a draft: it survives Back, `Cancel` discards it. The new file opens.
 
 ## How to get to it (user POV)
 

@@ -12,6 +12,7 @@ import {
   flattenCategories,
   freeWeight,
   fromPercent,
+  hasSortableBelow,
   isUnconfiguredWeights,
   parsePercentInput,
   siblingWeightSummary,
@@ -310,5 +311,14 @@ describe('percent conversion', () => {
     expect(parsePercentInput('-1', 'en-US')).toEqual({ kind: 'range' });
     expect(parsePercentInput('abc', 'de-DE')).toEqual({ kind: 'nan' });
     expect(parsePercentInput('42,5', 'de-DE')).toEqual({ kind: 'ok', weight: 4250 });
+  });
+});
+
+describe('hasSortableBelow', () => {
+  it('looks past a level with a single category', () => {
+    expect(hasSortableBelow([cat('a', [cat('b', [cat('z'), cat('y')])]), cat('c')])).toBe(true);
+  });
+  it('is false when no level below has two categories', () => {
+    expect(hasSortableBelow([cat('a', [cat('b')]), cat('c')])).toBe(false);
   });
 });

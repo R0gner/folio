@@ -161,6 +161,14 @@ export function siblingsOf(
   return flat.find((c) => c.node.id === parentId)?.node.children ?? [];
 }
 
+/** Whether the order of its direct sub-categories matters. */
+export const isSortable = (node: StructureCategory): boolean => node.children.length > 1;
+
+/** Whether sorting "all levels below" these categories can change anything, however deep. */
+export function hasSortableBelow(categories: readonly StructureCategory[]): boolean {
+  return categories.some((c) => isSortable(c) || hasSortableBelow(c.children));
+}
+
 /** PP weight (0..10000) of what the siblings under `parentId` leave free for a new category. */
 export function freeWeight(
   flat: readonly FlatCategory[],
