@@ -48,6 +48,7 @@ export type {
   ImportedFileSummary as ImportFileResult,
   ImportedItemPreview as ImportPreviewItem,
   ImportFileProgress,
+  ImportProblem,
   ImportResponse,
   ImportResult as PrefsImportResult,
   ImportStreamLine,

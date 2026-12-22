@@ -145,7 +145,7 @@ public class PortfolioImportAdapter {
             items = extractPdf(client, pdf, txt.toPath(), errors);
         } catch (IOException | RuntimeException | LinkageError e) {
             // Contain parser/extractor bugs per file so one odd document never fails the whole batch.
-            errors.put(txt, List.of(new IOException("PDF could not be read: " + describe(e), e)));
+            errors.put(txt, List.of(new UnreadableException("PDF could not be read: " + ImportProblems.describe(e), e)));
             items = Map.of();
         }
         List<ExtractedRecord> records = new ArrayList<>();
@@ -156,14 +156,14 @@ public class PortfolioImportAdapter {
                 String source = item.getSource();
                 boolean own = txt.getName().equals(source) || name.equals(source);
                 if (own) {
-                    count++;
+                    if (!(item instanceof Extractor.SecurityItem)) count++;
                     if (label == null) label = entry.getKey().getLabel();
                 }
                 records.add(new ExtractedRecord(own ? name : source != null ? source : "document.pdf", item));
             }
         }
-        List<String> errs = summarizePdfErrors(errors.getOrDefault(txt, List.of()));
-        return new FileExtraction(new ImportedFileSummary(name, label, count, errs), records);
+        List<ImportProblem> problems = summarizePdfErrors(errors.getOrDefault(txt, List.of()));
+        return new FileExtraction(new ImportedFileSummary(name, label, null, count, problems), records);
     }
 
     /**
@@ -205,7 +205,7 @@ public class PortfolioImportAdapter {
                                       String portfolioUuid, String accountUuid,
                                       boolean dryRun, boolean skipDuplicates) throws IOException {
         if (upload == null || upload.bytes() == null || upload.bytes().length == 0) {
-            throw new CoreValidationException("A non-empty CSV file is required.");
+            throw new CoreValidationException(ErrorCode.CSV_EMPTY, Map.of(), "A non-empty CSV file is required.");
         }
         Character decimalOverride = CsvNumberFormat.parseOverride(numberFormat);
         String normPreset = (preset == null || preset.isBlank()) ? "auto" : preset.trim().toLowerCase(Locale.ROOT);
@@ -218,6 +218,8 @@ public class PortfolioImportAdapter {
             File csvFile = csvPath.toFile();
 
             List<Exception> errors = new ArrayList<>();
+            List<ImportProblem> problems = null;
+            String csvType = null;
             List<Extractor.Item> items = new ArrayList<>();
             String extractorLabel = "CSV Importer";
 
@@ -246,25 +248,21 @@ public class PortfolioImportAdapter {
 
                 if (items.isEmpty()) {
                     CSVImporter importer = new CSVImporter(client, csvFile);
+                    csvType = importer.getExtractor().getCode();
                     applyBuiltInPresetIfMatched(importer, normPreset);
                     try {
-                        importer.processFile(true);
-                        // Detect best delimiter if semicolon CSV had only 1 column with default
-                        if (importer.getColumns().length <= 1 && importer.getDelimiter() != ';') {
-                            importer.setDelimiter(';');
-                            importer.processFile(true);
-                        }
+                        processWithDelimiter(importer);
                         useStrictDateFormats(importer);
                         CsvNumberFormat.apply(importer, decimalOverride, CsvNumberFormat.languageSeparator(language));
-                        extractorLabel = importer.getExtractor() != null
-                            ? importer.getExtractor().getLabel()
-                            : "PP CSV Importer";
+                        extractorLabel = importer.getExtractor().getLabel();
+                        csvType = importer.getExtractor().getCode();
                         items = importer.createItems(errors);
+                        problems = errors.stream().map(e -> ImportProblems.ofCsv(e, importer)).toList();
                     } catch (ArrayIndexOutOfBoundsException e) {
                         // PP's CSVImporter reads the first value of every mapped column without a bounds
                         // check, so a data row shorter than the header throws while mapping columns.
-                        errors.add(new IllegalArgumentException(
-                            "CSV could not be read: a row has fewer columns than the header.", e));
+                        problems = List.of(ImportProblems.of(ImportProblems.ROW_TOO_SHORT,
+                            "CSV could not be read: a row has fewer columns than the header."));
                     }
                 }
             }
@@ -272,11 +270,14 @@ public class PortfolioImportAdapter {
             List<ExtractedRecord> records = items.stream()
                 .map(it -> new ExtractedRecord(safeName, it))
                 .toList();
-            List<String> errMessages = errors.stream()
-                .map(e -> e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())
-                .toList();
+            if (problems == null) {
+                problems = errors.stream()
+                    .map(e -> ImportProblems.of(ImportProblems.OTHER, ImportProblems.describe(e)))
+                    .toList();
+            }
+            int bookings = (int) items.stream().filter(it -> !(it instanceof Extractor.SecurityItem)).count();
             List<ImportedFileSummary> fileSummaries = List.of(
-                new ImportedFileSummary(safeName, extractorLabel, records.size(), errMessages));
+                new ImportedFileSummary(safeName, extractorLabel, csvType, bookings, problems));
 
             return evaluateAndApply(client, records, fileSummaries, portfolioUuid, accountUuid, dryRun, skipDuplicates);
         } finally {
@@ -299,6 +300,21 @@ public class PortfolioImportAdapter {
         byExtractor.put(extractor, items);
         securityCache.addMissingSecurityItems(byExtractor);
         return byExtractor.get(extractor);
+    }
+
+    /** Reads the file; when it comes out as one column, with the first other delimiter that gives more. */
+    private static void processWithDelimiter(CSVImporter importer) throws IOException {
+        char given = importer.getDelimiter();
+        importer.processFile(true);
+        for (char delimiter : new char[] {';', '\t', '|', ','}) {
+            if (importer.getColumns().length > 1) return;
+            importer.setDelimiter(delimiter);
+            importer.processFile(true);
+        }
+        if (importer.getColumns().length <= 1) {
+            importer.setDelimiter(given);
+            importer.processFile(true);
+        }
     }
 
     /**
@@ -638,7 +654,7 @@ public class PortfolioImportAdapter {
             return client.getPortfolios().stream()
                 .filter(p -> portfolioUuid.trim().equals(p.getUUID()))
                 .findFirst()
-                .orElseThrow(() -> new CoreValidationException("Unknown portfolioUuid: " + portfolioUuid));
+                .orElseThrow(() -> new CoreValidationException(ErrorCode.ACCOUNT_NOT_FOUND, Map.of(), "Unknown portfolioUuid: " + portfolioUuid));
         }
         List<Portfolio> active = client.getActivePortfolios();
         if (!active.isEmpty()) return active.get(0);
@@ -650,7 +666,7 @@ public class PortfolioImportAdapter {
             return client.getAccounts().stream()
                 .filter(a -> accountUuid.trim().equals(a.getUUID()))
                 .findFirst()
-                .orElseThrow(() -> new CoreValidationException("Unknown accountUuid: " + accountUuid));
+                .orElseThrow(() -> new CoreValidationException(ErrorCode.ACCOUNT_NOT_FOUND, Map.of(), "Unknown accountUuid: " + accountUuid));
         }
         if (targetPortfolio != null && targetPortfolio.getReferenceAccount() != null) {
             return targetPortfolio.getReferenceAccount();
@@ -664,21 +680,25 @@ public class PortfolioImportAdapter {
      * PP reports an unrecognized PDF as one UnsupportedOperationException per extractor (100+ lines
      * like "ABN AMRO: File ... is not a supported document"). Collapse those into one readable line.
      */
-    private static List<String> summarizePdfErrors(List<Exception> errors) {
+    private static List<ImportProblem> summarizePdfErrors(List<Exception> errors) {
         if (errors.isEmpty()) {
             return List.of();
         }
-        List<String> meaningful = errors.stream()
+        List<ImportProblem> meaningful = errors.stream()
             .filter(e -> !(e instanceof UnsupportedOperationException))
-            .map(PortfolioImportAdapter::describe)
+            .map(e -> ImportProblems.of(e instanceof UnreadableException ? ImportProblems.UNREADABLE : ImportProblems.OTHER,
+                ImportProblems.describe(e)))
             .toList();
         return meaningful.isEmpty()
-            ? List.of("No Portfolio Performance importer recognized this document.")
+            ? List.of(ImportProblems.of(ImportProblems.UNSUPPORTED,
+                "No Portfolio Performance importer recognized this document."))
             : meaningful;
     }
 
-    private static String describe(Throwable e) {
-        return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+    private static final class UnreadableException extends IOException {
+        UnreadableException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 
     private static String sanitizeFilename(String name, String fallback) {

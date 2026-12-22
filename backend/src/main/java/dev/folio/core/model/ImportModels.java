@@ -17,12 +17,29 @@ public final class ImportModels {
         @Doc(value = "File content, base64-encoded.", required = true) byte[] bytes
     ) {}
 
+    /** Why a file, or one row of it, was not read. {@code message} is Portfolio Performance's English text. */
+    public record ImportProblem(
+        @Doc("unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other") String code,
+        @Doc("Line of the CSV file; such a row is not imported") @Nullable Integer line,
+        @Doc("Portfolio Performance's code of the CSV field, e.g. date, value, shares") @Nullable String field,
+        @Nullable String value,
+        String message
+    ) {}
+
     public record ImportedFileSummary(
         String filename,
         @Nullable String extractorLabel,
-        int itemCount,
-        List<String> errors
-    ) {}
+        @Doc("CSV read by Portfolio Performance's general importer: the kind of rows, e.g. account-transaction")
+        @Nullable String csvType,
+        @Doc("Bookings found in the file; new securities are not counted") int itemCount,
+        List<String> errors,
+        @Doc("The same errors with a code and their values, for display") List<ImportProblem> problems
+    ) {
+        public ImportedFileSummary(String filename, @Nullable String extractorLabel, @Nullable String csvType, int itemCount,
+                                   List<ImportProblem> problems) {
+            this(filename, extractorLabel, csvType, itemCount, problems.stream().map(ImportProblem::message).toList(), problems);
+        }
+    }
 
     public record ImportedItemPreview(
         int index,

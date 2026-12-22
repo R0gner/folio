@@ -75,6 +75,7 @@ public enum ErrorCode {
     PP_LOGIN_UNAVAILABLE("pp-login-unavailable"),
     CREDENTIALS_NOT_SAVED("credentials-not-saved"),
     QUOTE_CHECK_NO_SECURITY("quote-check-no-security"),
+    CSV_EMPTY("csv-empty"),
     REQUEST_TOO_LARGE("request-too-large"),
     STORAGE_FAILED("storage-failed"),
     INTERNAL_ERROR("internal-error");

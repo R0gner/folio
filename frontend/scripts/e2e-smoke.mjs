@@ -1146,7 +1146,8 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
   page.setDefaultTimeout(5000);
   const problems = [];
   const violations = [];
-  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+  // The browser logs the refused empty import file itself; the check below asks for its message.
+  page.on('console', (m) => m.type() === 'error' && !m.location().url.includes('/import/csv') && problems.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
   const expect = (what, actual, expected) => {
     if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -1220,16 +1221,28 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
 
     // The import knows the security from the second preview on.
     let previews = 0;
+    const leftOut = { code: 'missing-field', line: 3, field: 'value', value: null, message: 'Line 3: Missing required field: Value' };
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/csv/, (route) => {
+      if (route.request().postData()?.includes('filename="empty.csv"')) {
+        return route.fulfill({ status: 422, json: { type: 'about:blank', title: 'Validation failed', status: 422, detail: 'A non-empty CSV file is required.', code: 'csv-empty' } });
+      }
       const item = { index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews++ === 0, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [] };
-      return route.fulfill({ json: { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files: [{ filename: 'a.csv', extractorLabel: null, itemCount: 1, errors: [] }], items: [item] } });
+      return route.fulfill({ json: { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files: [{ filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 1, errors: [leftOut.message], problems: [leftOut] }], items: [item] } });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: /^Import/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Import PDF / CSV' });
+    await dialog.locator('input[type="file"]').setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: Buffer.from('') });
+    const refused = dialog.getByText('The CSV file is empty.');
+    await refused.waitFor();
+    const footerTop = (await dialog.getByRole('button', { name: 'Cancel' }).boundingBox()).y;
+    const refusedBox = await refused.boundingBox();
+    expect('import error visible without scrolling', refusedBox.y > 0 && refusedBox.y + refusedBox.height < footerTop, true);
+    await dialog.getByRole('button', { name: 'Remove empty.csv' }).click();
     await dialog.locator('input[type="file"]').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Value') });
     const missing = dialog.getByRole('link', { name: 'Search BAYER AG NA online' });
     await missing.waitFor();
+    await dialog.getByText('Line 3: Value is missing').waitFor();
     await axe();
     await missing.click();
     await createBayer();
