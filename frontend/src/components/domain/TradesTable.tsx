@@ -15,6 +15,7 @@ import type { SortState } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatDurationDays, formatIrr, formatPercent, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
+import { formatTradeDuration, isAverageDuration } from '@/lib/tradeDuration';
 import { UNASSIGNED_ID } from '@/lib/unassigned';
 
 interface TradesTableProps {
@@ -185,7 +186,7 @@ export function TradesTable({
         sortKey: 'holdingPeriodDays',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
         cell: ({ trade, group }) =>
-          formatDurationDays(trade ? trade.holdingPeriodDays : group.averageHoldingPeriodDays, locale),
+          trade ? formatTradeDuration(trade, locale) : formatDurationDays(group.averageHoldingPeriodDays, locale),
       },
       {
         id: 'shares',
@@ -251,7 +252,7 @@ export function TradesTable({
             <span className="text-[11px] text-fg-muted tabular-nums">
               {formatDate(tr.entryDate, locale, 'short')}
               {tr.exitDate ? ` → ${formatDate(tr.exitDate, locale, 'short')}` : ''} ·{' '}
-              {formatDurationDays(tr.holdingPeriodDays, locale)}
+              {formatTradeDuration(tr, locale)}
             </span>
           </div>
           {showSecurity && <div className="mt-1 text-sm font-medium text-fg truncate">{tr.securityName}</div>}
@@ -362,7 +363,7 @@ function TradeSheet({
             { label: t('trades.irr'), value: formatIrr(tr.irr, locale) },
             { label: t('trades.start'), value: formatDate(tr.entryDate, locale) },
             { label: t('trades.end'), value: tr.exitDate ? formatDate(tr.exitDate, locale) : null },
-            { label: t('trades.duration'), value: formatDurationDays(tr.holdingPeriodDays, locale) },
+            { label: t(isAverageDuration(tr) ? 'trades.averageDuration' : 'trades.duration'), value: formatTradeDuration(tr, locale) },
             { label: t('trades.shares'), value: formatShares(tr.shares, locale) },
             { label: t('trades.entryValue'), value: formatCurrency(tr.entryValue, cur, locale) },
             { label: t('trades.exitValue'), value: formatCurrency(tr.exitValue, cur, locale) },
