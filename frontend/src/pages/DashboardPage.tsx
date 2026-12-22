@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import type { Dashboard, ReportingPeriod } from '@/api/types';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Button } from '@/components/ui/Button';
 import { EmptyState, QueryState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ScopeBadges } from '@/components/widgets/ScopeBadges';
@@ -13,8 +14,9 @@ import { WidgetMessage } from '@/components/widgets/WidgetMessage';
 import { WidgetDashboardContext } from '@/components/widgets/widgetScope';
 import { useEditActions } from '@/hooks/useEditActions';
 import { usePageActions } from '@/hooks/usePageActions';
-import { useDashboardsQuery } from '@/hooks/useQueries';
+import { useCanWrite, useDashboardsQuery } from '@/hooks/useQueries';
 import { resolvePeriod } from '@/lib/dashboards';
+import { dataDashboardPath } from '@/lib/routes';
 
 /** One of the user's dashboards. It only shows: everything is edited on a page of its own. */
 export function DashboardPage() {
@@ -35,6 +37,7 @@ export function DashboardPage() {
 function DashboardView({ dashboard, periods }: { dashboard: Dashboard; periods: readonly ReportingPeriod[] }) {
   const { t } = useTranslation();
   usePageActions(useEditActions({ kind: 'dashboard', id: dashboard.id }));
+  const canWrite = useCanWrite();
   const { name, period, filter, widgets } = dashboard;
   const resolved = period ? resolvePeriod(period, periods) : null;
   return (
@@ -56,10 +59,19 @@ function DashboardView({ dashboard, periods }: { dashboard: Dashboard; periods: 
             </PageSection>
           ) : widgets.length === 0 ? (
             <PageSection>
-              <EmptyState title={t('dashboards.noWidgets')} />
+              <EmptyState
+                title={t('dashboards.noWidgets')}
+                action={
+                  canWrite && (
+                    <Button variant="secondary" asChild>
+                      <Link to={dataDashboardPath(dashboard.id)} state={{ fromDashboard: true }}>{t('dashboards.edit')}</Link>
+                    </Button>
+                  )
+                }
+              />
             </PageSection>
           ) : (
-            <WidgetGrid widgets={widgets} periods={periods} />
+            <WidgetGrid widgets={widgets} periods={periods} fixed={Boolean(period || filter)} />
           )}
         </Page>
       </ScopeProvider>

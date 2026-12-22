@@ -35,15 +35,15 @@ function flatten(nodes: CategoryNode[]): CategoryNode[] {
   return nodes.flatMap((n) => [n, ...flatten(n.children)]);
 }
 
-/** The file's taxonomies as filter nodes, plus the label of the applied selection. */
-export function useCategoryOptions() {
+/** The file's taxonomies as filter nodes, plus the label of a selection (default: the one applied in the app). */
+export function useCategoryOptions(selection?: readonly string[]) {
   const { t } = useTranslation();
   const { categoryFilter } = usePortfolio();
   const { data } = useTaxonomyTreeQuery();
   const tree = useMemo(() => buildTree(data?.taxonomies ?? []), [data]);
   const all = useMemo(() => flatten(tree).filter((n) => n.path.length > 0), [tree]);
   const names = useMemo(() => new Map(all.map((n) => [n.key, n.name])), [all]);
-  const applied = categoryFilter.filter((key) => names.has(key));
+  const applied = (selection ?? categoryFilter).filter((key) => names.has(key));
   const label =
     applied.length === 0
       ? t('controls.allCategories')

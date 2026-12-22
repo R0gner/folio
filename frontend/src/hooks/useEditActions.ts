@@ -53,7 +53,7 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
         return [newDashboard];
       case 'dashboard':
         return [
-          { id: 'edit', label: t('dashboards.edit'), icon: Pencil, group: 'item', onSelect: () => navigate(dataDashboardPath(context.id)) },
+          { id: 'edit', label: t('dashboards.edit'), icon: Pencil, group: 'item', onSelect: () => navigate(dataDashboardPath(context.id), { state: { fromDashboard: true } }) },
           newDashboard,
         ];
       case 'transactions':

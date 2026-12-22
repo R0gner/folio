@@ -60,11 +60,15 @@ import { Snackbar } from '@/components/ui/Snackbar';
 import { SplitView } from '@/components/ui/SplitView';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
+import { TileArrangement } from '@/components/widgets/TileArrangement';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { COLOR_PALETTE, contrastInkFor } from '@/lib/color';
+import { newWidget } from '@/lib/dashboards';
 import { asIsoDate } from '@/lib/dates';
+
+const SAMPLE_TILES = [newWidget('kpi', 3), newWidget('kpi', 3, { metric: 'ttwror' }), newWidget('performance', 6), newWidget('allocation', 4), newWidget('holdings', 8)];
 
 const GALLERY_TABS = ['foundations', 'primitives', 'patterns', 'templates'] as const;
 type GalleryTab = (typeof GALLERY_TABS)[number];
@@ -923,6 +927,8 @@ function PatternsTab({
   const [galleryColumns, setGalleryColumns] = useState<string[]>(['value', 'return']);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [ordered, setOrdered] = useState(SAMPLE_NAMES);
+  const [tiles, setTiles] = useState(SAMPLE_TILES);
+  const [tile, setTile] = useState<string>();
 
   const columns: DataTableColumn<SampleRow>[] = [
     {
@@ -1328,6 +1334,16 @@ function PatternsTab({
           </p>
           <ReorderList ids={ordered} onReorder={setOrdered} label="Sample order" itemLabel={(name) => name} />
           <ReorderList ids={ordered} onReorder={setOrdered} label="Sample order with links" itemLabel={(name) => name} onSelect={() => {}} />
+        </CardContent>
+      </PageSection>
+
+      <PageSection title="TileArrangement">
+        <CardContent className="space-y-3">
+          <p className="text-xs text-fg-muted">
+            The tiles of a dashboard: a list on phones, a grid with real widths from md. Drag a tile by mouse, its
+            handle by touch, or use the arrow keys on the handle. Both share `useReorder` with `ReorderList`.
+          </p>
+          <TileArrangement widgets={tiles} periods={[]} selected={tile} onSelect={setTile} onReorder={setTiles} />
         </CardContent>
       </PageSection>
 

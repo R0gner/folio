@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropPosition, edgeScrollSpeed, moveItem, type RowExtent } from './reorder';
+import { gridDropPosition, type ItemBox, dropPosition, edgeScrollSpeed, moveItem, type RowExtent } from './reorder';
 
 /** Rows of different heights, stacked from the list's top. */
 const stack = (...heights: number[]): RowExtent[] => {
@@ -58,5 +58,35 @@ describe('edgeScrollSpeed', () => {
     expect(edgeScrollSpeed(460, 100, 500)).toBeGreaterThan(0);
     expect(edgeScrollSpeed(490, 100, 500)).toBeGreaterThan(edgeScrollSpeed(460, 100, 500));
     expect(edgeScrollSpeed(9999, 100, 500)).toBe(edgeScrollSpeed(500, 100, 500));
+  });
+});
+
+describe('gridDropPosition', () => {
+  // two rows of tiles, 100 wide and 50 high, 10 apart; then one over the full width
+  const box = (col: number, row: number, width = 100): ItemBox => ({
+    left: col * 110,
+    right: col * 110 + width,
+    top: row * 60,
+    bottom: row * 60 + 50,
+  });
+  const boxes = [box(0, 0), box(1, 0), box(2, 0), box(0, 1), box(1, 1), box(0, 2, 320)];
+
+  it('goes into the gap next to the tile whose middle the pointer passed', () => {
+    expect(gridDropPosition(boxes, 0, 170, 20)).toEqual({ to: 1, line: { left: 210, top: 0, length: 50, vertical: true } });
+    expect(gridDropPosition(boxes, 4, 20, 20)).toEqual({ to: 0, line: { left: 0, top: 0, length: 50, vertical: true } });
+  });
+  it('goes to the end of the row under the pointer', () => {
+    expect(gridDropPosition(boxes, 0, 900, 80).to).toBe(4);
+  });
+  it('passes a tile alone in its row from its middle down', () => {
+    expect(gridDropPosition(boxes, 0, 10, 130)).toEqual({ to: 4, line: { left: 0, top: 120, length: 320, vertical: false } });
+    expect(gridDropPosition(boxes, 0, 10, 160)).toEqual({ to: 5, line: { left: 0, top: 170, length: 320, vertical: false } });
+  });
+  it('stays in place on both sides of the dragged tile', () => {
+    for (const x of [120, 200]) expect(gridDropPosition(boxes, 1, x, 20)).toEqual({ to: 1, line: null });
+  });
+  it('takes the last row below everything and the first above', () => {
+    expect(gridDropPosition(boxes, 0, 10, 900).to).toBe(5);
+    expect(gridDropPosition(boxes, 5, 10, -40).to).toBe(0);
   });
 });

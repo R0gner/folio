@@ -180,7 +180,7 @@ Every `<Button>` carries one explicit semantic role.
 
 - **`ListHeader` + `PagedList`:** `ListHeader` sits directly above `PagedList` outside `QueryState` (preserving input focus while typing) in fixed order: summary/count → mobile sort → search → filter (`FilterGroup` chips) → view switch. Every `PagedList` declares `rowType` (`object` | `aggregate` | `event` | `display`) enforcing "one row = one action", and auto-loads via `InfiniteScrollSentinel`.
 - **`ConfigurableList` + `ColumnsEditor`:** User-chosen, ordered columns persisted per list.
-- **`ReorderList`:** Any list the user puts in order. The handle of a row can be dragged (the rows stay still, a line marks the drop position), takes the arrow keys, and opens up/down buttons when pressed, so no move depends on dragging (WCAG 2.2, 2.5.7). Never hand-roll drag sorting or add a library for it.
+- **`ReorderList`:** Any list the user puts in order. The handle of a row can be dragged (the rows stay still, a line marks the drop position), takes the arrow keys, and opens up/down buttons when pressed, so no move depends on dragging (WCAG 2.2, 2.5.7). Never hand-roll drag sorting or add a library for it. A grid of tiles uses the same behaviour through `useReorder` with a `locate` of its own (`TileArrangement`).
 - **`SplitView`:** Resizable two-pane layout active from `lg` (1024 px) with persisted pane width.
 
 ---

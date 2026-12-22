@@ -43,7 +43,8 @@ import { TradesPage } from '@/pages/TradesPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
 import { WatchlistsPage } from '@/pages/WatchlistsPage';
 import { DataAccountsPage } from '@/pages/maintenance/DataAccountsPage';
-import { DataDashboardsPage, EditDashboardPage, NewDashboardPage } from '@/pages/maintenance/DataDashboardsPage';
+import { DataDashboardsPage, NewDashboardPage } from '@/pages/maintenance/DataDashboardsPage';
+import { EditDashboardPage } from '@/pages/maintenance/EditDashboardPage';
 import { DataFilesPage } from '@/pages/maintenance/DataFilesPage';
 import { DataPlansPage } from '@/pages/maintenance/DataPlansPage';
 import { DataSecuritiesPage } from '@/pages/maintenance/DataSecuritiesPage';
@@ -196,7 +197,7 @@ function FolioRoutes() {
           <Route path="/data/securities/:target" element={<DataSecuritiesPage />} />
           <Route path="/data/dashboards" element={<DataDashboardsPage />} />
           <Route path="/data/dashboards/new" element={<NewDashboardPage />} />
-          <Route path="/data/dashboards/edit/:id" element={<EditDashboardPage />} />
+          <Route path="/data/dashboards/edit/:id/*" element={<EditDashboardPage />} />
           <Route path="/data/files" element={<DataFilesPage />} />
           <Route path="/data/files/:target" element={<DataFilesPage />} />
           <Route path="/data/plans" element={<DataPlansPage />} />

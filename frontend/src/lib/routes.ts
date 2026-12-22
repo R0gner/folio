@@ -81,9 +81,15 @@ export function dashboardNavRoute(id: string, name?: string): NavRoute {
   return { to: dashboardPath(id), labelKey: 'nav.dashboard', label: name, icon: LayoutGrid, section: 'dashboards' };
 }
 
+/** A level of a dashboard's edit page below its arrangement: a page of its own on phones, the side panel on wide screens. */
+export type DashboardEditLevel = 'settings' | 'add' | { tile: string };
+
 /** Dashboards management: the list, or one dashboard's edit page. */
-export function dataDashboardPath(id?: string): string {
-  return id ? `/data/dashboards/edit/${encodeURIComponent(id)}` : '/data/dashboards';
+export function dataDashboardPath(id?: string, level?: DashboardEditLevel): string {
+  if (!id) return '/data/dashboards';
+  const base = `/data/dashboards/edit/${encodeURIComponent(id)}`;
+  if (!level) return base;
+  return typeof level === 'string' ? `${base}/${level}` : `${base}/tile/${encodeURIComponent(level.tile)}`;
 }
 
 /** New dashboard; `from` preselects a dashboard to copy. */
