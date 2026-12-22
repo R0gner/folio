@@ -418,8 +418,8 @@
     "currency": "Währung",
     "targetCurrency": "Zielwährung",
     "masterData": "Stammdaten",
-    "quoteSource": "Kursquelle",
-    "latestQuoteSource": "Aktuelle Kursquelle",
+    "quoteSource": "Quelle für Schlusskurse",
+    "latestQuoteSource": "Quelle für Live-Kurs",
     "lastQuoteDate": "Letzter Kurstag",
     "calendar": "Handelskalender",
     "note": "Notiz",
@@ -1034,6 +1034,32 @@
     "stopFetch": "Kursabruf abschalten",
     "fetchStopped": "Kursabruf abgeschaltet (manuell)"
   },
+  "live": {
+    "title": "Live-Kurse",
+    "on": "An",
+    "off": "Aus",
+    "closesHint": "Schlusskurse lädt Folio von der Quelle, die beim Wertpapier eingetragen ist, und speichert sie in der Datei.",
+    "hint": "Den Live-Kurs fragt es nur ab, solange Folio offen ist: bei derselben Quelle oder der eigenen Quelle für den Live-Kurs. Er wird nicht gespeichert und kann verzögert sein, deshalb steht die Uhrzeit dabei.",
+    "gapCount_one": "{{count}} ohne Live-Kurs",
+    "gapCount_other": "{{count}} ohne Live-Kurs",
+    "gapsTitle": "Ohne Live-Kurs",
+    "gapsHint": "Sie zählen mit dem letzten Schlusskurs.",
+    "reason": "Grund",
+    "openSettings": "Kursquellen öffnen",
+    "lastQuote": "Zuletzt {{price}} · {{when}}",
+    "feedLive": "Liefert auch Live-Kurse",
+    "gap": {
+      "manual": "Keine Kursquelle eingetragen",
+      "end-of-day-only": "Quelle liefert nur Schlusskurse",
+      "needs-login": "Anmeldung bei Portfolio Performance nötig",
+      "needs-key": "API-Schlüssel nötig",
+      "needs-plan": "Dein PP-Tarif enthält keine Live-Kurse",
+      "no-quote": "Quelle kennt keinen aktuellen Kurs",
+      "closes-missing": "Der Schlusskurs vom Vortag fehlt",
+      "rate-limited": "Quelle bremst gerade, Folio versucht es später wieder",
+      "error": "Quelle antwortet nicht, Folio versucht es später wieder"
+    }
+  },
   "quoteSources": {
     "title": "Kursquellen",
     "importPrefs": "PP-Einstellungen importieren",
@@ -1362,9 +1388,9 @@
         "events": "Ereignisse",
         "classification": "Klassifizierung"
       },
-      "feed": "Historische Kurse",
-      "latestFeed": "Aktueller Kurs",
-      "sameFeed": "Wie historische Kurse",
+      "feed": "Quelle für Schlusskurse",
+      "latestFeed": "Quelle für Live-Kurs",
+      "sameFeed": "Wie Schlusskurse",
       "feedUrl": "Adresse (URL)",
       "test": "Testen",
       "testNone": "Keine Kurse gefunden.",
@@ -1407,7 +1433,8 @@
       "overwrite": "Überschreiben",
       "editPrice": "Kurs vom {{date}} bearbeiten",
       "removePrice": "Kurs vom {{date}} löschen",
-      "priceRemoved": "Kurs vom {{date}} gelöscht"
+      "priceRemoved": "Kurs vom {{date}} gelöscht",
+      "feedHint": "In PP: Historische Kurse"
     },
     "taxonomies": {
       "title": "Klassifizierungen",

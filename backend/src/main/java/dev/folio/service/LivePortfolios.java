@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import org.slf4j.Logger;
@@ -102,6 +103,7 @@ public final class LivePortfolios {
     private final WorkingCopies copies;
     private final LiveQuoteService quotes;
     private final LiveQuoteSource source;
+    private final BooleanSupplier enabled;
     private final Clock clock;
     private final Cache<String, FileState> states = Caffeine.newBuilder().expireAfterAccess(LiveQuoteService.FORGET_AFTER).build();
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
@@ -109,19 +111,24 @@ public final class LivePortfolios {
     private final AtomicLong lastVersion = new AtomicLong();
 
     public LivePortfolios(PortfolioRegistry registry, PortfolioClientAdapter adapter, LiveQuoteService quotes,
-                          LiveQuoteSource source, Clock clock) {
+                          LiveQuoteSource source, BooleanSupplier enabled, Clock clock) {
         this.registry = registry;
         this.copies = new WorkingCopies(adapter);
         this.quotes = quotes;
         this.source = source;
+        this.enabled = enabled;
         this.clock = clock;
     }
 
     /**
      * Asks for the quotes of everything the file holds and of {@code extra} securities as far as they are due, and
-     * returns what is there now. {@code focus} is one security to ask for more often. Unknown uuids are ignored.
+     * returns what is there now; nothing while live quotes are off. {@code focus} is one security to ask for more often. Unknown uuids are ignored.
      */
     public State refresh(String fileId, Collection<String> extra, @Nullable String focus) {
+        if (!enabled.getAsBoolean()) {
+            registry.require(fileId);
+            return new State(0, Map.of(), Map.of(), Set.of(), Set.of(), Duration.ofDays(1));
+        }
         synchronized (lock(fileId)) {
             Set<String> wanted = new HashSet<>(extra);
             if (focus != null) wanted.add(focus);
@@ -170,12 +177,14 @@ public final class LivePortfolios {
         }
     }
 
-    /** The copy with the quotes loaded so far, without asking for new ones; null while there are none. */
+    /** The copy with the quotes loaded so far, without asking for new ones; null while there are none or they are off. */
     public @Nullable View current(String fileId) {
+        if (!enabled.getAsBoolean()) return null;
         synchronized (lock(fileId)) {
             FileState state = state(fileId, Set.of(), false);
             if (state == null) return null;
-            if (state.client == null) takeOver(fileId, state);
+            // As in refresh: a report and the answer of /live asked for together have the same quotes.
+            if (state.client == null || collected(state)) takeOver(fileId, state);
             return state.client == null ? null : new View(state.version, state.client);
         }
     }

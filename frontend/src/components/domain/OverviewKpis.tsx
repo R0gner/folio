@@ -1,9 +1,15 @@
+import { useState } from 'react';
 import { Banknote, Percent, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { OverviewResponse } from '@/api/types';
 import { KpiCard } from '@/components/domain/KpiCard';
+import { LiveGapsSheet } from '@/components/domain/LiveGaps';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useLiveTotal } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery } from '@/hooks/useQueries';
+import { dayChange } from '@/lib/dayChange';
+import { formatDate } from '@/lib/format';
 import { kpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
 import { PERFORMANCE_PATH } from '@/lib/routes';
 
@@ -14,6 +20,39 @@ const PERIOD_KPIS: { metric: KpiMetric; labelKey: string; icon?: LucideIcon; to?
   { metric: 'cashValue', labelKey: 'overview.cash', icon: Banknote },
 ];
 
+/** The day under the total value: `−€132.95 (−0.14%) · 14:30 · 3 without live quote`, or the day the value is of. */
+function DayChangeLine({ report }: { report: OverviewResponse }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  const { time, gaps } = useLiveTotal();
+  const [gapsOpen, setGapsOpen] = useState(false);
+  const day = dayChange(report.kpis, report.currency, locale, time);
+  const amount = report.kpis.dayChange;
+  return (
+    <div className="mt-0.5 text-xs text-fg-muted tabular-nums">
+      {day ? (
+        <span className={amount > 0 ? 'text-positive' : amount < 0 ? 'text-negative' : undefined}>{day.change}</span>
+      ) : (
+        t('overview.asOf', { date: formatDate(report.to, locale) })
+      )}
+      {day?.when && ` · ${day.when}`}
+      {day?.isToday && gaps.length > 0 && (
+        <>
+          {' · '}
+          <button
+            type="button"
+            onClick={() => setGapsOpen(true)}
+            className="relative rounded-xs underline decoration-dotted underline-offset-2 cursor-pointer hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent tap:after:absolute tap:after:-inset-x-2 tap:after:-inset-y-3.5 tap:after:content-['']"
+          >
+            {t('live.gapCount', { count: gaps.length })}
+          </button>
+        </>
+      )}
+      <LiveGapsSheet gaps={gaps} open={gapsOpen} onOpenChange={setGapsOpen} />
+    </div>
+  );
+}
+
 /** Total value with the period's key figures below it (two per row on phones, four on wide screens). */
 export function OverviewKpis() {
   const { t } = useTranslation();
@@ -22,7 +61,6 @@ export function OverviewKpis() {
 
   const overviewInitialLoading = !overviewQuery.data && overviewQuery.isPending;
   const report = overviewQuery.data;
-  const totalValue = report && kpiFigure('totalValue', { report, locale, t });
 
   return (
     <>
@@ -39,11 +77,9 @@ export function OverviewKpis() {
         ) : (
           <>
             <div className="mt-0.5 text-3xl sm:text-4xl font-bold tracking-tight tabular-nums text-fg">
-              {totalValue?.value ?? '—'}
+              {report ? kpiFigure('totalValue', { report, locale, t }).value : '—'}
             </div>
-            {totalValue?.subValue && (
-              <div className="mt-0.5 text-xs text-fg-muted tabular-nums">{totalValue.subValue}</div>
-            )}
+            {report && <DayChangeLine report={report} />}
           </>
         )}
       </div>

@@ -388,6 +388,11 @@ export function formatTimestamp(iso: string, locale: DisplayLocale, withSeconds 
   }).format(parsed);
 }
 
+/** Time of day of an instant: `14:30` / `2:30 PM`. */
+export function formatTime(iso: string, locale: DisplayLocale): string {
+  return dateFormat(resolveIntlLocale(locale), { timeStyle: 'short' }).format(parseTimestamp(iso));
+}
+
 /** File size in B / KB / MB (binary units). */
 export function formatBytes(bytes: number, locale: DisplayLocale): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '—';

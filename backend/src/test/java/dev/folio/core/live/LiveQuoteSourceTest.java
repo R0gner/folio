@@ -130,9 +130,9 @@ class LiveQuoteSourceTest {
         for (Field field : PortfolioPerformanceFeed.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers()) || !Set.class.isAssignableFrom(field.getType())) continue;
             field.setAccessible(true);
-            if (LiveQuoteSource.PP_WITHOUT_LATEST.equals(field.get(null))) return;
+            if (QuoteSourceCatalog.PP_WITHOUT_LATEST.equals(field.get(null))) return;
         }
-        throw new AssertionError("PP's list of exchanges changed; update LiveQuoteSource.PP_WITHOUT_LATEST");
+        throw new AssertionError("PP's list of exchanges changed; update QuoteSourceCatalog.PP_WITHOUT_LATEST");
     }
 
     /** One request for two securities with the same source, another one as soon as the answer could differ. */

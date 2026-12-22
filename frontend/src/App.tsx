@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/Card';
 import { FolioLogo } from '@/components/ui/FolioLogo';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { AuthProvider } from '@/hooks/AuthProvider';
+import { LiveProvider } from '@/hooks/LiveProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { PortfolioProvider } from '@/hooks/PortfolioProvider';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -223,7 +224,9 @@ export function App() {
         <PortfolioProvider>
           <BrowserRouter basename={import.meta.env.BASE_URL}>
             <OverlayNavigation>
-              <FolioRoutes />
+              <LiveProvider>
+                <FolioRoutes />
+              </LiveProvider>
             </OverlayNavigation>
           </BrowserRouter>
         </PortfolioProvider>

@@ -996,13 +996,16 @@ Value and change of the last trading day with live quotes. Query: `filter`, `cur
   "gaps": [{ "securityUuid": "...", "name": "Some fund", "reason": "end-of-day-only" }]
 }
 ```
-- `status`: `refreshing` (ask again after `nextPollSeconds`), `live`, `closed` (every quote is from a market that is closed now), `unavailable` (no live quote; the values are those of the closing prices). It is always `200`, also offline.
+- `status`: `refreshing` (ask again after `nextPollSeconds`), `live`, `closed` (every quote is from a market that is closed now), `unavailable` (no live quote; the values are those of the closing prices), `off` (switched off in the settings; no source is asked and the values are those of the closing prices). It is always `200`, also offline.
 - `version` changes whenever a value computed with live quotes can have changed; `0` without a live quote.
 - `quotedAt` is the time of the quote as the source states it, often 15 minutes old; `null` where it states only a day.
 - `dayChange` is computed like in the overview.
 - `gaps[].reason`: `manual`, `end-of-day-only`, `needs-login`, `needs-key`, `needs-plan` (the PP plan has no latest quotes), `no-quote`, `closes-missing` (the close before the quote could not be loaded), `rate-limited`, `error`. Such a security counts with its last stored price.
 - **Reports with the same quotes:** `prices=live` on `overview`, `holdings`, `performance` (also `/calculation`, `/monthly`, `/contributors`), `instruments/{uuid}`, `accounts`, `taxonomies` (also `/history`), `watchlists` and `trades`, and as an argument of their MCP tools. It is the same report, valued with the quotes `/live` has loaded; it loads none itself, and without any it equals `prices=stored` (default). Ask again when `version` has changed. `performance/contributors?from=<day before day>&to=<day>&prices=live` splits `dayChange` by security, the rest is `otherGain`.
 - Quotes live in memory only: no revision, no save, no activity entry ([ADR 0008](adr/0008-live-quotes.md)). MCP: `folio_get_live_quotes`.
+
+### `GET /api/v1/live-settings`, `PUT /api/v1/live-settings`
+Whether Folio loads live quotes, for all files: `{ "enabled": true }` (default). `PUT` takes the same body; the last write wins, there is no `version`. `422` without `enabled`, `403` in read-only mode. Kept in `<dataDir>/live-quotes/settings.json`; a file Folio cannot read counts as off, so it never asks a source against the user's wish.
 
 ### Settings versions
 Settings stored beside the portfolios carry a `version` (opaque string) on every read: accounting rules
@@ -1188,7 +1191,7 @@ One search over the file and all of PP core's search providers. They are asked a
 
 **Currency.** A security must have the currency its quotes come in, or every value is wrong: London quotes in pence (`GBX`, a hundredth of `GBP`), Johannesburg in cents (`ZAC`). Where a feed says something else than the listing, `quote-preview` and `instrument.createFromSearch` go by the feed; only between `GBP` and `GBX` PP converts the quotes to the listing's currency. Show and send `preview.currency`, and the listing's only without a preview.
 
-**Offers.** PP's quote service when a PP account is signed in, then feeds that need neither account nor key, then feeds with a stored key, blocked ones last (`NEEDS_LOGIN`, `NEEDS_KEY`). An offer id is opaque and needs no server state: it still works after a restart. It is used for the preview and for the operation `instrument.createFromSearch` (section 17).
+**Offers.** PP's quote service when a PP account is signed in, then feeds that need neither account nor key, then feeds with a stored key, blocked ones last (`NEEDS_LOGIN`, `NEEDS_KEY`). `live` says whether the feed also has live quotes for that ticker, not only closing prices. An offer id is opaque and needs no server state: it still works after a restart. It is used for the preview and for the operation `instrument.createFromSearch` (section 17).
 
 ```json
 {
@@ -1203,7 +1206,7 @@ One search over the file and all of PP core's search providers. They are asked a
       "key": "DE000BAY0017", "securityUuid": null, "name": "BAYER AG-REG", "isin": "DE000BAY0017", "wkn": null, "type": "SHARE",
       "listings": [
         { "ticker": "BAYN.DE", "currency": "EUR", "exchange": "XETR", "exchangeName": "XETRA",
-          "offers": [{ "id": "WzEs…", "feed": "PP", "feedName": "Portfolio Performance", "state": "NEEDS_LOGIN" }] }
+          "offers": [{ "id": "WzEs…", "feed": "PP", "feedName": "Portfolio Performance", "state": "NEEDS_LOGIN", "live": true }] }
       ]
     }
   ],

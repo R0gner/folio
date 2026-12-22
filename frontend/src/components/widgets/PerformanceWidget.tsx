@@ -7,6 +7,7 @@ import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
 import { benchmarkView } from '@/components/domain/benchmarkView';
 import { EmptyState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useLiveSecurities } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useBenchmarksQuery, usePerformanceQuery } from '@/hooks/useQueries';
 import { assignSlots } from '@/lib/benchmarks';
@@ -43,6 +44,7 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
   const mode = modeOf(options);
   const chosen = useBenchmarksQuery().data?.benchmarks;
   const comparing = mode === 'compare' && Boolean(chosen?.length);
+  useLiveSecurities(comparing && chosen ? chosen.map((b) => b.securityUuid) : []);
   const { lines, chips } = useMemo(
     () => benchmarkView(data, chosen ?? [], assignSlots((chosen ?? []).map((b) => b.securityUuid))),
     [data, chosen],

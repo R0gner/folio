@@ -19,6 +19,7 @@ export function PriceHeadline({
   prices,
   latestPrice,
   latestPriceDate,
+  latestPriceTime,
   currency,
   layout = 'stack',
   className,
@@ -28,6 +29,8 @@ export function PriceHeadline({
   prices: PricePoint[];
   latestPrice: number | null;
   latestPriceDate: IsoDate | null;
+  /** Shown instead of the date: the time of today's live quote. */
+  latestPriceTime?: string;
   currency: string | null;
   /** `stack`: right-aligned block (price, change, date). `hero`: large price, change and date below. `inline`: change and date next to the price. */
   layout?: 'stack' | 'hero' | 'inline';
@@ -49,7 +52,7 @@ export function PriceHeadline({
       {formatPercent(pct, locale, { signed: true, isRatio: true })}
     </span>
   );
-  const dateText = date ? formatDate(date, locale, layout === 'stack' ? 'medium' : 'mediumShortYear') : null;
+  const dateText = !scrub && latestPriceTime ? latestPriceTime : date ? formatDate(date, locale, layout === 'stack' ? 'medium' : 'mediumShortYear') : null;
   if (layout === 'hero') {
     return (
       <div className={cn('tabular-nums', className)}>

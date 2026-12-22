@@ -13,6 +13,7 @@ import dev.folio.service.ImportService;
 import dev.folio.service.LivePortfolios;
 import dev.folio.service.LiveQuoteService;
 import dev.folio.service.LiveService;
+import dev.folio.service.LiveSettingsService;
 import dev.folio.core.ErrorReporter;
 import dev.folio.service.ErrorLogService;
 import dev.folio.service.NoticeService;
@@ -58,9 +59,10 @@ public final class FolioApplication {
 
         QuoteSourceService quoteSources = new QuoteSourceService(config.dataDir(), FolioConfig.ppPrefsFile(), registry);
         LiveQuoteService liveQuotes = new LiveQuoteService(Clock.systemDefaultZone());
+        LiveSettingsService liveSettings = new LiveSettingsService(config.dataDir());
         LivePortfolios livePortfolios = new LivePortfolios(registry, adapter, liveQuotes, new LiveQuoteSource(
             Factory::getQuoteFeedProvider, quoteSources::feedReady, quoteSources::ppPlan, Clock.systemDefaultZone()),
-            Clock.systemDefaultZone());
+            liveSettings::enabled, Clock.systemDefaultZone());
         CalculationService calculations = new CalculationService(registry, adapter, livePortfolios);
         QuoteUpdateService quoteUpdates = new QuoteUpdateService(
             registry, adapter, persistence, config.quoteRefreshEnabled(), config.quoteRefreshHourUtc(), config.readOnly());
@@ -88,7 +90,7 @@ public final class FolioApplication {
 
         FolioServer server = new FolioServer(
             config, registry, calculations, quoteUpdates, writeService, importService, accountingRules,
-            quoteSources, notices, new LiveService(livePortfolios, calculations));
+            quoteSources, notices, new LiveService(livePortfolios, calculations, liveSettings));
         int boundPort = server.start(config.port());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

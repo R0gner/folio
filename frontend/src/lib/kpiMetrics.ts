@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { OverviewResponse } from '@/api/types';
+import { todayIsoDate } from '@/lib/dates';
 import { dayChangeText } from '@/lib/dayChange';
 import { formatCurrency, formatDate, formatIrr, formatPercent, type DisplayLocale } from '@/lib/format';
 
@@ -9,6 +10,8 @@ export interface KpiContext {
   report: OverviewResponse;
   locale: DisplayLocale;
   t: TFunction;
+  /** Time of today's newest live quote. */
+  quoteTime?: string;
 }
 
 export interface KpiFigure {
@@ -35,14 +38,14 @@ const METRICS = {
   totalValue: (c) => ({
     ...amount('totalValue')(c),
     subValue:
-      dayChangeText(c.report.kpis, c.report.currency, c.locale) ??
+      dayChangeText(c.report.kpis, c.report.currency, c.locale, c.quoteTime) ??
       c.t('overview.asOf', { date: formatDate(c.report.to, c.locale) }),
   }),
-  dayChange: ({ report: { kpis, currency }, locale }) => ({
+  dayChange: ({ report: { kpis, currency }, locale, quoteTime }) => ({
     // No day with prices yet: there is no change, not a change of zero.
     value: formatCurrency(kpis.dayChangeDate ? kpis.dayChange : null, currency, locale, { signed: true }),
     subValue: kpis.dayChangeDate
-      ? `${formatPercent(kpis.dayChangePct, locale, { signed: true, isRatio: true })} · ${formatDate(kpis.dayChangeDate, locale)}`
+      ? `${formatPercent(kpis.dayChangePct, locale, { signed: true, isRatio: true })} · ${(kpis.dayChangeDate === todayIsoDate() && quoteTime) || formatDate(kpis.dayChangeDate, locale)}`
       : undefined,
     trend: trendOf(kpis.dayChangeDate ? kpis.dayChange : null),
   }),

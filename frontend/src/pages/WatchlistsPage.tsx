@@ -21,6 +21,7 @@ import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/component
 import { Snackbar } from '@/components/ui/Snackbar';
 import { SplitView } from '@/components/ui/SplitView';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { useLiveSecurities, useQuoteTimes } from '@/hooks/useLive';
 import { usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
@@ -233,6 +234,7 @@ function WatchlistPane({
   const prefetchSecurity = usePrefetchSecurity();
   const mutation = useWatchlistMutation();
   const { mutate } = mutation;
+  useLiveSecurities(useMemo(() => watchlist.securities.map((s) => s.uuid), [watchlist]));
   const fixed = useNameColumn();
   const defs = useColumnDefs();
   const [pending, setPending] = useState<WatchlistEntry | null>(null);
@@ -390,6 +392,7 @@ const changeOf = (e: WatchlistEntry, period: PeriodChange['period']) => e.change
 function useColumnDefs(): ColumnDef<WatchlistEntry>[] {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
+  const quoteTimeOf = useQuoteTimes();
   return useMemo(() => {
     const changeGroup = t('watchlists.changeGroup');
     return [
@@ -402,7 +405,7 @@ function useColumnDefs(): ColumnDef<WatchlistEntry>[] {
         cell: (e) => (
           <>
             <div className="text-fg">{formatPrice(e.latestPrice, e.currency, locale)}</div>
-            {e.latestPriceDate && <div className="text-[11px] text-fg-subtle">{formatDate(e.latestPriceDate, locale)}</div>}
+            {e.latestPriceDate && <div className="text-[11px] text-fg-subtle">{quoteTimeOf(e.uuid, e.latestPriceDate) ?? formatDate(e.latestPriceDate, locale)}</div>}
           </>
         ),
         compact: (e) => formatPrice(e.latestPrice, e.currency, locale),
@@ -424,7 +427,7 @@ function useColumnDefs(): ColumnDef<WatchlistEntry>[] {
         };
       }),
     ];
-  }, [t, locale]);
+  }, [t, locale, quoteTimeOf]);
 }
 
 /** Renames in place of the title: Enter saves, Escape cancels. */

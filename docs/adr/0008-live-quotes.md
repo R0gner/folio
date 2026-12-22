@@ -31,6 +31,11 @@ with the next booking. The roadmap planned a server-sent event stream.
 
 6. **Reports exist once.** `prices=live` runs the same report on the copy (`CalculationService.with`). The version of
    the quotes is part of the cache key, so a report is computed again only when a quote changed.
+7. **On by default, one switch for the installation.** Live quotes send a source nothing the update of closing prices
+   does not send already, and only while somebody looks. The switch is under Settings, `Quote sources`; off, no source
+   is asked and every view shows the closing prices.
+8. **One question per open page.** The web UI asks `/live` once for the whole app, with the securities the visible
+   page needs, and loads its reports again only when `version` changed. A tile, header or list never asks by itself.
 
 ## Consequences
 

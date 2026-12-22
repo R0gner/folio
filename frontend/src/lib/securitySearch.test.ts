@@ -90,7 +90,7 @@ describe('mergeReport', () => {
 });
 
 describe('preselectOffer', () => {
-  const offer = (id: string, state: QuoteOffer['state'] = 'READY'): QuoteOffer => ({ id, feed: id, feedName: id, state });
+  const offer = (id: string, state: QuoteOffer['state'] = 'READY'): QuoteOffer => ({ id, feed: id, feedName: id, state, live: true });
   const loading: PreviewResult = { isPending: true };
   const answered = (count: number): PreviewResult => ({
     isPending: false,
@@ -129,7 +129,7 @@ describe('preselectOffer', () => {
 });
 
 describe('the changeset', () => {
-  const offers: QuoteOffer[] = [{ id: 'o1', feed: 'YAHOO', feedName: 'Yahoo', state: 'READY' }];
+  const offers: QuoteOffer[] = [{ id: 'o1', feed: 'YAHOO', feedName: 'Yahoo', state: 'READY', live: true }];
   const bayer = hit('k', { name: 'Bayer AG', isin: 'DE000BAY0017' });
 
   test('creates from the offer; the currency is the server\'s matter unless the venue states none', () => {

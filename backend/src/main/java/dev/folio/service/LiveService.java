@@ -1,8 +1,10 @@
 package dev.folio.service;
 
 import dev.folio.core.model.LiveModels.LiveReport;
+import dev.folio.core.model.LiveModels.LiveSettings;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.report.LiveReports;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -20,10 +22,12 @@ public final class LiveService {
 
     private final LivePortfolios portfolios;
     private final CalculationService calculations;
+    private final LiveSettingsService settings;
 
-    public LiveService(LivePortfolios portfolios, CalculationService calculations) {
+    public LiveService(LivePortfolios portfolios, CalculationService calculations, LiveSettingsService settings) {
         this.portfolios = portfolios;
         this.calculations = calculations.with(CalculationService.Prices.LIVE);
+        this.settings = settings;
     }
 
     /**
@@ -40,11 +44,19 @@ public final class LiveService {
         asked.addAll(day.held());
         Instant quotedAt = state.quotes().values().stream().filter(q -> day.held().contains(q.securityUuid()))
             .map(q -> q.quotedAt()).filter(Objects::nonNull).max(Instant::compareTo).orElse(null);
-        String status = status(state, asked);
+        String status = settings.enabled() ? status(state, asked) : "off";
         return new LiveReport(fileId, day.filter(), day.currency(), state.version(), status,
             nextPoll(state, status, focus != null), day.day(), quotedAt, day.totalValue(), day.change(), day.changePct(),
             state.quotes().values().stream().filter(q -> asked.contains(q.securityUuid())).toList(),
             state.gaps().values().stream().filter(g -> asked.contains(g.securityUuid())).toList());
+    }
+
+    public LiveSettings settings() {
+        return settings.get();
+    }
+
+    public LiveSettings setEnabled(boolean enabled) throws IOException {
+        return settings.setEnabled(enabled);
     }
 
     private static String status(LivePortfolios.State state, Set<String> asked) {

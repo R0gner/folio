@@ -90,7 +90,8 @@ public final class SearchModels {
         String id,
         String feed,
         String feedName,
-        @Doc(allowed = {"READY", "NEEDS_LOGIN", "NEEDS_KEY"}) String state
+        @Doc(allowed = {"READY", "NEEDS_LOGIN", "NEEDS_KEY"}) String state,
+        @Doc("Whether it also has quotes of the running day, not only closing prices") boolean live
     ) {}
 
     /** Quotes of an offer as the feed delivers them today; nothing is saved. */

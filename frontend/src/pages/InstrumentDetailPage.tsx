@@ -36,6 +36,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
+import { useLiveFocus, useQuoteTimes } from '@/hooks/useLive';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useEditActions } from '@/hooks/useEditActions';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
@@ -107,6 +108,8 @@ export function InstrumentDetailPage() {
     ascending: ['security'],
   });
   const detailQuery = useInstrumentDetailQuery(uuid);
+  useLiveFocus(uuid);
+  const quoteTimeOf = useQuoteTimes();
   const tradesQuery = useTradesQuery({
     security: uuid,
     status: tradeStatus,
@@ -321,6 +324,7 @@ export function InstrumentDetailPage() {
               prices={data?.prices ?? []}
               latestPrice={sec.latestPrice}
               latestPriceDate={sec.latestPriceDate}
+              latestPriceTime={quoteTimeOf(sec.uuid, sec.latestPriceDate)}
               currency={sec.currency}
               layout="hero"
               className="shrink-0"

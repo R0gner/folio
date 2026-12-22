@@ -4485,6 +4485,78 @@
         }
       }
     },
+    "/api/v1/live-settings" : {
+      "get" : {
+        "operationId" : "getLiveSettings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiveSettings"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      },
+      "put" : {
+        "operationId" : "putLiveSettings",
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LiveSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiveSettings"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/TooLarge"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/Unprocessable"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/notices" : {
       "get" : {
         "operationId" : "getNotices",
@@ -8922,12 +8994,13 @@
           "status" : {
             "type" : "string",
             "enum" : [
+              "off",
               "refreshing",
               "live",
               "closed",
               "unavailable"
             ],
-            "description" : "refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every quote is from a market that is closed now; unavailable: no security has a live quote."
+            "description" : "off: live quotes are turned off; refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every quote is from a market that is closed now; unavailable: no security has a live quote."
           },
           "nextPollSeconds" : {
             "type" : "integer",
@@ -8992,6 +9065,26 @@
           "quotes",
           "gaps"
         ]
+      },
+      "LiveSettings" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Whether live quotes are loaded while somebody looks; for every file and device of this Folio."
+          }
+        },
+        "required" : [
+          "enabled"
+        ]
+      },
+      "LiveSettingsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        }
       },
       "LoginCompleteRequest" : {
         "type" : "object",
@@ -10160,12 +10253,17 @@
           },
           "urlBased" : {
             "type" : "boolean"
+          },
+          "live" : {
+            "type" : "boolean",
+            "description" : "Whether it answers during the trading day, not only with closing prices. PORTFOLIO-PERFORMANCE does so for US tickers only, a page (`urlBased`) when it is set as `latestFeed`."
           }
         },
         "required" : [
           "id",
           "name",
-          "urlBased"
+          "urlBased",
+          "live"
         ]
       },
       "QuoteFeedList" : {
@@ -10201,13 +10299,18 @@
               "NEEDS_LOGIN",
               "NEEDS_KEY"
             ]
+          },
+          "live" : {
+            "type" : "boolean",
+            "description" : "Whether it also has quotes of the running day, not only closing prices"
           }
         },
         "required" : [
           "id",
           "feed",
           "feedName",
-          "state"
+          "state",
+          "live"
         ]
       },
       "QuotePreview" : {

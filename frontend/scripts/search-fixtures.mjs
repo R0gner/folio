@@ -13,7 +13,7 @@
  */
 
 const venue = (exchange, exchangeName, ticker, currency, offers) => ({ exchange, exchangeName, ticker, currency, offers });
-const offer = (feed, feedName, ticker, state = 'READY') => ({ id: `${feed}~${ticker}`, feed, feedName, state });
+const offer = (feed, feedName, ticker, state = 'READY') => ({ id: `${feed}~${ticker}`, feed, feedName, state, live: feed === 'YAHOO' });
 const yahoo = (ticker) => offer('YAHOO', 'Yahoo Finance', ticker);
 const quoteService = (ticker, state) => offer('PORTFOLIO-REPORT', 'Portfolio Performance', ticker, state);
 

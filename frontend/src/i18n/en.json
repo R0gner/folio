@@ -418,8 +418,8 @@
     "currency": "Currency",
     "targetCurrency": "Target currency",
     "masterData": "Master Data",
-    "quoteSource": "Quote source",
-    "latestQuoteSource": "Latest quote source",
+    "quoteSource": "Source for closing prices",
+    "latestQuoteSource": "Source for live quote",
     "lastQuoteDate": "Last quote",
     "calendar": "Trading calendar",
     "note": "Note",
@@ -1034,6 +1034,32 @@
     "stopFetch": "Stop fetching quotes",
     "fetchStopped": "Quote fetching stopped (manual)"
   },
+  "live": {
+    "title": "Live quotes",
+    "on": "On",
+    "off": "Off",
+    "closesHint": "Folio loads closing prices from the source set for each security and saves them in the file.",
+    "hint": "It asks for the live quote only while Folio is open: from the same source, or from the security's own source for the live quote. It is not saved and can be delayed, so its time is shown.",
+    "gapCount_one": "{{count}} without live quote",
+    "gapCount_other": "{{count}} without live quote",
+    "gapsTitle": "Without live quote",
+    "gapsHint": "They count with their last closing price.",
+    "reason": "Reason",
+    "openSettings": "Open quote sources",
+    "lastQuote": "Last {{price}} · {{when}}",
+    "feedLive": "Also has live quotes",
+    "gap": {
+      "manual": "No quote source set",
+      "end-of-day-only": "Source has closing prices only",
+      "needs-login": "Needs a Portfolio Performance login",
+      "needs-key": "Needs an API key",
+      "needs-plan": "Your PP plan has no live quotes",
+      "no-quote": "Source knows no current quote",
+      "closes-missing": "The close of the day before is missing",
+      "rate-limited": "Source is limiting requests, Folio tries again later",
+      "error": "Source does not answer, Folio tries again later"
+    }
+  },
   "quoteSources": {
     "title": "Quote sources",
     "importPrefs": "Import PP preferences",
@@ -1362,9 +1388,9 @@
         "events": "Events",
         "classification": "Classification"
       },
-      "feed": "Historical quotes",
-      "latestFeed": "Latest quote",
-      "sameFeed": "Same as historical quotes",
+      "feed": "Source for closing prices",
+      "latestFeed": "Source for live quote",
+      "sameFeed": "Same as closing prices",
       "feedUrl": "Address (URL)",
       "test": "Test",
       "testNone": "No quotes found.",
@@ -1407,7 +1433,8 @@
       "overwrite": "Overwrite",
       "editPrice": "Edit price of {{date}}",
       "removePrice": "Delete price of {{date}}",
-      "priceRemoved": "Price of {{date}} deleted"
+      "priceRemoved": "Price of {{date}} deleted",
+      "feedHint": "In PP: Historical Quotes"
     },
     "taxonomies": {
       "title": "Classifications",

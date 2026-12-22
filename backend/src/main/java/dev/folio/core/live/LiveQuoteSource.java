@@ -25,12 +25,10 @@ import name.abuchen.portfolio.online.impl.BinanceFuturesUsdsMarginedQuoteFeed;
 import name.abuchen.portfolio.online.impl.BinanceQuoteFeed;
 import name.abuchen.portfolio.online.impl.BitfinexQuoteFeed;
 import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
-import name.abuchen.portfolio.online.impl.FinnhubQuoteFeed;
 import name.abuchen.portfolio.online.impl.GenericJSONQuoteFeed;
 import name.abuchen.portfolio.online.impl.HTMLTableQuoteFeed;
 import name.abuchen.portfolio.online.impl.KrakenQuoteFeed;
 import name.abuchen.portfolio.online.impl.MEXCQuoteFeed;
-import name.abuchen.portfolio.online.impl.SiftingQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
@@ -60,15 +58,9 @@ public final class LiveQuoteSource {
     /** Traded around the clock: what these return is the price of the moment they are asked. */
     private static final Set<String> ALWAYS_OPEN = Set.of(KrakenQuoteFeed.ID, BinanceQuoteFeed.ID,
         BinanceFuturesUsdsMarginedQuoteFeed.ID, BitfinexQuoteFeed.ID, MEXCQuoteFeed.ID, CoinGeckoQuoteFeed.ID);
-    private static final Set<String> OTHERS = Set.of(QuoteSourceCatalog.PP, AlphavantageQuoteFeed.ID,
-        TwelveDataQuoteFeed.ID, FinnhubQuoteFeed.ID, SiftingQuoteFeed.ID);
     /** A page set up for the closing prices is a price history; only one entered for the latest quote is live. */
     private static final Set<String> PAGES = Set.of(GenericJSONQuoteFeed.ID, HTMLTableQuoteFeed.ID);
 
-    /** Exchange suffixes for which PP's feed never asks its service for a latest quote. */
-    static final Set<String> PP_WITHOUT_LATEST = Set.of(
-        "AS", "AT", "BD", "BE", "BR", "CO", "DE", "DU", "F", "HA", "HE", "HM", "IR", "IS", "L", "LS", "MC",
-        "ME", "MI", "MU", "OL", "PA", "PR", "RG", "SC", "ST", "SW", "SX", "TG", "TL", "VI", "VS", "WA");
     private static final String PP_PLAN_WITH_LATEST = "premium";
 
     /** These count requests per day, so they are asked no more often than by PP desktop. */
@@ -146,11 +138,7 @@ public final class LiveQuoteSource {
     private static boolean isLive(QuoteFeed feed, Security security, @Nullable String ticker) {
         String id = feed.getId();
         if (PAGES.contains(id)) return id.equals(security.getLatestFeed());
-        if (QuoteSourceCatalog.PP.equals(id)) {
-            int dot = ticker == null ? -1 : ticker.lastIndexOf('.');
-            return dot < 0 || !PP_WITHOUT_LATEST.contains(ticker.substring(dot + 1));
-        }
-        return feed instanceof YahooFinanceQuoteFeed || ALWAYS_OPEN.contains(id) || OTHERS.contains(id);
+        return QuoteSourceCatalog.isLive(id, ticker);
     }
 
     private @Nullable GapReason missingCredentials(String feedId, @Nullable String ticker) {
