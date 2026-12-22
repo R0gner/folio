@@ -380,6 +380,30 @@ async function checkScrollAfterMask(page, settle, phone, problems) {
   }
 }
 
+/** The × of a notice and of a sheet (in the gallery) sits on the centre line of the first line of text beside it. */
+async function checkCloseButtons(page, baseUrl, problems) {
+  const measure = async (what, button, text) => {
+    await button.waitFor({ timeout: 3000 });
+    const line = await text.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const { top, height } = range.getClientRects()[0];
+      return top + height / 2;
+    });
+    const off = await button.evaluate((el, y) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2 - y, line);
+    if (Math.abs(off) > 1.5) problems.push(`${what}: × is ${off.toFixed(1)} px off the centre of the first line`);
+  };
+  await page.goto(`${baseUrl}/dev/components?tab=primitives`, { waitUntil: 'load' });
+  const notice = page.getByRole('status').filter({ has: page.locator(':scope > button') }).first();
+  await measure('notice', notice.locator(':scope > button'), notice.locator(':scope > div'));
+  await page.goto(`${baseUrl}/dev/components?tab=patterns`, { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Columns', exact: true }).click({ timeout: 3000 });
+  const sheet = page.getByRole('dialog', { name: 'Columns' });
+  await sheet.waitFor({ timeout: 3000 });
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+  await measure('sheet', sheet.getByRole('button', { name: 'Close', exact: true }), sheet.getByRole('heading', { name: 'Columns' }));
+}
+
 /**
  * Reordering by touch (phone, the gallery's column sheet): dragging the first handle past the second row
  * moves that row. The sheet has to stay: its swipe down to close must leave the handle alone.
@@ -542,6 +566,13 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       await settle('[aria-busy="true"]');
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle('[aria-busy="true"]');
+    }
+    // The browser tab names the page, so pages open side by side can be told apart.
+    if (route !== '/dev/components' && !/^.+ · Folio$/.test(await page.title())) problems.push(`browser tab title "${await page.title()}" does not name the page`);
+    if (route === '/dev/components') {
+      await checkCloseButtons(page, baseUrl, problems).catch((e) => problems.push(`close button check stuck: ${e.message}`));
+      await page.goto(baseUrl + route, { waitUntil: 'load' });
+      await settle(null);
     }
     // Desktop: once the page title has scrolled under the top bar, the bar shows it (overview and detail pages alike).
     if (!phone && route !== '/dev/components') {

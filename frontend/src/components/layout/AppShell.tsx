@@ -356,6 +356,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     return { section, open, routes: open ? usable : usable.filter((r) => route.navRoot === r.to), hidden: usable.length === 0 };
   }).filter((s) => !s.hidden);
   const mobileTitle = (isDetailSubView ? detailTitle : openDashboard?.name) || t(route.titleKey);
+  // Names the browser tab, its history entry and a printed PDF.
+  useEffect(() => {
+    document.title = `${mobileTitle} · ${t('app.name')}`;
+  }, [mobileTitle, t]);
 
   // Detail pages show their title large in the content (PageHeader); the bar only picks it up once
   // that large title has scrolled away. Until the header has mounted (loading, lazy chunk) the bar

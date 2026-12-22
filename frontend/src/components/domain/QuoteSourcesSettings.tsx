@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ChevronRight, CircleAlert, CircleCheck, ExternalLink, FileUp, LogIn, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailFields } from '@/components/ui/DetailSheet';
 import { BottomSheet } from '@/components/ui/Dialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { ErrorDetail } from '@/components/ui/ErrorDetail';
@@ -224,7 +225,9 @@ function PpAccountSection({ data }: { data: QuoteSourcesStatus }) {
             <div className="text-xs text-fg-muted">
               {status === 'ok'
                 ? [account.email, planLabel(account.plan, t)].filter(Boolean).join(' · ') || t('quoteSources.ppName')
-                : t('quoteSources.securitiesNeedLogin', { count: needed })}
+                : needed > 0
+                  ? t('quoteSources.securitiesNeedLogin', { count: needed })
+                  : t('quoteSources.loginNotNeeded')}
             </div>
             {status === 'ok' && account.lastCheckAt && (
               <CheckResult
@@ -321,7 +324,18 @@ function CheckResult({ result, at }: { result: string | null; at: string }) {
   );
 }
 
-const hasKey = (s: QuoteSource) => s.keys.some((k) => k.set);
+/** The masked key (monospace) and what is wrong with it, or that there is none. */
+function KeyStatus({ source }: { source: QuoteSource }) {
+  const { t } = useTranslation();
+  const set = source.keys.find((k) => k.set);
+  if (!set) return t(source.securities > 0 && source.required ? 'quoteSources.keyMissing' : 'quoteSources.noKey');
+  return (
+    <>
+      {set.hint ? <span className="font-mono">{set.hint}</span> : t('quoteSources.keySet')}
+      {source.lastCheck && !source.lastCheck.ok && ` · ${t('quoteSources.keyRejected')}`}
+    </>
+  );
+}
 
 /** PP's `plan` claim: "none" for a free account, otherwise the subscription name. */
 function planLabel(plan: string | null, t: (key: string, opts?: Record<string, unknown>) => string): string | null {
@@ -356,16 +370,6 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
   const editing = rows.find((s) => s.id === editingId);
   const configured = rows.filter((s) => s.keys.some((k) => k.set)).length;
 
-  const statusText = useCallback(
-    (s: QuoteSource) => {
-      const set = s.keys.find((k) => k.set);
-      if (set && s.lastCheck && !s.lastCheck.ok) return `${set.hint ?? ''} · ${t('quoteSources.keyRejected')}`;
-      if (set) return set.hint ?? t('quoteSources.keySet');
-      return s.securities > 0 && s.required ? t('quoteSources.keyMissing') : t('quoteSources.noKey');
-    },
-    [t],
-  );
-
   const columns = useMemo<DataTableColumn<QuoteSource>[]>(
     () => [
       // Own column, so the provider names line up with their header.
@@ -385,7 +389,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
         id: 'key',
         header: t('quoteSources.key'),
         cellClassName: 'text-xs text-fg-muted',
-        cell: (s) => <span className={cn(hasKey(s) && 'font-mono')}>{statusText(s)}</span>,
+        cell: (s) => <KeyStatus source={s} />,
       },
       {
         id: 'securities',
@@ -395,7 +399,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
         cell: (s) => (s.securities > 0 ? s.securities : '–'),
       },
     ],
-    [t, statusText],
+    [t],
   );
 
   return (
@@ -416,7 +420,7 @@ function ApiKeysSection({ data }: { data: QuoteSourcesStatus }) {
               <div className="min-w-0">
                 <div className="text-sm font-medium text-fg truncate">{s.name}</div>
                 {stateOf(s) !== 'unused' && (
-                  <div className={cn('text-[11px] text-fg-muted truncate', hasKey(s) && 'font-mono')}>{statusText(s)}</div>
+                  <div className="text-[11px] text-fg-muted truncate"><KeyStatus source={s} /></div>
                 )}
               </div>
             </div>
@@ -453,6 +457,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
   };
   const check = useQuoteSourceMutation(() => api.checkQuoteSourceKey(source.id));
   const writeLock = useWriteLockReason();
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const { locale } = usePortfolio();
   // Enter in a field submits through the Save button, so it shares the button's repeat guard.
   const formId = useId();
@@ -497,6 +502,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
             submit();
           }}
         >
+          {source.id === 'COINGECKO' && <p className="text-xs text-fg-muted">{t('quoteSources.coinGeckoHint')}</p>}
           {source.keys.map((k, i) => (
             <FormField
               key={k.key}
@@ -521,7 +527,7 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
           {anySet && source.securities > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-3">
-                <Button type="button" variant="secondary" size="sm" busy={check.isPending} onClick={() => check.mutate(undefined)}>
+                <Button type="button" variant="secondary" size="sm" className="shrink-0" busy={check.isPending} onClick={() => check.mutate(undefined)}>
                   {t('quoteSources.check')}
                 </Button>
                 {lastCheck && (
@@ -560,11 +566,20 @@ function KeyDialog({ source, onClose }: { source: QuoteSource; onClose: () => vo
               size="sm"
               disabled={Boolean(writeLock) || save.isPending}
               title={writeLock}
-              busy={clear.isPending}
-              onClick={() => clear.mutate(undefined, { onSuccess: onClose })}
+              onClick={() => setConfirmRemove(true)}
             >
               {t('quoteSources.removeKey')}
             </Button>
+            <ConfirmDialog
+              open={confirmRemove}
+              onOpenChange={setConfirmRemove}
+              tone="danger"
+              title={t('quoteSources.removeKeyTitle', { name: source.name })}
+              description={t('quoteSources.removeKeyHint')}
+              confirmLabel={t('quoteSources.removeKey')}
+              busy={clear.isPending}
+              onConfirm={() => clear.mutate(undefined, { onSuccess: onClose, onError: () => setConfirmRemove(false) })}
+            />
           </div>
         )}
         <MutationError mutation={save} onReload={reload} />

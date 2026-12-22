@@ -20,6 +20,7 @@ interface DialogBaseProps {
 
 const OVERLAY = 'fixed inset-0 z-50 bg-black/60';
 
+/** The negative top margins put the × on the centre line of the title's first line, whatever the button's size. */
 function CloseButton({ className, size = 'icon' }: { className?: string; size?: 'icon' | 'iconSm' }) {
   const { t } = useTranslation();
   return (
@@ -132,7 +133,7 @@ export function SheetShell({
                 <RadixDialog.Title className="text-base font-semibold text-fg break-words">{title}</RadixDialog.Title>
                 {subtitle && <div className="mt-1 text-xs text-fg-muted">{subtitle}</div>}
               </div>
-              <CloseButton className="h-11 w-11 -mr-2 -mt-2 shrink-0" />
+              <CloseButton className="h-11 w-11 -mr-2 -mt-2.5 shrink-0" />
             </div>
           )}
           {pinned && <div className="px-5 pb-3">{pinned}</div>}
@@ -208,7 +209,7 @@ export function ModalDialog({
                     <RadixDialog.Description className="text-xs text-fg-muted mt-0.5">{description}</RadixDialog.Description>
                   )}
                 </div>
-                <CloseButton size="iconSm" className="shrink-0" />
+                <CloseButton size="iconSm" className="-mt-1 tap:-mt-2.5 shrink-0" />
               </div>
               <div className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-5 space-y-4">{children}</div>
               {footer && (
@@ -221,7 +222,7 @@ export function ModalDialog({
             <>
               <div className="flex items-start justify-between gap-3">
                 <RadixDialog.Title className="text-base font-semibold text-fg">{title}</RadixDialog.Title>
-                <CloseButton size="iconSm" />
+                <CloseButton size="iconSm" className="-mt-1 tap:-mt-2.5 shrink-0" />
               </div>
               {description && (
                 <RadixDialog.Description className="text-sm text-fg-muted leading-relaxed">

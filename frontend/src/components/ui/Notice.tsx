@@ -40,7 +40,8 @@ export function Notice({ tone = 'info', icon, children, onDismiss, actions, clas
         {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}
       </div>
       {onDismiss && (
-        <Button variant="ghost" size="iconSm" aria-label={t('common.close')} onClick={onDismiss} className="-my-1">
+        // Centred on the first line of the text, at both button sizes, without making a one-line notice taller.
+        <Button variant="ghost" size="iconSm" aria-label={t('common.close')} onClick={onDismiss} className="-my-1.5 tap:-my-3 shrink-0">
           <X className="h-3.5 w-3.5" />
         </Button>
       )}
