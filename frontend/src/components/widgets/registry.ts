@@ -3,6 +3,7 @@ import { allocationWidget } from './AllocationWidget';
 import { calculationWidget } from './CalculationWidget';
 import { contributorsWidget } from './ContributorsWidget';
 import { costsChartWidget } from './CostsChartWidget';
+import { drawdownWidget } from './DrawdownWidget';
 import { earningsCalendarWidget } from './EarningsCalendarWidget';
 import { earningsChartWidget } from './EarningsChartWidget';
 import { earningsListWidget } from './EarningsListWidget';
@@ -26,6 +27,7 @@ const WIDGETS = {
   performance: performanceWidget,
   allocation: allocationWidget,
   monthly: monthlyWidget,
+  drawdown: drawdownWidget,
   earningsChart: earningsChartWidget,
   costsChart: costsChartWidget,
   holdings: holdingsWidget,

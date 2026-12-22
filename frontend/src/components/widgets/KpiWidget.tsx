@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { useLiveTotal } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useOverviewQuery } from '@/hooks/useQueries';
-import { KPI_METRICS, kpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
+import { useOverviewQuery, useRiskQuery } from '@/hooks/useQueries';
+import { KPI_METRICS, kpiFigure, type KpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
+import { RISK_METRICS, riskFigure, type RiskMetric } from '@/lib/riskMetrics';
 import { selectValue, type WidgetContentProps, type WidgetDefinition, type WidgetOptions } from './widget';
 
 const OPTIONS: WidgetDefinition['options'] = [
@@ -12,24 +13,44 @@ const OPTIONS: WidgetDefinition['options'] = [
     kind: 'select',
     key: 'metric',
     labelKey: 'dashboards.options.metric',
-    choices: KPI_METRICS.map((value) => ({ value, labelKey: `dashboards.kpis.${value}` })),
+    choices: [...KPI_METRICS, ...RISK_METRICS].map((value) => ({ value, labelKey: `dashboards.kpis.${value}` })),
     fallback: 'totalValue',
   },
 ];
 
-const metricOf = (options: WidgetOptions) => selectValue({ options: OPTIONS }, options, 'metric') as KpiMetric;
+const metricOf = (options: WidgetOptions) => selectValue({ options: OPTIONS }, options, 'metric') as KpiMetric | RiskMetric;
+
+const isRisk = (metric: KpiMetric | RiskMetric): metric is RiskMetric => RISK_METRICS.some((m) => m === metric);
+
+/** The report behind the figure; only that one is loaded. */
+function useFigureReport(options: WidgetOptions) {
+  const risk = isRisk(metricOf(options));
+  const overviewQuery = useOverviewQuery(!risk);
+  const riskQuery = useRiskQuery(risk);
+  return risk ? riskQuery : overviewQuery;
+}
 
 function KpiContent({ options, title, aside }: WidgetContentProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const { data: report } = useOverviewQuery();
+  const metric = metricOf(options);
+  const { data: overview } = useOverviewQuery(!isRisk(metric));
+  const { data: risk } = useRiskQuery(isRisk(metric));
   const { time: quoteTime } = useLiveTotal();
+
+  let figure: KpiFigure | undefined;
+  if (isRisk(metric)) {
+    const shown = risk && riskFigure(metric, { report: risk, locale, t });
+    figure = shown && { value: shown.value, subValue: shown.notes[0] };
+  } else {
+    figure = overview && kpiFigure(metric, { report: overview, locale, t, quoteTime });
+  }
   return (
     <KpiCard
       label={title}
       aside={aside}
-      {...(report ? kpiFigure(metricOf(options), { report, locale, t, quoteTime }) : { value: '' })}
-      loading={!report}
+      {...(figure ?? { value: '' })}
+      loading={!figure}
       className="flex-1 md:border-none"
     />
   );
@@ -43,6 +64,6 @@ export const kpiWidget: WidgetDefinition = {
   options: OPTIONS,
   placeholderClassName: 'min-h-[92px] md:min-h-[106px]',
   defaultTitle: (options, t) => t(`dashboards.kpis.${metricOf(options)}`),
-  useReport: useOverviewQuery,
+  useReport: useFigureReport,
   Content: KpiContent,
 };

@@ -3461,6 +3461,99 @@
         }
       }
     },
+    "/api/v1/files/{id}/performance/risk" : {
+      "get" : {
+        "operationId" : "getFilesByIdPerformanceRisk",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), or comma-separated: UUIDs of depots, cash accounts and grouped accounts (GET /client-filters), several of them together; and/or taxonomy categories <taxonomyId>:<categoryId>, which narrow them",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "from",
+            "in" : "query",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "to",
+            "in" : "query",
+            "description" : "Last day of the period (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "prices",
+            "in" : "query",
+            "description" : "live: also use the quotes GET /live has loaded; without any the same as stored",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "live",
+                "stored"
+              ],
+              "default" : "stored"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RiskReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/performance/securities" : {
       "get" : {
         "operationId" : "getFilesByIdPerformanceSecurities",
@@ -7938,6 +8031,22 @@
           "payments"
         ]
       },
+      "DrawdownPoint" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "drawdown" : {
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "date",
+          "drawdown"
+        ]
+      },
       "EarningsCalendar" : {
         "type" : "object",
         "properties" : {
@@ -11710,6 +11819,204 @@
           "restoredBackupId",
           "preRestoreBackupId",
           "revision"
+        ]
+      },
+      "RiskFigures" : {
+        "type" : "object",
+        "properties" : {
+          "maxDrawdown" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "maxDrawdownHigh" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "maxDrawdownLow" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "maxDrawdownRecovered" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "longestDrawdown" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/RiskSpan"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "longestRecovery" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/RiskSpan"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "currentDrawdown" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "lastHigh" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "lastHighReturn" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "highestValue" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "highestValueDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "volatility" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "volatilityAnnualized" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "semiVolatility" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "sharpeRatio" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "riskFreeRate" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "maxDrawdown",
+          "maxDrawdownHigh",
+          "maxDrawdownLow",
+          "maxDrawdownRecovered",
+          "longestDrawdown",
+          "longestRecovery",
+          "currentDrawdown",
+          "lastHigh",
+          "lastHighReturn",
+          "highestValue",
+          "highestValueDate",
+          "volatility",
+          "volatilityAnnualized",
+          "semiVolatility",
+          "sharpeRatio",
+          "riskFreeRate"
+        ]
+      },
+      "RiskReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "filter" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "figures" : {
+            "$ref" : "#/components/schemas/RiskFigures"
+          },
+          "series" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DrawdownPoint"
+            }
+          }
+        },
+        "required" : [
+          "fileId",
+          "filter",
+          "currency",
+          "from",
+          "to",
+          "figures",
+          "series"
+        ]
+      },
+      "RiskSpan" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "open" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "from",
+          "to",
+          "days",
+          "open"
         ]
       },
       "SaveAccountingRulesRequest" : {

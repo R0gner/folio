@@ -554,6 +554,37 @@ What each security added to the period's result, best first: every security held
 ```
 `gain` is PP's delta of the security: price gains, realized gains and dividends minus its fees and taxes. `closed` means no shares are left at `to`. `totalGain` equals `kpis.absoluteGain` of `/performance`; `otherGain` is the rest, earned by no security (interest, account fees and taxes, currency gains on cash; also the gap `/performance/calculation` lists as `DIFFERENCE`), so `securitiesGain + otherGain == totalGain`.
 
+### `GET /api/v1/files/{id}/performance/risk`
+Query params: `filter`, `from`, `to`, `currency`.
+
+The figures of PP's risk widgets and its drawdown chart, measured on the accumulated return, so deposits and removals do not count.
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "from": "2023-01-01",
+  "to": "2025-12-31",
+  "figures": {
+    "maxDrawdown": -0.1136719, "maxDrawdownHigh": "2024-06-18", "maxDrawdownLow": "2024-07-30", "maxDrawdownRecovered": "2024-10-16",
+    "longestDrawdown": { "from": "2024-12-04", "to": "2025-07-04", "days": 212, "open": false },
+    "longestRecovery": { "from": "2025-03-03", "to": "2025-07-04", "days": 123, "open": false },
+    "currentDrawdown": -0.0263933, "lastHigh": "2025-11-05", "lastHighReturn": 0.62538,
+    "highestValue": 15668.75, "highestValueDate": "2025-11-05",
+    "volatility": 0.17424641, "volatilityAnnualized": 0.10013867, "semiVolatility": 0.12409973,
+    "sharpeRatio": 1.6521105, "riskFreeRate": 0.0
+  },
+  "series": [ { "date": "2023-01-01", "drawdown": 0.0 } ]
+}
+```
+- Drawdowns are negative fractions; `series` has one entry per day of the period, 0 at a high.
+- `longestDrawdown` runs from a high to the next higher one, `longestRecovery` from a low to the next high; `open` = still going on at `to`. Both, and the `maxDrawdown*` dates, are `null` without any loss. `maxDrawdownRecovered` is `null` until the old high is reached again.
+- `currentDrawdown` is the last value of `series`. PP's widget shows 0 % instead when the return never was above 0 in the period.
+- `volatility` and `semiVolatility` cover the length of the period (PP's "Volatility"), `volatilityAnnualized` one year. They and `sharpeRatio` are `null` with fewer than two trading days to measure.
+- `sharpeRatio` = (IRR − `riskFreeRate`) / `volatilityAnnualized`. `riskFreeRate` is stored in the portfolio file (set in PP desktop), 0 when it has none.
+- `highestValue` is the largest total value in the period, deposits included: PP's "All Time High" widget.
+- Without any holding in the period every figure except `riskFreeRate` is `null` and `series` is empty.
+
 ### `GET /api/v1/files/{id}/performance/securities`
 Query params: `filter`, `from`, `to`, `currency`, `prices`, `costMethod` (`fifo` default, as in PP, or `moving_average`).
 
@@ -1091,7 +1122,7 @@ Value and change of the last trading day with live quotes. Query: `filter`, `cur
 - `quotedAt` is the time of the quote as the source states it, often 15 minutes old; `null` where it states only a day.
 - `dayChange` is computed like in the overview.
 - `gaps[].reason`: `manual`, `end-of-day-only`, `needs-login`, `needs-key`, `needs-plan` (the PP plan has no latest quotes), `no-quote`, `closes-missing` (the close before the quote could not be loaded), `rate-limited`, `error`. Such a security counts with its last stored price.
-- **Reports with the same quotes:** `prices=live` on `overview`, `holdings`, `performance` (also `/calculation`, `/monthly`, `/contributors`, `/securities`), `instruments/{uuid}`, `accounts`, `taxonomies` (also `/history`), `watchlists` and `trades`, and as an argument of their MCP tools. It is the same report, valued with the quotes `/live` has loaded; it loads none itself, and without any it equals `prices=stored` (default). Ask again when `version` has changed. `performance/contributors?from=<day before day>&to=<day>&prices=live` splits `dayChange` by security, the rest is `otherGain`.
+- **Reports with the same quotes:** `prices=live` on `overview`, `holdings`, `performance` (also `/calculation`, `/monthly`, `/contributors`, `/securities`, `/risk`), `instruments/{uuid}`, `accounts`, `taxonomies` (also `/history`), `watchlists` and `trades`, and as an argument of their MCP tools. It is the same report, valued with the quotes `/live` has loaded; it loads none itself, and without any it equals `prices=stored` (default). Ask again when `version` has changed. `performance/contributors?from=<day before day>&to=<day>&prices=live` splits `dayChange` by security, the rest is `otherGain`.
 - Quotes live in memory only: no revision, no save, no activity entry ([ADR 0008](adr/0008-live-quotes.md)). MCP: `folio_get_live_quotes`.
 
 ### `GET /api/v1/files/{id}/live/yahoo-offer`, `POST /api/v1/files/{id}/live/yahoo-offer`

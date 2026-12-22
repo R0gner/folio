@@ -140,7 +140,8 @@ export function useInfiniteLedgerQuery(uuid: string | undefined, pageSize = 50) 
   });
 }
 
-export function useOverviewQuery() {
+/** `enabled`: false for a caller that shows another report right now. */
+export function useOverviewQuery(enabled = true) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
   const { t } = useTranslation();
@@ -158,7 +159,7 @@ export function useOverviewQuery() {
         currency,
         ...live.params,
       }),
-    enabled: Boolean(selectedFileId) && authenticated,
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
@@ -276,6 +277,21 @@ export function useMonthlyReturnsQuery() {
     queryKey: ['performance-monthly', selectedFileId, filter, currency, dateRange.from, dateRange.to],
     queryFn: () => api.getMonthlyReturns(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
     enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Drawdown per day and the risk figures of the selected period. */
+export function useRiskQuery(enabled = true) {
+  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+  const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
+  return useQuery({
+    meta: live.meta,
+    queryKey: ['performance-risk', selectedFileId, filter, currency, dateRange.from, dateRange.to],
+    queryFn: () => api.getRisk(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });

@@ -319,6 +319,54 @@ public final class CoreModels {
         boolean closed
     ) {}
 
+    /**
+     * Risk of a period, measured on the accumulated return (deposits and removals do not count).
+     * Without any holding every figure is null and {@code series} is empty.
+     */
+    public record RiskReport(
+        String fileId,
+        String filter,
+        String currency,
+        LocalDate from,
+        LocalDate to,
+        RiskFigures figures,
+        List<DrawdownPoint> series
+    ) {}
+
+    public record RiskFigures(
+        /** Largest loss from a high to a later low, as a negative fraction; 0 without a loss. */
+        Double maxDrawdown,
+        @Nullable LocalDate maxDrawdownHigh,
+        @Nullable LocalDate maxDrawdownLow,
+        /** First day back at the high before the largest loss; null while that has not happened. */
+        @Nullable LocalDate maxDrawdownRecovered,
+        /** Longest time below a high; null without a loss. */
+        @Nullable RiskSpan longestDrawdown,
+        /** Longest time from a low to the next high; null without a loss. */
+        @Nullable RiskSpan longestRecovery,
+        Double currentDrawdown,
+        @Nullable LocalDate lastHigh,
+        /** Accumulated return on {@code lastHigh}. */
+        Double lastHighReturn,
+        /** Largest total value, deposits included; PP calls it the all-time high. */
+        Double highestValue,
+        @Nullable LocalDate highestValueDate,
+        /** Over the length of the period, like PP's "Volatility"; null with fewer than two trading days. */
+        Double volatility,
+        Double volatilityAnnualized,
+        Double semiVolatility,
+        /** (IRR - risk-free rate) / annualized volatility; null when one of them is undefined. */
+        Double sharpeRatio,
+        /** Of the portfolio file (PP: "Risk free rate of return"), 0 when it sets none. */
+        Double riskFreeRate
+    ) {}
+
+    /** {@code open}: still going on at the end of the period. */
+    public record RiskSpan(LocalDate from, LocalDate to, long days, boolean open) {}
+
+    /** {@code drawdown}: distance to the highest return so far, as a negative fraction; 0 at a high. */
+    public record DrawdownPoint(LocalDate date, double drawdown) {}
+
     /** Performance and dividend metrics per security in a period, like PP's "Performance → Securities". */
     public record SecurityPerformanceReport(
         String fileId,

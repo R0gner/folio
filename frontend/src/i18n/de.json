@@ -209,6 +209,30 @@
       "INDEFINITE": "Unbestimmt",
       "NONE": "Keine",
       "UNKNOWN": "Unbekannt"
+    },
+    "risk": "Risiko",
+    "riskHint": "TTWROR, ohne Einfluss von Einzahlungen",
+    "drawdownChart": "Rückgang im Zeitverlauf",
+    "riskHints": {
+      "maxDrawdown": "Der größte Verlust von einem Hoch bis zu einem späteren Tief (Drawdown).",
+      "currentDrawdown": "Wie weit die Rendite am Ende des Zeitraums unter ihrem letzten Hoch liegt.",
+      "longestDrawdown": "Die längste Zeit, bis ein Hoch wieder übertroffen wurde.",
+      "longestRecovery": "Die längste Zeit von einem Tief bis über das Hoch davor.",
+      "volatility": "Wie stark die täglichen Renditen um ihren Durchschnitt schwanken. Höher heißt unruhiger.",
+      "semiVolatility": "Wie die Volatilität, aber nur für die Tage unter dem Durchschnitt.",
+      "sharpeRatio": "Wie viel Rendite über einer risikofreien Anlage jede Einheit Volatilität gebracht hat. Höher ist besser.",
+      "highestValue": "Der höchste Gesamtwert im Zeitraum, Einzahlungen eingeschlossen."
+    },
+    "riskNotes": {
+      "days_one": "{{count}} Tag",
+      "days_other": "{{count}} Tage",
+      "sinceOpen": "Seit {{from}}, dauert an",
+      "recovered": "aufgeholt am {{date}}",
+      "notRecovered": "noch nicht aufgeholt",
+      "lastHigh": "Letztes Hoch am {{date}}",
+      "returnThen": "Rendite damals {{value}}",
+      "riskFreeRate": "Risikofreier Zins {{rate}}",
+      "riskFreeRateSource": "änderbar in Portfolio Performance"
     }
   },
   "dashboards": {
@@ -315,6 +339,10 @@
       "note": {
         "name": "Notiz",
         "description": "Eigener Text"
+      },
+      "drawdown": {
+        "name": "Rückgang",
+        "description": "Wie weit die Rendite unter ihrem letzten Hoch liegt"
       }
     },
     "options": {
@@ -351,7 +379,13 @@
       "dividends": "Dividenden",
       "interest": "Zinsen",
       "fees": "Gebühren",
-      "taxes": "Steuern"
+      "taxes": "Steuern",
+      "currentDrawdown": "Aktueller Rückgang",
+      "longestDrawdown": "Längster Rückgang",
+      "longestRecovery": "Längste Erholung",
+      "semiVolatility": "Semivolatilität",
+      "sharpeRatio": "Sharpe-Ratio",
+      "highestValue": "Höchster Wert"
     },
     "done": "Fertig",
     "tiles": "Kacheln",

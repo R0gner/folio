@@ -209,6 +209,30 @@
       "INDEFINITE": "Indefinite",
       "NONE": "None",
       "UNKNOWN": "Unknown"
+    },
+    "risk": "Risk",
+    "riskHint": "TTWROR, without the effect of deposits",
+    "drawdownChart": "Drawdown over time",
+    "riskHints": {
+      "maxDrawdown": "The largest loss from a high to a later low.",
+      "currentDrawdown": "How far the return is below its last high at the end of the period.",
+      "longestDrawdown": "The longest time it took to get back above a high.",
+      "longestRecovery": "The longest time from a low back above the high before it.",
+      "volatility": "How much the daily returns swing around their average. Higher means a bumpier ride.",
+      "semiVolatility": "Like volatility, but only for the days below average.",
+      "sharpeRatio": "How much return beyond a risk-free investment each unit of volatility earned. Higher is better.",
+      "highestValue": "The highest total value in the period, deposits included."
+    },
+    "riskNotes": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "sinceOpen": "Since {{from}}, still going on",
+      "recovered": "recovered on {{date}}",
+      "notRecovered": "not recovered yet",
+      "lastHigh": "Last high on {{date}}",
+      "returnThen": "return then {{value}}",
+      "riskFreeRate": "Risk-free rate {{rate}}",
+      "riskFreeRateSource": "can be changed in Portfolio Performance"
     }
   },
   "dashboards": {
@@ -315,6 +339,10 @@
       "note": {
         "name": "Note",
         "description": "Text of your own"
+      },
+      "drawdown": {
+        "name": "Drawdown",
+        "description": "How far the return is below its last high"
       }
     },
     "options": {
@@ -351,7 +379,13 @@
       "dividends": "Dividends",
       "interest": "Interest",
       "fees": "Fees",
-      "taxes": "Taxes"
+      "taxes": "Taxes",
+      "currentDrawdown": "Current drawdown",
+      "longestDrawdown": "Longest drawdown",
+      "longestRecovery": "Longest recovery",
+      "semiVolatility": "Semivolatility",
+      "sharpeRatio": "Sharpe ratio",
+      "highestValue": "Highest value"
     },
     "done": "Done",
     "tiles": "Tiles",
