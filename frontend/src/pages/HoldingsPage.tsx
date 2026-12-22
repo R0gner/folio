@@ -16,6 +16,8 @@ import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
+import { useCsvExportAction } from '@/hooks/useCsvExportAction';
+import { usePageActions } from '@/hooks/usePageActions';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
@@ -97,6 +99,12 @@ export function HoldingsPage() {
   const openSecurity = useOpenSecurity();
   const openAccount = useOpenAccount();
   const prefetchSecurity = usePrefetchSecurity();
+  const exportAction = useCsvExportAction(
+    { kind: 'securities', includeRetired: true },
+    { labelKey: 'export.csvSecurities' },
+  );
+  const pageActions = useMemo(() => (exportAction ? [exportAction] : []), [exportAction]);
+  usePageActions(pageActions);
 
   const [viewMode, setViewMode] = usePersistentState<HoldingsViewMode>('folio.holdings.view', 'list', {
     isValid: isOneOf(VIEW_MODES),

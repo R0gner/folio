@@ -1938,11 +1938,13 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: CSV-Export (Umsätze, Konten/Depots, Wertpapiere, Kurse) im ⋯-Menü; keine Kurs-Matrix und kein VINIS-Format
   api:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: GET /files/{id}/export/csv?kind=transactions|account|securities|prices über PP CSVExporter; keine Kurs-Matrix, kein VINIS
   sources:
   - 'handbuch: en/reference/file/export.md'
   - 'client: ExportWizard'

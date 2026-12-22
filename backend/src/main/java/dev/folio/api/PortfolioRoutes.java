@@ -1,6 +1,7 @@
 package dev.folio.api;
 
 import dev.folio.core.ErrorCode;
+import dev.folio.core.report.CsvExport;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.PortfolioRegistry;
@@ -29,6 +30,9 @@ import dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport;
 import dev.folio.core.ops.WatchlistOps.WatchlistsReport;
 import dev.folio.service.QuoteUpdateService.QuoteRefreshResult;
 import io.javalin.http.Context;
+import io.javalin.http.HandlerType;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -217,6 +221,51 @@ public class PortfolioRoutes {
             ApiParam.oneOf("sortBy", "Sort field", QueryParams.TRADE_SORT_BY, "entryDate"),
             ApiParam.oneOf("sortDir", "Sort direction", QueryParams.SORT_DIR, "desc"));
 
+        api.raw(HandlerType.GET, "/api/v1/files/{id}/export/csv", null, ctx -> {
+            String id = ctx.pathParam("id");
+            String rawKind = ctx.queryParam("kind");
+            if (rawKind == null || rawKind.isBlank()) {
+                throw new dev.folio.service.ServiceExceptions.InvalidQueryException(
+                    "Missing required query parameter 'kind' (expected one of: account, prices, securities, transactions).");
+            }
+            String kind = QueryParams.lowerEnum("kind", rawKind, null, QueryParams.CSV_EXPORT_KINDS);
+            CsvExport.Result csv = switch (kind) {
+                case "transactions" -> {
+                    QueryParams.Range range = range(ctx);
+                    yield calculations.exportTransactionsCsv(id, ctx.queryParam("filter"), range.from(), range.to(),
+                        QueryParams.types(ctx.queryParam("type")), ctx.queryParam("securityUuid"), ctx.queryParam("search"));
+                }
+                case "account" -> {
+                    String uuid = requireParam(ctx, "uuid", "kind=account");
+                    QueryParams.Range range = range(ctx);
+                    yield calculations.exportAccountCsv(id, uuid, range.from(), range.to());
+                }
+                case "securities" -> {
+                    boolean includeRetired = !"false".equalsIgnoreCase(ctx.queryParam("includeRetired"));
+                    yield calculations.exportSecuritiesCsv(id, includeRetired);
+                }
+                case "prices" -> {
+                    String uuid = requireParam(ctx, "uuid", "kind=prices");
+                    yield calculations.exportPricesCsv(id, uuid);
+                }
+                default -> throw new IllegalStateException("Unexpected kind: " + kind);
+            };
+            String ascii = csv.fileName().replaceAll("[^A-Za-z0-9._-]", "_");
+            ctx.header("Content-Disposition", "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''"
+                + URLEncoder.encode(csv.fileName(), StandardCharsets.UTF_8).replace("+", "%20"));
+            ctx.header("Cache-Control", "no-store");
+            ctx.contentType("text/csv; charset=utf-8");
+            ctx.result(csv.bytes());
+        }).query(
+            ApiParam.oneOf("kind", "What to export as CSV", QueryParams.CSV_EXPORT_KINDS, null),
+            FILTER, FROM, TO,
+            ApiParam.string("uuid", "Account/depot UUID (kind=account) or security UUID (kind=prices)"),
+            ApiParam.string("type", "Comma-separated transaction types (kind=transactions)"),
+            ApiParam.string("securityUuid", "Only transactions of this security (kind=transactions)"),
+            ApiParam.string("search", "Text search over security, account, depot and note (kind=transactions)"),
+            ApiParam.bool("includeRetired", "Include retired securities (kind=securities, default true)"))
+            .binary("text/csv");
+
         api.post("/api/v1/files/{id}/quotes/refresh", QuoteRefreshResult.class, ctx -> {
             if (config.readOnly()) {
                 throw new dev.folio.service.ServiceExceptions.ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(),
@@ -250,5 +299,14 @@ public class PortfolioRoutes {
 
     private static int intParam(Context ctx, String param, int fallback, int min, int max) {
         return QueryParams.optionalInt(param, ctx.queryParam(param), fallback, min, max);
+    }
+
+    private static String requireParam(Context ctx, String param, String context) {
+        String val = ctx.queryParam(param);
+        if (val == null || val.isBlank()) {
+            throw new dev.folio.service.ServiceExceptions.InvalidQueryException(
+                "Missing required query parameter '" + param + "' for " + context + ".");
+        }
+        return val.trim();
     }
 }

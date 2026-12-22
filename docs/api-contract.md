@@ -176,6 +176,16 @@ as in `GET /files`. Audited as `FILE_IMPORTED`.
 The file exactly as stored on disk (`Content-Disposition: attachment`), read under the file's read lock
 so a concurrent save is never half-way. Encrypted files stay encrypted.
 
+### `GET /api/v1/files/{id}/export/csv`
+Exports portfolio data as UTF-8 CSV using Portfolio Performance Core's `CSVExporter` (`Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment`, `Cache-Control: no-store`). Available in read-only mode too.
+
+Query params:
+- `kind` (required): one of `transactions`, `account`, `securities`, `prices`.
+- `transactions`: exports matching transactions with optional `filter`, `from`, `to`, `type`, `securityUuid`, `search` (same semantics as `GET /transactions`).
+- `account`: requires `uuid` (cash account or depot UUID; `404 account-not-found` if unknown), optional `from`, `to`.
+- `securities`: exports security master data; optional `includeRetired` (boolean, default `true`).
+- `prices`: requires `uuid` (security UUID; `404 instrument-not-found` if unknown); exports historical closing prices.
+
 ### `DELETE /api/v1/files/{id}`
 Deletes a portfolio file from `FOLIO_DATA_DIR` and unregisters it. Blocked in read-only mode (`403 read-only`). Intentionally **not** exposed over MCP.
 

@@ -7,6 +7,7 @@ import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.*;
 import dev.folio.core.model.Nullable;
+import dev.folio.core.report.CsvExport;
 import dev.folio.core.report.LiveReports;
 import dev.folio.core.report.PeriodReports;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
@@ -229,6 +230,42 @@ public class CalculationService {
         return computeCached(fileId, "trades", filter, null, null, currency, extra,
             client -> adapter.computeTrades(
                 fileId, client, filter, currency, status, securityUuid, sortBy, sortDir));
+    }
+
+    public CsvExport.Result exportTransactionsCsv(String fileId, String filter, LocalDate from, LocalDate to,
+                                                  Set<String> types, String securityUuid, String search) {
+        return computeUncached(fileId, client -> adapter.exportTransactionsCsv(
+            fileId, client, filter, from, to, types, securityUuid, search));
+    }
+
+    public CsvExport.Result exportAccountCsv(String fileId, String ownerUuid, LocalDate from, LocalDate to) {
+        return computeUncached(fileId, client -> adapter.exportAccountCsv(client, ownerUuid, from, to)
+            .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.ACCOUNT_NOT_FOUND,
+                java.util.Map.of("uuid", ownerUuid),
+                "No account or depot with uuid '" + ownerUuid + "' in file '" + fileId + "'.")));
+    }
+
+    public CsvExport.Result exportSecuritiesCsv(String fileId, boolean includeRetired) {
+        return computeUncached(fileId, client -> adapter.exportSecuritiesCsv(fileId, client, includeRetired));
+    }
+
+    public CsvExport.Result exportPricesCsv(String fileId, String securityUuid) {
+        return computeUncached(fileId, client -> adapter.exportPricesCsv(client, securityUuid)
+            .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.INSTRUMENT_NOT_FOUND,
+                java.util.Map.of("uuid", securityUuid),
+                "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
+    }
+
+    private <T> T computeUncached(String fileId, Function<Client, T> compute) {
+        return registry.readLocked(fileId, m -> {
+            try {
+                return compute.apply(m.client());
+            } catch (CoreValidationException e) {
+                throw new InvalidQueryException(e.code(), e.params(), e.getMessage());
+            } catch (IllegalArgumentException e) {
+                throw new InvalidQueryException(e.getMessage());
+            }
+        });
     }
 
     /**

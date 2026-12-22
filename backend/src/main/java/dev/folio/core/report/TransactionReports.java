@@ -33,30 +33,20 @@ public final class TransactionReports {
 
     private TransactionReports() {}
 
-    public static TransactionsPage transactions(String fileId, Client rawClient, String filter,
-                                                LocalDate from, LocalDate to, String requestedCurrency,
-                                                Set<String> types, String securityUuid, String search,
-                                                String sortBy, String sortDir,
-                                                int limit, int offset) {
-        String normalizedFilter = ClientViews.normalizeFilter(filter);
-        String currency = ClientViews.resolveCurrency(rawClient, requestedCurrency);
-        CurrencyConverter converter = ClientViews.createConverter(rawClient, currency);
+    /**
+     * Returns all transactions matching the same scope and filters as {@link #transactions}.
+     * Used by both the paginated report and {@link CsvExport}.
+     */
+    static List<TransactionPair<?>> matchingPairs(Client rawClient, String normalizedFilter,
+                                                  LocalDate from, LocalDate to,
+                                                  Set<String> types, String securityUuid, String search) {
         // Depot/account filters list the real bookings like PP desktop; only category filters need PP's
         // filtered client (weighted, synthetic copies).
         Predicate<TransactionPair<?>> listed = ClientViews.listingFilter(rawClient, normalizedFilter);
         Client client = listed != null ? rawClient : ClientViews.applyFilter(rawClient, normalizedFilter);
 
         String searchLower = search != null && !search.isBlank() ? search.trim().toLowerCase(Locale.ROOT) : null;
-        List<TransactionItem> all = new ArrayList<>();
-
-        // Filtered clients copy cross entries; resolve them on the raw model so counterparty uuids are the
-        // real, writable ones.
-        Map<String, Transaction> raw = new HashMap<>();
-        if (client != rawClient) {
-            for (TransactionPair<?> pair : rawClient.getAllTransactions()) {
-                raw.put(pair.getTransaction().getUUID(), pair.getTransaction());
-            }
-        }
+        List<TransactionPair<?>> matched = new ArrayList<>();
 
         for (TransactionPair<?> pair : client.getAllTransactions()) {
             if (listed != null && !listed.test(pair)) continue;
@@ -88,6 +78,39 @@ public final class TransactionReports {
                     || containsIgnoreCase(tx.getNote(), searchLower);
                 if (!matches) continue;
             }
+
+            matched.add(pair);
+        }
+        return matched;
+    }
+
+    public static TransactionsPage transactions(String fileId, Client rawClient, String filter,
+                                                LocalDate from, LocalDate to, String requestedCurrency,
+                                                Set<String> types, String securityUuid, String search,
+                                                String sortBy, String sortDir,
+                                                int limit, int offset) {
+        String normalizedFilter = ClientViews.normalizeFilter(filter);
+        String currency = ClientViews.resolveCurrency(rawClient, requestedCurrency);
+        CurrencyConverter converter = ClientViews.createConverter(rawClient, currency);
+        boolean isFilteredClient = ClientViews.listingFilter(rawClient, normalizedFilter) == null;
+        List<TransactionPair<?>> pairs = matchingPairs(rawClient, normalizedFilter, from, to, types, securityUuid, search);
+
+        // Filtered clients copy cross entries; resolve them on the raw model so counterparty uuids are the
+        // real, writable ones.
+        Map<String, Transaction> raw = new HashMap<>();
+        if (isFilteredClient) {
+            for (TransactionPair<?> pair : rawClient.getAllTransactions()) {
+                raw.put(pair.getTransaction().getUUID(), pair.getTransaction());
+            }
+        }
+
+        List<TransactionItem> all = new ArrayList<>(pairs.size());
+        for (TransactionPair<?> pair : pairs) {
+            Transaction tx = pair.getTransaction();
+            LocalDate date = tx.getDateTime().toLocalDate();
+            TxOwner owner = TxOwner.of(pair);
+            if (owner == null) continue;
+            Security sec = tx.getSecurity();
 
             Transaction rawTx = raw.getOrDefault(tx.getUUID(), tx);
             CrossEntry cross = rawTx.getCrossEntry();

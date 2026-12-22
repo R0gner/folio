@@ -24,9 +24,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Snackbar } from '@/components/ui/Snackbar';
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
+import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useDraft } from '@/hooks/useDraft';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNewSecurity, useOpenNewSecurity, type NewSecurity } from '@/hooks/useNewSecurity';
+import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
@@ -71,6 +73,9 @@ export function DataSecuritiesPage({ create }: { create?: 'search' | 'hit' | 'ma
   const isSplit = useMediaQuery(FROM_DESKTOP);
   const openNew = useOpenNewSecurity();
   const flow = useNewSecurity();
+  const exportAction = useCsvExportAction({ kind: 'securities', includeRetired: true });
+  const pageActions = useMemo(() => (exportAction ? [exportAction] : []), [exportAction]);
+  usePageActions(pageActions);
   // Desktop split view replaces history on row selection so Back leaves the mask in one click;
   // below lg (single pane), opening the first item pushes so Back returns to the list.
   const open = (next: string, nextTab?: SecurityEditTab) =>

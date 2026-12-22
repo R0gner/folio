@@ -4,7 +4,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 
 ## Sub-features
 
-- `securities-list` lists all securities by name, with retired ones last and badged. The list searches name, ISIN, WKN and ticker. From 1024 px the list sits left and the editor right; below that, one pane at a time.
+- `securities-list` lists all securities by name, with retired ones last and badged. The list searches name, ISIN, WKN and ticker. From 1024 px the list sits left and the editor right; below that, one pane at a time. The `⋯` menu offers `Download as CSV` (`GET /api/v1/files/{id}/export/csv?kind=securities`); Holdings offers `Download securities as CSV` and each security detail page offers `Download quotes as CSV` (`kind=prices&uuid=<uuid>`), all available in read-only mode too.
 - On phones the editor's four tabs (`Master data`, `Quotes`, `Events`, `Classification` / `Stammdaten`, `Kurse`, `Ereignisse`, `Klassifizierung`) grow to fill the row and become a horizontally scrollable strip when their labels need more room; labels are never truncated, and the active tab scrolls into view.
 - `security-master` (tab `Master data` / `Stammdaten`) edits name, ISIN, WKN, ticker, currency (the server refuses it once bookings exist), note and the active flag. `Delete` removes a security that has no bookings and no savings plan, after a confirmation. Ops: `instrument.create|update|delete`.
 - `security-new` (`New security`) starts with an online search; every step is a page of its own, so Back goes step by step and never into a finished search:
