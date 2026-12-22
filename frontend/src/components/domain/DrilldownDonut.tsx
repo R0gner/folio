@@ -253,7 +253,7 @@ export function DrilldownDonut({
   return (
     <>
       {/* Fixed-Height Single Header Row: Root title + inline clickable breadcrumb (ZERO vertical jump) */}
-      <CardHeader className="h-12 py-0 md:py-0 flex-nowrap items-center">
+      <CardHeader className="h-12 md:h-15 py-0 md:pt-3 md:pb-0 flex-nowrap items-center">
         <div className="h-8 flex items-center min-w-0 flex-1 overflow-hidden">
           {trail.length > 0 ? (
             <nav

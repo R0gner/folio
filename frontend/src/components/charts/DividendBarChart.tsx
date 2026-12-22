@@ -3,11 +3,11 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { DividendByMonth, DividendByQuarter, DividendByYear } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { monthStart } from '@/lib/dates';
-import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
+import { formatCompactAxis, formatCurrency } from '@/lib/format';
 import { EChart } from './EChart';
-import { categoryBarXAxis } from './barAxis';
+import { periodBarXAxis } from './barAxis';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
+import { estimatedAxisWidth } from './timeAxis';
 
 export type EarningsGroupMode = 'monthly' | 'quarterly' | 'annual';
 
@@ -35,13 +35,6 @@ export function DividendBarChart({
     const tokens = getChartThemeTokens(theme);
 
     const rows = mode === 'monthly' ? byMonth : mode === 'quarterly' ? byQuarter : byYear;
-
-    const labels =
-      mode === 'monthly'
-        ? byMonth.map((m) => formatDate(monthStart(m.yearMonth), locale, 'monthYear'))
-        : mode === 'quarterly'
-          ? byQuarter.map((q) => t('dividends.quarterLabel', { quarter: q.quarter, year: q.year }))
-          : byYear.map((y) => String(y.year));
 
     const dividendSeries = rows.map((r) => r.dividends);
     const interestSeries = rows.map((r) => r.interest);
@@ -112,7 +105,7 @@ export function DividendBarChart({
           </div>`;
         },
       },
-      xAxis: categoryBarXAxis(labels, tokens),
+      xAxis: periodBarXAxis(rows, { widthPx: estimatedAxisWidth(), tokens, t, locale }),
       yAxis: {
         type: 'value',
         splitLine: { lineStyle: { color: tokens.borderColor, type: 'dashed' } },

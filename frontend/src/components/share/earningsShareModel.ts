@@ -2,8 +2,7 @@ import type { TFunction } from 'i18next';
 import type { CostsResponse, DividendsResponse } from '@/api/types';
 import { getChartThemeTokens } from '@/components/charts/chartTheme';
 import type { EarningsGroupMode } from '@/components/charts/DividendBarChart';
-import { monthStart } from '@/lib/dates';
-import { formatCurrency, formatDate, type DisplayLocale } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import type { ShareFigure, ShareLegendItem, ShareModel, ShareRow, ShareTheme } from '@/lib/shareImage/model';
 import { shareBarOption, WIDE_CHART } from './shareCharts';
 
@@ -15,11 +14,6 @@ const accent = (theme: ShareTheme) => getChartThemeTokens(theme).accent;
 
 function bars<M, Q, Y>(mode: EarningsGroupMode, report: { byMonth: M[]; byQuarter: Q[]; byYear: Y[] }): (M | Q | Y)[] {
   return mode === 'monthly' ? report.byMonth : mode === 'quarterly' ? report.byQuarter : report.byYear;
-}
-
-function barLabel(bar: { year: number; yearMonth?: string; quarter?: number }, t: TFunction, locale: DisplayLocale): string {
-  if (bar.yearMonth) return formatDate(monthStart(bar.yearMonth), locale, 'monthYear');
-  return bar.quarter ? t('dividends.quarterLabel', { quarter: bar.quarter, year: bar.year }) : String(bar.year);
 }
 
 interface ShareInput {
@@ -67,7 +61,7 @@ export function earningsShareModel(report: DividendsResponse, { mode, subtitle }
       option: (theme, locale) =>
         shareBarOption(
           {
-            labels: rows.map((r) => barLabel(r, t, locale)),
+            periods: rows,
             series: [
               { color: positive, values: rows.map((r) => r.dividends) },
               ...(hasInterest ? [{ color: accent, values: rows.map((r) => r.interest) }] : []),
@@ -76,6 +70,7 @@ export function earningsShareModel(report: DividendsResponse, { mode, subtitle }
           },
           theme,
           locale,
+          t,
         ),
     },
     legend: hasInterest ? legend : undefined,
@@ -103,7 +98,7 @@ export function costsShareModel(report: CostsResponse, { mode, subtitle }: Share
     ],
     chart: {
       ...WIDE_CHART,
-      option: (theme, locale) => shareBarOption({ labels: rows.map((r) => barLabel(r, t, locale)), series: [{ color: negative, values: rows.map((r) => r.net) }], currency }, theme, locale),
+      option: (theme, locale) => shareBarOption({ periods: rows, series: [{ color: negative, values: rows.map((r) => r.net) }], currency }, theme, locale, t),
     },
     rows: [...report.bySecurity]
       .sort((a, b) => b.net - a.net)

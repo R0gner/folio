@@ -1,6 +1,7 @@
 import type { EChartsCoreOption } from 'echarts/core';
+import type { TFunction } from 'i18next';
 import type { IsoDate } from '@/api/types';
-import { categoryBarXAxis } from '@/components/charts/barAxis';
+import { periodBarXAxis, type Period } from '@/components/charts/barAxis';
 import { baselineVisualMap, getChartThemeTokens } from '@/components/charts/chartTheme';
 import { timeAxisLabels } from '@/components/charts/timeAxis';
 import { areAmountsHidden, formatCompactAxis, type DisplayLocale } from '@/lib/format';
@@ -64,20 +65,20 @@ export function shareLineOption({ dates, values, baseline, axis, dashed, compare
 }
 
 interface BarChartInput {
-  labels: readonly string[];
+  periods: readonly Period[];
   /** Stacked. */
   series: readonly { color: (theme: ShareTheme) => string; values: readonly number[] }[];
   currency: string;
 }
 
 /** Bars per month, quarter or year. Without amounts they only show how the periods compare, so the scale goes. */
-export function shareBarOption({ labels, series, currency }: BarChartInput, theme: ShareTheme, locale: DisplayLocale): EChartsCoreOption {
+export function shareBarOption({ periods, series, currency }: BarChartInput, theme: ShareTheme, locale: DisplayLocale, t: TFunction): EChartsCoreOption {
   const tokens = getChartThemeTokens(theme);
   const hidden = areAmountsHidden(locale);
   return {
     grid: hidden ? { ...GRID, left: 2 } : GRID,
     xAxis: {
-      ...categoryBarXAxis(labels, tokens),
+      ...periodBarXAxis(periods, { widthPx: SHARE_INNER - 40, tokens, t, locale }),
       axisLine: { show: hidden, lineStyle: { color: tokens.borderColor } },
     },
     yAxis: {
