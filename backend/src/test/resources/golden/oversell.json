@@ -16,6 +16,7 @@
     "irr" : -0.01113406,
     "maxDrawdown" : -0.08224275,
     "volatility" : 0.08364328,
+    "turnoverRate" : 0.22638497,
     "dayChange" : -15.25,
     "dayChangePct" : -0.00314417,
     "dayChangeDate" : "2025-12-31"

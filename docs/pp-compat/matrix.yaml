@@ -3148,16 +3148,21 @@ features:
   weight: 1
   pp_since: 0.51.2
   view:
-    status: partial
-    since: 0.1.3
-    note: offen/geschlossen + Suche; kein Gewinn/Verlust-Filter
+    status: done
+    since: 0.4.0
+    history:
+    - v: 0.1.3
+      status: partial
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.3
-    note: status offen/geschlossen, Sortierung; keine Suche, kein Gewinn/Verlust-Filter
+    status: done
+    since: 0.4.0
+    note: status, result und search
+    history:
+    - v: 0.1.3
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/trades.md'
   - 'client: TradeDetailsView'
@@ -3169,15 +3174,16 @@ features:
   weight: 1
   pp_since: '0.87'
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
+    note: nach Wertpapier oder Klassifizierung mit Summen je Gruppe; Käufe zusammengefasst oder einzeln
   edit:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
-    note: keine Gruppierung
+    status: done
+    since: 0.4.0
+    note: groupBy und lots
   sources:
   - 'handbuch: en/reference/view/reports/performance/trades.md'
   - 'core: TradeGrouping, TradesGroupedByTaxonomy'
@@ -3252,16 +3258,22 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.3
-    note: Anzahl, Gewinnquote, mittlere Haltedauer; keine Turnover-Rate
+    status: done
+    since: 0.4.0
+    note: Turnover-Rate der letzten 12 Monate, als Dashboard-Kachel für jeden Zeitraum
+    history:
+    - v: 0.1.3
+      status: partial
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.3
-    note: Anzahl, Gewinner/Verlierer, Quote, Haltedauer; keine Turnover-Rate
+    status: done
+    since: 0.4.0
+    note: Turnover-Rate im Überblick (turnoverRate)
+    history:
+    - v: 0.1.3
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: WidgetFactory.TRADES_*'

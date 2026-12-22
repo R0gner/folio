@@ -60,6 +60,8 @@ import type {
   TimeframeKey,
   TradeSortField,
   TradesResponse,
+  TradeLots,
+  TradeResultFilter,
   TradeStatusFilter,
   TransactionDraft,
   TransactionsResponse,
@@ -755,7 +757,12 @@ export const api = {
       filter?: string;
       currency?: string;
       status?: TradeStatusFilter;
+      result?: TradeResultFilter;
+      search?: string;
       security?: string;
+      lots?: TradeLots;
+      /** `security` or the id of a taxonomy. The demo has neither groups nor separate lots. */
+      groupBy?: string;
       sortBy?: TradeSortField;
       sortDir?: 'asc' | 'desc';
     } & PriceParams,
@@ -771,6 +778,14 @@ export const api = {
       if (params?.status && params.status !== 'all') {
         const want = params.status.toUpperCase();
         list = list.filter((tr) => tr.status === want);
+      }
+      if (params?.result === 'profit') list = list.filter((tr) => tr.profitLoss > 0);
+      if (params?.result === 'loss') list = list.filter((tr) => tr.profitLoss < 0);
+      const search = params?.search?.trim().toLowerCase();
+      if (search) {
+        list = list.filter((tr) =>
+          [tr.securityName, tr.ticker, tr.portfolioName].some((field) => field?.toLowerCase().includes(search)),
+        );
       }
       const sortBy = params?.sortBy || 'entryDate';
       const dir = params?.sortDir === 'asc' ? 1 : -1;
@@ -831,7 +846,7 @@ export const api = {
         if (cmp !== 0) return cmp * dir;
         return b.entryDate.localeCompare(a.entryDate);
       });
-      const isFiltered = Boolean(params?.security || (params?.status && params.status !== 'all'));
+      const isFiltered = list.length !== full.trades.length;
       const summary = isFiltered
         ? {
             ...full.summary,
@@ -854,7 +869,11 @@ export const api = {
         currency: params?.currency,
         prices: params?.prices,
         status: params?.status,
+        result: params?.result,
+        search: params?.search,
         security: params?.security,
+        lots: params?.lots,
+        groupBy: params?.groupBy,
         sortBy: params?.sortBy,
         sortDir: params?.sortDir,
       })}`,

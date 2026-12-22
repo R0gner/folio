@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.*;
+import dev.folio.core.report.TradeQuery;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -433,7 +434,7 @@ class PortfolioCalculationTest {
 
     @Test
     void computesMatchedFifoTradesWithFilteringAndSorting() {
-        TradesReport allTrades = adapter.computeTrades("sample", client, "all", "EUR", "all", null, "profitLoss", "desc");
+        TradesReport allTrades = adapter.computeTrades("sample", client, "all", "EUR", new TradeQuery("all", null, "profitLoss", "desc"));
         assertTrue(allTrades.summary().totalTrades() > 0, "Sample portfolio should have matched trades");
         assertEquals(allTrades.summary().totalTrades(), allTrades.trades().size());
         assertEquals(
@@ -445,7 +446,7 @@ class PortfolioCalculationTest {
         }
 
         // Filter by status=open
-        TradesReport openOnly = adapter.computeTrades("sample", client, "all", "EUR", "open", null, "entryDate", "asc");
+        TradesReport openOnly = adapter.computeTrades("sample", client, "all", "EUR", new TradeQuery("open", null, "entryDate", "asc"));
         assertTrue(openOnly.trades().stream().allMatch(t -> "OPEN".equals(t.status()) && t.exitDate() == null));
         for (int i = 1; i < openOnly.trades().size(); i++) {
             assertFalse(openOnly.trades().get(i).entryDate().isBefore(openOnly.trades().get(i - 1).entryDate()),
@@ -454,7 +455,7 @@ class PortfolioCalculationTest {
 
         // Filter by specific security UUID
         String targetSecUuid = allTrades.trades().get(0).securityUuid();
-        TradesReport singleSec = adapter.computeTrades("sample", client, "all", "EUR", "all", targetSecUuid, "entryDate", "desc");
+        TradesReport singleSec = adapter.computeTrades("sample", client, "all", "EUR", new TradeQuery("all", targetSecUuid, "entryDate", "desc"));
         assertFalse(singleSec.trades().isEmpty());
         assertTrue(singleSec.trades().stream().allMatch(t -> targetSecUuid.equals(t.securityUuid())));
 
@@ -498,7 +499,7 @@ class PortfolioCalculationTest {
             name.abuchen.portfolio.money.Values.Amount.factorize(1250)));
         sell.insert();
 
-        TradesReport closedReport = adapter.computeTrades("syn", synthetic, "all", "EUR", "closed", null, "entryDate", "desc");
+        TradesReport closedReport = adapter.computeTrades("syn", synthetic, "all", "EUR", new TradeQuery("closed", null, "entryDate", "desc"));
         assertEquals(1, closedReport.summary().totalTrades());
         assertEquals(1, closedReport.summary().closedTrades());
         assertEquals(0, closedReport.summary().openTrades());
@@ -583,7 +584,7 @@ class PortfolioCalculationTest {
 
     @Test
     void winRateCountsOnlyClosedTradesWithAResult() {
-        TradesReport sample = adapter.computeTrades("sample", client, "all", "EUR", "all", null, "entryDate", "desc");
+        TradesReport sample = adapter.computeTrades("sample", client, "all", "EUR", new TradeQuery("all", null, "entryDate", "desc"));
         var s = sample.summary();
         int decided = s.winningTrades() + s.losingTrades();
         assertTrue(decided <= s.closedTrades(), "open trades have no result yet");
@@ -614,7 +615,7 @@ class PortfolioCalculationTest {
         bookTrade(portfolio, account, sec, LocalDate.of(2025, 6, 1), name.abuchen.portfolio.model.PortfolioTransaction.Type.SELL, 100, 1000);
         bookTrade(portfolio, account, sec, LocalDate.of(2025, 7, 1), name.abuchen.portfolio.model.PortfolioTransaction.Type.BUY, 10, 100);
 
-        var summary = adapter.computeTrades("be", synthetic, "all", "EUR", "all", null, "entryDate", "desc").summary();
+        var summary = adapter.computeTrades("be", synthetic, "all", "EUR", new TradeQuery("all", null, "entryDate", "desc")).summary();
         assertEquals(1, summary.closedTrades());
         assertEquals(1, summary.openTrades());
         assertEquals(0, summary.winningTrades());
@@ -638,7 +639,7 @@ class PortfolioCalculationTest {
     @Test
     void tradeSortingAlwaysPlacesNullsLastAndPerformanceExposesCashflows() {
         // Test exitDate desc puts closed trades before open (exitDate == null) trades
-        TradesReport byExitDesc = adapter.computeTrades("sample", client, "all", "EUR", "all", null, "exitDate", "desc");
+        TradesReport byExitDesc = adapter.computeTrades("sample", client, "all", "EUR", new TradeQuery("all", null, "exitDate", "desc"));
         boolean sawNullExit = false;
         for (TradeItem item : byExitDesc.trades()) {
             if (item.exitDate() == null) {
@@ -712,12 +713,12 @@ class PortfolioCalculationTest {
             name.abuchen.portfolio.money.Values.Amount.factorize(510)));
         sell2.insert();
 
-        TradesReport irrDesc = adapter.computeTrades("syn", synthetic, "all", "EUR", "all", null, "irr", "desc");
+        TradesReport irrDesc = adapter.computeTrades("syn", synthetic, "all", "EUR", new TradeQuery("all", null, "irr", "desc"));
         assertEquals(2, irrDesc.trades().size());
         assertNotNull(irrDesc.trades().get(0).irr(), "Highest numeric IRR must be first in desc sort");
         assertNull(irrDesc.trades().get(1).irr(), "Null IRR must be last in desc sort");
 
-        TradesReport irrAsc = adapter.computeTrades("syn", synthetic, "all", "EUR", "all", null, "irr", "asc");
+        TradesReport irrAsc = adapter.computeTrades("syn", synthetic, "all", "EUR", new TradeQuery("all", null, "irr", "asc"));
         assertNotNull(irrAsc.trades().get(0).irr(), "Lowest numeric IRR must be first in asc sort");
         assertNull(irrAsc.trades().get(1).irr(), "Null IRR must be last in asc sort");
 

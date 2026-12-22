@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.*;
+import dev.folio.core.report.TradeQuery;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -112,9 +113,9 @@ class ReportConsistencyTest {
     void tradeIdsAreUniqueAndDoNotDependOnTheStatusFilter() throws Exception {
         PortfolioClientAdapter adapter = new PortfolioClientAdapter();
         Client client = loadSample(adapter);
-        List<TradeItem> all = adapter.computeTrades("sample", client, "all", null, "all", null, null, null).trades();
+        List<TradeItem> all = adapter.computeTrades("sample", client, "all", null, new TradeQuery("all", null, null, null)).trades();
         assertEquals(all.size(), new HashSet<>(all.stream().map(TradeItem::id).toList()).size());
-        List<TradeItem> open = adapter.computeTrades("sample", client, "all", null, "open", null, null, null).trades();
+        List<TradeItem> open = adapter.computeTrades("sample", client, "all", null, new TradeQuery("open", null, null, null)).trades();
         assertFalse(open.isEmpty());
         assertTrue(open.stream().allMatch(t -> all.stream().anyMatch(a -> a.id().equals(t.id()))));
     }

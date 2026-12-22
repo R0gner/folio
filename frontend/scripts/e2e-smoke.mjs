@@ -26,7 +26,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
-import { api, createDashboard, createPlans, detailIds, executablePath, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
+import { api, createDashboard, createPlans, detailIds, executablePath, GROUPED_TRADES, groupTrades, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -256,6 +256,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     // The app shell's main (not the welcome/login screen); the gallery renders standalone.
     const shell = route === '/dev/components' ? 'main' : '#folio-main';
     if (!(await page.locator(shell).count())) problems.push(`${shell} not rendered`);
+    if (route === GROUPED_TRADES) await groupTrades(page, settle, '[aria-busy="true"]');
     // Guard against stuck modal/portal inert state blocking every tap & click in the app (v0.3.1 regression).
     const rootInert = await page.evaluate(() => Boolean(document.getElementById('root')?.inert));
     if (rootInert) problems.push('#root is inert while no modal/select is open');

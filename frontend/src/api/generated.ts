@@ -1286,6 +1286,7 @@ export interface OverviewKpis {
   irr: number | null;
   maxDrawdown: number | null;
   volatility: number | null;
+  turnoverRate: number | null;
   dayChange: number;
   dayChangePct: number | null;
   dayChangeDate: IsoDate | null;
@@ -2018,6 +2019,24 @@ export interface TaxonomyTree {
   categories: TaxonomyCategoryNode[];
 }
 
+export interface TradeGroup {
+  id: string;
+  name: string;
+  path: string[];
+  entryValue: number;
+  exitValue: number;
+  profitLoss: number;
+  returnPct: number | null;
+  irr: number | null;
+  averageHoldingPeriodDays: number;
+  trades: TradeGroupMember[];
+}
+
+export interface TradeGroupMember {
+  tradeId: string;
+  weight: number;
+}
+
 export interface TradeItem {
   id: string;
   securityUuid: string;
@@ -2049,7 +2068,9 @@ export interface TradesReport {
   currency: string;
   status: 'all' | 'open' | 'closed';
   summary: TradesSummary;
+  unfilteredTrades: number;
   trades: TradeItem[];
+  groups: TradeGroup[] | null;
   warnings: TradeWarning[];
 }
 

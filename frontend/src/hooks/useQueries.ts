@@ -26,6 +26,8 @@ import type {
   IsoDate,
   TaxonomyHistoryResponse,
   TradeSortField,
+  TradeLots,
+  TradeResultFilter,
   TradeStatusFilter,
 } from '@/api/types';
 import { toDashboardInput } from '@/lib/dashboards';
@@ -632,39 +634,26 @@ export function useTransactionsTotalQuery(enabled: boolean) {
 
 export function useTradesQuery(params: {
   status?: TradeStatusFilter;
+  result?: TradeResultFilter;
+  search?: string;
   security?: string;
+  lots?: TradeLots;
+  groupBy?: string;
   sortBy?: TradeSortField;
   sortDir?: 'asc' | 'desc';
-}) {
+}, enabled = true) {
   const { selectedFileId, filter, currency } = usePortfolio();
   const { authenticated } = useAuth();
   const live = livePrices();
   return useQuery({
     meta: live.meta,
-    queryKey: [
-      'trades',
-      selectedFileId,
-      filter,
-      currency,
-      params.status ?? 'all',
-      params.security ?? '',
-      params.sortBy ?? 'entryDate',
-      params.sortDir ?? 'desc',
-    ],
-    queryFn: () =>
-      api.getTrades(selectedFileId!, {
-        filter,
-        currency,
-        status: params.status,
-        security: params.security,
-        sortBy: params.sortBy,
-        sortDir: params.sortDir,
-        ...live.params,
-      }),
-    enabled: Boolean(selectedFileId) && authenticated,
+    queryKey: ['trades', selectedFileId, filter, currency, params],
+    queryFn: () => api.getTrades(selectedFileId!, { filter, currency, ...params, ...live.params }),
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
     staleTime: LIST_STALE_TIME,
     gcTime: LIST_GC_TIME,
-    placeholderData: keepPreviousData,
+    // The list stays while a filter, search or sort loads; a security's page never shows another one's trades.
+    placeholderData: params.security ? undefined : keepPreviousData,
   });
 }
 
