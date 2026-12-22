@@ -16,7 +16,7 @@ function ContributorsContent({ title, aside }: WidgetContentProps) {
 
 export const contributorsWidget: WidgetDefinition = {
   icon: Trophy,
-  group: 'lists',
+  group: 'performance',
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: [],

@@ -1286,6 +1286,8 @@ export interface OverviewKpis {
   securitiesValue: number;
   cashValue: number;
   investedCapital: number;
+  absoluteChange: number;
+  netTransfers: number;
   absoluteGain: number;
   unrealizedGain: number;
   realizedGain: number;
@@ -1664,6 +1666,7 @@ export interface RiskFigures {
   lastHighReturn: number | null;
   highestValue: number | null;
   highestValueDate: IsoDate | null;
+  belowHighestValue: number | null;
   volatility: number | null;
   volatilityAnnualized: number | null;
   semiVolatility: number | null;

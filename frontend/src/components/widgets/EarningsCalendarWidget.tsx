@@ -20,7 +20,7 @@ function EarningsCalendarContent({ title, aside }: WidgetContentProps) {
 
 export const earningsCalendarWidget: WidgetDefinition = {
   icon: CalendarDays,
-  group: 'lists',
+  group: 'earnings',
   widths: [12],
   defaultWidth: 12,
   options: [],

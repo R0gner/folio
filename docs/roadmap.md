@@ -67,6 +67,8 @@ User-configurable KPI and chart grid layouts (Overview widgets, custom date rang
 
 Dashboards are Folio's own and live beside the portfolio file ([ADR 0007](adr/0007-dashboards-beside-the-portfolio.md)). A one-time import of PP Desktop's dashboards may follow once Folio has enough widgets.
 
+The tiles cover key figures (value, return, risk, costs), performance, allocation now and over time, holdings by category, target and actual weights, trades, the movers of the last trading day, earnings (also years compared) and securities without new closing prices.
+
 ---
 
 ## `v0.6+` — Price Alerts & Optional Broker Modules

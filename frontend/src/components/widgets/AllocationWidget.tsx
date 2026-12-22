@@ -28,7 +28,7 @@ function AllocationContent({ id, options, title, named, aside }: WidgetContentPr
 
 export const allocationWidget: WidgetDefinition = {
   icon: PieChart,
-  group: 'charts',
+  group: 'holdings',
   widths: [4, 6, 8, 12],
   defaultWidth: 6,
   options: [{ kind: 'taxonomy', key: 'taxonomy', labelKey: 'dashboards.options.taxonomy' }],

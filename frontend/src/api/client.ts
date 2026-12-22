@@ -5,6 +5,7 @@ import type {
   AccountsResponse,
   ImportFileProgress,
   ImportStreamLine,
+  IsoDate,
   LedgerResponse,
   LiveDay,
   LiveReport,
@@ -85,7 +86,7 @@ import type {
   SaveBenchmarksRequest,
   SaveDashboardsRequest,
 } from './generated';
-import { timeframeStart } from '@/lib/dates';
+import { dayBefore, timeframeStart } from '@/lib/dates';
 
 export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -492,7 +493,7 @@ export const api = {
   getContributors: (fileId: string, params?: CommonQueryParams) =>
     IS_DEMO_MODE
       ? fetchDemoJson<ContributorsResponse>(
-          `files/${encodeURIComponent(fileId)}/performance-contributors/${resolveDemoTimeframe(params?.from)}.json`,
+          `files/${encodeURIComponent(fileId)}/performance-contributors/${params?.to && params.from === dayBefore(params.to as IsoDate) ? 'DAY' : resolveDemoTimeframe(params?.from)}.json`,
         )
       : request<ContributorsResponse>(
           `/files/${encodeURIComponent(fileId)}/performance/contributors${buildQuery({

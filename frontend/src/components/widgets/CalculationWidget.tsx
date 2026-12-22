@@ -16,7 +16,7 @@ function CalculationContent({ title, aside }: WidgetContentProps) {
 
 export const calculationWidget: WidgetDefinition = {
   icon: Calculator,
-  group: 'lists',
+  group: 'performance',
   widths: [4, 6, 8, 12],
   defaultWidth: 6,
   options: [],

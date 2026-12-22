@@ -313,6 +313,8 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
     "securitiesValue": 124500.50,
     "cashValue": 3420.15,
     "investedCapital": 95000.00,
+    "absoluteChange": 14320.65,
+    "netTransfers": 6000.00,
     "absoluteGain": 32920.65,
     "unrealizedGain": 29500.50,
     "realizedGain": 1200.00,
@@ -575,7 +577,7 @@ The figures of PP's risk widgets and its drawdown chart, measured on the accumul
     "longestDrawdown": { "from": "2024-12-04", "to": "2025-07-04", "days": 212, "open": false },
     "longestRecovery": { "from": "2025-03-03", "to": "2025-07-04", "days": 123, "open": false },
     "currentDrawdown": -0.0263933, "lastHigh": "2025-11-05", "lastHighReturn": 0.62538,
-    "highestValue": 15668.75, "highestValueDate": "2025-11-05",
+    "highestValue": 15668.75, "highestValueDate": "2025-11-05", "belowHighestValue": -0.0263933,
     "volatility": 0.17424641, "volatilityAnnualized": 0.10013867, "semiVolatility": 0.12409973,
     "sharpeRatio": 1.6521105, "riskFreeRate": 0.0
   },
@@ -587,7 +589,7 @@ The figures of PP's risk widgets and its drawdown chart, measured on the accumul
 - `currentDrawdown` is the last value of `series`. PP's widget shows 0 % instead when the return never was above 0 in the period.
 - `volatility` and `semiVolatility` cover the length of the period (PP's "Volatility"), `volatilityAnnualized` one year. They and `sharpeRatio` are `null` with fewer than two trading days to measure.
 - `sharpeRatio` = (IRR − `riskFreeRate`) / `volatilityAnnualized`. `riskFreeRate` is stored in the portfolio file (set in PP desktop), 0 when it has none.
-- `highestValue` is the largest total value in the period, deposits included: PP's "All Time High" widget.
+- `highestValue` is the largest total value in the period, deposits included: PP's "All Time High" widget. `belowHighestValue` is the distance of the last total value to it, so a removal counts too (unlike `currentDrawdown`); `null` while the value never was above 0.
 - Without any holding in the period every figure except `riskFreeRate` is `null` and `series` is empty.
 
 ### `GET /api/v1/files/{id}/performance/securities`

@@ -1,0 +1,65 @@
+import { Layers } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { ChangeBadge, CompactRow } from '@/components/domain/SecurityRows';
+import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
+import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
+import { useHoldingsQuery } from '@/hooks/useQueries';
+import { formatCurrency, formatPercent } from '@/lib/format';
+import { TaxonomyTile } from './TaxonomyTile';
+import { reportOf, TAXONOMY_OPTION, useTileTaxonomy } from './useTileTaxonomy';
+import type { WidgetContentProps, WidgetDefinition } from './widget';
+
+function useGroupedHoldings(taxonomyId: string | undefined) {
+  return useHoldingsQuery({ to: pastPeriodEnd(usePortfolio().dateRange), groupBy: taxonomyId, ready: Boolean(taxonomyId) });
+}
+
+function HoldingGroupsContent({ options, ...header }: WidgetContentProps) {
+  const { t } = useTranslation();
+  const { filter, locale } = usePortfolio();
+  const taxonomy = useTileTaxonomy(options);
+  const query = useGroupedHoldings(taxonomy.id);
+  return (
+    <TaxonomyTile taxonomy={taxonomy} {...header}>
+      <QueryState
+        query={query}
+        loading={<ListSkeleton rows={4} className="px-3.5 pb-3.5 md:px-5" />}
+        isEmpty={(d) => !d.grouping?.groups.length}
+        emptyTitle={t(filter !== 'all' ? 'holdings.empty' : 'holdings.none')}
+      >
+        {({ grouping, currency }) => (
+          <div className="divide-y divide-border pb-1 md:px-5 md:pb-3">
+            {grouping?.groups.map((group) => (
+              <CompactRow
+                key={group.id}
+                color={group.color}
+                name={group.name}
+                detail={[
+                  formatPercent(group.weight, locale, { isRatio: true, fractionDigits: 1 }),
+                  t('holdings.count', { count: group.holdings.length + group.cashAccounts.length }),
+                ].join(' · ')}
+                value={formatCurrency(group.value, currency, locale)}
+              >
+                <ChangeBadge change={group.unrealizedGainPct} />
+              </CompactRow>
+            ))}
+          </div>
+        )}
+      </QueryState>
+    </TaxonomyTile>
+  );
+}
+
+export const holdingGroupsWidget: WidgetDefinition = {
+  icon: Layers,
+  group: 'holdings',
+  widths: [4, 6, 8, 12],
+  defaultWidth: 6,
+  options: [TAXONOMY_OPTION],
+  placeholderClassName: 'min-h-[300px]',
+  moreTo: '/holdings',
+  useReport: (options) => {
+    const taxonomy = useTileTaxonomy(options);
+    return reportOf(taxonomy, useGroupedHoldings(taxonomy.id));
+  },
+  Content: HoldingGroupsContent,
+};

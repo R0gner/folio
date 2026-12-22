@@ -39,7 +39,9 @@ export function RebalancingView({ taxonomyId }: { taxonomyId: string }) {
             <PositionSection report={report} />
           </>
         ) : (
-          <NoTargets taxonomyId={report.taxonomyId} />
+          <PageSection>
+            <NoTargets taxonomyId={report.taxonomyId} />
+          </PageSection>
         )
       }
     </QueryState>
@@ -56,26 +58,38 @@ function EditWeightsButton({ taxonomyId }: { taxonomyId: string }) {
   );
 }
 
-function NoTargets({ taxonomyId }: { taxonomyId: string }) {
+export function NoTargets({ taxonomyId }: { taxonomyId: string }) {
   const { t } = useTranslation();
   const canWrite = useCanWrite();
   return (
-    <PageSection>
-      <EmptyState
-        title={t('taxonomies.rebalancing.noTargets')}
-        description={t('taxonomies.rebalancing.noTargetsHint')}
-        action={canWrite && <EditWeightsButton taxonomyId={taxonomyId} />}
-      />
+    <EmptyState
+      title={t('taxonomies.rebalancing.noTargets')}
+      description={t('taxonomies.rebalancing.noTargetsHint')}
+      action={canWrite && <EditWeightsButton taxonomyId={taxonomyId} />}
+    />
+  );
+}
+
+/** Figure columns of the category tree, by the width of its card; a narrow one has the weights under the name. */
+const WEIGHT_COLUMN = 'hidden @[36rem]:block w-20 shrink-0 text-right tabular-nums';
+const VALUE_COLUMN = 'hidden @[58rem]:block w-36 shrink-0 text-right tabular-nums text-fg-muted';
+const CHANGE_COLUMN = 'shrink-0 @[36rem]:w-40 text-right tabular-nums whitespace-nowrap';
+
+function TargetSection({ report }: { report: RebalancingReport }) {
+  const { t } = useTranslation();
+  const { locale } = usePortfolio();
+  return (
+    <PageSection
+      title={t('taxonomies.rebalancing.title')}
+      aside={t('taxonomies.rebalancing.assigned', { amount: formatCurrency(report.totalValue, report.currency, locale) })}
+    >
+      <TargetTree report={report} />
     </PageSection>
   );
 }
 
-/** Figure columns of the category tree from md; phones show the weights under the name. */
-const WEIGHT_COLUMN = 'hidden md:block w-20 shrink-0 text-right tabular-nums';
-const VALUE_COLUMN = 'hidden xl:block w-36 shrink-0 text-right tabular-nums text-fg-muted';
-const CHANGE_COLUMN = 'shrink-0 md:w-40 text-right tabular-nums whitespace-nowrap';
-
-function TargetSection({ report }: { report: RebalancingReport }) {
+/** Card content: target and actual weight of every category, with what keeps them from adding up. */
+export function TargetTree({ report }: { report: RebalancingReport }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const canWrite = useCanWrite();
@@ -98,7 +112,7 @@ function TargetSection({ report }: { report: RebalancingReport }) {
               </span>
             )}
           </div>
-          <div className="md:hidden text-xs text-fg-muted tabular-nums truncate">
+          <div className="@[36rem]:hidden text-xs text-fg-muted tabular-nums truncate">
             {t('taxonomies.rebalancing.weightsLine', { target, actual })}
           </div>
         </div>
@@ -114,10 +128,7 @@ function TargetSection({ report }: { report: RebalancingReport }) {
   };
 
   return (
-    <PageSection
-      title={t('taxonomies.rebalancing.title')}
-      aside={t('taxonomies.rebalancing.assigned', { amount: formatCurrency(report.totalValue, currency, locale) })}
-    >
+    <>
       {(!report.weightsComplete || uneven.length > 0) && (
         <Notice
           tone="warning"
@@ -127,10 +138,10 @@ function TargetSection({ report }: { report: RebalancingReport }) {
           {t(report.weightsComplete ? 'taxonomies.rebalancing.weightsOffBelow' : 'taxonomies.rebalancing.weightsOff')}
         </Notice>
       )}
-      <div className="px-1.5 pb-2 md:px-3 [--tree-indent:0.625rem] md:[--tree-indent:1.25rem]">
+      <div className="@container px-1.5 pb-2 md:px-3 [--tree-indent:0.625rem] md:[--tree-indent:1.25rem]">
         <div
           aria-hidden="true"
-          className="hidden md:flex items-center gap-2 pr-3 pb-1.5 text-xs font-medium text-fg-muted border-b border-border"
+          className="hidden @[36rem]:flex items-center gap-2 pr-3 pb-1.5 text-xs font-medium text-fg-muted border-b border-border"
         >
           <span className="flex-1 pl-10">{t('taxonomies.rebalancing.category')}</span>
           <span className={WEIGHT_COLUMN}>{t('taxonomies.rebalancing.target')}</span>
@@ -152,7 +163,7 @@ function TargetSection({ report }: { report: RebalancingReport }) {
           {t('taxonomies.rebalancing.unassigned', { amount: formatCurrency(report.unassignedValue, currency, locale) })}
         </p>
       )}
-    </PageSection>
+    </>
   );
 }
 

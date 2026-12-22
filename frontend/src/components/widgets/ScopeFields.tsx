@@ -21,11 +21,13 @@ interface ScopeFieldsProps {
   /** What happens without a choice: a tile follows its dashboard, a dashboard the app. */
   followPeriod: string;
   followFilter: string;
+  /** False for a tile that shows the same for every period. */
+  withPeriod?: boolean;
   onChange: (patch: { period?: string | null; filter?: string | null }) => void;
 }
 
 /** Period, account or depot, and categories a tile or dashboard fixes, or that it follows. */
-export function ScopeFields({ period, filter, periods, followPeriod, followFilter, onChange }: ScopeFieldsProps) {
+export function ScopeFields({ period, filter, periods, followPeriod, followFilter, withPeriod = true, onChange }: ScopeFieldsProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const { groups, nameOf } = useScopeOptions();
@@ -39,34 +41,36 @@ export function ScopeFields({ period, filter, periods, followPeriod, followFilte
 
   return (
     <>
-      <FormField label={t('timeframes.label')} error={period && !known ? t('dashboards.periodMissing') : null}>
-        {(field) => (
-          <Select value={period ?? FOLLOW} onValueChange={(v) => onChange({ period: v === FOLLOW ? null : v })}>
-            <SelectTrigger {...field} className="w-full">
-              <SelectValue placeholder={period} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={FOLLOW}>{followPeriod}</SelectItem>
-              {TIMEFRAME_KEYS.map((key) => (
-                <SelectItem key={key} value={key}>
-                  {t(`dashboards.periods.${key}`)}
-                </SelectItem>
-              ))}
-              {/* Apart from the presets: the file may have a period with the same name. */}
-              {periods.length > 0 && (
-                <SelectGroup>
-                  <SelectLabel>{t('dashboards.filePeriods')}</SelectLabel>
-                  {periods.map((p) => (
-                    <SelectItem key={p.code} value={p.code}>
-                      {periodLabel(p, t, locale)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              )}
-            </SelectContent>
-          </Select>
-        )}
-      </FormField>
+      {withPeriod && (
+        <FormField label={t('timeframes.label')} error={period && !known ? t('dashboards.periodMissing') : null}>
+          {(field) => (
+            <Select value={period ?? FOLLOW} onValueChange={(v) => onChange({ period: v === FOLLOW ? null : v })}>
+              <SelectTrigger {...field} className="w-full">
+                <SelectValue placeholder={period} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={FOLLOW}>{followPeriod}</SelectItem>
+                {TIMEFRAME_KEYS.map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {t(`dashboards.periods.${key}`)}
+                  </SelectItem>
+                ))}
+                {/* Apart from the presets: the file may have a period with the same name. */}
+                {periods.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel>{t('dashboards.filePeriods')}</SelectLabel>
+                    {periods.map((p) => (
+                      <SelectItem key={p.code} value={p.code}>
+                        {periodLabel(p, t, locale)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+              </SelectContent>
+            </Select>
+          )}
+        </FormField>
+      )}
       <FormField label={t('controls.depotFilter')} error={depot !== null && !offered && otherName === null ? t('dashboards.filterMissing') : null}>
         {(field) => (
           <Select

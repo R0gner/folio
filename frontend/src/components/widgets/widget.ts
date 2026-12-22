@@ -16,8 +16,8 @@ export type WidgetOption =
   /** Free text of several lines. */
   | { kind: 'text'; key: string; labelKey: string };
 
-/** Heading a type is offered under. */
-export const WIDGET_GROUPS = ['figures', 'charts', 'lists', 'text'] as const;
+/** Subject a type is offered under. */
+export const WIDGET_GROUPS = ['figures', 'performance', 'holdings', 'earnings', 'prices', 'text'] as const;
 
 export interface WidgetContentProps {
   /** Id of the tile, unique within its dashboard. */
@@ -46,8 +46,8 @@ export interface WidgetDefinition {
   defaultTitle?: (options: WidgetOptions, t: TFunction) => string;
   /** Page that shows more of the same. */
   moreTo?: string | ((options: WidgetOptions) => string);
-  /** Shows the same for every period and filter, so it offers neither. */
-  unscoped?: true;
+  /** `period`: shows the same for every period, so it offers none; `all`: for every filter, too. */
+  unscoped?: 'period' | 'all';
   /** Text on the page instead of a card. */
   bare?: true;
   /** Content laid out for a full row: the preview beside the arrangement shows it smaller. */

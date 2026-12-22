@@ -1134,7 +1134,8 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
  */
 /**
  * Arranging tiles under real input: a finger on the handle of the phone's list and of the tablet's grid, the
- * mouse anywhere on a tile, the arrow keys; then Undo after removing one, and Discard. Nothing is saved.
+ * mouse anywhere on a tile, the arrow keys; then Undo after removing one, Discard, and a figure found by the
+ * search. Nothing is saved.
  */
 async function checkDashboardEditor(browser, baseUrl, fileId, id) {
   const combo = async (name, viewport, touch) => {
@@ -1187,6 +1188,13 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
       await expectOrder('brought it back', [dragged[1], dragged[0], ...dragged.slice(2)]);
       await page.getByRole('button', { name: 'Discard' }).click();
       await expectOrder('discarded', start);
+      // The search finds a single figure and adds the tile set up with it.
+      await page.getByRole('button', { name: 'Add tile' }).click();
+      await page.getByRole('searchbox', { name: 'Search tiles and figures…' }).fill('sharpe');
+      await page.getByRole('button', { name: /^Sharpe ratio/ }).click();
+      if (name !== 'desktop') await page.getByRole('button', { name: 'Done' }).click();
+      await expectOrder('added a figure found by its name', [...start, 'Move Sharpe ratio (arrow keys)']);
+      await page.getByRole('button', { name: 'Discard' }).click();
     } catch (e) {
       problems.push(`dashboard editor: ${e.message}`);
     }

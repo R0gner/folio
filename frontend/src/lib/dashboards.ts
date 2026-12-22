@@ -91,7 +91,8 @@ const TEMPLATE_TILES: Record<DashboardTemplate, Tile[]> = {
   ].map(kpi),
   earnings: [
     ...['dividends', 'interest', 'realizedGain', 'unrealizedGain'].map(kpi),
-    ['earningsChart', 12],
+    ['earningsChart', 6],
+    ['earningsChart', 6, { per: 'compare' }],
     ['earningsCalendar', 12],
     ['earningsList', 12, { count: '10' }],
   ],
@@ -104,7 +105,7 @@ function newWidgetId(): string {
 }
 
 /** A new tile that follows the dashboard in everything. */
-export function newWidget(type: string, width: WidgetWidth, options: Record<string, string> = {}): DashboardWidget {
+export function newWidget(type: string, width: WidgetWidth, options: Readonly<Record<string, string>> = {}): DashboardWidget {
   return { id: newWidgetId(), type, width, title: null, period: null, filter: null, options };
 }
 

@@ -61,14 +61,14 @@ function WatchlistContent({ options, title, named, aside }: WidgetContentProps) 
 
 export const watchlistWidget: WidgetDefinition = {
   icon: Eye,
-  group: 'lists',
+  group: 'prices',
   widths: [4, 6, 8, 12],
   defaultWidth: 6,
   options: OPTIONS,
   placeholderClassName: 'min-h-[340px]',
   defaultTitle: (options, t) => options.watchlist || t('dashboards.widgets.watchlist.name'),
   moreTo: '/watchlists',
-  unscoped: true,
+  unscoped: 'all',
   useReport: useWatchlistsQuery,
   Content: WatchlistContent,
 };

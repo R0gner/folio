@@ -43,7 +43,7 @@ function SecurityPerformanceWidgetContent({ options, title, aside }: WidgetConte
 
 export const securityPerformanceWidget: WidgetDefinition = {
   icon: Table2,
-  group: 'lists',
+  group: 'performance',
   widths: [6, 8, 12],
   defaultWidth: 12,
   wide: true,

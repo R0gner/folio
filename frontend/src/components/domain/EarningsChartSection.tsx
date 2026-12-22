@@ -13,14 +13,8 @@ import { useShareImage } from '@/hooks/usePageActions';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDividendsQuery } from '@/hooks/useQueries';
-import { todayIsoDate } from '@/lib/dates';
+import { EARNINGS_VIEWS, useEarningsOf, type EarningsView } from '@/hooks/useEarningsOf';
 import { shareSubtitle } from '@/lib/shareImage/subtitle';
-
-const GROUP_MODES: readonly EarningsGroupMode[] = ['monthly', 'quarterly', 'annual'] as const;
-type ChartView = EarningsGroupMode | 'compare';
-const CHART_VIEWS: readonly ChartView[] = [...GROUP_MODES, 'compare'];
-/** Years in the comparison: more lines cannot be told apart on a phone. */
-const COMPARED_YEARS = 5;
 
 /** What the bars stand for; interest only where the period has any. */
 export function EarningsLegend() {
@@ -73,16 +67,9 @@ export function EarningsChart({ mode }: { mode: EarningsGroupMode }) {
   );
 }
 
-/** Whole years up to the end of the period, whatever its start: half a year would not compare. */
-function useComparedYears() {
-  const { to } = usePortfolio().dateRange;
-  const year = Number((to ?? todayIsoDate()).slice(0, 4));
-  return useDividendsQuery({ from: `${year - COMPARED_YEARS}-12-31`, to });
-}
-
 /** The years of the comparison with the colour of their lines. */
-function EarningsComparisonLegend() {
-  const { data } = useComparedYears();
+export function EarningsComparisonLegend() {
+  const { data } = useEarningsOf('compare');
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted tabular-nums">
       {data?.calendar.years.map(({ year }, i) => (
@@ -96,9 +83,9 @@ function EarningsComparisonLegend() {
 }
 
 /** Running earnings of up to five years, each from January on. */
-function EarningsComparison() {
+export function EarningsComparison() {
   const { t } = useTranslation();
-  const query = useComparedYears();
+  const query = useEarningsOf('compare');
   return (
     <CardContent
       className={`px-1 pb-2.5 md:px-4 md:pb-4 transition-opacity duration-150 ${query.isPlaceholderData ? 'opacity-80' : 'opacity-100'}`}
@@ -118,8 +105,8 @@ function EarningsComparison() {
 /** The chart on the earnings page: monthly, quarterly and annual bars, or the years compared. */
 export function EarningsChartSection() {
   const { t } = useTranslation();
-  const [view, setView] = usePersistentState<ChartView>('folio.dividends.group', 'monthly', {
-    isValid: isOneOf(CHART_VIEWS),
+  const [view, setView] = usePersistentState<EarningsView>('folio.dividends.group', 'monthly', {
+    isValid: isOneOf(EARNINGS_VIEWS),
   });
   // The shared image has bars only; the annual ones are the nearest to the comparison.
   const groupMode = view === 'compare' ? 'annual' : view;
@@ -147,7 +134,7 @@ export function EarningsChartSection() {
           value={view}
           onValueChange={setView}
           ariaLabel={t('dividends.chartTitle')}
-          options={CHART_VIEWS.map((value) => ({ value, label: t(`dividends.${value}`) }))}
+          options={EARNINGS_VIEWS.map((value) => ({ value, label: t(`dividends.${value}`) }))}
         />
       }
     >

@@ -12,7 +12,7 @@ export const headingWidget: WidgetDefinition = {
   defaultWidth: 12,
   options: [],
   placeholderClassName: 'min-h-11',
-  unscoped: true,
+  unscoped: 'all',
   bare: true,
   useReport: useNoReport,
   Content: HeadingContent,

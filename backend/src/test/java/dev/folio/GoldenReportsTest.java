@@ -121,6 +121,13 @@ class GoldenReportsTest {
         assertEquals(index.getFinalAccumulatedPercentage(), kpis.path("ttwror").asDouble(), 1e-8, "TTWROR");
         long[] totals = index.getTotals();
         assertEquals(totals[totals.length - 1] / 100.0, kpis.path("endValue").asDouble(), CENT, "end value");
+
+        // PP's widgets "Absolute change" and "Performance neutral transfers"; the first entry is the day before.
+        JsonNode overview = app.get(path(preset, "overview?from=" + FROM + "&to=" + TO)).path("kpis");
+        assertEquals((totals[totals.length - 1] - totals[0]) / 100.0, overview.path("absoluteChange").asDouble(), CENT, "absolute change");
+        long transfers = 0;
+        for (int i = 1; i < index.getTransferals().length; i++) transfers += index.getTransferals()[i];
+        assertEquals(transfers / 100.0, overview.path("netTransfers").asDouble(), CENT, "transfers");
     }
 
     private static String path(String preset, String report) {

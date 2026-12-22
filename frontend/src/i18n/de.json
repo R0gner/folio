@@ -126,7 +126,8 @@
     "compareRemove": "{{name}} nicht mehr vergleichen",
     "compareNoPrices": "keine Kurse",
     "compareLimit": "Höchstens {{max}} Vergleiche",
-    "compareUntil": "bis {{date}}"
+    "compareUntil": "bis {{date}}",
+    "transfersOf": "Ein-/Auszahlungen: {{amount}}"
   },
   "performance": {
     "title": "Performance",
@@ -299,7 +300,7 @@
       },
       "earningsChart": {
         "name": "Erträge im Diagramm",
-        "description": "Dividenden und Zinsen je Monat, Quartal oder Jahr"
+        "description": "Dividenden und Zinsen je Monat, Quartal oder Jahr, oder Jahre im Vergleich"
       },
       "costsChart": {
         "name": "Gebühren und Steuern",
@@ -344,6 +345,30 @@
       "drawdown": {
         "name": "Rückgang",
         "description": "Wie weit die Rendite unter ihrem letzten Hoch liegt"
+      },
+      "allocationHistory": {
+        "name": "Aufteilung im Zeitverlauf",
+        "description": "Anteil oder Wert jeder Kategorie"
+      },
+      "holdingGroups": {
+        "name": "Bestand nach Kategorie",
+        "description": "Wert, Anteil und Gewinn je Kategorie"
+      },
+      "rebalancing": {
+        "name": "Soll und Ist",
+        "description": "Wie weit jede Kategorie von ihrem Zielgewicht entfernt ist"
+      },
+      "dayMovers": {
+        "name": "Größte Bewegungen",
+        "description": "Was das Portfolio am letzten Handelstag bewegt hat"
+      },
+      "trades": {
+        "name": "Trades",
+        "description": "Die letzten geschlossenen oder offenen Trades mit Gewinn"
+      },
+      "quoteStatus": {
+        "name": "Schlusskurse",
+        "description": "Wertpapiere, die keine neuen Kurse bekommen"
       }
     },
     "options": {
@@ -387,7 +412,10 @@
       "semiVolatility": "Semivolatilität",
       "sharpeRatio": "Sharpe-Ratio",
       "highestValue": "Höchster Wert",
-      "turnoverRate": "Umschlagsrate"
+      "turnoverRate": "Umschlagsrate",
+      "absoluteChange": "Wertänderung",
+      "netTransfers": "Ein- und Auszahlungen",
+      "belowHighestValue": "Unter dem höchsten Wert"
     },
     "done": "Fertig",
     "tiles": "Kacheln",
@@ -425,15 +453,30 @@
     "filePeriods": "Zeiträume dieser Datei",
     "groups": {
       "figures": "Zahlen",
-      "charts": "Diagramme",
-      "lists": "Listen",
+      "performance": "Rendite und Trades",
+      "holdings": "Bestand und Aufteilung",
+      "earnings": "Erträge und Kosten",
+      "prices": "Kurse und Sparpläne",
       "text": "Text"
     },
     "firstWatchlist": "Erste Watchlist",
     "watchlistMissing": "Die hier gewählte Watchlist gibt es nicht mehr.",
     "watchlistEmpty": "Diese Watchlist ist leer",
     "noteEmpty": "Diese Notiz hat noch keinen Text.",
-    "compareNone": "Womit verglichen wird, wählst du in der Übersicht."
+    "compareNone": "Womit verglichen wird, wählst du in der Übersicht.",
+    "searchTiles": "Kacheln und Kennzahlen suchen…",
+    "noTileFound": "Keine Kachel passt zu deiner Suche.",
+    "earningsCompared": "Erträge im Jahresvergleich",
+    "moreCategories_one": "+ {{count}} weitere",
+    "moreCategories_other": "+ {{count}} weitere",
+    "trades": {
+      "open": "Offene Trades",
+      "closed": "Geschlossene Trades",
+      "none": {
+        "open": "Keine offenen Trades",
+        "closed": "Keine geschlossenen Trades"
+      }
+    }
   },
   "asOf": {
     "title": "Stichtag",

@@ -72,6 +72,13 @@ const METRICS = {
     value: formatCurrency(f.highestValue, currency, locale),
     notes: f.highestValueDate === null ? [] : [formatDate(f.highestValueDate, locale)],
   }),
+  belowHighestValue: ({ report: { figures: f, currency }, locale }) => ({
+    value: percent(f.belowHighestValue, locale),
+    notes:
+      f.belowHighestValue === null
+        ? []
+        : [`${formatCurrency(f.highestValue, currency, locale)} · ${formatDate(f.highestValueDate, locale)}`],
+  }),
 } satisfies Record<string, (context: RiskContext) => RiskFigure>;
 
 export type RiskMetric = keyof typeof METRICS;

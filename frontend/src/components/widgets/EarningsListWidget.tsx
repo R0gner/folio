@@ -30,7 +30,7 @@ function EarningsListContent({ options, title, aside }: WidgetContentProps) {
 
 export const earningsListWidget: WidgetDefinition = {
   icon: Coins,
-  group: 'lists',
+  group: 'earnings',
   widths: [6, 8, 12],
   defaultWidth: 6,
   options: OPTIONS,

@@ -83,7 +83,7 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
 
 export const performanceWidget: WidgetDefinition = {
   icon: ChartLine,
-  group: 'charts',
+  group: 'performance',
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: OPTIONS,
