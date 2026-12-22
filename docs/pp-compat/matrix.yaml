@@ -2244,16 +2244,19 @@ features:
   weight: 2
   pp_since: '0.68'
   view:
-    status: partial
-    since: 0.1.0
-    note: gestapeltes Flächendiagramm nur absolut (Währung); keine %-Ansicht/Umschaltung wie PP StackedChartViewer
+    status: done
+    since: 0.4.0
+    note: Umschalter Wert/Anteil; negative Kategorien liegen auch im Anteil unter der Nulllinie (PP lässt sie dort weg)
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
   api:
     status: done
     since: 0.1.0
-    note: Kategoriewerte im Zeitverlauf (absolut, % ableitbar)
+    note: Kategoriewerte und Anteile im Zeitverlauf
   sources:
   - 'handbuch: en/reference/view/taxonomies/using-taxonomies.md'
   - 'client: StackedChartViewer, StackedChartActualValueViewer'

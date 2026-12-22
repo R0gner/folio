@@ -931,7 +931,7 @@ Target against actual value of every category, and what to buy or sell to get th
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`
 Query params: `filter`, `from`, `to`, `currency`.
 
-Returns historical category valuations for a single taxonomy over the requested date range (downsampled to at most 140 evenly spaced dates including `from` and `to`, computed via PP's `ClientSnapshot` + `GroupByTaxonomy`). Includes an `Unassigned` (`"$unassigned$"`) series only if non-zero at any sampled date. `values` aligns 1:1 with `dates`. Values are the real net values, negative ones included (a category with a loan or an overdrawn account), so the last point equals `actualValue` from `GET /taxonomies`.
+Returns historical category valuations for a single taxonomy over the requested date range (downsampled to at most 140 evenly spaced dates including `from` and `to`, computed via PP's `ClientSnapshot` + `GroupByTaxonomy`). Includes an `Unassigned` (`"$unassigned$"`) series only if non-zero at any sampled date. `values` aligns 1:1 with `dates`. Values are the real net values, negative ones included (a category with a loan or an overdrawn account), so the last point equals `actualValue` from `GET /taxonomies`. `weights` holds the share of the net total on the same date as a ratio (`null` while that total is zero or negative).
 ```json
 {
   "fileId": "sample",
@@ -947,13 +947,15 @@ Returns historical category valuations for a single taxonomy over the requested 
       "id": "cat-uuid-1",
       "name": "Equity",
       "color": "#4f46e5",
-      "values": [12000.00, 12450.50, 98500.50]
+      "values": [12000.00, 12450.50, 98500.50],
+      "weights": [0.8, 0.8084, 0.77]
     },
     {
       "id": "cat-uuid-2",
       "name": "Cash",
       "color": "#10b981",
-      "values": [3000.00, 2950.00, 29420.15]
+      "values": [3000.00, 2950.00, 29420.15],
+      "weights": [0.2, 0.1916, 0.23]
     }
   ]
 }

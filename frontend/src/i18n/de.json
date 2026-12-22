@@ -596,6 +596,11 @@
     "selectTaxonomy": "Klassifizierung",
     "donutView": "Donut",
     "historyView": "Verlauf",
+    "historyUnit": "Anzeigen als",
+    "unit": {
+      "value": "Wert",
+      "share": "Anteil"
+    },
     "treemapView": "Treemap",
     "categories": "Kategorien",
     "unassigned": "Nicht zugeordnet",

@@ -14,6 +14,7 @@ import dev.folio.core.model.CoreModels.TaxonomyTree;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -136,11 +137,13 @@ public final class TaxonomyReports {
         }
         double[] unassignedSeries = new double[sampleDates.size()];
         boolean hasNonZeroUnassigned = false;
+        double[] totals = new double[sampleDates.size()];
 
         for (int i = 0; i < sampleDates.size(); i++) {
             LocalDate d = sampleDates.get(i);
             ClientSnapshot snap = ClientSnapshot.create(scope.client(), scope.converter(), d);
             GroupByTaxonomy grouped = snap.groupByTaxonomy(taxonomy);
+            totals[i] = PpNumberUtil.money(snap.getMonetaryAssets());
             for (AssetCategory cat : grouped.asList()) {
                 // Negative values (loans, overdrawn accounts) stay: the chart draws them below the zero line.
                 double val = PpNumberUtil.money(cat.getValuation());
@@ -164,17 +167,10 @@ public final class TaxonomyReports {
 
         List<TaxonomyHistoryCategory> categories = new ArrayList<>();
         for (Map.Entry<String, double[]> entry : seriesByTopId.entrySet()) {
-            double[] arr = entry.getValue();
-            boolean anyValue = false;
-            List<Double> vals = new ArrayList<>(arr.length);
-            for (double v : arr) {
-                double r = round2(v);
-                if (r != 0.0) anyValue = true;
-                vals.add(r);
-            }
-            if (!anyValue) continue;
+            List<Double> values = Arrays.stream(entry.getValue()).mapToObj(PpNumberUtil::round2).toList();
+            if (values.stream().allMatch(v -> v == 0.0)) continue;
             CatMeta meta = metaById.get(entry.getKey());
-            categories.add(new TaxonomyHistoryCategory(meta.id(), meta.name(), meta.color(), vals));
+            categories.add(new TaxonomyHistoryCategory(meta.id(), meta.name(), meta.color(), values, weights(entry.getValue(), totals)));
         }
 
         // Sort categories by latest value descending (largest stack at bottom)
@@ -185,12 +181,9 @@ public final class TaxonomyReports {
         });
 
         if (hasNonZeroUnassigned) {
-            List<Double> uVals = new ArrayList<>(unassignedSeries.length);
-            for (double v : unassignedSeries) {
-                uVals.add(round2(v));
-            }
             categories.add(new TaxonomyHistoryCategory(
-                Classification.UNASSIGNED_ID, ReportSupport.UNASSIGNED_NAME, ReportSupport.UNASSIGNED_COLOR, uVals));
+                Classification.UNASSIGNED_ID, ReportSupport.UNASSIGNED_NAME, ReportSupport.UNASSIGNED_COLOR,
+                Arrays.stream(unassignedSeries).mapToObj(PpNumberUtil::round2).toList(), weights(unassignedSeries, totals)));
         }
 
         return Optional.of(new TaxonomyHistoryReport(
@@ -204,6 +197,15 @@ public final class TaxonomyReports {
             sampleDates,
             categories
         ));
+    }
+
+    /** Like PP's `AssetCategory.getShare`, but signed: a loan has a negative share, as in the values. */
+    private static List<Double> weights(double[] values, double[] totals) {
+        List<Double> weights = new ArrayList<>(values.length);
+        for (int i = 0; i < values.length; i++) {
+            weights.add(ReportSupport.share(values[i], totals[i]));
+        }
+        return weights;
     }
 
     private static void mapDescendantsToTop(Classification node, String topId, Map<String, String> out) {
