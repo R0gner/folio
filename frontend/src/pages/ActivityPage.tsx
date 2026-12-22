@@ -397,6 +397,7 @@ export function ActivityPage() {
         }
         confirmLabel={restoreMutation.isPending ? t('activity.restoring') : t('activity.restoreConfirm')}
         cancelLabel={t('import.cancel')}
+        tone="danger"
         busy={restoreMutation.isPending}
         error={restoreMutation.error}
         onConfirm={handleConfirmRestore}

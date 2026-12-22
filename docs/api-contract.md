@@ -1901,6 +1901,7 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "importable": true,
       "duplicate": false,
       "duplicateReason": null,
+      "duplicateOf": null,
       "sameDocumentAs": null,
       "warnings": [],
       "portfolioUuid": "…",
@@ -1922,7 +1923,7 @@ A booking goes to an account in its own currency: the one given for it, else the
 
 `id` names an item by the content of its document and its position in it, so it stays the same when other files join or leave the batch. `importable` is `false` when PP reports an error for the item, as in its import review (`warnings` has PP's message), when `missingTarget` is set, and for `sameDocumentAs`. Such items are never booked; naming one in `items`, or an id the documents do not have, is `422` `import-preview-outdated` and imports nothing. A new security is created only when an imported booking needs it.
 
-`duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
+`duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. `duplicateOf` names the booking of the file: `{ownerUuid, ownerName, date}`, the depot of a purchase, sale or delivery, else the cash account. PP looks for a purchase in its cash account too, so the booking can be in another depot than `portfolioUuid`; one of a savings plan can be up to a few days older. `null` for new items and for `sameDocumentAs`. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
 
 ### `POST /api/v1/files/{id}/import/csv`
 Content-Type: `multipart/form-data`

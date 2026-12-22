@@ -1043,6 +1043,7 @@
     "removeFile": "Remove {{name}}",
     "unsupportedFile": "Only PDF and CSV files are supported.",
     "sameDocumentAs": "Same document as {{name}}",
+    "alreadyBooked": "Already booked: {{place}}",
     "newSecurities": "Not in this file yet",
     "newSecuritiesHint": "The import creates them from the document. Tap one to book on a security you already have, or to add it online with quotes.",
     "assignSecurity": "Choose a security for {{name}}",
@@ -1713,6 +1714,9 @@
     "edit": "Edit",
     "done": "Done",
     "remove": "Remove {{label}}",
+    "removeTitle": "Remove {{label}}?",
+    "removeHint": "It is removed from the portfolio file, so Portfolio Performance no longer lists it either.",
+    "removeConfirm": "Remove",
     "type": {
       "LAST_YEARS_MONTHS": "Last years / months",
       "LAST_DAYS": "Last days",

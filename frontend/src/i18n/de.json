@@ -1043,6 +1043,7 @@
     "removeFile": "{{name}} entfernen",
     "unsupportedFile": "Nur PDF- und CSV-Dateien werden unterstützt.",
     "sameDocumentAs": "Gleiches Dokument wie {{name}}",
+    "alreadyBooked": "Schon gebucht: {{place}}",
     "newSecurities": "Noch nicht in dieser Datei",
     "newSecuritiesHint": "Der Import legt sie aus dem Dokument an. Tippe eines an, um auf ein vorhandenes Wertpapier zu buchen oder es online mit Kursen hinzuzufügen.",
     "assignSecurity": "Wertpapier für {{name}} wählen",
@@ -1713,6 +1714,9 @@
     "edit": "Bearbeiten",
     "done": "Fertig",
     "remove": "{{label}} entfernen",
+    "removeTitle": "{{label}} entfernen?",
+    "removeHint": "Der Zeitraum wird aus der Portfoliodatei entfernt, auch Portfolio Performance zeigt ihn dann nicht mehr an.",
+    "removeConfirm": "Entfernen",
     "type": {
       "LAST_YEARS_MONTHS": "Letzte Jahre / Monate",
       "LAST_DAYS": "Letzte Tage",

@@ -93,6 +93,13 @@ public final class ImportModels {
         @Doc("Security of the file its bookings go to; null: the import creates a new one") @Nullable String securityUuid
     ) {}
 
+    /** Where the booking stands that makes an item a duplicate; it can be in another depot than the item goes to. */
+    public record ImportDuplicateOf(
+        @Doc("Depot of a purchase, sale or delivery, else the cash account") @Nullable String ownerUuid,
+        @Nullable String ownerName,
+        @Doc("Its own date; a booking of a savings plan can be some days off") LocalDate date
+    ) {}
+
     public record ImportedItemPreview(
         @Doc("Stays the same for the same document, whatever else the batch holds; names the item in 'items' of the import")
         String id,
@@ -116,6 +123,8 @@ public final class ImportModels {
         boolean importable,
         boolean duplicate,
         @Nullable String duplicateReason,
+        @Doc("The booking of the file it duplicates; null when it is none, or only a copy of another document")
+        @Nullable ImportDuplicateOf duplicateOf,
         @Doc("Earlier file of the same batch with byte-identical content; such items are never booked")
         @Nullable String sameDocumentAs,
         List<String> warnings,

@@ -951,6 +951,14 @@ export interface HoldingsReport {
   grouping: HoldingsGrouping | null;
 }
 
+export interface ImportDuplicateOf {
+  /** Depot of a purchase, sale or delivery, else the cash account */
+  ownerUuid: string | null;
+  ownerName: string | null;
+  /** Its own date; a booking of a savings plan can be some days off */
+  date: IsoDate;
+}
+
 export interface ImportErrorLine {
   type: 'error';
   problem: ProblemDetail;
@@ -1064,6 +1072,8 @@ export interface ImportedItemPreview {
   importable: boolean;
   duplicate: boolean;
   duplicateReason: string | null;
+  /** The booking of the file it duplicates; null when it is none, or only a copy of another document */
+  duplicateOf: ImportDuplicateOf | null;
   /** Earlier file of the same batch with byte-identical content; such items are never booked */
   sameDocumentAs: string | null;
   warnings: string[];

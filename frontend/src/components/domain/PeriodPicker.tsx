@@ -3,6 +3,7 @@ import { CalendarRange, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ReportingPeriod } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -86,15 +87,16 @@ export function PeriodPicker({
     });
   };
 
-  // The removed row shows a spinner until the file is saved and the list reloaded (about a second).
-  const [removing, setRemoving] = useState<string | null>(null);
+  // Asks first: an undo message would lie under this sheet, out of reach.
+  const [removing, setRemoving] = useState<ReportingPeriod | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const removal = useReportingPeriodMutation();
   const remove = (p: ReportingPeriod) => {
-    setRemoving(p.code);
-    mutation.mutate([{ op: 'reportingPeriod.remove', input: { code: p.code } }], {
+    removal.mutate([{ op: 'reportingPeriod.remove', input: { code: p.code } }], {
       onSuccess: () => {
+        setConfirming(false);
         if (p.code === activeCode) setTimeframe('MAX');
       },
-      onSettled: () => setRemoving(null),
     });
   };
 
@@ -237,19 +239,18 @@ export function PeriodPicker({
                 return (
                   <li
                     key={p.code}
-                    className={cn(
-                      'flex items-center justify-between min-h-[52px] pl-5 pr-3 text-base text-fg',
-                      removing === p.code && 'opacity-60',
-                    )}
+                    className="flex items-center justify-between min-h-[52px] pl-5 pr-3 text-base text-fg"
                   >
                     {label}
                     <Button
                       variant="danger"
                       size="icon"
-                      busy={removing === p.code}
-                      disabled={mutation.isPending && removing !== p.code}
                       aria-label={t('periods.remove', { label })}
-                      onClick={() => remove(p)}
+                      onClick={() => {
+                        removal.reset();
+                        setRemoving(p);
+                        setConfirming(true);
+                      }}
                     >
                       <Trash2 className="h-5 w-5" aria-hidden="true" />
                     </Button>
@@ -266,7 +267,19 @@ export function PeriodPicker({
               ))}
             </OptionList>
           )}
-          <MutationError mutation={mutation} />
+          <ConfirmDialog
+            open={confirming}
+            onOpenChange={setConfirming}
+            title={t('periods.removeTitle', { label: removing ? periodLabel(removing, t, locale) : '' })}
+            description={t('periods.removeHint')}
+            confirmLabel={t('periods.removeConfirm')}
+            tone="danger"
+            busy={removal.isPending}
+            error={removal.error}
+            onConfirm={() => {
+              if (removing) remove(removing);
+            }}
+          />
         </>
       )}
     </BottomSheet>

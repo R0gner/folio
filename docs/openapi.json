@@ -10182,6 +10182,34 @@
           "grouping"
         ]
       },
+      "ImportDuplicateOf" : {
+        "type" : "object",
+        "properties" : {
+          "ownerUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Depot of a purchase, sale or delivery, else the cash account"
+          },
+          "ownerName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Its own date; a booking of a savings plan can be some days off"
+          }
+        },
+        "required" : [
+          "ownerUuid",
+          "ownerName",
+          "date"
+        ]
+      },
       "ImportErrorLine" : {
         "type" : "object",
         "properties" : {
@@ -10624,6 +10652,17 @@
               "null"
             ]
           },
+          "duplicateOf" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/ImportDuplicateOf"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The booking of the file it duplicates; null when it is none, or only a copy of another document"
+          },
           "sameDocumentAs" : {
             "type" : [
               "string",
@@ -10683,6 +10722,7 @@
           "importable",
           "duplicate",
           "duplicateReason",
+          "duplicateOf",
           "sameDocumentAs",
           "warnings",
           "portfolioUuid",
