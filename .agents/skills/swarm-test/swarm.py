@@ -672,6 +672,11 @@ def consolidate_export(st: Store, cfg: dict, outdir: str, existing: list[dict]) 
 def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict:
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    with st.tx() as c:  # check and write in one step: reviewers finish at the same time and must see each other's clusters
+        return import_clusters(st, c, data, task_id)
+
+
+def import_clusters(st: Store, c, data: dict, task_id: str | None) -> dict:
     feature = data.get("feature")
     errors = []
     known = {r["id"]: r for r in st.q("SELECT id, feature FROM findings")}
@@ -725,24 +730,23 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
         errors.append(f"findings of '{feature}' neither clustered nor rejected: {missing}")
     if errors:
         return {"ok": False, "errors": errors}
-    with st.tx() as c:
-        for cl in data.get("clusters", []):
-            prev = c.execute("SELECT finding_ids FROM clusters WHERE key=?", (cl["key"],)).fetchone()
-            fids = sorted(set(json.loads(prev[0]) if prev else []) | set(cl["finding_ids"]))
-            if cl["key"] in joined and cl["verdict"] == "verified":
-                c.execute("UPDATE clusters SET finding_ids=? WHERE key=?", (json.dumps(fids), cl["key"]))
-            else:
-                c.execute("INSERT OR REPLACE INTO clusters(key,feature,title,severity,root_cause,verdict,repro_kind,repro,"
-                          "caught_by,body,existing_issue,needs_decision,finding_ids,task_id,imported_at,kind)"
-                          " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                          (cl["key"], cl.get("feature") or feature or cl["key"].split("/")[0], cl["title"], cl["severity"],
-                           cl.get("root_cause"), cl["verdict"], cl.get("repro_kind"), cl.get("repro"), cl.get("caught_by"),
-                           cl.get("body"), cl.get("existing_issue"), 1 if cl.get("needs_decision") else 0,
-                           json.dumps(fids), task_id, now_ts(), cl.get("kind")))
-            for fid in cl["finding_ids"]:
-                c.execute("UPDATE findings SET cluster_key=?, verdict=? WHERE id=?", (cl["key"], cl["verdict"], fid))
-        for rj in data.get("rejected", []):
-            c.execute("UPDATE findings SET verdict='rejected', verdict_note=? WHERE id=?", (rj.get("reason"), rj["finding_id"]))
+    for cl in data.get("clusters", []):
+        prev = c.execute("SELECT finding_ids FROM clusters WHERE key=?", (cl["key"],)).fetchone()
+        fids = sorted(set(json.loads(prev[0]) if prev else []) | set(cl["finding_ids"]))
+        if cl["key"] in joined and cl["verdict"] == "verified":
+            c.execute("UPDATE clusters SET finding_ids=? WHERE key=?", (json.dumps(fids), cl["key"]))
+        else:
+            c.execute("INSERT OR REPLACE INTO clusters(key,feature,title,severity,root_cause,verdict,repro_kind,repro,"
+                      "caught_by,body,existing_issue,needs_decision,finding_ids,task_id,imported_at,kind)"
+                      " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (cl["key"], cl.get("feature") or feature or cl["key"].split("/")[0], cl["title"], cl["severity"],
+                       cl.get("root_cause"), cl["verdict"], cl.get("repro_kind"), cl.get("repro"), cl.get("caught_by"),
+                       cl.get("body"), cl.get("existing_issue"), 1 if cl.get("needs_decision") else 0,
+                       json.dumps(fids), task_id, now_ts(), cl.get("kind")))
+        for fid in cl["finding_ids"]:
+            c.execute("UPDATE findings SET cluster_key=?, verdict=? WHERE id=?", (cl["key"], cl["verdict"], fid))
+    for rj in data.get("rejected", []):
+        c.execute("UPDATE findings SET verdict='rejected', verdict_note=? WHERE id=?", (rj.get("reason"), rj["finding_id"]))
     return {"ok": True, "clusters": len(data.get("clusters", [])), "rejected": len(data.get("rejected", []))}
 
 

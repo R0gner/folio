@@ -146,7 +146,7 @@ def row(m):
              pct(m["pictures"]["share"]), f"{sp['reported']}/{sp['flaws']}" if sp else "-", pct(m["recall_on_seeds"]),
              "/".join(str(m["phases"].get(r, {}).get("wall_minutes", "-")) for r in ROLES) + f" = {m['wall_minutes']}",
              m["weighted_tokens_m"]]
-    return "| " + " | ".join(map(str, cells)) + " |"
+    return "| " + " | ".join("-" if c is None else str(c) for c in cells) + " |"
 
 
 def main():

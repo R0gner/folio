@@ -513,6 +513,19 @@ class ConsolidationTest(Seeded):
         other.c.close()
         self.assertEqual(self.st.one("SELECT COUNT(*) FROM tasks WHERE role='reviewer'"), 1)
 
+    def test_two_reviewers_importing_at_once_see_each_other(self):
+        path, other, real = self.write({"feature": "holdings", "clusters": [self.cluster()],
+                                        "rejected": [{"finding_id": self.f3, "reason": "setup"}]}), swarm.Store(self.home), swarm.check_class
+        other.c.execute("PRAGMA busy_timeout=0")
+
+        def slow(text):
+            with self.assertRaises(sqlite3.OperationalError):
+                swarm.consolidate_import(other, path, "r-2")
+            return real(text)
+        with mock.patch.object(swarm, "check_class", slow):
+            self.assertTrue(swarm.consolidate_import(self.st, path, "r-1")["ok"])
+        other.c.close()
+
     def test_export_groups_by_feature(self):
         files = swarm.consolidate_export(self.st, self.cfg, os.path.join(self.home, "exp"), [])
         with open(files["holdings"]) as f:

@@ -32,11 +32,36 @@ Few runs and a changing product: read a difference below a third as noise. Compa
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | a, 2026-12-22 | v3.2 | 10 features, 32 of 62 tester tasks (30 cancelled, most of the visual ones among them) | 37 | 5.2 | 1.27 | 98 % | 18 % | 2/8/27 | function 12, layout 12, consistency 4, wording 5, a11y 2, performance 1, wrong-figure 1 | planned 0.5 (20), exploratory 2.7 (12) | 131/240 | 40 % | 9/32 | - | 13/138/-/27 = 174 | 29.0 |
 
+## Which model tests
+
+Three exploratory tasks of run a (all pages on a phone, all pages on a tablet, bookings), repeated on the same commit with the same
+prompts, in the same containers. New = not found anywhere in run a.
+
+| Model | Minutes | Weighted tokens | Findings | of them new |
+|---|---|---|---|---|
+| DeepSeek V4.1 Flash (run a) | 14 / 20 / 20 | 0.55 / 1.04 / 1.19 M | 1 / 3 / 1 | - |
+| Claude Opus 5.6, medium effort | 8 / 14 / 9 | 0.34 / 0.58 / 0.34 M | 5 / 10 / 6 | 16 |
+| Qwen3.8 Max (two of the tasks) | 19 / 13 / - | 0.28 / 0.28 / - M | 0 / 0 / - | 0 |
+
+11 of the 16 new ones were reproduced by hand, all were right, among them a Buy with a fee of -5 stored as fee 0 and an actions
+button outside the screen at 768 px. Tokens of different models do not cost the same: the three Opus tasks would be about 7 $ at API prices.
+
+The design critic on the same ready-made pictures of 12 management pages, against the 9 flaws the spot check had seen there:
+
+| Model | Minutes | Weighted tokens | Points | of the 9 flaws |
+|---|---|---|---|---|
+| DeepSeek V4.1 Flash | 11 | 0.68 M | 7 | 1 |
+| Claude Opus 5.6 | 3 | 0.34 M | 41 (a third of them trifles) | 8 |
+
+Every model could read small text and see an unequal gap in a test picture, so the pictures arrive. The cheap model sees less in them
+and explains away what it sees ("documented intent"); looking at pages side by side helps it, better eyes help more. Hence
+`[roles.explorer]` and `[roles.critic]` on a strong model, planned tasks on the cheap one. One try per task: a direction, not a measurement.
+
 ## What changed between versions, and why
 
 - **v4** (after run a): 17 of the 23 flaws missed in the spot check were on pictures a tester had opened, and exploratory tasks found
   five times as much as planned ones. So: half the tasks exploratory, a written judgement per opened picture, "weak spots" become findings, a
-  design critic that compares pages side by side. Also: reviewers queued once instead of four times, the same cause under two features
+  design critic that compares pages side by side, a stronger model for exploratory tasks. Also: reviewers queued once instead of four times, the same cause under two features
   caught at import, short temp folders (Chrome refuses long socket paths), workers adjustable while running, load limit, seeds as text edits.
 - **v3.2**: visual, design-system and UX checks in the prompts, Antigravity CLI.
 - **v3** (after two runs with 121 raw findings, 79 root causes): features run through the phases independently, a planner with an imported

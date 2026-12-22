@@ -290,8 +290,8 @@
    "edits": [
     {
      "file": "backend/src/main/java/dev/folio/core/report/TradeReports.java",
-     "old": "            ascending ? String.CASE_INSENSITIVE_ORDER : String.CASE_INSENSITIVE_ORDER.reversed());",
-     "new": "            ascending ? Comparator.<String>naturalOrder() : Comparator.<String>reverseOrder());"
+     "old": "        Comparator<String> ciOrdered = Comparator.nullsLast(\n            ascending ? String.CASE_INSENSITIVE_ORDER : String.CASE_INSENSITIVE_ORDER.reversed());",
+     "new": "        Comparator<String> ciOrdered = Comparator.nullsLast(\n            ascending ? Comparator.<String>naturalOrder() : Comparator.<String>reverseOrder());"
     }
    ]
   },

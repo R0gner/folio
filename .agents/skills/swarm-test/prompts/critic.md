@@ -23,4 +23,6 @@ You are the **design critic** of the Folio test swarm. Read `{{RULES}}` first. Y
    --error-class layout|consistency|logic|i18n --actual ... --expected ... --steps "preset, route, width, theme, language"
    --evidence <sheet> --check-hint ...`. One finding per cause, not per page. A doubt about taste is no finding; a
    difference between two pages is one even when each page looks fine alone.
+   Record the 20 points a user would notice first; put small ones of one form together. Severity medium only when
+   something is cut off, wrong, misleading or visibly broken.
 5. Clean up the instance, then `{{SWARM}} done {{TASK_ID}} --file {{WORKDIR}}/looks.md`.

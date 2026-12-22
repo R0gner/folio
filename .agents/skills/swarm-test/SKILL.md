@@ -73,8 +73,8 @@ The tester runs as your user id and sees the swarm home (writable: queue databas
 
 Prove the isolation before the first run: note some addresses that answer on the host (loopback, the bridge gateway,
 the LAN and VPN address, another container, the live instance), check them from a plain container on `folio-swarm`
-(many will answer), then through `run-tester.sh` (none may). Then run one tester task as a smoke test. Planners and
-reviewers are not isolated: they run with the operator's rights and only the prompt keeps them off other instances.
+(many will answer), then through `run-tester.sh` (none may). Then run one tester task as a smoke test. Planners,
+reviewers, critics and explorers started by a plain host command are not isolated: they run with the operator's rights and only the prompt keeps them off other instances.
 
 ## 2. Configure roles
 
