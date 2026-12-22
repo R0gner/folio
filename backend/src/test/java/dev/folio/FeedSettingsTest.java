@@ -91,6 +91,47 @@ class FeedSettingsTest {
         assertFalse(app.changes(update(uuid, "{\"GENERIC-JSON-FACTOR\":\"\"}"), 200).get("changed").asBoolean());
     }
 
+    /** Swarm finding E16: another factor rescales the newest close only, as in PP core; the rest is loaded again on request. */
+    @Test
+    void anotherFactorIsReportedAndTheHistoryLoadedAgain() throws Exception {
+        json("/three", "{\"data\":[{\"d\":\"15.12.2025\",\"c\":37.5},{\"d\":\"16.12.2025\",\"c\":37.9},{\"d\":\"17.12.2025\",\"c\":38.04}]}");
+        String paths = "\"GENERIC-JSON-DATE\":\"$.data[*].d\",\"GENERIC-JSON-CLOSE\":\"$.data[*].c\",\"GENERIC-JSON-DATE-FORMAT\":\"dd.MM.yyyy\"";
+        String uuid = app.changes("{\"changes\":[{\"op\":\"instrument.create\",\"input\":{\"name\":\"JSON AG\",\"currency\":\"EUR\",\"fetchQuotes\":true,"
+            + "\"feed\":\"GENERIC-JSON\",\"feedUrl\":\"" + url + "/three\",\"feedProperties\":{" + paths + "}}}]}", 200)
+            .get("results").get(0).get("uuid").asText();
+        app.changes("{\"changes\":[{\"op\":\"instrument.setPrices\",\"input\":{\"uuid\":\"" + uuid
+            + "\",\"prices\":[{\"date\":\"2025-12-01\",\"close\":36}]}}]}", 200);
+        String test = "/api/v1/files/sample/instruments/test-feed";
+        assertTrue(app.json("POST", test, "{\"uuid\":\"" + uuid + "\"}", 200).get("historyDiffers").isNull());
+
+        String half = "{\"GENERIC-JSON-FACTOR\":\"0.5\"}";
+        JsonNode differs = app.json("POST", test, "{\"uuid\":\"" + uuid + "\",\"feedProperties\":" + half + "}", 200).get("historyDiffers");
+        assertEquals("2025-12-16", differs.get("date").asText());
+        assertEquals(37.9, differs.get("stored").asDouble());
+        assertEquals(18.95, differs.get("offered").asDouble());
+
+        JsonNode saved = app.changes("{\"changes\":[{\"op\":\"instrument.update\",\"input\":{\"uuid\":\"" + uuid
+            + "\",\"fetchQuotes\":true,\"feedProperties\":" + half + "}}]}", 200);
+        assertEquals(37.9, saved.at("/results/0/result/historyDiffers/stored").asDouble(), saved.toString());
+        assertEquals(java.util.List.of(36.0, 37.5, 37.9, 19.02), closes(uuid), "PP core overwrites the last stored day only");
+        assertFalse(app.json("POST", test, "{\"uuid\":\"" + uuid + "\"}", 200).get("historyDiffers").isNull(), "still reported");
+
+        String reload = "{\"changes\":[{\"op\":\"instrument.refreshQuotes\",\"input\":{\"uuid\":\"" + uuid + "\",\"replaceHistory\":true}}]}";
+        app.changes(reload, 200);
+        assertEquals(java.util.List.of(18.75, 18.95, 19.02), closes(uuid));
+        assertTrue(app.json("POST", test, "{\"uuid\":\"" + uuid + "\"}", 200).get("historyDiffers").isNull());
+
+        // A source without an answer costs nothing
+        json("/empty", "{\"data\":[]}");
+        app.changes("{\"changes\":[{\"op\":\"instrument.update\",\"input\":{\"uuid\":\"" + uuid + "\",\"feedUrl\":\"" + url + "/empty\"}}]}", 200);
+        assertEquals("no-new-quotes", app.changes(reload, 200).at("/warnings/0/code").asText());
+        assertEquals(java.util.List.of(18.75, 18.95, 19.02), closes(uuid));
+    }
+
+    private java.util.List<Double> closes(String uuid) throws Exception {
+        return onDisk(uuid).getPrices().stream().map(p -> p.getValue() / Values.Quote.divider()).toList();
+    }
+
     @Test
     void unknownPropertiesAndValuesAreRefused() throws Exception {
         String uuid = app.get("/api/v1/files/sample/instruments").get("instruments").get(0).get("uuid").asText();

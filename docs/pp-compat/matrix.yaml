@@ -685,7 +685,7 @@ features:
   api:
     status: done
     since: 0.1.0
-    note: POST /quotes/refresh; ab 0.2.8 einzeln per instrument.refreshQuotes; ab 0.3.4 ersetzt eine umbasierte Reihe (Eurostat HICP) wie PP
+    note: POST /quotes/refresh; ab 0.2.8 einzeln per instrument.refreshQuotes; ab 0.3.4 ersetzt eine umbasierte Reihe (Eurostat HICP) wie PP; replaceHistory laedt den ganzen Verlauf neu (PP - alle Kurse loeschen und neu abrufen)
   sources:
   - 'handbuch: en/reference/online.md'
   - 'client: UpdateQuotesHandler, UpdatePricesJob'

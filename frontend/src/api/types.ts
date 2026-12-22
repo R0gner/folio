@@ -127,6 +127,7 @@ export type {
   SecurityQuoteStatus,
   FeedTestInput,
   FeedTestResult,
+  HistoryDifference,
   ClientFiltersReport as ClientFiltersResponse,
   ClientFilterState,
   ReportingPeriodsReport as ReportingPeriodsResponse,

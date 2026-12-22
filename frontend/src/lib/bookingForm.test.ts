@@ -154,7 +154,7 @@ describe('exchange rate and currencies (swarm finding E15)', () => {
     editing: false,
   };
   const start: BookingValues = { ...EMPTY_BOOKING, date: '2026-01-02', securityUuid: 'us', portfolioUuid: 'p', accountUuid: 'eur' };
-  const type = (v: BookingValues, ...edits: Partial<BookingValues>[]) => edits.reduce((now, edit) => editBooking(now, edit, 'de', currencies), v);
+  const type = (v: BookingValues, ...edits: Partial<BookingValues>[]) => edits.reduce<BookingValues>((now, edit) => editBooking(now, edit, 'de', currencies), v);
   const missing = (v: BookingValues, c = currencies) => missingField(v, 'de', ratePair(v, c));
   const buy = type(start, { shares: '4' }, { price: '150,25' }, { fxRate: '0,92' });
 
@@ -226,7 +226,7 @@ describe('exchange rate and currencies (swarm finding E15)', () => {
     const stored = fromDraft({ ...draft, amount: 552.92, fees: null, fxRate: 0.92, securityUuid: 'us', accountUuid: 'eur' }, 'de');
     const editing = { ...currencies, editing: true, origin: { values: stored, currency: 'EUR' } };
     const save = (...edits: Partial<BookingValues>[]) => {
-      const v = edits.reduce((now, edit) => editBooking(now, edit, 'de', editing), stored);
+      const v = edits.reduce<BookingValues>((now, edit) => editBooking(now, edit, 'de', editing), stored);
       return toChanges(v, 'de', editing, { uuid: 'u', values: stored })[0]?.input;
     };
 

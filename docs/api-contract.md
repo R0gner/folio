@@ -1519,8 +1519,11 @@ knows (empty = free text).
 ### `POST /api/v1/files/{id}/instruments/test-feed`
 Tries a quote feed configuration without saving anything (MCP: `folio_test_quote_feed`). Body: optional
 `uuid` of an existing security plus overrides `feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `feedProperties`, `ticker`, `isin`, `wkn`, `currency`.
-Response: `{ "feed", "priceCount", "firstDate", "lastDate", "lastPrices": [{ "date", "close" }], "errors": [], "latest": { "feed", "price": { "date", "close" }, "errors": [] } }`.
+Response: `{ "feed", "priceCount", "firstDate", "lastDate", "lastPrices": [{ "date", "close" }], "errors": [], "latest": { "feed", "price": { "date", "close" }, "errors": [] }, "historyDiffers": { "date", "stored", "offered" } }`.
 `latest` is `null` unless the security has a feed of its own for the latest quote; its `price` is `null` when that feed has none.
+`historyDiffers` is `null` unless the closes of the existing security clearly differ (more than 5 % on at least half of the newest five common days before today)
+from the stored ones, e.g. after another factor. Like PP, a refresh adds new days and overwrites the last stored one only, so the series would get a jump;
+`instrument.update` with `fetchQuotes` returns the same field in its result, and `instrument.refreshQuotes` with `replaceHistory` loads the history again.
 `422` for an unknown feed or property, and when both feeds are `MANUAL`.
 
 ### `PUT /api/v1/files/{id}/instruments/{uuid}/taxonomies`
@@ -2003,7 +2006,7 @@ Response `200`:
 | `instrument.delete` | `uuid` (only without transactions and savings plans) |
 | `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |
 | `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |
-| `instrument.refreshQuotes` | `uuid` (download closing prices and the latest quote from the security's feeds now, see section 14) |
+| `instrument.refreshQuotes` | `uuid` (download closing prices and the latest quote from the security's feeds now, see section 14), optional `replaceHistory` (`true` = load the whole history and store it in place of the closing prices there are; days the feed does not have are dropped, and nothing changes when it answers with an error or without prices) |
 | `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` (a split needs the ratio new:old shares, e.g. `2:1`) |
 | `instrument.split` | `uuid`, `date` (ex-date), `newShares`, `oldShares`, optional `adjustTransactions`, `adjustPrices` (both default true): converts the shares of bookings and the prices before the ex-date like PP's split wizard and records the `STOCK_SPLIT` event; a ratio that leaves a booking with 0 shares is refused |
 | `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` (needed only when events with different details match; of identical events one is deleted) |
