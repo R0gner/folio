@@ -411,6 +411,30 @@ public final class CoreModels {
     /** {@code drawdown}: distance to the highest return so far, as a negative fraction; 0 at a high. */
     public record DrawdownPoint(LocalDate date, double drawdown) {}
 
+    /**
+     * Series of PP's statement of assets chart, one entry per day of {@code dates}; empty without any holding.
+     * {@code earnings}, {@code fees} and {@code taxes} are running totals from the start of the period.
+     */
+    public record WealthReport(
+        String fileId,
+        String filter,
+        String currency,
+        LocalDate from,
+        LocalDate to,
+        List<LocalDate> dates,
+        List<Double> totalValue,
+        /** Value at the start of the period plus deposits, minus removals since. */
+        List<Double> investedCapital,
+        /** PP's delta: {@code totalValue} minus {@code investedCapital}. */
+        List<Double> gain,
+        /** Dividends and interest before taxes, interest charges subtracted. */
+        List<Double> earnings,
+        /** Fees paid, refunds subtracted. */
+        List<Double> fees,
+        /** Taxes paid, refunds subtracted. */
+        List<Double> taxes
+    ) {}
+
     /** Performance and dividend metrics per security in a period, like PP's "Performance → Securities". */
     public record SecurityPerformanceReport(
         String fileId,

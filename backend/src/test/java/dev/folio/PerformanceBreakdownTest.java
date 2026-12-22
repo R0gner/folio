@@ -15,6 +15,7 @@ import dev.folio.core.model.CoreModels.ContributorsReport;
 import dev.folio.core.model.CoreModels.MonthlyReturnsReport;
 import dev.folio.core.model.CoreModels.PerformanceCalculation;
 import dev.folio.core.model.CoreModels.PerformanceKpis;
+import dev.folio.core.model.CoreModels.WealthReport;
 import dev.folio.core.model.CoreModels.YearReturns;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -194,6 +195,70 @@ class PerformanceBreakdownTest {
                 }
             }
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sample", "edge-basic", "retired", "oversell", "plans", "multi-currency"})
+    void theLastDayOfTheWealthSeriesIsTheCalculation(String file) throws Exception {
+        Client c = file.equals("sample") ? client : preset(file);
+        List<String> filters = new ArrayList<>(List.of("all"));
+        c.getPortfolios().forEach(p -> filters.add(p.getUUID()));
+        c.getAccounts().forEach(a -> filters.add(a.getUUID()));
+        int compared = 0;
+        for (String filter : filters) {
+            for (LocalDate from : new LocalDate[] {null, LocalDate.of(2020, 5, 14), LocalDate.of(2024, 6, 30)}) {
+                for (String currency : List.of("EUR", "USD")) {
+                    String where = filter + " from " + from + " " + currency;
+                    WealthReport wealth = ADAPTER.computeWealth(file, c, filter, from, null, currency);
+                    Map<String, Double> lines = new HashMap<>();
+                    PerformanceCalculation calculation = ADAPTER.computePerformanceCalculation(file, c, filter, from, null, currency);
+                    calculation.lines().forEach(l -> lines.put(l.type(), l.amount()));
+                    if (wealth.dates().isEmpty()) {
+                        assertEquals(0, lines.get("FINAL_VALUE"), 0.001, where);
+                        continue;
+                    }
+                    compared++;
+                    assertEquals(LocalDate.now(), wealth.dates().getLast(), where);
+                    for (List<Double> series : List.of(wealth.totalValue(), wealth.investedCapital(), wealth.gain(),
+                            wealth.earnings(), wealth.fees(), wealth.taxes())) {
+                        assertEquals(wealth.dates().size(), series.size(), where);
+                    }
+                    assertEquals(lines.get("FINAL_VALUE"), wealth.totalValue().getLast(), 0.001, where);
+                    assertEquals(lines.get("INITIAL_VALUE") + lines.get("TRANSFERS"), wealth.investedCapital().getLast(), 0.001, where);
+                    // PP's delta contains the gap the calculation lists on its own.
+                    assertEquals(calculation.absoluteGain() + lines.getOrDefault("DIFFERENCE", 0.0), wealth.gain().getLast(), 0.001, where);
+                    assertEquals(lines.get("EARNINGS"), wealth.earnings().getLast(), 0.001, where);
+                    assertEquals(-lines.get("FEES"), wealth.fees().getLast(), 0.001, where);
+                    assertEquals(-lines.get("TAXES"), wealth.taxes().getLast(), 0.001, where);
+                }
+            }
+        }
+        assertTrue(compared > 0);
+    }
+
+    @Test
+    void everyDayOfTheWealthSeriesIsTheResultUpToThatDay() {
+        WealthReport wealth = ADAPTER.computeWealth("sample", client, "all", FROM, TO, "EUR");
+        assertEquals(List.of(FROM, TO), List.of(wealth.dates().getFirst(), wealth.dates().getLast()));
+        for (List<Double> series : List.of(wealth.gain(), wealth.earnings(), wealth.fees(), wealth.taxes())) {
+            assertEquals(0, series.getFirst(), "the start day belongs to the initial value");
+        }
+        for (int day = 97; day < wealth.dates().size(); day += 97) {
+            LocalDate date = wealth.dates().get(day);
+            var pp = new ClientPerformanceSnapshot(client, ClientViews.createConverter(client, "EUR"), Interval.of(FROM, date));
+            assertEquals(pp.getValue(CategoryType.FINAL_VALUE).getAmount() / 100.0, wealth.totalValue().get(day), 0.001, "value " + date);
+            assertEquals(pp.getValue(CategoryType.EARNINGS).getAmount() / 100.0, wealth.earnings().get(day), 0.001, "earnings " + date);
+            assertEquals(pp.getValue(CategoryType.FEES).getAmount() / 100.0, wealth.fees().get(day), 0.001, "fees " + date);
+            assertEquals(pp.getValue(CategoryType.TAXES).getAmount() / 100.0, wealth.taxes().get(day), 0.001, "taxes " + date);
+        }
+    }
+
+    @Test
+    void theWealthSeriesIsEmptyWithoutHoldingsAndEndsToday() {
+        assertEquals(List.of(), ADAPTER.computeWealth("e", new Client(), "all", null, null, null).dates());
+        LocalDate today = LocalDate.now();
+        assertEquals(today, ADAPTER.computeWealth("sample", client, "all", null, today.plusYears(1), null).dates().getLast());
+        ADAPTER.computeWealth("sample", client, "all", today.plusYears(1), today.plusYears(2), null);
     }
 
     private Client preset(String name) throws Exception {

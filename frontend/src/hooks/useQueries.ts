@@ -338,6 +338,21 @@ export function useRiskQuery(enabled = true) {
   });
 }
 
+/** Value, invested capital, gain and running totals per day of the selected period. */
+export function useWealthQuery() {
+  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+  const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
+  return useQuery({
+    meta: live.meta,
+    queryKey: ['performance-wealth', selectedFileId, filter, currency, dateRange.from, dateRange.to],
+    queryFn: () => api.getWealth(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** Gain and return of every security in the selected period, best first. */
 export function useContributorsQuery(day?: DayPeriod, enabled = true) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();

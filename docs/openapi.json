@@ -4168,6 +4168,102 @@
         }
       }
     },
+    "/api/v1/files/{id}/performance/wealth" : {
+      "get" : {
+        "operationId" : "getFilesByIdPerformanceWealth",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), or comma-separated: UUIDs of depots, cash accounts and grouped accounts (GET /client-filters), several of them together; and/or taxonomy categories <taxonomyId>:<categoryId>, which narrow them",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "from",
+            "in" : "query",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "to",
+            "in" : "query",
+            "description" : "Last day of the period (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "prices",
+            "in" : "query",
+            "description" : "live: also use the quotes GET /live has loaded; without any the same as stored",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "live",
+                "stored"
+              ],
+              "default" : "stored"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WealthReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/plans" : {
       "get" : {
         "operationId" : "getFilesByIdPlans",
@@ -16385,6 +16481,85 @@
         "required" : [
           "fileId",
           "watchlists"
+        ]
+      },
+      "WealthReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "filter" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          "totalValue" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "investedCapital" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "gain" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "earnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "fees" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "taxes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          }
+        },
+        "required" : [
+          "fileId",
+          "filter",
+          "currency",
+          "from",
+          "to",
+          "dates",
+          "totalValue",
+          "investedCapital",
+          "gain",
+          "earnings",
+          "fees",
+          "taxes"
         ]
       },
       "WriteWarning" : {

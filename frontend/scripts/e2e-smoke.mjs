@@ -1325,6 +1325,21 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
         await low.close();
       }
       if (route === '/performance') {
+        // The legend of the wealth chart switches its lines; the choice survives a reload.
+        const legend = page.getByRole('group', { name: 'Lines in the chart' });
+        const pressed = () => legend.locator('button[aria-pressed="true"]').allTextContents().then((names) => names.join(', '));
+        const isOn = (name) => legend.getByRole('button', { name, pressed: true }).waitFor({ timeout: 5000 });
+        // A file without holdings has no chart.
+        if (await legend.count()) {
+          await isOn('Gain');
+          if ((await pressed()) !== 'Total value, Invested capital, Gain') problems.push(`the wealth chart starts with: ${await pressed()}`);
+          await legend.getByRole('button', { name: 'Taxes' }).click();
+          await legend.getByRole('button', { name: 'Invested capital' }).click();
+          await isOn('Taxes');
+          await page.reload({ waitUntil: 'networkidle' });
+          await isOn('Taxes');
+          if ((await pressed()) !== 'Total value, Gain, Taxes') problems.push(`the wealth chart forgot its lines on a reload: ${await pressed()}`);
+        }
         const line = page.locator('#folio-main li > button[aria-expanded]').first();
         if (await line.count()) {
           if ((await line.getAttribute('aria-expanded')) === 'false') await line.click();

@@ -166,6 +166,20 @@
     "ofWhichCurrency": "davon Währung {{amount}}",
     "booking": "Buchung",
     "amount": "Betrag",
+    "wealth": {
+      "title": "Vermögen im Zeitverlauf",
+      "legend": "Linien im Diagramm",
+      "none": "Wähle mindestens eine Linie",
+      "hint": "Investiertes Kapital: Wert zu Beginn des Zeitraums plus Einlagen, minus Entnahmen. Erträge (vor Steuern), Gebühren und Steuern sind seit Beginn aufsummiert.",
+      "series": {
+        "totalValue": "Gesamtwert",
+        "investedCapital": "Investiertes Kapital",
+        "gain": "Gewinn",
+        "earnings": "Erträge",
+        "fees": "Gebühren",
+        "taxes": "Steuern"
+      }
+    },
     "monthly": "Monatsrenditen",
     "monthlyHint": "TTWROR, erster und letzter Monat ganz",
     "monthlyEmpty": "In diesem Zeitraum gibt es keine Bestände",

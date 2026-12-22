@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import type { WealthSeries } from '@/lib/wealthSeries';
 import type { ECharts } from './echartsCore';
 
 export const CHART_PALETTE = [
@@ -62,6 +63,24 @@ export function getChartThemeTokens(theme: 'dark' | 'light'): ChartThemeTokens {
     positive: '#16a34a',
     negative: '#dc2626',
   };
+}
+
+/** Value and invested capital look as on the overview; the others keep one colour whatever their sign. */
+export function wealthColor(series: WealthSeries, tokens: ChartThemeTokens): string {
+  switch (series) {
+    case 'totalValue':
+      return tokens.accent;
+    case 'investedCapital':
+      return tokens.mutedColor;
+    case 'gain':
+      return CHART_PALETTE[1];
+    case 'earnings':
+      return CHART_PALETTE[3];
+    case 'fees':
+      return CHART_PALETTE[4];
+    case 'taxes':
+      return CHART_PALETTE[6];
+  }
 }
 
 /** Tooltip edge distance (px) from the screen edges. */

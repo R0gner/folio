@@ -168,7 +168,7 @@ class LiveQuotesApiTest {
 
             for (String report : List.of("overview?" + period, "holdings?", "performance?" + period,
                     "performance/calculation?" + period, "performance/monthly?" + period, "performance/contributors?" + day,
-                    "performance/securities?" + period, "performance/risk?" + period,
+                    "performance/securities?" + period, "performance/risk?" + period, "performance/wealth?" + period,
                     "instruments/" + up.getUUID() + "?" + period, "accounts?", "taxonomies?",
                     "taxonomies/" + taxonomy + "/history?" + period, "watchlists?", "trades?", "trades?groupBy=security&")) {
                 JsonNode expected = app.get("/api/v1/files/stored/" + report);
