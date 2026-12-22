@@ -8,7 +8,8 @@ import { AttributeFields } from '@/components/maintenance/AttributeFields';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { FeedSettingsFields, FeedTestNotices } from '@/components/maintenance/FeedSettingsFields';
 import { FindSourceStep } from '@/components/maintenance/FindSourceStep';
-import { EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
+import { MaskList, MaskRow } from '@/components/maintenance/MaskList';
+import { EditorPane, FieldRow, MaskFrame, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { SecurityOfferStep } from '@/components/maintenance/SecurityOfferStep';
 import { SecuritySearchStep } from '@/components/maintenance/SecuritySearchStep';
 import { WatchlistField } from '@/components/maintenance/WatchlistField';
@@ -21,7 +22,7 @@ import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-import { FilterGroup } from '@/components/ui/ListHeader';
+import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { PageTabs, TabPanel } from '@/components/ui/PageTabs';
@@ -119,7 +120,7 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
                 actionsLayout="inline"
                 actionsHiddenOnMobile
                 actions={
-                  <PrimaryAction label={t('data.securities.new')} onClick={() => openNew()} disabled={Boolean(writeLock || create)} title={writeLock} fab={!target && !create} />
+                  <PrimaryAction label={t('data.securities.new')} onClick={() => openNew()} disabled={Boolean(writeLock)} title={writeLock} fab={!target && !create} />
                 }
               />
             }
@@ -169,10 +170,9 @@ function NewSecurityStep({
   // Nothing found could be saved, so there is no search either (read-only, demo).
   if (writeLock) {
     return (
-      <PageSection className="px-3.5 py-3 md:px-5 md:py-4 space-y-3">
-        <PageHeader variant="pane" title={t('data.securities.new')} />
-        <Notice tone="warning">{writeLock}</Notice>
-      </PageSection>
+      <MaskFrame title={t('data.securities.new')}>
+        <Notice tone="warning" className="mx-3.5 my-4 md:mx-5">{writeLock}</Notice>
+      </MaskFrame>
     );
   }
   if (step === 'search') return <SecuritySearchStep flow={flow} />;
@@ -183,6 +183,7 @@ function NewSecurityStep({
 /** Columns are an extra here: the name with its identifiers and quote status says what the mask needs. */
 const NO_COLUMNS: readonly string[] = [];
 const noFigures = () => undefined;
+const identifiers = (i: InstrumentMetadata) => [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ');
 
 function useSecurityColumns(pricesOf: (i: InstrumentMetadata) => SecurityPriceFigures | undefined = noFigures) {
   const { t } = useTranslation();
@@ -236,20 +237,59 @@ function SecurityList({
     return (i: InstrumentMetadata) => byUuid.get(i.uuid);
   }, [prices]);
   const defs = useSecurityColumns(pricesOf);
+  const row = useMemo(
+    () => ({
+      name: (i: InstrumentMetadata) => i.name,
+      badge: (i: InstrumentMetadata) => i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>,
+      facts: (i: InstrumentMetadata) => [
+        identifiers(i),
+        <QuoteStatusLine key="quotes" status={statusOf.get(i.uuid)} locale={locale} />,
+      ],
+    }),
+    [t, locale, statusOf],
+  );
   const fixed = useMemo<FixedColumn<InstrumentMetadata>>(() => {
-    const name = (i: InstrumentMetadata) => (
+    const cell = (i: InstrumentMetadata) => <MaskRow name={row.name(i)} badge={row.badge(i)} facts={row.facts(i)} />;
+    return { header: t('data.securities.name'), sortValue: row.name, cell, mobile: cell };
+  }, [t, row]);
+
+  const header = {
+    search: { value: search, onChange: setSearch, placeholder: t('data.securities.search') },
+    filter: {
+      activeCount: attentionOnly ? 1 : 0,
+      onReset: () => setAttentionOnly(false),
+      children: (
+        <FilterGroup
+          label={t('quoteStatus.closes')}
+          chips={[
+            { value: 'all', label: t('quoteStatus.all') },
+            { value: 'attention', label: t('quoteStatus.attention', { n: attention }) },
+          ]}
+          value={attentionOnly ? 'attention' : 'all'}
+          onChange={(v) => setAttentionOnly(v === 'attention')}
+        />
+      ),
+    },
+  };
+  const emptyTitle = t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none');
+
+  if (columnIds.length === 0) {
+    return (
       <>
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-sm font-medium text-fg truncate">{i.name}</span>
-          {i.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}
-        </div>
-        <div className="text-[11px] text-fg-muted truncate">{[i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')}</div>
-        <QuoteStatusLine status={statusOf.get(i.uuid)} locale={locale} />
+        <ListHeader summary={null} {...header} />
+        <MaskList
+          rows={rows}
+          getKey={(i) => i.uuid}
+          getHref={(i) => dataSecurityPath(i.uuid)}
+          selected={selectedUuid}
+          onSelect={onSelect}
+          {...row}
+          emptyTitle={emptyTitle}
+        />
       </>
     );
-    return { header: t('data.securities.name'), sortValue: (i) => i.name, cell: name, mobile: name };
-  }, [t, locale, statusOf]);
-
+  }
+  // Columns of the user's choice need heads to name and sort them; the row stays the one of a mask's list.
   return (
     <ConfigurableList
       rows={rows}
@@ -258,31 +298,14 @@ function SecurityList({
       columnIds={columnIds}
       sortKey="folio.data.securities.sort"
       summary={null}
-      header={{
-        search: { value: search, onChange: setSearch, placeholder: t('data.securities.search') },
-        filter: {
-          activeCount: attentionOnly ? 1 : 0,
-          onReset: () => setAttentionOnly(false),
-          children: (
-            <FilterGroup
-              label={t('quoteStatus.closes')}
-              chips={[
-                { value: 'all', label: t('quoteStatus.all') },
-                { value: 'attention', label: t('quoteStatus.attention', { n: attention }) },
-              ]}
-              value={attentionOnly ? 'attention' : 'all'}
-              onChange={(v) => setAttentionOnly(v === 'attention')}
-            />
-          ),
-        },
-      }}
+      header={header}
       getRowKey={(i) => i.uuid}
       rowType="object"
       getRowHref={(i) => dataSecurityPath(i.uuid)}
       onRowClick={(i) => onSelect(i.uuid)}
-      getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', [i.isin, i.ticker, i.currency].filter(Boolean).join(' · ')].filter(Boolean).join(' ')}
+      getRowAriaLabel={(i) => [i.name, i.retired ? t('accounts.retired') : '', identifiers(i)].filter(Boolean).join(' ')}
       getRowClassName={(i) => (i.uuid === selectedUuid ? 'bg-accent/10' : undefined)}
-      emptyTitle={t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none')}
+      emptyTitle={emptyTitle}
     />
   );
 }
@@ -291,9 +314,9 @@ function QuoteStatusLine({ status, locale }: { status: SecurityQuoteStatus | und
   const { t } = useTranslation();
   if (!status) return null;
   return (
-    <div className={cn('text-[11px] truncate', status.needsAttention ? 'text-warning' : 'text-fg-muted')}>
+    <span className={cn(status.needsAttention && 'text-warning')}>
       {quoteStatusText(t, status, locale)}
-    </div>
+    </span>
   );
 }
 
@@ -365,6 +388,7 @@ function SecurityEditor({
     <div>
       <PageSection className="px-3.5 py-3 md:px-5 md:pt-4 md:pb-3 md:rounded-b-none border-b-0">
         <PageHeader
+          // folio-allow mask-title: the tabs below are part of the head, the mask is the open tab
           variant="pane"
           title={security.name}
           adornment={security.retired && <Badge className="shrink-0">{t('accounts.retired')}</Badge>}

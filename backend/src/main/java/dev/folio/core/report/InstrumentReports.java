@@ -206,7 +206,7 @@ public final class InstrumentReports {
         Map<String, List<InstrumentTaxonomyRef>> taxBySecUuid = new HashMap<>();
         for (Taxonomy tax : client.getTaxonomies()) {
             String taxName = tax.getName();
-            for (Classification top : tax.getRoot().getChildren()) {
+            for (Classification top : ClientViews.children(tax.getRoot())) {
                 collectSecurityTaxonomies(taxName, top, "", taxBySecUuid);
             }
         }
@@ -256,7 +256,7 @@ public final class InstrumentReports {
                     .add(new InstrumentTaxonomyRef(taxName, path));
             }
         }
-        for (Classification child : node.getChildren()) {
+        for (Classification child : ClientViews.children(node)) {
             collectSecurityTaxonomies(taxName, child, path, out);
         }
     }

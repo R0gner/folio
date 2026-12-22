@@ -53,6 +53,20 @@ const RULES = [
     message: 'Page titles come from <PageHeader> (one h1 per page).',
   },
   {
+    id: 'mask-title',
+    pattern: /variant="pane"/,
+    scope: under('pages/maintenance/', 'components/maintenance/'),
+    allow: under('components/maintenance/MaskLayout.tsx'),
+    message: 'A mask takes its title from <EditorPane> or <MaskFrame> (docs/design-system.md, "The Mask Pattern").',
+  },
+  {
+    id: 'mask-footer',
+    pattern: /(?:^|[\s"'`])(?:max-md:)?fixed (?:max-md:)?inset-x-0 (?:max-md:)?bottom-0/,
+    scope: under('pages/', 'components/maintenance/', 'components/widgets/'),
+    allow: under('components/maintenance/MaskLayout.tsx'),
+    message: 'The footer of a mask is <MaskFooter> (docs/design-system.md, "The Mask Pattern").',
+  },
+  {
     id: 'raw-table',
     pattern: /<table[\s>]/,
     scope: under(''),

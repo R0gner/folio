@@ -2,9 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { InstrumentMetadata, SecurityHit } from '@/api/types';
-import { PageSection } from '@/components/layout/Page';
-import { PageHeader } from '@/components/layout/PageHeader';
-import { EditorPane } from '@/components/maintenance/MaskLayout';
+import { EditorPane, MaskFrame } from '@/components/maintenance/MaskLayout';
 import { HitFacts, SilentSources, SourceChoice, VenueChoice } from '@/components/maintenance/OfferChoices';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -52,12 +50,9 @@ export function FindSourceStep({ security }: { security: InstrumentMetadata }) {
 function Frame({ security, children }: { security: InstrumentMetadata; children: React.ReactNode }) {
   const { t } = useTranslation();
   return (
-    <PageSection>
-      <div className="px-3.5 py-3 md:px-5 md:py-4">
-        <PageHeader variant="pane" title={t('findSource.title')} subtitle={<SecurityFacts security={security} />} />
-      </div>
-      {children}
-    </PageSection>
+    <MaskFrame title={t('findSource.title')} subtitle={<SecurityFacts security={security} />}>
+      <div className="pt-4">{children}</div>
+    </MaskFrame>
   );
 }
 

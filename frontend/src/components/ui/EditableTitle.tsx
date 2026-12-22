@@ -103,7 +103,7 @@ export function EditableTitle({
   const resolvedEditLabel = editLabel ?? t('editableTitle.rename');
   const resolvedInputLabel = inputLabel ?? resolvedEditLabel;
   const Heading = as;
-  const defaultHeadingClasses = 'text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words';
+  const defaultHeadingClasses = 'text-xl font-semibold tracking-tight text-fg line-clamp-2 break-words';
 
   if (disabled) {
     return (

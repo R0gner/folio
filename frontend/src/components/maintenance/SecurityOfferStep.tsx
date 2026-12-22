@@ -2,9 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { PencilLine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { SecurityHit } from '@/api/types';
-import { PageSection } from '@/components/layout/Page';
-import { PageHeader } from '@/components/layout/PageHeader';
-import { EditorPane } from '@/components/maintenance/MaskLayout';
+import { EditorPane, MaskFrame } from '@/components/maintenance/MaskLayout';
 import { HitFacts, SilentSources, SourceChoice, VenueChoice } from '@/components/maintenance/OfferChoices';
 import { WatchlistField } from '@/components/maintenance/WatchlistField';
 import { Button } from '@/components/ui/Button';
@@ -38,14 +36,7 @@ export function SecurityOfferStep({ hitKey, flow }: { hitKey: string; flow: NewS
     return <OfferForm key={report.hit.key} hit={report.hit} incomplete={incomplete} flow={flow} byHand={byHand} />;
   }
   return (
-    <PageSection>
-      <div className="px-3.5 pt-3 md:px-5 md:pt-4">
-        <PageHeader
-          variant="pane"
-          title={known?.name ?? t('data.securities.new')}
-          subtitle={known && <HitFacts hit={known} />}
-        />
-      </div>
+    <MaskFrame title={known?.name ?? t('data.securities.new')} subtitle={known && <HitFacts hit={known} />}>
       <QueryState
         query={{ ...query, data: report }}
         loading={<ListSkeleton rows={4} className="px-3.5 py-4 md:px-5" />}
@@ -57,7 +48,7 @@ export function SecurityOfferStep({ hitKey, flow }: { hitKey: string; flow: NewS
         {incomplete}
         {byHand}
       </div>
-    </PageSection>
+    </MaskFrame>
   );
 }
 

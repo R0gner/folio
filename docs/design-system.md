@@ -174,7 +174,7 @@ Every `<Button>` carries one explicit semantic role.
 
 1. **Mandatory `secondary` Cancel / Reset / Discard:** Every sheet and dialog footer pairs `variant="secondary"` (left) with `variant="default"` (right) — or `variant="dangerSolid"` inside a destructive `ConfirmDialog`. Never use `variant="ghost"` for Cancel/Reset/Discard.
 2. **Option-B Body Destructive Action (default for sheets with a remove/delete action):** Keep the footer a clean 2-button pair (Cancel + Save) and place the secondary destructive trigger (e.g., "Remove key" in `QuoteSourcesSettings`) inside the sheet body below the form, separated by `border-t border-border pt-3` and styled with `variant="danger"`.
-3. **3-Action Mobile Footer Fallback:** If a sheet ever genuinely requires 3 real footer actions on mobile, stack the extra action **above** the primary Cancel + Save row so the primary 2-button pair remains anchored at the very bottom — never squeeze 3 buttons onto one 375 px row.
+3. **3-Action Mobile Footer Fallback:** Masks: see [The Mask Pattern](#the-mask-pattern). If a sheet ever genuinely requires 3 real footer actions on mobile, stack the extra action **above** the primary Cancel + Save row so the primary 2-button pair remains anchored at the very bottom — never squeeze 3 buttons onto one 375 px row.
 4. **`ConfirmDialog`:** Always use `ConfirmDialog` for confirmations (`tone="default"` or `tone="danger"`). It enforces `secondary` Cancel + `default`/`dangerSolid` Confirm, blocks dismissal while `busy`, and renders errors inline via `MutationError`.
 
 ### Lists & Master/Detail Containers
@@ -205,15 +205,40 @@ On desktop, `PageActionBar` (`components/ui/PageMenu.tsx`) renders **all** conte
 
 A view offers itself as an image with one call, `useShareImage(model)`; the shell adds the ⋯ entry and the sheet, also without write access. The `ShareModel` (`lib/shareImage/model.ts`) carries figures, not texts: `layoutShareImage` formats and places them, so an image without amounts is made without them, and Vitest proves that nothing overlaps or leaves the image. Charts come as ECharts options and are drawn off screen. Amounts are off at every opening, independent of privacy mode. No image for booking lists, accounts and maintenance masks.
 
+### The Mask Pattern
+
+A mask is the form for one object. Every mask is an `EditorPane` (`components/maintenance/MaskLayout.tsx`), and what is no form but takes a mask's place (a search step, a gate) is a `MaskFrame`, the same frame without the form. A page never builds title, Back or footer of its own.
+
+| Part | Rule |
+|---|---|
+| **Title** | In the head of the card, `text-xl`, as large as the title of a management page. A new object: "New …"; a stored one: its name, with its facts on the line below. No badge that repeats where the page is. |
+| **Width** | Beside its list (`variant="pane"`) the mask fills the pane. On a page of its own (`variant="detail"`) it is at most `max-w-3xl`. `wide` is for a mask that arranges things (dashboard tiles), not for fields. |
+| **Fields** | `FieldRow` puts two fields side by side from `sm`; a field alone in a row takes the whole row. Every gap between rows is the same. |
+| **Back** | "Back", never "Back to …": it leads to where the user came from. Above the card on tablets, and on desktop for a page of its own; phones have it in the top bar. |
+| **Footer** | `MaskFooter`: Delete and the mask's further actions left, what is still missing and the pair Cancel/Discard + Save right. All buttons have the default size. |
+| **Cancel / Discard** | A new object always has **Cancel** (drops it and leaves). A stored one has **Discard** as soon as something is changed, and nothing before: there is nothing to cancel. |
+| **Delete** | `variant="danger"` with the trash icon, only for a stored object, its icon on the left edge of the fields; always asks through `ConfirmDialog`. |
+| **Phones** | The fixed bar holds only Cancel/Discard and Save. Delete and the further actions stand at the end of the form, so four buttons never share a row and Delete is not next to Save. |
+
+**Lists of a mask** are a `MaskList`: name, facts below, at most one value at the right, chevron; the same row on every width and no column heads (an overview with several columns stays a `PagedList` whose phone row is built with `MaskRow`; the securities list gets heads once the user adds columns). Lists the user puts in order are a `ReorderList`.
+
+**New** is always the page's `PrimaryAction`: filled button in the page header from `md`, `Fab` on phones, never a link inside a card. It stays enabled while the form for a new object is open.
+
+**Sidebar:** the entry a mask belongs to (`parent` in `lib/routes.ts`) is highlighted, also for masks that are opened from a `⋯` menu. A folded section unfolds while one of its pages is open.
+
 ### `MaskLayout` `< lg` Single-Owner Header Hierarchy
 
 Maintenance masks pair a collection list with an `EditorPane` inside `MaskLayout` (`components/maintenance/MaskLayout.tsx`):
-- **From `lg` (1024 px):** Both panes are visible side-by-side (`SplitView`). The collection `header` sits above both panes; `EditorPane` uses `PageHeader variant="pane"` (`h2`). When Save is not possible yet for a reason the form does not show by itself, pass it as `blocked`: it appears next to the disabled Save.
+- **From `lg` (1024 px):** Both panes are visible side-by-side (`SplitView`). The collection `header` sits above both panes; the title of `EditorPane` is an `h2`. When Save is not possible yet for a reason the form does not show by itself, pass it as `blocked`: it appears next to the disabled Save.
 - **Below `lg` (phones `< 768 px` and portrait tablets `768–1023 px`):** Only one pane is visible at a time. `MaskLayout` owns the collection `header` prop and **unmounts it whenever `selected` is `true`**. This guarantees parent and child `PageHeader` instances never stack visually or fight over `[data-page-title]` in the top bar.
 
 ### `/data/accounts` Two-Column Accordion
 
-`/data/accounts` manages two equal, compact entity collections (cash accounts and securities depots) reached through the `⋯` menu on Accounts & Depots (`Manage accounts & depots`, `New account`, `New depot`). Instead of `MaskLayout`'s `SplitView`, it renders a single `PageHeader variant="detail"` above two side-by-side cards from `lg` (`Accounts` left, `Depots` right; stacked cleanly on `md..lg`; two `PageTabs` on `< md`). Each card places its inline `+ New account` / `+ New depot` trigger at the top of the list, expands rows inline with a compact form (`<fieldset disabled>` in read-only mode), and groups retired items in a collapsible disclosure below active entries.
+`/data/accounts` manages two equal, compact entity collections (cash accounts and securities depots) reached through the `⋯` menu on Accounts & Depots (`Manage accounts & depots`, `New account`, `New depot`). Instead of `MaskLayout`'s `SplitView`, it renders one page header above two side-by-side cards from `lg` (`Accounts` left, `Depots` right; stacked cleanly on `md..lg`; two `PageTabs` on `< md`). It follows the mask pattern with two differences:
+- **Two kinds of New:** `New account` is the `PrimaryAction`, `New depot` a `secondary` button beside it. On phones the `Fab` creates what the open tab lists.
+- **The form unfolds in the row** (`EditorPane variant="inline"`): the row stays as it was and names the object, so the form has no title, and its footer stands below the fields on every width. A form for a new object opens on top of its list, with a title.
+
+Totals end on the line of the amounts they sum. Retired items sit in a collapsible disclosure below the active ones.
 
 ---
 

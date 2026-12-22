@@ -116,16 +116,21 @@ function ResizeHandle({
   );
 }
 
-/** Tablets show one pane, and unlike the phone's top bar theirs has no Back: it sits above the open item. */
-export function TabletBack() {
+/** Back above an open object, from tablets on: phones have it in the top bar. It says no more than "Back" anywhere. */
+export function BackBar({ className }: { className?: string }) {
   const { t } = useTranslation();
   const back = useBack();
   return (
-    <div className="hidden md:flex lg:hidden print:hidden items-center gap-2 mb-2">
+    <div className={cn('hidden md:flex print:hidden items-center gap-2 mb-2', className)}>
       <Button type="button" variant="ghost" size="sm" onClick={back} className="-ml-2 h-8">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         {t('controls.back')}
       </Button>
     </div>
   );
+}
+
+/** Back of a list-and-detail page: only tablets show one pane without the list beside it. */
+export function TabletBack() {
+  return <BackBar className="lg:hidden" />;
 }
