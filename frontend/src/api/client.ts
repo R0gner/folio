@@ -23,6 +23,7 @@ import type {
   ImportResponse,
   InstrumentDetailResponse,
   OverviewResponse,
+  BenchmarksResponse,
   ContributorsResponse,
   MonthlyReturnsResponse,
   PerformanceCalculationResponse,
@@ -62,6 +63,7 @@ import type {
   LoginCompleteRequest,
   LoginRequest,
   SaveAccountingRulesRequest,
+  SaveBenchmarksRequest,
   SaveDashboardsRequest,
 } from './generated';
 import { timeframeStart } from '@/lib/dates';
@@ -342,7 +344,8 @@ export const api = {
           })}`,
         ),
 
-  getPerformance: (fileId: string, params?: CommonQueryParams) =>
+  /** `benchmarks`: UUIDs of the securities to compare with (the demo has none). */
+  getPerformance: (fileId: string, params?: CommonQueryParams & { benchmarks?: readonly string[] }) =>
     IS_DEMO_MODE
       ? fetchDemoJson<PerformanceResponse>(
           `files/${encodeURIComponent(fileId)}/performance/${resolveDemoTimeframe(params?.from)}.json`,
@@ -353,8 +356,18 @@ export const api = {
             from: params?.from,
             to: params?.to,
             currency: params?.currency,
+            benchmarks: params?.benchmarks?.join(',') || undefined,
           })}`,
         ),
+
+  getBenchmarks: (fileId: string) =>
+    request<BenchmarksResponse>(`/files/${encodeURIComponent(fileId)}/benchmarks`),
+
+  saveBenchmarks: (fileId: string, securityUuids: string[]) =>
+    request<BenchmarksResponse>(`/files/${encodeURIComponent(fileId)}/benchmarks`, {
+      method: 'PUT',
+      body: JSON.stringify({ securityUuids } satisfies SaveBenchmarksRequest),
+    }),
 
   getPerformanceCalculation: (fileId: string, params?: CommonQueryParams) =>
     IS_DEMO_MODE

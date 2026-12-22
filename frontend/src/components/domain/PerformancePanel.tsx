@@ -1,22 +1,44 @@
-import { useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Maximize2, Minimize2, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import { IS_DEMO_MODE } from '@/api/client';
 import { FullscreenCard } from '@/components/charts/FullscreenCard';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
+import { getChartThemeTokens } from '@/components/charts/chartTheme';
+import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
+import { benchmarkView } from '@/components/domain/benchmarkView';
+import { SecurityPickerSheet } from '@/components/domain/SecurityPicker';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/QueryState';
+import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useBenchmarks } from '@/hooks/useBenchmarks';
+import { usePickedSecurity } from '@/hooks/useNewSecurity';
+import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePerformanceQuery } from '@/hooks/useQueries';
+import { MAX_BENCHMARKS } from '@/lib/benchmarks';
 import { cn } from '@/lib/cn';
 
 /** Performance chart with its mode switch and timeframe bar: on the page and, the same, full screen. */
 export function PerformancePanel() {
   const { t } = useTranslation();
-  const [chartMode, setChartMode] = useState<'percent' | 'value'>('value');
+  const { theme } = usePortfolio();
+  const { pathname, search } = useLocation();
+  const picked = usePickedSecurity(pathname + search);
+  // Comparisons are returns, so choosing one leads to that view.
+  const [chartMode, setChartMode] = useState<'percent' | 'value'>(picked ? 'percent' : 'value');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const comparison = useBenchmarks(picked);
+  const comparing = chartMode === 'percent' && comparison.uuids.length > 0;
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
-  const performanceQuery = usePerformanceQuery();
+  const performanceQuery = usePerformanceQuery(comparing ? comparison.uuids : undefined);
+  const { chosen, slots } = comparison;
+  const { lines, chips } = useMemo(
+    () => benchmarkView(performanceQuery.data, chosen, slots),
+    [performanceQuery.data, chosen, slots],
+  );
   const performanceInitialLoading = !performanceQuery.data && performanceQuery.isPending;
 
   const performanceCard = (full: boolean) => (
@@ -31,16 +53,42 @@ export function PerformancePanel() {
             { value: 'percent', label: t('overview.performanceModePercent') },
           ]}
         />
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setFullscreenOpen(!full)}
-          aria-label={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
-          title={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
-        >
-          {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-        </Button>
+        <div className="flex items-center gap-1">
+          {!IS_DEMO_MODE && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={comparison.full}
+              title={comparison.full ? t('overview.compareLimit', { max: MAX_BENCHMARKS }) : undefined}
+              onClick={() => setPickerOpen(true)}
+            >
+              <Plus className="h-4 w-4" />
+              {t('overview.compare')}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setFullscreenOpen(!full)}
+            aria-label={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
+            title={t(full ? 'overview.closeFullscreen' : 'overview.expandChart')}
+          >
+            {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </Button>
+        </div>
       </div>
+      {comparison.mutation.isError && (
+        <div className="px-3.5 py-1 md:px-5">
+          <MutationError mutation={comparison.mutation} />
+        </div>
+      )}
+      {comparing && (
+        <BenchmarkChips
+          portfolio={{ color: getChartThemeTokens(theme).accent, value: performanceQuery.data?.kpis.ttwror }}
+          benchmarks={chips}
+          onRemove={comparison.remove}
+        />
+      )}
       <div
         className={cn(
           'px-1 md:px-4 transition-opacity duration-150',
@@ -58,6 +106,7 @@ export function PerformancePanel() {
             cashflows={performanceQuery.data.cashflows}
             mode={chartMode}
             currency={performanceQuery.data.currency}
+            benchmarks={comparing ? lines : undefined}
             className={full ? 'flex-1 min-h-0 w-full' : 'h-[235px] sm:h-[290px]'}
           />
         ) : (
@@ -77,6 +126,21 @@ export function PerformancePanel() {
       <FullscreenCard open={fullscreenOpen} onOpenChange={setFullscreenOpen} label={t('overview.performanceChart')}>
         {performanceCard(true)}
       </FullscreenCard>
+      {pickerOpen && (
+        <SecurityPickerSheet
+          open
+          onOpenChange={setPickerOpen}
+          title={t('overview.compareWith')}
+          offered={(i) => !comparison.uuids.includes(i.uuid)}
+          onPick={(uuid) => {
+            comparison.add(uuid);
+            setChartMode('percent');
+            setPickerOpen(false);
+          }}
+          icon={() => Plus}
+          search={{ returnTo: pathname + search }}
+        />
+      )}
     </>
   );
 }

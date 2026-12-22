@@ -114,7 +114,13 @@
     "allocationTaxonomy": "Allokations-Klassifizierung wählen",
     "topHoldings": "Größte Positionen",
     "viewAllHoldings": "Alle Bestände ansehen",
-    "noData": "Für diese Auswahl sind keine Portfoliodaten verfügbar."
+    "noData": "Für diese Auswahl sind keine Portfoliodaten verfügbar.",
+    "compare": "Vergleichen",
+    "compareWith": "Vergleichen mit",
+    "comparePortfolio": "Mein Portfolio",
+    "compareRemove": "{{name}} nicht mehr vergleichen",
+    "compareNoPrices": "keine Kurse",
+    "compareLimit": "Höchstens {{max}} Vergleiche"
   },
   "performance": {
     "title": "Performance",

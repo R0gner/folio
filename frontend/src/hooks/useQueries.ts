@@ -10,12 +10,14 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
 import type {
+  BenchmarksResponse,
   Change,
   FeedTestInput,
   CsvImportPreset,
   Dashboard,
   FilesResponse,
   ImportFileProgress,
+  InstrumentsResponse,
   OverviewResponse,
   PortfolioFileSummary,
   TaxonomiesResponse,
@@ -135,17 +137,18 @@ export function useOverviewQuery() {
   });
 }
 
-export function usePerformanceQuery() {
+export function usePerformanceQuery(benchmarks: readonly string[] = []) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['performance', selectedFileId, filter, currency, dateRange.from, dateRange.to],
+    queryKey: ['performance', selectedFileId, filter, currency, dateRange.from, dateRange.to, benchmarks],
     queryFn: () =>
       api.getPerformance(selectedFileId!, {
         filter,
         from: dateRange.from,
         to: dateRange.to,
         currency,
+        benchmarks,
       }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
@@ -170,6 +173,47 @@ export function useAccountPerformanceQuery(uuid: string | undefined, currencyOve
     enabled: !IS_DEMO_MODE && Boolean(selectedFileId && uuid) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The securities the performance chart is compared with; the demo has no comparison. */
+export function useBenchmarksQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['benchmarks', selectedFileId],
+    queryFn: () => api.getBenchmarks(selectedFileId!),
+    enabled: !IS_DEMO_MODE && Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+  });
+}
+
+/** Shows the new choice at once. In read-only mode it is not stored and lasts until the next reload. */
+export function useBenchmarksMutation() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  const canWrite = useCanWrite();
+  const queryKey = ['benchmarks', selectedFileId];
+  return useMutation({
+    mutationFn: async (securityUuids: string[]) =>
+      canWrite && selectedFileId ? api.saveBenchmarks(selectedFileId, securityUuids) : null,
+    // One after the other, so that the last tap is also the last write.
+    scope: { id: `benchmarks:${selectedFileId}` },
+    onMutate: async (securityUuids) => {
+      await queryClient.cancelQueries({ queryKey });
+      const known = [
+        ...(queryClient.getQueryData<BenchmarksResponse>(queryKey)?.benchmarks ?? []),
+        ...(queryClient.getQueryData<InstrumentsResponse>(['instruments', selectedFileId])?.instruments ?? [])
+          .map((i) => ({ securityUuid: i.uuid, name: i.name })),
+      ];
+      queryClient.setQueryData<BenchmarksResponse>(queryKey, {
+        fileId: selectedFileId ?? '',
+        benchmarks: securityUuids.map(
+          (uuid) => known.find((b) => b.securityUuid === uuid) ?? { securityUuid: uuid, name: '' },
+        ),
+      });
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey }),
   });
 }
 
