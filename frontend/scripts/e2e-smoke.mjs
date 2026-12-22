@@ -631,8 +631,13 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
               const tabsRect = document.querySelector('#folio-main .folio-sticky-tabs')?.getBoundingClientRect();
               const lhEl = document.querySelector('#folio-main [role="tabpanel"] > div');
               const lhRect = lhEl?.getBoundingClientRect();
-              return { tabsTop: tabsRect?.top ?? -1, tabsBottom: tabsRect?.bottom ?? -1, lhTop: lhRect?.top ?? -1 };
+              const panel = document.querySelector('#folio-main [role="tabpanel"]');
+              const gap = Math.round(panel.getBoundingClientRect().bottom - panel.lastElementChild.getBoundingClientRect().bottom);
+              return { tabsTop: tabsRect?.top ?? -1, tabsBottom: tabsRect?.bottom ?? -1, lhTop: lhRect?.top ?? -1, gap };
             });
+            if (stickyCheck.gap > 24) {
+              problems.push(`security detail leaves ${stickyCheck.gap}px empty between the list and the master data`);
+            }
             if (Math.abs(stickyCheck.tabsTop - 48) > 2) {
               problems.push(`security detail PageTabs not sticky under top bar: top=${stickyCheck.tabsTop}`);
             }
