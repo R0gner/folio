@@ -1137,7 +1137,7 @@ export interface LiveSecurityDay {
   quote: LiveQuote | null;
   /** The last close before the day of the quote. */
   previousClose: number | null;
-  /** Highest and lowest price of the day as the source states them. */
+  /** Highest and lowest price of the day: as the source states them, but never inside the course or the price of the quote. */
   high: number | null;
   low: number | null;
   /** Trading hours of the day; null when the source states none. */

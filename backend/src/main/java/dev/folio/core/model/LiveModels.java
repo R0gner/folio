@@ -107,7 +107,7 @@ public final class LiveModels {
         @Doc("As in LiveReport; 0 without a live quote.") long version,
         @Nullable LiveQuote quote,
         @Doc("The last close before the day of the quote.") @Nullable Double previousClose,
-        @Doc("Highest and lowest price of the day as the source states them.") @Nullable Double high,
+        @Doc("Highest and lowest price of the day: as the source states them, but never inside the course or the price of the quote.") @Nullable Double high,
         @Nullable Double low,
         @Doc("Trading hours of the day; null when the source states none.") @Nullable Instant opensAt,
         @Nullable Instant closesAt,

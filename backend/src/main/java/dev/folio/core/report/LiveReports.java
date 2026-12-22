@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -110,13 +111,20 @@ public final class LiveReports {
             }
             SecurityPrice close = PriceChange.of(s, quote.date()).previous();
             return new LiveSecurityDay(fileId, uuid, version, quote, close == null ? null : quoteValue(close.getValue()),
-                stated(answer.price().getHigh()), stated(answer.price().getLow()), answer.opensAt(), answer.closesAt(),
+                edge(answer, answer.price().getHigh(), true), edge(answer, answer.price().getLow(), false), answer.opensAt(), answer.closesAt(),
                 answer.bars().stream().map(b -> new LiveBar(b.time(), quoteValue(b.price()))).toList());
         });
     }
 
-    private static @Nullable Double stated(long price) {
-        return price > 0 ? quoteValue(price) : null;
+    /**
+     * Highest or lowest price of the day: what the source states, widened by the course and the price itself, since
+     * the source may update them at different times. Null when it has neither a figure nor a course.
+     */
+    private static @Nullable Double edge(Quote answer, long stated, boolean highest) {
+        if (stated <= 0 && answer.bars().isEmpty()) return null;
+        LongStream course = answer.bars().stream().mapToLong(Bar::price);
+        LongStream prices = LongStream.concat(course, LongStream.of(stated, answer.price().getValue())).filter(p -> p > 0);
+        return quoteValue((highest ? prices.max() : prices.min()).orElseThrow());
     }
 
     /** Even steps from the first trade until just before the last one; the newest quotes follow as a point of their own. */
