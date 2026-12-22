@@ -48,11 +48,22 @@ public final class RebalancingReports {
         return Optional.of(new RebalancingReport(fileId, scope.filter(), scope.currency(), date,
             taxonomy.getId(), taxonomy.getName(),
             PpNumberUtil.money(root.actual),
-            PpNumberUtil.money(snapshot.getMonetaryAssets().subtract(root.actual)),
+            unassigned(snapshot, taxonomy),
             amountToInvest.doubleValue(),
             weightsComplete(root),
             root.children.stream().map(child -> category(child, root)).toList(),
             positions(taxonomy, model.solution(), snapshot, scope.converter(), date)));
+    }
+
+    /**
+     * PP's unassigned category, as in the allocation. Not the total less {@code root.actual}: something assigned to
+     * more than 100 % counts there with more than its value.
+     */
+    private static double unassigned(ClientSnapshot snapshot, Taxonomy taxonomy) {
+        return snapshot.groupByTaxonomy(taxonomy).asList().stream()
+            .filter(c -> Classification.UNASSIGNED_ID.equals(c.getClassification().getId()))
+            .mapToDouble(c -> PpNumberUtil.money(c.getValuation()))
+            .sum();
     }
 
     private static RebalancingCategory category(RebalancingModel.Category node, RebalancingModel.Category parent) {

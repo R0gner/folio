@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { QueryLike } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomyTreeQuery } from '@/hooks/useQueries';
+import { withParams } from '@/lib/tileLink';
 import type { WidgetOption, WidgetOptions } from './widget';
 
 export const TAXONOMY_OPTION: WidgetOption = { kind: 'taxonomy', key: 'taxonomy', labelKey: 'dashboards.options.taxonomy' };
@@ -18,6 +19,11 @@ export function useTileTaxonomy(options: WidgetOptions) {
   );
   const state = !taxonomies ? 'loading' : taxonomy ? 'found' : chosen ? 'missing' : 'none';
   return { id: taxonomy?.id, name: taxonomy?.name, state, query } as const;
+}
+
+/** For `useMoreTo`: the page opens on the classification the tile shows (`useLinkParams` there). */
+export function useTaxonomyLink(path: string, options: WidgetOptions): string {
+  return withParams(path, { taxonomy: useTileTaxonomy(options).id });
 }
 
 /** For `useReport`: the tile's own report, or why its classification did not load. */

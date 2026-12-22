@@ -201,6 +201,7 @@
     "colUnrealized": "Unrealized",
     "colRealized": "Realized",
     "colCostBasis": "Cost basis",
+    "costBasisHint": "What was held at the start of the period counts with its value on that day, later purchases with their price.",
     "colDividends": "Dividends",
     "colDivYieldCost": "Div % (cost)",
     "colFees": "Fees",

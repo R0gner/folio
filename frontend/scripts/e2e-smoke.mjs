@@ -1398,6 +1398,56 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
   ]);
 }
 
+/**
+ * The arrow of a tile opens the page on what the tile shows, not on what the app was left at: classification,
+ * tab, filter and period. The dashboard is mocked, nothing is written.
+ */
+async function checkTileLinks(browser, baseUrl, fileId, depot) {
+  const { taxonomies } = await api(baseUrl, `/files/${fileId}/taxonomies`);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  setTimeouts(page);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  const tile = (type, more) => ({ id: type, type, width: 6, title: type, period: null, filter: null, options: {}, ...more });
+  const dashboard = (widgets) => ({ id: 'links', name: 'Links', period: null, filter: null, widgets });
+  const classification = page.getByRole('combobox', { name: 'Taxonomy', exact: true });
+  let widgets = [];
+  await context.route(/\/files\/[^/]+\/dashboards$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), dashboards: [dashboard(widgets)] } });
+  });
+  const follow = async (name) => {
+    await page.goto(`${baseUrl}/dashboards/links`, { waitUntil: 'load' });
+    await page.getByRole('link', { name: `Open the page for ${name}`, exact: true }).click();
+    // The params are taken over, then gone.
+    await page.waitForURL((url) => !url.pathname.startsWith('/dashboards') && !/taxonomy=|period=|filter=/.test(url.search));
+  };
+  try {
+    for (const { id, name } of taxonomies) {
+      widgets = [tile('rebalancing', { options: { taxonomy: id } }), tile('allocation', { options: { taxonomy: id } })];
+      for (const type of ['rebalancing', 'allocation']) {
+        await follow(type);
+        await classification.filter({ hasText: name }).waitFor();
+        if ((new URL(page.url()).searchParams.get('tab') === 'rebalancing') !== (type === 'rebalancing')) problems.push(`${type}: opened ${page.url()}`);
+      }
+    }
+    widgets = [tile('calculation', { period: '3Y', filter: depot })];
+    const loaded = page.waitForRequest((r) => {
+      const url = new URL(r.url());
+      return url.pathname.endsWith('/performance/securities') && url.searchParams.get('filter') === depot && url.searchParams.has('from');
+    });
+    await follow('calculation');
+    await loaded;
+    await page.getByRole('button', { name: '3Y', exact: true, pressed: true }).waitFor();
+  } catch (e) {
+    problems.push(`tile links: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/dashboards/:id', combo: 'tile links, desktop', problems, violations: [] };
+}
+
 /** The search and the choice step on a wide screen, where the mask is sticky next to a list that can be longer. */
 async function checkNewSecurityDesktop(browser, baseUrl, fileId, created) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, locale: 'en-US', reducedMotion: 'reduce' });
@@ -1980,12 +2030,12 @@ try {
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }
-    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard, plan: ids.plan });
+    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard, depot: ids.depot, plan: ids.plan });
   }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const { fileId, routeList, security, category, dashboard, plan } of plans) {
+  for (const { fileId, routeList, security, category, dashboard, depot, plan } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
     const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
     const [perCombo, ...others] = await Promise.all([
@@ -2000,6 +2050,7 @@ try {
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       wizard ? checkNewSecurityDesktop(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
+      depot && dashboard && routeList.includes(`/dashboards/${dashboard}`) ? checkTileLinks(browser, baseUrl, fileId, depot) : [],
     ]);
     // On its own: its writes would reload what the other checks look at.
     if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));

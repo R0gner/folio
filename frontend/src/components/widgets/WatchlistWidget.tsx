@@ -7,6 +7,7 @@ import { useLiveSecurities, useQuoteTimes } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useWatchlistsQuery } from '@/hooks/useQueries';
 import { formatDate, formatPrice } from '@/lib/format';
+import { withParams } from '@/lib/tileLink';
 import { selectValue, type WidgetContentProps, type WidgetDefinition } from './widget';
 import { WidgetHeader } from './WidgetHeader';
 import { WidgetMessage } from './WidgetMessage';
@@ -67,7 +68,7 @@ export const watchlistWidget: WidgetDefinition = {
   options: OPTIONS,
   placeholderClassName: 'min-h-[340px]',
   defaultTitle: (options, t) => options.watchlist || t('dashboards.widgets.watchlist.name'),
-  moreTo: '/watchlists',
+  useMoreTo: (options) => withParams('/watchlists', { list: options.watchlist }),
   unscoped: 'all',
   useReport: useWatchlistsQuery,
   Content: WatchlistContent,

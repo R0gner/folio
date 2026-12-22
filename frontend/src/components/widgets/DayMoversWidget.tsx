@@ -1,11 +1,14 @@
+import { useContext } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DayMoverLists } from '@/components/domain/DayMovers';
 import { EmptyState } from '@/components/ui/QueryState';
+import { LiveContext } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery } from '@/hooks/useQueries';
 import { dayBefore } from '@/lib/dates';
 import { pastDayName } from '@/lib/dayChange';
+import { DAY_PERIOD, withParams } from '@/lib/tileLink';
 import type { WidgetContentProps, WidgetDefinition } from './widget';
 import { WidgetHeader } from './WidgetHeader';
 
@@ -34,7 +37,8 @@ export const dayMoversWidget: WidgetDefinition = {
   defaultWidth: 6,
   options: [],
   placeholderClassName: 'min-h-[340px]',
-  moreTo: '/',
+  // The overview shows them in its day view, which needs a course of the day.
+  useMoreTo: () => (useContext(LiveContext).report?.hasCurve ? withParams('/', { period: DAY_PERIOD }) : null),
   unscoped: 'period',
   useReport: () => useOverviewQuery(),
   Content: DayMoversContent,

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.folio.core.model.CoreModels.RebalancingCategory;
 import dev.folio.core.model.CoreModels.RebalancingPosition;
 import dev.folio.core.model.CoreModels.RebalancingReport;
+import dev.folio.core.model.CoreModels.TaxonomyTree;
 import dev.folio.fixtures.Presets;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -255,6 +256,27 @@ class RebalancingReportsTest {
         assertEquals(100.0, report.totalValue());
         assertEquals(300.0, report.unassignedValue());
         assertTrue(RebalancingReports.rebalancing("f", client, "nope", null, TODAY, null, BigDecimal.ZERO).isEmpty());
+    }
+
+    @Test
+    void somethingAssignedToMoreThanAllOfItLeavesTheUnassignedValueAlone() {
+        assign(category(root, "X", 50), a, 100);
+        assign(category(root, "Y", 50), a, 60);
+        hold(a, 100);
+        hold(c, 300);
+        assertEquals(160.0, report().totalValue());
+        assertEquals(300.0, report().unassignedValue());
+    }
+
+    @Test
+    void theUnassignedValueIsThatOfTheAllocation() {
+        client = Presets.find("taxonomies-deep").orElseThrow().build(Presets.DEFAULT_SEED, TODAY, 1);
+        List<TaxonomyTree> trees = TaxonomyReports.taxonomies("f", client, null, TODAY, null).taxonomies();
+        assertTrue(trees.stream().anyMatch(tree -> tree.unassignedValue() != 0));
+        for (TaxonomyTree tree : trees) {
+            taxonomy = client.getTaxonomy(tree.id());
+            assertEquals(tree.unassignedValue(), report().unassignedValue(), tree.name());
+        }
     }
 
     @Test

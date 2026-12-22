@@ -30,6 +30,8 @@ export interface RowGroups<T> {
 export interface DataTableColumn<T> {
   id: string;
   header: string;
+  /** What the header alone would leave open, on hover; the row's target has to say it too, for touch. */
+  hint?: string;
   align?: 'left' | 'right';
   /** If set, column header becomes clickable and dispatches `onSort(sortKey)`. */
   sortKey?: string;
@@ -153,6 +155,7 @@ export function DataTable<T>({
                     <th
                       key={col.id}
                       scope="col"
+                      title={col.hint}
                       aria-sort={isSortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
                       className={cn(
                         'border-b border-border font-medium whitespace-nowrap',

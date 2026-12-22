@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ListTree, PieChart, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { SplitView } from '@/components/ui/SplitView';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { useEditActions } from '@/hooks/useEditActions';
+import { useLinkParams } from '@/hooks/useLinkParams';
 import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
@@ -41,6 +42,8 @@ type ViewMode = (typeof VIEW_MODES)[number];
 
 const TABS = ['allocation', 'rebalancing'] as const;
 type TaxonomiesTab = (typeof TABS)[number];
+/** What a link here hands over: the classification and the view. */
+const LINK_PARAMS = ['taxonomy', 'view'];
 const HISTORY_UNITS: readonly HistoryUnit[] = ['value', 'share'];
 
 export function TaxonomiesPage() {
@@ -49,6 +52,17 @@ export function TaxonomiesPage() {
   const [viewMode, setViewMode] = usePersistentState<ViewMode>('folio.taxonomies.view', 'donut', {
     isValid: isOneOf(VIEW_MODES),
   });
+
+  const applyLink = useCallback(
+    (params: URLSearchParams) => {
+      const taxonomy = params.get('taxonomy');
+      if (taxonomy) setSelectedTaxonomyId(taxonomy);
+      const view = VIEW_MODES.find((mode) => mode === params.get('view'));
+      if (view) setViewMode(view);
+    },
+    [setSelectedTaxonomyId, setViewMode],
+  );
+  useLinkParams(LINK_PARAMS, applyLink);
 
   const [historyUnit, setHistoryUnit] = usePersistentState<HistoryUnit>('folio.taxonomies.historyUnit', 'value', {
     storage: 'local',

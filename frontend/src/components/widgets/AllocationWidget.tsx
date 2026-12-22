@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AllocationPanel } from '@/components/domain/AllocationPanel';
 import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomiesQuery } from '@/hooks/useQueries';
+import { TAXONOMY_OPTION, useTaxonomyLink } from './useTileTaxonomy';
 import type { WidgetContentProps, WidgetDefinition } from './widget';
 import { WidgetHeader } from './WidgetHeader';
 import { WidgetMessage } from './WidgetMessage';
@@ -31,9 +32,9 @@ export const allocationWidget: WidgetDefinition = {
   group: 'holdings',
   widths: [4, 6, 8, 12],
   defaultWidth: 6,
-  options: [{ kind: 'taxonomy', key: 'taxonomy', labelKey: 'dashboards.options.taxonomy' }],
+  options: [TAXONOMY_OPTION],
   placeholderClassName: 'min-h-[400px]',
-  moreTo: '/taxonomies',
+  useMoreTo: (options) => useTaxonomyLink('/taxonomies', options),
   useReport,
   Content: AllocationContent,
 };
