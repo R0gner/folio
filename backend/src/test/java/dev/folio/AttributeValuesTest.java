@@ -46,6 +46,7 @@ class AttributeValuesTest {
         try (TestApp app = TestApp.start(tempDir)) {
             String sec = app.get("/api/v1/files/sample/holdings").get("holdings").get(0).get("securityUuid").asText();
             app.changes(KINDS.formatted(sec), 200);
+            assertTrue(app.get("/api/v1/files/sample/audit").toString().contains("Plain = 30 %"), "the log names the unit");
 
             JsonNode report = app.get("/api/v1/files/sample/attributes");
             Map<String, String> ids = new HashMap<>();

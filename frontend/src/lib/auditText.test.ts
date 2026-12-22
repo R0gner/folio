@@ -131,6 +131,16 @@ test('ids and machine values read as the rest of the UI names them', async () =>
   expect(valueLine({ field: 'amount', from: null, to: '1000.5 EUR' }, t, 'de')).toBe('Betrag: 1.000,5 EUR');
 });
 
+test('limit prices read like prices, and imports and plans count as what was run', async () => {
+  const t = await translator('de');
+  expect(valueLine({ field: 'attribute', from: 'Limit = >= 120.5', to: 'Limit = >= 1300.5' }, t, 'de')).toMatch(
+    /: Limit = >= 120,50 → Limit = >= 1\.300,50$/,
+  );
+  expect(auditSummary(entry([change('import.csv', null, [], 5)]), t)).toBe('CSV importiert');
+  expect(auditSummary(entry([change('import.csv', null, [], 5), change('import.csv', null, [], 2)]), t)).toBe('2 CSV-Importe');
+  expect(auditSummary(entry([change('plan.execute', 'World', [], 11)]), t)).toBe('Sparplan ausgeführt · „World“');
+});
+
 test('valueLine hides amounts and share counts in privacy mode, not percentages and dates', async () => {
   const t = await translator('de');
   expect(valueLine({ field: 'amount', from: '1234.5 EUR', to: '99 EUR' }, t, 'de-x-private')).toBe('Betrag: ••• EUR → ••• EUR');

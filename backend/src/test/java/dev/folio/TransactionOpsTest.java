@@ -170,6 +170,13 @@ class TransactionOpsTest {
                    "exDate":"2026-06-01","bookingSource":"statement.pdf"}]}}]}""".formatted(sec, eur), 200)
                 .get("results").get(0).get("uuid").asText();
 
+            // The mask sends 0 for "no fees" and "no taxes": the log names only what changed
+            uuid = update(app, uuid, "\"exDate\":\"2026-06-02\",\"fees\":0,\"taxes\":0");
+            JsonNode logged = app.get("/api/v1/files/sample/audit").at("/entries/0/changes/0/values");
+            assertEquals(1, logged.size(), logged.toString());
+            assertEquals("exDate", logged.get(0).get("field").asText());
+            uuid = update(app, uuid, "\"exDate\":\"2026-06-01\"");
+
             uuid = update(app, uuid, "\"amount\":10");
             JsonNode tx = booking(app, uuid);
             assertEquals("2026-06-01", tx.get("exDate").asText());

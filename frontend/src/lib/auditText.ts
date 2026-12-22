@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { parseIsoDate } from '@/lib/dates';
-import { formatPlainNumber, type DisplayLocale } from '@/lib/format';
+import { formatPlainNumber, formatPrice, type DisplayLocale } from '@/lib/format';
 import { formatNumberInput } from '@/lib/numberInput';
 import type { AuditChange, AuditEntry, IsoDate } from '@/api/types';
 
@@ -19,10 +19,10 @@ function fieldLabels(fields: string[], t: TFunction): string[] {
 
 /** One operation (or a group of the same operation) as a short phrase: "Kursquelle von 13 Wertpapieren geändert". */
 function opPhrase(op: string, items: AuditChange[], t: TFunction): string {
-  // Count objects, not changes: bookings by their number, everything else by distinct targets.
+  // Count objects, not changes: bookings by their number, everything else (also an import or a plan) by distinct targets.
   const counts = items.map((c) => c.count);
   const count =
-    BOOKING_OPS.has(op) && counts.every((n) => n != null)
+    op === 'transactions.create' && counts.every((n) => n != null)
       ? counts.reduce<number>((a, n) => a + (n ?? 0), 0)
       : new Set(items.map((c, i) => c.target ?? `#${i}`)).size;
   const label = t(opKey(op), { count, defaultValue: items[0]?.summary ?? op });
@@ -126,6 +126,8 @@ export function valueLine(v: AuditChange['values'][number], t: TFunction, locale
     }
     // Dates and plain numbers come as ISO / Java strings; show them in the UI language.
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseIsoDate(s as IsoDate).toLocaleDateString(locale);
+    const limit = /^([<>]=?) (\d+(?:\.\d+)?)$/.exec(s);
+    if (v.field === 'attribute' && limit) return `${limit[1]} ${formatPrice(Number(limit[2]), null, locale)}`;
     const n = /^(-?\d+(?:\.\d+)?)( %| [A-Z]{3})?$/.exec(s);
     if (n?.[2] === ' %') return `${formatNumberInput(Number(n[1]), locale)} %`;
     if (n) return formatPlainNumber(Number(n[1]), locale) + (n[2] ?? '');

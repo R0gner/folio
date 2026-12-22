@@ -242,6 +242,23 @@ describe('overlay history', () => {
     expect(tab.shown).toBe('/trades');
   });
 
+  it('a Back pressed while a section opens from the drawer stays in the app', async () => {
+    show('drawer');
+    await settled();
+    expect(tab.overlays.startsAt('/')).toBe(true);
+    tab.overlays.rewind(() => tab.navigate.replace('/trades'), 1);
+    tab.go(-1);
+    await settled();
+    expect(tab.at).toBe(0);
+    expect(tab.shown).toBe('/');
+    tab.go(1);
+    await settled();
+    expect(tab.trail).toEqual(['/', '/trades']);
+
+    reload();
+    expect(tab.overlays.startsAt('/')).toBe(false);
+  });
+
   it('gives an overlay that refuses to close its entry back', async () => {
     show('busy', { refuses: true });
     await settled();

@@ -5,7 +5,7 @@ import { api } from '@/api/client';
 import type { LockedPortfolioFile, PortfolioFileSummary, TaxonomyDetail, Timeframe } from '@/api/types';
 import { useAuth } from '@/hooks/useAuth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { usePersistentState } from '@/hooks/usePersistentState';
+import { persistentStore, usePersistentState } from '@/hooks/usePersistentState';
 import {
   PortfolioContext,
   pickSmartDefaultTaxonomy,
@@ -190,8 +190,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     (deletedFileId: string, remainingFiles: PortfolioFileSummary[]): PortfolioFileSummary | null => {
       clearDeletedFileStorage(deletedFileId);
       setCurrencyByFile((prev) => {
-        if (!(deletedFileId in prev)) return prev;
-        const next = { ...prev };
+        const next = { ...persistentStore.read('folio.currency', prev, { storage: 'local' }) };
         delete next[deletedFileId];
         return next;
       });
@@ -256,7 +255,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     (code: string) => {
       if (!activeFileId) return;
       setCurrencyByFile((prev) => {
-        const next = { ...prev };
+        // Another tab may have chosen a currency for its file since this one was loaded.
+        const next = { ...persistentStore.read('folio.currency', prev, { storage: 'local' }) };
         if (code === baseCurrency) delete next[activeFileId];
         else next[activeFileId] = code;
         return next;

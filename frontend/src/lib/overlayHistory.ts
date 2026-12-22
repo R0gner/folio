@@ -43,6 +43,12 @@ export function createOverlayHistory(win: HistoryWindow, onSurfaceChange: () => 
   const depth = () => entry().overlays ?? 0;
   /** The entry the router shows; its overlay entries carry the same key. */
   let shown = { key: entry().key, path: win.location.pathname };
+  /** Path of the app's first entry; null after a reload further in, until that entry is shown again. */
+  let first: string | null = null;
+  const noteFirst = () => {
+    if ((entry().idx ?? 0) - depth() === 0) first = win.location.pathname;
+  };
+  noteFirst();
 
   const traverse = (delta: number, land?: () => void, miss = land) => {
     const giveUp = () => {
@@ -64,6 +70,7 @@ export function createOverlayHistory(win: HistoryWindow, onSurfaceChange: () => 
       onSurfaceChange();
     }
     shown = { key: entry().key, path };
+    noteFirst();
   };
 
   const settle = () => {
@@ -134,11 +141,14 @@ export function createOverlayHistory(win: HistoryWindow, onSurfaceChange: () => 
     /** Position of the page in the entries the app added to this tab's history; 0 is the first one. */
     pageIndex: () => (entry().idx ?? 0) - depth(),
 
-    /** Goes to the app's first entry without rendering it, then runs `land`. */
-    rewind(land: () => void) {
+    /** Whether the app's first entry is known to be this page. */
+    startsAt: (path: string) => first === path,
+
+    /** Goes back to the entry at `index` (the app's first one) without rendering it, then runs `land`. */
+    rewind(land: () => void, index = 0) {
       run(() => {
-        const index = entry().idx ?? 0;
-        if (index > 0) traverse(-index, land);
+        const steps = (entry().idx ?? 0) - index;
+        if (steps > 0) traverse(-steps, land);
         else land();
       });
     },

@@ -43,10 +43,16 @@ export function useOpenSection(): (to: string, event?: MouseEvent) => void {
       overlayHistory.rewind(() => {
         const section = nextSection ?? to;
         nextSection = null;
+        if (section !== '/' && overlayHistory.pageIndex() === 1 && overlayHistory.startsAt('/')) {
+          navigate(section, { replace: true });
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          return;
+        }
         navigate('/', { replace: true });
         if (section !== '/') navigate(section);
         else window.scrollTo({ top: 0, behavior: 'instant' });
-      });
+        // Stops above the Overview where it can: a Back pressed meanwhile then still ends inside the app.
+      }, to !== '/' && overlayHistory.startsAt('/') ? 1 : 0);
     },
     [navigate, pathname, search],
   );

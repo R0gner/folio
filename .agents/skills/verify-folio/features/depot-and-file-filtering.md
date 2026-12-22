@@ -46,7 +46,7 @@ Preconditions:
 
 - Any other combination of depots and accounts needs a group, as in PP (create one under Accounts & Depots → ⋯ → `Manage grouped accounts`); `?filter=` takes it directly. A dashboard may hold such a combination (stored through the API): its settings then list it by the names of its parts.
 - When the selected depot, account or group is retired or deleted (also from another client: the next rejected `400` read refreshes the list), the filter falls back to `All Accounts & Depots`, as a reload does.
-- The file switcher is disabled while a mask has unsaved edits (tooltip `Unsaved changes: save or discard them first`; in the mobile sheet the file row is not clickable).
+- While a mask has unsaved edits no other file can be chosen: the open file switcher says `Unsaved changes: save or discard them first` above its disabled entries; in the mobile sheet the file row is not clickable and says the same.
 - The selected file is app-wide: after switching to `second-portfolio.xml`, Settings → Rules and every API call the UI makes target that file, so switch back before checking `sample` via the API.
 - In demo / read-only mode `Import` and `Refresh quotes` stay visible but disabled, with the reason as tooltip.
 - The category sheet's search shows `No category matches your search` when nothing matches.

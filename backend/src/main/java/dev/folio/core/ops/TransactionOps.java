@@ -167,8 +167,8 @@ public final class TransactionOps {
         m.put("date", t.date());
         m.put("amount", t.amount() == null ? null : t.amount() + (t.currency() != null ? " " + t.currency() : ""));
         m.put("shares", t.shares());
-        m.put("fees", t.fees());
-        m.put("taxes", t.taxes());
+        m.put("fees", noneIfZero(t.fees()));
+        m.put("taxes", noneIfZero(t.taxes()));
         m.put("security", nameOf(client.getSecurities(), t.securityUuid()));
         m.put("depot", nameOf(client.getPortfolios(), t.portfolioUuid()));
         m.put("toDepot", nameOf(client.getPortfolios(), t.toPortfolioUuid()));
@@ -178,6 +178,11 @@ public final class TransactionOps {
         m.put("exDate", t.exDate());
         m.put("note", t.note());
         return m;
+    }
+
+    /** The booking mask sends 0 for "no fees": the log must not take that for a change. */
+    private static Double noneIfZero(Double value) {
+        return value == null || value == 0 ? null : value;
     }
 
     private static String nameOf(List<? extends name.abuchen.portfolio.model.Named> items, String uuid) {

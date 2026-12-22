@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { useAccountingRulesQuery, useSaveAccountingRulesMutation, useWriteLockReason } from '@/hooks/useQueries';
+import { copyText } from '@/lib/clipboard';
 import { errorCode } from '@/lib/errors';
 
 type RulesViewMode = 'edit' | 'preview';
@@ -25,6 +26,7 @@ export function AccountingRulesSettings() {
   const { t } = useTranslation();
   const { selectedFileId } = usePortfolio();
   const [copiedRules, setCopiedRules] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   // An unsaved draft survives switching Settings tabs or pages (until saved or discarded).
   const draftKey = selectedFileId ? `folio.rules.draft.${selectedFileId}` : null;
   const [rulesMode, setRulesMode] = usePersistentState<RulesViewMode>(
@@ -57,13 +59,11 @@ export function AccountingRulesSettings() {
 
   const handleCopyRules = async () => {
     if (!activeRulesText) return;
-    try {
-      await navigator.clipboard.writeText(activeRulesText);
-      setCopiedRules(true);
-      setTimeout(() => setCopiedRules(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
+    const ok = await copyText(activeRulesText);
+    setCopyFailed(!ok);
+    if (!ok) return;
+    setCopiedRules(true);
+    setTimeout(() => setCopiedRules(false), 2000);
   };
   const editDraft = (text: string) => {
     if (rulesDraft === null) setDraftBase(rulesQuery.data?.version ?? null);
@@ -135,6 +135,11 @@ export function AccountingRulesSettings() {
         <p className="text-xs text-fg-muted">
           {t(isGlobal ? 'activity.rulesPathGlobal' : 'activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
         </p>
+        {copyFailed && (
+          <Notice tone="warning" onDismiss={() => setCopyFailed(false)}>
+            {t('activity.copyFailed')}
+          </Notice>
+        )}
         {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
         <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
           {() =>

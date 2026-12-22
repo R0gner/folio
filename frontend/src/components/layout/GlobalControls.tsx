@@ -54,12 +54,10 @@ function FilterControls({ filters }: { filters: boolean }) {
             if (file) setUnlocking(file);
             else setSelectedFileId(id);
           }}
-          disabled={unsaved}
         >
           <SelectTrigger
             size="sm"
             aria-label={t('controls.portfolioFile')}
-            title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
             className="min-w-0 max-w-24 lg:max-w-[170px]"
           >
             <SelectValue />
@@ -71,13 +69,15 @@ function FilterControls({ filters }: { filters: boolean }) {
               opensUnlock.current = false;
             }}
           >
+            {/* In the open list, not as a tooltip of a disabled control: touch never shows that. */}
+            {unsaved && <p className="px-2 py-1.5 text-xs text-fg-muted">{t('controls.fileLockedUnsaved')}</p>}
             {files.map((f) => (
-              <SelectItem key={f.id} value={f.id}>
+              <SelectItem key={f.id} value={f.id} disabled={unsaved}>
                 {f.name}
               </SelectItem>
             ))}
             {locked.map((f) => (
-              <SelectItem key={f.id} value={f.id}>
+              <SelectItem key={f.id} value={f.id} disabled={unsaved}>
                 <span className="flex items-center gap-1.5 text-fg-muted">
                   <Lock className="h-3.5 w-3.5 shrink-0" role="img" aria-label={t('fileUnlock.locked')} />
                   {f.name}

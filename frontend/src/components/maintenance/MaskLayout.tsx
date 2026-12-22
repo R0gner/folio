@@ -220,11 +220,11 @@ export function EditorPane({
   onDelete,
   deleteLocked,
   mutation,
+  result,
   onReload,
   canSave = true,
   blocked,
   extraActions,
-  result,
   variant = 'pane',
   wide,
   contentBelow = false,
@@ -310,8 +310,8 @@ export function EditorPane({
           )}
         >
           {guard && !writeLock && <DraftConflict guard={guard} saving={busy} canSave={ready} onSaveAnyway={onSubmit} />}
-          <MutationError mutation={mutation} onReload={onReload} />
           {result}
+          <MutationError mutation={mutation} onReload={onReload} />
         </div>
       </form>
       <MaskFooter

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 
 interface ErrorDetailProps {
@@ -33,7 +34,8 @@ export function ErrorDetail({ text, maxHeightClassName = 'max-h-48', className }
         aria-label={t('common.copy')}
         title={t('common.copy')}
         onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => {
+          void copyText(text).then((ok) => {
+            if (!ok) return;
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           });
