@@ -65,15 +65,15 @@ const METRICS = {
     value: formatIrr(kpis.ttwrorAnnualized, locale),
     trend: percentTrend(kpis.ttwrorAnnualized),
   }),
-  irr: ({ report: { kpis }, locale }) => ({
+  irr: ({ report: { kpis }, locale, t }) => ({
     value: formatIrr(kpis.irr, locale),
-    subValue: kpis.maxDrawdown === null ? undefined : `DD ${formatPercent(kpis.maxDrawdown, locale, { isRatio: true })}`,
+    subValue: kpis.maxDrawdown === null ? undefined : t('overview.maxDrawdownOf', { value: formatPercent(kpis.maxDrawdown, locale, { isRatio: true }) }),
     trend: percentTrend(kpis.irr),
   }),
   turnoverRate: ({ report: { kpis }, locale }) => ({ value: formatPercent(kpis.turnoverRate, locale, { isRatio: true }) }),
   cashValue: (c) => ({
     ...amount('cashValue')(c),
-    subValue: `${c.t('overview.dividendsShort')} ${formatCurrency(c.report.kpis.dividends, c.report.currency, c.locale)}`,
+    subValue: c.t('overview.dividendsOf', { amount: formatCurrency(c.report.kpis.dividends, c.report.currency, c.locale) }),
   }),
   securitiesValue: amount('securitiesValue'),
   investedCapital: amount('investedCapital'),

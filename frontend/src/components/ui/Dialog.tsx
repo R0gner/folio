@@ -192,7 +192,7 @@ export function ModalDialog({
           className={cn(
             'fixed top-1/2 -translate-y-1/2 z-50 rounded-xl border border-border bg-surface shadow-2xl focus:outline-none',
             large
-              ? 'inset-x-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 w-auto md:w-full md:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden'
+              ? 'inset-x-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 w-auto md:w-[calc(100%-3rem)] md:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden'
               : cn(
                   'inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 w-auto sm:w-full p-5 space-y-4',
                   size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-md',

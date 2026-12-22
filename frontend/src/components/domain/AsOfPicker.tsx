@@ -47,7 +47,7 @@ export function AsOfPicker({ value, onChange }: AsOfProps) {
       trigger={
         <Button variant={value ? 'pillActive' : 'secondary'} size="pill" className="self-start rounded-full md:self-auto">
           <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-          {value ? t('asOf.date', { date: formatDate(value, locale) }) : t('asOf.today')}
+          {value ? t('asOf.otherDay') : t('asOf.today')}
           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       }

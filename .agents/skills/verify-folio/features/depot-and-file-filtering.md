@@ -49,7 +49,7 @@ Preconditions:
 - The file switcher is disabled while a mask has unsaved edits (tooltip `Unsaved changes: save or discard them first`; in the mobile sheet the file row is not clickable).
 - The selected file is app-wide: after switching to `second-portfolio.xml`, Settings → Rules and every API call the UI makes target that file, so switch back before checking `sample` via the API.
 - In demo / read-only mode `Import` and `Refresh quotes` stay visible but disabled, with the reason as tooltip.
-- The category sheet's search shows `No category matches your search.` when nothing matches.
+- The category sheet's search shows `No category matches your search` when nothing matches.
 - Header selects are Radix selects: open and pick them with `$CTRL browser select` in one step; a plain `click` on the trigger opens a list that closes again when the next command attaches.
 - The File Switcher is intentionally hidden when `FOLIO_DATA_DIR` contains only one portfolio file; locked files count and are listed with a lock (see `file-unlock` in files-management.md). Always use `--multi-file` when verifying multi-file switching.
 - Currency conversion uses PP Core's embedded FX tables; if a custom currency pair lacks historical FX quotes in a fixture, PP falls back to the nearest available rate.

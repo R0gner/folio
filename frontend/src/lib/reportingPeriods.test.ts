@@ -53,7 +53,7 @@ describe('periodLabel', () => {
     expect(periodLabel(period('LAST_YEARS_MONTHS', { years: 1, months: 6 }), t, 'en')).toBe('Last 1 year 6 months');
     expect(periodLabel(period('LAST_YEARS_MONTHS', { years: 2 }), t, 'en')).toBe('Last 2 years');
     expect(periodLabel(period('LAST_DAYS', { days: 1 }), t, 'en')).toBe('Last 1 day');
-    expect(periodLabel(period('SINCE', { from: '2020-03-01' as IsoDate }), t, 'en')).toBe('Since Mar 01, 2020');
+    expect(periodLabel(period('SINCE', { from: '2020-03-01' as IsoDate }), t, 'en')).toBe('Since Mar 1, 2020');
     expect(periodLabel(period('YEAR', { year: 2023 }), t, 'en')).toBe('2023');
     expect(periodLabel(period('PREVIOUS_MONTH', {}), t, 'en')).toBe('Previous month');
   });

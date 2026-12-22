@@ -97,6 +97,7 @@ export function WatchlistsPage() {
     <Page>
       <PageHeader
         title={t('watchlists.title')}
+        actionsHiddenOnMobile
         actions={
           query.isSuccess &&
           !current && (

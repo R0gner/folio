@@ -112,7 +112,7 @@ export function AccountHistoryChart({ kind, series, currency, className }: Accou
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
             <div style="font-size:11px;color:${tokens.mutedColor}">${dateLabel}</div>
             <div style="font-size:15px;font-weight:700;color:${valColor}">${val}</div>
-            <div style="font-size:11px;color:${tokens.mutedColor}">${t('overview.investedShort')} ${inv}</div>
+            <div style="font-size:11px;color:${tokens.mutedColor}">${t('overview.invested')} ${inv}</div>
           </div>`;
         },
       }),

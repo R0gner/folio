@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, List, PieChart, TriangleAlert, Wallet } from 'lucide-react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { HoldingItem, HoldingsResponse, IsoDate, SecurityPriceFigures } from '@/api/types';
@@ -90,6 +91,13 @@ const MEMBER_INDENT = 'pl-6';
 function gainFigures(row: HoldingsRow) {
   if (row.kind === 'cash' || (row.kind === 'group' && row.group.holdings.length === 0)) return null;
   return row.kind === 'group' ? row.group : row.item;
+}
+
+/** "6 positions · 5 cash accounts": the accounts are rows of the list too. */
+function positionsText(t: TFunction, securities: number, cashAccounts: number): string {
+  return [t('holdings.count', { count: securities }), cashAccounts > 0 && t('holdings.cashCount', { count: cashAccounts })]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Name of a category with its number of positions; on phones the line also has its share (`weight`). */
@@ -419,6 +427,7 @@ export function HoldingsPage() {
   const positions = useMemo(() => (data ? positionRows(data, rowOptions) : []), [data, rowOptions]);
   const sortedHoldings = useMemo(() => positions.flatMap((row) => (row.kind === 'security' ? [row.item] : [])), [positions]);
   const allShown = sortedHoldings.length === data?.holdings.length;
+  const cashShown = positions.length - sortedHoldings.length;
   const groups = data?.grouping?.groups;
   const rows = useMemo<HoldingsRow[]>(
     () => (groups ? groupedRows(groups, folded, rowOptions) : positions),
@@ -624,7 +633,7 @@ export function HoldingsPage() {
           <PageSection className={cn(staleClass, viewMode === 'donut' && 'overflow-visible')}>
             {viewMode === 'donut' ? (
               <>
-                <ListHeader summary={t('holdings.count', { count: holdings.holdings.length })} views={viewSwitch} />
+                <ListHeader summary={positionsText(t, holdings.holdings.length, holdings.cashAccounts.length)} views={viewSwitch} />
                 <HoldingsDonut
                   data={holdings}
                   currency={activeCurrency}
@@ -639,11 +648,11 @@ export function HoldingsPage() {
                     <>
                       {/* Phones: five controls share the row, so the count goes without its noun. */}
                       <span className="md:hidden" aria-hidden="true">
-                        {allShown ? sortedHoldings.length : `${sortedHoldings.length}/${holdings.holdings.length}`}
+                        {allShown ? positions.length : `${sortedHoldings.length}/${holdings.holdings.length}`}
                       </span>
                       <span className="max-md:sr-only">
                         {allShown
-                          ? t('holdings.count', { count: sortedHoldings.length })
+                          ? positionsText(t, sortedHoldings.length, cashShown)
                           : t('list.ofTotal', { shown: sortedHoldings.length, total: holdings.holdings.length })}
                       </span>
                     </>
@@ -774,7 +783,7 @@ function HoldingsDonut({
               subtitle: shareSubtitle({ to: data.asOf, filter }, t, locale),
               entries: slices,
               total: { label: t('common.total'), value: data.totalValue, currency },
-              note: [t('holdings.count', { count: data.holdings.length })],
+              note: [positionsText(t, data.holdings.length, data.cashAccounts.length)],
               hasNegative,
             },
             t,

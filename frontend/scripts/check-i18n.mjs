@@ -53,6 +53,26 @@ for (const key of base.keys()) {
   if (!literals.has(name) && !templates.some((start) => name.startsWith(start))) problems.push(`${BASE}.json  unused key  ${key}`);
 }
 
+// One word per thing, the one Portfolio Performance uses, so nobody wonders whether two words mean two things.
+const WORDS = {
+  en: [[/\bbookings?\b/i, 'transaction'], [/\bremovals?\b/i, 'withdrawal']],
+  de: [[/Verrechnungskonto/, 'Konto (a depot\'s: Referenzkonto)'], [/Depotwechsel/, 'Umbuchung'], [/\b(Ein|Aus)zahlung/, 'Einlage / Entnahme']],
+};
+for (const [locale, words] of Object.entries(WORDS))
+  for (const [key, text] of locales[locale])
+    for (const [wrong, right] of words) if (wrong.test(text)) problems.push(`${locale}.json  ${key}  says "${text.match(wrong)[0]}", use "${right}"`);
+
+// The title of an empty list or pane is a phrase like a heading: no full stop, unless it is more than one sentence.
+for (const { index, 0: start } of source.matchAll(/(?:<EmptyState\s+title|\bemptyTitle|\bemptyHint)=\{/g)) {
+  let end = index + start.length;
+  for (let depth = 1; depth > 0; end++) depth += { '{': 1, '}': -1 }[source[end]] ?? 0;
+  for (const [, key] of source.slice(index, end).matchAll(/'([a-zA-Z]\w*(?:\.\w+)+)'/g))
+    for (const [locale, keys] of Object.entries(locales)) {
+      const text = keys.get(key) ?? '';
+      if (text.endsWith('.') && !/[.!?] /.test(text)) problems.push(`${locale}.json  ${key}  title of an empty state ends with a full stop`);
+    }
+}
+
 if (problems.length) {
   console.error(`i18n: ${problems.length} problem(s). Add a missing key to every locale in frontend/src/i18n/, remove an unused one.\n`);
   for (const p of problems) console.error('  ' + p);

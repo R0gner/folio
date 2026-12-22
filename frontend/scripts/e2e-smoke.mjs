@@ -597,7 +597,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
             const cdp = await context.newCDPSession(page);
             const at = (dx) => ({ touchPoints: [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }] });
             await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', ...at(0) });
-            const popup = page.locator('body > div:not(#root):not([role="dialog"])').filter({ hasText: 'Inv.' });
+            const popup = page.locator('body > div:not(#root):not([role="dialog"])').filter({ hasText: 'Invested' });
             let dx = 0;
             const onTop = async () => {
               dx = (dx + 4) % 40;
@@ -1270,6 +1270,74 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
       if (outside.length) problems.push(`top bar buttons beyond its right end: ${outside.join(', ')}`);
       const bare = await page.locator('tr[role="link"]').evaluateAll((rows) => rows.filter((row) => !row.closest('table.table-fixed') && !row.querySelector('.lucide-chevron-right')).length);
       if (bare) problems.push(`${bare} row(s) that open a page have no chevron`);
+      if (route === '/activity') {
+        // A count that loads in the first tab moves the second one; the line below it moves along.
+        await page.getByRole('tab').nth(1).click();
+        const lineOffset = () =>
+          page.getByRole('tablist').evaluate((list) => {
+            const [line, tab] = ['.folio-tabs-indicator', '[aria-selected="true"]'].map((s) => list.querySelector(s).getBoundingClientRect());
+            return Math.max(Math.abs(line.left - tab.left), Math.abs(line.right - tab.right));
+          });
+        await page.getByRole('tab').first().evaluate((tab) => tab.append(' 12345'));
+        await waitUntil(async () => (await lineOffset()) <= 1, { timeout: 2000, interval: 50, label: 'x' }).catch(async () =>
+          problems.push(`line below the tab is ${Math.round(await lineOffset())}px off after the tab before it grew`),
+        );
+      }
+      if (route === '/activity' && !READ_ONLY) {
+        // A low window with every group of the sidebar open: the entry of the open page shows, and scrolling away stays possible.
+        const low = await context.newPage();
+        await low.addInitScript(() => localStorage.setItem('folio.nav.closedSections', '[]'));
+        await low.setViewportSize({ width: 1280, height: 600 });
+        await low.goto(baseUrl + '/data/files', { waitUntil: 'networkidle' });
+        const nav = low.locator('aside nav');
+        const shows = () =>
+          nav.evaluate((el) => {
+            const [box, entry] = [el, el.querySelector('a[aria-current="page"]')].map((x) => x.getBoundingClientRect());
+            return entry.top >= box.top - 1 && entry.bottom <= box.bottom + 1;
+          });
+        if (!(await shows())) problems.push('the sidebar entry of the open page is scrolled out of view on a low window');
+        await nav.evaluate((el) => el.scrollTo(0, 0));
+        await low.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        if (await nav.evaluate((el) => el.scrollTop)) problems.push('the sidebar scrolls back by itself');
+        await low.getByRole('link', { name: 'Overview' }).first().click();
+        await low.waitForURL(baseUrl + '/');
+        if (!(await shows())) problems.push('the sidebar entry is out of view after changing the page');
+        if (await low.evaluate(() => scrollY)) problems.push('showing the sidebar entry scrolled the page');
+        await low.close();
+      }
+      if (route === '/performance') {
+        const line = page.locator('#folio-main li > button[aria-expanded]').first();
+        if (await line.count()) {
+          if ((await line.getAttribute('aria-expanded')) === 'false') await line.click();
+          const ends = await line.evaluate((button) => [button, ...button.parentElement.querySelectorAll(':scope > ul > li > *')].map((row) => Math.round([...row.children].findLast((c) => c.textContent).getBoundingClientRect().right)));
+          if (new Set(ends).size > 1) problems.push(`amounts of an unfolded line end at different edges: ${ends.join(', ')}`);
+        }
+      }
+      if (route === '/' && !READ_ONLY) {
+        await page.getByRole('button', { name: 'Import' }).first().click();
+        const dialog = page.getByRole('dialog');
+        await dialog.waitFor({ timeout: 5000 });
+        const left = await dialog.evaluate((el) => el.getBoundingClientRect().left);
+        if (left < 12) problems.push(`the import dialog starts ${Math.round(left)}px from the edge of the screen`);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached', timeout: 5000 });
+      }
+      if (route === '/watchlists') {
+        // Phones have the title in the top bar: a page without any watchlist starts right below it.
+        const phone = await context.newPage();
+        await phone.setViewportSize({ width: 390, height: 800 });
+        await phone.route(/\/watchlists(\?|$)/, (r) => (r.request().resourceType() === 'document' ? r.continue() : r.fulfill({ json: { watchlists: [] } })));
+        await phone.goto(baseUrl + route, { waitUntil: 'networkidle' });
+        const empty = phone.getByText('No watchlist yet');
+        await empty.waitFor({ timeout: 5000 });
+        const gap = await empty.evaluate((el) => {
+          let card = el;
+          while (!card.className.includes?.('overflow-clip')) card = card.parentElement;
+          return card.getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom;
+        });
+        if (gap > 1) problems.push(`${Math.round(gap)}px of empty strip above the empty watchlist on phones`);
+        await phone.close();
+      }
       if (route === '/') {
         const expand = page.getByRole('button', { name: 'Fullscreen chart' });
         if (await expand.count()) {
@@ -2026,7 +2094,7 @@ try {
       ids.dashboard = await createDashboard(baseUrl, fileId, ids.depot);
       if (ids.account) ids.plan = await createPlans(baseUrl, fileId, ids.account);
     }
-    const routeList = routes(ids).filter((r) => !only || r.startsWith(only));
+    const routeList = routes(ids).filter((r) => !only || (only === '/' ? r === only : r.startsWith(only)));
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }

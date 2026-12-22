@@ -58,7 +58,7 @@ export function PriceHeadline({
     </span>
   );
   const time = scrub ? scrub.time && formatTime(scrub.time, locale) : latestPriceTime;
-  const dateText = time ? time : date ? formatDate(date, locale, layout === 'stack' ? 'medium' : 'mediumShortYear') : null;
+  const dateText = time ? time : date ? formatDate(date, locale) : null;
   if (layout === 'hero') {
     return (
       <div className={cn('tabular-nums', className)}>

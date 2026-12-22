@@ -160,7 +160,7 @@ async function readRoute(win, route) {
   if (names.length > 0) await win.open(route);
   const row = page.locator(phone ? '#folio-main li [role="button"]:not([aria-expanded])' : '#folio-main tbody tr:not([aria-expanded])').first();
   // The bookings behind a line of the performance calculation, unfolded above.
-  const bookings = page.locator('#folio-main li li button').filter({ hasText: /^(Deposits|Removals)/ }).first();
+  const bookings = page.locator('#folio-main li li button').filter({ hasText: /^(Deposits|Withdrawals)/ }).first();
   if (route === '/performance' && (await bookings.count())) {
     await bookings.click({ timeout: 3000 });
     await page.getByRole('dialog').waitFor({ timeout: 3000 });

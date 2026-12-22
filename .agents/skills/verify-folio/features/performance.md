@@ -4,8 +4,8 @@ The Performance page explains the result of the selected period and filter: PP's
 
 ## Sub-features
 
-- `performance-calculation` lists `Initial value`, `Unrealized gains`, `Realized gains`, `Earnings`, `Fees`, `Taxes`, `Currency gains on accounts`, the subtotal `Total Gain` (the figure of the Overview), `Deposits and removals` and `Final value`; every line before `Final value` is signed and they add up to it.
-- `calculation-drilldown` opens a line (whole row, `aria-expanded`) to its parts: securities open the security page, accounts (initial and final value) their statement, and `Interest`, `Without a security`, `Deposits` and `Removals` a sheet with the bookings behind them. Gains on securities in another currency show `of which currency`. Open lines stay open on Back (session).
+- `performance-calculation` lists `Initial value`, `Unrealized gains`, `Realized gains`, `Earnings`, `Fees`, `Taxes`, `Currency gains on accounts`, the subtotal `Total Gain` (the figure of the Overview), `Deposits and withdrawals` and `Final value`; every line before `Final value` is signed and they add up to it.
+- `calculation-drilldown` opens a line (whole row, `aria-expanded`) to its parts: securities open the security page, accounts (initial and final value) their statement, and `Interest`, `Without a security`, `Deposits` and `Withdrawals` a sheet with the bookings behind them. Gains on securities in another currency show `of which currency`. Open lines stay open on Back (session).
 - `calculation-difference` shows a `Difference` line before `Final value` only when PP's own figures leave a gap; its hint names exchange rates and overselling, or rounding below 0.10.
 - `monthly-returns` is one table of years (newest first) and months with the return of the year: six years, the rest behind `Show all years`. In a narrow container a year becomes a block of two lines with six months. The tint is full at ±7 %; `—` is a month before the first holding or after the period. A tooltip shows two decimals.
 - `risk` shows the distance to the last high per day as a red area below zero (`Drawdown over time`; hover or long-press shows day and percentage) and nine figures, each with a sentence that explains it: `Maximum drawdown` (high, low, recovery), `Current drawdown`, `Longest drawdown`, `Longest recovery`, `Volatility` (with the annualized one), `Semivolatility`, `Sharpe ratio` (with the risk-free rate of the file; the pencil `Change risk-free rate` next to it opens the sheet `Risk-free rate` and writes `file.update riskFreeRate`, missing without write access), `Highest value` and `Below highest value`. An undefined figure reads `—`.
@@ -34,7 +34,7 @@ Preconditions:
 - **Winners and losers.** Click a row under `Winners`: the security page opens; Back returns. All gains plus `Other` add up to `Total Gain`.
 - **Securities table.** Scroll to `Securities`: switch between `FIFO` and `Moving avg.` (persisted across reload), sort by clicking a column header (or `Sort` on phone), click a security row to open its detail sheet with all metrics and `Open security`.
 - **Phone.** `$CTRL browser open /performance --viewport 375x812`, `$CTRL browser audit`: `horizontalOverflow` is `false`, `errors` is `[]`.
-- **Empty.** With the file `empty` the section reads `There is nothing to calculate for this period.`
+- **Empty.** With the file `empty` the section reads `There is nothing to calculate for this period`
 
 ## Gotchas
 
