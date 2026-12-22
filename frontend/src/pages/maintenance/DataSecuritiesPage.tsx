@@ -3,7 +3,15 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
-import type { InstrumentMetadata, PricePoint, SecurityEventInfo, SecurityPriceFigures, SecurityQuoteStatus } from '@/api/types';
+import type {
+  HistoryDifference,
+  InstrumentMetadata,
+  PricePoint,
+  SecurityEventInfo,
+  SecurityPriceFigures,
+  SecurityQuoteStatus,
+  WriteWarning,
+} from '@/api/types';
 import { AttributeFields } from '@/components/maintenance/AttributeFields';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
 import { FeedSettingsFields, FeedTestNotices } from '@/components/maintenance/FeedSettingsFields';
@@ -60,6 +68,7 @@ import { cn } from '@/lib/cn';
 import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
 import { changedProperties, missingSetting, settingLabel, settingsFor, withProperty, type FeedProperties } from '@/lib/feedSettings';
+import { warningMessage } from '@/lib/errors';
 import { feedName } from '@/lib/feedName';
 import { splitRatio } from '@/lib/splitRatio';
 import { formatDate, formatPrice, type DisplayLocale } from '@/lib/format';
@@ -598,6 +607,15 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
   const mutation = useDataChangesMutation();
   const test = useTestQuoteFeedMutation();
   const writeLock = useWriteLockReason();
+  // Older closes that no longer match the source, as the last save found them.
+  const [differs, setDiffers] = useState<HistoryDifference | null>(null);
+  const [confirmReload, setConfirmReload] = useState(false);
+  const [warnings, setWarnings] = useState<WriteWarning[]>([]);
+  const clearFindings = () => {
+    test.reset();
+    setDiffers(null);
+    setWarnings([]);
+  };
   const feeds = feedsQuery.data?.feeds ?? [];
 
   const stored = useMemo<FeedValues>(
@@ -624,13 +642,30 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
     if (c.latestFeed !== undefined) input.latestFeed = v.latestFeed === SAME_FEED ? '' : v.latestFeed;
     if (c.latestFeedUrl !== undefined || c.latestFeed !== undefined) input.latestFeedUrl = urlBased(v.latestFeed) ? v.latestFeedUrl.trim() : '';
     if (c.properties) input.feedProperties = changedProperties(stored.properties, v.properties);
-    draft.save(mutation, [{ op: 'instrument.update', input }]);
+    draft.save(mutation, [{ op: 'instrument.update', input }], {
+      onSuccess: (res) => {
+        const found = res.results[0]?.result as { historyDiffers?: HistoryDifference | null } | null;
+        // A feed that only sent the newest days has nothing to compare: then the test before the save counts.
+        const tested = v.feed === MANUAL ? null : (test.data?.historyDiffers ?? null);
+        clearFindings();
+        setDiffers(found?.historyDiffers ?? tested);
+      },
+    });
   };
+  const reloadHistory = () =>
+    mutation.mutate([{ op: 'instrument.refreshQuotes', input: { uuid: security.uuid, replaceHistory: true } }], {
+      onSettled: () => setConfirmReload(false),
+      onSuccess: (res) => {
+        if (res.changed) clearFindings();
+        setWarnings(res.warnings);
+      },
+    });
 
   const edit = <K extends keyof FeedValues>(field: K, value: FeedValues[K]) => {
     draft.set(field, value);
-    test.reset();
+    clearFindings();
   };
+  const difference = differs ?? test.data?.historyDiffers;
   const separate = v.latestFeed !== SAME_FEED;
   const settings = settingsFor(feeds.find((f) => f.id === v.feed), 'HISTORICAL');
   // A setting both uses share is one field.
@@ -697,7 +732,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
         onDiscard={() => {
           draft.reset();
           mutation.reset();
-          test.reset();
+          clearFindings();
         }}
         mutation={mutation}
         blocked={draft.dirty && missing ? t('data.missing', { field: t(`feedSettings.label.${settingLabel(missing)}`) }) : undefined}
@@ -707,7 +742,8 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
               type="button"
               variant="ghost"
               busy={test.isPending}
-              onClick={() =>
+              onClick={() => {
+                clearFindings();
                 test.mutate({
                   uuid: security.uuid,
                   feed: v.feed,
@@ -715,8 +751,8 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
                   latestFeed: separate ? v.latestFeed : '',
                   latestFeedUrl: urlBased(v.latestFeed) ? v.latestFeedUrl.trim() : undefined,
                   feedProperties: changedProperties(stored.properties, v.properties),
-                })
-              }
+                });
+              }}
             >
               <FlaskConical className="h-4 w-4" aria-hidden="true" />
               {t('data.securities.test')}
@@ -752,8 +788,45 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           onChange={setProperty}
         />
         {test.isSuccess && <FeedTestNotices result={test.data} currency={security.currency} />}
+        {difference && (
+          <Notice
+            tone="warning"
+            actions={
+              !draft.dirty && (
+                <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmReload(true)}>
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('data.securities.reloadHistory')}
+                </Button>
+              )
+            }
+          >
+            {t(draft.dirty ? 'data.securities.historyWillDiffer' : 'data.securities.historyDiffers', {
+              date: formatDate(difference.date, locale),
+              offered: formatPrice(difference.offered, security.currency, locale),
+              stored: formatPrice(difference.stored, security.currency, locale),
+            })}
+          </Notice>
+        )}
+        {warnings.length > 0 && (
+          <Notice tone="warning">
+            {warnings.map((w) => (
+              <p key={w.code}>{warningMessage(w)}</p>
+            ))}
+          </Notice>
+        )}
         <MutationError mutation={test} />
       </EditorPane>
+      <ConfirmDialog
+        open={confirmReload}
+        onOpenChange={setConfirmReload}
+        title={t('data.securities.reloadHistoryTitle')}
+        description={t('data.securities.reloadHistoryText', { count: security.priceCount })}
+        confirmLabel={t('data.securities.reloadHistory')}
+        cancelLabel={t('data.cancel')}
+        tone="danger"
+        busy={mutation.isPending}
+        onConfirm={reloadHistory}
+      />
       <PriceTable security={security} writeLock={writeLock} />
     </>
   );

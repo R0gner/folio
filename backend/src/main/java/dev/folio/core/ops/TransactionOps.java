@@ -37,11 +37,11 @@ public final class TransactionOps {
         @Doc("New booking date.") LocalDate date,
         @Doc("New booking time.") LocalTime time,
         @Doc("New total amount (same meaning as in transactions.create).") Double amount,
-        @Doc("New currency.") String currency,
+        @Doc("New currency; without it a new account brings its own.") String currency,
         @Doc("New number of shares.") Double shares,
         @Doc("New fees; 0 removes them.") Double fees,
         @Doc("New taxes; 0 removes them.") Double taxes,
-        @Doc("New exchange rate; 0 removes it.") Double fxRate,
+        @Doc("New exchange rate; 0 removes it. The stored one is dropped when the two currencies change.") Double fxRate,
         @Doc("New security UUID.") String securityUuid,
         @Doc("New depot UUID.") String portfolioUuid,
         @Doc("New target depot UUID (SECURITY_TRANSFER).") String toPortfolioUuid,
@@ -130,7 +130,8 @@ public final class TransactionOps {
                     String uuid = Inputs.required(in.uuid(), "uuid");
                     CreateTransactionItem prev = adapter.describeTransaction(client, uuid);
                     java.util.Map<String, Object> before = described(client, prev);
-                    CreateTransactionItem next = overlay(prev, in);
+                    CreateTransactionItem next = adapter.carriedOver(client, prev, overlay(prev, in),
+                        in.currency() != null, in.fxRate() != null);
                     adapter.deleteTransaction(client, uuid);
                     BatchTransactionCoreResult res = adapter.applyTransactionBatch(client,
                         new BatchTransactionRequest(null, false, ctx.source(), List.of(next)));

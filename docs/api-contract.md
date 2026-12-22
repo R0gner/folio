@@ -1338,7 +1338,8 @@ stores none.
 
 **Currency & `fxRate` convention:**
 - If `currency` is omitted, it defaults to the booking account's currency (or `client.baseCurrency` when no account applies).
-- When `security.currency != transaction.currency`, `fxRate` is required for every type that carries a security (BUY/SELL, deliveries, DIVIDENDS and also FEES, TAXES and their refunds), like PP desktop's exchange rate field; missing it is a `422`. It follows Portfolio Performance's `GROSS_VALUE` convention: **transaction (account) currency per 1 unit of security currency** (`amount ≈ forexAmount × fxRate`; e.g., a EUR account buying a USD stock uses `fxRate ≈ 0.92`, NOT `1.08`).
+- When `security.currency != transaction.currency`, `fxRate` is required for every type that carries a security (BUY/SELL, deliveries, DIVIDENDS and also FEES, TAXES and their refunds), like PP desktop's exchange rate field; missing it is a `422`. It follows Portfolio Performance's `GROSS_VALUE` convention: **transaction (account) currency per 1 unit of security currency** (`amount ≈ forexAmount × fxRate`; e.g., a EUR account buying a USD stock uses `fxRate ≈ 0.92`, NOT `1.08`). A `fxRate` other than 1 where nothing is converted (both currencies equal, or no security) is a `422`: the amount was probably computed with it.
+- `transaction.update` keeps a stored `fxRate` only while its two currencies stay; for another pair it must be sent again (`422` without it). A new account brings its own currency unless `currency` is sent.
 
 **Idempotency & Dry-Run:**
 - `externalId` is stored portably in `transaction.note` as `[ref:<externalId>]`. User `note` must not contain `[ref:` (rejected with `422`).
@@ -1518,8 +1519,11 @@ knows (empty = free text).
 ### `POST /api/v1/files/{id}/instruments/test-feed`
 Tries a quote feed configuration without saving anything (MCP: `folio_test_quote_feed`). Body: optional
 `uuid` of an existing security plus overrides `feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `feedProperties`, `ticker`, `isin`, `wkn`, `currency`.
-Response: `{ "feed", "priceCount", "firstDate", "lastDate", "lastPrices": [{ "date", "close" }], "errors": [], "latest": { "feed", "price": { "date", "close" }, "errors": [] } }`.
+Response: `{ "feed", "priceCount", "firstDate", "lastDate", "lastPrices": [{ "date", "close" }], "errors": [], "latest": { "feed", "price": { "date", "close" }, "errors": [] }, "historyDiffers": { "date", "stored", "offered" } }`.
 `latest` is `null` unless the security has a feed of its own for the latest quote; its `price` is `null` when that feed has none.
+`historyDiffers` is `null` unless the closes of the existing security clearly differ (more than 5 % on at least half of the newest five common days before today)
+from the stored ones, e.g. after another factor. Like PP, a refresh adds new days and overwrites the last stored one only, so the series would get a jump;
+`instrument.update` with `fetchQuotes` returns the same field in its result, and `instrument.refreshQuotes` with `replaceHistory` loads the history again.
 `422` for an unknown feed or property, and when both feeds are `MANUAL`.
 
 ### `PUT /api/v1/files/{id}/instruments/{uuid}/taxonomies`
@@ -2002,7 +2006,7 @@ Response `200`:
 | `instrument.delete` | `uuid` (only without transactions and savings plans) |
 | `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |
 | `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |
-| `instrument.refreshQuotes` | `uuid` (download closing prices and the latest quote from the security's feeds now, see section 14) |
+| `instrument.refreshQuotes` | `uuid` (download closing prices and the latest quote from the security's feeds now, see section 14), optional `replaceHistory` (`true` = load the whole history and store it in place of the closing prices there are; days the feed does not have are dropped, and nothing changes when it answers with an error or without prices) |
 | `instrument.addEvent` | `uuid`, `date`, `type` (`STOCK_SPLIT`, `NOTE`), `details` (a split needs the ratio new:old shares, e.g. `2:1`) |
 | `instrument.split` | `uuid`, `date` (ex-date), `newShares`, `oldShares`, optional `adjustTransactions`, `adjustPrices` (both default true): converts the shares of bookings and the prices before the ex-date like PP's split wizard and records the `STOCK_SPLIT` event; a ratio that leaves a booking with 0 shares is refused |
 | `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` (needed only when events with different details match; of identical events one is deleted) |

@@ -13,6 +13,7 @@ describe('shared validation cases', () => {
 
   test.each(cases.bookingNumbers)('booking $type with $field $value', ({ type, field, value, valid }) => {
     const complete = { ...EMPTY_BOOKING, date: '2026-01-02', securityUuid: 's', portfolioUuid: 'p', accountUuid: 'a', shares: '3', price: '80', amount: '240' };
-    expect(missingField({ ...complete, type: type as BookingType, [field]: String(value) }, 'en')).toBe(valid ? null : field);
+    const pair = field === 'fxRate' ? { from: 'USD', to: 'EUR' } : null;
+    expect(missingField({ ...complete, type: type as BookingType, [field]: String(value) }, 'en', pair)).toBe(valid ? null : field);
   });
 });

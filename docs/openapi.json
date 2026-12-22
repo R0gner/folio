@@ -9514,6 +9514,17 @@
               }
             ],
             "description" : "The latest quote; null when it comes from 'feed' or is MANUAL."
+          },
+          "historyDiffers" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/HistoryDifference"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "Set when the closes clearly differ from the stored ones of the same days: a refresh keeps those, so the series would get a jump."
           }
         },
         "required" : [
@@ -9523,7 +9534,8 @@
           "lastDate",
           "lastPrices",
           "errors",
-          "latest"
+          "latest",
+          "historyDiffers"
         ]
       },
       "FieldChange" : {
@@ -9655,6 +9667,29 @@
           "authMode",
           "readOnly",
           "filesLoaded"
+        ]
+      },
+      "HistoryDifference" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Newest day whose stored close differs and stays when quotes are refreshed."
+          },
+          "stored" : {
+            "type" : "number",
+            "description" : "The stored close."
+          },
+          "offered" : {
+            "type" : "number",
+            "description" : "The close of the source."
+          }
+        },
+        "required" : [
+          "date",
+          "stored",
+          "offered"
         ]
       },
       "HoldingGroup" : {

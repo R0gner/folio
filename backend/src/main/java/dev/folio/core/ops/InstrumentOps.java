@@ -1,6 +1,7 @@
 package dev.folio.core.ops;
 
 import dev.folio.core.ErrorCode;
+import dev.folio.core.HistoryDifference;
 import dev.folio.core.WarningCode;
 import static dev.folio.core.CoreStrings.trimToNull;
 
@@ -21,6 +22,7 @@ import dev.folio.core.model.WriteModels.WriteWarning;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentPlan;
@@ -80,6 +82,14 @@ public final class InstrumentOps {
         @Doc(value = "Security UUID.", required = true) String uuid
     ) {}
 
+    public record RefreshQuotesInput(
+        @Doc(value = "Security UUID.", required = true) String uuid,
+        @Doc("Load the whole history and store it in place of the closing prices there are, e.g. after another factor "
+            + "or source. Days the feed does not have are dropped; without an answer everything stays. Default false: "
+            + "like PP, only new days are added and the last stored one is overwritten.")
+        Boolean replaceHistory
+    ) {}
+
     public record PriceInput(
         @Doc(value = "Quote date (YYYY-MM-DD).", required = true) LocalDate date,
         @Doc(value = "Closing price in the security's currency.", required = true) Double close
@@ -134,7 +144,13 @@ public final class InstrumentOps {
         List<TaxonomyAssignmentInput> assignments
     ) {}
 
-    public record InstrumentResult(SecurityInfo security, boolean quotesFetched) {}
+    public record InstrumentResult(
+        SecurityInfo security,
+        boolean quotesFetched,
+        @Doc("Set when the fetched closes clearly differ from stored ones of the same days, which stay: the series now "
+            + "has a jump. `instrument.refreshQuotes` with `replaceHistory` loads it again.")
+        @Nullable HistoryDifference historyDiffers
+    ) {}
 
     public record Classified(String uuid, List<AssignedTaxonomyResult> assigned) {}
 
@@ -165,8 +181,9 @@ public final class InstrumentOps {
                     if (in.feedProperties() != null) FeedSettings.write(sec, in.feedProperties());
                     sec.setNote(trimToNull(in.note()));
                     client.addSecurity(sec);
-                    boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && fetchHistorical(sec, ctx);
-                    return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched),
+                    boolean fetched = Boolean.TRUE.equals(in.fetchQuotes())
+                        && fetchHistorical(sec, ctx, false).map(QuoteDownload.Result::changed).orElse(false);
+                    return OpOutcome.changed(sec.getUUID(), new InstrumentResult(info(sec), fetched, null),
                         "Created instrument '" + name + "' (" + sec.getUUID() + ")").on(name);
                 }),
             Operation.of("instrument.update", "Change master data, quote feeds or retired flag of a security. "
@@ -207,10 +224,12 @@ public final class InstrumentOps {
                     if (in.note() != null) sec.setNote(trimToNull(in.note()));
                     if (in.retired() != null) sec.setRetired(in.retired());
                     boolean fetch = Boolean.TRUE.equals(in.fetchQuotes());
-                    boolean fetched = fetch && fetchHistorical(sec, ctx);
+                    Optional<QuoteDownload.Result> download = fetch ? fetchHistorical(sec, ctx, false) : Optional.empty();
+                    boolean fetched = download.map(QuoteDownload.Result::changed).orElse(false);
                     java.util.Map<String, Object> after = masterData(sec);
                     List<FieldChange> values = FieldChange.between(before, after);
-                    InstrumentResult result = new InstrumentResult(info(sec), fetched);
+                    InstrumentResult result = new InstrumentResult(info(sec), fetched,
+                        download.flatMap(QuoteDownload.Result::difference).orElse(null));
                     // The preview cannot know what the feed returns, so a requested fetch counts as a change there.
                     if (values.isEmpty() && !fetched && !(fetch && ctx.preview())) {
                         return OpOutcome.unchanged(sec.getUUID(), result,
@@ -284,7 +303,7 @@ public final class InstrumentOps {
                     return out.on(sec.getName()).withCount(doomed.size()).withValues(priceRange(doomed));
                 }),
             Operation.of("instrument.refreshQuotes", "Download historical quotes of one security from its feed now.",
-                UuidInput.class, "QUOTES_REFRESHED",
+                RefreshQuotesInput.class, "QUOTES_REFRESHED",
                 (client, in, ctx) -> {
                     Security sec = require(client, in.uuid());
                     if (QuoteFeed.MANUAL.equals(sec.getFeed()) || trimToNull(sec.getFeed()) == null) {
@@ -293,7 +312,8 @@ public final class InstrumentOps {
                     int before = sec.getPrices().size();
                     // The preview cannot know what the feed returns; it reports a change so the commit runs.
                     // A commit that finds no new quotes is a no-op, and the executor then writes nothing.
-                    boolean fetched = fetchHistorical(sec, ctx);
+                    boolean fetched = fetchHistorical(sec, ctx, Boolean.TRUE.equals(in.replaceHistory()))
+                        .map(QuoteDownload.Result::changed).orElse(false);
                     if (!ctx.preview() && !fetched) {
                         ctx.warn(WriteWarning.of(WarningCode.NO_NEW_QUOTES, java.util.Map.of("security", sec.getName()),
                             "No new quotes for '" + sec.getName() + "'."));
@@ -489,7 +509,10 @@ public final class InstrumentOps {
 
     public record FeedTestResult(String feed, int priceCount, @Nullable LocalDate firstDate, @Nullable LocalDate lastDate,
                                  List<PriceInput> lastPrices, List<String> errors,
-                                 @Doc("The latest quote; null when it comes from 'feed' or is MANUAL.") @Nullable LatestTest latest) {}
+                                 @Doc("The latest quote; null when it comes from 'feed' or is MANUAL.") @Nullable LatestTest latest,
+                                 @Doc("Set when the closes clearly differ from the stored ones of the same days: a refresh "
+                                     + "keeps those, so the series would get a jump.")
+                                 @Nullable HistoryDifference historyDiffers) {}
 
     public record LatestTest(String feed, @Nullable PriceInput price, List<String> errors) {}
 
@@ -516,11 +539,13 @@ public final class InstrumentOps {
         }
         List<String> errors = new ArrayList<>();
         List<SecurityPrice> prices = new ArrayList<>();
+        boolean keepsStored = false;
         if (!manual) try {
             QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
             QuoteFeedData data = feed.previewHistoricalQuotes(sec);
             data.getErrors().forEach(e -> errors.add(String.valueOf(e.getMessage())));
             prices.addAll(data.getPrices());
+            keepsStored = feed.getHistoricalUpdatePolicy(sec) == QuoteFeed.HistoricalUpdatePolicy.MERGE;
         } catch (Exception e) {
             errors.add(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
         }
@@ -529,7 +554,9 @@ public final class InstrumentOps {
             .map(p -> new PriceInput(p.getDate(), PpNumberUtil.quoteValue(p.getValue()))).toList();
         return new FeedTestResult(manual ? QuoteFeed.MANUAL : feedId, prices.size(),
             prices.isEmpty() ? null : prices.get(0).getDate(),
-            prices.isEmpty() ? null : prices.get(prices.size() - 1).getDate(), last, errors, latest);
+            prices.isEmpty() ? null : prices.get(prices.size() - 1).getDate(), last, errors, latest,
+            base != null && keepsStored && errors.isEmpty()
+                ? HistoryDifference.between(base.getPrices(), prices).orElse(null) : null);
     }
 
     private static @Nullable LatestTest testLatest(Security sec) {
@@ -613,10 +640,11 @@ public final class InstrumentOps {
         return new EventState(sec.getUUID(), e.getDate(), e.getType().name(), e.getDetails());
     }
 
-    /** Loads closing prices and the latest quote from the security's feeds; false when nothing changed or in a preview. */
-    private static boolean fetchHistorical(Security sec, OpContext ctx) {
-        return ctx.downloaded(() -> QuoteDownload.plan(List.of(sec), (s, feedId) -> true))
-            .flatMap(batch -> batch.downloads().get(0).store(sec)).map(QuoteDownload.Result::changed).orElse(false);
+    /** Loads closing prices and the latest quote from the security's feeds; empty in a preview. */
+    private static Optional<QuoteDownload.Result> fetchHistorical(Security sec, OpContext ctx, boolean replaceHistory) {
+        return ctx.downloaded(() -> replaceHistory ? QuoteDownload.planReload(sec)
+                : QuoteDownload.plan(List.of(sec), (s, feedId) -> true))
+            .flatMap(batch -> batch.downloads().get(0).store(sec));
     }
 
     public static SecurityInfo info(Security sec) {

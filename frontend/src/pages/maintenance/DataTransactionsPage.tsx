@@ -25,18 +25,18 @@ import {
 } from '@/hooks/useQueries';
 import {
   BOOKING_GROUPS,
+  type BookingCurrencies,
   EMPTY_BOOKING,
   type BookingType,
   type BookingValues,
   amountMayBeZero,
-  computeAmount,
-  computePrice,
+  bookingCurrency,
+  editBooking,
   fieldsOf,
-  formatNumberInput,
   fromDraft,
   groupOf,
   missingField,
-  parseNumber,
+  ratePair,
   toChanges,
 } from '@/lib/bookingForm';
 import { warningMessage } from '@/lib/errors';
@@ -202,41 +202,39 @@ function BookingForm({
   const accountsByUuid = useMemo(() => new Map(accounts.accounts.map((a) => [a.uuid, a])), [accounts.accounts]);
   const security = instruments.instruments.find((i) => i.uuid === v.securityUuid);
   const bookingAccount = accountsByUuid.get(f.fromToAccount ? v.fromAccountUuid : v.accountUuid);
-  // Same rule as the server: the cash account's currency, else the depot's reference account's, else the file's.
-  const depotReference = accountsByUuid.get(accounts.portfolios.find((p) => p.uuid === v.portfolioUuid)?.referenceAccountUuid ?? '');
-  const bookingCurrency =
-    (f.account || f.fromToAccount ? bookingAccount?.currency : depotReference?.currency) ?? selectedFile?.baseCurrency ?? stored?.currency ?? '';
-  const currenciesDiffer =
-    (f.security && !f.toDepot && Boolean(security?.currency) && Boolean(bookingCurrency) && security?.currency !== bookingCurrency) ||
-    (f.fromToAccount && accountsByUuid.get(v.toAccountUuid)?.currency !== undefined && accountsByUuid.get(v.toAccountUuid)?.currency !== bookingAccount?.currency);
-  const needsFx = currenciesDiffer || Boolean(parseNumber(v.fxRate, locale));
+  const currencies: BookingCurrencies = {
+    security: (uuid) => instruments.instruments.find((i) => i.uuid === uuid)?.currency,
+    account: (uuid) => accountsByUuid.get(uuid)?.currency,
+    depot: (uuid) => accountsByUuid.get(accounts.portfolios.find((p) => p.uuid === uuid)?.referenceAccountUuid ?? '')?.currency,
+    base: selectedFile?.baseCurrency ?? '',
+    origin: stored ? { values: initial, currency: stored.currency } : undefined,
+    editing: !isNew,
+  };
+  const totalCurrency = bookingCurrency(v, currencies);
+  const pair = ratePair(v, currencies);
 
-  /** Sets a field; trade inputs keep total and price in step like PP. */
-  const setField = <K extends keyof BookingValues>(field: K, value: BookingValues[K]) => {
-    draft.set(field, value);
-    const next = { ...v, [field]: value };
-    if (!fieldsOf(next.type).price) return;
-    if (field === 'amount') {
-      const price = computePrice(next, locale);
-      if (price !== null) draft.set('price', formatNumberInput(price, locale));
-    } else if (['shares', 'price', 'fees', 'taxes', 'fxRate', 'type'].includes(field)) {
-      const amount = computeAmount(next, locale);
-      if (amount !== null) draft.set('amount', formatNumberInput(amount, locale, 2));
+  /** Applies an edit with everything that follows from it (`editBooking`). */
+  const edit = (change: Partial<BookingValues>) => {
+    const next = editBooking(v, change, locale, currencies);
+    for (const field of Object.keys(next) as (keyof BookingValues)[]) {
+      if (next[field] !== v[field]) draft.set(field, next[field]);
     }
   };
+  const setField = <K extends keyof BookingValues>(field: K, value: BookingValues[K]) => edit({ [field]: value });
 
   const setDepot = (uuid: string) => {
-    setField('portfolioUuid', uuid);
     const reference = accounts.portfolios.find((p) => p.uuid === uuid)?.referenceAccountUuid;
     const previous = accounts.portfolios.find((p) => p.uuid === v.portfolioUuid)?.referenceAccountUuid;
     // Like PP: the cash account follows the depot's reference account unless the user picked another one.
-    if (reference && f.account && (!v.accountUuid || v.accountUuid === previous)) draft.set('accountUuid', reference);
+    const follows = reference && f.account && (!v.accountUuid || v.accountUuid === previous);
+    edit({ portfolioUuid: uuid, ...(follows ? { accountUuid: reference } : {}) });
   };
 
-  // Different currencies need a rate: without one the total would be computed at 1 (#518).
-  const missing = missingField(v, locale) ?? (currenciesDiffer && !((parseNumber(v.fxRate, locale) ?? 0) > 0) ? 'fxRate' : null);
+  const missing = missingField(v, locale, pair);
+  // Which of total and price leads is no edit of the booking.
+  const dirty = Object.keys(draft.changed).some((field) => field !== 'totalTyped');
   const save = () =>
-    draft.save(mutation, toChanges(v, locale, isNew ? undefined : { uuid: target, values: initial }), {
+    draft.save(mutation, toChanges(v, locale, currencies, isNew ? undefined : { uuid: target, values: initial }), {
       onSuccess: (res) => {
         // An update re-books the transaction under a new UUID (result.uuid); a create names it in results[].uuid.
         const first = res.results[0];
@@ -275,7 +273,7 @@ function BookingForm({
     fxRate: t('data.transactions.fxRateShort'),
     amount: t('transactions.amount'),
   };
-  const amountLabel = `${labels.amount}${bookingCurrency ? ` (${bookingCurrency})` : ''}`;
+  const amountLabel = `${labels.amount}${totalCurrency ? ` (${totalCurrency})` : ''}`;
 
   return (
     <>
@@ -291,7 +289,7 @@ function BookingForm({
         onSubmit={save}
         // Every edit books anew under another id, so an outdated mask finds no booking to overwrite.
         draft={null}
-        dirty={draft.dirty}
+        dirty={dirty}
         isNew={isNew}
         saving={mutation.isPending}
         onDiscard={() => {
@@ -301,17 +299,17 @@ function BookingForm({
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
-        blocked={missing ? t(v[missing].trim() ? 'data.check' : 'data.missing', { field: labels[missing] }) : undefined}
+        blocked={missing ? t(String(v[missing]).trim() ? 'data.check' : 'data.missing', { field: labels[missing] }) : undefined}
         extraActions={
           !isNew && (
-            <Button type="button" variant="ghost" onClick={() => onDuplicate(target)} disabled={draft.dirty}>
+            <Button type="button" variant="ghost" onClick={() => onDuplicate(target)} disabled={dirty}>
               <Copy className="h-4 w-4" aria-hidden="true" />
               {t('data.transactions.duplicate')}
             </Button>
           )
         }
       >
-        {warnings.length > 0 && !draft.dirty && (
+        {warnings.length > 0 && !dirty && (
           <Notice tone="warning">
             {warnings.map((w) => (
               <p key={`${w.code}:${w.message}`}>{warningMessage(w)}</p>
@@ -423,19 +421,12 @@ function BookingForm({
           </FieldRow>
         )}
 
-        {needsFx && (
+        {pair && (
           <NumberField
-            label={
-              f.fromToAccount
-                ? t('data.transactions.fxRateTransfer', {
-                    from: bookingCurrency,
-                    to: accountsByUuid.get(v.toAccountUuid)?.currency ?? '',
-                  })
-                : t('data.transactions.fxRate', { from: security?.currency ?? '', to: bookingCurrency })
-            }
+            label={t('data.transactions.fxRate', { from: pair.from, to: pair.to })}
             value={v.fxRate}
             onChange={(next) => setField('fxRate', next)}
-            positive={currenciesDiffer}
+            positive
           />
         )}
 

@@ -47,14 +47,16 @@ public final class QuoteDownload {
      * @param missingCredentials at least one feed was not asked because it lacks credentials
      * @param changed            the security changed; when false it is untouched
      * @param seriesReplaced     stored closing prices were changed or dropped because the feed replaced the series
+     * @param difference         the feed's closes clearly differ from stored ones that stayed
      */
     public record Result(boolean asked, boolean missingCredentials, boolean changed, boolean seriesReplaced,
-                         List<Failure> failures) {}
+                         Optional<HistoryDifference> difference, List<Failure> failures) {}
 
     /** One feed and its answer. */
     private record Request<T>(QuoteFeed feed, Future<T> answer) {}
 
     private final List<Object> source;
+    private final boolean reload;
     private final Request<QuoteFeedData> closes;
     private final Request<Optional<LatestSecurityPrice>> latest;
     private boolean missingCredentials;
@@ -74,12 +76,25 @@ public final class QuoteDownload {
     public static Batch plan(List<Security> securities, BiPredicate<Security, String> feedReady) {
         QuoteRequests requests = new QuoteRequests();
         return new Batch(requests, securities.stream()
-            .map(s -> new QuoteDownload(s, feedId -> feedReady.test(s, feedId), requests)).toList());
+            .map(s -> new QuoteDownload(s, feedId -> feedReady.test(s, feedId), requests, false)).toList());
     }
 
-    private QuoteDownload(Security security, Predicate<String> feedReady, QuoteRequests requests) {
+    /** Asks for the whole history of one security, to store it in place of the closes it has. */
+    public static Batch planReload(Security security) {
+        QuoteRequests requests = new QuoteRequests();
+        return new Batch(requests, List.of(new QuoteDownload(security, feedId -> true, requests, true)));
+    }
+
+    private QuoteDownload(Security security, Predicate<String> feedReady, QuoteRequests requests, boolean reload) {
         source = source(security);
-        closes = request(security, security.getFeed(), feedReady, (feed, asked) -> requests.add(
+        this.reload = reload;
+        Security history = security;
+        if (reload) {
+            // Feeds ask for the days after the last close.
+            history = security.deepCopy();
+            history.removeAllPrices();
+        }
+        closes = request(history, security.getFeed(), feedReady, (feed, asked) -> requests.add(
             feed.getGroupingCriterion(asked), () -> feed.getHistoricalQuotes(asked, false)));
         latest = request(security, latestFeed(security), feedReady, (feed, copy) -> {
             Security asked = copyForLatest(copy);
@@ -154,6 +169,7 @@ public final class QuoteDownload {
         private final List<Failure> failures = new ArrayList<>();
         private boolean changed;
         private boolean seriesReplaced;
+        private Optional<HistoryDifference> difference = Optional.empty();
 
         Storing(Security security) {
             this.security = security;
@@ -163,7 +179,7 @@ public final class QuoteDownload {
             if (closes != null) guarded(closes.feed(), () -> storeCloses(closes.feed(), answer(closes)));
             if (latest != null) guarded(latest.feed(), () -> storeLatest(answer(latest)));
             return new Result(closes != null || latest != null, missingCredentials, changed, seriesReplaced,
-                failures.stream().distinct().toList());
+                difference, failures.stream().distinct().toList());
         }
 
         /** Task.HistoricalTask */
@@ -177,8 +193,11 @@ public final class QuoteDownload {
             } else if (policy == HistoricalUpdatePolicy.REPLACE_IF_SOURCE_CHANGED && source.isPresent()
                     && !source.equals(security.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY))) {
                 replaceCloses(data, source.get());
-            } else if (security.addAllPrices(data.getPrices())) {
-                changed = true;
+            } else if (reload) {
+                replaceCloses(data, policy == HistoricalUpdatePolicy.REPLACE_IF_SOURCE_CHANGED ? source.orElse(null) : null);
+            } else {
+                difference = HistoryDifference.between(security.getPrices(), data.getPrices());
+                if (security.addAllPrices(data.getPrices())) changed = true;
             }
         }
 

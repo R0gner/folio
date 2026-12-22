@@ -815,6 +815,8 @@ export interface FeedTestResult {
   errors: string[];
   /** The latest quote; null when it comes from 'feed' or is MANUAL. */
   latest: LatestTest | null;
+  /** Set when the closes clearly differ from the stored ones of the same days: a refresh keeps those, so the series would get a jump. */
+  historyDiffers: HistoryDifference | null;
 }
 
 export interface FieldChange {
@@ -848,6 +850,15 @@ export interface HealthResponse {
   authMode: string;
   readOnly: boolean;
   filesLoaded: number;
+}
+
+export interface HistoryDifference {
+  /** Newest day whose stored close differs and stays when quotes are refreshed. */
+  date: IsoDate;
+  /** The stored close. */
+  stored: number;
+  /** The close of the source. */
+  offered: number;
 }
 
 export interface HoldingGroup {
