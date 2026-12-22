@@ -960,6 +960,9 @@ public final class CoreModels {
         double amountToInvest,
         /** Whether the weights of the top-level categories add up to 100 %. */
         boolean weightsComplete,
+        @Doc("The changes do not add up to `amountToInvest` and one of them is for a position assigned to less or more than 100 %: "
+            + "a change is for the whole position, but only its assigned part counts for the categories.")
+        boolean partlyAssigned,
         List<RebalancingCategory> categories,
         List<RebalancingPosition> positions
     ) {}

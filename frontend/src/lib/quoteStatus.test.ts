@@ -21,6 +21,8 @@ describe('quoteStatusText', () => {
     const text = (over: Partial<SecurityQuoteStatus>) => quoteStatusText(t, status(over), 'en');
     expect(text({})).toMatch(/^Yahoo Finance · .*18/);
     expect(text({ state: 'manual', feed: 'MANUAL', feedName: 'No automatic quote download' })).toMatch(/^Manual · /);
+    expect(text({ state: 'manual-old', feed: null, feedName: null, needsAttention: true })).toMatch(/^No price entered since .*18/);
+    expect(text({ state: 'manual-old', feed: null, feedName: null })).toMatch(/^Manual · last price .*18/);
     expect(text({ state: 'stale' })).toMatch(/^Yahoo Finance · .*18/);
     expect(text({ state: 'stale', lastDate: null })).toBe('Yahoo Finance · no price yet');
     expect(text({ state: 'error', needsAttention: true })).toBe('Yahoo Finance · download failed');

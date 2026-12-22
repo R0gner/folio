@@ -68,6 +68,7 @@ export const kpiWidget: WidgetDefinition = {
   figures: (options) => explainedBy(metricOf(options)),
   placeholderClassName: 'min-h-[92px] md:min-h-[106px]',
   defaultTitle: (options, t) => t(`dashboards.kpis.${metricOf(options)}`),
+  unscoped: (options) => (metricOf(options) === 'dayChange' ? 'day' : undefined),
   useReport: useFigureReport,
   Content: KpiContent,
 };

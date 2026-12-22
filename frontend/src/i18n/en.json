@@ -841,6 +841,7 @@
       "tradesHint": "A suggestion only, nothing is booked. Taxes and fees are not included.",
       "ambiguous": "Several splits reach the same targets. An even one is shown.",
       "inexact": "Not every target can be met exactly. Amounts with ≈ come closest.",
+      "partlyAssigned": "The amounts are for whole securities. Only the assigned part counts for the categories, so buys and sells do not add up exactly.",
       "position": "Security or account",
       "categories": "Categories",
       "value": "Value",
@@ -2490,6 +2491,7 @@
     "error": "{{source}} · download failed",
     "needs-login": "{{source}} · sign-in needed",
     "needs-key": "{{source}} · API key needed",
+    "manual-old": "No price entered since {{date}}",
     "no-source": "No quote source"
   },
   "feedSettings": {

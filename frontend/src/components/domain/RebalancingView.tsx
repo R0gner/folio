@@ -267,6 +267,7 @@ function PositionSection({ report, controls, refreshing }: { report: Rebalancing
       <div className="px-3.5 pb-3 md:px-5 text-xs text-fg-muted space-y-1">
         <p>{t('taxonomies.rebalancing.tradesHint')}</p>
         {positions.some((p) => p.ambiguous && p.change) && <p>{t('taxonomies.rebalancing.ambiguous')}</p>}
+        {report.partlyAssigned && <p>{t('taxonomies.rebalancing.partlyAssigned')}</p>}
         {positions.some((p) => !p.exact) && <p>{t('taxonomies.rebalancing.inexact')}</p>}
       </div>
       {controls && <div className="space-y-2 px-3.5 pb-4 md:px-5">{controls}</div>}

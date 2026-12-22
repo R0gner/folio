@@ -841,6 +841,7 @@
       "tradesHint": "Nur ein Vorschlag, es wird nichts gebucht. Steuern und Gebühren sind nicht eingerechnet.",
       "ambiguous": "Mehrere Aufteilungen erreichen dieselben Ziele. Gezeigt wird eine gleichmäßige.",
       "inexact": "Nicht alle Ziele sind genau erreichbar. Beträge mit ≈ kommen ihnen am nächsten.",
+      "partlyAssigned": "Die Beträge gelten für ganze Wertpapiere. Für die Kategorien zählt nur der zugeordnete Teil, deshalb gehen Käufe und Verkäufe nicht genau auf.",
       "position": "Wertpapier oder Konto",
       "categories": "Kategorien",
       "value": "Wert",
@@ -2490,6 +2491,7 @@
     "error": "{{source}} · Abruf fehlgeschlagen",
     "needs-login": "{{source}} · Anmeldung nötig",
     "needs-key": "{{source}} · API-Key nötig",
+    "manual-old": "Kurs seit {{date}} nicht gepflegt",
     "no-source": "Keine Kursquelle"
   },
   "feedSettings": {

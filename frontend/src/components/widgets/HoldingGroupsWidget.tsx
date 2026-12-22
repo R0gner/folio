@@ -64,6 +64,7 @@ export const holdingGroupsWidget: WidgetDefinition = {
   options: [TAXONOMY_OPTION],
   placeholderClassName: 'min-h-[300px]',
   useMoreTo: (options) => useTaxonomyLink('/holdings', options),
+  unscoped: 'day',
   useReport: (options) => {
     const taxonomy = useTileTaxonomy(options);
     return reportOf(taxonomy, useGroupedHoldings(taxonomy.id));

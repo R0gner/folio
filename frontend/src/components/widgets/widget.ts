@@ -34,6 +34,8 @@ export interface WidgetContentProps {
 /** Stored settings of a tile; read them with `optionValue`. */
 export type WidgetOptions = Readonly<Record<string, string>>;
 
+type Unscoped = 'period' | 'day' | 'all';
+
 export interface WidgetDefinition {
   icon: LucideIcon;
   group: (typeof WIDGET_GROUPS)[number];
@@ -53,8 +55,11 @@ export interface WidgetDefinition {
   moreTo?: string;
   /** Instead of `moreTo` where the page has to open on what the tile is set to; null = no page shows it now. */
   useMoreTo?: (options: WidgetOptions) => string | null;
-  /** `period`: shows the same for every period, so it offers none; `all`: for every filter, too. */
-  unscoped?: 'period' | 'all';
+  /**
+   * What the tile does not offer. `period`: it shows the same for every period; `day`: it shows the last day of the
+   * period, so only the one of its dashboard counts; `all`: neither period nor filter change it.
+   */
+  unscoped?: Unscoped | ((options: WidgetOptions) => Unscoped | undefined);
   /** Text on the page instead of a card. */
   bare?: true;
   /** Content laid out for a full row: the preview beside the arrangement shows it smaller. */
@@ -73,6 +78,10 @@ const NO_REPORT = { data: null, isError: false, error: null, refetch: () => unde
 export function widgetTitle(widget: DashboardWidget, definition: WidgetDefinition | undefined, t: TFunction): string {
   if (widget.title) return widget.title;
   return definition ? (definition.defaultTitle?.(widget.options, t) ?? t(`dashboards.widgets.${widget.type}.name`)) : widget.type;
+}
+
+export function unscopedBy({ unscoped }: Pick<WidgetDefinition, 'unscoped'>, options: WidgetOptions): Unscoped | undefined {
+  return typeof unscoped === 'function' ? unscoped(options) : unscoped;
 }
 
 /** Value of a `select` setting; an unknown stored value (another Folio version) falls back. */

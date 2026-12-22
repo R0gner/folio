@@ -1821,6 +1821,8 @@ export interface RebalancingReport {
   overAssigned: string[];
   amountToInvest: number;
   weightsComplete: boolean;
+  /** The changes do not add up to `amountToInvest` and one of them is for a position assigned to less or more than 100 %: a change is for the whole position, but only its assigned part counts for the categories. */
+  partlyAssigned: boolean;
   categories: RebalancingCategory[];
   positions: RebalancingPosition[];
 }
@@ -2101,8 +2103,8 @@ export interface SecurityQuoteStatus {
   feedName: string | null;
   /** Day of the last closing price. */
   lastDate: IsoDate | null;
-  /** `current`; `stale`: the source answers, but its last price is old (more than 7 days, for a source with rarer prices three times their usual distance); `error`: the last download failed and the prices are more than 4 days old; `needs-login` / `needs-key`: not asked without it; `manual`: prices are entered by hand; `no-source`: neither a source nor prices. */
-  state: 'current' | 'stale' | 'error' | 'needs-login' | 'needs-key' | 'manual' | 'no-source';
+  /** `current`; `stale`: the source answers, but its last price is old (more than 7 days, for a source with rarer prices three times their usual distance); `error`: the last download failed and the prices are more than 4 days old; `needs-login` / `needs-key`: not asked without it; `manual`: prices are entered by hand; `manual-old`: so, and the last one is 30 days old or more; `no-source`: neither a source nor prices. */
+  state: 'current' | 'stale' | 'error' | 'needs-login' | 'needs-key' | 'manual' | 'manual-old' | 'no-source';
   /** What the source answered (`error` only). */
   error: string | null;
   /** No new prices arrive although somebody needs them: the security is held, on a watchlist, in an active savings plan or an exchange rate. */
