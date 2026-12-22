@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LedgerEntry, LedgerPosition, LedgerResponse } from '@/api/types';
+import { AccountHistorySection } from '@/components/domain/AccountHistorySection';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
@@ -66,6 +67,12 @@ export function LedgerPanel({ uuid }: { uuid: string }) {
               </div>
               {first.note && <p className="mt-2 text-xs text-fg-subtle whitespace-pre-line">{first.note}</p>}
             </PageSection>
+
+            <AccountHistorySection
+              uuid={first.uuid}
+              kind={first.kind}
+              accountCurrency={isAccount ? first.currency : undefined}
+            />
 
             {!isAccount && <PositionsSection ledger={first} />}
 

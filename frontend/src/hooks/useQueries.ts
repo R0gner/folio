@@ -153,6 +153,26 @@ export function usePerformanceQuery() {
   });
 }
 
+/** Daily balance (cash account, in its own currency) or value + invested capital (depot) over the active period. */
+export function useAccountPerformanceQuery(uuid: string | undefined, currencyOverride?: string) {
+  const { selectedFileId, currency, dateRange } = usePortfolio();
+  const { authenticated } = useAuth();
+  const targetCurrency = currencyOverride ?? currency;
+  return useQuery({
+    queryKey: ['account-performance', selectedFileId, uuid, targetCurrency, dateRange.from, dateRange.to],
+    queryFn: () =>
+      api.getPerformance(selectedFileId!, {
+        filter: uuid,
+        from: dateRange.from,
+        to: dateRange.to,
+        currency: targetCurrency,
+      }),
+    enabled: !IS_DEMO_MODE && Boolean(selectedFileId && uuid) && authenticated,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** How the initial value of the selected period became the final value. */
 export function usePerformanceCalculationQuery() {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
