@@ -47,7 +47,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 ## `v0.4` — On-Demand Intraday Quotes & Saved Filters
 
 - **On-Demand Intraday Quotes:** near-time quotes from the quote feeds of the file, loaded only while somebody looks and kept strictly in memory, never in the portfolio file ([ADR 0008](adr/0008-live-quotes.md)). Shown on the overview, holdings, dashboards, watchlists and security pages, with one switch in the settings.
-- **Saved Filters:** PP's grouped accounts (`CLIENT_FILTER_DEFINITIONS`) as filter, shared with PP desktop, and depot + reference account as one filter ([ADR 0009](adr/0009-filter-tokens-are-a-union.md)). All reports, the API and MCP use them; editing them in Folio follows.
+- **Saved Filters:** PP's grouped accounts (`CLIENT_FILTER_DEFINITIONS`) as filter, shared with PP desktop, and depot + reference account as one filter ([ADR 0009](adr/0009-filter-tokens-are-a-union.md)). All reports, the API and MCP use them, and Folio creates, changes, sorts and deletes them.
 - **Privacy mode (done):** one switch hides all amounts and share counts on this device; percentages, returns and prices stay.
 - **Share a view as an image (in progress):** the ⋯ menu makes an image laid out for sharing, without amounts unless they are turned on. Done for the overview, securities, and the allocation and holdings donuts; income and costs, the holdings list and monthly returns follow.
 - **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.

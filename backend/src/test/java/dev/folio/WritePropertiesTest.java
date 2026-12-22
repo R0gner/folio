@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.folio.core.ClientFilters;
 import dev.folio.core.CodedException;
 import dev.folio.core.Invariants;
 import dev.folio.core.model.ChangeModels.ChangeRequest;
@@ -75,6 +76,8 @@ class WritePropertiesTest {
     record DeleteEntity(String kind, int index) implements Step {}
     record Watch(int security) implements Step {}
     record Classify(int security) implements Step {}
+    record NewGroup(int depot, int account, int weight) implements Step {}
+    record ChangeGroup(String kind, int group, int account, int weight) implements Step {}
     record Undo() implements Step {}
     record Invalid(int kind) implements Step {
         @Override
@@ -200,6 +203,20 @@ class WritePropertiesTest {
             };
             case Watch s -> one("watchlist.create", "name", "Watch " + s.security(),
                 "securityUuids", List.of(pick(securities, s.security())));
+            case NewGroup s -> one("clientFilter.create", "name", "Group " + s.weight(), "elements", List.of(
+                fields("uuid", pick(depots, s.depot())),
+                fields("uuid", pick(accounts, s.account()), "sharePercent", money(s.weight()))));
+            case ChangeGroup s -> {
+                List<String> groups = ClientFilters.list(c).stream().map(ClientFilters.SavedFilter::uuid).toList();
+                String group = pick(groups, s.group());
+                yield switch (s.kind()) {
+                    case "rename" -> one("clientFilter.update", "uuid", group, "name", "Renamed " + s.weight());
+                    case "elements" -> one("clientFilter.update", "uuid", group, "elements", List.of(
+                        fields("uuid", pick(accounts, s.account()), "sharePercent", money(s.weight()))));
+                    case "reorder" -> one("clientFilter.reorder", "uuids", groups.reversed());
+                    default -> one("clientFilter.delete", "uuid", group);
+                };
+            }
             case Classify s -> List.of(
                 change("taxonomy.create", "$t", fields("name", "Taxonomy " + s.security())),
                 change("category.create", "$c", fields("taxonomyId", "$t", "name", "Category")),
@@ -236,6 +253,7 @@ class WritePropertiesTest {
         Arbitrary<Integer> cents = Arbitraries.integers().between(1, 2_000_000);
         Arbitrary<Integer> day = Arbitraries.integers().between(0, 1_200);
         Arbitrary<Integer> shares = Arbitraries.integers().between(1, 200);
+        Arbitrary<Integer> weight = Arbitraries.integers().between(1, 10_000);
         Arbitrary<Step> step = Arbitraries.frequencyOf(
             net.jqwik.api.Tuple.of(2, idx.map(NewAccount::new)),
             net.jqwik.api.Tuple.of(2, Combinators.combine(idx, idx).as(NewDepot::new)),
@@ -252,6 +270,9 @@ class WritePropertiesTest {
             net.jqwik.api.Tuple.of(2, Combinators.combine(Arbitraries.of("account", "depot", "security"), idx).as(DeleteEntity::new)),
             net.jqwik.api.Tuple.of(1, idx.map(Watch::new)),
             net.jqwik.api.Tuple.of(1, idx.map(Classify::new)),
+            net.jqwik.api.Tuple.of(2, Combinators.combine(idx, idx, weight).as(NewGroup::new)),
+            net.jqwik.api.Tuple.of(2, Combinators.combine(Arbitraries.of("rename", "elements", "reorder", "delete"),
+                idx, idx, weight).as(ChangeGroup::new)),
             net.jqwik.api.Tuple.of(3, Arbitraries.just(new Undo())),
             net.jqwik.api.Tuple.of(3, Arbitraries.integers().between(0, 7).map(Invalid::new)));
         return step.list().ofMinSize(1).ofMaxSize(VerifyDepth.DEEP ? 25 : 10);

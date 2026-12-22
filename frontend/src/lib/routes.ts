@@ -139,6 +139,11 @@ export function dataAccountPath(target?: string): string {
   return target ? `/data/accounts/${target}` : '/data/accounts';
 }
 
+/** PP's grouped accounts in data maintenance; `new` creates one. */
+export function dataClientFilterPath(target?: string): string {
+  return target ? `/data/accounts/filters/${encodeURIComponent(target)}` : '/data/accounts/filters';
+}
+
 
 export interface ResolvedRoute {
   isDetail: boolean;

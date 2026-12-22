@@ -34,6 +34,10 @@ export function routes(ids) {
     '/data/plans/new',
     '/data/accounts',
     '/data/accounts/new-account',
+    // Fixed paths next to /data/accounts/:kind/:target.
+    '/data/accounts/filters',
+    '/data/accounts/filters/new',
+    ...(ids.group ? [`/data/accounts/filters/${ids.group}`] : []),
     ...(ids.account ? [`/data/accounts/${ids.account}`] : []),
     ...(ids.security ? [`/data/securities/${ids.security}`] : []),
     '/data/securities/new',
@@ -116,10 +120,11 @@ export async function createDashboard(baseUrl, fileId, depot) {
 
 /** First account, depot, held security, and taxonomy category of a file, for the detail routes. */
 export async function detailIds(baseUrl, fileId) {
-  const [accounts, holdings, structure] = await Promise.all([
+  const [accounts, holdings, structure, groups] = await Promise.all([
     api(baseUrl, `/files/${fileId}/accounts`),
     api(baseUrl, `/files/${fileId}/holdings`),
     api(baseUrl, `/files/${fileId}/taxonomy-structure`),
+    api(baseUrl, `/files/${fileId}/client-filters`),
   ]);
   const tax = structure.taxonomies?.find((t) => t.categories?.length > 0);
   return {
@@ -128,6 +133,7 @@ export async function detailIds(baseUrl, fileId) {
     security: holdings.holdings[0]?.securityUuid,
     taxonomy: tax?.id,
     category: tax?.categories[0]?.id,
+    group: groups.filters[0]?.uuid,
     file: fileId,
   };
 }

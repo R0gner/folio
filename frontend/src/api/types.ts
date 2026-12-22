@@ -101,6 +101,7 @@ export type {
   FeedTestInput,
   FeedTestResult,
   ClientFiltersReport as ClientFiltersResponse,
+  ClientFilterState,
   ReportingPeriodsReport as ReportingPeriodsResponse,
   RestoreResult as RestoreBackupResponse,
   SecurityCost,

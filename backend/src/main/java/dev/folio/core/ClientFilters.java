@@ -41,6 +41,14 @@ public final class ClientFilters {
         public int weight(Object element) {
             return weights.getOrDefault(element, FULL);
         }
+
+        /** Every depot, then every account, with its weight. */
+        public Map<Object, Integer> elements() {
+            Map<Object, Integer> out = new LinkedHashMap<>();
+            portfolios.forEach(p -> out.put(p, weight(p)));
+            accounts.forEach(a -> out.put(a, weight(a)));
+            return out;
+        }
     }
 
     public record ClientFiltersReport(String fileId, List<ClientFilterState> filters) {}
@@ -106,6 +114,19 @@ public final class ClientFilters {
         return new SavedFilter(configuration.getUUID(), name, List.copyOf(portfolios), List.copyOf(accounts), weights, unknown);
     }
 
+    /** The entry as PP writes it: depots before accounts, 100 % left out. Unresolved entries follow unchanged. */
+    public static String format(Map<Object, Integer> elements, List<String> unknownTokens) {
+        Stream<String> depots = elements.entrySet().stream().filter(e -> e.getKey() instanceof Portfolio)
+            .map(e -> token(((Portfolio) e.getKey()).getUUID(), e.getValue()));
+        Stream<String> cash = elements.entrySet().stream().filter(e -> e.getKey() instanceof Account)
+            .map(e -> token(((Account) e.getKey()).getUUID(), e.getValue()));
+        return Stream.of(depots, cash, unknownTokens.stream()).flatMap(s -> s).collect(Collectors.joining(","));
+    }
+
+    private static String token(String uuid, int weight) {
+        return weight == FULL ? uuid : uuid + ":" + weight;
+    }
+
     private static int weight(String raw) {
         try {
             int weight = Integer.parseInt(raw.trim());
@@ -119,7 +140,7 @@ public final class ClientFilters {
         return new ClientFiltersReport(fileId, list(client).stream().map(ClientFilters::state).toList());
     }
 
-    private static ClientFilterState state(SavedFilter f) {
+    public static ClientFilterState state(SavedFilter f) {
         List<ClientFilterElement> elements = Stream.concat(
             f.portfolios().stream().map(p -> new ClientFilterElement(p.getUUID(), "PORTFOLIO", p.getName(), percent(f.weight(p)))),
             f.accounts().stream().map(a -> new ClientFilterElement(a.getUUID(), "ACCOUNT", a.getName(), percent(f.weight(a))))
