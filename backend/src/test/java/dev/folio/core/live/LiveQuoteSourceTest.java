@@ -81,14 +81,17 @@ class LiveQuoteSourceTest {
         assertEquals(List.of(), fund.bars());
     }
 
-    /** What Yahoo sends for a share between the opening and its first trade. */
+    /** Between the opening and the first trade Yahoo has Friday's price, no course and, as close before, Friday's too. */
     @Test
-    void theCourseOfTheLastDayStaysUntilTheFirstTradeOfTheNext() throws Exception {
+    void theCourseAndTheCloseBeforeItStayUntilTheFirstTradeOfTheNextDay() throws Exception {
         Quote friday = yahoo("sap", "EUR");
-        Quote opened = new Quote("YAHOO", friday.price(), "EUR", friday.quotedAt(), null, null, null, List.of());
-        assertEquals(friday.bars(), opened.keepingCourse(friday).bars());
+        Quote opened = yahoo("sap-opened", "EUR");
+        assertEquals(friday.price().getDate(), opened.price().getDate());
+        assertNull(opened.previousClose());
+        assertEquals(friday.bars(), opened.completedBy(friday).bars());
+        assertEquals(friday.previousClose(), opened.completedBy(friday).previousClose());
         Quote monday = new Quote("YAHOO", new LatestSecurityPrice(FRIDAY.plusDays(3), 100), "EUR", null, null, null, null, List.of());
-        assertEquals(List.of(), monday.keepingCourse(friday).bars());
+        assertEquals(monday, monday.completedBy(friday));
     }
 
     private static List<Double> minutes(Quote quote) {

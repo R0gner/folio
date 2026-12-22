@@ -44,7 +44,7 @@ final class YahooLive {
         JsonNode meta = result.path("meta");
         JsonNode hours = meta.path("currentTradingPeriod").path("regular");
         return new Quote(feed.getId(), price.get(), meta.path("currency").asText(null), instant(meta.path("regularMarketTime")),
-            previousClose(meta, price.get()), instant(hours.path("start")), instant(hours.path("end")), bars(result, price.get()));
+            previousClose(result, price.get()), instant(hours.path("start")), instant(hours.path("end")), bars(result, price.get()));
     }
 
     /** The minutes of the day of {@code price}, in its unit; minutes without a trade are left out. */
@@ -67,7 +67,10 @@ final class YahooLive {
     }
 
     /** Yahoo's daily prices often lack the last day until late the next morning; this one is there from the start. */
-    private static @Nullable Long previousClose(JsonNode meta, LatestSecurityPrice price) {
+    private static @Nullable Long previousClose(JsonNode result, LatestSecurityPrice price) {
+        // From the opening to the first trade the price is still the last day's, but this close already the one before today.
+        if (result.path("timestamp").isEmpty()) return null;
+        JsonNode meta = result.path("meta");
         // A fund with one price a day only has the second one: the close before the day the answer covers.
         double close = meta.path("previousClose").asDouble(meta.path("chartPreviousClose").asDouble());
         return close > 0 ? Values.Quote.factorize(close * unit(meta, price)) : null;
