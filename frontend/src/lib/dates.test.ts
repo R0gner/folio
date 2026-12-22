@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { IsoDate, TimeframeKey } from '@/api/types';
 import {
   asIsoDate,
+  dayBefore,
   endOfLastMonth, endOfLastYear, isIsoDate,
   isoDateDayNumber,
   monthStart,
@@ -64,6 +65,13 @@ test('isoDateDayNumber counts whole days across DST changes and leap days', () =
   expect(n('2024-03-01') - n('2024-02-28')).toBe(2);
   expect(n('2025-01-01') - n('2024-01-01')).toBe(366);
   expect(n('garbage')).toBe(0);
+});
+
+test('dayBefore', () => {
+  // 2024-03-31 and 2024-10-27 are the days the clocks change in Berlin.
+  expect(['2024-03-01', '2024-01-01', '2024-03-31', '2024-04-01', '2024-10-28'].map((d) => dayBefore(d as IsoDate))).toEqual([
+    '2024-02-29', '2023-12-31', '2024-03-30', '2024-03-31', '2024-10-27',
+  ]);
 });
 
 test('endOfLastMonth and endOfLastYear', () => {

@@ -14,6 +14,7 @@ import { buildPriceAxis } from '@/components/charts/priceAxis';
 import { DEFAULT_PRICE_CHART_OPTIONS, isPriceChartOptions } from '@/components/charts/priceChartOptions';
 import { createPriceScrubStore } from '@/components/charts/priceScrub';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
+import { SecurityDayCurve, SecurityDayFigures } from '@/components/domain/DayPanel';
 import { InstrumentMasterDataSection } from '@/components/domain/InstrumentMasterDataSection';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
@@ -39,6 +40,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
+import { useSecurityDay, useSecurityDayQuery } from '@/hooks/useDayView';
 import { useLiveFocus, useQuoteTimes } from '@/hooks/useLive';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePageActions, useShareImage } from '@/hooks/usePageActions';
@@ -120,6 +122,10 @@ export function InstrumentDetailPage() {
   const detailQuery = useInstrumentDetailQuery(uuid);
   useLiveFocus(uuid);
   const quoteTimeOf = useQuoteTimes();
+  const day = useSecurityDay(uuid);
+  const dayData = useSecurityDayQuery(uuid, day.active && day.available).data;
+  // The headline of the day view: the live quote against the close before, whatever period is selected.
+  const dayQuote = day.active && !day.loading ? dayData?.quote : undefined;
   const tradesQuery = useTradesQuery({
     security: uuid,
     status: tradeStatus,
@@ -136,10 +142,10 @@ export function InstrumentDetailPage() {
   const hasChart = useMemo(() => buildPriceAxis(data?.prices ?? [], data?.transactions ?? []).dates.length > 0, [data]);
 
   const shareModel = useMemo(() => {
-    if (!data || data.prices.length < 2) return null;
+    if (!data || day.active || data.prices.length < 2) return null;
     const period = { from: data.prices[0].date, to: data.prices[data.prices.length - 1].date };
     return securityShareModel(data, shareSubtitle({ ...period, filter: 'all' }, t, locale), t);
-  }, [data, t, locale]);
+  }, [data, day.active, t, locale]);
   const openShareImage = useShareImage(shareModel);
 
   const transactions = useSortedRows(data?.transactions, txSort, TX_COMPARATORS, BY_DATE_DESC);
@@ -309,15 +315,18 @@ export function InstrumentDetailPage() {
   const chartActions = (full: boolean) => (
     // Icons centred on the change/date line like the trade lines (the buttons are taller than the line).
     <div className="flex items-center -mr-2 -mb-2 tap:-mb-3">
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setOptionsOpen(true)}
-        aria-label={t('instrument.chartOptions')}
-        title={t('instrument.chartOptions')}
-      >
-        <SlidersHorizontal className="h-4 w-4" />
-      </Button>
+      {/* Purchase price, scale and markers belong to the chart of the period. */}
+      {!day.active && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setOptionsOpen(true)}
+          aria-label={t('instrument.chartOptions')}
+          title={t('instrument.chartOptions')}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+        </Button>
+      )}
       {shareModel && openShareImage && (
         <Button variant="ghost" size="icon" onClick={openShareImage} aria-label={t('share.title')} title={t('share.title')}>
           <Share2 className="h-4 w-4" />
@@ -350,9 +359,10 @@ export function InstrumentDetailPage() {
             <PriceHeadline
               store={store}
               prices={data?.prices ?? []}
-              latestPrice={sec.latestPrice}
-              latestPriceDate={sec.latestPriceDate}
-              latestPriceTime={quoteTimeOf(sec.uuid, sec.latestPriceDate)}
+              latestPrice={dayQuote?.price ?? sec.latestPrice}
+              latestPriceDate={dayQuote?.date ?? sec.latestPriceDate}
+              latestPriceTime={quoteTimeOf(sec.uuid, dayQuote?.date ?? sec.latestPriceDate)}
+              previousClose={dayQuote ? (dayData?.previousClose ?? null) : undefined}
               currency={sec.currency}
               layout="hero"
               className="shrink-0"
@@ -374,28 +384,38 @@ export function InstrumentDetailPage() {
           />
         </div>
         <CardContent className={cn('px-1 pb-2 pt-1 md:px-4 md:pb-3', full && 'flex-1 min-h-0 flex flex-col', fadeClass)}>
-          <QueryState
-            query={detailQuery}
-            loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
-            isEmpty={() => !hasChart}
-            emptyTitle={t('instrument.noPrices')}
-          >
-            {(d) => (
-              <PriceHistoryChart
-                prices={d.prices}
-                transactions={d.transactions}
-                events={d.events}
-                purchasePrice={d.position.averagePurchasePriceInSecurityCurrency}
-                options={chartOptions}
-                currency={d.security.currency}
-                securityName={d.security.name}
-                className={full ? 'flex-1 min-h-0 w-full' : 'h-[240px] sm:h-[290px]'}
-                scrubStore={store}
-              />
-            )}
-          </QueryState>
+          {day.active ? (
+            <SecurityDayCurve
+              uuid={uuid}
+              name={sec?.name ?? ''}
+              view={day}
+              store={store}
+              className={full ? 'flex-1 min-h-0 w-full' : 'h-[240px] sm:h-[290px]'}
+            />
+          ) : (
+            <QueryState
+              query={detailQuery}
+              loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
+              isEmpty={() => !hasChart}
+              emptyTitle={t('instrument.noPrices')}
+            >
+              {(d) => (
+                <PriceHistoryChart
+                  prices={d.prices}
+                  transactions={d.transactions}
+                  events={d.events}
+                  purchasePrice={d.position.averagePurchasePriceInSecurityCurrency}
+                  options={chartOptions}
+                  currency={d.security.currency}
+                  securityName={d.security.name}
+                  className={full ? 'flex-1 min-h-0 w-full' : 'h-[240px] sm:h-[290px]'}
+                  scrubStore={store}
+                />
+              )}
+            </QueryState>
+          )}
           <div className="px-1.5 flex justify-center md:justify-start">
-            <TimeframeBar className="w-full md:w-auto" />
+            <TimeframeBar className="w-full md:w-auto" day={day} />
           </div>
         </CardContent>
       </>
@@ -435,6 +455,8 @@ export function InstrumentDetailPage() {
           {cardBody(true)}
         </FullscreenCard>
       </PageSection>
+
+      {uuid && day.active && <SecurityDayFigures uuid={uuid} view={day} held={hasPosition} />}
 
       {(isInitialLoading || hasPosition) && (
         <section

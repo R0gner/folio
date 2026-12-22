@@ -81,6 +81,7 @@
     "amountsHiddenHint": "Editing needs visible amounts and share counts."
   },
   "timeframes": {
+    "1D": "1D",
     "1M": "1M",
     "3M": "3M",
     "YTD": "YTD",
@@ -1235,6 +1236,18 @@
         "error": "Yahoo does not answer, try again later"
       }
     }
+  },
+  "day": {
+    "movers": "Biggest movers",
+    "today": "today",
+    "noMovers": "No security moved on this day.",
+    "previousClose": "Previous close",
+    "unavailable": "No course of the day: no quote source of this selection has one right now.",
+    "withoutCurve": "Without a course, counted with their newest quote all day: {{names}}",
+    "contribution": "Gain of the day",
+    "range": "Range of the day",
+    "hours": "Trading hours {{from}} to {{to}}",
+    "show": "Show the course of the day: {{change}}"
   },
   "quoteSources": {
     "importPrefs": "Import PP preferences",

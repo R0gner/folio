@@ -2591,7 +2591,7 @@ features:
     history:
     - v: 0.1.0
       status: partial
-    note: letzter Tag mit Kursen einer gehaltenen Position, ohne Börsenkalender
+    note: letzter Tag mit Kursen einer gehaltenen Position, ohne Börsenkalender; Verlauf des Tages und größte Bewegungen unter 1T (Live-Kurse)
   edit:
     status: n/a
     since: null

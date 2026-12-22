@@ -5,12 +5,14 @@ import type { OverviewResponse } from '@/api/types';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { LiveGapsSheet } from '@/components/domain/LiveGaps';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { usePortfolioDay, type DayView } from '@/hooks/useDayView';
 import { useLiveTotal } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery } from '@/hooks/useQueries';
+import { cn } from '@/lib/cn';
 import { dayChange } from '@/lib/dayChange';
 import { formatDate } from '@/lib/format';
-import { kpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
+import { kpiFigure, type KpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
 import { PERFORMANCE_PATH } from '@/lib/routes';
 
 const PERIOD_KPIS: { metric: KpiMetric; labelKey: string; icon?: LucideIcon; to?: string }[] = [
@@ -20,18 +22,27 @@ const PERIOD_KPIS: { metric: KpiMetric; labelKey: string; icon?: LucideIcon; to?
   { metric: 'cashValue', labelKey: 'overview.cash', icon: Banknote },
 ];
 
+/** Text of the line that can be tapped, with a finger-sized area around it. */
+const LINE_BUTTON =
+  "relative rounded-xs cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent tap:after:absolute tap:after:-inset-x-2 tap:after:-inset-y-3.5 tap:after:content-['']";
+
 /** The day under the total value: `−€132.95 (−0.14%) · 14:30 · 3 without live quote`, or the day the value is of. */
-function DayChangeLine({ report }: { report: OverviewResponse }) {
+function DayChangeLine({ report, view }: { report: OverviewResponse; view: DayView }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const { time, gaps } = useLiveTotal();
   const [gapsOpen, setGapsOpen] = useState(false);
   const day = dayChange(report.kpis, report.currency, locale, time);
   const amount = report.kpis.dayChange;
+  const tone = amount > 0 ? 'text-positive' : amount < 0 ? 'text-negative' : undefined;
   return (
     <div className="mt-0.5 text-xs text-fg-muted tabular-nums">
-      {day ? (
-        <span className={amount > 0 ? 'text-positive' : amount < 0 ? 'text-negative' : undefined}>{day.change}</span>
+      {day && view.available && !view.active ? (
+        <button type="button" onClick={view.open} aria-label={t('day.show', { change: day.change })} className={cn(LINE_BUTTON, tone)}>
+          {day.change}
+        </button>
+      ) : day ? (
+        <span className={tone}>{day.change}</span>
       ) : (
         t('overview.asOf', { date: formatDate(report.to, locale) })
       )}
@@ -42,7 +53,7 @@ function DayChangeLine({ report }: { report: OverviewResponse }) {
           <button
             type="button"
             onClick={() => setGapsOpen(true)}
-            className="relative rounded-xs underline decoration-dotted underline-offset-2 cursor-pointer hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent tap:after:absolute tap:after:-inset-x-2 tap:after:-inset-y-3.5 tap:after:content-['']"
+            className={cn(LINE_BUTTON, 'underline decoration-dotted underline-offset-2 hover:text-fg')}
           >
             {t('live.gapCount', { count: gaps.length })}
           </button>
@@ -57,10 +68,17 @@ function DayChangeLine({ report }: { report: OverviewResponse }) {
 export function OverviewKpis() {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const overviewQuery = useOverviewQuery();
+  const view = usePortfolioDay();
+  const overviewQuery = useOverviewQuery(view.day);
 
   const overviewInitialLoading = !overviewQuery.data && overviewQuery.isPending;
   const report = overviewQuery.data;
+  const figure = (metric: KpiMetric): KpiFigure => {
+    // A day scaled up to a year says nothing.
+    if (!report || (view.active && metric === 'irr')) return { value: '—' };
+    const shown = kpiFigure(metric, { report, locale, t });
+    return view.active && metric === 'ttwror' ? { ...shown, subValue: undefined } : shown;
+  };
 
   return (
     <>
@@ -79,7 +97,7 @@ export function OverviewKpis() {
             <div className="mt-0.5 text-3xl sm:text-4xl font-bold tracking-tight tabular-nums text-fg">
               {report ? kpiFigure('totalValue', { report, locale, t }).value : '—'}
             </div>
-            {report && <DayChangeLine report={report} />}
+            {report && <DayChangeLine report={report} view={view} />}
           </>
         )}
       </div>
@@ -90,10 +108,11 @@ export function OverviewKpis() {
           <KpiCard
             key={metric}
             label={t(labelKey)}
-            {...(report ? kpiFigure(metric, { report, locale, t }) : { value: '—' })}
+            {...figure(metric)}
             icon={Icon && <Icon className="h-3.5 w-3.5" />}
-            to={to}
-            loading={overviewInitialLoading}
+            // The performance page has no day view.
+            to={view.active ? undefined : to}
+            loading={overviewInitialLoading || view.loading}
             className="py-2.5 px-3 md:rounded-none md:border-none"
           />
         ))}

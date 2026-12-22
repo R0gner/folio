@@ -5,7 +5,9 @@ import type {
   ImportFileProgress,
   ImportStreamLine,
   LedgerResponse,
+  LiveDay,
   LiveReport,
+  LiveSecurityDay,
   LiveSettings,
   YahooAnswer,
   YahooOffer,
@@ -381,6 +383,13 @@ export const api = {
     fileId: string,
     params: { filter: string; currency: string; securities?: string; focus?: string },
   ) => request<LiveReport>(`/files/${encodeURIComponent(fileId)}/live${buildQuery(params)}`),
+
+  /** The course of the day with the quotes `getLive` has loaded. */
+  getLiveDay: (fileId: string, params: { filter: string; currency: string }) =>
+    request<LiveDay>(`/files/${encodeURIComponent(fileId)}/live/day${buildQuery(params)}`),
+
+  getLiveSecurityDay: (fileId: string, uuid: string) =>
+    request<LiveSecurityDay>(`/files/${encodeURIComponent(fileId)}/live/securities/${encodeURIComponent(uuid)}`),
 
   getYahooOffer: (fileId: string) => request<YahooOffer>(`/files/${encodeURIComponent(fileId)}/live/yahoo-offer`),
 

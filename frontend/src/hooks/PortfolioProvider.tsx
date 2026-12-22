@@ -100,10 +100,18 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [currencyByFile, setCurrencyByFile] = usePersistentState<Record<string, string>>('folio.currency', {}, {
     storage: 'local',
   });
-  const [timeframe, setTimeframe] = usePersistentState<Timeframe>('folio.timeframe', 'MAX', {
+  const [timeframe, setStoredTimeframe] = usePersistentState<Timeframe>('folio.timeframe', 'MAX', {
     storage: 'local',
     isValid: isTimeframe,
   });
+  const [dayView, setDayView] = usePersistentState('folio.day-view', false, { isValid: (v) => typeof v === 'boolean' });
+  const setTimeframe = useCallback(
+    (tf: Timeframe) => {
+      setDayView(false);
+      setStoredTimeframe(tf);
+    },
+    [setDayView, setStoredTimeframe],
+  );
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [taxonomyByFile, setTaxonomyByFile] = useState<Record<string, string>>({});
   const [detailTitle, setDetailTitle] = useState<string | null>(null);
@@ -276,9 +284,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     const previous = knownPeriods.current;
     knownPeriods.current = { fileId: activeFileId, codes };
     if (customCode && previous?.fileId === activeFileId && previous.codes.has(customCode) && !codes.has(customCode)) {
-      setTimeframe('MAX');
+      setStoredTimeframe('MAX');
     }
-  }, [periodsQuery.data, activeFileId, customCode, setTimeframe]);
+  }, [periodsQuery.data, activeFileId, customCode, setStoredTimeframe]);
   const dateRange = useMemo(() => {
     if (typeof timeframe === 'string') return timeframeToDateRange(timeframe);
     // the file's list re-resolves relative periods each day; the stored range covers the first render
@@ -307,6 +315,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setCurrency,
       timeframe,
       setTimeframe,
+      dayView,
+      setDayView,
       dateRange,
       reportingPeriods,
       selectedTaxonomyId,
@@ -340,6 +350,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setCurrency,
       timeframe,
       setTimeframe,
+      dayView,
+      setDayView,
       dateRange,
       reportingPeriods,
       selectedTaxonomyId,

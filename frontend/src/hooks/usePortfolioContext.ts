@@ -56,7 +56,11 @@ export interface PortfolioContextValue {
   currency: string;
   setCurrency: (currency: string) => void;
   timeframe: Timeframe;
+  /** Also leaves the day view. */
   setTimeframe: (tf: Timeframe) => void;
+  /** The day view (1D) is chosen where a page has one; kept for the session, beside the period of the other pages. */
+  dayView: boolean;
+  setDayView: (on: boolean) => void;
   dateRange: { from?: IsoDate; to: IsoDate };
   /** The file's custom reporting periods (shared with PP desktop). */
   reportingPeriods: ReportingPeriod[];

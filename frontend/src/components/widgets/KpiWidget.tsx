@@ -25,7 +25,7 @@ const isRisk = (metric: KpiMetric | RiskMetric): metric is RiskMetric => RISK_ME
 /** The report behind the figure; only that one is loaded. */
 function useFigureReport(options: WidgetOptions) {
   const risk = isRisk(metricOf(options));
-  const overviewQuery = useOverviewQuery(!risk);
+  const overviewQuery = useOverviewQuery(undefined, !risk);
   const riskQuery = useRiskQuery(risk);
   return risk ? riskQuery : overviewQuery;
 }
@@ -34,7 +34,7 @@ function KpiContent({ options, title, aside }: WidgetContentProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const metric = metricOf(options);
-  const { data: overview } = useOverviewQuery(!isRisk(metric));
+  const { data: overview } = useOverviewQuery(undefined, !isRisk(metric));
   const { data: risk } = useRiskQuery(isRisk(metric));
   const { time: quoteTime } = useLiveTotal();
 

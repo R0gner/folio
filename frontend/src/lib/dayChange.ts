@@ -26,13 +26,15 @@ export function dayChange(
   if (!kpis?.dayChangeDate) return undefined;
   const amount = formatCurrency(kpis.dayChange, currency, locale, { signed: true });
   const change = `${amount} (${formatPercent(kpis.dayChangePct, locale, { signed: true, isRatio: true })})`;
-  const daysAgo = isoDateDayNumber(today) - isoDateDayNumber(kpis.dayChangeDate);
-  if (daysAgo === 0) return { change, when: quoteTime, isToday: true };
-  const day =
-    daysAgo > 0 && daysAgo <= WEEKDAY_LIMIT
-      ? formatWeekday(kpis.dayChangeDate, locale)
-      : formatDate(kpis.dayChangeDate, locale);
-  return { change, when: day, isToday: false };
+  if (kpis.dayChangeDate === today) return { change, when: quoteTime, isToday: true };
+  return { change, when: pastDayName(kpis.dayChangeDate, locale, today), isToday: false };
+}
+
+/** `Friday`, or the date when it is more than six days back; undefined for today. */
+export function pastDayName(day: IsoDate, locale: DisplayLocale, today: IsoDate = todayIsoDate()): string | undefined {
+  const daysAgo = isoDateDayNumber(today) - isoDateDayNumber(day);
+  if (daysAgo === 0) return undefined;
+  return daysAgo > 0 && daysAgo <= WEEKDAY_LIMIT ? formatWeekday(day, locale) : formatDate(day, locale);
 }
 
 /** `dayChange` as one text: `+€355.07 (+0.38%) · Friday`. */

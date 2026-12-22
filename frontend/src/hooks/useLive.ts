@@ -5,7 +5,8 @@ import type { IsoDate, LiveGap, LiveReport, YahooOffer } from '@/api/types';
 import { useAuth } from '@/hooks/useAuth';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite } from '@/hooks/useQueries';
-import { formatDate } from '@/lib/format';
+import { pastDayName } from '@/lib/dayChange';
+import { formatDate, formatPrice } from '@/lib/format';
 import { quoteTime, type LiveScope } from '@/lib/liveQuotes';
 
 const RETRY_AFTER_ERROR = 60_000;
@@ -13,17 +14,19 @@ const RETRY_AFTER_ERROR = 60_000;
 export interface LiveContextValue {
   /** The last answer for the open file; its `filter` is that of the app, not of a dashboard tile. */
   report: LiveReport | null;
+  /** No answer yet for the open file and filter. */
+  loading: boolean;
   /** Adds what one part of the page needs; the returned function takes it back. */
   addScope: (scope: LiveScope) => () => void;
 }
 
-export const LiveContext = createContext<LiveContextValue>({ report: null, addScope: () => () => undefined });
+export const LiveContext = createContext<LiveContextValue>({ report: null, loading: false, addScope: () => () => undefined });
 
 /** The live state for `filter`: refetched as the server says while the page is visible, never in the background. */
-export function useLiveReport(filter: string, scope: LiveScope): LiveReport | null {
+export function useLiveReport(filter: string, scope: LiveScope): { report: LiveReport | null; loading: boolean } {
   const { selectedFileId, currency } = usePortfolio();
   const { authenticated } = useAuth();
-  const { data } = useQuery({
+  const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['live', selectedFileId, filter, currency, scope.securities, scope.focus],
     queryFn: () => api.getLive(selectedFileId!, { filter, currency, ...scope }),
     enabled: !IS_DEMO_MODE && Boolean(selectedFileId) && authenticated,
@@ -34,7 +37,7 @@ export function useLiveReport(filter: string, scope: LiveScope): LiveReport | nu
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });
-  return data?.fileId === selectedFileId ? (data ?? null) : null;
+  return { report: data?.fileId === selectedFileId ? (data ?? null) : null, loading: isLoading || isPlaceholderData };
 }
 
 function useLiveScope({ securities, focus }: LiveScope) {
@@ -83,6 +86,21 @@ export function useQuoteTimes(): (uuid: string, date: IsoDate | null) => string 
     return (uuid, date) => {
       const quote = quotes.get(uuid);
       return quote && quote.date === date ? quoteTime(quote.quotedAt, locale) : undefined;
+    };
+  }, [report, locale]);
+}
+
+/** Price and time of the live quote of a security, or its day when that is not today: `€189.92 · 14:30`. */
+export function useQuoteTexts(): (uuid: string) => string | undefined {
+  const { report } = useContext(LiveContext);
+  const { locale } = usePortfolio();
+  return useMemo(() => {
+    const quotes = new Map(report?.quotes.map((q) => [q.securityUuid, q]));
+    return (uuid) => {
+      const quote = quotes.get(uuid);
+      if (!quote) return undefined;
+      const when = quoteTime(quote.quotedAt, locale) ?? pastDayName(quote.date, locale);
+      return [formatPrice(quote.price, quote.currency, locale), when].filter(Boolean).join(' · ');
     };
   }, [report, locale]);
 }

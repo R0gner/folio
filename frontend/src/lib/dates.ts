@@ -42,7 +42,7 @@ export function parseIsoDate(isoDate: IsoDate): Date {
 }
 
 /** An instant with time and offset (audit log, backups, `createdAt`). */
-export function parseTimestamp(iso: string): Date {
+export function parseTimestamp(iso: string | number): Date {
   return new Date(iso);
 }
 
@@ -61,6 +61,12 @@ export function localDay(iso: string): IsoDate {
 
 export function todayIsoDate(): IsoDate {
   return toIsoDate(new Date());
+}
+
+/** The calendar day before; as the start of a period it leaves only `isoDate` in it. */
+export function dayBefore(isoDate: IsoDate): IsoDate {
+  const date = parseIsoDate(isoDate);
+  return toIsoDate(localDate(date.getFullYear(), date.getMonth(), date.getDate() - 1));
 }
 
 /** Last day of the calendar month before `today`. */

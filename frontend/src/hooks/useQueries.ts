@@ -23,6 +23,7 @@ import type {
   OverviewResponse,
   PortfolioFileSummary,
   TaxonomiesResponse,
+  IsoDate,
   TaxonomyHistoryResponse,
   TradeSortField,
   TradeStatusFilter,
@@ -40,6 +41,17 @@ import { usePortfolio } from './usePortfolioContext';
  */
 function livePrices(to?: string): { params: { prices?: 'live' }; meta?: { live: true } } {
   return to === undefined || to >= todayIsoDate() ? { params: { prices: 'live' }, meta: { live: true } } : { params: {} };
+}
+
+/** The one day of the day view; its prices are live whatever its date, since its close may not be in the file yet. */
+export interface DayPeriod {
+  from: IsoDate;
+  to: IsoDate;
+}
+
+function reportPeriod(dateRange: { from?: IsoDate; to: IsoDate }, day: DayPeriod | undefined) {
+  const { from, to } = day ?? dateRange;
+  return { from, to, live: livePrices(day ? undefined : to), key: [from, to, ...(day ? ['day'] : [])] };
 }
 
 const LIST_STALE_TIME = 5 * 60_000;
@@ -142,21 +154,21 @@ export function useInfiniteLedgerQuery(uuid: string | undefined, pageSize = 50) 
 }
 
 /** `enabled`: false for a caller that shows another report right now. */
-export function useOverviewQuery(enabled = true) {
+export function useOverviewQuery(day?: DayPeriod, enabled = true) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
   const { t } = useTranslation();
   const select = useCallback((data: OverviewResponse) => localizeOverview(data, t), [t]);
-  const live = livePrices(dateRange.to);
+  const { from, to, live, key } = reportPeriod(dateRange, day);
   return useQuery({
     meta: live.meta,
     select,
-    queryKey: ['overview', selectedFileId, filter, currency, dateRange.from, dateRange.to],
+    queryKey: ['overview', selectedFileId, filter, currency, ...key],
     queryFn: () =>
       api.getOverview(selectedFileId!, {
         filter,
-        from: dateRange.from,
-        to: dateRange.to,
+        from,
+        to,
         currency,
         ...live.params,
       }),
@@ -166,7 +178,7 @@ export function useOverviewQuery(enabled = true) {
   });
 }
 
-export function usePerformanceQuery(benchmarks: readonly string[] = []) {
+export function usePerformanceQuery(benchmarks: readonly string[] = [], enabled = true) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
   const live = livePrices(dateRange.to);
@@ -182,7 +194,7 @@ export function usePerformanceQuery(benchmarks: readonly string[] = []) {
         benchmarks,
         ...live.params,
       }),
-    enabled: Boolean(selectedFileId) && authenticated,
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
@@ -299,15 +311,15 @@ export function useRiskQuery(enabled = true) {
 }
 
 /** Gain and return of every security in the selected period, best first. */
-export function useContributorsQuery() {
+export function useContributorsQuery(day?: DayPeriod, enabled = true) {
   const { selectedFileId, filter, currency, dateRange } = usePortfolio();
   const { authenticated } = useAuth();
-  const live = livePrices(dateRange.to);
+  const { from, to, live, key } = reportPeriod(dateRange, day);
   return useQuery({
     meta: live.meta,
-    queryKey: ['performance-contributors', selectedFileId, filter, currency, dateRange.from, dateRange.to],
-    queryFn: () => api.getContributors(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
-    enabled: Boolean(selectedFileId) && authenticated,
+    queryKey: ['performance-contributors', selectedFileId, filter, currency, ...key],
+    queryFn: () => api.getContributors(selectedFileId!, { filter, from, to, currency, ...live.params }),
+    enabled: enabled && Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });

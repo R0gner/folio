@@ -109,6 +109,7 @@ describe('formatCompactAxis', () => {
   });
   test('no currency, missing value', () => {
     expect(formatCompactAxis(1500, null, 'en')).toBe('1.5k');
+    expect(plain(formatCompactAxis(92_450, 'EUR', 'de', true))).toBe('92.450 €');
     expect(formatCompactAxis(null, 'EUR', 'en')).toBe('');
   });
 });
