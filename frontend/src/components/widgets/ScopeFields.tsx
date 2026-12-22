@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ReportingPeriod } from '@/api/types';
 import { CategorySheet } from '@/components/domain/CategoryFilter';
+import { ScopeSelectItems } from '@/components/domain/ScopeSelectItems';
 import { FormField } from '@/components/ui/FormField';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
@@ -27,11 +28,14 @@ interface ScopeFieldsProps {
 export function ScopeFields({ period, filter, periods, followPeriod, followFilter, onChange }: ScopeFieldsProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
-  const { portfolios, accounts } = useScopeOptions();
+  const { groups, nameOf } = useScopeOptions();
   const scope = filter ? parseFilter(filter) : null;
   const categories = useCategoryOptions(scope?.categories ?? []);
   const known = TIMEFRAME_KEYS.some((k) => k === period) || periods.some((p) => p.code === period);
-  const depotKnown = !scope || scope.depot === 'all' || [...portfolios, ...accounts].some((o) => o.value === scope.depot);
+  const depot = scope && scope.depot !== 'all' ? scope.depot : null;
+  const offered = depot !== null && groups.some((g) => g.options.some((o) => o.value === depot));
+  // A retired depot, or a combination an API client stored: valid, but not in the list.
+  const otherName = depot !== null && !offered ? nameOf(depot) : null;
 
   return (
     <>
@@ -63,7 +67,7 @@ export function ScopeFields({ period, filter, periods, followPeriod, followFilte
           </Select>
         )}
       </FormField>
-      <FormField label={t('controls.depotFilter')} error={depotKnown ? null : t('dashboards.filterMissing')}>
+      <FormField label={t('controls.depotFilter')} error={depot !== null && !offered && otherName === null ? t('dashboards.filterMissing') : null}>
         {(field) => (
           <Select
             value={scope?.depot ?? FOLLOW}
@@ -75,22 +79,8 @@ export function ScopeFields({ period, filter, periods, followPeriod, followFilte
             <SelectContent>
               <SelectItem value={FOLLOW}>{followFilter}</SelectItem>
               <SelectItem value="all">{t('controls.allDepots')}</SelectItem>
-              {[
-                { label: t('accounts.depots'), options: portfolios },
-                { label: t('accounts.cashAccounts'), options: accounts },
-              ].map(
-                ({ label, options }) =>
-                  options.length > 0 && (
-                    <SelectGroup key={label}>
-                      <SelectLabel>{label}</SelectLabel>
-                      {options.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>
-                          {o.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  ),
-              )}
+              {depot !== null && otherName !== null && <SelectItem value={depot}>{otherName}</SelectItem>}
+              <ScopeSelectItems groups={groups} />
             </SelectContent>
           </Select>
         )}

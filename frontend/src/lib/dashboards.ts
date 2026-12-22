@@ -60,13 +60,13 @@ export function resolvePeriod(code: string, periods: readonly ReportingPeriod[])
   return { timeframe: { code, from, to }, dateRange: { from, to } };
 }
 
-/** The parts of a filter value: one account or depot (else `all`) and categories (`<taxonomyId>:<categoryId>`). */
+/** The parts of a filter value: accounts, depots and groups (else `all`) and categories (`<taxonomyId>:<categoryId>`). */
 export function parseFilter(filter: string): { depot: string; categories: string[] } {
   const parts = filter.split(',').filter((p) => p && p !== 'all');
-  return { depot: parts.find((p) => !p.includes(':')) ?? 'all', categories: parts.filter((p) => p.includes(':')) };
+  return { depot: parts.filter((p) => !p.includes(':')).join(',') || 'all', categories: parts.filter((p) => p.includes(':')) };
 }
 
-/** The filter value of one account or depot (or `all`) and categories; the reverse of `parseFilter`. */
+/** The filter value of accounts, depots and groups (or `all`) and categories; the reverse of `parseFilter`. */
 export function filterValue(depot: string, categories: readonly string[]): string {
   return [...(depot === 'all' ? [] : [depot]), ...categories].join(',') || 'all';
 }

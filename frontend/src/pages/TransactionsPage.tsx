@@ -7,6 +7,7 @@ import { useRowSheet } from '@/hooks/useRowSheet';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { DataTableColumn } from '@/components/ui/DataTable';
+import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
@@ -17,10 +18,11 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useEditActions } from '@/hooks/useEditActions';
 import { usePageActions } from '@/hooks/usePageActions';
-import { useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
+import { useClientFiltersQuery, useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
 import { useSortState } from '@/hooks/useSort';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
+import { hasPartialShare } from '@/lib/scopeOptions';
 import { TRANSACTION_TYPE_FILTERS } from '@/lib/transactionTypes';
 
 const SORT_FIELDS = ['date', 'type', 'security', 'account', 'shares', 'amount'] as const;
@@ -30,7 +32,10 @@ const selectTransactions = (page: TransactionsResponse) => page.transactions;
 
 export function TransactionsPage() {
   const { t } = useTranslation();
-  const { currency, locale, filter } = usePortfolio();
+  const { currency, locale, filter, depotFilter, categoryFilter } = usePortfolio();
+  const { data: clientFilters } = useClientFiltersQuery();
+  // With a category the bookings are PP's calculated ones, in which the share is already applied.
+  const fullAmounts = categoryFilter.length === 0 && clientFilters && hasPartialShare(depotFilter, clientFilters);
   const sheet = useRowSheet<Booking>();
   const [search, setSearch] = usePersistentState('folio.transactions.search', '', { isValid: isString });
   const [selectedTypes, setSelectedTypes] = usePersistentState<string[]>('folio.transactions.types', [], {
@@ -209,6 +214,9 @@ export function TransactionsPage() {
             ),
           }}
         />
+        {fullAmounts && (
+          <Notice className="mx-3.5 my-3 md:mx-4">{t('transactions.fullAmounts')}</Notice>
+        )}
         <QueryState query={txQuery} loading={<ListSkeleton rows={4} className="p-3.5 md:p-0" />}>
           {() => (
             <PagedList

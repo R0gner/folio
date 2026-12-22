@@ -109,6 +109,18 @@ export function useAccountsQuery() {
   });
 }
 
+/** PP's grouped accounts of the file: named combinations of depots and accounts with an ownership share. */
+export function useClientFiltersQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['client-filters', selectedFileId],
+    queryFn: () => api.getClientFilters(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+  });
+}
+
 /** Paged statement of one cash account or depot; independent of the global depot filter. */
 export function useInfiniteLedgerQuery(uuid: string | undefined, pageSize = 50) {
   const { selectedFileId, currency } = usePortfolio();

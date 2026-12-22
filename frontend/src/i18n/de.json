@@ -38,6 +38,11 @@
     "allDepots": "Alle Konten & Depots",
     "portfolioFile": "Portfolio-Datei",
     "depotFilter": "Konten & Depots",
+    "scopeGroups": {
+      "depots": "Depots",
+      "grouped": "Gruppierte Konten",
+      "accounts": "Konten"
+    },
     "currency": "Berichtswährung",
     "language": "Sprache",
     "theme": "Design",
@@ -507,6 +512,7 @@
   "transactions": {
     "title": "Buchungen",
     "searchPlaceholder": "Wertpapier, Konto oder Notiz suchen…",
+    "fullAmounts": "Buchungen werden mit vollem Betrag gezeigt, auch wenn die Gruppe nur einen Anteil zählt.",
     "allTypes": "Alle Typen",
     "date": "Datum",
     "type": "Typ",

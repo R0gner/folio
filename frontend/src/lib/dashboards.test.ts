@@ -71,7 +71,7 @@ describe('freeName', () => {
 
 describe('filterValue', () => {
   it('puts back together what parseFilter takes apart', () => {
-    for (const filter of ['all', 'depot', 'tax:cat', 'depot,tax:a,tax:b']) {
+    for (const filter of ['all', 'depot', 'tax:cat', 'depot,tax:a,tax:b', 'depot,account', 'depot,account,tax:a']) {
       const { depot, categories } = parseFilter(filter);
       expect(filterValue(depot, categories)).toBe(filter);
     }
