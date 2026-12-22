@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearStoredDraft, sameValue } from './useDraft';
+import { clearStoredDraft, holdStoredDraft, sameValue } from './useDraft';
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -39,6 +39,32 @@ describe('clearStoredDraft', () => {
     expect(sessionStorage.getItem(`${base}en`)).toBeNull();
     expect(sessionStorage.getItem(other)).not.toBeNull();
     expect(sessionStorage.getItem(sibling)).not.toBeNull();
+  });
+});
+
+describe('holdStoredDraft', () => {
+  const key = 'folio.draft.sample.tx.en.new';
+  const setup = () => {
+    const sessionStorage = memoryStorage();
+    vi.stubGlobal('window', { sessionStorage, localStorage: memoryStorage() });
+    sessionStorage.setItem(key, JSON.stringify({ note: 'saving' }));
+    return sessionStorage;
+  };
+
+  it('keeps the draft of a running save out of a mask opened meanwhile and puts it back when the save fails', () => {
+    const sessionStorage = setup();
+    const putBack = holdStoredDraft(key);
+    expect(sessionStorage.getItem(key)).toBeNull();
+    putBack();
+    expect(sessionStorage.getItem(key)).toBe(JSON.stringify({ note: 'saving' }));
+  });
+
+  it('never covers a newer draft', () => {
+    const sessionStorage = setup();
+    const putBack = holdStoredDraft(key);
+    sessionStorage.setItem(key, JSON.stringify({ note: 'next' }));
+    putBack();
+    expect(sessionStorage.getItem(key)).toBe(JSON.stringify({ note: 'next' }));
   });
 });
 

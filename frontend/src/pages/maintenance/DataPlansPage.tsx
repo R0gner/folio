@@ -281,9 +281,8 @@ function PlanEditor({
       if (c.note !== undefined) input.note = v.note.trim();
       change = { op: 'plan.update', input };
     }
-    mutation.mutate([change], {
+    draft.save(mutation, [change], {
       onSuccess: () => {
-        draft.reset();
         onSaved(v.name.trim());
       },
     });
@@ -444,9 +443,8 @@ function PlanEditor({
         tone="danger"
         busy={mutation.isPending}
         onConfirm={() =>
-          mutation.mutate([{ op: 'plan.delete', input: { name: target } }], {
+          draft.save(mutation, [{ op: 'plan.delete', input: { name: target } }], {
             onSuccess: () => {
-              draft.reset();
               setConfirmDelete(false);
               onClosed();
             },

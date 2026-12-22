@@ -255,6 +255,14 @@ for (const f of code) {
   }
 }
 
+// A save settles its draft itself, also when the mask is left while it runs (`mutate` skips its callbacks then).
+for (const f of code) {
+  if (!under('pages/', 'components/')(f.path)) continue;
+  for (const m of f.text.matchAll(/\bonSuccess:\s*\([^)]*\)\s*=>\s*(?:\{[^}]*?)?\bdraft\.reset\(\)|\bmutateAsync\([^\n]*\n\s*draft\.reset\(\)/g)) {
+    report(f.path, f.text.slice(0, m.index).split('\n').length, 'draft-save', 'Save with draft.save(mutation, variables, callbacks) (hooks/useDraft), not draft.reset() after a mutate().');
+  }
+}
+
 // Every route page is <Page> + <PageHeader> (a maintenance mask's header is its <EditorPane>'s).
 for (const f of code) {
   if (!f.path.startsWith('pages/') || f.path === GALLERY) continue;
@@ -302,4 +310,4 @@ if (violations.length > 0) {
   console.error(`\n${violations.length} convention violation(s). See AGENTS.md "Page Standard".`);
   process.exit(1);
 }
-console.log(`conventions ok (${RULES.length + 4} rules, ${files.length} files)`);
+console.log(`conventions ok (${RULES.length + 5} rules, ${files.length} files)`);

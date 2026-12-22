@@ -15,6 +15,7 @@ export interface AttributeDraft {
   dirty: boolean;
   valid: boolean;
   reset: () => void;
+  hold: () => () => void;
 }
 
 /** Unsaved edits of a security's attributes; typed numbers belong to the UI language, so each has its own draft. */
@@ -41,5 +42,5 @@ export function useAttributeDraft(uuid: string | undefined): AttributeDraft {
     }
     return { changes: out, valid: allValid };
   }, [types, draft.changed, stored, language]);
-  return { types, values: draft.values, set: draft.set, changes, dirty: Object.keys(changes).length > 0, valid, reset: draft.reset };
+  return { types, values: draft.values, set: draft.set, changes, dirty: Object.keys(changes).length > 0, valid, reset: draft.reset, hold: draft.hold };
 }

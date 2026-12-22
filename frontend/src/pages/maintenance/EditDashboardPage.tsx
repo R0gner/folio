@@ -202,11 +202,11 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
         variant="detail"
         title={t('dashboards.edit')}
         onSubmit={() =>
-          save.mutate(
+          draft.save(
+            save,
             { dashboards: dashboards.map((d) => (d === dashboard ? { ...d, ...draft.values, name: name.trim() } : d)), version },
             {
               onSuccess: () => {
-                draft.reset();
                 if (state?.fromDashboard) navigate(-1);
                 else navigate(dashboardPath(dashboard.id), { replace: true });
               },
@@ -302,11 +302,11 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
         busy={remove.isPending}
         error={remove.error}
         onConfirm={() =>
-          remove.mutate(
+          draft.save(
+            remove,
             { dashboards: dashboards.filter((d) => d !== dashboard), version },
             {
               onSuccess: () => {
-                draft.reset();
                 navigate(dataDashboardPath(), { replace: true });
               },
             },

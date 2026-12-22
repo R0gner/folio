@@ -482,12 +482,7 @@ function AccountCreateCard({
       currency: v.currency,
     };
     if (v.note.trim()) input.note = v.note.trim();
-    mutation.mutate([{ op: 'account.create', input }], {
-      onSuccess: () => {
-        draft.reset();
-        onClose();
-      },
-    });
+    draft.save(mutation, [{ op: 'account.create', input }], { onSuccess: onClose });
   };
 
   return (
@@ -604,12 +599,7 @@ function DepotCreateCard({
     const input: Record<string, unknown> = { name: v.name.trim() };
     if (ref) input.referenceAccountUuid = ref;
     if (v.note.trim()) input.note = v.note.trim();
-    mutation.mutate([{ op: 'depot.create', input }], {
-      onSuccess: () => {
-        draft.reset();
-        onClose();
-      },
-    });
+    draft.save(mutation, [{ op: 'depot.create', input }], { onSuccess: onClose });
   };
 
   return (
@@ -880,7 +870,7 @@ function AccountInlineEditor({
 
   const canSave = v.name.trim().length > 0;
 
-  const save = async () => {
+  const save = () => {
     const c = draft.changed;
     const input: Record<string, unknown> = { uuid: account.uuid };
     if (c.name !== undefined) input.name = v.name.trim();
@@ -888,24 +878,16 @@ function AccountInlineEditor({
     if (c.note !== undefined) input.note = v.note.trim();
     if (c.active !== undefined) input.retired = !v.active;
     const changes: Change[] = [{ op: 'account.update', input }];
-    try {
-      await saveMutation.mutateAsync(changes);
-      draft.reset();
-      onClose();
-    } catch {
-      // Failure surfaced inline via saveMutation.
-    }
+    draft.save(saveMutation, changes, { onSuccess: onClose });
   };
 
-  const remove = async () => {
-    try {
-      await deleteMutation.mutateAsync([{ op: 'account.delete', input: { uuid: account.uuid } }]);
-      draft.reset();
-      setConfirmDelete(false);
-      onClose();
-    } catch {
-      // Failure surfaced inline via deleteMutation.
-    }
+  const remove = () => {
+    draft.save(deleteMutation, [{ op: 'account.delete', input: { uuid: account.uuid } }], {
+      onSuccess: () => {
+        setConfirmDelete(false);
+        onClose();
+      },
+    });
   };
 
   return (
@@ -1223,7 +1205,7 @@ function DepotInlineEditor({
 
   const canSave = v.name.trim().length > 0;
 
-  const save = async () => {
+  const save = () => {
     const c = draft.changed;
     const ref = v.referenceAccountUuid === NO_REFERENCE ? undefined : v.referenceAccountUuid;
     const input: Record<string, unknown> = { uuid: depot.uuid };
@@ -1232,24 +1214,16 @@ function DepotInlineEditor({
     if (c.note !== undefined) input.note = v.note.trim();
     if (c.active !== undefined) input.retired = !v.active;
     const changes: Change[] = [{ op: 'depot.update', input }];
-    try {
-      await saveMutation.mutateAsync(changes);
-      draft.reset();
-      onClose();
-    } catch {
-      // Failure surfaced inline via saveMutation.
-    }
+    draft.save(saveMutation, changes, { onSuccess: onClose });
   };
 
-  const remove = async () => {
-    try {
-      await deleteMutation.mutateAsync([{ op: 'depot.delete', input: { uuid: depot.uuid } }]);
-      draft.reset();
-      setConfirmDelete(false);
-      onClose();
-    } catch {
-      // Failure surfaced inline via deleteMutation.
-    }
+  const remove = () => {
+    draft.save(deleteMutation, [{ op: 'depot.delete', input: { uuid: depot.uuid } }], {
+      onSuccess: () => {
+        setConfirmDelete(false);
+        onClose();
+      },
+    });
   };
 
   return (

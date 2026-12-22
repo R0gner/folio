@@ -392,9 +392,8 @@ function MasterForm({
     if (create) {
       const input: Record<string, unknown> = { name: v.name.trim(), currency: v.currency };
       for (const field of ['isin', 'wkn', 'ticker', 'note'] as const) if (v[field].trim()) input[field] = v[field].trim();
-      mutation.mutate(withWatchlist({ op: 'instrument.create', input }, create.flow.params.watchlist), {
+      draft.save(mutation, withWatchlist({ op: 'instrument.create', input }, create.flow.params.watchlist), {
         onSuccess: (res) => {
-          draft.reset();
           const uuid = res.results[0]?.uuid;
           if (uuid) create.flow.finish(uuid);
         },
@@ -411,19 +410,13 @@ function MasterForm({
       ...(draft.dirty ? [{ op: 'instrument.update', input }] : []),
       ...(attributes.dirty ? [{ op: 'attributes.set', input: { uuid: security.uuid, values: attributes.changes } }] : []),
     ];
-    mutation.mutate(changes, {
-      onSuccess: () => {
-        draft.reset();
-        attributes.reset();
-      },
-    });
+    draft.save(mutation, changes, { also: [attributes] });
   };
 
   const remove = () =>
-    mutation.mutate([{ op: 'instrument.delete', input: { uuid: security?.uuid } }], {
+    draft.save(mutation, [{ op: 'instrument.delete', input: { uuid: security?.uuid } }], {
+      also: [attributes],
       onSuccess: () => {
-        draft.reset();
-        attributes.reset();
         setConfirmDelete(false);
         onDeleted?.();
       },
@@ -556,7 +549,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
     if (c.latestFeed !== undefined) input.latestFeed = v.latestFeed === SAME_FEED ? '' : v.latestFeed;
     if (c.latestFeedUrl !== undefined || c.latestFeed !== undefined) input.latestFeedUrl = urlBased(v.latestFeed) ? v.latestFeedUrl.trim() : '';
     if (c.properties) input.feedProperties = changedProperties(stored.properties, v.properties);
-    mutation.mutate([{ op: 'instrument.update', input }], { onSuccess: () => draft.reset() });
+    draft.save(mutation, [{ op: 'instrument.update', input }]);
   };
 
   const edit = <K extends keyof FeedValues>(field: K, value: FeedValues[K]) => {
@@ -627,7 +620,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           test.reset();
         }}
         mutation={mutation}
-        blocked={draft.dirty && missing ? t('feedSettings.missing', { field: t(`feedSettings.label.${settingLabel(missing)}`) }) : undefined}
+        blocked={draft.dirty && missing ? t('data.missing', { field: t(`feedSettings.label.${settingLabel(missing)}`) }) : undefined}
         extraActions={
           (v.feed !== MANUAL || (separate && v.latestFeed !== MANUAL)) && (
             <Button

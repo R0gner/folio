@@ -88,4 +88,12 @@ describe('missingField amount', () => {
     expect(missingField({ ...base, amount: '-0' }, 'en')).toBe('amount');
     expect(missingField({ ...base, amount: '5' }, 'en')).toBeNull();
   });
+
+  test('a depot transfer needs no amount, a delivery does', () => {
+    const v = { ...EMPTY_BOOKING, type: 'SECURITY_TRANSFER' as const, date: '2026-01-01', securityUuid: 's', portfolioUuid: 'p', toPortfolioUuid: 'q', shares: '1' };
+    expect(missingField(v, 'en')).toBeNull();
+    expect(toChanges(v, 'en')[0].input).toMatchObject({ transactions: [{ amount: 0 }] });
+    expect(missingField({ ...v, amount: 'x' }, 'en')).toBe('amount');
+    expect(missingField({ ...v, type: 'DELIVERY_INBOUND' }, 'en')).toBe('amount');
+  });
 });

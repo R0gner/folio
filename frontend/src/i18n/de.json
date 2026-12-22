@@ -1583,6 +1583,7 @@
     "negativeNotInChart": "Negative Werte nicht dargestellt"
   },
   "data": {
+    "missing": "Es fehlt: {{field}}",
     "delete": "Löschen",
     "cancel": "Abbrechen",
     "discard": "Verwerfen",
@@ -1648,6 +1649,7 @@
       "toAccount": "Nach Konto",
       "total": "Gesamtbetrag",
       "fxRate": "Wechselkurs ({{to}} je {{from}})",
+      "fxRateShort": "Wechselkurs",
       "fxRateTransfer": "Wechselkurs ({{to}} je {{from}})",
       "notANumber": "Keine gültige Zahl",
       "duplicate": "Duplizieren",
@@ -2115,7 +2117,6 @@
     "urlHint": "Platzhalter: {ISIN}, {TICKER}, {WKN}, {DATE:yyyy-MM-dd}, {PAGE}",
     "more": "Weitere Angaben",
     "default": "Standard",
-    "missing": "Es fehlt: {{field}}",
     "testLatest": "Live-Kurs: {{price}} am {{date}}.",
     "testLatestNone": "Kein Live-Kurs gefunden.",
     "label": {

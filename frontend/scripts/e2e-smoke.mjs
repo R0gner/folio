@@ -1219,6 +1219,39 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await page.waitForURL(`${baseUrl}/transactions`);
     expect('Back from the booking mask', await position(), before);
 
+    // Left while the save is still running: the next new booking starts empty.
+    let answer;
+    const answered = new Promise((resolve) => (answer = resolve));
+    await context.route(/\/api\/v1\/files\/[^/]+\/changes(\?|$)/, async (route) => {
+      await answered;
+      await route.fulfill({ json: { fileId, dryRun: false, revision: 1, backupId: null, changed: true, warnings: [], results: [{ index: 0, op: 'transactions.create', ref: null, uuid: 'saved', changed: true, result: null }] } });
+    }, { times: 1 });
+    // Inside the app: a reload would end the request.
+    const newBooking = async () => {
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: 'New transaction' }).click();
+    };
+    await newBooking();
+    await page.getByRole('combobox', { name: 'Type' }).click();
+    await page.getByRole('option', { name: 'Fees', exact: true }).click();
+    await page.getByText('Missing: Amount').waitFor();
+    await page.getByLabel(/^Amount/).fill('4.91');
+    await page.getByLabel('Note').fill('Saved already');
+    await create.click();
+    await page.goBack();
+    await page.waitForURL(`${baseUrl}/transactions`);
+    await newBooking();
+    expect('note of a new booking while the last one is saved', await page.getByLabel('Note').inputValue(), '');
+    const saved = page.waitForResponse(/\/changes(\?|$)/);
+    answer();
+    await saved;
+    await page.goBack();
+    await page.waitForURL(`${baseUrl}/transactions`);
+    await newBooking();
+    expect('note of a new booking after the last one was saved', await page.getByLabel('Note').inputValue(), '');
+    await page.goBack();
+    await page.waitForURL(`${baseUrl}/transactions`);
+
     // The import knows the security from the second preview on.
     let previews = 0;
     const leftOut = { code: 'missing-field', line: 3, field: 'value', value: null, message: 'Line 3: Missing required field: Value' };

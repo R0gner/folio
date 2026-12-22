@@ -112,10 +112,9 @@ function OfferForm({
 
   const save = () => {
     if (!offer) return;
-    mutation.mutate(withWatchlist(createFromHit(hit, listing, offer, currency), flow.params.watchlist), {
+    draft.save(mutation, withWatchlist(createFromHit(hit, listing, offer, currency), flow.params.watchlist), {
       onSuccess: (res) => {
         const uuid = res.results[0]?.uuid;
-        draft.reset();
         if (uuid) flow.finish(uuid);
       },
     });
