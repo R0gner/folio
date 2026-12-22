@@ -259,7 +259,7 @@ public class PortfolioRoutes {
             ctx.result(csv.bytes());
         }).query(
             ApiParam.oneOf("kind", "What to export as CSV", QueryParams.CSV_EXPORT_KINDS, null),
-            FILTER, FROM, TO,
+            FILTER, LIST_FROM, TO,
             ApiParam.string("uuid", "Account/depot UUID (kind=account) or security UUID (kind=prices)"),
             ApiParam.string("type", "Comma-separated transaction types (kind=transactions)"),
             ApiParam.string("securityUuid", "Only transactions of this security (kind=transactions)"),
