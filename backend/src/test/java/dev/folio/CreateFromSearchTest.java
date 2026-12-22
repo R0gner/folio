@@ -186,7 +186,8 @@ class CreateFromSearchTest {
     void theUnitOfTheQuotesGoesBeforeTheCurrencyOfTheListing() throws Exception {
         String id = offer(hit("bayer", "BAYER AG-REG"), "EUR");
         OperationCatalog catalog = new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter(),
-            (offer, manual) -> new ResolvedOffer(OfferId.decode(offer), FakeSearch.yahoo("Bayer AG", "BAYN.DE", "GER"), "Bayer AG", manual ? "EUR" : "USD"));
+            () -> FakeSearch.offering((offer, manual) -> new ResolvedOffer(OfferId.decode(offer),
+                FakeSearch.yahoo("Bayer AG", "BAYN.DE", "GER"), "Bayer AG", manual ? "EUR" : "USD")));
         assertEquals("USD", created(catalog, id, null, false));
         assertEquals("USD", created(catalog, id, "USD", false));
         assertEquals("EUR", created(catalog, id, "EUR", true));

@@ -3,6 +3,8 @@ import type { QuoteOffer, SecurityHit, SecurityListing, SecuritySearchReport } f
 import {
   MANUAL_QUOTES,
   createFromHit,
+  currentOffer,
+  listingsIn,
   mergeReport,
   preselectOffer,
   prefillFrom,
@@ -164,4 +166,20 @@ test('prefillFrom puts codes into their field and everything else into the name'
   expect(prefillFrom('Vanguard FTSE')).toEqual({ name: 'Vanguard FTSE' });
   expect(prefillFrom('')).toEqual({});
   expect(prefillFrom(undefined)).toEqual({});
+});
+
+describe('a new source for a security of the file', () => {
+  const offers: QuoteOffer[] = [{ id: 'o1', feed: 'YAHOO', feedName: 'Yahoo', state: 'READY', live: true }];
+  const listings = [listing('BAYZF', 'USD', offers), listing('BAYN.F', 'EUR', offers), listing('BAYN.XX', null, offers), listing('BAYN.DE', 'EUR', offers)];
+  const bayer = { ticker: 'BAYN.DE', currency: 'EUR', feed: 'YAHOO' };
+
+  test('only venues in its currency or without one, its own first', () => {
+    expect(listingsIn(listings, bayer).map((l) => l.ticker)).toEqual(['BAYN.DE', 'BAYN.F', 'BAYN.XX']);
+    expect(listingsIn(listings, { ...bayer, currency: null })).toHaveLength(4);
+  });
+  test('knows the source it has now', () => {
+    expect(currentOffer(listings[3], bayer)).toBe('o1');
+    expect(currentOffer(listings[1], bayer)).toBeUndefined();
+    expect(currentOffer(listings[3], { ...bayer, feed: 'PP' })).toBeUndefined();
+  });
 });

@@ -100,6 +100,7 @@ export function EditorPane({
   blocked,
   extraActions,
   variant = 'pane',
+  submitLabel,
 }: {
   formId: string;
   title: string;
@@ -119,6 +120,8 @@ export function EditorPane({
   canSave?: boolean;
   /** What is still missing before Save works, shown next to it (implies `canSave={false}`). */
   blocked?: string;
+  /** What the main button does when that is neither Create nor Save. */
+  submitLabel?: string;
   /** More buttons next to Delete (e.g. Duplicate). */
   extraActions?: ReactNode;
   /** `detail` when the editor is the whole page (its title is the page's large title), `pane` next to a list,
@@ -224,7 +227,7 @@ export function EditorPane({
               title={writeLock ?? blocked}
               aria-describedby={blocked && !writeLock ? blockedId : undefined}
             >
-              {isNew ? t('data.create') : t('data.save')}
+              {submitLabel ?? (isNew ? t('data.create') : t('data.save'))}
             </Button>
           </div>
         </div>

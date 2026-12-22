@@ -63,7 +63,7 @@ class OperationInputTypesTest {
 
     @Test
     void everyOperationFieldRefusesWronglyTypedJson() {
-        OperationCatalog catalog = new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter(), (offer, manual) -> null);
+        OperationCatalog catalog = new OperationCatalog(new PortfolioWriteAdapter(), new PortfolioImportAdapter(), () -> null);
         List<String> coerced = new ArrayList<>();
         int probes = 0;
         for (Operation<?> op : catalog.all()) {

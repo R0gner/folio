@@ -222,6 +222,11 @@ export function dataSecurityPath(target?: string, tab?: SecurityEditTab): string
   return tab && tab !== 'master' ? `/data/securities/${target}?tab=${tab}` : `/data/securities/${target}`;
 }
 
+/** Search for a quote source of a security of the file. */
+export function findSourcePath(uuid: string): string {
+  return `/data/securities/${uuid}/source`;
+}
+
 /** What the "New security" pages carry from step to step, in the URL so that a reload keeps it. */
 export interface NewSecurityParams {
   /** The search text (search page), or what to start the empty form with (by hand). */

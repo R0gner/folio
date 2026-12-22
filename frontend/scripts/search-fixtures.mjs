@@ -193,10 +193,11 @@ function preview(offerId) {
 }
 
 const isCreate = (change) => change.op === 'instrument.createFromSearch';
+const isFromSearch = (change) => isCreate(change) || change.op === 'instrument.setQuoteSource';
 
 /**
- * Serves the search in a Playwright context. Returns the change sets that created a security from the search:
- * they are answered with `created` and never reach the server, or, with `write`, reach it as a plain
+ * Serves the search in a Playwright context. Returns the change sets that used an offer of the search (a new
+ * security, a new quote source): they are answered with `created` and never reach the server, or, with `write`, reach it as a plain
  * `instrument.create` (a disposable instance only).
  */
 export async function mockSearch(context, { inFile, created, write = false, delay = 0 } = {}) {
@@ -213,14 +214,16 @@ export async function mockSearch(context, { inFile, created, write = false, dela
       const answered = Number(url.searchParams.get('answered') ?? 0);
       return json(route, report(fileId, url.searchParams.get('q'), Math.min(answered + 1, SOURCES.length), inFile));
     }
-    const hit = HITS.find((h) => h.key === decodeURIComponent(rest.replace(/^securities\//, '')));
+    const key = decodeURIComponent(rest.replace(/^securities\//, ''));
+    // A security of the file, asked for by its uuid, is Bayer here.
+    const hit = key.startsWith('s~') ? { ...BAYER, securityUuid: key.slice(2) } : HITS.find((h) => h.key === key);
     const complete = hit !== SILENT || !silentOnce;
     if (hit === SILENT) silentOnce = false;
     return hit ? json(route, hitReport(fileId, hit, complete)) : json(route, { status: 404, title: 'Not found', detail: 'No security with this key' }, 404);
   });
   await context.route(/\/api\/v1\/files\/[^/]+\/changes(\?|$)/, async (route) => {
     const body = route.request().postDataJSON();
-    if (!body?.changes?.some(isCreate)) return route.fallback();
+    if (!body?.changes?.some(isFromSearch)) return route.fallback();
     sent.push(body);
     if (!write) {
       const results = body.changes.map((c, index) => ({ index, op: c.op, ref: c.ref ?? null, uuid: isCreate(c) ? created : null, changed: true, result: null }));

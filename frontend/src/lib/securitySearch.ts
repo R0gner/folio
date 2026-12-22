@@ -1,4 +1,4 @@
-import type { Change, QuoteOffer, QuotePreview, SearchSource, SecurityHit, SecurityListing, SecuritySearchReport } from '@/api/types';
+import type { Change, InstrumentMetadata, QuoteOffer, QuotePreview, SearchSource, SecurityHit, SecurityListing, SecuritySearchReport } from '@/api/types';
 
 /** Shorter texts are not sent: they match half of every source. */
 export const MIN_SEARCH_LENGTH = 2;
@@ -105,6 +105,29 @@ export function preselectOffer(
 /** Identifies a trading venue within its security, to remember the choice. */
 export function listingId(listing: SecurityListing): string {
   return [listing.exchange, listing.ticker, listing.currency, listing.offers[0]?.id].join('|');
+}
+
+/** Key of the hit that stands for a security of the file, in the form the server gives it. */
+export const fileHitKey = (uuid: string) => `s~${uuid}`;
+
+/** Unsaved edits of the quote sources of a security (`useDraft`). */
+export const feedDraftKey = (fileId: string | null | undefined, uuid: string) => `folio.draft.${fileId}.feed.${uuid}`;
+
+type Quoted = Pick<InstrumentMetadata, 'ticker' | 'currency' | 'feed'>;
+
+/**
+ * The venues whose quotes can continue the prices of a security of the file: same currency, or none stated
+ * (the quotes tell). The venue it has now comes first.
+ */
+export function listingsIn(listings: readonly SecurityListing[], security: Quoted): SecurityListing[] {
+  const fitting = listings.filter((l) => !security.currency || !l.currency || l.currency === security.currency);
+  const now = (l: SecurityListing) => Number(l.ticker !== null && l.ticker === security.ticker);
+  return fitting.sort((a, b) => now(b) - now(a));
+}
+
+/** The offer of a venue that is the security's quote source already. */
+export function currentOffer(listing: SecurityListing, security: Quoted): string | undefined {
+  return listing.ticker === security.ticker ? listing.offers.find((o) => o.feed === security.feed)?.id : undefined;
 }
 
 const REF = '$security';

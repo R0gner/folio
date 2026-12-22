@@ -810,15 +810,16 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: 'Kurse-Tab: „Passende Quelle suchen“ nach ISIN oder Ticker, alle Suchquellen, mit Kursvorschau; einzeln, nicht für mehrere auf einmal'
   api:
     status: partial
     since: 0.3.4
-    note: Kursquellen je Börse über /search/securities/{ISIN}, mit Kursvorschau; nur einzeln, übernehmen per instrument.update ohne Feed-Properties
+    note: Kursquellen je Börse über /search/securities/s~{uuid}, mit Kursvorschau; ab 0.4.0 übernehmen per instrument.setQuoteSource mit Feed-Properties; nur einzeln
   sources:
   - 'client: FindQuoteProviderDialog'
-  - 'folio: /files/{id}/search/securities/{key}'
+  - 'folio: /files/{id}/search/securities/{key}, instrument.setQuoteSource'
 - id: KUR-08
   area: KUR
   name: 'Kursquelle: PP-Kursdienst'
