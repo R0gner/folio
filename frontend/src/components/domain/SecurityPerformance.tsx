@@ -20,6 +20,7 @@ import { useRowSheet } from '@/hooks/useRowSheet';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
+import { priceRangeText } from '@/lib/priceRange';
 
 const COST_METHODS = ['fifo', 'moving_average'] as const;
 const STATUS_FILTERS = ['all', 'open', 'closed'] as const;
@@ -451,6 +452,20 @@ function SecurityPerformanceSheet({
                   item.currentPriceDate ? ` · ${formatDate(item.currentPriceDate, locale, 'short')}` : ''
                 }`
               : null,
+        },
+        {
+          label: t('priceRange.period'),
+          value: item.periodRange && priceRangeText(item.periodRange, item.securityCurrency, locale),
+        },
+        {
+          label: t('priceRange.allTimeHigh'),
+          value:
+            item.allTimeRange &&
+            `${formatPrice(item.allTimeRange.high, item.securityCurrency, locale)} · ${formatDate(item.allTimeRange.highDate, locale, 'short')}`,
+        },
+        {
+          label: t('priceRange.fromHigh'),
+          value: item.allTimeRange && formatPercent(item.allTimeRange.fromHigh, locale, { isRatio: true, signed: true }),
         },
         {
           label: t('holdings.marketValue'),

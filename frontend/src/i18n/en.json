@@ -541,7 +541,14 @@
     "totalValue": "Total value",
     "cash": "Cash",
     "negativeShares": "Negative shares",
-    "noQuote": "No quote"
+    "noQuote": "No quote",
+    "averagePrice": "Avg. purchase price",
+    "totalGain": "Total gain",
+    "realizedGain": "Realized gain",
+    "dividends": "Dividends",
+    "position": "Position",
+    "result": "Result",
+    "phoneColumnsHint": "On phones, each position also shows the topmost column that is not part of the default."
   },
   "attributes": {
     "title": "Attributes",
@@ -2306,5 +2313,17 @@
     "csv": "Download as CSV",
     "csvStatement": "Download statement as CSV",
     "csvQuotes": "Download quotes as CSV"
+  },
+  "priceRange": {
+    "allTimeHigh": "All-time high",
+    "fromHigh": "Distance to all-time high",
+    "period": "Price range in the period",
+    "reached": "on {{date}} · now {{distance}}",
+    "days": "Low on {{low}} · high on {{high}}"
+  },
+  "priceColumns": {
+    "limit": "Limit",
+    "limitDistance": "Distance to limit",
+    "toLimit": "To limit"
   }
 }

@@ -73,6 +73,7 @@ import type {
   ClientFiltersResponse,
   ReportingPeriodsResponse,
   RiskReport,
+  SecurityPricesReport,
 } from './types';
 import type {
   ChangesetRequest,
@@ -953,6 +954,11 @@ export const api = {
     request<AccountMutationResponse>(
       `/files/${encodeURIComponent(fileId)}/accounts/${encodeURIComponent(uuid)}`,
       { method: 'PATCH', body: JSON.stringify(body) },
+    ),
+
+  getSecurityPrices: (fileId: string, params?: PriceParams & { to?: string }) =>
+    request<SecurityPricesReport>(
+      `/files/${encodeURIComponent(fileId)}/security-prices${buildQuery({ to: params?.to, prices: params?.prices })}`,
     ),
 
   getWatchlists: (fileId: string, params?: PriceParams) =>

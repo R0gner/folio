@@ -2,6 +2,8 @@ package dev.folio.service;
 
 import com.github.benmanes.caffeine.cache.AsyncCache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import dev.folio.core.SecurityPrices;
+import dev.folio.core.SecurityPrices.SecurityPricesReport;
 import dev.folio.core.ClientFilters;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
@@ -205,6 +207,11 @@ public class CalculationService {
     public InstrumentsListReport getInstruments(String fileId, boolean includeRetired) {
         return computeCached(fileId, "instruments-list", null, null, null, null, String.valueOf(includeRetired),
             client -> adapter.computeInstruments(fileId, client, includeRetired));
+    }
+
+    public SecurityPricesReport getSecurityPrices(String fileId, LocalDate asOf) {
+        return computeCached(fileId, "security-prices", null, null, asOf, null, null,
+            client -> SecurityPrices.report(fileId, client, asOf));
     }
 
     public dev.folio.core.ops.WatchlistOps.WatchlistsReport getWatchlists(String fileId) {

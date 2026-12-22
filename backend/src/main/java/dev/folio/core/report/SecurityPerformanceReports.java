@@ -4,6 +4,7 @@ import static dev.folio.core.CoreStrings.blankToNull;
 import static dev.folio.core.PpNumberUtil.round2;
 
 import dev.folio.core.PpNumberUtil;
+import dev.folio.core.PriceRange;
 import dev.folio.core.model.CoreModels.SecurityPerformanceItem;
 import dev.folio.core.model.CoreModels.SecurityPerformanceReport;
 import java.time.LocalDate;
@@ -79,6 +80,8 @@ public final class SecurityPerformanceReports {
                 PpNumberUtil.shares(scaledShares),
                 currentPrice,
                 currentPriceDate,
+                PriceRange.allTime(sec, interval.getEnd()),
+                PriceRange.in(sec, interval),
                 round2(PpNumberUtil.money(marketValueMoney)),
                 round2(PpNumberUtil.money(costMoney)),
                 averagePurchasePrice,

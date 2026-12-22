@@ -1,9 +1,17 @@
 import { formatNumberInput, parseNumber } from '@/lib/numberInput';
-import type { AttributeTypeInfo } from '@/api/types';
+import type { AttributeTypeInfo, LimitState } from '@/api/types';
+import { formatPrice, type DisplayLocale } from '@/lib/format';
 
 /** The attributes of securities Folio shows and edits: all of PP's kinds but images (the logo). */
 export const securityAttributeTypes = (types: readonly AttributeTypeInfo[]): AttributeTypeInfo[] =>
   types.filter((type) => type.target === 'SECURITY' && type.writable);
+
+const SIGNS: Record<string, string> = { '>=': '≥', '<=': '≤' };
+
+/** A limit price as shown: "≥ 120,50 €". */
+export function limitText(limit: LimitState, currency: string | null, locale: DisplayLocale): string {
+  return `${SIGNS[limit.operator] ?? limit.operator} ${formatPrice(limit.price, currency, locale)}`;
+}
 
 export const LIMIT_OPERATORS = ['>=', '>', '<=', '<'] as const;
 export type LimitOperator = (typeof LIMIT_OPERATORS)[number];

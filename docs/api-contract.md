@@ -711,6 +711,8 @@ Query params: `filter`, `from`, `to`, `currency`.
     { "date": "2025-12-09", "close": 29.40 },
     { "date": "2025-12-10", "close": 29.55 }
   ],
+  "allTimeRange": { "high": 34.10, "highDate": "2026-08-21", "low": 14.02, "lowDate": "2020-03-18", "fromHigh": -0.05718475 },
+  "periodRange": { "high": 34.10, "highDate": "2026-08-21", "low": 28.90, "lowDate": "2026-01-14", "fromHigh": -0.05718475 },
   "transactions": [
     {
       "uuid": "tx-uuid-1",
@@ -733,6 +735,13 @@ Query params: `filter`, `from`, `to`, `currency`.
 ```
 
 `position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
+
+`allTimeRange` and `periodRange` are the highest and lowest price ever and in the period, up to `to`, in the security's quote currency, as PP's columns "All-time high" and "Quote range" count them: the latest quote is included, the price of the start day is not. `fromHigh` is the distance of the last price to the high as a ratio (0 at the high). `null` without prices. `GET /performance/securities` carries both per security.
+
+### `GET /api/v1/files/{id}/security-prices`
+Query params: `asOf` / `to` (default today), `prices`.
+
+`fileId`, `asOf` and in `securities[]` every security of the file, held or not, with the fields of a watchlist entry (section 17): latest price, `changes[]` per period, `allTimeRange` and `limit`. The lists of holdings and securities load it only while one of its columns is shown.
 
 ---
 
@@ -1875,9 +1884,12 @@ taxes, exchange rate, ...) are parsed with one of PP's own amount formats, chose
 the file's other amount columns, when every value of the column is ambiguous (`1.234`) or the column
 contradicts itself; the decimal separator of `language`; PP's guess from the server locale. The Trade Republic
 and XTB extractors parse their own formats and ignore both parameters.
+A value counts only when it is a number as a whole: a currency sign or code, a sign on either side, brackets for a
+negative amount and thousands separators in their places (`.` or `,`, space, apostrophe) are fine. Anything else (`12a4,00`,
+`12-4,00`, `1,2,3`) leaves its row out with the problem `invalid-value`.
 
 Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
-Rows PP cannot read (impossible date, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
+Rows PP cannot read (impossible date, an amount that is no number, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
 
 ### `POST /mcp` (Streamable HTTP MCP Server — JSON-RPC 2.0)
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
@@ -1993,7 +2005,7 @@ Response `200`:
 | `category.sort` | `taxonomyId`, `parentId` (omitted = top level), `by` (`NAME` or `VALUE`: today's value of the whole file, largest first), `recursive` (default `true`). PP's "Sort by type, name / actual value": sub-categories first, then the assignments |
 | `taxonomy.assign` | `taxonomyId`, `assignments[]` (`uuid` of a security or cash account, `categories[]` of `categoryId` + `weight` 1..10000, default 10000). Replaces that security's/account's categories in this taxonomy; empty list unassigns |
 | `watchlist.create` | `name` (unique; watchlists are addressed by name and a `ref` binds to it), `securityUuids[]`, `columns[]` |
-| `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]`, `columns[]` (table columns in order: `price`, `change:1D`, `change:1W`, `change:1M`, `change:3M`, `change:6M`, `change:YTD`, `change:1Y`, `change:3Y`, `change:5Y`; stored in the file's settings as configuration set `folio-watchlist-columns`, one entry per list, carried along by rename and removed by delete; PP desktop ignores it) |
+| `watchlist.update` | `name`, `newName`, `securityUuids[]` (replace), `add[]`, `remove[]`, `columns[]` (table columns in order: `price`, `allTimeHigh`, `limit`, `limitDistance`, `change:1D`, `change:1W`, `change:1M`, `change:3M`, `change:6M`, `change:YTD`, `change:1Y`, `change:3Y`, `change:5Y`; stored in the file's settings as configuration set `folio-watchlist-columns`, one entry per list, carried along by rename and removed by delete; PP desktop ignores it) |
 | `watchlist.delete` | `name` |
 | `reportingPeriod.add` | `code` (PP period code, e.g. `L1Y6` last 1 year 6 months, `D30`, `T20` trading days, `S2020-03-01` since, `F2024-01-01_2024-12-31`, `Y2023`, `X` YTD, `M`/`W`/`Q` current, `A`/`B`/`C`/`Z` previous week/month/quarter/year, `P`/`E` previous (trading) day); no-op if listed. Codes that describe no usable period are `422 period-invalid`, the same rules as the web UI form: years+months > 0 with years 0–100 and months 0–11, days 1–36500, `F` from on or before to, `Y` 1901–9999 (also for `reportingPeriods.set`; `remove` accepts any listed code). Stored in the file's `reporting-periods` settings, shared with PP desktop. While the file holds none, PP's defaults (last 1, 2, 3 years) are listed and stored with the first change |
 | `reportingPeriod.remove` | `code` |
@@ -2015,7 +2027,7 @@ Response `200`:
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 
-Read models for these: `GET /api/v1/files/{id}/reporting-periods` (`stored` false while PP defaults are shown; `periods[]` of `code`, `type`, `params`, `from`, `to` as of today, `from` being PP's exclusive interval start, so passing it on reproduces PP desktop; MCP `folio_list_reporting_periods`), `GET /api/v1/files/{id}/watchlists` (each list: `name`, `columns` (defaults `price`, `change:1D` until set), `securities`; each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`, `changes[]` of `period` (`1D` = against the previous price; `1W` … `5Y` = against the last price on or before that span before the latest price's date; `YTD` = against the last price of the previous year), `pct` and `since` (the reference price's date), `null` without a price that old; price fields `null` without prices). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/plans`
+Read models for these: `GET /api/v1/files/{id}/reporting-periods` (`stored` false while PP defaults are shown; `periods[]` of `code`, `type`, `params`, `from`, `to` as of today, `from` being PP's exclusive interval start, so passing it on reproduces PP desktop; MCP `folio_list_reporting_periods`), `GET /api/v1/files/{id}/watchlists` (each list: `name`, `columns` (defaults `price`, `change:1D` until set), `securities`; each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`, `changes[]` of `period` (`1D` = against the previous price; `1W` … `5Y` = against the last price on or before that span before the latest price's date; `YTD` = against the last price of the previous year), `pct` and `since` (the reference price's date), `null` without a price that old; price fields `null` without prices; `allTimeRange` as in `GET /instruments/{uuid}`; `limit` = the limit price of the security that is reached or else the closest one, as in `GET /attributes`). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/plans`
 (interval, amounts, `lastExecution`, `nextExecution`, `transactionCount`), `GET /api/v1/files/{id}/plans/overview` (below) and
 `GET /api/v1/files/{id}/attributes` (`types[]` with `kind`/`target`/`writable`, `values[]` per entity, `limits[]` = every limit price of a security with `operator`, `price`, `distance` to it from the latest price as a ratio (`null` without a price) and `reached`, both as PP computes them); MCP
 `folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`. Attribute types of kinds Folio cannot

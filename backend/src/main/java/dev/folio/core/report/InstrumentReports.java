@@ -8,6 +8,7 @@ import dev.folio.core.ClientViews;
 import dev.folio.core.FeedSettings;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
+import dev.folio.core.PriceRange;
 import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.model.CoreModels.InstrumentDetail;
 import dev.folio.core.model.CoreModels.InstrumentMetadata;
@@ -196,7 +197,8 @@ public final class InstrumentReports {
             .sorted(Comparator.comparing(SecurityEvent::getDate).reversed())
             .map(e -> new SecurityEventInfo(e.getDate(), e.getType().name(), blankToNull(e.getDetails())))
             .toList();
-        return Optional.of(new InstrumentDetail(fileId, scope.currency(), secInfo, position, prices, txs, events));
+        return Optional.of(new InstrumentDetail(fileId, scope.currency(), secInfo, position, prices, txs, events,
+            PriceRange.allTime(security, interval.getEnd()), PriceRange.in(security, interval)));
     }
 
     public static InstrumentsListReport list(String fileId, Client client, boolean includeRetired) {

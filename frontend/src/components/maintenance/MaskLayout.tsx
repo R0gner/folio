@@ -34,7 +34,7 @@ export function MaskLayout({
   editor,
   selected,
   emptyHint,
-  asideWidth = { initial: 300, min: 220, max: 640 },
+  asideWidth = { initial: 300, min: 220, max: 900 },
 }: {
   /** Collection header above both panes; hidden below `lg` while an item is open. */
   header?: ReactNode;

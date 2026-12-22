@@ -33,6 +33,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -111,7 +113,8 @@ public final class LivePortfolios {
     private final BooleanSupplier enabled;
     private final Clock clock;
     private final Cache<String, FileState> states = Caffeine.newBuilder().expireAfterAccess(LiveQuoteService.FORGET_AFTER).build();
-    private final Map<String, Object> locks = new ConcurrentHashMap<>();
+    /** Never {@code synchronized}: whoever holds one waits for the file, see {@link PortfolioRegistry#readLocked}. */
+    private final Map<String, Lock> locks = new ConcurrentHashMap<>();
     /** Never repeats, also after a restart: browsers keep reports by version. */
     private final AtomicLong lastVersion = new AtomicLong();
 
@@ -134,7 +137,9 @@ public final class LivePortfolios {
             registry.require(fileId);
             return new State(0, Map.of(), Map.of(), Set.of(), Set.of(), Duration.ofDays(1));
         }
-        synchronized (lock(fileId)) {
+        Lock lock = lock(fileId);
+        lock.lock();
+        try {
             Set<String> wanted = new HashSet<>(extra);
             if (focus != null) wanted.add(focus);
             FileState state = state(fileId, wanted, true);
@@ -179,24 +184,30 @@ public final class LivePortfolios {
             Map<String, LiveQuote> shown = new LinkedHashMap<>(state.shown);
             shown.keySet().retainAll(wanted);
             return new State(state.version, shown, gaps, pending, open, idle);
+        } finally {
+            lock.unlock();
         }
     }
 
     /** The copy with the quotes loaded so far, without asking for new ones; null while there are none or they are off. */
     public @Nullable View current(String fileId) {
         if (!enabled.getAsBoolean()) return null;
-        synchronized (lock(fileId)) {
+        Lock lock = lock(fileId);
+        lock.lock();
+        try {
             FileState state = state(fileId, Set.of(), false);
             if (state == null) return null;
             // As in refresh: a report and the answer of /live asked for together have the same quotes.
             if (state.client == null || collected(state)) takeOver(fileId, state);
             return state.client == null ? null : new View(state.version, state.client, Map.copyOf(state.quotes));
+        } finally {
+            lock.unlock();
         }
     }
 
-    private Object lock(String fileId) {
+    private Lock lock(String fileId) {
         registry.require(fileId);
-        return locks.computeIfAbsent(fileId, id -> new Object());
+        return locks.computeIfAbsent(fileId, id -> new ReentrantLock());
     }
 
     /** The state of the loaded revision; with {@code create} false only if somebody asked for quotes before. */

@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DataTableColumn } from '@/components/ui/DataTable';
-import { ListHeader } from '@/components/ui/ListHeader';
+import { ListHeader, type ListHeaderProps } from '@/components/ui/ListHeader';
 import { PagedList, type PagedListProps } from '@/components/ui/PagedList';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import type { SortDir } from '@/hooks/useSort';
+import { sortByValue, type SortDir } from '@/hooks/useSort';
 import { FROM_TABLET } from '@/lib/breakpoints';
 
 /** One column a user can show, hide and move (see `ColumnsEditor`). */
@@ -55,7 +55,7 @@ const isSortChoice = (v: unknown): boolean => {
  * `PagedList` whose value columns the user picks and orders (`columnIds`, from a `ColumnsEditor`). The
  * name column stays first. Column heads sort: a click sorts (numbers largest first, text A–Z), the next
  * one flips, the third returns to the list's own order. Phones show the first two columns on the card and
- * sort through a `ListHeader` with `summary` on its left.
+ * sort through a `ListHeader` with `summary` on its left; `header` adds search and filter and shows it everywhere.
  */
 export function ConfigurableList<T>({
   rows,
@@ -64,6 +64,7 @@ export function ConfigurableList<T>({
   columnIds,
   sortKey,
   summary,
+  header,
   ...list
 }: ListProps<T> & {
   rows: readonly T[];
@@ -74,6 +75,7 @@ export function ConfigurableList<T>({
   sortKey: string;
   /** The row count, left in the phone's list header. */
   summary: ReactNode;
+  header?: Pick<ListHeaderProps<string>, 'search' | 'filter'>;
 }) {
   const { t } = useTranslation();
   const fromTablet = useMediaQuery(FROM_TABLET);
@@ -85,7 +87,7 @@ export function ConfigurableList<T>({
 
   const columns = useMemo<DataTableColumn<T>[]>(
     () => [
-      { id: 'name', header: fixed.header, fill: true, sortKey: 'name', cell: fixed.cell },
+      { id: 'name', header: fixed.header, fill: true, cellClassName: 'min-w-36', sortKey: 'name', cell: fixed.cell },
       ...shown.map(
         (d): DataTableColumn<T> => ({
           id: d.id,
@@ -104,13 +106,7 @@ export function ConfigurableList<T>({
     if (!sort) return rows;
     const get = sort.by === 'name' ? fixed.sortValue : shown.find((d) => d.id === sort.by)?.sortValue;
     if (!get) return rows;
-    const factor = sort.dir === 'asc' ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      const x = get(a);
-      const y = get(b);
-      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-      return factor * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)));
-    });
+    return sortByValue(rows, get, sort.dir);
   }, [rows, sort, fixed, shown]);
 
   const onSort = (key: string) =>
@@ -137,16 +133,17 @@ export function ConfigurableList<T>({
   const [primary, secondary] = shown;
   return (
     <>
-      {!fromTablet && rows.length > 0 && (
+      {(header || (!fromTablet && rows.length > 0)) && (
         <ListHeader
-          className="border-t"
+          {...header}
+          className={header ? undefined : 'border-t'}
           summary={summary}
           sort={rows.length > 1 ? { state: phoneSort, options: phoneOptions } : undefined}
         />
       )}
       <PagedList
         {...list}
-        borderedTop={fromTablet && list.borderedTop}
+        borderedTop={fromTablet && !header && list.borderedTop}
         rows={sorted}
         columns={columns}
         sort={{ sortBy: sort?.by ?? '', sortDir: sort?.dir ?? 'desc', onSort }}

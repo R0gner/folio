@@ -115,3 +115,19 @@ export function withImportExtension(file: File, kind: ImportFileKind): File {
   const base = file.name.trim() || 'shared';
   return new File([file], `${base}${ext}`, { type: file.type, lastModified: file.lastModified });
 }
+
+/**
+ * Adds picked files to the listed ones. A file that is already there takes the place of the old one, so a repaired
+ * file counts at once: same name and size, for a CSV the name alone. PDFs of one name but another size are two
+ * documents, banks reuse names like `statement.pdf`.
+ */
+export function addImportFiles(listed: File[], picked: File[]): File[] {
+  const files = [...listed];
+  for (const file of picked) {
+    const isCsv = detectImportKind(file) === 'csv';
+    const at = files.findIndex((f) => f.name === file.name && (isCsv || f.size === file.size));
+    if (at === -1) files.push(file);
+    else files[at] = file;
+  }
+  return files;
+}
