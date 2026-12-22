@@ -14,7 +14,8 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useShareImage } from '@/hooks/usePageActions';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatPercent } from '@/lib/format';
+import { formatCurrency, formatPercent } from '@/lib/format';
+import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 const isStringArray = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === 'string');
 
@@ -236,13 +237,7 @@ export function DrilldownDonut({
         ? ringShareModel(
             {
               title: activeCategory?.name ?? taxonomy.name,
-              subtitle: [
-                activeCategory && taxonomy.name,
-                t('overview.asOf', { date: formatDate(shareAsOf, locale) }),
-                filter !== 'all' && t('share.partOfPortfolio'),
-              ]
-                .filter(Boolean)
-                .join(' · '),
+              subtitle: shareSubtitle({ lead: activeCategory && taxonomy.name, to: shareAsOf, filter }, t, locale),
               entries,
               total: { label: t('common.total'), value: currentTotal, currency },
               note: entryCountLabel.split(' · '),

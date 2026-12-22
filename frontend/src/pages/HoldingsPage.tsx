@@ -24,7 +24,8 @@ import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { isIsoDate, todayIsoDate } from '@/lib/dates';
-import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares } from '@/lib/format';
+import { formatCurrency, formatPercent, formatPrice, formatShares } from '@/lib/format';
+import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 const MAX_DONUT_SLICES = 10;
 const OTHER_SLICE_ID = '__other__';
@@ -514,9 +515,7 @@ function HoldingsDonut({
         ? ringShareModel(
             {
               title: t('holdings.title'),
-              subtitle: [t('overview.asOf', { date: formatDate(data.asOf, locale) }), filter !== 'all' && t('share.partOfPortfolio')]
-                .filter(Boolean)
-                .join(' · '),
+              subtitle: shareSubtitle({ to: data.asOf, filter }, t, locale),
               entries: slices,
               total: { label: t('common.total'), value: data.totalValue, currency },
               note: [t('holdings.count', { count: data.holdings.length })],

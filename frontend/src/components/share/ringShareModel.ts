@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import type { DonutSliceInput } from '@/components/charts/DonutChart';
-import type { ShareAmount, ShareModel } from '@/lib/shareImage/model';
+import { formatCurrency, formatPercent } from '@/lib/format';
+import type { ShareModel } from '@/lib/shareImage/model';
 
 const RING_SIZE = 236;
 
@@ -10,7 +11,7 @@ interface RingShareInput {
   subtitle: string;
   /** Everything of the legend; what is not positive has no slice. */
   entries: readonly DonutSliceInput[];
-  total: ShareAmount & { label: string };
+  total: { label: string; value: number; currency: string };
   /** Inside the ring while amounts are left out, e.g. "9 categories". */
   note: readonly string[];
   hasNegative: boolean;
@@ -39,9 +40,17 @@ export function ringShareModel({ title, subtitle, entries, total, note, hasNegat
           },
         ],
       }),
-      center: { label: total.label, amount: total, note },
+      center: { label: total.label, amount: (locale) => formatCurrency(total.value, total.currency, locale), note },
     },
-    rows: colored.map((e) => ({ id: e.id, name: e.name, color: e.color, share: e.weight, amount: { value: e.value, currency: total.currency } })),
+    rows: colored.map((e) => ({
+      id: e.id,
+      name: e.name,
+      color: e.color,
+      cells: [
+        { amount: true, tone: 'muted', text: (locale) => formatCurrency(e.value, total.currency, locale) },
+        { tone: (e.weight ?? 0) < 0 ? 'negative' : 'strong', text: (locale) => formatPercent(e.weight, locale, { isRatio: true, fractionDigits: 1 }) },
+      ],
+    })),
     moreLabel: (count) => t('share.more', { count }),
     hint: hasNegative ? t('donut.negativeNotInChart') : undefined,
   };

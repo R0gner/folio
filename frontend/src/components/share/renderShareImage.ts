@@ -14,19 +14,20 @@ function imageColors(theme: ShareTheme): ShareColors {
     text: tokens.textColor,
     muted: tokens.mutedColor,
     border: tokens.borderColor,
-    negative: tokens.negative,
+    positive: theme === 'dark' ? '#34d399' : '#047857', // --folio-positive
+    negative: theme === 'dark' ? '#f87171' : '#cc2222', // --folio-negative
   };
 }
 
 /** Draws a chart without showing it, at the size and resolution of the image. */
-function renderChart(chart: ShareChart, theme: ShareTheme): { canvas: HTMLCanvasElement; dispose: () => void } {
+function renderChart(chart: ShareChart, theme: ShareTheme, locale: DisplayLocale, fontFamily: string): { canvas: HTMLCanvasElement; dispose: () => void } {
   const instance = echarts.init(document.createElement('div'), null, {
     renderer: 'canvas',
     width: chart.width,
     height: chart.height,
     devicePixelRatio: SCALE,
   });
-  instance.setOption({ ...chart.option(theme), animation: false });
+  instance.setOption({ textStyle: { fontFamily }, ...chart.option(theme, locale), animation: false });
   return { canvas: instance.getRenderedCanvas({ pixelRatio: SCALE }), dispose: () => instance.dispose() };
 }
 
@@ -38,7 +39,7 @@ export async function renderShareImage(model: ShareModel, locale: DisplayLocale,
   const family = getComputedStyle(document.body).fontFamily;
   const font = ({ size, weight }: TextStyle) => `${weight} ${size}px ${family}`;
   const colors = imageColors(theme);
-  const { height, commands } = layoutShareImage(model, locale, colors, (text, style) => {
+  const { height, commands } = layoutShareImage(model, locale, theme, colors, (text, style) => {
     ctx.font = font(style);
     return ctx.measureText(text).width;
   });
@@ -51,7 +52,7 @@ export async function renderShareImage(model: ShareModel, locale: DisplayLocale,
   for (const c of commands) {
     if (c.type === 'chart') {
       if (!model.chart) continue;
-      const chart = renderChart(model.chart, theme);
+      const chart = renderChart(model.chart, theme, locale, family);
       ctx.drawImage(chart.canvas, c.x, c.y, c.width, c.height);
       chart.dispose();
       continue;
@@ -63,6 +64,8 @@ export async function renderShareImage(model: ShareModel, locale: DisplayLocale,
       ctx.fillText(c.text, c.x, c.y);
     } else if (c.type === 'line') {
       ctx.fillRect(c.x, c.y, c.width, 1);
+    } else if (c.type === 'dash') {
+      for (let x = 0; x < c.width; x += 5) ctx.fillRect(c.x + x, c.y - 0.75, 3, 1.5);
     } else {
       ctx.beginPath();
       ctx.arc(c.x, c.y, c.radius, 0, 2 * Math.PI);

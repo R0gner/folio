@@ -111,7 +111,6 @@
     "performanceChart": "Performance",
     "performanceModePercent": "Return (%)",
     "performanceModeValue": "Value",
-    "shareChart": "Share chart (coming soon)",
     "expandChart": "Fullscreen chart",
     "closeFullscreen": "Close fullscreen",
     "allocationChart": "Top Allocation",
@@ -859,6 +858,7 @@
     }
   },
   "share": {
+    "priceChange": "Change in the period",
     "title": "Share image",
     "showAmounts": "Show amounts",
     "share": "Share",

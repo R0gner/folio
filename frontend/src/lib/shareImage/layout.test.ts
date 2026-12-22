@@ -1,25 +1,41 @@
 import { describe, expect, test } from 'vitest';
 import { layoutShareImage, MAX_SHARE_ROWS, SHARE_WIDTH, wrapText, type DrawCommand, type Measure, type ShareColors } from './layout';
-import type { ShareModel } from './model';
+import { formatCurrency, formatPercent } from '@/lib/format';
+import { hasAmounts, type ShareFigure, type ShareModel } from './model';
 
-const COLORS: ShareColors = { background: '#fff', text: '#111', muted: '#777', border: '#ddd', negative: '#c00' };
+const COLORS: ShareColors = { background: '#fff', text: '#111', muted: '#777', border: '#ddd', positive: '#0a0', negative: '#c00' };
 /** Wider than a real font on average, so what fits here fits there. */
 const measure: Measure = (text, { size, weight }) => [...text].length * size * (weight >= 600 ? 0.6 : 0.56);
 
 const NAMES = ['Aktien', 'Vanguard FTSE All-World High Dividend Yield UCITS ETF (USD) Distributing', 'Donaudampfschifffahrtsgesellschaftskapitänsanwärterpatent', 'Cash'];
 
 function model(count: number, factor = 1, options: Partial<ShareModel> = {}): ShareModel {
-  const amount = (value: number) => ({ value: value * factor, currency: 'EUR' });
+  const amount = (value: number): ShareFigure['text'] => (locale) => formatCurrency(value * factor, 'EUR', locale);
+  const percent = (value: number): ShareFigure['text'] => (locale) => formatPercent(value, locale, { isRatio: true });
   return {
     title: 'Asset Allocation (all of my accounts, depots and everything else)',
     subtitle: 'As of Dec 22, 2026 · Part of the portfolio',
     chart: { width: 236, height: 236, option: () => ({}), center: { label: 'Total', amount: amount(1_234_567.89), note: ['12 categories', '3 positions'] } },
+    figures: [
+      { label: 'Total value', amount: true, text: amount(1_234_567_890.12) },
+      { label: 'Total gain in the whole period', amount: true, trend: 'positive', text: amount(987_654_321.98) },
+      { label: 'TTWROR', trend: 'negative', text: percent(-0.1234) },
+      { label: 'IRR (annualized)', text: percent(0.05) },
+    ],
+    legend: [
+      { label: 'Dividends', color: () => '#0a0', shape: 'dot' },
+      { label: 'Invested', color: () => '#777', shape: 'dash', amount: true },
+    ],
+    columns: ['Value', 'Weight'],
     rows: Array.from({ length: count }, (_, i) => ({
       id: String(i),
       name: NAMES[i % NAMES.length],
       color: '#123456',
-      share: i === 1 ? -0.0312 : 0.123,
-      amount: amount(i === 1 ? -12_345.67 : 123_456.78),
+      detail: i % 3 === 0 ? { text: amount(98_765.43), amount: true } : i % 3 === 1 ? { text: () => 'to Dec 1, 2026, and some more words' } : undefined,
+      cells: [
+        { tone: 'muted' as const, amount: true, text: amount(i === 1 ? -12_345.67 : 123_456.78) },
+        { text: percent(i === 1 ? -0.0312 : 0.123) },
+      ],
     })),
     moreLabel: (n) => `+${n} more`,
     ...options,
@@ -36,11 +52,11 @@ const box = (c: TextCommand) => {
 
 describe('layoutShareImage', () => {
   test('without amounts the image is the same whatever the amounts are', () => {
-    const one = layoutShareImage(model(20), 'en-x-private', COLORS, measure);
-    expect(layoutShareImage(model(20, 10), 'en-x-private', COLORS, measure)).toEqual(one);
+    const one = layoutShareImage(model(20), 'en-x-private', 'light', COLORS, measure);
+    expect(layoutShareImage(model(20, 10), 'en-x-private', 'light', COLORS, measure)).toEqual(one);
     expect(JSON.stringify(texts(one.commands).map((c) => c.text))).not.toMatch(/€|•/);
     // With amounts it differs, else this test proves nothing.
-    expect(layoutShareImage(model(20, 10), 'en', COLORS, measure)).not.toEqual(layoutShareImage(model(20), 'en', COLORS, measure));
+    expect(layoutShareImage(model(20, 10), 'en', 'light', COLORS, measure)).not.toEqual(layoutShareImage(model(20), 'en', 'light', COLORS, measure));
   });
 
   test.each([
@@ -51,7 +67,7 @@ describe('layoutShareImage', () => {
     ['de-x-private', 1],
     ['de-x-private', 27],
   ] as const)('%s with %i rows: no text leaves the image or covers another', (locale, count) => {
-    const { height, commands } = layoutShareImage(model(count, 1, { hint: 'Negative values are not shown in the chart' }), locale, COLORS, measure);
+    const { height, commands } = layoutShareImage(model(count, 1, { hint: 'Negative values are not shown in the chart' }), locale, 'light', COLORS, measure);
     const boxes = texts(commands).map((c) => ({ text: c.text, ...box(c) }));
     for (const b of boxes) {
       expect(b.left, b.text).toBeGreaterThanOrEqual(23.9);
@@ -66,11 +82,25 @@ describe('layoutShareImage', () => {
     );
   });
 
+  test('the first figure that is shown is the headline', () => {
+    const largest = (locale: 'en' | 'en-x-private') =>
+      texts(layoutShareImage(model(1), locale, 'light', COLORS, () => 50).commands).reduce((a, b) => (b.size > a.size ? b : a)).text;
+    expect(largest('en')).toBe('€1,234,567,890.12');
+    expect(largest('en-x-private')).toBe('-12.34%');
+  });
+
   test('rows beyond the limit are counted', () => {
-    const shown = (count: number) => texts(layoutShareImage(model(count), 'en-x-private', COLORS, measure).commands).map((c) => c.text);
+    const shown = (count: number) => texts(layoutShareImage(model(count), 'en-x-private', 'light', COLORS, measure).commands).map((c) => c.text);
     expect(shown(MAX_SHARE_ROWS).some((s) => s.startsWith('+'))).toBe(false);
     expect(shown(MAX_SHARE_ROWS + 7)).toContain('+7 more');
   });
+});
+
+test('hasAmounts tells whether there is an amount to turn on', () => {
+  expect(hasAmounts(model(1))).toBe(true);
+  const plain = { chart: undefined, legend: undefined, figures: undefined };
+  expect(hasAmounts(model(1, 1, plain))).toBe(true);
+  expect(hasAmounts(model(0, 1, plain))).toBe(false);
 });
 
 describe('wrapText', () => {

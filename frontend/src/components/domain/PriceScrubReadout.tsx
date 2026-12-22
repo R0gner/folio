@@ -7,6 +7,7 @@ import { usePriceScrub, type PriceScrubStore } from '@/components/charts/priceSc
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPercent, formatPrice, formatShares, type DisplayLocale } from '@/lib/format';
+import { priceChange } from '@/lib/priceChange';
 import { shareCountText } from '@/lib/shareCount';
 
 /**
@@ -41,10 +42,9 @@ export function PriceHeadline({
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const scrub = usePriceScrub(store);
-  const start = prices.find((p) => p.close > 0);
   const price = scrub ? scrub.close : latestPrice;
   const date = scrub ? scrub.date : latestPriceDate;
-  const pct = start && price !== null && price > 0 ? price / start.close - 1 : null;
+  const { start, pct } = priceChange(prices, price);
   const tone = pct === null ? '' : pct > 0 ? 'text-positive' : pct < 0 ? 'text-negative' : 'text-fg-muted';
   const priceText = price === null ? '–' : formatPrice(price, currency, locale);
   const change = pct !== null && (
