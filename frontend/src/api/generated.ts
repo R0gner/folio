@@ -177,6 +177,26 @@ export interface BatchTransactionResponse {
   warnings: WriteWarning[];
 }
 
+export interface BenchmarkSecurity {
+  securityUuid: string;
+  name: string;
+}
+
+export interface BenchmarkSeries {
+  securityUuid: string;
+  name: string;
+  /** Day of the last value; null without prices in the period. */
+  lastDate: IsoDate | null;
+  /** Accumulated return per point of `series`; null before the first and after the last price. */
+  values: (number | null)[];
+}
+
+export interface BenchmarksResponse {
+  fileId: string;
+  /** In the order chosen. */
+  benchmarks: BenchmarkSecurity[];
+}
+
 export interface BrokerCashInput {
   accountUuid?: string;
   balance?: number;
@@ -1081,6 +1101,8 @@ export interface PerformanceReport {
   kpis: PerformanceKpis;
   series: PerformancePoint[];
   cashflows: CashflowDay[];
+  /** One per security in `benchmarks`, in that order. */
+  benchmarks: BenchmarkSeries[];
 }
 
 export interface PeriodChange {
@@ -1275,6 +1297,11 @@ export interface SaveAccountingRulesRequest {
   scope?: string;
   /** Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing is saved (409 rules-changed). Omitted = last write wins. */
   expectedVersion?: string;
+}
+
+export interface SaveBenchmarksRequest {
+  /** Up to 3 securities of the file; replaces the stored choice. */
+  securityUuids: string[];
 }
 
 export interface SaveDashboardsRequest {

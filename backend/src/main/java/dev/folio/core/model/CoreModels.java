@@ -216,7 +216,27 @@ public final class CoreModels {
         LocalDate to,
         PerformanceKpis kpis,
         List<PerformancePoint> series,
-        List<CashflowDay> cashflows
+        List<CashflowDay> cashflows,
+        @Doc("One per security in `benchmarks`, in that order.") List<BenchmarkSeries> benchmarks
+    ) {}
+
+    /** A security as a comparison line: what it alone would have returned, in the report currency. */
+    public record BenchmarkSeries(
+        String securityUuid,
+        String name,
+        @Doc("Day of the last value; null without prices in the period.") @Nullable LocalDate lastDate,
+        @Doc("Accumulated return per point of `series`; null before the first and after the last price.")
+        List<@Nullable Double> values
+    ) {}
+
+    public record BenchmarkSecurity(String securityUuid, String name) {}
+
+    /** The securities a file's performance is compared with. */
+    public record BenchmarksResponse(String fileId, @Doc("In the order chosen.") List<BenchmarkSecurity> benchmarks) {}
+
+    public record SaveBenchmarksRequest(
+        @Doc(value = "Up to 3 securities of the file; replaces the stored choice.", required = true)
+        List<String> securityUuids
     ) {}
 
     /** Returns per calendar month: one row per year from the first holding on, newest year last. */

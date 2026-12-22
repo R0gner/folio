@@ -4,7 +4,9 @@ import dev.folio.core.model.CoreModels.OverviewReport;
 import dev.folio.core.model.CoreModels.PerformanceReport;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 
 /**
@@ -15,10 +17,13 @@ import name.abuchen.portfolio.snapshot.PerformanceIndex;
 public record PeriodReports(OverviewReport overview, PerformanceReport performance) {
 
     public static PeriodReports of(String fileId, Client rawClient, String filter,
-                                   LocalDate from, LocalDate to, String requestedCurrency) {
+                                   LocalDate from, LocalDate to, String requestedCurrency,
+                                   List<String> benchmarks) {
+        List<Security> compared = BenchmarkReports.resolve(rawClient, benchmarks);
         ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
         PerformanceIndex index = PerformanceIndex.forClient(
             scope.client(), scope.converter(), scope.interval(from, to), new ArrayList<>());
-        return new PeriodReports(OverviewReports.overview(scope, index), PerformanceReports.performance(scope, index));
+        return new PeriodReports(OverviewReports.overview(scope, index),
+            PerformanceReports.performance(scope, index, compared));
     }
 }

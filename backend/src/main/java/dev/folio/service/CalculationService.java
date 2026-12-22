@@ -13,6 +13,7 @@ import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import dev.folio.service.ServiceExceptions.PortfolioNotFoundException;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -111,11 +112,12 @@ public class CalculationService {
     }
 
     public OverviewReport getOverview(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
-        return getPeriodReports(fileId, filter, from, to, currency).overview();
+        return getPeriodReports(fileId, filter, from, to, currency, List.of()).overview();
     }
 
-    public PerformanceReport getPerformance(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
-        return getPeriodReports(fileId, filter, from, to, currency).performance();
+    public PerformanceReport getPerformance(String fileId, String filter, LocalDate from, LocalDate to, String currency,
+                                            List<String> benchmarks) {
+        return getPeriodReports(fileId, filter, from, to, currency, benchmarks).performance();
     }
 
     public MonthlyReturnsReport getMonthlyReturns(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
@@ -134,9 +136,11 @@ public class CalculationService {
             client -> adapter.computeContributors(fileId, client, filter, from, to, currency));
     }
 
-    private PeriodReports getPeriodReports(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
-        return computeCached(fileId, "period", filter, from, to, currency, null,
-            client -> adapter.computePeriodReports(fileId, client, filter, from, to, currency));
+    private PeriodReports getPeriodReports(String fileId, String filter, LocalDate from, LocalDate to, String currency,
+                                           List<String> benchmarks) {
+        return computeCached(fileId, "period", filter, from, to, currency,
+            benchmarks.isEmpty() ? null : String.join(",", benchmarks),
+            client -> adapter.computePeriodReports(fileId, client, filter, from, to, currency, benchmarks));
     }
 
     public HoldingsReport getHoldings(String fileId, String filter, LocalDate asOf, String currency, boolean includeZero) {

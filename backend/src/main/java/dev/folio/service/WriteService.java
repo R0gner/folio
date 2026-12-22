@@ -11,6 +11,8 @@ import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SecurityHitReport;
 import dev.folio.core.model.SearchModels.SecuritySearchReport;
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
+import dev.folio.core.model.CoreModels.BenchmarksResponse;
+import dev.folio.core.model.CoreModels.SaveBenchmarksRequest;
 import dev.folio.core.model.DashboardModels.DashboardsResponse;
 import dev.folio.core.model.DashboardModels.SaveDashboardsRequest;
 import dev.folio.core.model.Nullable;
@@ -46,6 +48,7 @@ public class WriteService {
     private final AuditLogService auditLog;
     private final AccountingRulesService accountingRules;
     private final DashboardService dashboards;
+    private final BenchmarkService benchmarks;
     private final MutationExecutor executor;
     private final OperationCatalog catalog;
     private final PortfolioClientAdapter readAdapter;
@@ -97,6 +100,7 @@ public class WriteService {
         this.auditLog = auditLog;
         this.accountingRules = accountingRules;
         this.dashboards = new DashboardService(registry);
+        this.benchmarks = new BenchmarkService(registry);
         this.readAdapter = readAdapter;
         this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter(),
             (offer, manualQuotes) -> requireSearch().resolve(offer, manualQuotes));
@@ -583,6 +587,16 @@ public class WriteService {
     public DashboardsResponse saveDashboards(String fileId, SaveDashboardsRequest request) throws IOException {
         requireWritable();
         return dashboards.save(fileId, request.dashboards(), request.expectedVersion());
+    }
+
+    public BenchmarksResponse getBenchmarks(String fileId) throws IOException {
+        return benchmarks.get(fileId);
+    }
+
+    /** No audit entry: the portfolio's data stays as it is. */
+    public BenchmarksResponse saveBenchmarks(String fileId, SaveBenchmarksRequest request) throws IOException {
+        requireWritable();
+        return benchmarks.save(fileId, request.securityUuids());
     }
 
     /** {@code expectedVersion}: see {@link AccountingRulesService#saveRules}; null = no check (last write wins). */

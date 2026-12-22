@@ -129,7 +129,13 @@ public class PortfolioClientAdapter {
 
     public PeriodReports computePeriodReports(String fileId, Client client, String filter,
                                               LocalDate from, LocalDate to, String currency) {
-        return PeriodReports.of(fileId, client, filter, from, to, currency);
+        return computePeriodReports(fileId, client, filter, from, to, currency, List.of());
+    }
+
+    /** {@code benchmarks}: UUIDs of the securities to compare with, see {@link PerformanceReport#benchmarks()}. */
+    public PeriodReports computePeriodReports(String fileId, Client client, String filter, LocalDate from, LocalDate to,
+                                              String currency, List<String> benchmarks) {
+        return PeriodReports.of(fileId, client, filter, from, to, currency, benchmarks);
     }
 
     public MonthlyReturnsReport computeMonthlyReturns(String fileId, Client client, String filter,

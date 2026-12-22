@@ -3627,9 +3627,12 @@ features:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: Kursreihe eines Wertpapiers lesbar, keine Benchmark-Reihe
+    status: done
+    since: 0.3.4
+    note: /performance?benchmarks=, höchstens 3; Auswahl je Datei über /benchmarks
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/how-to/benchmarking.md'
   - 'client: DataSeries SECURITY_BENCHMARK'
@@ -3648,9 +3651,12 @@ features:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: HICP-Kursreihe lesbar, kein Inflationsvergleich
+    status: done
+    since: 0.3.4
+    note: HICP-Wertpapier als Vergleich über /performance?benchmarks=
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'core: EurostatHICPQuoteFeed'

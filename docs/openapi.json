@@ -283,7 +283,7 @@
           {
             "name" : "deleteBackups",
             "in" : "query",
-            "description" : "Also delete all pre-write snapshots, daily backups, per-file accounting rules and dashboards (default false)",
+            "description" : "Also delete all pre-write snapshots, daily backups, per-file accounting rules, dashboards and benchmarks (default false)",
             "schema" : {
               "type" : "boolean"
             }
@@ -939,6 +939,115 @@
           },
           "409" : {
             "$ref" : "#/components/responses/Conflict"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}/benchmarks" : {
+      "get" : {
+        "operationId" : "getFilesByIdBenchmarks",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BenchmarksResponse"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      },
+      "put" : {
+        "operationId" : "putFilesByIdBenchmarks",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveBenchmarksRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BenchmarksResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/TooLarge"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/Unprocessable"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -2562,6 +2671,14 @@
                 "stored"
               ],
               "default" : "stored"
+            }
+          },
+          {
+            "name" : "benchmarks",
+            "in" : "query",
+            "description" : "UUIDs of up to 3 securities to compare with, comma-separated",
+            "schema" : {
+              "type" : "string"
             }
           }
         ],
@@ -5362,6 +5479,75 @@
           "created",
           "skippedDuplicates",
           "warnings"
+        ]
+      },
+      "BenchmarkSecurity" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name"
+        ]
+      },
+      "BenchmarkSeries" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "lastDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date",
+            "description" : "Day of the last value; null without prices in the period."
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "type" : [
+                "number",
+                "null"
+              ]
+            },
+            "description" : "Accumulated return per point of `series`; null before the first and after the last price."
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name",
+          "lastDate",
+          "values"
+        ]
+      },
+      "BenchmarksResponse" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "benchmarks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BenchmarkSecurity"
+            },
+            "description" : "In the order chosen."
+          }
+        },
+        "required" : [
+          "fileId",
+          "benchmarks"
         ]
       },
       "BrokerCashInput" : {
@@ -8913,6 +9099,13 @@
             "items" : {
               "$ref" : "#/components/schemas/CashflowDay"
             }
+          },
+          "benchmarks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BenchmarkSeries"
+            },
+            "description" : "One per security in `benchmarks`, in that order."
           }
         },
         "required" : [
@@ -8923,7 +9116,8 @@
           "to",
           "kpis",
           "series",
-          "cashflows"
+          "cashflows",
+          "benchmarks"
         ]
       },
       "PeriodChange" : {
@@ -9715,6 +9909,21 @@
             "description" : "Optional: the `version` the edit started from. When the rules in effect for the file moved on, nothing is saved (409 rules-changed). Omitted = last write wins."
           }
         }
+      },
+      "SaveBenchmarksRequest" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Up to 3 securities of the file; replaces the stored choice."
+          }
+        },
+        "required" : [
+          "securityUuids"
+        ]
       },
       "SaveDashboardsRequest" : {
         "type" : "object",

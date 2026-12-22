@@ -8,8 +8,10 @@ import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -49,6 +51,9 @@ public final class QueryParams {
     public static final ApiParam OFFSET = ApiParam.integer("offset", "Rows to skip", 0, Integer.MAX_VALUE, 0);
     public static final ApiParam SOURCE = ApiParam.string("source", "Who made the change, for the audit log");
     public static final ApiParam DRY_RUN = ApiParam.bool("dryRun", "Preview without saving");
+
+    public static final ApiParam BENCHMARKS = ApiParam.string("benchmarks",
+        "UUIDs of up to 3 securities to compare with, comma-separated");
 
     private QueryParams() {}
 
@@ -147,12 +152,13 @@ public final class QueryParams {
         return "live".equals(lowerEnum("prices", raw, "stored", PRICES_VALUES)) ? Prices.LIVE : Prices.STORED;
     }
 
-    /** Comma-separated UUIDs. */
-    public static Set<String> uuids(String raw) {
+    /** Comma-separated UUIDs, each once, in the order given. */
+    public static SequencedSet<String> uuids(String raw) {
         if (raw == null || raw.isBlank()) {
-            return Set.of();
+            return new LinkedHashSet<>();
         }
-        return Arrays.stream(raw.split(",")).map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
+        return Arrays.stream(raw.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+            .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     public static String optionalText(String raw) {

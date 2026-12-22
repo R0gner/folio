@@ -180,7 +180,7 @@ so a concurrent save is never half-way. Encrypted files stay encrypted.
 Deletes a portfolio file from `FOLIO_DATA_DIR` and unregisters it. Blocked in read-only mode (`403 read-only`). Intentionally **not** exposed over MCP.
 
 Query params:
-- `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, `<id>.accounting.md` and `dashboards/<id>.json` (as `<id>.dashboards.json`) into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, `<id>.accounting.md` and `dashboards/<id>.json`.
+- `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, `<id>.accounting.md`, `dashboards/<id>.json` (as `<id>.dashboards.json`) and `benchmarks/<id>.json` (as `<id>.benchmarks.json`) into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, `<id>.accounting.md`, `dashboards/<id>.json` and `benchmarks/<id>.json`.
 - `expectedRevision` (integer ≥ 1, optional; the web UI always sends it): fails with `409 file-changed` if the file moved on. Also verifies the optimistic mtime/SHA-256 guard (`409 file-changed` / `409 file-missing`, allowing deletion of a known unreadable file whose on-disk SHA has not changed again).
 - `source` (audit label, default `api`; the web UI sends `web-ui`).
 
@@ -409,7 +409,7 @@ Like PP's statement of assets, `totalValue` = `securitiesValue` + `cashValue`, a
 ## 8. Performance & Timeseries
 
 ### `GET /api/v1/files/{id}/performance`
-Query params: `filter`, `from`, `to`, `currency`.
+Query params: `filter`, `from`, `to`, `currency`, `benchmarks`.
 
 ```json
 {
@@ -461,10 +461,15 @@ Query params: `filter`, `from`, `to`, `currency`.
         }
       ]
     }
+  ],
+  "benchmarks": [
+    { "securityUuid": "c770a389-...", "name": "iShares Core MSCI Europe UCITS ETF EUR (Dist)", "lastDate": "2025-12-10", "values": [0.0, 0.00212] }
   ]
 }
 ```
 *Note:* `netTransfers` sums the transfers after `from`: flows booked on `from` itself are already part of `startValue` (PP values the start day after its bookings), so `endValue - startValue - netTransfers == absoluteGain`. `cashflows` contains only dates within `[from, to]` that have non-zero net transferals (`PerformanceIndex.getTransferals()`), respecting `filter` and `currency`. `items` lists the underlying `DEPOSIT`, `REMOVAL`, `DELIVERY_INBOUND`, and `DELIVERY_OUTBOUND` events on that date with signed `amount` (+ inflow, - outflow).
+
+`benchmarks` (query) names up to three securities of the file, comma-separated; more, or an unknown one (`instrument-not-found`), is a `400`. Each comes back as PP's benchmark series: what the security alone would have returned, in the report currency. `values` matches `series` point by point and is `null` before the first and after the last price (`lastDate`). A security whose prices start later joins the portfolio's line on that day, as in PP. Without prices in the period every value and `lastDate` are `null`. Inflation is a security with the feed `EUROSTATHICP`.
 
 ### `GET /api/v1/files/{id}/performance/calculation`
 Query params: `filter`, `from`, `to`, `currency`.
@@ -1406,6 +1411,14 @@ Response (`200 OK`):
   "version": "3f2a9c1d7e5b4a60"
 }
 ```
+
+### `GET /api/v1/files/{id}/benchmarks`
+The securities the web UI compares the performance with: `{ "fileId": "sample", "benchmarks": [{ "securityUuid": "c770a389-...", "name": "..." }] }`,
+in the order chosen, without securities deleted since. Kept in `<dataDir>/benchmarks/<fileId>.json`, not in the portfolio file, so all devices show the same.
+
+### `PUT /api/v1/files/{id}/benchmarks`
+Replaces the choice: `{ "securityUuids": ["c770a389-..."] }`, up to three, answers like the `GET`. An empty list compares with nothing.
+The last write wins; there is no `version`. No audit entry, no new revision. `422` for an unknown security or more than three, `403` in read-only mode.
 
 ### `GET /api/v1/files/{id}/dashboards`
 The dashboards users build in the web UI, in display order (ADR 0007). They live in `<dataDir>/dashboards/<fileId>.json`,
