@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.ClientProperties;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -55,6 +56,32 @@ class FileOpsTest {
             assertEquals("EUR", loaded.getBaseCurrency());
             assertEquals(1, loaded.getAccounts().get(0).getTransactions().size());
             Files.delete(copy);
+        }
+    }
+
+    @Test
+    void theRiskFreeRateIsWhatPpReadsAndTheSharpeRatioFollows() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String changes = "/api/v1/files/sample/changes";
+            String risk = "/api/v1/files/sample/performance/risk?from=2019-03-12&to=2021-08-17";
+            double before = app.get(risk).get("figures").get("sharpeRatio").asDouble();
+            JsonNode done = app.json("POST", changes,
+                "{\"changes\":[{\"op\":\"file.update\",\"input\":{\"riskFreeRate\":0.0235}}]}", 200);
+            assertEquals(0.0235, done.get("results").get(0).get("result").get("riskFreeRate").asDouble());
+
+            JsonNode figures = app.get(risk).get("figures");
+            assertEquals(0.0235, figures.get("riskFreeRate").asDouble());
+            assertTrue(figures.get("sharpeRatio").asDouble() < before);
+            Client stored = ClientFactory.load(tempDir.resolve("sample.xml").toFile(), null, new NullProgressMonitor());
+            assertEquals(0.0235, new ClientProperties(stored).getRiskFreeRateOfReturn());
+
+            JsonNode logged = app.get("/api/v1/files/sample/audit?limit=1").get("entries").get(0).get("changes").get(0).get("values");
+            assertEquals("[{\"field\":\"riskFreeRate\",\"from\":\"0 %\",\"to\":\"2.35 %\"}]", logged.toString());
+
+            for (String invalid : new String[] {"-1", "2.35"}) {
+                app.json("POST", changes,
+                    "{\"changes\":[{\"op\":\"file.update\",\"input\":{\"riskFreeRate\":" + invalid + "}}]}", 422);
+            }
         }
     }
 

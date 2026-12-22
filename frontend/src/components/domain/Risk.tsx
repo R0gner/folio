@@ -4,6 +4,7 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useRiskQuery } from '@/hooks/useQueries';
+import { RiskFreeRateButton } from '@/components/domain/RiskFreeRate';
 import { cn } from '@/lib/cn';
 import { RISK_METRICS, riskFigure } from '@/lib/riskMetrics';
 
@@ -34,11 +35,14 @@ export function Risk() {
             {RISK_METRICS.map((metric) => {
               const { value, notes } = riskFigure(metric, { report, locale, t });
               return (
-                <div key={metric} className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-baseline gap-x-3 bg-surface px-3.5 py-3 md:px-5">
+                <div key={metric} className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-baseline gap-x-3 bg-surface px-3.5 py-3 @[41rem]:last:odd:col-span-2 md:px-5">
                   <dt className="text-sm font-medium text-fg">{t(`dashboards.kpis.${metric}`)}</dt>
                   <dd className="text-base font-semibold tabular-nums text-fg">{value}</dd>
                   {notes.length > 0 && (
-                    <dd className="col-span-2 mt-0.5 text-xs tabular-nums text-fg-muted">{notes.join(' · ')}</dd>
+                    <dd className="col-span-2 mt-0.5 flex items-center gap-1 text-xs tabular-nums text-fg-muted">
+                      {notes.join(' · ')}
+                      {metric === 'sharpeRatio' && <RiskFreeRateButton rate={report.figures.riskFreeRate} />}
+                    </dd>
                   )}
                   <dd className="col-span-2 mt-1 text-xs text-fg-muted">{t(`performance.riskHints.${metric}`)}</dd>
                 </div>

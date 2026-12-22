@@ -169,5 +169,5 @@ entities:
     - {field: view-configurations, read: false, write: false, note: "Spalten-/Diagrammeinstellungen der UI"}
   Client:
     - {field: baseCurrency, read: true, write: true, note: "nur ohne Buchungen änderbar"}
-    - {field: properties, read: false, write: false, note: "u. a. risk-free-rate, security-name-config"}
+    - {field: properties, read: partial, write: partial, note: "risk-free-rate; security-name-config fehlt"}
     - {field: saveFlags/password, read: true, write: false, note: "Passwort nur via Env, Format bleibt erhalten"}

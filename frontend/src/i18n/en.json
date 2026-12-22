@@ -223,7 +223,8 @@
       "volatility": "How much the daily returns swing around their average. Higher means a bumpier ride.",
       "semiVolatility": "Like volatility, but only for the days below average.",
       "sharpeRatio": "How much return beyond a risk-free investment each unit of volatility earned. Higher is better.",
-      "highestValue": "The highest total value in the period, deposits included."
+      "highestValue": "The highest total value in the period, deposits included.",
+      "belowHighestValue": "How far the total value at the end of the period is below its highest, withdrawals included."
     },
     "riskNotes": {
       "days_one": "{{count}} day",
@@ -233,8 +234,14 @@
       "notRecovered": "not recovered yet",
       "lastHigh": "Last high on {{date}}",
       "returnThen": "return then {{value}}",
-      "riskFreeRate": "Risk-free rate {{rate}}",
-      "riskFreeRateSource": "can be changed in Portfolio Performance"
+      "riskFreeRate": "Risk-free rate {{rate}}"
+    },
+    "riskFreeRate": {
+      "edit": "Change risk-free rate",
+      "title": "Risk-free rate",
+      "label": "Rate per year in %",
+      "hint": "What a safe investment would have earned, such as a savings account. Applies to the whole file, also in Portfolio Performance.",
+      "invalid": "Enter a number between -100 and 100."
     }
   },
   "dashboards": {
@@ -1148,7 +1155,8 @@
       "shares": "Shares",
       "toAccount": "To account",
       "toDepot": "To depot",
-      "type": "Booking type"
+      "type": "Booking type",
+      "riskFreeRate": "Risk-free rate"
     },
     "opWithFields": "{{op}}: {{fields}}",
     "quoted": "“{{name}}”",
