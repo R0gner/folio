@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import type { MonthlyCost, QuarterlyCost, YearlyCost } from '@/api/types';
 import type { EarningsGroupMode } from '@/components/charts/DividendBarChart';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { monthStart } from '@/lib/dates';
-import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
+import { formatCompactAxis, formatCurrency } from '@/lib/format';
 import { EChart } from './EChart';
-import { categoryBarXAxis } from './barAxis';
+import { periodBarXAxis } from './barAxis';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
+import { estimatedAxisWidth } from './timeAxis';
 
 interface CostBarChartProps {
   kind: 'fees' | 'taxes';
@@ -36,13 +36,6 @@ export function CostBarChart({
     const tokens = getChartThemeTokens(theme);
 
     const rows = mode === 'monthly' ? byMonth : mode === 'quarterly' ? byQuarter : byYear;
-
-    const labels =
-      mode === 'monthly'
-        ? byMonth.map((m) => formatDate(monthStart(m.yearMonth), locale, 'monthYear'))
-        : mode === 'quarterly'
-          ? byQuarter.map((q) => t('dividends.quarterLabel', { quarter: q.quarter, year: q.year }))
-          : byYear.map((y) => String(y.year));
 
     const data = rows.map((r) => ({
       value: r.net,
@@ -83,7 +76,7 @@ export function CostBarChart({
           </div>`;
         },
       },
-      xAxis: categoryBarXAxis(labels, tokens),
+      xAxis: periodBarXAxis(rows, { widthPx: estimatedAxisWidth(), tokens, t, locale }),
       yAxis: {
         type: 'value',
         splitLine: { lineStyle: { color: tokens.borderColor, type: 'dashed' } },

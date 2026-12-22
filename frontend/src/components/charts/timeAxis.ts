@@ -56,6 +56,7 @@ export function timeAxisLabels(dates: IsoDate[], locale: DisplayLocale, axisWidt
     if (picked.size <= target) break;
   }
   return {
+    unit,
     interval: (index: number) => shown.has(index),
     formatter: (value: IsoDate) => formatAxisDate(value, locale, unit),
   };

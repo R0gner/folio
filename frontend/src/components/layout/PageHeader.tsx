@@ -109,7 +109,8 @@ function SectionHeader({
         !hasTopRow && (hasDesktopTopRow ? 'hidden md:flex print:flex' : 'hidden md:flex print:flex'),
       )}
     >
-      <div className="min-w-0">
+      {/* On phones the top bar has the title: without anything else here, the row would leave a gap above the actions. */}
+      <div className={cn('min-w-0', !subtitle && !figure && 'hidden md:block print:block')}>
         <h1 ref={titleRef} data-page-title className="hidden md:block print:block text-xl font-semibold tracking-tight text-fg break-words">{title}</h1>
         {subtitle && <p className="text-xs text-fg-muted md:mt-0.5 tabular-nums md:truncate">{subtitle}</p>}
         {figure && (
