@@ -56,10 +56,10 @@ if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) proces
 /** Nav routes whose purpose is editing (`editing: true`): their New is a PrimaryAction. */
 const { nav: NAV, editing: EDITING } = navRoutes();
 
-/** Routes that share an image; Holdings does so in its donut view, set below. */
-const isShared = (route) => ['/', '/holdings'].includes(route) || /^\/securities\/[^/?]+$/.test(route);
-/** Shared images that have only prices, so there are no amounts to turn on. */
-const NO_AMOUNTS = /^\/securities\//;
+/** Routes that share an image. Holdings has one in both views: the donut on the phone, the list on the desktop. */
+const isShared = (route) => ['/', '/holdings', '/dividends', '/performance'].includes(route) || /^\/securities\/[^/?]+$/.test(route);
+/** Shared images that have only prices or percentages, so there are no amounts to turn on. */
+const NO_AMOUNTS = /^\/(performance$|securities\/)/;
 
 /** True when a route opens a selected item inside a maintenance mask (single pane below lg). */
 const isMaskDetailRoute = (route) =>
@@ -739,10 +739,10 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
   const combo = async (name, viewport) => {
     const phone = name === 'phone';
     const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, locale: 'en-US', reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
-    await context.addInitScript((f) => {
+    await context.addInitScript(([f, view]) => {
       localStorage.setItem('folio.fileId', f);
-      sessionStorage.setItem('folio.holdings.view', JSON.stringify('donut'));
-    }, fileId);
+      sessionStorage.setItem('folio.holdings.view', JSON.stringify(view));
+    }, [fileId, phone ? 'donut' : 'list']);
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const settle = settler(page);

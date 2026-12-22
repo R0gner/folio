@@ -64,6 +64,12 @@ export async function renderShareImage(model: ShareModel, locale: DisplayLocale,
       ctx.fillText(c.text, c.x, c.y);
     } else if (c.type === 'line') {
       ctx.fillRect(c.x, c.y, c.width, 1);
+    } else if (c.type === 'tile') {
+      ctx.globalAlpha = c.opacity;
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, c.width, c.height, 3);
+      ctx.fill();
+      ctx.globalAlpha = 1;
     } else if (c.type === 'dash') {
       for (let x = 0; x < c.width; x += 5) ctx.fillRect(c.x + x, c.y - 0.75, 3, 1.5);
     } else {

@@ -908,6 +908,9 @@
     }
   },
   "share": {
+    "earnings": "Dividends and interest",
+    "moreYears_one": "+{{count}} more year",
+    "moreYears_other": "+{{count}} more years",
     "priceChange": "Change in the period",
     "title": "Share image",
     "showAmounts": "Show amounts",

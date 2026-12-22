@@ -30,6 +30,19 @@ export interface ShareRow {
   cells: readonly ShareCell[];
 }
 
+/** A group of small tiles under a heading, e.g. the months of a year. */
+export interface ShareBlock {
+  id: string;
+  title: string;
+  value: ShareCell;
+  /** Six in a line. */
+  tiles: readonly {
+    label: (locale: DisplayLocale) => string;
+    text: (locale: DisplayLocale) => string;
+    tint: { tone: 'positive' | 'negative'; strength: number } | null;
+  }[];
+}
+
 export interface ShareChart {
   /** Size in layout points; the image is `SHARE_WIDTH` wide. */
   width: number;
@@ -57,10 +70,11 @@ export interface ShareModel {
   figures?: readonly ShareFigure[];
   chart?: ShareChart;
   legend?: readonly ShareLegendItem[];
+  blocks?: readonly ShareBlock[];
   /** Headings of the cells. */
   columns?: readonly string[];
   rows?: readonly ShareRow[];
-  /** Text for the rows beyond the limit, e.g. "+7 more". */
+  /** Text for the rows or blocks beyond the limit, e.g. "+7 more". */
   moreLabel?: (count: number) => string;
   /** Hint below the chart, e.g. that it lacks negative values. */
   hint?: string;

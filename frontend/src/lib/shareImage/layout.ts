@@ -5,6 +5,8 @@ import type { ShareCell, ShareModel, ShareTheme } from './model';
 export const SHARE_WIDTH = 360;
 /** More rows than this are only counted. */
 export const MAX_SHARE_ROWS = 20;
+/** The same for blocks. */
+export const MAX_SHARE_BLOCKS = 10;
 const PAD = 24;
 /** Width of everything between the margins. */
 export const SHARE_INNER = SHARE_WIDTH - 2 * PAD;
@@ -28,6 +30,7 @@ export type DrawCommand =
   | ({ type: 'text'; text: string; x: number; /** Baseline. */ y: number; color: string; align: 'left' | 'center' | 'right' } & TextStyle)
   | { type: 'dot'; x: number; y: number; radius: number; color: string }
   | { type: 'line'; x: number; y: number; width: number; color: string }
+  | { type: 'tile'; x: number; y: number; width: number; height: number; color: string; opacity: number }
   | { type: 'dash'; x: number; y: number; width: number; color: string }
   | { type: 'chart'; x: number; y: number; width: number; height: number };
 
@@ -47,6 +50,8 @@ const MUTED: TextStyle = { size: 13, weight: 400 };
 const HEADLINE: TextStyle = { size: 34, weight: 700 };
 const FIGURE: TextStyle = { size: 17, weight: 600 };
 const SMALL: TextStyle = { size: 12, weight: 400 };
+const TILE_LABEL: TextStyle = { size: 11, weight: 400 };
+const TILE: TextStyle = { size: 13, weight: 500 };
 
 /** Breaks a text into at most `maxLines`; what does not fit ends in "…". A single long word breaks anywhere. */
 export function wrapText(text: string, style: TextStyle, maxWidth: number, maxLines: number, measure: Measure): string[] {
@@ -134,7 +139,8 @@ export function layoutShareImage(model: ShareModel, locale: DisplayLocale, theme
     });
     y -= 4;
   }
-  if (model.rows?.length) y = layoutRows(model, model.rows, y + 20);
+  if (model.blocks?.length) y = layoutBlocks(model.blocks, y + 12);
+  if (model.rows?.length) y = layoutRows(model, model.rows, y + (headline && !model.chart ? 32 : 20));
   return { height: Math.ceil(y + 20), commands };
 
   function layoutChart(chart: NonNullable<ShareModel['chart']>, top: number): number {
@@ -168,7 +174,39 @@ export function layoutShareImage(model: ShareModel, locale: DisplayLocale, theme
     return top + 28;
   }
 
-  function layoutRows({ columns = [], moreLabel }: ShareModel, rows: NonNullable<ShareModel['rows']>, top: number): number {
+  function layoutBlocks(blocks: NonNullable<ShareModel['blocks']>, top: number): number {
+    const perLine = 6;
+    const gap = 3;
+    const width = (INNER - gap * (perLine - 1)) / perLine;
+    const height = 40;
+    for (const block of blocks.slice(0, MAX_SHARE_BLOCKS)) {
+      const value = block.value.text(locale);
+      text(block.title, PAD, top + 20, STRONG, colors.text);
+      text(value, right, top + 20, STRONG, toneColor(block.value.tone), 'right');
+      top += 30;
+      block.tiles.forEach((tile, i) => {
+        const x = PAD + (i % perLine) * (width + gap);
+        const lineTop = top + Math.floor(i / perLine) * (height + gap);
+        const middle = x + width / 2;
+        const label = tile.label(locale);
+        const shown = tile.text(locale);
+        if (tile.tint) commands.push({ type: 'tile', x, y: lineTop, width, height, color: colors[tile.tint.tone], opacity: tile.tint.strength });
+        text(label, middle, lineTop + 15, fit(label, TILE_LABEL, width - 4), colors.muted, 'center');
+        text(shown, middle, lineTop + 31, fit(shown, TILE, width - 4), tile.tint ? colors.text : colors.muted, 'center');
+      });
+      top += Math.ceil(block.tiles.length / perLine) * (height + gap) + 10;
+    }
+    return blocks.length > MAX_SHARE_BLOCKS ? layoutMore(blocks.length - MAX_SHARE_BLOCKS, top) : top;
+  }
+
+  function layoutMore(count: number, top: number): number {
+    if (!model.moreLabel) return top;
+    commands.push({ type: 'line', x: PAD, y: top, width: INNER, color: colors.border });
+    text(model.moreLabel(count), PAD, top + 23, MUTED, colors.muted);
+    return top + 36;
+  }
+
+  function layoutRows({ columns = [] }: ShareModel, rows: NonNullable<ShareModel['rows']>, top: number): number {
     const shown = rows.slice(0, MAX_SHARE_ROWS);
     // Columns from right to left: each as wide as its widest text.
     const cellStyle = (cell: ShareCell) => (cell.tone === 'muted' ? MUTED : STRONG);
@@ -206,12 +244,7 @@ export function layoutShareImage(model: ShareModel, locale: DisplayLocale, theme
         rowTop += 17;
       }
     }
-    if (rows.length > shown.length && moreLabel) {
-      commands.push({ type: 'line', x: PAD, y: rowTop, width: INNER, color: colors.border });
-      text(moreLabel(rows.length - shown.length), PAD, rowTop + 23, MUTED, colors.muted);
-      rowTop += 36;
-    }
-    return rowTop;
+    return rows.length > shown.length ? layoutMore(rows.length - shown.length, rowTop) : rowTop;
   }
 }
 

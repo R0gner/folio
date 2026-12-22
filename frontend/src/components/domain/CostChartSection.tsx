@@ -1,14 +1,18 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CostBarChart } from '@/components/charts/CostBarChart';
 import type { EarningsGroupMode } from '@/components/charts/DividendBarChart';
 import { PageSection } from '@/components/layout/Page';
+import { costsShareModel } from '@/components/share/earningsShareModel';
 import { CardContent } from '@/components/ui/Card';
 import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useShareImage } from '@/hooks/usePageActions';
 import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCostsQuery } from '@/hooks/useQueries';
+import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
 const GROUP_MODES: readonly EarningsGroupMode[] = ['monthly', 'quarterly', 'annual'] as const;
 
@@ -51,6 +55,16 @@ export function CostChartSection({ kind }: { kind: 'fees' | 'taxes' }) {
   const [groupMode, setGroupMode] = usePersistentState<EarningsGroupMode>(`folio.costs.${kind}.group`, 'monthly', {
     isValid: isOneOf(GROUP_MODES),
   });
+  const { dateRange, filter, locale } = usePortfolio();
+  const { data } = useCostsQuery(kind, dateRange);
+  const shareModel = useMemo(
+    () =>
+      data && data.byYear.length > 0
+        ? costsShareModel(data, { mode: groupMode, subtitle: (lead) => shareSubtitle({ lead, from: data.from, to: data.to, filter }, t, locale) }, t)
+        : null,
+    [data, groupMode, filter, t, locale],
+  );
+  useShareImage(shareModel);
   const title = t(kind === 'fees' ? 'costs.feesChartTitle' : 'costs.taxesChartTitle');
 
   return (

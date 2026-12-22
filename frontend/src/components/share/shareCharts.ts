@@ -1,8 +1,9 @@
 import type { EChartsCoreOption } from 'echarts/core';
 import type { IsoDate } from '@/api/types';
+import { categoryBarXAxis } from '@/components/charts/barAxis';
 import { baselineVisualMap, getChartThemeTokens } from '@/components/charts/chartTheme';
 import { timeAxisLabels } from '@/components/charts/timeAxis';
-import type { DisplayLocale } from '@/lib/format';
+import { areAmountsHidden, formatCompactAxis, type DisplayLocale } from '@/lib/format';
 import { SHARE_INNER } from '@/lib/shareImage/layout';
 import type { ShareTheme } from '@/lib/shareImage/model';
 
@@ -59,5 +60,39 @@ export function shareLineOption({ dates, values, baseline, axis, dashed, compare
       ...compared.map((c) => line(c.values, { color: c.color, width: 1.75 })),
       ...(dashed ? [line(dashed, { color: tokens.mutedColor, width: 1.5, type: 'dashed' })] : []),
     ],
+  };
+}
+
+interface BarChartInput {
+  labels: readonly string[];
+  /** Stacked. */
+  series: readonly { color: (theme: ShareTheme) => string; values: readonly number[] }[];
+  currency: string;
+}
+
+/** Bars per month, quarter or year. Without amounts they only show how the periods compare, so the scale goes. */
+export function shareBarOption({ labels, series, currency }: BarChartInput, theme: ShareTheme, locale: DisplayLocale): EChartsCoreOption {
+  const tokens = getChartThemeTokens(theme);
+  const hidden = areAmountsHidden(locale);
+  return {
+    grid: hidden ? { ...GRID, left: 2 } : GRID,
+    xAxis: {
+      ...categoryBarXAxis(labels, tokens),
+      axisLine: { show: hidden, lineStyle: { color: tokens.borderColor } },
+    },
+    yAxis: {
+      type: 'value',
+      show: !hidden,
+      splitNumber: 4,
+      splitLine: { lineStyle: { color: tokens.borderColor } },
+      axisLabel: { color: tokens.mutedColor, fontSize: 11, formatter: (v: number) => formatCompactAxis(v, currency, locale) },
+    },
+    series: series.map(({ color, values }, i) => ({
+      type: 'bar',
+      stack: 'all',
+      barMaxWidth: 32,
+      data: values,
+      itemStyle: { color: color(theme), borderRadius: i === series.length - 1 && values.length < 40 ? [3, 3, 0, 0] : 0 },
+    })),
   };
 }

@@ -6,23 +6,18 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useMonthlyReturnsQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { formatPercent, formatShortMonth, type DisplayLocale } from '@/lib/format';
+import { formatPercent, formatShortMonth } from '@/lib/format';
+import { formatCellPercent, monthTint } from '@/lib/monthlyReturns';
 
 type YearReturns = MonthlyReturnsResponse['years'][number];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 /** Years shown before "Show all"; one more is shown rather than hidden behind a button. */
 const YEARS = 6;
-/** A month of ±7 % gets the full tint. Fixed, so the same colour means the same return in every period and filter. */
-const FULL_TINT = 0.07;
 
-function tint(value: number | null): string | undefined {
-  if (value === null || value === 0) return undefined;
-  const strength = 6 + Math.min(Math.abs(value) / FULL_TINT, 1) * 34;
-  return `color-mix(in srgb, var(--folio-${value > 0 ? 'positive' : 'negative'}) ${Math.round(strength)}%, transparent)`;
+function tintColor(value: number | null): string | undefined {
+  const tint = monthTint(value);
+  return tint ? `color-mix(in srgb, var(--folio-${tint.tone}) ${Math.round(tint.strength * 100)}%, transparent)` : undefined;
 }
-
-const cellPercent = (value: number, locale: DisplayLocale) =>
-  formatPercent(value, locale, { isRatio: true, fractionDigits: Math.abs(value) >= 1 ? 0 : 1 });
 
 /**
  * Heatmap of the monthly returns with the return of each year, newest year first. One table for every width: in a
@@ -88,7 +83,7 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
                 <td
                   key={month}
                   role="cell"
-                  style={{ backgroundColor: tint(value) }}
+                  style={{ backgroundColor: tintColor(value) }}
                   title={value === null ? undefined : formatPercent(value, locale, { isRatio: true, signed: true })}
                   className={cn(
                     'rounded-sm py-1.5 text-center text-xs whitespace-nowrap @[41rem]:h-9 @[41rem]:py-0',
@@ -100,7 +95,7 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
                   <span className="block text-[11px] text-fg/80 @[41rem]:hidden" aria-hidden="true">
                     {formatShortMonth(month + 1, locale)}
                   </span>
-                  {value === null ? '—' : cellPercent(value, locale)}
+                  {value === null ? '—' : formatCellPercent(value, locale)}
                 </td>
               ))}
               {/* Last in the row for the wide table and screen readers, beside the year in the narrow one. */}
@@ -114,7 +109,7 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
               >
                 {total === null
                   ? '—'
-                  : formatPercent(total, locale, { isRatio: true, signed: true, fractionDigits: Math.abs(total) >= 1 ? 0 : 1 })}
+                  : formatCellPercent(total, locale, true)}
               </td>
             </tr>
           ))}
