@@ -8,7 +8,7 @@
 #                       in the Docker image job and nightly). Args go to frontend/scripts/e2e-smoke.mjs.
 #                       With --privacy instead: no amount or share count leaks while amounts are hidden (e2e-privacy.mjs).
 #                       Serialized per host with flock when available (parallel worktrees share the host).
-#   ./verify swarm      swarm-test tooling: queue/lease/budget/filing unit tests, calibration seeds apply (~1 s)
+#   ./verify swarm      swarm-test tooling: queue/lease/budget/filing unit tests, calibration seeds apply (~15 s)
 #   ./verify backend    JUnit suite incl. golden reports, write properties, operation input types and
 #                       write round-trips (quick, fixed seed) (needs Java 21)
 #   ./verify backend-deep  nightly-backend.yml locally: properties at 2000 tries, PIT mutation report,

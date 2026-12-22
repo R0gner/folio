@@ -8,6 +8,11 @@
  *                 screenshot whenever the question is about content.
  *   wait-for      [--state S | --url BASE] [--path P] (--text T | --role R --name N | --gone T | --url-has X | --idle)
  *                 [--timeout 8000]   Waits robustly; on timeout exits 1 and prints what IS on the page.
+ *   tour          (--state S | --url BASE) --out DIR --routes nav:view,nav:manage,/data/plans/new
+ *                 [--views 375x812-light-de,768x1024-dark-de,1280x800-light-en]
+ *                 Screenshot of every route in every view, then the sheets a design critic compares:
+ *                 page-<route>.png (one page, all widths) and view-<view>-<n>.png (neighbouring pages, one width).
+ *                 nav:view / nav:manage = the entries of NAV_ROUTES in frontend/src/lib/routes.ts.
  *   contact-sheet --out sheet.png [--cols 4] [--width 360] a.png b.png ...   Many screenshots in one image.
  *
  * With --state (a control-folio state.json) and a running `control-folio browser`, digest/wait-for attach to that
@@ -203,11 +208,78 @@ async function waitFor(flags) {
   await done();
 }
 
-async function contactSheet(flags, files) {
-  if (!flags.out || !files.length) throw new Error('usage: contact-sheet --out sheet.png a.png b.png ...');
+/** Routes of the navigation, read from the app so that a new page is covered without a change here. */
+function navRoutes(kind) {
+  const src = fs.readFileSync(path.join(ROOT, 'frontend/src/lib/routes.ts'), 'utf8');
+  const from = src.indexOf('export const NAV_ROUTES');
+  const found = [...src.slice(from, src.indexOf('\n];', from)).matchAll(/\{ to: '([^']+)'[^}]*section: '([^']+)'/g)]
+    .filter(([, , section]) => ['data', 'footer'].includes(section) === (kind === 'manage'))
+    .map(([, to]) => to);
+  if (!found.length) throw new Error(`no routes for nav:${kind} in frontend/src/lib/routes.ts`);
+  return found;
+}
+
+async function tour(flags) {
+  const state = flags.state ? JSON.parse(fs.readFileSync(flags.state, 'utf8')) : {};
+  const base = flags.url || state.baseUrl;
+  if (!base || !flags.out || !flags.routes) throw new Error('usage: tour --state S --out DIR --routes nav:view,/settings');
+  const routes = String(flags.routes).split(',').flatMap((r) => (r.startsWith('nav:') ? navRoutes(r.slice(4)) : [r]));
+  const views = String(flags.views || '375x812-light-de,768x1024-dark-de,1280x800-light-en').split(',');
+  const slug = (r) => r.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'overview';
+  const shot = (view, r) => path.join(String(flags.out), `${view}-${slug(r)}.png`);
+  fs.mkdirSync(String(flags.out), { recursive: true });
+  const { BREAKPOINT_REM } = await import(path.join(ROOT, 'frontend/src/lib/breakpoints.ts'));
+  const desktopPx = BREAKPOINT_REM.desktop * 16;
   const { chromium } = playwright();
+  const browser = await chromium.launch({ executablePath: executablePath(), args: ['--no-sandbox'] });
+  await Promise.all(views.map(async (view) => {
+    const [size, theme, language] = view.split('-');
+    const viewport = viewportOf({ viewport: size });
+    const touch = viewport.width < desktopPx;
+    const ctx = await browser.newContext({
+      viewport,
+      hasTouch: touch,
+      isMobile: touch,
+      deviceScaleFactor: 1,
+      reducedMotion: 'reduce',
+      locale: language === 'de' ? 'de-DE' : 'en-US',
+    });
+    await ctx.addInitScript(
+      ([t, l]) => {
+        localStorage.setItem('folio.theme', t);
+        localStorage.setItem('folio.language', l);
+      },
+      [theme, language],
+    );
+    const page = await ctx.newPage();
+    for (const r of routes) {
+      await page.goto(base + r, { waitUntil: 'domcontentloaded' });
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+      await page.waitForFunction(() => !document.querySelector('[aria-busy=true]'), null, { timeout: 5000 }).catch(() => {});
+      await page.screenshot({ path: shot(view, r), animations: 'disabled' });
+    }
+    await ctx.close();
+  }));
+  for (const r of routes) {
+    const out = path.join(String(flags.out), `page-${slug(r)}.png`);
+    await contactSheet({ out, cols: views.length, width: 'natural' }, views.map((v) => shot(v, r)), browser);
+  }
+  for (const view of views) {
+    const { width } = viewportOf({ viewport: view.split('-')[0] });
+    const [per, cols] = width < 600 ? [4, 4] : width < 1000 ? [2, 2] : [2, 1];
+    for (let i = 0; i < routes.length; i += per) {
+      const out = path.join(String(flags.out), `view-${view}-${i / per + 1}.png`);
+      await contactSheet({ out, cols, width: 'natural' }, routes.slice(i, i + per).map((r) => shot(view, r)), browser);
+    }
+  }
+  await browser.close();
+}
+
+async function contactSheet(flags, files, shared) {
+  if (!flags.out || !files.length) throw new Error('usage: contact-sheet --out sheet.png a.png b.png ...');
   const cols = Number(flags.cols || 4);
-  const width = Number(flags.width || 360);
+  const natural = flags.width === 'natural'; // full size: a gap of a few pixels stays visible
+  const width = natural ? 0 : Number(flags.width || 360);
   const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const tiles = files
     .map((f) => {
@@ -216,21 +288,21 @@ async function contactSheet(flags, files) {
     })
     .join('');
   const html = `<style>body{margin:0;font:12px sans-serif;background:#fff}
-    main{display:grid;grid-template-columns:repeat(${cols},${width}px);gap:8px;padding:8px}
-    figure{margin:0;border:1px solid #ccc}img{width:${width}px;display:block}figcaption{padding:2px 4px}</style><main>${tiles}</main>`;
-  const browser = await chromium.launch({ executablePath: executablePath(), args: ['--no-sandbox'] });
-  const page = await browser.newPage({ viewport: { width: cols * (width + 8) + 8, height: 600 }, deviceScaleFactor: 1 });
+    main{display:grid;width:max-content;align-items:start;grid-template-columns:repeat(${cols},${natural ? 'max-content' : `${width}px`});gap:8px;padding:8px}
+    figure{margin:0;border:1px solid #ccc}img{${natural ? '' : `width:${width}px;`}display:block}figcaption{padding:2px 4px}</style><main>${tiles}</main>`;
+  const browser = shared || (await playwright().chromium.launch({ executablePath: executablePath(), args: ['--no-sandbox'] }));
+  const page = await browser.newPage({ viewport: { width: natural ? 800 : cols * (width + 8) + 8, height: 600 }, deviceScaleFactor: 1 });
   await page.setContent(html, { waitUntil: 'load' });
-  await page.screenshot({ path: String(flags.out), fullPage: true });
-  await browser.close();
+  await page.locator('main').screenshot({ path: String(flags.out) });
+  await (shared ? page : browser).close();
   console.log(`ok: ${files.length} screenshots -> ${flags.out}`);
 }
 
 const [cmd, ...argv] = process.argv.slice(2);
 const { flags, rest } = parse(argv);
-const run = { digest: () => digest(flags), 'wait-for': () => waitFor(flags), 'contact-sheet': () => contactSheet(flags, rest) }[cmd];
+const run = { digest: () => digest(flags), 'wait-for': () => waitFor(flags), tour: () => tour(flags), 'contact-sheet': () => contactSheet(flags, rest) }[cmd];
 if (!run) {
-  console.error('usage: folio-page.mjs digest|wait-for|contact-sheet [options] (see header)');
+  console.error('usage: folio-page.mjs digest|wait-for|tour|contact-sheet [options] (see header)');
   process.exit(2);
 }
 run().catch((e) => {

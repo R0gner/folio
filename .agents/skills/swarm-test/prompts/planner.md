@@ -23,11 +23,16 @@ models with no other context than the rules and the spec you write: tell them ex
    currency, retired, filters that exclude everything, custom periods, leap days, time zones); interaction
    order, double clicks, back/forward, deep links and reload; phone 375x812 and desktop 1440x900; dark + light;
    DE + EN; UI vs REST vs MCP vs log; persistence (reload, restart, file on disk); two tabs.
-4. Write `{{WORKDIR}}/tasks.json`: a JSON list of 3 to 6 tasks of about 30 minutes each:
+4. **About half of the tasks are exploratory** (the import checks it): title `Explore: ...`, and a spec of a few lines
+   that names a user, what they want to get done, viewports (phone, tablet, desktop), theme, language and preset. No
+   cases and no general instructions: the tester prompt adds those. They find most real defects; keep the planned tasks
+   for figures, races, permissions and persistence, where the expected result must be spelled out. Do not plan cases an
+   existing test already proves.
+5. Write `{{WORKDIR}}/tasks.json`: a JSON list of 3 to 6 tasks of about 20 minutes each:
    `[{"feature": "{{FEATURE}}", "title": "...", "priority": 10-90, "spec": "setup (launch flags/preset), numbered cases with exact steps, layer and expected result"}]`
    Then `{{SWARM}} plan-import {{WORKDIR}}/tasks.json`.
 Do not plan re-checks of earlier issues: the operator queues one regression task for the whole run
 (`init --regression`). Plan only tasks for **{{FEATURE}}**, with `"feature": "{{FEATURE}}"`.
 
-5. Finish with `{{SWARM}} done {{TASK_ID}} --text "<n> tasks, one-line summary"`. Do not record findings yourself
+6. Finish with `{{SWARM}} done {{TASK_ID}} --text "<n> tasks, one-line summary"`. Do not record findings yourself
    unless you stumbled over a clear bug (then `finding-add` as in the tester prompt).

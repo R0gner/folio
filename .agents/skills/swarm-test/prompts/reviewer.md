@@ -9,7 +9,8 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
 1. Read the findings file and the existing issues file (open and closed `agent-found` issues; a `key` field is
    the root-cause key of an earlier run). Make a contact sheet if screenshots matter:
    `node {{CHECKOUT}}/.agents/skills/swarm-test/harness/folio-page.mjs contact-sheet --out {{WORKDIR}}/sheet.png <pngs>`.
-2. Group findings by root cause (same feature, same error class, same underlying defect), not by wording.
+2. Group findings by root cause, not by wording. Other reviewers work on other features at the same time: when the
+   import says your cluster looks like one of theirs, use their key if it is the same cause.
 3. For each group, **reproduce it deterministically** on a fresh instance: an API call (`control-folio api` /
    curl), a fixtures preset that shows it, a minimal Playwright step (`folio-page.mjs digest` / `wait-for`), or
    a failing unit test idea. If it does not reproduce twice, verdict `not-reproduced`.
@@ -42,6 +43,7 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
    ```json
    {"feature": "{{FEATURE}}",
     "clusters": [{"key": "{{FEATURE}}/short-root-cause-slug", "title": "Precise issue title", "severity": "high|medium|low",
+                  "kind": "function|layout|consistency|wording|a11y|performance|wrong-figure",
                   "verdict": "verified|not-reproduced|rejected", "root_cause": "one sentence (file/function if known)",
                   "repro_kind": "api|playwright|fixture|unit|manual", "repro": "exact commands from a fresh launch",
                   "caught_by": "[api-roundtrip] e.g. WriteRoundTripTest lacks field X; add it with values ...",

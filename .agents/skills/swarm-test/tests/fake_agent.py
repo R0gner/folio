@@ -28,7 +28,7 @@ if os.environ.get("FAKE_CRASH") == tid:
 
 if role == "planner":
     feature = os.environ["SWARM_FEATURE"]
-    tasks = [{"feature": feature, "title": f"Case group {i}", "spec": f"1. check thing {i}", "priority": 10 * i}
+    tasks = [{"feature": feature, "title": ("Explore: " if i == 2 else "") + f"Case group {i}", "spec": f"1. check thing {i}", "priority": 10 * i}
              for i in (1, 2)]
     with open(os.path.join(wd, "tasks.json"), "w") as f:
         json.dump(tasks, f)
@@ -36,7 +36,7 @@ if role == "planner":
     sw("done", tid, "--text", "2 tasks")
     time.sleep(float(os.environ.get("FAKE_LINGER", 0)))
     usage(2000)
-elif role == "tester":
+elif role in ("tester", "critic"):
     marker = os.path.join(home, f"fake-rl-{tid}")
     if os.environ.get("FAKE_RATE_LIMIT_ONCE") and not os.path.exists(marker):
         open(marker, "w").close()
@@ -55,10 +55,12 @@ elif role == "reviewer":
     feature = os.environ["SWARM_FEATURE"]
     items = sw("findings", "--feature", feature, "--json")
     clusters = {"feature": feature, "clusters": [{
-        "key": f"{feature}/total-zero-after-reload", "title": "Total shows zero after reload", "severity": "high",
+        "key": f"{feature}/total-zero-after-reload", "title": "Total shows zero after reload", "severity": "high", "kind": "wrong-figure",
         "verdict": "verified", "root_cause": "cache key misses the file revision", "repro_kind": "api",
         "repro": "control-folio launch --scenario edge-basic\ncurl $BASE/api/v1/files/<id>/overview",
-        "caught_by": "[api-roundtrip] API golden test on the overview total", "finding_ids": [f["id"] for f in items]}]}
+        "caught_by": "[api-roundtrip] API golden test on the overview total", "finding_ids": [f["id"] for f in items],
+        # every feature gets the same canned finding; a real reviewer would join the other one's key
+        "distinct_from": sorted({f"{f['feature']}/total-zero-after-reload" for f in sw("findings", "--json")})}]}
     with open(os.path.join(wd, "clusters.json"), "w") as f:
         json.dump(clusters, f)
     sw("consolidate-import", os.path.join(wd, "clusters.json"))
