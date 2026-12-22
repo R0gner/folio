@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { dataSecurityPath, newSecurityPath, readNewSecurityParams, type NewSecurityParams } from '@/lib/routes';
+import type { SecurityPrefill } from '@/lib/securitySearch';
 import { overlayHistory } from './useOverlayEntry';
 import { useWatchlistMutation } from './useQueries';
 
@@ -53,7 +54,7 @@ export interface NewSecurity {
   /** Changes the current step's parameters in place. */
   setParams: (change: NewSecurityParams) => void;
   choose: (key: string) => void;
-  createByHand: (text?: string) => void;
+  createByHand: (prefill: SecurityPrefill) => void;
   /** A security that is in the file already: goes where a new one would go, or just opens. */
   takeExisting: (uuid: string) => void;
   /** Puts an existing security on the watchlist the search was opened from. */
@@ -104,7 +105,8 @@ export function useNewSecurity(): NewSecurity {
         { replace: true, state: location.state },
       ),
     choose: (key) => navigate(newSecurityPath({ key }, params), { state: stepState }),
-    createByHand: (text) => navigate(newSecurityPath('manual', { ...params, q: text }), { state: stepState }),
+    createByHand: ({ name, isin, wkn, ticker }) =>
+      navigate(newSecurityPath('manual', { ...params, q: name, isin, wkn, ticker }), { state: stepState }),
     takeExisting: (uuid) => {
       if (addition.isPending) return;
       if (params.watchlist) {

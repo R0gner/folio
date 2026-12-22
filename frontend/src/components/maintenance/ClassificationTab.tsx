@@ -1,16 +1,18 @@
 import { useMemo } from 'react';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import type { StructureTaxonomy } from '@/api/types';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
+import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Notice } from '@/components/ui/Notice';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDataChangesMutation, useTaxonomyStructureQuery, useWriteLockReason } from '@/hooks/useQueries';
+import { dataTaxonomyPath } from '@/lib/routes';
 import { flattenCategories, fromPercent, toPercent } from '@/lib/taxonomyForm';
 
 interface Row {
@@ -24,6 +26,8 @@ interface Row {
  * taxonomy (taxonomy.assign); shares add up to at most 100 %.
  */
 export function ClassificationTab({ uuid }: { uuid: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   const structure = useTaxonomyStructureQuery();
   const writeLock = useWriteLockReason();
   return (
@@ -31,6 +35,17 @@ export function ClassificationTab({ uuid }: { uuid: string }) {
       {(data) => (
         <div className="space-y-0 md:space-y-5">
           {writeLock && <Notice className="mt-3 md:mt-0">{writeLock}</Notice>}
+          {data.taxonomies.length === 0 && (
+            <EmptyState
+              title={t('data.taxonomies.none')}
+              description={t('data.taxonomies.noneHint')}
+              action={
+                <Button type="button" variant="secondary" size="sm" onClick={() => navigate(dataTaxonomyPath())}>
+                  {t('data.taxonomies.title')}
+                </Button>
+              }
+            />
+          )}
           {data.taxonomies.map((taxonomy) => (
             <TaxonomyAssignment key={taxonomy.id} taxonomy={taxonomy} uuid={uuid} />
           ))}

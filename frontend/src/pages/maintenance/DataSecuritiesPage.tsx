@@ -54,7 +54,7 @@ import { changedProperties, missingSetting, settingLabel, settingsFor, withPrope
 import { feedName } from '@/lib/feedName';
 import { splitRatio } from '@/lib/splitRatio';
 import { formatDate, formatPrice, type DisplayLocale } from '@/lib/format';
-import { feedDraftKey, prefillFrom, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
+import { feedDraftKey, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
 import { ATTENTION_FILTER_KEY, quoteStatusText } from '@/lib/quoteStatus';
 import { SECURITY_EDIT_TABS, dataSecurityPath, findSourcePath, settingsPath, type SecurityEditTab } from '@/lib/routes';
 
@@ -160,7 +160,7 @@ function NewSecurityStep({
   }
   if (step === 'search') return <SecuritySearchStep flow={flow} />;
   if (step === 'hit') return <SecurityOfferStep key={hitKey} hitKey={hitKey} flow={flow} />;
-  return <MasterForm instruments={instruments} create={{ flow, prefill: prefillFrom(flow.params.q) }} />;
+  return <MasterForm instruments={instruments} create={{ flow, prefill: { name: flow.params.q, isin: flow.params.isin, wkn: flow.params.wkn, ticker: flow.params.ticker } }} />;
 }
 
 function SecurityList({
@@ -379,8 +379,8 @@ function MasterForm({
     }),
     [security, baseCurrency, name, isin, wkn, ticker],
   );
-  // One draft per search text: what was typed for another security must not cover this one's prefill.
-  const draft = useDraft<MasterValues>(`folio.draft.${selectedFileId}.security.${security?.uuid ?? `new:${create?.flow.params.q ?? ''}`}`, stored);
+  // One draft per prefill: what was typed for another security must not cover this one's prefill.
+  const draft = useDraft<MasterValues>(`folio.draft.${selectedFileId}.security.${security?.uuid ?? `new:${[name, isin, wkn, ticker].filter(Boolean).join('|')}`}`, stored);
   const attributes = useAttributeDraft(security?.uuid);
   const v = draft.values;
   const currencies = useMemo(

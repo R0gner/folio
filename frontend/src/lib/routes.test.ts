@@ -70,6 +70,8 @@ describe('new security', () => {
     expect(readNewSecurityParams(url.searchParams)).toEqual(params);
     expect(newSecurityPath('search')).toBe('/data/securities/new');
     expect(newSecurityPath('manual', { q: 'x' })).toBe('/data/securities/manual?q=x');
+    const known = { q: 'Bayer AG', isin: 'DE000BAY0017', wkn: 'BAY001', ticker: 'BAYN.DE' };
+    expect(readNewSecurityParams(new URL(newSecurityPath('manual', known), 'http://folio.test').searchParams)).toEqual(known);
   });
   test('only pages of the app are a return target', () => {
     for (const p of ['/', '/watchlists', '/data/transactions/new?type=BUY', '/securities/u1']) expect(isAppPath(p)).toBe(true);

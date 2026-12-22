@@ -1741,6 +1741,7 @@
     "taxonomies": {
       "title": "Classifications",
       "none": "No classifications yet",
+      "noneHint": "Create a classification first, then assign its categories here.",
       "categoriesColumn": "Categories",
       "edit": "Edit classification",
       "new": "New classification",

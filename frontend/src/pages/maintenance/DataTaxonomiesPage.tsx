@@ -654,7 +654,7 @@ function NewTaxonomyForm({ onCreated, onCancel }: { onCreated: (id: string) => v
       variant="detail"
       title={t('data.taxonomies.new')}
       isNew
-      dirty
+      dirty={Boolean(name.trim()) || template !== EMPTY}
       saving={mutation.isPending}
       canSave={Boolean(name.trim()) || template !== EMPTY}
       mutation={mutation}

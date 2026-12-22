@@ -1138,6 +1138,76 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
   ]);
 }
 
+/** The search and the choice step on a wide screen, where the mask is sticky next to a list that can be longer. */
+async function checkNewSecurityDesktop(browser, baseUrl, fileId, created) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  await mockSearch(context, { created });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  const main = page.locator('#folio-main');
+  const rows = main.getByRole('link').filter({ hasText: BAYER.isin });
+  const box = main.getByRole('searchbox', { name: 'Name, ISIN, ticker' });
+  /** Holds back the first request that matches; the returned function lets it through. */
+  const hold = async (matches) => {
+    let open;
+    const gate = new Promise((resolve) => (open = resolve));
+    let used = false;
+    await context.route(/\/search\/securities\?/, async (route) => {
+      if (!used && matches(new URL(route.request().url()).searchParams)) {
+        used = true;
+        await gate;
+      }
+      // The page may have cancelled the request by now.
+      await route.fallback().catch(() => {});
+    });
+    return open;
+  };
+  try {
+    const moreAnswers = await hold((q) => q.get('q') === 'bayer' && q.get('answered') === '2');
+    await page.goto(`${baseUrl}/data/securities/new`, { waitUntil: 'load' });
+    await box.fill('bayer');
+    await rows.first().click();
+    const create = page.getByRole('button', { name: 'Create', exact: true });
+    await create.waitFor();
+    const files = page.getByRole('combobox', { name: 'Portfolio file' });
+    if ((await files.count()) && (await files.isDisabled())) problems.push('file switcher locked although nothing was entered');
+    await page.goBack();
+    moreAnswers();
+    await main.getByText('2 results', { exact: true }).waitFor();
+
+    const firstAnswer = await hold((q) => q.get('q') === 'yahoo');
+    await box.fill('yahoo');
+    await rows.first().waitFor({ state: 'detached' });
+    if (!(await main.getByText(BAYER.name, { exact: true }).first().isVisible())) problems.push('the hits of the last search are gone before the next ones are there');
+    firstAnswer();
+    await main.getByRole('link').filter({ hasText: WITHOUT_CURRENCY.name }).waitFor();
+
+    await page.goto(`${baseUrl}/data/securities/new/${BAYER.key}?q=bayer`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: '7 more venues' }).click();
+    // As in a file with many securities.
+    await page.addStyleTag({ content: '#folio-main div:has(> .lg\\:sticky) { min-height: 4000px }' });
+    await context.route(/\/api\/v1\/files\/[^/]+\/changes(\?|$)/, (route) => route.abort(), { times: 1 });
+    await create.click();
+    const alert = main.getByRole('alert');
+    await alert.waitFor();
+    const error = await alert.boundingBox();
+    const bar = await create.boundingBox();
+    if (error.y < 0 || error.y + error.height > bar.y) problems.push(`error of a failed Create is hidden: ${error.y} to ${error.y + error.height}, buttons at ${bar.y}`);
+
+    await page.getByRole('button', { name: 'Create by hand' }).click();
+    const name = await page.getByRole('textbox', { name: 'Name', exact: true }).inputValue();
+    const isin = await page.getByRole('textbox', { name: 'ISIN', exact: true }).inputValue();
+    if (name !== BAYER.name || isin !== BAYER.isin) problems.push(`by hand starts with "${name}" and "${isin}"`);
+  } catch (e) {
+    problems.push(`new security, desktop: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/data/securities/new', combo: 'mocked search, desktop', problems, violations: [] };
+}
+
 async function checkNewSecurity(browser, baseUrl, fileId, created) {
   const { watchlists } = await api(baseUrl, `/files/${fileId}/watchlists`);
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
@@ -1377,6 +1447,7 @@ try {
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
       routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
+      wizard ? checkNewSecurityDesktop(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
     ]);
     const combined = [...perCombo.flat(), ...others.flat()];

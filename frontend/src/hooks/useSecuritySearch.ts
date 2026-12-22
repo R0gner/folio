@@ -39,7 +39,8 @@ export function useSecuritySearchQuery(text: string) {
       return view;
     },
     enabled: text.length >= MIN_SEARCH_LENGTH && Boolean(selectedFileId) && authenticated,
-    staleTime: ONLINE_STALE_TIME,
+    // A search left half way (a hit opened while sources were still answering) goes on when its list is shown again.
+    staleTime: (query) => (query.state.data?.complete ? ONLINE_STALE_TIME : 0),
     // The rows of the text before stay until the first answer, but never those of another file.
     placeholderData: (previous, query) => (query?.queryKey[1] === selectedFileId ? previous : undefined),
   });
