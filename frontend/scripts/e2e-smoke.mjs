@@ -26,7 +26,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
-import { api, createDashboard, detailIds, executablePath, launch, navRoutes, routes, settler } from './e2e-shared.mjs';
+import { api, createDashboard, detailIds, executablePath, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -55,6 +55,9 @@ if (READ_ONLY && process.env.FOLIO_READ_ONLY !== 'true' && !arg('--url')) proces
 
 /** Nav routes whose purpose is editing (`editing: true`): their New is a PrimaryAction. */
 const { nav: NAV, editing: EDITING } = navRoutes();
+
+/** Routes that share an image; Holdings does so in its donut view, set below. */
+const SHARED = ['/holdings'];
 
 /** True when a route opens a selected item inside a maintenance mask (single pane below lg). */
 const isMaskDetailRoute = (route) =>
@@ -723,6 +726,72 @@ async function checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes) {
 }
 
 /**
+ * "Share image" on phone and desktop: the image is there and not empty, starts without amounts at every opening,
+ * can be saved and (desktop) copied, and Back only closes the sheet.
+ */
+async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
+  const combo = async (name, viewport) => {
+    const phone = name === 'phone';
+    const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, locale: 'en-US', reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
+    await context.addInitScript((f) => {
+      localStorage.setItem('folio.fileId', f);
+      sessionStorage.setItem('folio.holdings.view', JSON.stringify('donut'));
+    }, fileId);
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const settle = settler(page);
+    const results = [];
+    for (const route of shareRoutes) {
+      const problems = [];
+      try {
+        await page.goto(baseUrl + route, { waitUntil: 'load' });
+        await settle('#folio-main [aria-busy="true"]');
+        const sheet = await openShareImage(page, phone);
+        if (!sheet) throw new Error('no "Share image" in the ⋯ menu');
+        const preview = sheet.locator('img');
+        const read = () =>
+          preview.evaluate(async (img) => {
+            await img.decode();
+            const canvas = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight });
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const colors = new Set();
+            for (let i = 0; i < data.length; i += 4 * 97) colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+            return { width: img.naturalWidth, colors: colors.size, src: img.src };
+          });
+        const hidden = await read();
+        if (hidden.width !== 1080 || hidden.colors < 5) problems.push(`the image is empty or has the wrong size: ${JSON.stringify(hidden)}`);
+        const amounts = sheet.getByRole('switch', { name: 'Show amounts' });
+        if ((await amounts.getAttribute('aria-checked')) !== 'false') problems.push('amounts are not left out at first');
+        await amounts.click();
+        await waitUntil(async () => (await read()).src !== hidden.src, { timeout: 3000, interval: 50, label: 'the image with amounts' });
+        const [download] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Save' }).click()]);
+        if (!/^[\p{L}\p{N}-]+-\d{4}-\d\d-\d\d\.png$/u.test(download.suggestedFilename())) problems.push(`file name: ${download.suggestedFilename()}`);
+        if (!phone) {
+          await sheet.getByRole('button', { name: 'Copy' }).click();
+          await sheet.getByRole('button', { name: 'Copied' }).waitFor();
+          const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types));
+          if (!types.includes('image/png')) problems.push(`clipboard has ${types.join(', ') || 'nothing'}`);
+        }
+        await page.goBack();
+        await sheet.waitFor({ state: 'detached' });
+        if (new URL(page.url()).pathname !== new URL(baseUrl + route).pathname) problems.push(`Back left the page for ${page.url()}`);
+        // Every opening starts without amounts again.
+        const again = await openShareImage(page, phone);
+        if ((await again.getByRole('switch').getAttribute('aria-checked')) !== 'false') problems.push('amounts stay shown when opened again');
+      } catch (e) {
+        problems.push(`share image: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      results.push({ route, combo: `${name} share image`, problems, violations: [] });
+    }
+    await context.close();
+    return results;
+  };
+  return (await Promise.all([combo('phone', { width: 390, height: 844 }), combo('desktop', { width: 1440, height: 900 })])).flat();
+}
+
+/**
  * Tablet shell (768 px, the narrowest table layout): navigation through the drawer instead of a sidebar, no
  * table or page wider than the screen, the fullscreen chart over the whole window. At 1024 px the sidebar is
  * back and an open drawer is closed.
@@ -1018,6 +1087,7 @@ try {
     const [perCombo, ...others] = await Promise.all([
       Promise.all(combos.map(([v, t]) => checkCombo(browser, baseUrl, fileId, routeList, v, t))),
       checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
+      checkShareImage(browser, baseUrl, fileId, security ? routeList.filter((r) => SHARED.includes(r)) : []),
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],

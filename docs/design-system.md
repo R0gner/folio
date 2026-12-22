@@ -201,6 +201,10 @@ Every route in `lib/routes.ts` belongs to one of four page types:
 
 On desktop, `PageActionBar` (`components/ui/PageMenu.tsx`) renders **all** contextual page actions inside a single `⋯` dropdown menu. This keeps every analysis and detail top bar calm and guarantees one predictable entry point across the entire app.
 
+### Share image
+
+A view offers itself as an image with one call, `useShareImage(model)`; the shell adds the ⋯ entry and the sheet, also without write access. The `ShareModel` (`lib/shareImage/model.ts`) carries figures, not texts: `layoutShareImage` formats and places them, so an image without amounts is made without them, and Vitest proves that nothing overlaps or leaves the image. Charts come as ECharts options and are drawn off screen. Amounts are off at every opening, independent of privacy mode. No image for booking lists, accounts and maintenance masks.
+
 ### `MaskLayout` `< lg` Single-Owner Header Hierarchy
 
 Maintenance masks pair a collection list with an `EditorPane` inside `MaskLayout` (`components/maintenance/MaskLayout.tsx`):

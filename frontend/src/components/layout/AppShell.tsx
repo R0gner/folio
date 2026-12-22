@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Eye, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Eye, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, Share2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
@@ -38,6 +38,7 @@ import {
   type NavRoute,
   type NavSection,
 } from '@/lib/routes';
+import type { ShareModel } from '@/lib/shareImage/model';
 import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
 import { GlobalControls, SettingsControls } from './GlobalControls';
 import { AmountsToggle } from './AmountsToggle';
@@ -225,6 +226,9 @@ function NavItem({
   );
 }
 
+/** Loaded on demand: it brings the chart library. */
+const ShareImageSheet = lazy(() => import('@/components/share/ShareImageSheet').then((m) => ({ default: m.ShareImageSheet })));
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { authMode } = useAuth();
@@ -255,7 +259,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { canInstall, isIosFallback, promptInstall } = usePwaInstall();
   const noticeBadge = useNoticeBadge();
   const canWrite = useCanWrite();
-  const [pageActions, setPageActions] = useState<readonly PageAction[]>([]);
+  const [ownActions, setPageActions] = useState<readonly PageAction[]>([]);
+  const [shareModel, setShareModel] = useState<ShareModel | null>(null);
+  // `count` makes each opening start anew, with amounts left out.
+  const [shareSheet, setShareSheet] = useState({ open: false, count: 0 });
+  const canShare = shareModel !== null;
+  const pageActions = useMemo<readonly PageAction[]>(
+    () =>
+      canShare
+        ? [
+            ...ownActions,
+            {
+              id: 'share-image',
+              label: t('share.title'),
+              icon: Share2,
+              group: 'share',
+              onSelect: () => setShareSheet(({ count }) => ({ open: true, count: count + 1 })),
+            },
+          ]
+        : ownActions,
+    [ownActions, canShare, t],
+  );
   // Below lg the eye's place in the ⋯ menu; from lg it has its own button.
   const menuActions = useMemo<readonly PageAction[]>(
     () => [
@@ -270,7 +294,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ],
     [pageActions, amountsHidden, setAmountsHidden, t],
   );
-  const pageActionsContext = useMemo(() => ({ setActions: setPageActions }), []);
+  const pageActionsContext = useMemo(() => ({ setActions: setPageActions, setShareModel }), []);
   const [closedSections, setClosedSections] = usePersistentState<NavSection[]>(
     'folio.nav.closedSections',
     [...NAV_SECTIONS_COLLAPSED_BY_DEFAULT],
@@ -784,6 +808,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {null}
       </ModalDialog>
+
+      {shareModel && shareSheet.count > 0 && (
+        <Suspense fallback={null}>
+          <ShareImageSheet
+            key={shareSheet.count}
+            model={shareModel}
+            open={shareSheet.open}
+            onOpenChange={(open) => setShareSheet((s) => ({ ...s, open }))}
+          />
+        </Suspense>
+      )}
 
       {/* PDF / CSV Drag-and-Drop Import Modal (mounted only while open) */}
       {importModalOpen && (

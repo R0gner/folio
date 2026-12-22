@@ -59,6 +59,25 @@ export function launch(runId, scenario, extra = []) {
   return { baseUrl, stop: () => run(['cleanup', '--state', statePath]) };
 }
 
+/** Opens "Share image" from the page's ⋯ menu and waits for the preview; null where the page shares nothing. */
+export async function openShareImage(page, phone) {
+  const menu = page.locator('header').getByRole('button', { name: phone ? 'More' : 'Actions', exact: true });
+  if (!(await menu.count())) return null;
+  await menu.click({ timeout: 3000 });
+  const opened = phone ? page.getByRole('dialog', { name: 'More', exact: true }) : page.getByRole('menu');
+  await opened.waitFor({ timeout: 3000 });
+  const entry = opened.locator('[data-action="share-image"]');
+  if (!(await entry.count())) {
+    await page.keyboard.press('Escape');
+    await opened.waitFor({ state: 'detached', timeout: 3000 });
+    return null;
+  }
+  await entry.click({ timeout: 3000 });
+  const sheet = page.getByRole('dialog', { name: 'Share image' });
+  await sheet.locator('img').waitFor({ timeout: 5000 });
+  return sheet;
+}
+
 export async function api(baseUrl, p) {
   const res = await fetch(`${baseUrl}/api/v1${p}`);
   if (!res.ok) throw new Error(`${p}: HTTP ${res.status}`);

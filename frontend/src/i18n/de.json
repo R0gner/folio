@@ -858,6 +858,18 @@
       "DIVIDEND_PAYMENT": "Dividende"
     }
   },
+  "share": {
+    "title": "Bild teilen",
+    "showAmounts": "Beträge zeigen",
+    "share": "Teilen",
+    "save": "Speichern",
+    "copied": "Kopiert",
+    "preview": "Vorschau des Bildes",
+    "more": "+{{count}} weitere",
+    "partOfPortfolio": "Teil des Portfolios",
+    "renderFailed": "Das Bild konnte nicht erstellt werden.",
+    "sendFailed": "Das hat nicht geklappt. Speichere das Bild stattdessen."
+  },
   "common": {
     "resizePane": "Breite anpassen",
     "total": "Gesamt",

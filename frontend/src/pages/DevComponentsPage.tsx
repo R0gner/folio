@@ -62,14 +62,26 @@ import { SplitView } from '@/components/ui/SplitView';
 import { Switch } from '@/components/ui/Switch';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { TileArrangement } from '@/components/widgets/TileArrangement';
+import { useShareImage } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { COLOR_PALETTE, contrastInkFor } from '@/lib/color';
 import { newWidget } from '@/lib/dashboards';
 import { asIsoDate } from '@/lib/dates';
+import type { ShareModel } from '@/lib/shareImage/model';
 
 const SAMPLE_TILES = [newWidget('kpi', 3), newWidget('kpi', 3, { metric: 'ttwror' }), newWidget('performance', 6), newWidget('allocation', 4), newWidget('holdings', 8)];
+
+const SAMPLE_SHARE: ShareModel = {
+  title: 'Asset classes',
+  subtitle: 'As of Dec 22, 2026',
+  rows: [
+    { id: 'equity', name: 'Equity', color: '#6366f1', share: 0.72, amount: { value: 72_000, currency: 'EUR' } },
+    { id: 'bonds', name: 'Bonds', color: '#10b981', share: 0.28, amount: { value: 28_000, currency: 'EUR' } },
+  ],
+  moreLabel: (count) => `+${count} more`,
+};
 
 const GALLERY_TABS = ['foundations', 'primitives', 'patterns', 'templates'] as const;
 type GalleryTab = (typeof GALLERY_TABS)[number];
@@ -262,6 +274,7 @@ const MASK_DEMO_ITEMS = [
 ] as const;
 
 export function DevComponentsPage() {
+  useShareImage(SAMPLE_SHARE);
   const { theme, toggleTheme, language, setLocale } = usePortfolio();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
@@ -830,7 +843,8 @@ function PrimitivesTab() {
             <code>PageTabs</code> switch views of a page (gliding underline, swipe on phones).{' '}
             <code>SegmentedControl</code> switches a mode inside a view. <code>TimeframeBar</code> selects chart ranges.{' '}
             <code>PageMenu</code> hosts contextual mask actions in one <code>⋯</code> menu. <code>PrimaryAction</code>{' '}
-            / <code>Fab</code> are reserved for <code>editing: true</code> pages only.
+            / <code>Fab</code> are reserved for <code>editing: true</code> pages only. <code>useShareImage(model)</code>{' '}
+            adds “Share image” to the top bar’s <code>⋯</code> menu, as on this page.
           </p>
 
           <PageTabs

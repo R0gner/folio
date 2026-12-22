@@ -12,7 +12,7 @@
  * must differ, else the check is blind.
  */
 import { chromium } from 'playwright-core';
-import { api, createDashboard, detailIds, executablePath, launch, routes, settler } from './e2e-shared.mjs';
+import { api, createDashboard, detailIds, executablePath, launch, openShareImage, routes, settler } from './e2e-shared.mjs';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--scenario');
@@ -97,6 +97,15 @@ async function readRoute(win, route) {
   const texts = new Set();
   const more = async () => (await page.evaluate(collectTexts)).forEach((s) => texts.add(s));
   let popups = 0;
+  let sheets = 0;
+  // Its image starts without amounts, whatever the app shows.
+  const shared = async () => {
+    if (route.startsWith('/data/') || !(await openShareImage(page, phone))) return;
+    await more();
+    sheets += 1;
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 3000 });
+  };
   const charts = async (spots) => {
     for (const canvas of await page.locator('#folio-main canvas:visible').all()) {
       await canvas.scrollIntoViewIfNeeded();
@@ -129,6 +138,7 @@ async function readRoute(win, route) {
   if (unfolded > 0) await more();
   // Several spots: a cashflow bar, a ring's slice and a tile are not all in the middle.
   await charts([[0.5, 0.5], [0.72, 0.5], [0.06, 0.96], [0.12, 0.96]]);
+  await shared();
   const views = page.locator('#folio-main [role="group"]:not([aria-label="Timeframe"]) button[aria-pressed="false"]:visible:enabled');
   const names = route.startsWith('/data/') || route.startsWith('/settings') ? [] : [...new Set(await views.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? el.textContent.trim())))];
   for (const name of names) {
@@ -139,10 +149,10 @@ async function readRoute(win, route) {
     await frames(page);
     await more();
     await charts([[0.5, 0.5]]);
+    await shared();
   }
   if (names.length > 0) await win.open(route);
   const row = phone ? page.locator('#folio-main li [role="button"]').first() : page.locator('#folio-main tbody tr').first();
-  let sheets = 0;
   // The bookings behind a line of the performance calculation, unfolded above.
   const bookings = page.locator('#folio-main li li button').filter({ hasText: /^(Deposits|Removals)/ }).first();
   if (route === '/performance' && (await bookings.count())) {
