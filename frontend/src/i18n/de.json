@@ -1,7 +1,6 @@
 {
   "app": {
     "name": "Folio",
-    "subtitle": "Portfolio Performance",
     "demoTag": "Demo"
   },
   "nav": {
@@ -46,8 +45,6 @@
     "currency": "Berichtswährung",
     "language": "Sprache",
     "theme": "Design",
-    "darkMode": "Dunkelmodus",
-    "lightMode": "Hellmodus",
     "refreshQuotes": "Kurse aktualisieren",
     "refreshingQuotes": "Kurse werden aktualisiert…",
     "quotesRefreshed": "Kurse aktualisiert",
@@ -57,7 +54,6 @@
     "writeLockedDemo": "In der Demo nicht verfügbar",
     "writeLockedReadOnly": "Schreibschutz ist aktiv",
     "filters": "Filter",
-    "settings": "Einstellungen",
     "back": "Zurück",
     "collapseSidebar": "Seitenleiste einklappen",
     "expandSidebar": "Seitenleiste ausklappen",
@@ -440,7 +436,6 @@
     "noQuote": "Kein Kurs"
   },
   "instrument": {
-    "backToHoldings": "Zurück zu Beständen",
     "priceHistory": "Kursverlauf",
     "noPrices": "Keine Kurse in diesem Zeitraum.",
     "buyMarker": "Kauf",
@@ -459,7 +454,6 @@
     "unrealizedGain": "Buchgewinn",
     "realizedGain": "Realisierter Gewinn",
     "dividendsReceived": "Dividenden",
-    "weight": "Portfolioanteil",
     "isin": "ISIN",
     "ticker": "Ticker",
     "wkn": "WKN",
@@ -547,7 +541,6 @@
     "treemapView": "Treemap",
     "categories": "Kategorien",
     "unassigned": "Nicht zugeordnet",
-    "back": "Zurück",
     "empty": "In dieser Portfolio-Datei sind keine Klassifizierungen vorhanden.",
     "chartType": "Diagrammtyp",
     "breadcrumb": "Pfad der Aufteilung"
@@ -556,7 +549,6 @@
     "title": "Buchungen",
     "searchPlaceholder": "Wertpapier, Konto oder Notiz suchen…",
     "fullAmounts": "Buchungen werden mit vollem Betrag gezeigt, auch wenn die Gruppe nur einen Anteil zählt.",
-    "allTypes": "Alle Typen",
     "date": "Datum",
     "type": "Typ",
     "security": "Wertpapier",
@@ -598,7 +590,6 @@
     "winRate": "Trefferquote",
     "winLoss": "{{wins}} Gew. / {{losses}} Verl.",
     "avgDuration": "Ø Haltedauer",
-    "statusAll": "Alle",
     "statusOpen": "Offen",
     "statusClosed": "Geschlossen",
     "searchPlaceholder": "Wertpapier oder Depot suchen…",
@@ -613,8 +604,6 @@
     "pnl": "G/V",
     "returnPct": "Rendite %",
     "irr": "IZF",
-    "daysShort": "T.",
-    "yearsShort": "J.",
     "empty": "Keine Trades entsprechen dem Filter.",
     "none": "Noch keine Trades.",
     "count_one": "{{count}} Trade",
@@ -655,7 +644,6 @@
     "presetGeneric": "Allgemeine CSV",
     "skipDuplicates": "Duplikate überspringen",
     "previewLoading": "Dateien werden analysiert…",
-    "previewAgain": "Vorschau aktualisieren",
     "status": "Status",
     "statusNew": "Neu",
     "statusDuplicate": "Duplikat",
@@ -935,7 +923,6 @@
   "common": {
     "resizePane": "Breite anpassen",
     "total": "Gesamt",
-    "loading": "Wird geladen…",
     "error": "Etwas ist schiefgelaufen",
     "retry": "Erneut versuchen",
     "reload": "Neu laden",
@@ -973,7 +960,6 @@
     "selectHint": "Wähle ein Konto oder Depot aus, um Stand und Umsätze zu sehen.",
     "empty": "Diese Datei enthält keine Konten oder Depots.",
     "noneActive": "Keine aktiven Konten oder Depots. Wechsle auf „Alle“, um inaktive zu sehen.",
-    "openItem": "{{name}} öffnen",
     "details": "Details",
     "balanceHistory": "Saldenverlauf",
     "valueHistory": "Wertverlauf",
@@ -990,7 +976,6 @@
     "title": "Watchlist",
     "newList": "Neue Watchlist",
     "addSecurity": "Wertpapier hinzufügen",
-    "add": "Hinzufügen",
     "addTo": "Zu „{{name}}“ hinzufügen",
     "empty": "Noch keine Watchlist",
     "emptyHint": "Watchlists sind Listen von Wertpapieren, die du beobachten willst, auch ohne Bestand.",
@@ -1043,8 +1028,7 @@
   },
   "priceChange": {
     "day": "1T",
-    "since": "ggü. {{date}}",
-    "column": "Veränderung (1T)"
+    "since": "ggü. {{date}}"
   },
   "list": {
     "search": "Suchen",
@@ -1161,7 +1145,6 @@
     }
   },
   "quoteSources": {
-    "title": "Kursquellen",
     "importPrefs": "PP-Einstellungen importieren",
     "imported_one": "{{count}} API-Key übernommen: {{names}}",
     "imported_other": "{{count}} API-Keys übernommen: {{names}}",
@@ -1393,7 +1376,6 @@
     "create": "Anlegen",
     "edit": "Bearbeiten",
     "accounts": {
-      "title": "Konten & Depots",
       "manage": "Konten & Depots verwalten",
       "backToAccounts": "Zurück zu Konten & Depots",
       "summaryActiveAccounts_one": "{{count}} aktives Konto",
@@ -1411,10 +1393,7 @@
       "tabsLabel": "Konten- und Depots-Listen",
       "newAccount": "Neues Konto",
       "newDepot": "Neues Depot",
-      "selectHint": "Konto oder Depot auswählen.",
       "notFound": "Dieses Konto oder Depot gibt es nicht mehr.",
-      "kindAccount": "Konto",
-      "kindDepot": "Depot",
       "name": "Name",
       "currency": "Währung",
       "note": "Notiz",
@@ -1445,10 +1424,7 @@
       "editDepot": "Depot bearbeiten"
     },
     "transactions": {
-      "title": "Buchungen",
       "new": "Neue Buchung",
-      "selectHint": "Buchung auswählen.",
-      "booking": "Buchung",
       "time": "Uhrzeit",
       "choose": "Auswählen",
       "fromDepot": "Von Depot",
@@ -1564,7 +1540,6 @@
       },
       "name": "Name",
       "nameFromTemplate": "Leer lassen für den Namen der Vorlage",
-      "taxonomy": "Klassifizierung",
       "renameClassification": "Klassifizierung umbenennen",
       "deleteClassification": "Klassifizierung löschen",
       "deleteClassificationFor": "{{name}} löschen",

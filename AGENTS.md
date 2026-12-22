@@ -150,7 +150,7 @@ Prefer a check over a sentence: a rule nothing enforces gets skipped. When an ag
 | Design system primitives & semantic danger buttons (`no-adhoc-danger-button`, `no-raw-checkbox`, `no-raw-color-input`, `domain-dialog-sheet`, `tap-size`) | `frontend/scripts/check-conventions.mjs` — CI `Frontend` |
 | Width boundaries come only from Tailwind's `md`/`lg`/`xl` and `lib/breakpoints.ts`, the same in JS and CSS | `width-boundary` convention rule and `breakpoints.test.ts` (compares with Tailwind's theme) in `npm run check` — CI `Frontend` |
 | `frontend/src` imports nothing from outside `frontend/` (the Docker image builds that folder alone) | `import-outside-frontend` convention rule in `npm run check` — CI `Frontend` |
-| Every UI string exists in every locale with the same placeholders | `frontend/scripts/check-i18n.mjs` — CI `Frontend` |
+| Every UI string exists in every locale with the same placeholders, and no key is unknown or unused | `frontend/scripts/check-i18n.mjs` — CI `Frontend` |
 | High-signal Java bug patterns (BigDecimal equals, locale-less case mapping, narrowing math, ...) | Error Prone in `compileJava` — CI `Backend` |
 | Visible error codes are translated | `QuoteSourcesTest.everyErrorCodeIsTranslated` — CI `Backend` |
 | Atomic, guarded saves; snapshot before every write; restore keeps its source | `check-persistence.mjs` (+ `--self-test`) — CI `Frontend`; `PersistenceAndConcurrencyTest` |
