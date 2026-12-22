@@ -110,7 +110,11 @@ async function checkOverlayHistory(page, route, problems) {
   };
 
   if (route === '/transactions') {
-    await page.evaluate(() => scrollTo(0, 60));
+    // The touch ends the restoring of an earlier position, as with a real finger.
+    await page.evaluate(() => {
+      dispatchEvent(new Event('touchstart'));
+      scrollTo(0, 60);
+    });
     const before = await position();
     const rows = page.locator('#folio-main li [role="button"]');
     if (await rows.count()) {

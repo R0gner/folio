@@ -523,7 +523,7 @@ function FoundationsTab({ theme }: { theme: 'dark' | 'light' }) {
                   {showHitAreas && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -inset-y-1.5 inset-x-0 rounded-full border border-dashed border-accent bg-accent/10"
+                      className="pointer-events-none absolute -inset-y-1.5 inset-x-0 rounded-full border border-dashed border-accent"
                     />
                   )}
                   <SegmentedControl
@@ -540,7 +540,7 @@ function FoundationsTab({ theme }: { theme: 'dark' | 'light' }) {
                   {showHitAreas && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -inset-y-1.5 inset-x-0 rounded-full border border-dashed border-accent bg-accent/10"
+                      className="pointer-events-none absolute -inset-y-1.5 inset-x-0 rounded-full border border-dashed border-accent"
                     />
                   )}
                   <Button variant="pill" size="pill">
