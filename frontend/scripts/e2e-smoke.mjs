@@ -83,6 +83,8 @@ function routes(ids) {
     '/data/securities/new',
     '/data/securities/manual',
     ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),
+    '/data/dashboards/new',
+    ...(ids.dashboard ? [`/dashboards/${ids.dashboard}`, `/data/dashboards/edit/${ids.dashboard}`] : []),
     '/data/taxonomies/new',
     ...(ids.taxonomy ? [`/data/taxonomies/${ids.taxonomy}`] : []),
     ...(ids.taxonomy && ids.category ? [`/data/taxonomies/${ids.taxonomy}?category=${ids.category}`] : []),
@@ -110,6 +112,29 @@ async function api(baseUrl, p) {
   const res = await fetch(`${baseUrl}/api/v1${p}`);
   if (!res.ok) throw new Error(`${p}: HTTP ${res.status}`);
   return res.json();
+}
+
+/**
+ * A dashboard with one tile of every kind, one of them with a period and filter of its own and one of a type
+ * nobody knows. Only on an instance this script started: `--url` promises to read only.
+ */
+async function createDashboard(baseUrl, fileId, depot) {
+  const tile = (type, width, extra) => ({ id: `${type}-${width}`, type, width, ...extra });
+  const widgets = [
+    tile('kpi', 3),
+    tile('kpi', 4, { options: { metric: 'ttwror' }, period: 'Y2024', filter: depot }),
+    tile('performance', 8),
+    tile('allocation', 6),
+    tile('holdings', 6),
+    tile('from-the-future', 12),
+  ];
+  const res = await fetch(`${baseUrl}/api/v1/files/${fileId}/dashboards`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dashboards: [{ name: 'Smoke test', widgets }] }),
+  });
+  if (!res.ok) throw new Error(`creating a dashboard: HTTP ${res.status} ${await res.text()}`);
+  return (await res.json()).dashboards[0].id;
 }
 
 /** First account, depot, held security, and taxonomy category of a file, for the detail routes. */
@@ -445,7 +470,10 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           interval: 50,
           label: 'Log link to appear under Manage',
         });
-        const drawerOverflow = await drawer.locator('nav').evaluate((el) => el.scrollHeight - el.clientHeight);
+        // The user's own dashboards may be any number, so they may scroll; Folio's own entries must fit.
+        const drawerOverflow = await drawer
+          .locator('nav')
+          .evaluate((el) => el.scrollHeight - el.clientHeight - (el.querySelector('[data-section="dashboards"]')?.offsetHeight ?? 0));
         if (drawerOverflow > 4) {
           problems.push(`mobile drawer nav overflows by ${drawerOverflow}px with all sections expanded`);
         }
@@ -1027,6 +1055,7 @@ try {
   const plans = [];
   for (const fileId of fileIds) {
     const ids = await detailIds(baseUrl, fileId);
+    if (!arg('--url') && !READ_ONLY) ids.dashboard = await createDashboard(baseUrl, fileId, ids.depot);
     const routeList = routes(ids).filter((r) => !only || r.startsWith(only));
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);

@@ -76,6 +76,11 @@ export default tseslint.config(
     },
   },
   {
+    // One file per dashboard tile: its component and the definition the registry lists.
+    files: ['src/components/widgets/*Widget.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/lib/dates.ts'],
     rules: { 'no-restricted-syntax': ['error', ...DATE_PARSING] },

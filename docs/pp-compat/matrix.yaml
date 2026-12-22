@@ -3208,16 +3208,17 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: noch nicht begonnen; feste Übersichtsseite zählt nicht
+    status: partial
+    since: 0.5.0
+    note: Folios eigene Dashboards aus Vorlagen; PP-Dashboards aus der Datei werden bewusst nicht gelesen (ADR 0007)
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.5.0
+    note: anlegen, kopieren, umbenennen, sortieren, löschen; Kacheln anordnen und einstellen fehlt noch
   api:
-    status: open
-    since: null
-    note: PP-Dashboards aus der Datei werden nicht gelesen
+    status: partial
+    since: 0.5.0
+    note: GET/PUT /files/{id}/dashboards (Folios eigene)
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: DashboardView, WidgetFactory'
@@ -3230,9 +3231,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: konfigurierbare Dashboards noch nicht begonnen; feste Übersichtsseite zählt nicht
+    status: partial
+    since: 0.5.0
+    note: 'Kachel Kennzahl: Gesamtwert, investiertes Kapital, Gewinne, letzte Änderung; Transferbewegungen und Höchststand fehlen'
   edit:
     status: n/a
     since: null
@@ -3250,9 +3251,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: konfigurierbare Dashboards noch nicht begonnen; feste Übersichtsseite zählt nicht
+    status: partial
+    since: 0.5.0
+    note: 'Kachel Kennzahl: TTWROR, IZF, maximaler Rückgang, Volatilität; Berechnung und Sharpe fehlen'
   edit:
     status: n/a
     since: null
@@ -3270,9 +3271,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: konfigurierbare Dashboards noch nicht begonnen; feste Übersichtsseite zählt nicht
+    status: partial
+    since: 0.5.0
+    note: 'Kacheln Wertentwicklung (eine Reihe) und Aufteilung nach Klassifizierung; übrige Diagramme fehlen'
   edit:
     status: n/a
     since: null

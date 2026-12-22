@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, GripVertical } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -31,6 +31,7 @@ export function ReorderList({
   label,
   itemLabel,
   action,
+  onSelect,
 }: {
   ids: string[];
   onReorder: (ids: string[]) => void;
@@ -39,6 +40,8 @@ export function ReorderList({
   itemLabel: (id: string) => string;
   /** Control at the end of a row, e.g. a button that removes it. */
   action?: (id: string) => ReactNode;
+  /** Makes the name of a row a button that opens it. */
+  onSelect?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const listRef = useRef<HTMLOListElement>(null);
@@ -173,7 +176,18 @@ export function ReorderList({
               >
                 <GripVertical className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="flex-1 min-w-0 truncate">{name}</span>
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={() => onSelect(id)}
+                  className="flex h-12 flex-1 min-w-0 items-center justify-between gap-2 rounded-md pr-2 text-left font-medium cursor-pointer select-text hover:text-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                >
+                  <span className="truncate">{name}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-fg-subtle" aria-hidden="true" />
+                </button>
+              ) : (
+                <span className="flex-1 min-w-0 truncate">{name}</span>
+              )}
               {stepping === id && (
                 <>
                   <StepButton label={t('reorder.up', { name })} end={index === 0} onStep={() => move(id, index - 1)}>

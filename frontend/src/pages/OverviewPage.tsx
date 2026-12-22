@@ -7,11 +7,14 @@ import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { QueryError } from '@/components/ui/QueryState';
+import { useEditActions } from '@/hooks/useEditActions';
+import { usePageActions } from '@/hooks/usePageActions';
 import { useOverviewQuery } from '@/hooks/useQueries';
 
 export function OverviewPage() {
   const { t } = useTranslation();
   const overviewQuery = useOverviewQuery();
+  usePageActions(useEditActions({ kind: 'overview' }));
 
   if (overviewQuery.isError) {
     return (

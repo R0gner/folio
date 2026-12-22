@@ -7,6 +7,7 @@
   "nav": {
     "sections": {
       "portfolio": "Portfolio",
+      "dashboards": "Dashboards",
       "analysis": "Analysis",
       "data": "Manage"
     },
@@ -27,7 +28,9 @@
     "dataSecurities": "Securities",
     "dataTaxonomies": "Classifications",
     "dataPlans": "Savings plans",
-    "dataFiles": "Files"
+    "dataFiles": "Files",
+    "dashboard": "Dashboard",
+    "dataDashboards": "Dashboards"
   },
   "controls": {
     "fileLockedUnsaved": "Unsaved changes: save or discard them first",
@@ -157,6 +160,84 @@
     "gain": "Gain",
     "sold": "Sold",
     "showAllYears": "Show all years"
+  },
+  "dashboards": {
+    "title": "Dashboards",
+    "new": "New dashboard",
+    "edit": "Edit dashboard",
+    "name": "Name",
+    "nameRequired": "A dashboard needs a name.",
+    "none": "No dashboards yet",
+    "noneHint": "Put the figures and charts you look at most on a page of your own. It gets its own entry in the navigation.",
+    "orderHint": "The navigation lists the dashboards in this order. Drag to change it.",
+    "template": "Start from",
+    "copyOf": "Copy of “{{name}}”",
+    "widgetCount_one": "{{count}} tile",
+    "widgetCount_other": "{{count}} tiles",
+    "deleteTitle": "Delete dashboard?",
+    "deleteText": "“{{name}}” will be deleted. Your portfolio stays as it is.",
+    "noWidgets": "This dashboard has no tiles yet",
+    "more": "Open the page for {{name}}",
+    "wholePortfolio": "Whole portfolio",
+    "unknownWidget": "This version of Folio does not know this tile. It stays stored.",
+    "periodMissing": "The period chosen here does not exist.",
+    "filterMissing": "The account, depot or category chosen here no longer exists.",
+    "taxonomyMissing": "The classification chosen here no longer exists.",
+    "templates": {
+      "overview": {
+        "name": "My overview",
+        "description": "Key figures, performance, allocation and largest holdings"
+      },
+      "keyFigures": {
+        "name": "Key figures",
+        "description": "Twelve figures on value, return, risk and costs"
+      },
+      "earnings": {
+        "name": "Earnings",
+        "description": "Dividends, interest and gains"
+      }
+    },
+    "widgets": {
+      "kpi": {
+        "name": "Key figure"
+      },
+      "performance": {
+        "name": "Performance"
+      },
+      "allocation": {
+        "name": "Allocation"
+      },
+      "holdings": {
+        "name": "Largest holdings"
+      }
+    },
+    "options": {
+      "metric": "Figure",
+      "mode": "Show as",
+      "taxonomy": "Classification",
+      "count": "Number",
+      "positions_one": "{{count}} holding",
+      "positions_other": "{{count}} holdings"
+    },
+    "kpis": {
+      "totalValue": "Total value",
+      "dayChange": "Last change",
+      "absoluteGain": "Total gain",
+      "ttwror": "TTWROR",
+      "ttwrorAnnualized": "TTWROR p.a.",
+      "irr": "IRR (annualized)",
+      "maxDrawdown": "Maximum drawdown",
+      "volatility": "Volatility",
+      "cashValue": "Cash",
+      "securitiesValue": "Securities",
+      "investedCapital": "Invested capital",
+      "unrealizedGain": "Unrealized gain",
+      "realizedGain": "Realized gain",
+      "dividends": "Dividends",
+      "interest": "Interest",
+      "fees": "Fees",
+      "taxes": "Taxes"
+    }
   },
   "asOf": {
     "title": "Valuation date",

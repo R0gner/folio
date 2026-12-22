@@ -41,6 +41,7 @@ Keep implementation details out of the map. Document only user paths, stable han
 ## Features
 
 - [`dashboard-overview.md`](dashboard-overview.md) — Portfolio KPIs, performance chart, timeframe pills incl. custom reporting periods, allocation donut, app shell navigation and PWA.
+- [`dashboards.md`](dashboards.md) — The user's own dashboards: view, tiles with their own period and filter, templates, order, rename, delete.
 - [`depot-and-file-filtering.md`](depot-and-file-filtering.md) — Global depot/account and category filter, reporting currency, and multi-file switcher.
 - [`holdings-and-instrument-detail.md`](holdings-and-instrument-detail.md) — Sortable/searchable holdings table (Desktop), card list (Mobile), and single-instrument detail view.
 - [`accounts-and-depots.md`](accounts-and-depots.md) — Read-only list of cash accounts (balance) and depots (value), with per-item statement: running-balance bookings or current positions.

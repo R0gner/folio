@@ -10,6 +10,8 @@ export interface KpiCardProps {
   subValue?: string;
   trend?: 'positive' | 'negative' | 'neutral';
   icon?: ReactNode;
+  /** Right of the label instead of the icon, on phones too (e.g. a badge). */
+  aside?: ReactNode;
   loading?: boolean;
   className?: string;
   /** Route that explains the figure; the whole card becomes the link. */
@@ -22,6 +24,7 @@ export function KpiCard({
   subValue,
   trend = 'neutral',
   icon,
+  aside,
   loading = false,
   className,
   to,
@@ -36,10 +39,11 @@ export function KpiCard({
     >
       <div className="flex items-center justify-between gap-1.5">
         <span className="text-[11px] md:text-xs font-medium text-fg-muted truncate">{label}</span>
+        {aside}
         {to ? (
           <ChevronRight className="h-3.5 w-3.5 text-fg-subtle shrink-0" aria-hidden="true" />
         ) : (
-          icon && <span className="text-fg-subtle shrink-0 hidden sm:inline-flex">{icon}</span>
+          icon && !aside && <span className="text-fg-subtle shrink-0 hidden sm:inline-flex">{icon}</span>
         )}
       </div>
       {loading ? (

@@ -61,7 +61,7 @@ export interface ButtonProps
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, busy, disabled, onClick, children, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, busy, disabled, onClick, children, type = 'button', ...props }, ref) => {
     const acceptPress = useRepeatGuard();
     if (asChild) {
       return (
@@ -72,6 +72,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     }
     return (
       <button
+        // HTML's default is `submit`: a "Reload" inside a form would send the form as well.
+        type={type}
         className={cn(
           buttonVariants({ variant, size, className }),
           busy && 'pointer-events-none opacity-80 disabled:opacity-80 [&>svg:not([data-busy-spinner])]:hidden',

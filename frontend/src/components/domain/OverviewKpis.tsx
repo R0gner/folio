@@ -1,26 +1,28 @@
-import { Banknote, Percent } from 'lucide-react';
+import { Banknote, Percent, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery } from '@/hooks/useQueries';
-import { dayChangeText } from '@/lib/dayChange';
-import { formatCurrency, formatDate, formatIrr, formatPercent } from '@/lib/format';
+import { kpiFigure, type KpiMetric } from '@/lib/kpiMetrics';
 import { PERFORMANCE_PATH } from '@/lib/routes';
+
+const PERIOD_KPIS: { metric: KpiMetric; labelKey: string; icon?: LucideIcon; to?: string }[] = [
+  { metric: 'absoluteGain', labelKey: 'overview.totalGain', to: PERFORMANCE_PATH },
+  { metric: 'ttwror', labelKey: 'overview.ttwror', icon: Percent },
+  { metric: 'irr', labelKey: 'overview.irr', icon: Percent },
+  { metric: 'cashValue', labelKey: 'overview.cash', icon: Banknote },
+];
 
 /** Total value with the period's key figures below it (two per row on phones, four on wide screens). */
 export function OverviewKpis() {
   const { t } = useTranslation();
-  const { currency, locale } = usePortfolio();
+  const { locale } = usePortfolio();
   const overviewQuery = useOverviewQuery();
 
   const overviewInitialLoading = !overviewQuery.data && overviewQuery.isPending;
-  const kpis = overviewQuery.data?.kpis;
-  const activeCurrency = overviewQuery.data?.currency ?? currency;
-
-  const totalValueSub =
-    dayChangeText(kpis, activeCurrency, locale) ??
-    (overviewQuery.data?.to ? t('overview.asOf', { date: formatDate(overviewQuery.data.to, locale) }) : undefined);
+  const report = overviewQuery.data;
+  const totalValue = report && kpiFigure('totalValue', { report, locale, t });
 
   return (
     <>
@@ -37,10 +39,10 @@ export function OverviewKpis() {
         ) : (
           <>
             <div className="mt-0.5 text-3xl sm:text-4xl font-bold tracking-tight tabular-nums text-fg">
-              {formatCurrency(kpis?.totalValue, activeCurrency, locale)}
+              {totalValue?.value ?? '—'}
             </div>
-            {totalValueSub && (
-              <div className="mt-0.5 text-xs text-fg-muted tabular-nums">{totalValueSub}</div>
+            {totalValue?.subValue && (
+              <div className="mt-0.5 text-xs text-fg-muted tabular-nums">{totalValue.subValue}</div>
             )}
           </>
         )}
@@ -48,81 +50,17 @@ export function OverviewKpis() {
 
       {/* Compact Symmetrical 2x2 (4-col desktop) Period KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-border border-b border-border">
-        <KpiCard
-          label={t('overview.totalGain')}
-          value={formatCurrency(kpis?.absoluteGain, activeCurrency, locale, { signed: true })}
-          subValue={
-            kpis
-              ? `${t('overview.investedShort')} ${formatCurrency(kpis.investedCapital, activeCurrency, locale)}`
-              : undefined
-          }
-          trend={
-            kpis
-              ? kpis.absoluteGain > 0
-                ? 'positive'
-                : kpis.absoluteGain < 0
-                  ? 'negative'
-                  : 'neutral'
-              : 'neutral'
-          }
-          to={PERFORMANCE_PATH}
-          loading={overviewInitialLoading}
-          className="py-2.5 px-3 md:rounded-none md:border-none"
-        />
-        <KpiCard
-          label={t('overview.ttwror')}
-          value={formatPercent(kpis?.ttwror, locale, { signed: true, isRatio: true })}
-          subValue={
-            kpis?.ttwrorAnnualized !== null && kpis?.ttwrorAnnualized !== undefined
-              ? `${formatIrr(kpis.ttwrorAnnualized, locale)} p.a.`
-              : undefined
-          }
-          trend={
-            kpis?.ttwror !== null && kpis?.ttwror !== undefined
-              ? kpis.ttwror > 0
-                ? 'positive'
-                : kpis.ttwror < 0
-                  ? 'negative'
-                  : 'neutral'
-              : 'neutral'
-          }
-          icon={<Percent className="h-3.5 w-3.5" />}
-          loading={overviewInitialLoading}
-          className="py-2.5 px-3 md:rounded-none md:border-none"
-        />
-        <KpiCard
-          label={t('overview.irr')}
-          value={formatIrr(kpis?.irr, locale)}
-          subValue={
-            kpis?.maxDrawdown !== null && kpis?.maxDrawdown !== undefined
-              ? `DD ${formatPercent(kpis.maxDrawdown, locale, { isRatio: true })}`
-              : undefined
-          }
-          trend={
-            kpis?.irr !== null && kpis?.irr !== undefined
-              ? kpis.irr > 0
-                ? 'positive'
-                : kpis.irr < 0
-                  ? 'negative'
-                  : 'neutral'
-              : 'neutral'
-          }
-          icon={<Percent className="h-3.5 w-3.5" />}
-          loading={overviewInitialLoading}
-          className="py-2.5 px-3 md:rounded-none md:border-none"
-        />
-        <KpiCard
-          label={t('overview.cash')}
-          value={formatCurrency(kpis?.cashValue, activeCurrency, locale)}
-          subValue={
-            kpis
-              ? `${t('overview.dividendsShort')} ${formatCurrency(kpis.dividends, activeCurrency, locale)}`
-              : undefined
-          }
-          icon={<Banknote className="h-3.5 w-3.5" />}
-          loading={overviewInitialLoading}
-          className="py-2.5 px-3 md:rounded-none md:border-none"
-        />
+        {PERIOD_KPIS.map(({ metric, labelKey, icon: Icon, to }) => (
+          <KpiCard
+            key={metric}
+            label={t(labelKey)}
+            {...(report ? kpiFigure(metric, { report, locale, t }) : { value: '—' })}
+            icon={Icon && <Icon className="h-3.5 w-3.5" />}
+            to={to}
+            loading={overviewInitialLoading}
+            className="py-2.5 px-3 md:rounded-none md:border-none"
+          />
+        ))}
       </div>
     </>
   );

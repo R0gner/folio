@@ -9,6 +9,8 @@ import {
   Landmark,
   LayoutDashboard,
   Layers,
+  LayoutGrid,
+  PanelsTopLeft,
   CalendarSync,
   FolderOpen,
   PieChart,
@@ -25,6 +27,8 @@ import {
 export interface NavRoute {
   to: string;
   labelKey: string;
+  /** The user's own name for the entry; shown instead of `labelKey`. */
+  label?: string;
   icon: LucideIcon;
   /** Match only the exact path (otherwise sub-paths keep this entry active). */
   end?: boolean;
@@ -40,8 +44,8 @@ export interface NavRoute {
   editing?: true;
 }
 
-/** Headed sidebar sections, in display order. */
-export const NAV_SECTIONS = ['portfolio', 'analysis', 'data'] as const;
+/** Headed sidebar sections, in display order. `dashboards` has one entry per dashboard of the file, if any. */
+export const NAV_SECTIONS = ['portfolio', 'dashboards', 'analysis', 'data'] as const;
 export type NavSection = (typeof NAV_SECTIONS)[number];
 
 /** How a period's result came about; the overview's total gain leads there. */
@@ -60,11 +64,32 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/data/securities', labelKey: 'nav.dataSecurities', icon: Layers, section: 'data', writeOnly: true, editing: true },
   { to: '/data/taxonomies', labelKey: 'nav.dataTaxonomies', icon: Tags, section: 'data', writeOnly: true, editing: true },
   { to: '/data/plans', labelKey: 'nav.dataPlans', icon: CalendarSync, section: 'data', writeOnly: true, editing: true },
+  { to: '/data/dashboards', labelKey: 'nav.dataDashboards', icon: PanelsTopLeft, section: 'data', writeOnly: true, editing: true },
   { to: '/data/files', labelKey: 'nav.dataFiles', icon: FolderOpen, section: 'data', writeOnly: true, editing: true },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'data' },
   { to: '/notices', labelKey: 'nav.notices', icon: Bell, section: 'footer' },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, section: 'footer' },
 ];
+
+/** One of the user's dashboards. */
+export function dashboardPath(id: string): string {
+  return `/dashboards/${encodeURIComponent(id)}`;
+}
+
+/** Nav entry of a dashboard; the name comes from the file, so it is not in `NAV_ROUTES`. */
+export function dashboardNavRoute(id: string, name?: string): NavRoute {
+  return { to: dashboardPath(id), labelKey: 'nav.dashboard', label: name, icon: LayoutGrid, section: 'dashboards' };
+}
+
+/** Dashboards management: the list, or one dashboard's edit page. */
+export function dataDashboardPath(id?: string): string {
+  return id ? `/data/dashboards/edit/${encodeURIComponent(id)}` : '/data/dashboards';
+}
+
+/** New dashboard; `from` preselects a dashboard to copy. */
+export function newDashboardPath(from?: string): string {
+  return from ? `/data/dashboards/new?from=${encodeURIComponent(from)}` : '/data/dashboards/new';
+}
 
 /** Settings tabs; `?tab=` selects one. */
 export const SETTINGS_TABS = ['general', 'quote-sources', 'rules'] as const;
@@ -96,6 +121,7 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/data\/securities\/.+/, parent: '/data/securities' },
   { pattern: /^\/data\/plans\/.+/, parent: '/data/plans' },
   { pattern: /^\/data\/files\/.+/, parent: '/data/files' },
+  { pattern: /^\/data\/dashboards\/.+/, parent: '/data/dashboards' },
   { pattern: /^\/data\/taxonomies\/.+/, parent: '/data/taxonomies' },
 ];
 
@@ -124,7 +150,7 @@ export interface ResolvedRoute {
  * about the app itself (settings, log, notices) none of the portfolio controls.
  */
 export type TopBarScope = 'analysis' | 'object' | 'app';
-const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', '/accounts', PERFORMANCE_PATH, '/taxonomies', '/dividends', '/trades'];
+const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', '/accounts', PERFORMANCE_PATH, '/taxonomies', '/dividends', '/trades', '/dashboards'];
 const APP_PATHS = ['/settings', '/activity', NOTICES_PATH];
 
 export function topBarScope(pathname: string): TopBarScope {
@@ -134,6 +160,8 @@ export function topBarScope(pathname: string): TopBarScope {
 }
 
 function navFor(path: string): NavRoute | undefined {
+  const dashboard = /^\/dashboards\/([^/]+)$/.exec(path);
+  if (dashboard) return dashboardNavRoute(decodeURIComponent(dashboard[1]));
   return NAV_ROUTES.find((r) => (r.to === '/' ? path === '/' : path === r.to || path.startsWith(`${r.to}/`)));
 }
 

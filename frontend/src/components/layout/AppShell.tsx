@@ -24,13 +24,15 @@ import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { useOverlayFocus } from '@/hooks/useReturnFocus';
 import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
-import { useCanWrite, useNoticesQuery } from '@/hooks/useQueries';
+import { useCanWrite, useDashboardsQuery, useNoticesQuery } from '@/hooks/useQueries';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import {
   NAV_ROUTES,
   NAV_SECTIONS,
   NAV_SECTIONS_COLLAPSED_BY_DEFAULT,
   NOTICES_PATH,
+  dashboardNavRoute,
+  dashboardPath,
   resolveRoute,
   topBarScope,
   type NavRoute,
@@ -163,8 +165,9 @@ function NavItem({
 }) {
   const { t } = useTranslation();
   const openSection = useOpenSection();
-  const { to, labelKey, icon: Icon, end } = route;
-  const label = badge ? `${t(labelKey)} (${badge.count})` : t(labelKey);
+  const { to, icon: Icon, end } = route;
+  const name = route.label ?? t(route.labelKey);
+  const label = badge ? `${name} (${badge.count})` : name;
   // NavLink would only mark its own URL match as current; detail pages highlight their origin (`active`).
   const isActive = Boolean(useMatch({ path: to, end: end ?? false })) || active;
   return (
@@ -200,9 +203,9 @@ function NavItem({
         )}
       </span>
       {variant === 'sidebar' ? (
-        <SidebarLabel hidden={collapsed}>{t(labelKey)}</SidebarLabel>
+        <SidebarLabel hidden={collapsed}>{name}</SidebarLabel>
       ) : (
-        <span className="truncate">{t(labelKey)}</span>
+        <span className="truncate" title={route.label}>{name}</span>
       )}
       {badge && (
         <span
@@ -273,15 +276,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const route = resolveRoute(location.pathname, location.state);
   const isDetailSubView = route.isDetail;
+  const dashboards = useDashboardsQuery().data?.dashboards;
+  const dashboardRoutes = useMemo(() => (dashboards ?? []).map((d) => dashboardNavRoute(d.id, d.name)), [dashboards]);
+  const openDashboard = dashboards?.find((d) => dashboardPath(d.id) === location.pathname);
+  // The filters change nothing on a dashboard that brings its own.
+  const barScope = openDashboard?.filter ? 'object' : topBarScope(location.pathname);
   // A security opened from Trades keeps "Trades" highlighted, not the NavLink match.
   const isNavActive = (to: string) => route.sharedEntity && route.navRoot === to;
   // A closed section keeps showing the entry of the page that is open, so the highlight never vanishes.
   const navSections = SECTION_ROUTES.map(({ section, routes }) => {
-    const usable = routes.filter((r) => !r.writeOnly || canWrite);
+    const usable = (section === 'dashboards' ? dashboardRoutes : routes).filter((r) => !r.writeOnly || canWrite);
     const open = !closedSections.includes(section);
     return { section, open, routes: open ? usable : usable.filter((r) => route.navRoot === r.to), hidden: usable.length === 0 };
   }).filter((s) => !s.hidden);
-  const mobileTitle = isDetailSubView ? detailTitle || t(route.titleKey) : t(route.titleKey);
+  const mobileTitle = (isDetailSubView ? detailTitle : openDashboard?.name) || t(route.titleKey);
 
   // Detail pages show their title large in the content (PageHeader); the bar only picks it up once
   // that large title has scrolled away. Until the header has mounted (loading, lazy chunk) the bar
@@ -590,7 +598,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             <GlobalControls
               layout="desktop"
-              scope={topBarScope(location.pathname)}
+              scope={barScope}
               onOpenImport={() => {
                 dismissAllChartTooltips();
                 openImportWith();
@@ -601,7 +609,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}
           {(() => {
-            const barScope = topBarScope(location.pathname);
             const showMore = barScope !== 'app' || pageActions.length > 0 || authMode === 'password';
             return (
               <div className="flex md:hidden items-center gap-0.5 shrink-0">
@@ -713,7 +720,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="flex-1 flex flex-col p-2 overflow-y-auto overscroll-contain"
         >
           {navSections.map(({ section, routes, open }) => (
-            <div key={section} className="space-y-0.5 pt-1.5 first:pt-0">
+            <div key={section} data-section={section} className="space-y-0.5 pt-1.5 first:pt-0">
               <NavSectionHeading section={section} open={open} onToggle={() => toggleSection(section)} compact />
               {routes.map((r) => (
                 <NavItem

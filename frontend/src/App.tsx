@@ -31,6 +31,7 @@ import { AccountsPage } from '@/pages/AccountsPage';
 import { ActivityPage } from '@/pages/ActivityPage';
 import { NoticesPage } from '@/pages/NoticesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { DashboardPage } from '@/pages/DashboardPage';
 import { DevComponentsPage } from '@/pages/DevComponentsPage';
 import { DividendsPage } from '@/pages/DividendsPage';
 import { PerformancePage } from '@/pages/PerformancePage';
@@ -42,6 +43,7 @@ import { TradesPage } from '@/pages/TradesPage';
 import { TransactionsPage } from '@/pages/TransactionsPage';
 import { WatchlistsPage } from '@/pages/WatchlistsPage';
 import { DataAccountsPage } from '@/pages/maintenance/DataAccountsPage';
+import { DataDashboardsPage, EditDashboardPage, NewDashboardPage } from '@/pages/maintenance/DataDashboardsPage';
 import { DataFilesPage } from '@/pages/maintenance/DataFilesPage';
 import { DataPlansPage } from '@/pages/maintenance/DataPlansPage';
 import { DataSecuritiesPage } from '@/pages/maintenance/DataSecuritiesPage';
@@ -170,6 +172,7 @@ function FolioRoutes() {
       <RouteErrorBoundary resetKey={location.pathname}>
         <Routes>
           <Route path="/" element={<OverviewPage />} />
+          <Route path="/dashboards/:id" element={<DashboardPage />} />
           <Route path="/holdings" element={<HoldingsPage />} />
           <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/accounts/:uuid" element={<AccountsPage />} />
@@ -191,6 +194,9 @@ function FolioRoutes() {
           <Route path="/data/securities/new/:key" element={<DataSecuritiesPage create="hit" />} />
           <Route path="/data/securities/manual" element={<DataSecuritiesPage create="manual" />} />
           <Route path="/data/securities/:target" element={<DataSecuritiesPage />} />
+          <Route path="/data/dashboards" element={<DataDashboardsPage />} />
+          <Route path="/data/dashboards/new" element={<NewDashboardPage />} />
+          <Route path="/data/dashboards/edit/:id" element={<EditDashboardPage />} />
           <Route path="/data/files" element={<DataFilesPage />} />
           <Route path="/data/files/:target" element={<DataFilesPage />} />
           <Route path="/data/plans" element={<DataPlansPage />} />
