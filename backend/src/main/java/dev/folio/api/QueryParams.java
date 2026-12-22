@@ -39,7 +39,8 @@ public final class QueryParams {
     public static final int SEARCH_LIMIT = 50;
 
     public static final ApiParam FILTER = ApiParam.string("filter",
-        "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated");
+        "all (default), or comma-separated: UUIDs of depots, cash accounts and grouped accounts (GET /client-filters),"
+            + " several of them together; and/or taxonomy categories <taxonomyId>:<categoryId>, which narrow them");
     public static final String PERIOD_FROM_DOC = "Start of the period (YYYY-MM-DD): it is valued at the close of this day,"
         + " bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31";
     public static final String LIST_FROM_DOC = "First day of the list (YYYY-MM-DD), inclusive";

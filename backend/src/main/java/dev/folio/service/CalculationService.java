@@ -2,6 +2,7 @@ package dev.folio.service;
 
 import com.github.benmanes.caffeine.cache.AsyncCache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import dev.folio.core.ClientFilters;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
@@ -170,6 +171,11 @@ public class CalculationService {
     public dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport getReportingPeriods(String fileId) {
         return computeCached(fileId, "reporting-periods", null, null, null, null, null,
             client -> dev.folio.core.ops.ReportingPeriodOps.report(fileId, client));
+    }
+
+    public ClientFilters.ClientFiltersReport getClientFilters(String fileId) {
+        return computeCached(fileId, "client-filters", null, null, null, null, null,
+            client -> ClientFilters.report(fileId, client));
     }
 
     public dev.folio.core.ops.PlanOps.PlansReport getPlans(String fileId) {
