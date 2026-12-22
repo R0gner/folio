@@ -817,7 +817,7 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
         const sheet = await openShareImage(page, phone);
         if (!sheet) throw new Error('no "Share image" in the ⋯ menu');
         const preview = sheet.locator('img');
-        const read = () =>
+        const decoded = () =>
           preview.evaluate(async (img) => {
             await img.decode();
             const canvas = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight });
@@ -828,6 +828,15 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
             for (let i = 0; i < data.length; i += 4 * 97) colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
             return { width: img.naturalWidth, colors: colors.size, src: img.src };
           });
+        // New data draws the image again and revokes the address of the one before, so decoding can hit a gone one.
+        const read = () =>
+          waitUntil(
+            () =>
+              decoded().catch((e) => {
+                if (!/EncodingError/.test(e.message)) throw e;
+              }),
+            { timeout: 3000, label: 'shared image to be readable' },
+          );
         const hidden = await read();
         if (hidden.width !== 1080 || hidden.colors < 5) problems.push(`the image is empty or has the wrong size: ${JSON.stringify(hidden)}`);
         const amounts = sheet.getByRole('switch', { name: 'Show amounts' });
