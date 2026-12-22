@@ -34,11 +34,6 @@ const SORT_FIELDS = [
   'costBasis',
   'dividends',
   'dividendYieldOnCost',
-  'dividendYieldOnMarketValue',
-  'dividendPaymentsCount',
-  'lastDividendDate',
-  'fees',
-  'taxes',
   'name',
 ] as const;
 type SortField = (typeof SORT_FIELDS)[number];
@@ -52,11 +47,6 @@ const COMPARATORS: Record<SortField, Comparator<SecurityPerformanceItem>> = {
   costBasis: byNumber((s) => s.costBasis),
   dividends: byNumber((s) => s.dividends),
   dividendYieldOnCost: byNumber((s) => s.dividendYieldOnCost, -Infinity),
-  dividendYieldOnMarketValue: byNumber((s) => s.dividendYieldOnMarketValue, -Infinity),
-  dividendPaymentsCount: byNumber((s) => s.dividendPaymentsCount),
-  lastDividendDate: byText((s) => s.lastDividendDate),
-  fees: byNumber((s) => s.fees),
-  taxes: byNumber((s) => s.taxes),
   name: byText((s) => s.name),
 };
 const BY_GAIN_DESC: Comparator<SecurityPerformanceItem> = (a, b) =>
@@ -70,7 +60,7 @@ function signedTone(value: number | null | undefined): string {
 /**
  * Per-security performance table (PP's Performance → Securities). Reads period, filter and currency from
  * `usePortfolio()`, so it works on the Performance page and as a dashboard tile.
- * Clicking any row opens a detail sheet with all figures and a button to open the security page.
+ * The columns fit without scrolling; a row opens a sheet with every figure and a button to the security page.
  */
 export function SecurityPerformanceTable({
   costMethod = 'fifo',
@@ -234,54 +224,6 @@ export function SecurityPerformanceTable({
             ? formatPercent(s.dividendYieldOnCost, locale, { isRatio: true })
             : '—',
       },
-      {
-        id: 'dividendYieldOnMarketValue',
-        secondary: true,
-        header: t('performance.colDivYieldValue'),
-        align: 'right',
-        sortKey: 'dividendYieldOnMarketValue',
-        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (s) =>
-          s.dividendYieldOnMarketValue !== null && s.dividendYieldOnMarketValue !== 0
-            ? formatPercent(s.dividendYieldOnMarketValue, locale, { isRatio: true })
-            : '—',
-      },
-      {
-        id: 'dividendPaymentsCount',
-        secondary: true,
-        header: t('performance.colDivPayments'),
-        align: 'right',
-        sortKey: 'dividendPaymentsCount',
-        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (s) => (s.dividendPaymentsCount > 0 ? s.dividendPaymentsCount : '—'),
-      },
-      {
-        id: 'lastDividendDate',
-        secondary: true,
-        header: t('performance.colLastDividend'),
-        align: 'right',
-        sortKey: 'lastDividendDate',
-        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (s) => (s.lastDividendDate ? formatDate(s.lastDividendDate, locale, 'short') : '—'),
-      },
-      {
-        id: 'fees',
-        secondary: true,
-        header: t('performance.colFees'),
-        align: 'right',
-        sortKey: 'fees',
-        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (s) => (s.fees !== 0 ? formatCurrency(s.fees, currency, locale) : '—'),
-      },
-      {
-        id: 'taxes',
-        secondary: true,
-        header: t('performance.colTaxes'),
-        align: 'right',
-        sortKey: 'taxes',
-        cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
-        cell: (s) => (s.taxes !== 0 ? formatCurrency(s.taxes, currency, locale) : '—'),
-      },
     ],
     [t, locale, currency],
   );
@@ -340,10 +282,7 @@ export function SecurityPerformanceTable({
               { value: 'realizedGain', label: t('performance.colRealized') },
               { value: 'dividends', label: t('performance.colDividends') },
               { value: 'dividendYieldOnCost', label: t('performance.colDivYieldCost') },
-              { value: 'dividendYieldOnMarketValue', label: t('performance.colDivYieldValue') },
               { value: 'costBasis', label: t('performance.colCostBasis') },
-              { value: 'fees', label: t('performance.colFees') },
-              { value: 'taxes', label: t('performance.colTaxes') },
               { value: 'name', label: t('holdings.security') },
             ],
           }}

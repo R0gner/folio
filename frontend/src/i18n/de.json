@@ -195,9 +195,6 @@
     "colCostBasis": "Einstand",
     "colDividends": "Erträge",
     "colDivYieldCost": "Div % (Einst.)",
-    "colDivYieldValue": "Div % (Wert)",
-    "colDivPayments": "Zahlungen",
-    "colLastDividend": "Letzte Zahl.",
     "colFees": "Gebühren",
     "colTaxes": "Steuern",
     "ttwrorAnnualized": "TTWROR p. a.",
@@ -417,7 +414,7 @@
   },
   "holdings": {
     "title": "Bestände",
-    "searchPlaceholder": "Nach Name, Ticker oder ISIN suchen…",
+    "searchPlaceholder": "Name, Ticker oder ISIN suchen…",
     "includeZero": "Geschlossene Positionen anzeigen",
     "security": "Wertpapier",
     "shares": "Stück",
