@@ -2,15 +2,14 @@ import { useId, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CostCalendarCell } from '@/api/types';
+import { CalendarAmount } from '@/components/domain/CalendarAmount';
 import { PageSection } from '@/components/layout/Page';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton } from '@/components/ui/QueryState';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCostsQuery } from '@/hooks/useQueries';
-import { FROM_WIDE } from '@/lib/breakpoints';
-import { shouldUseWholeCalendarAmounts } from '@/lib/calendarFormat';
+import { calendarAmountFormats } from '@/lib/calendarFormat';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatShortMonth } from '@/lib/format';
 
@@ -35,7 +34,6 @@ function costTone(value: number): string {
 export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
   const { t } = useTranslation();
   const { currency, locale, dateRange } = usePortfolio();
-  const wide = useMediaQuery(FROM_WIDE);
   const idPrefix = useId();
   const query = useCostsQuery(kind, dateRange);
   const data = query.data;
@@ -71,15 +69,12 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
     return list;
   }, [data?.calendar, t]);
 
-  const useWhole = useMemo(() => {
-    const calendar = data?.calendar;
-    if (!calendar) return false;
-    return shouldUseWholeCalendarAmounts([
-      calendar.grandNet,
-      ...calendar.monthTotals.map((c) => c.net),
-      ...calendar.years.flatMap((y) => [y.net, ...y.months.map((c) => c.net)]),
-    ]);
-  }, [data?.calendar]);
+  const calendar = data?.calendar;
+  const formats = useMemo(() => {
+    const years = calendar?.years ?? [];
+    const months = [...(calendar?.monthTotals ?? []), ...years.flatMap((y) => y.months)].map((c) => c.net);
+    return calendarAmountFormats(months, [calendar?.grandNet ?? 0, ...years.map((y) => y.net)], activeCurrency, locale);
+  }, [calendar, activeCurrency, locale]);
 
   const columns = useMemo<DataTableColumn<CostCalendarTableRow>[]>(() => {
     const monthCols: DataTableColumn<CostCalendarTableRow>[] = MONTHS.map((m, idx) => ({
@@ -93,20 +88,14 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
         if (!cell || cell.count === 0) {
           return <span className="text-fg-subtle">—</span>;
         }
-        const exact = formatCurrency(cell.net, activeCurrency, locale);
-        const display = useWhole ? formatCurrency(cell.net, activeCurrency, locale, { whole: true }) : exact;
         return (
-          <div title={exact}>
-            <div className={cn(row.isTotal ? 'font-semibold' : 'font-medium', costTone(cell.net))}>
-              {useWhole ? (
-                <>
-                  <span aria-hidden="true">{display}</span>
-                  <span className="sr-only">{exact}</span>
-                </>
-              ) : (
-                exact
-              )}
-            </div>
+          <div>
+            <CalendarAmount
+              value={cell.net}
+              currency={activeCurrency}
+              format={formats.month}
+              className={cn(row.isTotal ? 'font-semibold' : 'font-medium', costTone(cell.net))}
+            />
             <div className="text-[10px] xl:text-[11px] text-fg-muted">
               {t('dividends.countShort', { count: cell.count })}
             </div>
@@ -130,31 +119,17 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
         align: 'right',
         headerClassName: 'w-[4.5rem] xl:w-24 text-[11px] xl:text-xs',
         cellClassName: 'whitespace-nowrap tabular-nums font-semibold text-[11px] xl:text-xs tracking-tight xl:tracking-normal',
-        cell: (row) => {
-          const exact = formatCurrency(row.net, activeCurrency, locale);
-          const roundTotal = useWhole && !wide;
-          const display = roundTotal ? formatCurrency(row.net, activeCurrency, locale, { whole: true }) : exact;
-          return (
-            <div title={exact}>
-              <div className={costTone(row.net)}>
-                {roundTotal ? (
-                  <>
-                    <span aria-hidden="true">{display}</span>
-                    <span className="sr-only">{exact}</span>
-                  </>
-                ) : (
-                  exact
-                )}
-              </div>
-              <div className="text-[10px] xl:text-[11px] font-normal text-fg-muted">
-                {t('dividends.countShort', { count: row.count })}
-              </div>
+        cell: (row) => (
+          <div>
+            <CalendarAmount value={row.net} currency={activeCurrency} format={formats.total} className={costTone(row.net)} />
+            <div className="text-[10px] xl:text-[11px] font-normal text-fg-muted">
+              {t('dividends.countShort', { count: row.count })}
             </div>
-          );
-        },
+          </div>
+        ),
       },
     ];
-  }, [activeCurrency, locale, t, wide, useWhole]);
+  }, [activeCurrency, locale, t, formats]);
 
   const renderMobileRow = (row: CostCalendarTableRow) => {
     const open = isRowOpen(row.id);
@@ -200,9 +175,16 @@ export function CostCalendarSection({ kind }: { kind: 'fees' | 'taxes' }) {
                       <span>{formatShortMonth(m, locale)}</span>
                       {hasEntries && <span>{t('dividends.countShort', { count: cell.count })}</span>}
                     </div>
-                    <div className={cn('text-xs truncate', hasEntries ? cn('font-medium', costTone(cell.net)) : 'text-fg-subtle')}>
-                      {hasEntries ? formatCurrency(cell.net, activeCurrency, locale) : '—'}
-                    </div>
+                    {hasEntries ? (
+                      <CalendarAmount
+                        value={cell.net}
+                        currency={activeCurrency}
+                        format={formats.phone}
+                        className={cn('text-xs truncate font-medium', costTone(cell.net))}
+                      />
+                    ) : (
+                      <div className="text-xs text-fg-subtle">—</div>
+                    )}
                   </div>
                 );
               })}
