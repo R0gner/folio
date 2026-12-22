@@ -53,6 +53,7 @@ import type {
   SecurityHitReport,
   SecurityPerformanceResponse,
   SecuritySearchReport,
+  RebalancingReport,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
   TimeframeKey,
@@ -619,6 +620,23 @@ export const api = {
             filter: params?.filter,
             from: params?.from,
             to: params?.to,
+            currency: params?.currency,
+            prices: params?.prices,
+          })}`,
+        ),
+
+  getRebalancing: (
+    fileId: string,
+    taxonomyId: string,
+    params?: { filter?: string; currency?: string } & PriceParams,
+  ) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<RebalancingReport>(
+          `files/${encodeURIComponent(fileId)}/rebalancing/${encodeURIComponent(taxonomyId)}.json`,
+        )
+      : request<RebalancingReport>(
+          `/files/${encodeURIComponent(fileId)}/taxonomies/${encodeURIComponent(taxonomyId)}/rebalancing${buildQuery({
+            filter: params?.filter,
             currency: params?.currency,
             prices: params?.prices,
           })}`,
