@@ -34,6 +34,7 @@ class FileDeleteApiTest {
                 "{\"content\":\"# Custom rules\\n- Keep it clean\",\"scope\":\"file\"}", 200);
             app.json("PUT", "/api/v1/files/sample/dashboards",
                 "{\"dashboards\":[{\"name\":\"Mine\"}]}", 200);
+            app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"securityUuids\":[]}", 200);
             Files.writeString(tempDir.resolve("accounting-rules.md"), "# Global rules");
             Path dailyDir = FileSidecars.dailyBackupDir(tempDir);
             Files.createDirectories(dailyDir);
@@ -74,6 +75,7 @@ class FileDeleteApiTest {
             assertFalse(Files.exists(dailyDir.resolve("sample-2026-12-10.xml")));
             assertFalse(Files.exists(FileSidecars.accountingRulesFile(tempDir, "sample")));
             assertFalse(Files.exists(FileSidecars.dashboardsFile(tempDir, "sample")));
+            assertFalse(Files.exists(FileSidecars.benchmarksFile(tempDir, "sample")));
             assertEquals(0, app.get("/api/v1/files").get("files").size());
             assertEquals(404, app.send("GET", "/api/v1/files/sample/overview", null).statusCode());
 
@@ -101,6 +103,7 @@ class FileDeleteApiTest {
             assertTrue(Files.isRegularFile(archiveDir.resolve("daily/sample-2026-12-10.xml")));
             assertTrue(Files.isRegularFile(archiveDir.resolve("sample.accounting.md")));
             assertTrue(Files.isRegularFile(archiveDir.resolve("sample.dashboards.json")));
+            assertTrue(Files.isRegularFile(archiveDir.resolve("sample.benchmarks.json")));
 
             // Audit log ALWAYS kept with final FILE_DELETED entry
             Path auditFile = FileSidecars.auditLogFile(tempDir, "sample");
@@ -130,6 +133,7 @@ class FileDeleteApiTest {
                 "{\"content\":\"# File rules\",\"scope\":\"file\"}", 200);
             app.json("PUT", "/api/v1/files/sample/dashboards",
                 "{\"dashboards\":[{\"name\":\"Mine\"}]}", 200);
+            app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"securityUuids\":[]}", 200);
             Files.writeString(tempDir.resolve("accounting-rules.md"), "# Global rules");
             Path dailyDir = FileSidecars.dailyBackupDir(tempDir);
             Files.createDirectories(dailyDir);
@@ -154,6 +158,7 @@ class FileDeleteApiTest {
             assertFalse(Files.exists(dailyDir.resolve("sample-2026-12-11.xml")));
             assertFalse(Files.exists(FileSidecars.accountingRulesFile(tempDir, "sample")));
             assertFalse(Files.exists(FileSidecars.dashboardsFile(tempDir, "sample")));
+            assertFalse(Files.exists(FileSidecars.benchmarksFile(tempDir, "sample")));
             assertTrue(Files.exists(siblingDaily), "prefix-similar sibling daily backup must stay untouched");
             assertTrue(Files.exists(tempDir.resolve("accounting-rules.md")), "global accounting rules must stay untouched");
             assertFalse(app.quoteSources.lastRefreshFailures().containsKey("sample"));

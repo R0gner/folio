@@ -68,11 +68,12 @@ class SharedCalculationTest {
 
         @Override
         public PeriodReports computePeriodReports(String fileId, Client client, String filter,
-                                                  LocalDate from, LocalDate to, String currency) {
+                                                  LocalDate from, LocalDate to, String currency,
+                                                  List<String> benchmarks) {
             computations.incrementAndGet();
             pass(gate);
             if (failure != null) throw failure;
-            return super.computePeriodReports(fileId, client, filter, from, to, currency);
+            return super.computePeriodReports(fileId, client, filter, from, to, currency, benchmarks);
         }
     }
 
@@ -123,11 +124,11 @@ class SharedCalculationTest {
     @Test
     void overviewAndPerformanceOfOneSelectionAreComputedOnce() {
         OverviewReport overview = calc.getOverview(FILE, "all", null, null, null);
-        PerformanceReport performance = calc.getPerformance(FILE, "all", null, null, null);
+        PerformanceReport performance = calc.getPerformance(FILE, "all", null, null, null, List.of());
         assertEquals(1, adapter.computations.get());
         assertEquals(overview.kpis().ttwror(), performance.kpis().ttwror());
 
-        calc.getPerformance(FILE, "all", LocalDate.of(2020, 1, 1), null, null);
+        calc.getPerformance(FILE, "all", LocalDate.of(2020, 1, 1), null, null, List.of());
         assertEquals(2, adapter.computations.get(), "another period is another computation");
     }
 
@@ -238,7 +239,7 @@ class SharedCalculationTest {
     }
 
     private Request<PerformanceReport> performance() {
-        return new Request<>(() -> calc.getPerformance(FILE, "all", null, null, null));
+        return new Request<>(() -> calc.getPerformance(FILE, "all", null, null, null, List.of()));
     }
 
     private Void deposit(int amount) throws Exception {

@@ -229,7 +229,7 @@ public class McpRoutes {
             case "folio_get_performance" -> {
                 QueryParams.Range range = optRange(args);
                 yield reports(args).getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
-                    range.from(), range.to(), optCurrency(args));
+                    range.from(), range.to(), optCurrency(args), List.copyOf(QueryParams.uuids(joined(args, "benchmarks"))));
             }
             case "folio_get_performance_calculation" -> {
                 QueryParams.Range range = optRange(args);
@@ -501,8 +501,9 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
             objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
-        tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series. Same as GET /performance.",
-            objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
+        tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series, optionally with securities (ETF, index, inflation) to compare with. Same as GET /performance.",
+            objSchema(withProps(periodProps(), "prices", pricesProp(), "benchmarks",
+                strProp("UUIDs of up to 3 securities to compare with, comma-separated")), List.of("fileId"))));
         tools.add(tool("folio_get_performance_calculation", "How the initial value of a period became the final value: unrealized and realized gains, earnings, fees, taxes, currency gains and transfers, each with the securities or bookings behind it. Same as GET /performance/calculation.",
             objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_monthly_returns", "Returns (TTWROR) per calendar month and year. The first and last month of the period count in full. Same as GET /performance/monthly.",
@@ -790,13 +791,18 @@ public class McpRoutes {
 
     /** Transaction types as a comma-separated string or a JSON array of strings. */
     private static Set<String> optTypes(JsonNode args, String field) {
+        return QueryParams.types(joined(args, field));
+    }
+
+    /** A list argument, given as an array or as comma-separated text. */
+    private static String joined(JsonNode args, String field) {
         JsonNode node = args != null ? args.get(field) : null;
         if (node != null && node.isArray()) {
             List<String> parts = new ArrayList<>();
             node.forEach(n -> parts.add(n.asText()));
-            return QueryParams.types(String.join(",", parts));
+            return String.join(",", parts);
         }
-        return QueryParams.types(argText(args, field));
+        return argText(args, field);
     }
 
     private static final class UnknownToolException extends RuntimeException {

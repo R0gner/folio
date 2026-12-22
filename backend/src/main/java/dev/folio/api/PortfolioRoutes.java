@@ -114,8 +114,8 @@ public class PortfolioRoutes {
         api.get("/api/v1/files/{id}/performance", PerformanceReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
             return reports(ctx).getPerformance(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
-                currency(ctx));
-        }).query(FILTER, FROM, TO, CURRENCY, PRICES);
+                currency(ctx), List.copyOf(QueryParams.uuids(ctx.queryParam("benchmarks"))));
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES, QueryParams.BENCHMARKS);
 
         api.get("/api/v1/files/{id}/performance/calculation", PerformanceCalculation.class, ctx -> {
             QueryParams.Range range = range(ctx);

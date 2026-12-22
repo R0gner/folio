@@ -193,7 +193,7 @@ public class PersistenceService {
      * not changed again), optionally takes a final fsynced pre-delete snapshot and archives all retained
      * sidecars into {@code backups/_deleted/<fileId>-<ts>/}, unregisters the portfolio, unlinks the
      * primary file and sibling temp files, and (when {@code deleteBackups} is true) deletes all snapshots,
-     * daily backups, per-file accounting rules and dashboards while keeping the audit log intact.
+     * daily backups, per-file accounting rules, dashboards and benchmarks while keeping the audit log intact.
      * Caller MUST hold {@code managed.lock().writeLock()}.
      */
     public DeleteFileResult deleteFile(ManagedPortfolio managed, boolean deleteBackups,
@@ -244,6 +244,7 @@ public class PersistenceService {
                 deletedAccountingRules = accountingRules.deleteFileRules(fileId);
             }
             DashboardService.store(dataDir, fileId).delete();
+            BenchmarkService.store(dataDir, fileId).delete();
         }
 
         return new DeleteFileResult(
@@ -311,6 +312,7 @@ public class PersistenceService {
             accountingRules.archiveFileRules(fileId, archiveDir.resolve(fileId + ".accounting.md"));
         }
         DashboardService.store(dataDir, fileId).moveTo(archiveDir.resolve(fileId + ".dashboards.json"));
+        BenchmarkService.store(dataDir, fileId).moveTo(archiveDir.resolve(fileId + ".benchmarks.json"));
 
         fsyncDirectory(archiveDir);
         fsyncDirectory(deletedRoot);

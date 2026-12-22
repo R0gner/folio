@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Moves Folio's own per-file state from a file's pre-#88 id to its current id at startup: the audit log,
- * pre-write snapshots, daily backups, per-file accounting rules and dashboards (resolved centrally via {@link FileSidecars}).
+ * pre-write snapshots, daily backups, per-file accounting rules, dashboards and benchmarks (resolved centrally via {@link FileSidecars}).
  * Idempotent: a source that is gone or a target that already exists is left alone, so a second start changes nothing.
  */
 public final class FileIdMigration {

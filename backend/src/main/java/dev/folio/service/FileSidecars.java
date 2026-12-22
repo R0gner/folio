@@ -37,6 +37,7 @@ public final class FileSidecars {
         DAILY_BACKUPS,
         ACCOUNTING_RULES,
         DASHBOARDS,
+        BENCHMARKS,
         AUDIT_LOG,
         QUOTE_REFRESH_FAILURES
     }
@@ -88,6 +89,11 @@ public final class FileSidecars {
     /** The file's own dashboards: {@code <dataDir>/dashboards/<fileId>.json}. */
     public static Path dashboardsFile(Path dataDir, String fileId) {
         return dataDir.resolve("dashboards").resolve(fileId + ".json");
+    }
+
+    /** The securities the performance chart is compared with: {@code <dataDir>/benchmarks/<fileId>.json}. */
+    public static Path benchmarksFile(Path dataDir, String fileId) {
+        return dataDir.resolve("benchmarks").resolve(fileId + ".json");
     }
 
     /** Per-file append-only audit log: {@code <dataDir>/audit/<fileId>.jsonl}. */
@@ -153,6 +159,7 @@ public final class FileSidecars {
         moves.put(snapshotDir(dataDir, oldId), snapshotDir(dataDir, newId));
         moves.put(accountingRulesFile(dataDir, oldId), accountingRulesFile(dataDir, newId));
         moves.put(dashboardsFile(dataDir, oldId), dashboardsFile(dataDir, newId));
+        moves.put(benchmarksFile(dataDir, oldId), benchmarksFile(dataDir, newId));
         for (Path f : dailyBackups(dataDir, oldId)) {
             String suffix = f.getFileName().toString().substring(oldId.length());
             moves.put(f, f.resolveSibling(newId + suffix));

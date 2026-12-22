@@ -2,6 +2,8 @@ package dev.folio.api;
 
 import dev.folio.core.model.ChangeModels.ChangesetRequest;
 import dev.folio.core.model.ChangeModels.OperationsResponse;
+import dev.folio.core.model.CoreModels.BenchmarksResponse;
+import dev.folio.core.model.CoreModels.SaveBenchmarksRequest;
 import dev.folio.core.model.DashboardModels.DashboardsResponse;
 import dev.folio.core.model.DashboardModels.SaveDashboardsRequest;
 import dev.folio.core.model.ImportModels.ImportResponse;
@@ -41,7 +43,7 @@ import static dev.folio.api.QueryParams.OFFSET;
 import static dev.folio.api.QueryParams.SOURCE;
 
 /**
- * Registers all v0.2.0 write, security search, reconciliation, backup, audit, accounting-rules and dashboard routes.
+ * Registers all v0.2.0 write, security search, reconciliation, backup, audit, accounting-rules, dashboard and benchmark routes.
  */
 public class WriteRoutes {
 
@@ -134,7 +136,7 @@ public class WriteRoutes {
             return writeService.deleteFile(id, deleteBackups, expectedRevision, ctx.queryParam("source"));
         }).query(
             ApiParam.bool("deleteBackups",
-                "Also delete all pre-write snapshots, daily backups, per-file accounting rules and dashboards (default false)"),
+                "Also delete all pre-write snapshots, daily backups, per-file accounting rules, dashboards and benchmarks (default false)"),
             ApiParam.longInteger("expectedRevision",
                 "Expected file revision; fails with 409 file-changed if the file was modified in the meantime", 1),
             SOURCE);
@@ -262,6 +264,13 @@ public class WriteRoutes {
         api.put("/api/v1/files/{id}/dashboards", DashboardsResponse.class, ctx ->
             writeService.saveDashboards(ctx.pathParam("id"), parseBody(ctx, SaveDashboardsRequest.class))
         ).body(SaveDashboardsRequest.class);
+
+        api.get("/api/v1/files/{id}/benchmarks", BenchmarksResponse.class, ctx ->
+            writeService.getBenchmarks(ctx.pathParam("id")));
+
+        api.put("/api/v1/files/{id}/benchmarks", BenchmarksResponse.class, ctx ->
+            writeService.saveBenchmarks(ctx.pathParam("id"), parseBody(ctx, SaveBenchmarksRequest.class))
+        ).body(SaveBenchmarksRequest.class);
 
         if (importService != null) {
             api.post("/api/v1/files/{id}/import/pdf", ImportResponse.class, ctx -> {
