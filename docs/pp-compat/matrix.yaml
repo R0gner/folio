@@ -2701,7 +2701,6 @@ features:
     status: partial
     since: 0.3.4
     note: Monats- und Jahresrenditen über /performance/monthly
-    note: keine periodischen Renditen
   sources:
   - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
   - 'core: Aggregation'
@@ -3277,8 +3276,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.4
+    note: Monats- und Jahresrenditen auf der Performance-Seite; Erträge, Investitionen, Steuern, Gebühren und Überrendite fehlen
   edit:
     status: n/a
     since: null
@@ -3354,8 +3354,9 @@ features:
   weight: 1
   pp_since: '0.83'
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.4
+    note: Gewinner und Verlierer auf der Performance-Seite; übrige Widgets fehlen
   edit:
     status: n/a
     since: null
