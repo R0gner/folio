@@ -64,6 +64,7 @@ import type {
   WatchlistsResponse,
   ClientFiltersResponse,
   ReportingPeriodsResponse,
+  RiskReport,
 } from './types';
 import type {
   ChangesetRequest,
@@ -499,6 +500,21 @@ export const api = {
             currency: params?.currency,
             prices: params?.prices,
             costMethod: params?.costMethod,
+          })}`,
+        ),
+
+  getRisk: (fileId: string, params?: CommonQueryParams) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<RiskReport>(
+          `files/${encodeURIComponent(fileId)}/performance-risk/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<RiskReport>(
+          `/files/${encodeURIComponent(fileId)}/performance/risk${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+            prices: params?.prices,
           })}`,
         ),
 

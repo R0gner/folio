@@ -281,6 +281,14 @@ export function formatShares(
   }).format(value);
 }
 
+/** A plain ratio that is neither an amount nor a percentage (Sharpe ratio). */
+export function formatRatio(value: number | null | undefined, locale: DisplayLocale): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  return numberFormat(resolveIntlLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+}
+
 /** An amount or share count without a unit (activity log values): grouped, at most 2 decimals. */
 export function formatPlainNumber(value: number, locale: DisplayLocale): string {
   if (areAmountsHidden(locale)) return hidden(value);

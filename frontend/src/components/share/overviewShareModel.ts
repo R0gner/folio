@@ -17,8 +17,11 @@ interface OverviewShareInput {
   comparison?: { portfolioColor: string; lines: readonly ChartBenchmark[]; chips: readonly BenchmarkChip[] };
 }
 
-const AMOUNTS: readonly KpiMetric[] = ['totalValue', 'absoluteGain'];
-const FIGURES: Record<OverviewShareInput['mode'], readonly KpiMetric[]> = {
+/** The overview report carries the maximum drawdown itself, so the image needs no risk report. */
+type ShareMetric = KpiMetric | 'maxDrawdown';
+
+const AMOUNTS: readonly ShareMetric[] = ['totalValue', 'absoluteGain'];
+const FIGURES: Record<OverviewShareInput['mode'], readonly ShareMetric[]> = {
   value: ['totalValue', 'absoluteGain', 'ttwror', 'irr', 'maxDrawdown'],
   percent: ['ttwror', 'irr', 'maxDrawdown', 'totalValue', 'absoluteGain'],
 };
@@ -27,11 +30,15 @@ const FIGURES: Record<OverviewShareInput['mode'], readonly KpiMetric[]> = {
 export function overviewShareModel({ report, series, mode, subtitle, comparison }: OverviewShareInput, t: TFunction): ShareModel {
   const dates = series.map((p) => p.date);
   const returns = series.map((p) => p.accumulatedReturn);
-  const figure = (metric: KpiMetric): ShareFigure => ({
+  const read = (metric: ShareMetric, locale: DisplayLocale) =>
+    metric === 'maxDrawdown'
+      ? { value: formatPercent(report.kpis.maxDrawdown, locale, { isRatio: true }) }
+      : kpiFigure(metric, { report, locale, t });
+  const figure = (metric: ShareMetric): ShareFigure => ({
     label: t(`dashboards.kpis.${metric}`),
     amount: AMOUNTS.includes(metric),
-    trend: kpiFigure(metric, { report, locale: 'en', t }).trend,
-    text: (locale) => kpiFigure(metric, { report, locale, t }).value,
+    trend: read(metric, 'en').trend,
+    text: (locale) => read(metric, locale).value,
   });
   const returnRow = (id: string, name: string, color: string, value: number | null | undefined): ShareRow => ({
     id,

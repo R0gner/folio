@@ -163,6 +163,11 @@ public class CalculationService {
             client -> adapter.computeContributors(fileId, client, filter, from, to, currency));
     }
 
+    public RiskReport getRisk(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "risk", filter, from, to, currency, null,
+            client -> adapter.computeRisk(fileId, client, filter, from, to, currency));
+    }
+
     public SecurityPerformanceReport getSecurityPerformance(String fileId, String filter, LocalDate from, LocalDate to,
                                                             String currency, String costMethod) {
         String extra = costMethod != null ? costMethod : "fifo";

@@ -176,5 +176,33 @@
       "ttwror" : -0.18497767,
       "closed" : false
     } ]
+  },
+  "risk" : {
+    "maxDrawdown" : -0.03123554,
+    "maxDrawdownHigh" : "2025-05-08",
+    "maxDrawdownLow" : "2025-07-23",
+    "maxDrawdownRecovered" : "2025-10-07",
+    "longestDrawdown" : {
+      "from" : "2025-05-08",
+      "to" : "2025-10-07",
+      "days" : 152,
+      "open" : false
+    },
+    "longestRecovery" : {
+      "from" : "2025-07-23",
+      "to" : "2025-10-07",
+      "days" : 76,
+      "open" : false
+    },
+    "currentDrawdown" : -0.01976472,
+    "lastHigh" : "2025-11-25",
+    "lastHighReturn" : 0.02963328,
+    "highestValue" : 55685.56,
+    "highestValueDate" : "2025-12-31",
+    "volatility" : 0.02717555,
+    "volatilityAnnualized" : 0.01914022,
+    "semiVolatility" : 0.01946484,
+    "sharpeRatio" : 0.21443825,
+    "riskFreeRate" : 0.0
   }
 }

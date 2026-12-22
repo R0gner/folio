@@ -124,11 +124,12 @@ export async function createDashboard(baseUrl, fileId, depot) {
   const widgets = [
     tile('kpi', 3),
     tile('kpi', 4, { options: { metric: 'ttwror' }, period: 'Y2024', filter: depot }),
+    tile('kpi', 3, { id: 'kpi-risk', options: { metric: 'highestValue' } }),
     tile('performance', 8),
     tile('allocation', 6),
     tile('holdings', 6),
     tile('heading', 12, { title: 'Earnings' }),
-    ...[['earningsChart', 6], ['earningsList', 6], ['earningsCalendar', 12], ['costsChart', 12], ['monthly', 12], ['contributors', 12], ['calculation', 6], ['watchlist', 6], ['plans', 6]].map(([type, width]) => tile(type, width)),
+    ...[['earningsChart', 6], ['earningsList', 6], ['earningsCalendar', 12], ['costsChart', 12], ['monthly', 12], ['drawdown', 12], ['contributors', 12], ['calculation', 6], ['watchlist', 6], ['plans', 6]].map(([type, width]) => tile(type, width)),
     tile('performance', 12, { options: { mode: 'compare' } }),
     tile('note', 12, { options: { text: 'Two\nlines' } }),
     tile('from-the-future', 12),

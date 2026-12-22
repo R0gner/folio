@@ -2749,16 +2749,20 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: nur MDD % in der Übersicht; Dauer/Erholung fehlen
+    status: done
+    since: 0.4.0
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: maxDrawdown mit Von/Bis; keine Erholungszeit
+    status: done
+    since: 0.4.0
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
   - 'core: Risk.Drawdown'
@@ -2771,16 +2775,17 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: API liefert volatility seit 0.1.0
+    status: done
+    since: 0.4.0
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: volatility; keine Semivolatilität
+    status: done
+    since: 0.4.0
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/index.md'
   - 'core: Risk.Volatility'
@@ -2792,15 +2797,16 @@ features:
   weight: 1
   pp_since: '0.69'
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
   edit:
     status: open
     since: null
     note: risikofreier Zins (Client-Property)
   api:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: risikofreier Zins aus der Datei lesbar, nicht änderbar
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: WidgetFactory.SHARPE_RATIO, EditClientPropertiesDialog'
@@ -2812,15 +2818,14 @@ features:
   weight: 1
   pp_since: '0.70'
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
   edit:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
-    note: kein aktueller Drawdown, keine Drawdown-Reihe
+    status: done
+    since: 0.4.0
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: DrawdownChartWidget'
@@ -2872,15 +2877,16 @@ features:
   weight: 1
   pp_since: 0.59.1
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: Höchststand des Gesamtwerts; ATH je Wertpapier fehlt
   edit:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
-    note: kein ATH
+    status: partial
+    since: 0.4.0
+    note: Höchststand des Gesamtwerts; ATH je Wertpapier fehlt
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'core: AllTimeHigh'

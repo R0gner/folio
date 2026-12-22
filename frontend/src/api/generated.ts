@@ -619,6 +619,11 @@ export interface DividendsReport {
   payments: DividendPayment[];
 }
 
+export interface DrawdownPoint {
+  date: IsoDate;
+  drawdown: number;
+}
+
 export interface EarningsCalendar {
   years: EarningsCalendarRow[];
   monthTotals: EarningsCalendarCell[];
@@ -1487,6 +1492,42 @@ export interface RestoreResult {
   restoredBackupId: string;
   preRestoreBackupId: string;
   revision: number;
+}
+
+export interface RiskFigures {
+  maxDrawdown: number | null;
+  maxDrawdownHigh: IsoDate | null;
+  maxDrawdownLow: IsoDate | null;
+  maxDrawdownRecovered: IsoDate | null;
+  longestDrawdown: RiskSpan | null;
+  longestRecovery: RiskSpan | null;
+  currentDrawdown: number | null;
+  lastHigh: IsoDate | null;
+  lastHighReturn: number | null;
+  highestValue: number | null;
+  highestValueDate: IsoDate | null;
+  volatility: number | null;
+  volatilityAnnualized: number | null;
+  semiVolatility: number | null;
+  sharpeRatio: number | null;
+  riskFreeRate: number | null;
+}
+
+export interface RiskReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  figures: RiskFigures;
+  series: DrawdownPoint[];
+}
+
+export interface RiskSpan {
+  from: IsoDate;
+  to: IsoDate;
+  days: number;
+  open: boolean;
 }
 
 export interface SaveAccountingRulesRequest {
