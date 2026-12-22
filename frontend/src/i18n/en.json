@@ -1426,7 +1426,9 @@
     "locked": "Locked",
     "password": "Password of the file",
     "hint": "Folio does not store it and asks again after a restart.",
-    "open": "Open"
+    "open": "Open",
+    "lockedDesc": "This file is protected with a password.",
+    "useOther": "Use another file"
   },
   "notices": {
     "title": "Alerts",

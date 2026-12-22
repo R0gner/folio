@@ -758,7 +758,7 @@ export function useDeletePortfolioFileMutation() {
       const remaining = files.filter((f) => f.id !== vars.fileId);
       const nextActive = handleFileDeleted(vars.fileId, remaining);
       queryClient.removeQueries({ predicate: (q) => q.queryKey[1] === vars.fileId });
-      queryClient.setQueryData<FilesResponse>(['files'], (old) => ({ files: remaining, locked: old?.locked ?? [] }));
+      queryClient.setQueryData<FilesResponse>(['files'], (old) => ({ files: remaining, locked: (old?.locked ?? []).filter((f) => f.id !== vars.fileId) }));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['files'] }),
         queryClient.invalidateQueries({ queryKey: ['notices'] }),

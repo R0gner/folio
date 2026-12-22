@@ -1257,8 +1257,8 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
   // Two files, for the switcher: with it and the eye of hidden amounts the top bar is at its fullest.
   await context.route(/\/api\/v1\/files$/, async (route) => {
     const response = await route.fetch();
-    const { files } = await response.json();
-    await route.fulfill({ response, json: { files: [...files, { ...files[0], id: 'second' }] } });
+    const { files, locked } = await response.json();
+    await route.fulfill({ response, json: { files: [...files, { ...files[0], id: 'second' }], locked } });
   });
   const page = await context.newPage();
   const sidebar = page.locator('aside:has(nav)');
@@ -1711,8 +1711,70 @@ async function checkNewDrafts(browser, baseUrl, fileId, lists) {
 }
 
 /**
+ * Lists with many columns: the name stays in view while they scroll sideways. A security opened from the wide list
+ * leaves one value beside it, and Back returns to the list; Back closes an open account before it leaves the page.
+ */
+async function checkWideLists(browser, baseUrl, fileId) {
+  const problems = [];
+  for (const [width, height, split] of [[1280, 900, true], [820, 1100, false]]) {
+    const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', reducedMotion: 'reduce' });
+    context.setDefaultTimeout(5000);
+    await context.addInitScript((f) => {
+      localStorage.setItem('folio.fileId', f);
+      const columns = ['price', 'allTimeHigh', 'limit', 'limitDistance', 'change:1D', 'change:1W', 'change:1M', 'change:3M', 'change:6M', 'change:YTD', 'change:1Y', 'change:3Y', 'wkn', 'currency'];
+      for (const list of ['holdings', 'data.securities']) localStorage.setItem(`folio.${list}.columns`, JSON.stringify(columns));
+    }, fileId);
+    const page = await context.newPage();
+    const report = (problem) => problems.push(`${width} px: ${problem}`);
+    page.on('pageerror', (e) => report(`exception: ${e.message}`));
+    const rows = page.locator('#folio-main tbody tr[tabindex="0"]');
+    const heads = page.locator('#folio-main thead th');
+    let step;
+    try {
+      for (const route of ['/holdings', '/data/securities']) {
+        step = `scroll ${route}`;
+        await page.goto(baseUrl + route, { waitUntil: 'load' });
+        await rows.first().waitFor();
+        const scroller = page.locator('.folio-table-scroll').filter({ has: page.locator('tbody tr[tabindex="0"]') }).first();
+        // It gets wide once the prices have arrived.
+        await waitUntil(() => scroller.evaluate((el) => { el.scrollLeft = 200; return el.scrollLeft > 100; }), { label: 'more columns than fit' });
+        await waitUntil(() => rows.first().locator('td').first().evaluate((td) => getComputedStyle(td, '::after').width === '1px'), { label: 'the edge of the name column' });
+        const name = await rows.first().locator('td').first().evaluate((td) => {
+          const table = td.closest('.folio-table-scroll');
+          return { offset: td.getBoundingClientRect().left - table.getBoundingClientRect().left, background: getComputedStyle(td).backgroundColor };
+        });
+        if (Math.abs(name.offset) > 1) report(`${route}: the name column scrolls away (${name.offset} px)`);
+        if (/rgba|transparent/.test(name.background)) report(`${route}: the name column lets the others show through (${name.background})`);
+      }
+      step = 'open a security and go back';
+      await rows.first().click();
+      await page.getByLabel('ISIN', { exact: true }).waitFor();
+      if (split && (await heads.count()) > 3) report(`${await heads.count()} columns beside an open security`);
+      await page.goBack();
+      await waitUntil(async () => (await heads.count()) > 5, { label: 'the wide list' });
+      step = 'open an account and go back';
+      await page.goto(`${baseUrl}/data/accounts`, { waitUntil: 'load' });
+      await page.locator('#folio-main button[aria-expanded="false"]').first().click();
+      await page.waitForURL(/\/data\/accounts\/./);
+      await page.goBack();
+      await page.waitForURL(`${baseUrl}/data/accounts`);
+      await page.goForward();
+      await page.locator('#folio-main button[aria-expanded="true"]').first().click();
+      await page.waitForURL(`${baseUrl}/data/accounts`);
+      await page.goBack();
+      await page.waitForURL(`${baseUrl}/data/securities`);
+    } catch (e) {
+      report(`stuck at "${step}": ${e.message}`);
+    }
+    await context.close();
+  }
+  return { route: '/data/securities', combo: 'many columns, Back', problems, violations: [] };
+}
+
+/**
  * A password protected file: locked in the switcher, opened with its password there, locked again once its password
- * changes outside Folio. The browser keeps no password.
+ * changes outside Folio: then, and after a new start, Folio asks for it and shows no other file unasked. Locked, it can
+ * be downloaded and deleted. The browser keeps no password.
  */
 async function checkLockedFile(browser, baseUrl, fileId, dataDir) {
   const file = path.join(dataDir, 'protected.portfolio');
@@ -1756,6 +1818,31 @@ async function checkLockedFile(browser, baseUrl, fileId, dataDir) {
       const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
       if (!stored.includes('"folio.fileId":"protected"')) problems.push(`${viewport}: the opened file is not the active one`);
       if (/secret|nope/.test(stored)) problems.push(`${viewport}: the browser stored the password`);
+      step = 'locked again while it is shown';
+      writeProtectedFile(file, `${password} changed`);
+      await waitUntil(locked, { label: 'the file locked again' });
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+      const screen = page.getByRole('main').filter({ has: page.getByRole('heading', { name: 'protected.portfolio' }) });
+      const askedAgain = screen.getByLabel('Password of the file');
+      await askedAgain.waitFor({ timeout: 20_000 });
+      step = 'a new start asks for the password of the file used last';
+      await page.goto(`${baseUrl}/holdings`, { waitUntil: 'load' });
+      await askedAgain.waitFor();
+      if (await page.locator('#folio-main').count()) problems.push(`${viewport}: another file is shown in place of the locked one`);
+      step = 'use another file';
+      await screen.getByRole('button').filter({ hasNotText: 'Open' }).first().click();
+      await page.locator('#folio-main').waitFor();
+      if (!phone) continue;
+      step = 'download and delete the locked file';
+      await page.goto(`${baseUrl}/data/files/protected`, { waitUntil: 'load' });
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).click()]);
+      if (!fs.readFileSync(await download.path()).equals(fs.readFileSync(file))) problems.push('the download is not the file on disk');
+      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      const confirm = page.getByRole('dialog');
+      await confirm.getByRole('textbox').fill('protected.portfolio');
+      await confirm.getByRole('button', { name: /^Delete/ }).click();
+      await confirm.waitFor({ state: 'detached' });
+      if (fs.existsSync(file) || (await locked())) problems.push('the locked file was not deleted');
     } catch (e) {
       problems.push(`${viewport}: stuck at "${step}": ${e.message}`);
     }
@@ -2218,6 +2305,7 @@ try {
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
       routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
       launched && routeList.includes('/dividends') ? checkDividendTotal(browser, baseUrl, fileId) : [],
+      security && routeList.includes('/data/securities') ? checkWideLists(browser, baseUrl, fileId) : [],
       READ_ONLY ? [] : checkNewDrafts(browser, baseUrl, fileId, NEW_DRAFTS.filter((list) => routeList.includes(list))),
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       wizard ? checkNewSecurityDesktop(browser, baseUrl, fileId, security) : [],

@@ -34,6 +34,7 @@ export function MaskLayout({
   editor,
   selected,
   emptyHint,
+  fullList = false,
   asideWidth = { initial: 300, min: 220, max: 900 },
 }: {
   /** Collection header above both panes; hidden below `lg` while an item is open. */
@@ -44,6 +45,8 @@ export function MaskLayout({
   selected: boolean;
   /** Shown in the editor pane while nothing is selected (wide screens only); leave it out while the list is empty. */
   emptyHint?: string;
+  /** The list has columns: it takes the full width while nothing is selected. */
+  fullList?: boolean;
   /** Optional width constraints for the left list pane on `>= lg`. */
   asideWidth?: { initial: number; min: number; max: number };
 }) {
@@ -65,7 +68,7 @@ export function MaskLayout({
         asideClassName={cn(selected && 'hidden lg:block')}
         aside={<PageSection>{list}</PageSection>}
       >
-        <div className={cn('min-w-0 lg:sticky lg:top-[4.5rem] lg:self-start', !selected && 'hidden lg:block')}>
+        {(selected || !fullList) && <div className={cn('min-w-0 lg:sticky lg:top-[4.5rem] lg:self-start', !selected && 'hidden lg:block')}>
           {selected && <TabletBack />}
           {selected ? (
             editor
@@ -76,7 +79,7 @@ export function MaskLayout({
               </Card>
             )
           )}
-        </div>
+        </div>}
       </SplitView>
     </>
   );

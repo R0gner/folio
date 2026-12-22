@@ -9,8 +9,8 @@ import { cn } from '@/lib/cn';
 interface SplitViewProps {
   /** The resizable side pane (a list, a panel). Without it the main pane takes the full width. */
   aside: ReactNode;
-  /** The main pane; it takes the rest of the width. */
-  children: ReactNode;
+  /** The main pane; it takes the rest of the width. Without it the side pane takes the full width. */
+  children?: ReactNode;
   /** Local storage key that remembers the side pane's width. */
   storageKey: string;
   /** Width in px: default, smallest and largest. */
@@ -39,7 +39,7 @@ export const SplitView = forwardRef<HTMLDivElement, SplitViewProps>(function Spl
   const side = aside ? (
     <div className={cn('relative min-w-0', asideClassName)}>
       {aside}
-      <ResizeHandle width={width} limits={limits} asideEnd={asideEnd} onChange={setWidth} />
+      {children && <ResizeHandle width={width} limits={limits} asideEnd={asideEnd} onChange={setWidth} />}
     </div>
   ) : null;
   return (
@@ -47,7 +47,7 @@ export const SplitView = forwardRef<HTMLDivElement, SplitViewProps>(function Spl
       ref={ref}
       className={cn(
         'lg:grid lg:gap-5',
-        side && (asideEnd ? 'lg:grid-cols-[minmax(0,1fr)_min(var(--split-w),65%)]' : 'lg:grid-cols-[min(var(--split-w),65%)_minmax(0,1fr)]'),
+        side && children && (asideEnd ? 'lg:grid-cols-[minmax(0,1fr)_min(var(--split-w),65%)]' : 'lg:grid-cols-[min(var(--split-w),65%)_minmax(0,1fr)]'),
         className,
       )}
       style={{ ...style, ['--split-w' as string]: `${width}px` }}

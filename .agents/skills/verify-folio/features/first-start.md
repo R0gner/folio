@@ -26,7 +26,7 @@ Preconditions:
 
 ## Gotchas
 
-- After a restart a password protected file is locked again (Folio stores no file passwords, except those given in `FOLIO_FILE_PASSWORDS`). When no other file is open, the welcome screen shows its name with a password field above the import card.
+- After a restart a password protected file is locked again (Folio stores no file passwords, except those given in `FOLIO_FILE_PASSWORDS`). When no other file is open, the welcome screen shows its name with a password field above the import card. Is another file open, see `file-locked-screen` in [files-management.md](files-management.md).
 - Once one file exists, the welcome screen is gone; further files are added in the Files mask (`/data/files`, `New file`, see `files-management.md`).
 - Create is two calls (create file, then changeset): if the changeset fails, the empty file already exists. Pressing Create again with the same name and currency only applies depot/account to that file (no `file-exists`); after a reload or a name change the empty file stays and opens normally.
 - File ids keep non-ASCII letters transliterated (`Ölfeld-Ä` -> `oelfeld-ae`, `Café` -> `cafe`); files whose id changed with this rule get their activity log, backups and rules moved to the new id at startup.

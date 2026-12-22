@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { IsoDate, PortfolioFileSummary, ReportingPeriod, TaxonomyDetail, Timeframe, TimeframeKey } from '@/api/types';
+import type { IsoDate, LockedPortfolioFile, PortfolioFileSummary, ReportingPeriod, TaxonomyDetail, Timeframe, TimeframeKey } from '@/api/types';
 import { timeframeStart, todayIsoDate } from '@/lib/dates';
 import type { DisplayLocale, SupportedLocale } from '@/lib/format';
 
@@ -41,7 +41,9 @@ export function pastPeriodEnd(dateRange: { to: IsoDate }): IsoDate | undefined {
 
 export interface PortfolioContextValue {
   files: PortfolioFileSummary[];
-  setFiles: (files: PortfolioFileSummary[]) => void;
+  setFiles: (files: PortfolioFileSummary[], locked: readonly LockedPortfolioFile[]) => void;
+  /** The file of this tab while it waits for its password: no other file takes its place unasked. */
+  lockedFile: LockedPortfolioFile | null;
   selectedFileId: string | null;
   selectedFile: PortfolioFileSummary | null;
   setSelectedFileId: (id: string) => void;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import type { PortfolioFileSummary, TaxonomyDetail, Timeframe } from '@/api/types';
+import type { LockedPortfolioFile, PortfolioFileSummary, TaxonomyDetail, Timeframe } from '@/api/types';
 import { useAuth } from '@/hooks/useAuth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -89,6 +89,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation();
   const [files, setFilesState] = useState<PortfolioFileSummary[]>([]);
   const [selectedFileId, setSelectedFileIdState] = useState<string | null>(() => storedFiles()[0] ?? null);
+  const [locked, setLocked] = useState<readonly LockedPortfolioFile[]>([]);
   const { authenticated } = useAuth();
   const [depotFilter, setDepotFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
@@ -153,15 +154,14 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     setAppLanguage(lang);
   }, []);
 
-  const setFiles = useCallback((incoming: PortfolioFileSummary[]) => {
+  const setFiles = useCallback((incoming: PortfolioFileSummary[], incomingLocked: readonly LockedPortfolioFile[]) => {
     setFilesState(incoming);
+    setLocked(incomingLocked);
     if (incoming.length > 0) {
-      setSelectedFileIdState((current) => {
-        if (current && incoming.some((f) => f.id === current)) {
-          return current;
-        }
-        return storedFiles().find((id) => incoming.some((f) => f.id === id)) ?? incoming[0].id;
-      });
+      const exists = (id: string) => incoming.some((f) => f.id === id) || incomingLocked.some((f) => f.id === id);
+      setSelectedFileIdState((current) =>
+        current && exists(current) ? current : (storedFiles().find(exists) ?? incoming[0].id),
+      );
     } else {
       setSelectedFileIdState(null);
     }
@@ -174,9 +174,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     storeFile(id);
   }, []);
 
+  const lockedFile = locked.find((f) => f.id === selectedFileId) ?? null;
   const selectedFile = useMemo(
-    () => files.find((f) => f.id === selectedFileId) ?? files[0] ?? null,
-    [files, selectedFileId],
+    () => (lockedFile ? null : (files.find((f) => f.id === selectedFileId) ?? files[0] ?? null)),
+    [files, lockedFile, selectedFileId],
   );
 
   const activeFileId = selectedFile?.id ?? null;
@@ -297,6 +298,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     () => ({
       files,
       setFiles,
+      lockedFile,
       selectedFileId: activeFileId,
       selectedFile,
       setSelectedFileId,
@@ -335,6 +337,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [
       files,
       setFiles,
+      lockedFile,
       activeFileId,
       selectedFile,
       setSelectedFileId,

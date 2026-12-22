@@ -12,7 +12,7 @@ needed: it recognises an encrypted file, says when a password is wrong, and save
 
 1. **A locked file is listed apart.** `GET /files` has `locked` (id and name) beside `files`. A file summary always
    has numbers, so nobody has to handle a file without any. Every other call for a locked file answers
-   `423 file-locked`.
+   `423 file-locked`, except what needs no look inside: downloading it as it is, deleting it, listing its backups.
 2. **Open for all, in memory only.** `POST /files/{id}/unlock` opens the file on the server, for every browser and
    agent, until Folio restarts. Folio needs the password to save, so it stays in the memory of the process. It is
    never written, logged or repeated in an answer. After a restart the file is locked again; who does not want that
@@ -28,6 +28,6 @@ needed: it recognises an encrypted file, says when a password is wrong, and save
 ## Consequences
 
 - After a restart a locked file gets no prices and no planned bookings until somebody opens it. An alert says so.
-- Setting, changing or removing a password stays with PP desktop. So does closing a file again without a restart, and
-  a locked file cannot be deleted or downloaded in Folio.
+- Setting, changing or removing a password stays with PP desktop. So does closing a file again without a restart.
+- The web UI never replaces a locked file by another one unasked: whoever used it last is asked for its password.
 - The password travels like everything else: use HTTPS outside the own network.

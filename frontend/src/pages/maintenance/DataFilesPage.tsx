@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRightLeft, Check, Download, FileText, Info, Lock } from 'lucide-react';
+import { ArrowRightLeft, Check, Download, FileText, Info, Lock, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LockedPortfolioFile, PortfolioFileSummary } from '@/api/types';
 import { FileUnlockForm, PortfolioFileImport } from '@/components/domain/FileUnlock';
@@ -57,6 +57,19 @@ export function DataFilesPage() {
   const file = files.find((f) => f.id === target);
   const lockedFile = locked.find((f) => f.id === target);
 
+  const onDeleted: OnFileDeleted = (deletedName, remainingCount, nextActiveName) => {
+    if (remainingCount === 0) {
+      navigate('/', { replace: true });
+      return;
+    }
+    setToast(
+      nextActiveName
+        ? t('data.files.deletedActiveToast', { name: deletedName, next: nextActiveName })
+        : t('data.files.deletedToast', { name: deletedName }),
+    );
+    navigate(dataFilePath(), { replace: true });
+  };
+
   return (
     <Page>
       <MaskLayout
@@ -83,30 +96,9 @@ export function DataFilesPage() {
           target === NEW ? (
             <NewFile onCreated={(id) => navigate(dataFilePath(id), { replace: true })} onCancel={() => open()} />
           ) : file ? (
-            <FileEditor
-              key={file.id}
-              file={file}
-              onDeleted={(deletedName, remainingCount, nextActiveName) => {
-                if (remainingCount === 0) {
-                  navigate('/', { replace: true });
-                  return;
-                }
-                setToast(
-                  nextActiveName
-                    ? t('data.files.deletedActiveToast', { name: deletedName, next: nextActiveName })
-                    : t('data.files.deletedToast', { name: deletedName }),
-                );
-                navigate(dataFilePath(), { replace: true });
-              }}
-            />
+            <FileEditor key={file.id} file={file} onDeleted={onDeleted} />
           ) : lockedFile ? (
-            <MaskFrame
-              key={lockedFile.id}
-              title={lockedFile.name}
-              subtitle={<p className="mt-0.5 text-xs text-fg-muted">{t('fileUnlock.locked')}</p>}
-            >
-              <FileUnlockForm mask file={lockedFile} />
-            </MaskFrame>
+            <LockedFileMask key={lockedFile.id} file={lockedFile} onDeleted={onDeleted} />
           ) : (
             target && <MutationError mutation={{ isError: true, error: new Error(t('data.files.notFound')) }} />
           )
@@ -165,18 +157,65 @@ function FileList({
   );
 }
 
-function FileEditor({
-  file,
-  onDeleted,
-}: {
-  file: PortfolioFileSummary;
-  onDeleted: (deletedName: string, remainingCount: number, nextActiveName: string | null) => void;
-}) {
+type OnFileDeleted = (deletedName: string, remainingCount: number, nextActiveName: string | null) => void;
+
+const downloadPath = (fileId: string) => `/api/v1/files/${encodeURIComponent(fileId)}/download`;
+
+/** What Folio keeps beside a file, as the delete dialog names it. */
+function useKeptBesideFile(fileId: string) {
+  const query = useFileBackupsQuery(fileId);
+  return {
+    backupsLoaded: query.isSuccess,
+    snapshotsCount: query.data?.backups.length ?? 0,
+    dailyBackupsCount: query.data?.dailyBackupsCount ?? 0,
+    hasCustomRules: query.data?.hasCustomAccountingRules ?? false,
+  };
+}
+
+/** A locked file can be opened, downloaded as it is (encrypted) and deleted. */
+function LockedFileMask({ file, onDeleted }: { file: LockedPortfolioFile; onDeleted: OnFileDeleted }) {
+  const { t } = useTranslation();
+  const writeLock = useWriteLockReason();
+  const kept = useKeptBesideFile(file.id);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  return (
+    <>
+      <MaskFrame
+        title={file.name}
+        subtitle={<p className="mt-0.5 text-xs text-fg-muted">{t('fileUnlock.locked')}</p>}
+        actions={
+          <Button type="button" variant="secondary" size="sm" asChild>
+            <a href={downloadPath(file.id)} download>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('data.files.download')}
+            </a>
+          </Button>
+        }
+      >
+        <FileUnlockForm
+          mask
+          file={file}
+          aside={
+            !writeLock && (
+              <Button type="button" variant="danger" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {t('data.delete')}
+              </Button>
+            )
+          }
+        />
+      </MaskFrame>
+      <FileDeleteDialog open={deleteOpen} onOpenChange={setDeleteOpen} file={file} isActive={false} {...kept} onDeleted={onDeleted} />
+    </>
+  );
+}
+
+function FileEditor({ file, onDeleted }: { file: PortfolioFileSummary; onDeleted: OnFileDeleted }) {
   const { t } = useTranslation();
   const openSection = useOpenSection();
   const { selectedFileId, setSelectedFileId, locale } = usePortfolio();
   const mutation = useDataChangesMutation(file.id);
-  const backupsQuery = useFileBackupsQuery(file.id);
+  const kept = useKeptBesideFile(file.id);
   const writeLock = useWriteLockReason();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -186,19 +225,14 @@ function FileEditor({
   const isActive = file.id === selectedFileId;
   const currencies = useMemo(() => currencyOptions([file.baseCurrency]), [file.baseCurrency]);
 
-  const snapshotsCount = backupsQuery.data?.backups.length ?? 0;
-  const dailyBackupsCount = backupsQuery.data?.dailyBackupsCount ?? 0;
-  const totalBackupsCount = snapshotsCount + dailyBackupsCount;
-  const hasCustomRules = backupsQuery.data?.hasCustomAccountingRules ?? false;
   const modifiedDate = formatDate(asIsoDate(file.lastModified.slice(0, 10)), locale);
-  const downloadHref = `/api/v1/files/${encodeURIComponent(file.id)}/download`;
 
   const facts: [string, string][] = [
     [t('data.files.securities'), String(file.securitiesCount)],
     [t('data.files.accounts'), String(file.accountsCount)],
     [t('data.files.depots'), String(file.portfoliosCount)],
     [t('data.files.bookingsLabel'), String(file.transactionsCount)],
-    [t('data.files.backupsLabel'), backupsQuery.isSuccess ? String(totalBackupsCount) : '–'],
+    [t('data.files.backupsLabel'), kept.backupsLoaded ? String(kept.snapshotsCount + kept.dailyBackupsCount) : '–'],
     [t('data.files.modified'), modifiedDate],
   ];
 
@@ -236,7 +270,7 @@ function FileEditor({
               </Button>
             )}
             <Button type="button" variant="secondary" size="sm" asChild>
-              <a href={downloadHref} download>
+              <a href={downloadPath(file.id)} download>
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('data.files.download')}
               </a>
@@ -292,10 +326,7 @@ function FileEditor({
         onOpenChange={setDeleteOpen}
         file={file}
         isActive={isActive}
-        backupsLoaded={backupsQuery.isSuccess}
-        snapshotsCount={snapshotsCount}
-        dailyBackupsCount={dailyBackupsCount}
-        hasCustomRules={hasCustomRules}
+        {...kept}
         onDeleted={onDeleted}
       />
     </>
@@ -315,13 +346,13 @@ function FileDeleteDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  file: PortfolioFileSummary;
+  file: PortfolioFileSummary | LockedPortfolioFile;
   isActive: boolean;
   backupsLoaded: boolean;
   snapshotsCount: number;
   dailyBackupsCount: number;
   hasCustomRules: boolean;
-  onDeleted: (deletedName: string, remainingCount: number, nextActiveName: string | null) => void;
+  onDeleted: OnFileDeleted;
 }) {
   const { t } = useTranslation();
   const { files, selectedFileId, locale } = usePortfolio();
@@ -330,18 +361,19 @@ function FileDeleteDialog({
   const [confirmName, setConfirmName] = useState('');
 
   const totalBackupsCount = snapshotsCount + dailyBackupsCount;
+  // What a locked file holds is unknown, so it never counts as empty.
+  const content = 'baseCurrency' in file ? file : null;
   // Fail safe to Stage 2 while backup metadata is still loading.
   const isEmpty =
     backupsLoaded &&
-    file.transactionsCount === 0 &&
-    file.securitiesCount === 0 &&
+    content?.transactionsCount === 0 &&
+    content.securitiesCount === 0 &&
     totalBackupsCount === 0 &&
     !hasCustomRules;
 
   const nameMatches = confirmName.trim() === file.name;
   const busy = deleteMutation.isPending;
-  const modifiedDate = formatDate(asIsoDate(file.lastModified.slice(0, 10)), locale);
-  const downloadHref = `/api/v1/files/${encodeURIComponent(file.id)}/download`;
+  const downloadHref = downloadPath(file.id);
   const dotIdx = file.name.lastIndexOf('.');
   const fileExt = dotIdx > 0 ? file.name.slice(dotIdx) : '.portfolio';
 
@@ -366,7 +398,7 @@ function FileDeleteDialog({
       await deleteMutation.mutateAsync({
         fileId: file.id,
         deleteBackups: removeBackups,
-        expectedRevision: file.revision,
+        expectedRevision: content?.revision,
       });
       setDeleteBackups(false);
       setConfirmName('');
@@ -377,7 +409,7 @@ function FileDeleteDialog({
     }
   };
 
-  if (isEmpty) {
+  if (content && isEmpty) {
     return (
       <ConfirmDialog
         open={open}
@@ -402,18 +434,18 @@ function FileDeleteDialog({
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
               <div>
                 <dt className="text-fg-muted">{t('data.files.bookingsLabel')}</dt>
-                <dd className="tabular-nums font-medium text-fg">{file.transactionsCount}</dd>
+                <dd className="tabular-nums font-medium text-fg">{content.transactionsCount}</dd>
               </div>
               <div>
                 <dt className="text-fg-muted">{t('data.files.securities')}</dt>
-                <dd className="tabular-nums font-medium text-fg">{file.securitiesCount}</dd>
+                <dd className="tabular-nums font-medium text-fg">{content.securitiesCount}</dd>
               </div>
               <div>
                 <dt className="text-fg-muted">{t('data.files.accountsAndDepots')}</dt>
                 <dd className="tabular-nums font-medium text-fg">
                   {[
-                    t('data.files.accountsCount', { count: file.accountsCount }),
-                    t('data.files.depotsCount', { count: file.portfoliosCount }),
+                    t('data.files.accountsCount', { count: content.accountsCount }),
+                    t('data.files.depotsCount', { count: content.portfoliosCount }),
                   ].join(' · ')}
                 </dd>
               </div>
@@ -493,20 +525,24 @@ function FileDeleteDialog({
             </Button>
           </div>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2 text-xs">
-            <div>
-              <dt className="text-fg-muted">{t('data.files.bookingsLabel')}</dt>
-              <dd className="tabular-nums font-medium text-fg">{file.transactionsCount}</dd>
-            </div>
-            <div>
-              <dt className="text-fg-muted">{t('data.files.securities')}</dt>
-              <dd className="tabular-nums font-medium text-fg">{file.securitiesCount}</dd>
-            </div>
-            <div>
-              <dt className="text-fg-muted">{t('data.files.accountsAndDepots')}</dt>
-              <dd className="tabular-nums font-medium text-fg">
-                {`${file.accountsCount} · ${file.portfoliosCount}`}
-              </dd>
-            </div>
+            {content && (
+              <>
+                <div>
+                  <dt className="text-fg-muted">{t('data.files.bookingsLabel')}</dt>
+                  <dd className="tabular-nums font-medium text-fg">{content.transactionsCount}</dd>
+                </div>
+                <div>
+                  <dt className="text-fg-muted">{t('data.files.securities')}</dt>
+                  <dd className="tabular-nums font-medium text-fg">{content.securitiesCount}</dd>
+                </div>
+                <div>
+                  <dt className="text-fg-muted">{t('data.files.accountsAndDepots')}</dt>
+                  <dd className="tabular-nums font-medium text-fg">
+                    {`${content.accountsCount} · ${content.portfoliosCount}`}
+                  </dd>
+                </div>
+              </>
+            )}
             <div>
               <dt className="text-fg-muted">{t('data.files.backupsLabel')}</dt>
               <dd className="tabular-nums font-medium text-fg">{backupSummary}</dd>
@@ -517,10 +553,14 @@ function FileDeleteDialog({
                 {hasCustomRules ? t('data.files.rulesCustom') : t('data.files.rulesDefault')}
               </dd>
             </div>
-            <div>
-              <dt className="text-fg-muted">{t('data.files.modified')}</dt>
-              <dd className="tabular-nums font-medium text-fg">{modifiedDate}</dd>
-            </div>
+            {content && (
+              <div>
+                <dt className="text-fg-muted">{t('data.files.modified')}</dt>
+                <dd className="tabular-nums font-medium text-fg">
+                  {formatDate(asIsoDate(content.lastModified.slice(0, 10)), locale)}
+                </dd>
+              </div>
+            )}
           </dl>
           <Button type="button" variant="secondary" size="sm" className="w-full sm:hidden" asChild>
             <a href={downloadHref} download>

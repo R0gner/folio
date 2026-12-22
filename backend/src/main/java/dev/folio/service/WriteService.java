@@ -329,9 +329,8 @@ public class WriteService {
         PersistenceService.DeleteFileResult res;
         newFileLock.lock();
         try {
-            ManagedPortfolio managed = registry.require(fileId);
-            managed.lock().writeLock().lock();
-            try {
+            PersistenceService.DeleteFileResult[] done = new PersistenceService.DeleteFileResult[1];
+            PortfolioRegistry.WriteAction<Void> deletion = managed -> {
                 if (managed.isDeleted()) {
                     throw new PortfolioNotFoundException(ErrorCode.FILE_NOT_FOUND, java.util.Map.of("file", fileId),
                         "No portfolio file with id '" + fileId + "' is registered.");
@@ -343,15 +342,24 @@ public class WriteService {
                         "Portfolio '" + fileId + "' changed (expected revision " + expectedRevision
                             + ", current " + managed.revision() + ").");
                 }
-                res = persistence.deleteFile(
+                done[0] = persistence.deleteFile(
                     managed,
                     deleteBackups,
                     () -> registry.unregisterUnderWriteLock(managed),
                     accountingRules
                 );
-            } finally {
-                managed.lock().writeLock().unlock();
+                return null;
+            };
+            if (!registry.deleteLocked(fileId, deletion)) {
+                ManagedPortfolio managed = registry.require(fileId);
+                managed.lock().writeLock().lock();
+                try {
+                    deletion.apply(managed);
+                } finally {
+                    managed.lock().writeLock().unlock();
+                }
             }
+            res = done[0];
         } finally {
             newFileLock.unlock();
         }
@@ -389,8 +397,15 @@ public class WriteService {
         );
     }
 
-    /** The file exactly as it is on disk; read under the file's read lock so no save is half-way. */
-    public Download download(String fileId) {
+    /**
+     * The file exactly as it is on disk; read under the file's read lock so no save is half-way. Folio never writes a
+     * locked one, so that needs no lock, and it stays encrypted.
+     */
+    public Download download(String fileId) throws IOException {
+        if (registry.isLocked(fileId)) {
+            java.nio.file.Path file = registry.pathOf(fileId);
+            return new Download(file.getFileName().toString(), java.nio.file.Files.readAllBytes(file));
+        }
         return registry.readLocked(fileId, m -> {
             try {
                 return new Download(m.path().getFileName().toString(), java.nio.file.Files.readAllBytes(m.path()));
@@ -547,32 +562,32 @@ public class WriteService {
 
     /**
      * A pre-write snapshot with the audit entry of the write that took it ({@code trigger}, null when the
-     * log no longer holds it).
+     * log no longer holds it or the file is locked).
      */
     public record BackupItem(String backupId, java.time.Instant createdAt, long sizeBytes, String sha256,
                              @Nullable AuditLogService.AuditEntry trigger) {}
 
     public List<BackupItem> listBackups(String fileId) throws IOException {
-        ManagedPortfolio managed = registry.require(fileId);
-        List<BackupInfo> backups = persistence.listBackups(managed.path().getParent(), fileId);
-        java.util.Map<String, AuditLogService.AuditEntry> triggers = auditLog.entriesByBackupId(fileId);
+        List<BackupInfo> backups = persistence.listBackups(registry.pathOf(fileId).getParent(), fileId);
+        // The log names what is in the file, which stays closed as long as the file is locked.
+        java.util.Map<String, AuditLogService.AuditEntry> triggers =
+            registry.isLocked(fileId) ? java.util.Map.of() : auditLog.entriesByBackupId(fileId);
         return backups.stream()
             .map(b -> new BackupItem(b.backupId(), b.createdAt(), b.sizeBytes(), b.sha256(), triggers.get(b.backupId())))
             .toList();
     }
 
     public int dailyBackupsCount(String fileId) {
-        ManagedPortfolio managed = registry.require(fileId);
-        return FileSidecars.dailyBackupCount(managed.path().getParent(), fileId);
+        return FileSidecars.dailyBackupCount(registry.pathOf(fileId).getParent(), fileId);
     }
 
     public boolean hasCustomAccountingRules(String fileId) {
-        registry.require(fileId);
+        registry.pathOf(fileId);
         return accountingRules.hasCustomFileRules(fileId);
     }
 
     public int auditEntriesCount(String fileId) throws IOException {
-        registry.require(fileId);
+        registry.pathOf(fileId);
         return auditLog.count(fileId);
     }
 

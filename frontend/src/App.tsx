@@ -15,6 +15,7 @@ import { ApiError } from '@/api/client';
 import { RouteErrorBoundary } from '@/components/domain/RouteErrorBoundary';
 import { QueryError } from '@/components/ui/QueryState';
 import { AppShell } from '@/components/layout/AppShell';
+import { LockedFileScreen } from '@/components/layout/LockedFileScreen';
 import { LoginScreen } from '@/components/layout/LoginScreen';
 import { WelcomeScreen } from '@/components/layout/WelcomeScreen';
 import { Button } from '@/components/ui/Button';
@@ -55,6 +56,8 @@ import { DataSecuritiesPage } from '@/pages/maintenance/DataSecuritiesPage';
 import { DataTaxonomiesPage } from '@/pages/maintenance/DataTaxonomiesPage';
 import { ImportTaxonomyPage } from '@/pages/maintenance/ImportTaxonomyPage';
 import { DataTransactionsPage } from '@/pages/maintenance/DataTransactionsPage';
+import { errorCode, retryQuery } from '@/lib/errors';
+import { openedInPlace } from '@/lib/openedInPlace';
 import { PERFORMANCE_PATH, securityPath, settingsPath } from '@/lib/routes';
 
 const queryClient: QueryClient = new QueryClient({
@@ -66,12 +69,13 @@ const queryClient: QueryClient = new QueryClient({
         void queryClient.invalidateQueries({ queryKey: ['accounts'] });
         void queryClient.invalidateQueries({ queryKey: ['client-filters'] });
       }
+      // The password of the open file was changed outside Folio: the file list says so.
+      if (errorCode(error) === 'file-locked') void queryClient.invalidateQueries({ queryKey: ['files'] });
     },
   }),
   defaultOptions: {
     queries: {
-      retry: (failureCount, error) =>
-        !(error instanceof ApiError && error.status === 401) && failureCount < 1,
+      retry: retryQuery,
       refetchOnWindowFocus: false,
     },
   },
@@ -96,19 +100,19 @@ function FolioRoutes() {
   const navigationType = useNavigationType();
   const isStandaloneGallery = location.pathname === '/dev/components';
   const { authMode, authenticated, isChecking, proxyAuthExpired, retryExternalAuth } = useAuth();
-  const { setFiles } = usePortfolio();
+  const { files, setFiles, lockedFile } = usePortfolio();
   const filesQuery = useFilesQuery();
   useRevisionSync(filesQuery.data?.files);
 
   useEffect(() => {
-    if (navigationType === 'PUSH') {
+    if (navigationType === 'PUSH' && !openedInPlace(location.state)) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-  }, [location.pathname, navigationType]);
+  }, [location.pathname, location.state, navigationType]);
 
   useEffect(() => {
-    if (filesQuery.data?.files) {
-      setFiles(filesQuery.data.files);
+    if (filesQuery.data) {
+      setFiles(filesQuery.data.files, filesQuery.data.locked);
     }
   }, [filesQuery.data, setFiles]);
 
@@ -172,6 +176,13 @@ function FolioRoutes() {
 
   if (!filesQuery.isLoading && filesQuery.data && filesQuery.data.files.length === 0) {
     return <WelcomeScreen />;
+  }
+
+  // The list has arrived, but which file this tab shows is only known after the effect above.
+  if (files.length === 0) return null;
+
+  if (lockedFile) {
+    return <LockedFileScreen key={lockedFile.id} file={lockedFile} />;
   }
 
   return (

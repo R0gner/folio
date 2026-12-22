@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type FixedColumn } from '@/components/ui/ConfigurableList';
-import type { DataTableColumn } from '@/components/ui/DataTable';
+import { SELECTED_ROW, type DataTableColumn } from '@/components/ui/DataTable';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
@@ -364,7 +364,7 @@ function WatchlistPane({
           onRowClick={(e) => openSecurity(e.uuid)}
           prefetchRow={(e) => prefetchSecurity(e.uuid)}
           getRowAriaLabel={(e) => e.name}
-          getRowClassName={(e) => (e.uuid === added ? 'bg-accent/10' : undefined)}
+          getRowClassName={(e) => (e.uuid === added ? SELECTED_ROW : undefined)}
           emptyTitle={t('watchlists.noEntries')}
           compact
           borderedTop

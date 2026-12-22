@@ -159,7 +159,7 @@ Lists all discovered `.portfolio` and `.xml` files in `FOLIO_DATA_DIR`.
   "locked": [{ "id": "private", "name": "Private.portfolio" }]
 }
 ```
-`locked`: password protected files that are not open (no matching `FOLIO_FILE_PASSWORDS` entry, nobody entered the password since Folio started, or the password was changed outside Folio). Every other request for such a file is `423` with `file-locked` (`name`).
+`locked`: password protected files that are not open (no matching `FOLIO_FILE_PASSWORDS` entry, nobody entered the password since Folio started, or the password was changed outside Folio). Such a file can be downloaded (still encrypted), deleted, and its backups listed (`trigger` is `null` then: the log names what is in the file). Every other request for it is `423` with `file-locked` (`name`).
 
 ### `POST /api/v1/files/{id}/unlock`
 Opens a locked file with `{ "password": "..." }` and returns its summary. It is then open for every client until Folio restarts; Folio keeps the password in memory to save the file with it, and never writes or logs it (ADR 0010). Wrong password → `422 file-password-wrong`; after five in a row every further try has to wait a minute, `429 file-password-attempts` (`seconds`). A file that is already open is returned as it is. Works in read-only mode. Not available over MCP.
@@ -185,7 +185,7 @@ as in `GET /files`. Audited as `FILE_IMPORTED`.
 
 ### `GET /api/v1/files/{id}/download`
 The file exactly as stored on disk (`Content-Disposition: attachment`), read under the file's read lock
-so a concurrent save is never half-way. Encrypted files stay encrypted.
+so a concurrent save is never half-way. Encrypted files stay encrypted, and a locked one can be downloaded too.
 
 ### `GET /api/v1/files/{id}/export/csv`
 Exports portfolio data as UTF-8 CSV using Portfolio Performance Core's `CSVExporter` (`Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment`, `Cache-Control: no-store`). Available in read-only mode too.
@@ -208,7 +208,7 @@ Deletes a portfolio file from `FOLIO_DATA_DIR` and unregisters it. Blocked in re
 
 Query params:
 - `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, `<id>.accounting.md`, `dashboards/<id>.json` (as `<id>.dashboards.json`), `benchmarks/<id>.json` (as `<id>.benchmarks.json`) and `live-quotes/files/<id>.json` (as `<id>.live-quotes.json`) into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, `<id>.accounting.md`, `dashboards/<id>.json`, `benchmarks/<id>.json` and `live-quotes/files/<id>.json`.
-- `expectedRevision` (integer ≥ 1, optional; the web UI always sends it): fails with `409 file-changed` if the file moved on. Also verifies the optimistic mtime/SHA-256 guard (`409 file-changed` / `409 file-missing`, allowing deletion of a known unreadable file whose on-disk SHA has not changed again).
+- `expectedRevision` (integer ≥ 1, optional; the web UI always sends it, except for a locked file, which has none): fails with `409 file-changed` if the file moved on. Also verifies the optimistic mtime/SHA-256 guard (`409 file-changed` / `409 file-missing`, allowing deletion of a known unreadable file whose on-disk SHA has not changed again).
 - `source` (audit label, default `api`; the web UI sends `web-ui`).
 
 `audit/<id>.jsonl` is **always kept** as a forensic trail with a final `FILE_DELETED` entry (`file.delete`). Per-file quote refresh failures in `quote-sources/state.json` are cleared.
