@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { ApiError } from '@/api/client';
+import { useTranslation } from 'react-i18next';
+import { useCategoryOptions } from '@/hooks/useCategoryOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useClientFiltersQuery } from '@/hooks/useQueries';
 import { scopeGroups, scopeName } from '@/lib/scopeOptions';
@@ -25,6 +27,17 @@ export function useScopeOptions() {
       loaded: Boolean(accountsData && filtersData),
     };
   }, [selectedFile, accountsData, filtersData]);
+}
+
+/** What the applied filter leaves of the portfolio, by name; null without a filter. */
+export function useFilterName(): string | null {
+  const { t } = useTranslation();
+  const { filter, depotFilter } = usePortfolio();
+  const { nameOf } = useScopeOptions();
+  const { applied, label } = useCategoryOptions();
+  if (filter === 'all') return null;
+  const parts = [depotFilter === 'all' ? null : nameOf(depotFilter), applied.length > 0 ? label : null].filter(Boolean);
+  return parts.join(' · ') || t('share.partOfPortfolio');
 }
 
 /**

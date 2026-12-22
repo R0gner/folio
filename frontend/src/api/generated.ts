@@ -189,24 +189,28 @@ export interface BatchTransactionResponse {
   warnings: WriteWarning[];
 }
 
-export interface BenchmarkSecurity {
-  securityUuid: string;
+export interface Benchmark {
+  id: string;
+  kind: 'SECURITY' | 'PORTFOLIO' | 'DEPOT' | 'DEPOT_WITH_ACCOUNT' | 'ACCOUNT' | 'GROUP' | 'CATEGORY';
+  /** Empty for the whole portfolio. */
   name: string;
 }
 
 export interface BenchmarkSeries {
-  securityUuid: string;
+  id: string;
+  kind: 'SECURITY' | 'PORTFOLIO' | 'DEPOT' | 'DEPOT_WITH_ACCOUNT' | 'ACCOUNT' | 'GROUP' | 'CATEGORY';
+  /** Empty for the whole portfolio. */
   name: string;
-  /** Day of the last value; null without prices in the period. */
+  /** Day of the last value; null without prices or holdings in the period. */
   lastDate: IsoDate | null;
-  /** Accumulated return per point of `series`; null before the first and after the last price. */
+  /** Accumulated return per point of `series`; null before the first and after the last price or holding. */
   values: (number | null)[];
 }
 
 export interface BenchmarksResponse {
   fileId: string;
   /** In the order chosen. */
-  benchmarks: BenchmarkSecurity[];
+  benchmarks: Benchmark[];
 }
 
 export interface BrokerCashInput {
@@ -1370,7 +1374,7 @@ export interface PerformanceReport {
   kpis: PerformanceKpis;
   series: PerformancePoint[];
   cashflows: CashflowDay[];
-  /** One per security in `benchmarks`, in that order. */
+  /** One per id in `benchmarks`, in that order. */
   benchmarks: BenchmarkSeries[];
 }
 
@@ -1705,8 +1709,8 @@ export interface SaveAccountingRulesRequest {
 }
 
 export interface SaveBenchmarksRequest {
-  /** Up to 3 securities of the file; replaces the stored choice. */
-  securityUuids: string[];
+  /** Up to 3 ids as in the `benchmarks` parameter of the performance; replaces the stored choice. */
+  ids: string[];
 }
 
 export interface SaveDashboardsRequest {

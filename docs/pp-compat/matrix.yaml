@@ -3717,7 +3717,7 @@ features:
   view:
     status: done
     since: 0.3.4
-    note: bis zu drei Wertpapiere im Diagramm der Übersicht, nur im Modus Rendite
+    note: bis zu drei Vergleiche im Diagramm der Übersicht, nur im Modus Rendite
   edit:
     status: n/a
     since: null
@@ -3764,15 +3764,16 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: bis zu drei Reihen (Portfolio, Depot, Depot + Konto, Konto, Gruppe, Kategorie, Wertpapier) im Diagramm der Übersicht; keine abgeleiteten/vor Steuern
   edit:
     status: n/a
     since: null
   api:
     status: partial
     since: 0.1.0
-    note: Reihen je Depot/Konto (0.1.0) und Kategorie (0.2.8) per filter; keine abgeleiteten/vor Steuern
+    note: Reihen je Depot/Konto (0.1.0) und Kategorie (0.2.8) per filter, als Vergleich per benchmarks (0.4.0); keine abgeleiteten/vor Steuern
   sources:
   - 'handbuch: en/reference/view/reports/performance/performance-chart.md'
   - 'client: PerformanceChartSeriesBuilder, DerivedDataSeries'

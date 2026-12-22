@@ -7,9 +7,11 @@ import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
 import { benchmarkView } from '@/components/domain/benchmarkView';
 import { EmptyState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { comparedSecurities } from '@/hooks/useBenchmarks';
 import { useLiveSecurities } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useBenchmarksQuery, usePerformanceQuery } from '@/hooks/useQueries';
+import { useFilterName } from '@/hooks/useScopeOptions';
 import { assignSlots } from '@/lib/benchmarks';
 import { hasPerformance } from '@/lib/performance';
 import { PERFORMANCE_PATH } from '@/lib/routes';
@@ -32,10 +34,10 @@ const OPTIONS: WidgetDefinition['options'] = [
 
 const modeOf = (options: WidgetOptions) => selectValue({ options: OPTIONS }, options, 'mode') as 'value' | 'percent' | 'compare';
 
-/** The performance, with the securities chosen on the overview where the tile compares. */
+/** The performance, with what is chosen on the overview where the tile compares. */
 function useComparedPerformance(options: WidgetOptions) {
   const chosen = useBenchmarksQuery().data?.benchmarks;
-  return usePerformanceQuery(modeOf(options) === 'compare' ? chosen?.map((b) => b.securityUuid) : undefined);
+  return usePerformanceQuery(modeOf(options) === 'compare' ? chosen?.map((b) => b.id) : undefined);
 }
 
 function PerformanceContent({ options, title, aside }: WidgetContentProps) {
@@ -43,18 +45,19 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
   const { theme } = usePortfolio();
   const { data } = useComparedPerformance(options);
   const mode = modeOf(options);
+  const filterName = useFilterName();
   const chosen = useBenchmarksQuery().data?.benchmarks;
   const comparing = mode === 'compare' && Boolean(chosen?.length);
-  useLiveSecurities(comparing && chosen ? chosen.map((b) => b.securityUuid) : []);
+  useLiveSecurities(comparing && chosen ? comparedSecurities(chosen) : []);
   const { lines, chips } = useMemo(
-    () => benchmarkView(data, chosen ?? [], assignSlots((chosen ?? []).map((b) => b.securityUuid))),
-    [data, chosen],
+    () => benchmarkView(data, chosen ?? [], assignSlots((chosen ?? []).map((b) => b.id)), t),
+    [data, chosen, t],
   );
   return (
     <>
       <WidgetHeader title={title} aside={aside} />
       {comparing && (
-        <BenchmarkChips portfolio={{ color: getChartThemeTokens(theme).accent, value: data?.kpis.ttwror }} benchmarks={chips} />
+        <BenchmarkChips portfolio={{ name: filterName, color: getChartThemeTokens(theme).accent, value: data?.kpis.ttwror }} benchmarks={chips} />
       )}
       {mode === 'compare' && chosen?.length === 0 && (
         <p className="px-3.5 pb-1.5 text-xs text-fg-muted md:px-5">{t('dashboards.compareNone')}</p>
@@ -71,6 +74,7 @@ function PerformanceContent({ options, title, aside }: WidgetContentProps) {
               series={data.series}
               cashflows={data.cashflows}
               mode={mode === 'value' ? 'value' : 'percent'}
+              portfolioName={filterName}
               benchmarks={comparing ? lines : undefined}
               currency={data.currency}
               className="h-full w-full"

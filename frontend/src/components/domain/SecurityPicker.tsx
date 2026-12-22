@@ -15,7 +15,7 @@ import { useRevealedRows } from '@/hooks/useRevealedRows';
 import { cn } from '@/lib/cn';
 import type { NewSecurityParams } from '@/lib/routes';
 
-const ROW =
+export const PICKER_ROW =
   'w-full flex items-center gap-3 min-h-[52px] px-5 py-2.5 text-left hover:bg-surface-hover active:bg-surface-hover disabled:opacity-60 focus:outline-none focus-visible:bg-surface-hover cursor-pointer';
 
 interface SecurityPickerSheetProps {
@@ -33,12 +33,27 @@ interface SecurityPickerSheetProps {
   search: Omit<NewSecurityParams, 'q'>;
 }
 
+/** Last row of a picker's list: leaves for "New security". */
+export function SearchOnlineRow({ text, search }: { text: string; search: Omit<NewSecurityParams, 'q'> }) {
+  const { t } = useTranslation();
+  const openNewSecurity = useOpenNewSecurity();
+  return (
+    <button
+      type="button"
+      onClick={() => openNewSecurity({ ...search, q: text })}
+      className={cn(PICKER_ROW, '-mx-5 w-[calc(100%+2.5rem)] border-t border-border text-sm font-medium text-accent')}
+    >
+      <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">{text ? t('securityPicker.searchOnlineFor', { text }) : t('securityPicker.searchOnline')}</span>
+    </button>
+  );
+}
+
 /** Picks a security of the file. Any other one is searched online: that leaves for "New security" and comes back. */
 export function SecurityPickerSheet(props: SecurityPickerSheetProps) {
   const { open, onOpenChange, title, offered, onPick, disabled, error, icon, search } = props;
   const { t } = useTranslation();
   const query = useInstrumentsQuery(open);
-  const openNewSecurity = useOpenNewSecurity();
   const [typed, setTyped] = useState('');
   const text = typed.trim();
 
@@ -73,7 +88,7 @@ export function SecurityPickerSheet(props: SecurityPickerSheetProps) {
                     const Icon = icon(i.uuid);
                     return (
                       <li key={i.uuid}>
-                        <button type="button" disabled={disabled} onClick={() => onPick(i.uuid)} className={cn(ROW, 'justify-between')}>
+                        <button type="button" disabled={disabled} onClick={() => onPick(i.uuid)} className={cn(PICKER_ROW, 'justify-between')}>
                           <span className="min-w-0">
                             <span className="block text-sm font-medium text-fg truncate">{i.name}</span>
                             <span className="block text-[11px] text-fg-muted truncate">
@@ -91,14 +106,7 @@ export function SecurityPickerSheet(props: SecurityPickerSheetProps) {
             )
           }
         </QueryState>
-        <button
-          type="button"
-          onClick={() => openNewSecurity({ ...search, q: text })}
-          className={cn(ROW, '-mx-5 w-[calc(100%+2.5rem)] border-t border-border text-sm font-medium text-accent')}
-        >
-          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate">{text ? t('securityPicker.searchOnlineFor', { text }) : t('securityPicker.searchOnline')}</span>
-        </button>
+        <SearchOnlineRow text={text} search={search} />
       </div>
     </BottomSheet>
   );

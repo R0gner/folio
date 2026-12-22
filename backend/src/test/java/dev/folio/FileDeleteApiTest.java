@@ -35,7 +35,7 @@ class FileDeleteApiTest {
                 "{\"content\":\"# Custom rules\\n- Keep it clean\",\"scope\":\"file\"}", 200);
             app.json("PUT", "/api/v1/files/sample/dashboards",
                 "{\"dashboards\":[{\"name\":\"Mine\"}]}", 200);
-            app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"securityUuids\":[]}", 200);
+            app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"ids\":[]}", 200);
             app.json("POST", "/api/v1/files/sample/live/yahoo-offer", "{\"securityUuids\":[]}", 200);
             Files.writeString(tempDir.resolve("accounting-rules.md"), "# Global rules");
             Path dailyDir = FileSidecars.dailyBackupDir(tempDir);
@@ -137,7 +137,7 @@ class FileDeleteApiTest {
                 "{\"content\":\"# File rules\",\"scope\":\"file\"}", 200);
             app.json("PUT", "/api/v1/files/sample/dashboards",
                 "{\"dashboards\":[{\"name\":\"Mine\"}]}", 200);
-            app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"securityUuids\":[]}", 200);
+            app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"ids\":[]}", 200);
             app.json("POST", "/api/v1/files/sample/live/yahoo-offer", "{\"securityUuids\":[]}", 200);
             Files.writeString(tempDir.resolve("accounting-rules.md"), "# Global rules");
             Path dailyDir = FileSidecars.dailyBackupDir(tempDir);

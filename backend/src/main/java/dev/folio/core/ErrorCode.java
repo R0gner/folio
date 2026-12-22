@@ -30,6 +30,7 @@ public enum ErrorCode {
     INVALID_INPUT("invalid-input"),
     DUPLICATE_TRANSACTION("duplicate-transaction"),
     INSTRUMENT_NOT_FOUND("instrument-not-found"),
+    BENCHMARK_NOT_FOUND("benchmark-not-found"),
     TAXONOMY_NOT_FOUND("taxonomy-not-found"),
     FILTER_NOT_FOUND("filter-not-found"),
     CLIENT_FILTER_NOT_FOUND("client-filter-not-found"),

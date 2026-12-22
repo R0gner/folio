@@ -254,26 +254,31 @@ public final class CoreModels {
         PerformanceKpis kpis,
         List<PerformancePoint> series,
         List<CashflowDay> cashflows,
-        @Doc("One per security in `benchmarks`, in that order.") List<BenchmarkSeries> benchmarks
+        @Doc("One per id in `benchmarks`, in that order.") List<BenchmarkSeries> benchmarks
     ) {}
 
-    /** A security as a comparison line: what it alone would have returned, in the report currency. */
+    /** A comparison line in the report currency: a security (buy and hold), or a part of the portfolio whatever the `filter`. */
     public record BenchmarkSeries(
-        String securityUuid,
-        String name,
-        @Doc("Day of the last value; null without prices in the period.") @Nullable LocalDate lastDate,
-        @Doc("Accumulated return per point of `series`; null before the first and after the last price.")
+        String id,
+        @Doc(allowed = {"SECURITY", "PORTFOLIO", "DEPOT", "DEPOT_WITH_ACCOUNT", "ACCOUNT", "GROUP", "CATEGORY"}) String kind,
+        @Doc("Empty for the whole portfolio.") String name,
+        @Doc("Day of the last value; null without prices or holdings in the period.") @Nullable LocalDate lastDate,
+        @Doc("Accumulated return per point of `series`; null before the first and after the last price or holding.")
         List<@Nullable Double> values
     ) {}
 
-    public record BenchmarkSecurity(String securityUuid, String name) {}
+    public record Benchmark(
+        String id,
+        @Doc(allowed = {"SECURITY", "PORTFOLIO", "DEPOT", "DEPOT_WITH_ACCOUNT", "ACCOUNT", "GROUP", "CATEGORY"}) String kind,
+        @Doc("Empty for the whole portfolio.") String name
+    ) {}
 
-    /** The securities a file's performance is compared with. */
-    public record BenchmarksResponse(String fileId, @Doc("In the order chosen.") List<BenchmarkSecurity> benchmarks) {}
+    /** What a file's performance is compared with. */
+    public record BenchmarksResponse(String fileId, @Doc("In the order chosen.") List<Benchmark> benchmarks) {}
 
     public record SaveBenchmarksRequest(
-        @Doc(value = "Up to 3 securities of the file; replaces the stored choice.", required = true)
-        List<String> securityUuids
+        @Doc(value = "Up to 3 ids as in the `benchmarks` parameter of the performance; replaces the stored choice.", required = true)
+        List<String> ids
     ) {}
 
     /** Returns per calendar month: one row per year from the first holding on, newest year last. */

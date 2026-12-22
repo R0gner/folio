@@ -57,7 +57,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 - **Earnings per security and year (done):** the breakdown by security splits into years or the months of a year; the chart compares up to five years as running totals.
 - **Savings plans overview (done):** amount per month, next bookings and a page per plan with everything it booked, also as a dashboard tile.
 - **Rebalancing (done):** target against actual weight per category and what to buy or sell to get there, also with an amount to invest or withdraw, as a tab of Allocation.
-- **Live Day View & Benchmarks:** `1D` on the overview and security pages shows the course of the day and the biggest movers; up to three benchmarks (also inflation) in the return chart.
+- **Live Day View & Benchmarks:** `1D` on the overview and security pages shows the course of the day and the biggest movers; up to three benchmarks (also inflation, accounts, depots, groups and categories) in the return chart.
 
 ---
 

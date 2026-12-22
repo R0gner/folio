@@ -125,6 +125,14 @@
     "comparePortfolio": "My portfolio",
     "compareRemove": "Stop comparing with {{name}}",
     "compareNoPrices": "no prices",
+    "compareNoHoldings": "nothing held",
+    "compareSearch": "Search securities, depots, categories",
+    "compareNone": "Nothing matching in this file",
+    "compareSections": {
+      "securities": "Securities",
+      "scopes": "Depots & accounts",
+      "categories": "Categories"
+    },
     "compareLimit": "At most {{max}} comparisons",
     "compareUntil": "to {{date}}",
     "transfersOf": "Transfers: {{amount}}"
@@ -1180,6 +1188,12 @@
     "preview": "Preview of the image",
     "more": "+{{count}} more",
     "partOfPortfolio": "Part of the portfolio",
+    "scopes": {
+      "depot": "Depot",
+      "depotWithAccount": "Depot with account",
+      "account": "Account",
+      "group": "Grouped accounts"
+    },
     "renderFailed": "The image could not be created.",
     "sendFailed": "That did not work. Save the image instead."
   },
@@ -1598,6 +1612,7 @@
     "file-invalid": "This is not a Portfolio Performance file (.portfolio or .xml).",
     "file-encrypted": "“{{name}}” is password protected. Save it without a password in Portfolio Performance, or set FOLIO_FILE_PASSWORDS on the server.",
     "file-too-large": "The file is larger than {{mb}} MB.",
+    "benchmark-not-found": "One of the comparisons does not exist (anymore).",
     "instrument-not-found": "This security does not exist (anymore).",
     "taxonomy-not-found": "This classification does not exist (anymore).",
     "filter-category-not-found": "The category in the filter does not exist (anymore).",

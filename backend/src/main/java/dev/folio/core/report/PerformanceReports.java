@@ -20,7 +20,6 @@ import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
-import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.CurrencyConverter;
@@ -32,7 +31,7 @@ final class PerformanceReports {
 
     private PerformanceReports() {}
 
-    static PerformanceReport performance(ReportScope scope, PerformanceIndex index, List<Security> benchmarks) {
+    static PerformanceReport performance(ReportScope scope, PerformanceIndex index, List<BenchmarkReports.Resolved> benchmarks) {
         Interval interval = index.getReportInterval();
         LocalDate[] dates = index.getDates();
         long[] totals = index.getTotals();

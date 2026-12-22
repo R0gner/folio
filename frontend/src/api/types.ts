@@ -26,6 +26,7 @@ export type {
   ChangeDetail as AuditChange,
   ChangeRequest as Change,
   ChangesetResponse as ChangesResponse,
+  Benchmark,
   BenchmarksResponse,
   Contributor,
   ContributorsReport as ContributorsResponse,

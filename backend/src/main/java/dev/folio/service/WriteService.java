@@ -596,7 +596,7 @@ public class WriteService {
     /** No audit entry: the portfolio's data stays as it is. */
     public BenchmarksResponse saveBenchmarks(String fileId, SaveBenchmarksRequest request) throws IOException {
         requireWritable();
-        return benchmarks.save(fileId, request.securityUuids());
+        return benchmarks.save(fileId, request.ids());
     }
 
     /** {@code expectedVersion}: see {@link AccountingRulesService#saveRules}; null = no check (last write wins). */

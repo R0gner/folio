@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
 import type {
+  Benchmark,
   BenchmarksResponse,
   Change,
   CostMethod,
@@ -19,7 +20,6 @@ import type {
   FilesResponse,
   HoldingsResponse,
   ImportFileProgress,
-  InstrumentsResponse,
   OverviewResponse,
   PortfolioFileSummary,
   TaxonomiesResponse,
@@ -253,7 +253,7 @@ export function useAccountPerformanceQuery(uuid: string | undefined, currencyOve
   });
 }
 
-/** The securities the performance chart is compared with; the demo has no comparison. */
+/** What the performance chart is compared with; the demo has no comparison. */
 export function useBenchmarksQuery() {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
@@ -272,23 +272,13 @@ export function useBenchmarksMutation() {
   const canWrite = useCanWrite();
   const queryKey = ['benchmarks', selectedFileId];
   return useMutation({
-    mutationFn: async (securityUuids: string[]) =>
-      canWrite && selectedFileId ? api.saveBenchmarks(selectedFileId, securityUuids) : null,
+    mutationFn: async (benchmarks: Benchmark[]) =>
+      canWrite && selectedFileId ? api.saveBenchmarks(selectedFileId, benchmarks.map((b) => b.id)) : null,
     // One after the other, so that the last tap is also the last write.
     scope: { id: `benchmarks:${selectedFileId}` },
-    onMutate: async (securityUuids) => {
+    onMutate: async (benchmarks) => {
       await queryClient.cancelQueries({ queryKey });
-      const known = [
-        ...(queryClient.getQueryData<BenchmarksResponse>(queryKey)?.benchmarks ?? []),
-        ...(queryClient.getQueryData<InstrumentsResponse>(['instruments', selectedFileId])?.instruments ?? [])
-          .map((i) => ({ securityUuid: i.uuid, name: i.name })),
-      ];
-      queryClient.setQueryData<BenchmarksResponse>(queryKey, {
-        fileId: selectedFileId ?? '',
-        benchmarks: securityUuids.map(
-          (uuid) => known.find((b) => b.securityUuid === uuid) ?? { securityUuid: uuid, name: '' },
-        ),
-      });
+      queryClient.setQueryData<BenchmarksResponse>(queryKey, { fileId: selectedFileId ?? '', benchmarks });
     },
     onError: () => queryClient.invalidateQueries({ queryKey }),
   });
