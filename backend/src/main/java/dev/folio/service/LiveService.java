@@ -50,8 +50,7 @@ public final class LiveService {
         Set<String> asked = new HashSet<>(securities);
         if (focus != null) asked.add(focus);
         asked.addAll(day.held());
-        Instant quotedAt = state.quotes().values().stream().filter(q -> day.held().contains(q.securityUuid()))
-            .map(q -> q.quotedAt()).filter(Objects::nonNull).max(Instant::compareTo).orElse(null);
+        Instant quotedAt = newestQuote(state.quotes().values(), day);
         String status = settings.enabled() ? status(state, asked) : "off";
         return new LiveReport(fileId, day.filter(), day.currency(), state.version(), status,
             nextPoll(state, status, focus != null), day.day(), quotedAt, day.totalValue(), day.change(), day.changePct(),
@@ -85,6 +84,12 @@ public final class LiveService {
 
     public YahooAnswer answerYahooOffer(String fileId, List<String> securityUuids) throws IOException {
         return yahoo.answer(fileId, securityUuids);
+    }
+
+    /** Only of the day itself: a fund's price of yesterday can be published today. */
+    static @Nullable Instant newestQuote(Collection<LiveQuote> quotes, LiveReports.Day day) {
+        return quotes.stream().filter(q -> day.held().contains(q.securityUuid()) && q.date().equals(day.day()))
+            .map(LiveQuote::quotedAt).filter(Objects::nonNull).max(Instant::compareTo).orElse(null);
     }
 
     private static String status(LivePortfolios.State state, Set<String> asked) {

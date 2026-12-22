@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import name.abuchen.portfolio.model.LatestSecurityPrice;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.Values;
@@ -47,6 +48,7 @@ class LiveQuoteSourceTest {
         assertEquals(Instant.parse("2024-06-14T09:15:00Z"), quote.quotedAt());
         assertEquals(Instant.parse("2024-06-14T07:00:00Z"), quote.opensAt());
         assertEquals(Instant.parse("2024-06-14T15:30:00Z"), quote.closesAt());
+        assertEquals(Values.Quote.factorize(175.5), quote.previousClose());
         assertFalse(quote.closedAt(Instant.parse("2024-06-14T09:20:00Z")));
         assertTrue(quote.closedAt(Instant.parse("2024-06-14T18:00:00Z")));
     }
@@ -68,7 +70,28 @@ class LiveQuoteSourceTest {
     void theMinutesOfTheDayAreInTheUnitOfThePrice() throws Exception {
         assertEquals(List.of(68.9, 69.02, 69.26, 69.38, 69.5), minutes(yahoo("vodafone-pence", "GBX")));
         assertEquals(List.of(0.689, 0.6902, 0.6926, 0.6938, 0.695), minutes(yahoo("vodafone-pence", "GBP")));
-        assertEquals(212.49, minutes(yahoo("apple", "USD")).getLast());
+        assertEquals(List.of(214.24, 213.89, 213.19, 212.84, 212.49), minutes(yahoo("apple", "USD")), "without the noise of 32-bit numbers");
+    }
+
+    @Test
+    void aFundWithOnePriceADayHasNoCourse() throws Exception {
+        Quote fund = yahoo("fund", "USD");
+        assertEquals(Values.Quote.factorize(677.88), fund.price().getValue());
+        assertEquals(Values.Quote.factorize(675.46), fund.previousClose());
+        assertEquals(List.of(), fund.bars());
+    }
+
+    /** Between the opening and the first trade Yahoo has Friday's price, no course and, as close before, Friday's too. */
+    @Test
+    void theCourseAndTheCloseBeforeItStayUntilTheFirstTradeOfTheNextDay() throws Exception {
+        Quote friday = yahoo("sap", "EUR");
+        Quote opened = yahoo("sap-opened", "EUR");
+        assertEquals(friday.price().getDate(), opened.price().getDate());
+        assertNull(opened.previousClose());
+        assertEquals(friday.bars(), opened.completedBy(friday).bars());
+        assertEquals(friday.previousClose(), opened.completedBy(friday).previousClose());
+        Quote monday = new Quote("YAHOO", new LatestSecurityPrice(FRIDAY.plusDays(3), 100), "EUR", null, null, null, null, List.of());
+        assertEquals(monday, monday.completedBy(friday));
     }
 
     private static List<Double> minutes(Quote quote) {
@@ -78,6 +101,12 @@ class LiveQuoteSourceTest {
     @Test
     void anAnswerWithoutAPriceIsNoQuote() throws Exception {
         assertNull(yahoo("empty", "EUR"));
+    }
+
+    @Test
+    void thePreviousCloseIsInTheUnitOfThePrice() throws Exception {
+        assertEquals(Values.Quote.factorize(68.9), yahoo("vodafone-pence", "GBX").previousClose());
+        assertEquals(Values.Quote.factorize(0.689), yahoo("vodafone-pence", "GBP").previousClose());
     }
 
     /** PP's own method logs this error and answers "no quote"; Folio has to see it to pause. */
@@ -172,6 +201,19 @@ class LiveQuoteSourceTest {
         assertFalse(LiveQuoteSource.lacksCloseBefore(share, FRIDAY.plusDays(3)), "Friday is the day before Monday");
         share.addPrice(new SecurityPrice(FRIDAY.plusDays(1), 100));
         assertTrue(LiveQuoteSource.lacksCloseBefore(share, FRIDAY.plusDays(3)), "a coin has a price on Sunday");
+    }
+
+    @Test
+    void theStatedPreviousCloseFillsOnlyAMissingDay() {
+        Security share = security("X", YahooFinanceQuoteFeed.ID);
+        share.addPrice(new SecurityPrice(FRIDAY.minusDays(1), 100));
+        LocalDate monday = FRIDAY.plusDays(3);
+        Quote quote = new Quote("YAHOO", new LatestSecurityPrice(monday, 120), null, null, 110L, null, null, List.of());
+        assertEquals(List.of(new SecurityPrice(FRIDAY, 110)), LiveQuoteSource.withCloseBefore(share, quote, List.of()));
+        List<SecurityPrice> loaded = List.of(new SecurityPrice(FRIDAY, 111));
+        assertEquals(loaded, LiveQuoteSource.withCloseBefore(share, quote, loaded), "the close of the feed counts");
+        Quote afterHoliday = new Quote("YAHOO", new LatestSecurityPrice(monday, 120), null, null, 100L, null, null, List.of());
+        assertEquals(List.of(), LiveQuoteSource.withCloseBefore(share, afterHoliday, List.of()));
     }
 
     // ---- helpers --------------------------------------------------------------------------------

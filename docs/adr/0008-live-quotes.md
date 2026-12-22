@@ -27,7 +27,9 @@ with the next booking. The roadmap planned a server-sent event stream.
    Grouping by source, limits and rate-limit detection are those of the closing-price update (`QuoteRequests`).
    Yahoo's answer is fetched once and also gives the time of the quote and the trading hours, which PP drops.
 5. **A change of one day needs the close of the day before.** If the file lacks it, Folio loads the missing closing
-   prices into the copy first and holds the live quote back until they are there.
+   prices into the copy first and holds the live quote back until they are there. A feed can lack yesterday's close until
+   late the next morning (Yahoo sends `null`); the previous close that Yahoo's quote states then fills that one day,
+   also when the source of the closing prices does not answer.
 
 6. **Reports exist once.** `prices=live` runs the same report on the copy (`CalculationService.with`). The version of
    the quotes is part of the cache key, so a report is computed again only when a quote changed.

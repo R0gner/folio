@@ -40,6 +40,7 @@ Preconditions:
 
 ## Gotchas
 
+- **Yesterday's close can be missing in the morning.** Yahoo's daily prices hold `null` for the last day until late the next morning. Live, the change is measured against the previous close its quote states; `prices=stored` counts from the last stored close until the next update brings it.
 - External changes reach an open tab within ~15 s (next files poll) or on focus, not instantly; there is no push channel. A file that no longer parses keeps serving the last loaded state; `/notices` (Alerts) shows a `file-unreadable` warning (`“<file>” cannot be read`) until the file loads again, and writes answer `409 file-unreadable` instead of `file-changed`. Restoring a backup from Folio is refused while the disk file differs from the loaded state, so repair or replace the file on disk.
 - ECB exchange rates live outside the portfolio file (like PP's workspace): `<dataDir>/exchange-rates/ecb_exchange_rates.pb`. Without it PP core falls back to one fixed 2015 rate per currency, so a foreign-currency holding's EUR value is wrong. Check the startup log line `ECB exchange rates updated` and that the file exists. On a first start (no file yet) Folio waits for that download (at most 10 s) before it listens, so the first reads already use ECB rates; with the file present the download runs in the background and only recent rates can change. Each update drops cached reports, including ones still being computed while it lands.
 

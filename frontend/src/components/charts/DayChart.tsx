@@ -3,6 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { parseTimestamp } from '@/lib/dates';
 import { escapeHtml, formatTime } from '@/lib/format';
+import { dayAxis } from '@/lib/liveQuotes';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { aboveLineTooltipPosition, baselineVisualMap, getChartThemeTokens } from './chartTheme';
@@ -19,7 +20,7 @@ interface DayChartProps {
   /** The value before the day; green above, red below. */
   baseline: number;
   baselineLabel: string;
-  /** Trading hours: the axis covers them, also what is still to come. */
+  /** Trading hours as the source states them, see `dayAxis`. */
   opensAt?: string | null;
   closesAt?: string | null;
   formatAxis: (value: number) => string;
@@ -53,8 +54,7 @@ export function DayChart({
     const tokens = getChartThemeTokens(theme);
     const times = points.map((p) => millis(p.time));
     // Trades outside the stated hours (pre-market, auctions) widen the axis.
-    const start = Math.min(...times, ...(opensAt ? [millis(opensAt)] : []));
-    const end = Math.max(...times, ...(closesAt ? [millis(closesAt)] : []));
+    const { start, end } = dayAxis(times, opensAt, closesAt);
     const last = points[points.length - 1]?.value ?? baseline;
     const lineMax = points.reduce((max, p) => Math.max(max, p.value ?? max), baseline);
     return {

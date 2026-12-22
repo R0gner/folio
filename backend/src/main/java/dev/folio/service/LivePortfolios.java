@@ -261,6 +261,8 @@ public final class LivePortfolios {
         }
         Answer<List<SecurityPrice>> loaded = quotes.answer(closes.request());
         if (loaded.value() != null) return ready(listed, lookup.request(), closes.request(), quote, loaded.value());
+        // That source does not answer, but the quote itself says what the day is measured against.
+        if (loaded.failure() != null && quote.previousClose() != null) return ready(listed, lookup.request(), closes.request(), quote, List.of());
         return new Progress(listed, lookup.request(), closes.request(),
             loaded.failure() == null ? null : GapReason.CLOSES_MISSING, quote, null);
     }
@@ -268,7 +270,7 @@ public final class LivePortfolios {
     private static Progress ready(Listed listed, FeedRequest<Quote> request,
                                   @Nullable FeedRequest<List<SecurityPrice>> closesRequest, Quote quote, List<SecurityPrice> closes) {
         return new Progress(listed, request, closesRequest, null, quote,
-            new LiveClient.Update(listed.uuid(), quote.price(), closes));
+            new LiveClient.Update(listed.uuid(), quote.price(), LiveQuoteSource.withCloseBefore(listed.security(), quote, closes)));
     }
 
     private static List<FeedRequest<?>> requests(Progress p) {
