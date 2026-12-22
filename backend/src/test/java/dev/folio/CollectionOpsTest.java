@@ -3,8 +3,13 @@ package dev.folio;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.folio.core.model.ChangeModels.ChangeRequest;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.function.Supplier;
+import name.abuchen.portfolio.model.InvestmentPlan;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -141,6 +146,51 @@ class CollectionOpsTest {
             app.changes("""
                 {"changes":[{"op":"plan.delete","input":{"name":"Monthly saving"}}]}""", 200);
             assertNull(find(app.get("/api/v1/files/sample/plans").get("plans"), "Monthly saving"));
+        }
+    }
+
+    /** PP core books a cash plan's taxes but drops its fees, so Folio takes no fees there (and never loses any silently). */
+    @Test
+    void cashPlansKeepTaxesAndRefuseFees() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String today = LocalDate.now().toString();
+            String cash = app.changes("""
+                {"changes":[{"op":"account.create","input":{"name":"Plan Cash"}}]}""", 200)
+                .get("results").get(0).get("uuid").asText();
+            for (String type : List.of("DEPOSIT", "REMOVAL", "INTEREST")) {
+                String input = """
+                    {"name":"%s","type":"%s","accountUuid":"%s","start":"%s","amount":100,"taxes":3%s}""";
+                JsonNode refused = app.changes("{\"changes\":[{\"op\":\"plan.create\",\"input\":"
+                    + input.formatted(type, type, cash, today, ",\"fees\":5") + "}]}", 422);
+                assertEquals("plan-fees-unsupported", refused.get("code").asText(), refused.toString());
+                app.changes("{\"changes\":[{\"op\":\"plan.create\",\"input\":"
+                    + input.formatted(type, type, cash, today, ",\"fees\":0") + "}]}", 200);
+                assertEquals("plan-fees-unsupported", app.changes("""
+                    {"changes":[{"op":"plan.update","input":{"name":"%s","fees":5}}]}""".formatted(type), 422).get("code").asText());
+
+                app.changes("""
+                    {"changes":[{"op":"plan.execute","input":{"name":"%s"}}]}""".formatted(type), 200);
+                JsonNode booked = app.get("/api/v1/files/sample/transactions?plan=" + type).get("transactions");
+                assertEquals(1, booked.size(), type);
+                assertEquals(3.0, booked.get(0).get("taxes").asDouble(), 1e-9, type);
+            }
+        }
+    }
+
+    /** A cash plan with fees (from an older Folio or another tool) can be edited; its fees stay until they are set to 0. */
+    @Test
+    void cashPlanThatAlreadyHasFeesStaysEditable() throws Exception {
+        try (WriteHarness h = WriteHarness.of(WriteHarness.presetXml("plans"))) {
+            Supplier<InvestmentPlan> plan = () -> h.live().getPlans().stream()
+                .filter(p -> p.getName().equals("Monthly salary deposit")).findFirst().orElseThrow();
+            plan.get().setFees(5_00);
+            h.apply(List.of(new ChangeRequest("plan.update", null, new ObjectMapper().readTree("""
+                {"name":"Monthly salary deposit","amount":120,"note":"raised"}"""))));
+            assertEquals(120_00, plan.get().getAmount());
+            assertEquals(5_00, plan.get().getFees());
+            h.apply(List.of(new ChangeRequest("plan.update", null, new ObjectMapper().readTree("""
+                {"name":"Monthly salary deposit","fees":0}"""))));
+            assertEquals(0, plan.get().getFees());
         }
     }
 

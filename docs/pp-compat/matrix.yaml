@@ -2096,7 +2096,7 @@ features:
   edit:
     status: done
     since: 0.3.0
-    note: Sparplan-Maske (Verwaltung) zum Anlegen,, alle Felder ändern, löschen; Typ nachträglich nicht änderbar (wie API)
+    note: Sparplan-Maske (Verwaltung) zum Anlegen, alle Felder ändern, löschen; Gebühren nur bei Wertpapierplänen, weil PP sie sonst nicht bucht; Typ nachträglich nicht änderbar (wie API)
   api:
     status: done
     since: 0.2.8

@@ -723,8 +723,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-hidden="true"
         onClick={() => setMobileNavOpen(false)}
         className={cn(
-          'lg:hidden fixed inset-0 z-50 bg-black/60 transition-opacity duration-200 motion-reduce:transition-none',
-          mobileNavOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
+          // Stays in place for 500 ms after closing (visibility flips at the end of its transition), so the second
+          // tap of a double tap on an entry lands here and not on the page that just opened.
+          'lg:hidden fixed inset-0 z-50 bg-black/60 [transition:opacity_200ms,visibility_500ms] motion-reduce:[transition:visibility_500ms]',
+          mobileNavOpen ? 'visible opacity-100' : 'invisible opacity-0',
         )}
       />
       <div

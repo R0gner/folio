@@ -573,7 +573,21 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
           problems.push(`mobile drawer nav overflows by ${drawerOverflow}px with all sections expanded`);
         }
         await drawer.getByRole('button', { name: 'Manage' }).tap({ timeout: 3000 });
-        await drawer.getByRole('link', { name: 'Holdings' }).tap({ timeout: 3000 });
+        // The second tap of a double tap must not reach the page behind the closing drawer.
+        const entry = await drawer.getByRole('link', { name: 'Holdings' }).boundingBox();
+        const spot = [entry.x + entry.width / 2, entry.y + entry.height / 2];
+        const pageTakesTaps = () =>
+          page.evaluate(([x, y]) => document.querySelector('#folio-main').contains(document.elementFromPoint(x, y)), spot);
+        await page.touchscreen.tap(...spot);
+        const early = await page.waitForFunction(
+          ([x, y]) =>
+            document.querySelector('#folio-mobile-nav-drawer').getAttribute('aria-modal') === 'false' && {
+              hit: document.querySelector('#folio-main').contains(document.elementFromPoint(x, y)),
+            },
+          spot,
+        );
+        if ((await early.jsonValue()).hit) problems.push('a second tap on a drawer entry hits the page behind the drawer');
+        await waitUntil(pageTakesTaps, { timeout: 3000, interval: 50, label: 'the page to take taps again after the drawer closed' });
         await waitUntil(
           async () => new URL(page.url()).pathname === '/holdings' && (await drawer.getAttribute('aria-modal')) === 'false',
           { timeout: 4000, interval: 50, label: 'mobile nav drawer to navigate to /holdings and close' },
@@ -2284,6 +2298,80 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
 }
 
 const started = performance.now();
+/** Plans are addressed by name: Back to the page of a plan renamed or deleted meanwhile leads on, never to "not found". */
+async function checkMovedPlan(browser, baseUrl, fileId, account) {
+  const context = await browser.newContext({ viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  setTimeouts(page);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  const [name, renamed] = ['Smoke before', 'Smoke after'];
+  const at = (path) => page.waitForURL(baseUrl + path);
+  const press = (label, within = page) => within.getByRole('button', { name: label, exact: true }).tap();
+  const edit = async (plan) => {
+    await press('More');
+    await press('Edit savings plan');
+    await at(`/data/plans/edit/${encodeURIComponent(plan)}`);
+  };
+  let step = 'the plan';
+  try {
+    await change(baseUrl, fileId, [{ op: 'plan.create', input: { name, type: 'DEPOSIT', accountUuid: account, start: '2030-01-01', amount: 10 } }]);
+    await page.goto(`${baseUrl}/plans`, { waitUntil: 'load' });
+    await page.getByText(name).first().tap();
+    await at(`/plans/${encodeURIComponent(name)}`);
+    await edit(name);
+    step = 'Back after a rename';
+    await page.getByLabel('Name', { exact: true }).fill(renamed);
+    await press('Save');
+    await at(`/data/plans/edit/${encodeURIComponent(renamed)}`);
+    await press('Back');
+    await at(`/plans/${encodeURIComponent(renamed)}`);
+    step = 'Back after a delete';
+    await edit(renamed);
+    await press('Delete');
+    await press('Delete', page.getByRole('dialog'));
+    await at('/data/plans');
+    await press('Back');
+    await at('/plans');
+    step = 'Back once more';
+    await page.goBack();
+    await at('/');
+  } catch (e) {
+    problems.push(`stuck at "${step}" on ${new URL(page.url()).pathname}: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/plans/:name', combo: 'renamed and deleted', problems, violations: [] };
+}
+
+/** Save stays where it is once there is something to discard, so a tap meant for it never hits Discard. */
+async function checkRulesBar(browser, baseUrl, fileId) {
+  const context = await browser.newContext({ viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  setTimeouts(page);
+  const problems = [];
+  const button = (name) => page.locator('[data-mask-footer]').getByRole('button', { name, exact: true });
+  const text = page.getByRole('textbox', { name: 'Rules' });
+  try {
+    await page.goto(`${baseUrl}/settings?tab=rules`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Edit', exact: true }).tap();
+    const before = await button('Save').boundingBox();
+    await text.fill('# My rule');
+    await button('Discard').waitFor();
+    const after = await button('Save').boundingBox();
+    if (Math.abs(before.x - after.x) > 1 || Math.abs(before.y - after.y) > 1)
+      problems.push(`Save moved from ${before.x},${before.y} to ${after.x},${after.y} when something was typed`);
+    await page.reload({ waitUntil: 'load' });
+    await button('Discard').waitFor();
+    if ((await text.inputValue()) !== '# My rule') problems.push('the draft of the rules is gone after a reload');
+  } catch (e) {
+    problems.push(`rules bar: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/settings?tab=rules', combo: 'action bar', problems, violations: [] };
+}
+
 const launched = arg('--url') ? null : launch(`e2e-${process.pid}`, arg('--scenario', 'multi-currency'), arg('--port') ? ['--port', arg('--port')] : []);
 const baseUrl = (arg('--url') ?? launched.baseUrl).replace(/\/+$/, '');
 let exitCode = 0;
@@ -2303,12 +2391,12 @@ try {
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }
-    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard, depot: ids.depot, plan: ids.plan });
+    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard, depot: ids.depot, account: ids.account, plan: ids.plan });
   }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const { fileId, routeList, security, category, dashboard, depot, plan } of plans) {
+  for (const { fileId, routeList, security, category, dashboard, depot, account, plan } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
     const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
     const [perCombo, ...others] = await Promise.all([
@@ -2318,6 +2406,7 @@ try {
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
       security && category && routeList.includes('/holdings') ? checkGroupedHoldings(browser, baseUrl, fileId) : [],
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
+      !READ_ONLY && routeList.includes('/settings') ? checkRulesBar(browser, baseUrl, fileId) : [],
       routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
       launched && routeList.includes('/dividends') ? checkDividendTotal(browser, baseUrl, fileId) : [],
       security && routeList.includes('/data/securities') ? checkWideLists(browser, baseUrl, fileId) : [],
@@ -2329,6 +2418,7 @@ try {
     ]);
     // On its own: its writes would reload what the other checks look at.
     if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));
+    if (plan && routeList.includes('/plans')) others.push(await checkMovedPlan(browser, baseUrl, fileId, account));
     if (launched && fileId === fileIds[0] && routeList.includes('/data/files')) others.push(await checkLockedFile(browser, baseUrl, fileId, launched.dataDir));
     if (launched && !READ_ONLY && fileId === fileIds[0] && routeList.includes('/holdings')) others.push(await checkLinksKeepTheFile(browser, baseUrl, fileId));
     const combined = [...perCombo.flat(), ...others.flat()];
