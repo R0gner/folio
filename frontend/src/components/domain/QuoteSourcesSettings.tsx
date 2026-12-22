@@ -69,7 +69,7 @@ function LiveQuotesSection() {
   const { t } = useTranslation();
   const settings = useLiveSettingsQuery();
   const save = useLiveSettingsMutation();
-  const report = useLiveReport('all', {});
+  const { report } = useLiveReport('all', {});
   const offer = useYahooOffer(report?.gaps ?? []);
   const [offerOpen, setOfferOpen] = useState(false);
   const writeLock = useWriteLockReason();

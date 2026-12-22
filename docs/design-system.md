@@ -152,7 +152,7 @@ Every `<Button>` carries one explicit semantic role.
 | Different views of a page (e.g., General \| Quote sources \| Rules) | `PageTabs` + `TabPanel` | Gliding underline, sticky under top bar on phones (paired with sticky `ListHeader` below via `--folio-sticky-top`), phone swipe across all app `PageTabs` (ignores charts/inputs/scrollers). Never nest tab bars. |
 | Mode inside one view (e.g., Monthly \| Yearly, Preview \| Edit) | `SegmentedControl` | Compact pill (`h-8` + 44 px `::after` hit area) with sliding thumb. |
 | Presentation switch of the same list (e.g., List \| Donut) | `ListHeader views=` | Rightmost control in the list header so it never shifts position. |
-| Chart range selection | `TimeframeBar` + `PeriodPicker` | 6 fixed presets + custom PP reporting periods (`h-8` + 44 px `::after` hit area). |
+| Chart range selection | `TimeframeBar` + `PeriodPicker` | 6 fixed presets, `1D` before them where the page has a day view, + custom PP reporting periods (`h-8` + 44 px `::after` hit area). |
 
 ---
 

@@ -16,7 +16,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     setScopes((current) => [...current, scope]);
     return () => setScopes((current) => current.filter((s) => s !== scope));
   }, []);
-  const report = useLiveReport(filter, useMemo(() => mergeScopes(scopes), [scopes]));
+  const { report, loading } = useLiveReport(filter, useMemo(() => mergeScopes(scopes), [scopes]));
   /** By file: the version its reports were loaded with. */
   const known = useRef(new Map<string, number>());
 
@@ -36,6 +36,6 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     });
   }, [queryClient, fileId, version]);
 
-  const value = useMemo(() => ({ report, addScope }), [report, addScope]);
+  const value = useMemo(() => ({ report, loading, addScope }), [report, loading, addScope]);
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }

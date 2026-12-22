@@ -6,6 +6,8 @@ import type { PriceMarker } from './priceAxis';
 export interface PriceScrub {
   index: number;
   date: IsoDate;
+  /** The moment on the chart of one day; shown instead of the date. */
+  time?: string;
   /** `null` past the quotes (a day with trades only). */
   close: number | null;
   /** Shown markers of the spot that day belongs to (days closer than a pixel are one spot). */

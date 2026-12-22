@@ -6,8 +6,8 @@ import { MARKER_STYLES } from '@/components/charts/priceMarkers';
 import { usePriceScrub, type PriceScrubStore } from '@/components/charts/priceScrub';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, type DisplayLocale } from '@/lib/format';
-import { priceChange } from '@/lib/priceChange';
+import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares, formatTime, type DisplayLocale } from '@/lib/format';
+import { changeSince, priceChange } from '@/lib/priceChange';
 import { shareCountText } from '@/lib/shareCount';
 
 /**
@@ -21,6 +21,7 @@ export function PriceHeadline({
   latestPrice,
   latestPriceDate,
   latestPriceTime,
+  previousClose,
   currency,
   layout = 'stack',
   className,
@@ -32,6 +33,8 @@ export function PriceHeadline({
   latestPriceDate: IsoDate | null;
   /** Shown instead of the date: the time of today's live quote. */
   latestPriceTime?: string;
+  /** The change is against this close instead of the period's first price (day view). */
+  previousClose?: number | null;
   currency: string | null;
   /** `stack`: right-aligned block (price, change, date). `hero`: large price, change and date below. `inline`: change and date next to the price. */
   layout?: 'stack' | 'hero' | 'inline';
@@ -44,7 +47,8 @@ export function PriceHeadline({
   const scrub = usePriceScrub(store);
   const price = scrub ? scrub.close : latestPrice;
   const date = scrub ? scrub.date : latestPriceDate;
-  const { start, pct } = priceChange(prices, price);
+  const { start, pct } =
+    previousClose === undefined ? priceChange(prices, price) : { start: undefined, pct: changeSince(previousClose, price) };
   const tone = pct === null ? '' : pct > 0 ? 'text-positive' : pct < 0 ? 'text-negative' : 'text-fg-muted';
   const priceText = price === null ? '–' : formatPrice(price, currency, locale);
   const change = pct !== null && (
@@ -52,7 +56,8 @@ export function PriceHeadline({
       {formatPercent(pct, locale, { signed: true, isRatio: true })}
     </span>
   );
-  const dateText = !scrub && latestPriceTime ? latestPriceTime : date ? formatDate(date, locale, layout === 'stack' ? 'medium' : 'mediumShortYear') : null;
+  const time = scrub ? scrub.time && formatTime(scrub.time, locale) : latestPriceTime;
+  const dateText = time ? time : date ? formatDate(date, locale, layout === 'stack' ? 'medium' : 'mediumShortYear') : null;
   if (layout === 'hero') {
     return (
       <div className={cn('tabular-nums', className)}>

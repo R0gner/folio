@@ -81,6 +81,7 @@
     "amountsHiddenHint": "Zum Bearbeiten müssen Beträge und Stückzahlen sichtbar sein."
   },
   "timeframes": {
+    "1D": "1T",
     "1M": "1M",
     "3M": "3M",
     "YTD": "YTD",
@@ -1235,6 +1236,18 @@
         "error": "Yahoo antwortet nicht, später erneut versuchen"
       }
     }
+  },
+  "day": {
+    "movers": "Größte Bewegungen",
+    "today": "heute",
+    "noMovers": "Kein Wertpapier hat sich an diesem Tag bewegt.",
+    "previousClose": "Vortagesschluss",
+    "unavailable": "Kein Tagesverlauf: Keine Kursquelle der Auswahl liefert ihn gerade.",
+    "withoutCurve": "Ohne Verlauf, zählen den ganzen Tag mit ihrem neuesten Kurs: {{names}}",
+    "contribution": "Tagesbeitrag",
+    "range": "Tagesspanne",
+    "hours": "Handelszeit {{from}} bis {{to}}",
+    "show": "Tagesverlauf zeigen: {{change}}"
   },
   "quoteSources": {
     "importPrefs": "PP-Einstellungen importieren",

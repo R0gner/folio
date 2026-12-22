@@ -1154,7 +1154,7 @@ How the selection got to the day's change. Query: `filter`, `currency`. Values t
 - `points` is empty when no held security has a course (`hasCurve` in `/live`). Today only Yahoo Finance states one.
 
 ### `GET /api/v1/files/{id}/live/securities/{uuid}`
-The day of one security: `quote` (as in `/live`), `previousClose`, `high`, `low`, `opensAt`, `closesAt` and `bars` (`{ "time", "price" }`, one per minute with a trade). It loads the quote like `/live` with this security as `focus`; `quote` is `null` until there is one. `404 instrument-not-found` for an unknown security.
+The day of one security: `quote` (as in `/live`), `previousClose`, `high`, `low`, `opensAt`, `closesAt` and `bars` (`{ "time", "price" }`, one per minute with a trade). `high` and `low` are what the source states, widened where `bars` or the price of the quote go beyond it. It loads the quote like `/live` with this security as `focus`; `quote` is `null` until there is one. `404 instrument-not-found` for an unknown security.
 
 ### `GET /api/v1/live-settings`, `PUT /api/v1/live-settings`
 Whether Folio loads live quotes, for all files: `{ "enabled": true }` (default). `PUT` takes the same body; the last write wins, there is no `version`. `422` without `enabled`, `403` in read-only mode. Kept in `<dataDir>/live-quotes/settings.json`; a file Folio cannot read counts as off, so it never asks a source against the user's wish.

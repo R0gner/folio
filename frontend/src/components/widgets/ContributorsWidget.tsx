@@ -22,6 +22,6 @@ export const contributorsWidget: WidgetDefinition = {
   options: [],
   placeholderClassName: 'min-h-[340px]',
   moreTo: PERFORMANCE_PATH,
-  useReport: useContributorsQuery,
+  useReport: () => useContributorsQuery(),
   Content: ContributorsContent,
 };

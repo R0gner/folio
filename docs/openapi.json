@@ -10216,7 +10216,7 @@
               "number",
               "null"
             ],
-            "description" : "Highest and lowest price of the day as the source states them."
+            "description" : "Highest and lowest price of the day: as the source states them, but never inside the course or the price of the quote."
           },
           "low" : {
             "type" : [

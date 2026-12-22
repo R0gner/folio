@@ -68,6 +68,8 @@ class LiveQuotesApiTest {
         /** Minutes after the start of today and the price of each ticker then. */
         final List<Long> minutes = List.of(0L, 1L, 5L, 9L, 10L, 21L);
         final Map<String, List<Double>> courses = new ConcurrentHashMap<>();
+        /** High and low the source states, instead of the price as high and no low. */
+        final Map<String, List<Double>> ranges = new ConcurrentHashMap<>();
         final long dayStart = TODAY.atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
         volatile long quotedAt = now;
         volatile long closesAt = now + 7200;
@@ -81,10 +83,12 @@ class LiveQuotesApiTest {
             Double price = prices.get(security.getTickerSymbol());
             if (limited) throw new WebAccessException("slow", 429, List.of(), "");
             if (price == null) throw new WebAccessException("gone", 404, List.of(), "");
+            List<Double> range = ranges.getOrDefault(security.getTickerSymbol(), List.of(price));
+            String low = range.size() > 1 ? "\"regularMarketDayLow\":" + range.get(1) + "," : "";
             return """
-                {"chart":{"result":[{"meta":{"currency":"EUR","exchangeTimezoneName":"%s","regularMarketTime":%d,\
+                {"chart":{"result":[{"meta":{%s"currency":"EUR","exchangeTimezoneName":"%s","regularMarketTime":%d,\
                 "regularMarketPrice":%s,"regularMarketDayHigh":%s,"regularMarketVolume":5,"currentTradingPeriod":{"regular":{"start":%d,"end":%d}}},\
-                "timestamp":%s,"indicators":{"quote":[{"close":%s}]}}],"error":null}}""".formatted(ZoneId.systemDefault().getId(), quotedAt, price, price, now - 7200, closesAt,
+                "timestamp":%s,"indicators":{"quote":[{"close":%s}]}}],"error":null}}""".formatted(low, ZoneId.systemDefault().getId(), quotedAt, price, range.get(0), now - 7200, closesAt,
                 minutes.stream().map(m -> dayStart + m * 60).toList(), courses.getOrDefault(security.getTickerSymbol(), List.of()));
         }
 
@@ -301,6 +305,7 @@ class LiveQuotesApiTest {
         Security plain = held("PLAIN", price(YESTERDAY, 20));
         yahoo.prices.putAll(Map.of("UP", 104.0, "LATE", 49.0, "PLAIN", 21.0));
         yahoo.courses.put("UP", java.util.Arrays.asList(101.0, 102.0, 103.0, null, 99.0, 104.0));
+        yahoo.ranges.put("LATE", List.of(48.5, 47.0));
         yahoo.courses.put("LATE", java.util.Arrays.asList(null, null, null, null, 48.0, 49.0));
 
         try (TestApp app = start()) {
@@ -327,8 +332,12 @@ class LiveQuotesApiTest {
             assertEquals(101, security.get("bars").get(0).get("price").asDouble(), 1e-9);
             assertEquals(100, security.get("previousClose").asDouble(), 1e-9);
             assertEquals(104, security.get("high").asDouble(), 1e-9);
-            assertTrue(security.get("low").isNull());
+            assertEquals(99, security.get("low").asDouble(), 1e-9, "none stated, so that of the course");
             assertEquals(of(live, "quotes", up), security.get("quote"));
+            JsonNode stale = app.get(API + "/live/securities/" + late.getUUID());
+            assertEquals(49, stale.get("high").asDouble(), 1e-9, "never below the course and the price");
+            assertEquals(47, stale.get("low").asDouble(), 1e-9, "a stated price beyond the course counts");
+            assertTrue(app.get(API + "/live/securities/" + plain.getUUID()).get("low").isNull());
             assertEquals(false, app.get(API + "/live/securities/" + plain.getUUID()).get("quote").get("hasCurve").asBoolean());
             assertEquals("instrument-not-found",
                 app.json("GET", API + "/live/securities/nope", null, 404).get("code").asText());

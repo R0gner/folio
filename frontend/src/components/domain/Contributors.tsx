@@ -36,8 +36,8 @@ export function Contributors() {
       {(data) => (
         <div className={cn('@container transition-opacity duration-150', query.isPlaceholderData && 'opacity-80')}>
           <div className="grid border-t border-border @[44rem]:grid-cols-2 @[44rem]:divide-x @[44rem]:divide-border">
-            <Side title={t('performance.winners')} rows={winners} empty={t('performance.noWinners')} currency={currency} />
-            <Side
+            <ContributorList title={t('performance.winners')} rows={winners} empty={t('performance.noWinners')} currency={currency} />
+            <ContributorList
               title={t('performance.losers')}
               rows={losers}
               empty={t('performance.noLosers')}
@@ -59,17 +59,21 @@ export function Contributors() {
   );
 }
 
-function Side({
+/** Securities with their gain, the first five until asked for all; a row opens the security. */
+export function ContributorList({
   title,
   rows,
   empty,
   currency,
+  detail,
   className,
 }: {
   title: string;
   rows: Contributor[];
   empty: string;
   currency: string;
+  /** Second line under the name. */
+  detail?: (securityUuid: string) => string | undefined;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -83,10 +87,13 @@ function Side({
         header: title,
         fill: true,
         cell: (c) => (
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-sm font-medium text-fg">{c.name}</span>
-            {c.closed && <Badge>{t('performance.sold')}</Badge>}
-          </div>
+          <>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-sm font-medium text-fg">{c.name}</span>
+              {c.closed && <Badge>{t('performance.sold')}</Badge>}
+            </div>
+            {detail && <div className="truncate text-xs text-fg-muted tabular-nums">{detail(c.securityUuid)}</div>}
+          </>
         ),
       },
       {
@@ -104,7 +111,7 @@ function Side({
         ),
       },
     ],
-    [t, title, currency, locale],
+    [t, title, currency, detail, locale],
   );
 
   return (

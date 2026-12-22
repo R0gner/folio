@@ -18,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { PerformanceSeriesPoint } from '@/api/types';
+import { DayChart } from '@/components/charts/DayChart';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { KpiCard } from '@/components/domain/KpiCard';
@@ -69,6 +70,7 @@ import { cn } from '@/lib/cn';
 import { COLOR_PALETTE, contrastInkFor } from '@/lib/color';
 import { newWidget } from '@/lib/dashboards';
 import { asIsoDate } from '@/lib/dates';
+import { formatCompactAxis, formatCurrency } from '@/lib/format';
 import type { ShareModel } from '@/lib/shareImage/model';
 
 const SAMPLE_TILES = [newWidget('kpi', 3), newWidget('kpi', 3, { metric: 'ttwror' }), newWidget('performance', 6), newWidget('allocation', 4), newWidget('holdings', 8)];
@@ -171,6 +173,16 @@ const SAMPLE_TX_TYPES = [
   'TRANSFER_IN',
   'TRANSFER_OUT',
 ];
+
+const SAMPLE_DAY = [
+  { time: '2026-06-12T07:00:00Z', value: 10_000 },
+  { time: '2026-06-12T08:30:00Z', value: 10_042 },
+  { time: '2026-06-12T10:00:00Z', value: 9_981 },
+  { time: '2026-06-12T11:30:00Z', value: 9_964 },
+  { time: '2026-06-12T13:00:00Z', value: 10_061 },
+];
+const dayAxis = (value: number) => formatCompactAxis(value, 'EUR', 'en', true);
+const dayPopup = (index: number) => ({ value: formatCurrency(SAMPLE_DAY[index].value, 'EUR', 'en') });
 
 const SAMPLE_SERIES: PerformanceSeriesPoint[] = [
   { date: asIsoDate('2026-01-01'), totalValue: 10000, investedCapital: 10000, accumulatedReturn: 0, delta: 0, netTransfer: 0 },
@@ -1592,6 +1604,24 @@ function TemplatesTab() {
           </CardHeader>
           <CardContent>
             <PerformanceChart series={SAMPLE_SERIES} mode={chartMode} currency="EUR" className="h-[240px]" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>DayChart (one day, against the previous close)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DayChart
+              points={SAMPLE_DAY}
+              baseline={10_000}
+              baselineLabel="Previous close"
+              closesAt="2026-06-12T15:30:00Z"
+              formatAxis={dayAxis}
+              popup={dayPopup}
+              ariaLabel="Sample day"
+              className="h-[240px]"
+            />
           </CardContent>
         </Card>
 

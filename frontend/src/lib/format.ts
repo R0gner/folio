@@ -250,13 +250,17 @@ export function formatCompactAmount(
   }
 }
 
-/** Axis tick of an amount (portfolio value, dividends); empty while amounts are hidden. */
+/**
+ * Axis tick of an amount (portfolio value, dividends); empty while amounts are hidden. `full` writes large values
+ * out, for an axis over a small range (`€92,450`, not `€92.45k` next to `€92.5k`).
+ */
 export function formatCompactAxis(
   value: number | null | undefined,
   currency: string | null | undefined,
   locale: DisplayLocale,
+  full = false,
 ): string {
-  return areAmountsHidden(locale) ? '' : compactAxisLabel(value, currency, locale);
+  return areAmountsHidden(locale) ? '' : axisLabel(value, currency, locale, full);
 }
 
 /** Axis tick of a price per share; amounts use `formatCompactAxis`. */
@@ -264,14 +268,16 @@ export function formatPriceAxis(
   value: number | null | undefined,
   currency: string | null | undefined,
   locale: DisplayLocale,
+  full = false,
 ): string {
-  return compactAxisLabel(value, currency, locale);
+  return axisLabel(value, currency, locale, full);
 }
 
-function compactAxisLabel(
+function axisLabel(
   value: number | null | undefined,
   currency: string | null | undefined,
   locale: DisplayLocale,
+  full: boolean,
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '';
@@ -286,7 +292,7 @@ function compactAxisLabel(
   const plain = (n: number, maxDigits: number) =>
     numberFormat(intlLocale, { maximumFractionDigits: exactFractionDigits(n, maxDigits), minimumFractionDigits: 0 }).format(n);
   let numStr = plain(abs, abs < 1 ? 6 : 2);
-  const unit = COMPACT_UNITS.find((u) => abs >= u.size);
+  const unit = full ? undefined : COMPACT_UNITS.find((u) => abs >= u.size);
   // Scale only when the tick still reads exactly (narrow ranges keep the full value: `€29,679.5`).
   if (unit && exactFractionDigits(abs / unit.size, 3) < 3) {
     numStr = `${plain(abs / unit.size, 2)}${language(locale) === 'de' ? unit.de : unit.en}`;
@@ -435,8 +441,8 @@ export function formatTimestamp(iso: string, locale: DisplayLocale, withSeconds 
   }).format(parsed);
 }
 
-/** Time of day of an instant: `14:30` / `2:30 PM`. */
-export function formatTime(iso: string, locale: DisplayLocale): string {
+/** Time of day of an instant (ISO text or milliseconds): `14:30` / `2:30 PM`. */
+export function formatTime(iso: string | number, locale: DisplayLocale): string {
   return dateFormat(resolveIntlLocale(locale), { timeStyle: 'short' }).format(parseTimestamp(iso));
 }
 

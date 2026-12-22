@@ -8,6 +8,7 @@ import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { getChartThemeTokens } from '@/components/charts/chartTheme';
 import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
 import { benchmarkView } from '@/components/domain/benchmarkView';
+import { PortfolioDayCurve } from '@/components/domain/DayPanel';
 import { SecurityPickerSheet } from '@/components/domain/SecurityPicker';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { overviewShareModel } from '@/components/share/overviewShareModel';
@@ -16,6 +17,7 @@ import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useBenchmarks } from '@/hooks/useBenchmarks';
+import { usePortfolioDay } from '@/hooks/useDayView';
 import { useLiveSecurities } from '@/hooks/useLive';
 import { usePickedSecurity } from '@/hooks/useNewSecurity';
 import { useShareImage } from '@/hooks/usePageActions';
@@ -35,17 +37,19 @@ export function PerformancePanel() {
   const [chartMode, setChartMode] = useState<'percent' | 'value'>(picked ? 'percent' : 'value');
   const [pickerOpen, setPickerOpen] = useState(false);
   const comparison = useBenchmarks(picked);
-  const comparing = chartMode === 'percent' && comparison.uuids.length > 0;
+  const day = usePortfolioDay();
+  const comparing = !day.active && chartMode === 'percent' && comparison.uuids.length > 0;
   useLiveSecurities(comparing ? comparison.uuids : []);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
-  const performanceQuery = usePerformanceQuery(comparing ? comparison.uuids : undefined);
+  const performanceQuery = usePerformanceQuery(comparing ? comparison.uuids : undefined, !day.active);
   const { chosen, slots } = comparison;
   const { lines, chips } = useMemo(
     () => benchmarkView(performanceQuery.data, chosen, slots),
     [performanceQuery.data, chosen, slots],
   );
   const report = useOverviewQuery().data;
-  const performance = performanceQuery.data;
+  // A shared image shows a period, not a day.
+  const performance = day.active ? undefined : performanceQuery.data;
   const shareModel = useMemo(
     () =>
       report && performance && performance.series.length > 0
@@ -78,7 +82,7 @@ export function PerformancePanel() {
           ]}
         />
         <div className="flex items-center gap-1">
-          {!IS_DEMO_MODE && (
+          {!IS_DEMO_MODE && !day.active && (
             <Button
               variant="ghost"
               size="sm"
@@ -117,10 +121,12 @@ export function PerformancePanel() {
         className={cn(
           'px-1 md:px-4 transition-opacity duration-150',
           full && 'flex-1 min-h-0 flex flex-col',
-          performanceQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100',
+          !day.active && performanceQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100',
         )}
       >
-        {performanceInitialLoading ? (
+        {day.active ? (
+          <PortfolioDayCurve view={day} mode={chartMode} className={full ? 'flex-1 min-h-0 w-full' : 'h-[235px] sm:h-[290px]'} />
+        ) : performanceInitialLoading ? (
           <div className="px-2.5 py-2 md:px-0">
             <Skeleton className="h-[240px] w-full" />
           </div>
@@ -139,7 +145,7 @@ export function PerformancePanel() {
       </div>
       {/* Timeframe pills belong to the chart: no divider, close under the axis */}
       <div className="px-2.5 pb-2 md:px-5 md:pb-3 flex justify-center md:justify-start">
-        <TimeframeBar className="w-full md:w-auto" />
+        <TimeframeBar className="w-full md:w-auto" day={day} />
       </div>
     </>
   );

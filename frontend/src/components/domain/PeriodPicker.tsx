@@ -42,10 +42,13 @@ function emptyDraft(): PeriodDraft {
 export function PeriodPicker({
   pillClassName,
   pillClass,
+  inactive = false,
 }: {
   pillClassName: string;
   /** Look of the trigger by state; replaces the pill variants when given (timeframe bar styles). */
   pillClass?: (active: boolean) => string;
+  /** The bar shows something else than the chosen period (day view). */
+  inactive?: boolean;
 }) {
   const { t } = useTranslation();
   const { timeframe, setTimeframe, reportingPeriods, locale } = usePortfolio();
@@ -55,7 +58,7 @@ export function PeriodPicker({
   const [draft, setDraft] = useState<PeriodDraft>(emptyDraft);
 
   const writeLock = useWriteLockReason();
-  const activeCode = typeof timeframe === 'string' ? null : timeframe.code;
+  const activeCode = inactive || typeof timeframe === 'string' ? null : timeframe.code;
   const active = activeCode ? reportingPeriods.find((p) => p.code === activeCode) : undefined;
   const code = periodCode(draft);
 
