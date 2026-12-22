@@ -1818,7 +1818,7 @@ export interface SecurityQuoteStatus {
   state: 'current' | 'stale' | 'error' | 'needs-login' | 'needs-key' | 'manual' | 'no-source';
   /** What the source answered (`error` only). */
   error: string | null;
-  /** Somebody has to do something, or no new prices arrive. */
+  /** No new prices arrive although somebody needs them: the security is held, on a watchlist, in an active savings plan or an exchange rate. */
   needsAttention: boolean;
 }
 

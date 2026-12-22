@@ -5,12 +5,18 @@ import static dev.folio.core.CoreStrings.trimToNull;
 import dev.folio.core.QuoteSourceCatalog.Kind;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.ops.Doc;
+import dev.folio.core.report.PlanReports;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.online.QuoteFeed;
@@ -36,7 +42,7 @@ public final class QuoteStatus {
             + "`needs-key`: not asked without it; `manual`: prices are entered by hand; `no-source`: neither a source nor prices.",
             allowed = {"current", "stale", "error", "needs-login", "needs-key", "manual", "no-source"}) String state,
         @Doc("What the source answered (`error` only).") @Nullable String error,
-        @Doc("Somebody has to do something, or no new prices arrive.") boolean needsAttention
+        @Doc("No new prices arrive although somebody needs them: the security is held, on a watchlist, in an active savings plan or an exchange rate.") boolean needsAttention
     ) {}
 
     /** A download of every security; {@code at} is when it ended. */
@@ -49,8 +55,31 @@ public final class QuoteStatus {
         @Doc("Every security that is not retired.") List<SecurityQuoteStatus> securities
     ) {}
 
-    /** @param error what the feed answered in the last download, null when that worked */
-    public static SecurityQuoteStatus of(Security security, Predicate<String> feedReady, @Nullable String error, LocalDate today) {
+    /**
+     * Securities whose prices count today: held, on a watchlist, in an active savings plan, or an exchange rate (PP
+     * converts with those). Files are full of sold ones that nobody ever set to inactive.
+     */
+    public static Set<Security> used(Client client, LocalDate today) {
+        Map<Security, Long> shares = new HashMap<>();
+        client.getPortfolios().stream().flatMap(p -> p.getTransactions().stream())
+            .filter(t -> !t.getDateTime().toLocalDate().isAfter(today))
+            .forEach(t -> shares.merge(t.getSecurity(), t.getType().isPurchase() ? t.getShares() : -t.getShares(), Long::sum));
+        Set<Security> used = new HashSet<>();
+        shares.forEach((security, held) -> {
+            if (held != 0) used.add(security);
+        });
+        client.getWatchlists().forEach(w -> used.addAll(w.getSecurities()));
+        client.getPlans().stream().filter(p -> p.getSecurity() != null && PlanReports.isActive(p, today))
+            .forEach(p -> used.add(p.getSecurity()));
+        client.getSecurities().stream().filter(Security::isExchangeRate).forEach(used::add);
+        return used;
+    }
+
+    /**
+     * @param used  whether somebody needs the prices, see {@link #used}
+     * @param error what the feed answered in the last download, null when that worked
+     */
+    public static SecurityQuoteStatus of(Security security, boolean used, Predicate<String> feedReady, @Nullable String error, LocalDate today) {
         String feed = trimToNull(security.getFeed());
         List<SecurityPrice> prices = security.getPrices();
         LocalDate last = prices.isEmpty() ? null : prices.get(prices.size() - 1).getDate();
@@ -59,7 +88,7 @@ public final class QuoteStatus {
             || QuoteSourceCatalog.PP.equals(feed) && !QuoteSourceCatalog.ppNeedsLogin(security.getTickerSymbol());
         String state = state(feed, prices, last, ready, error, today);
         return new SecurityQuoteStatus(security.getUUID(), feed, feed == null ? null : QuoteSourceCatalog.feedName(feed), last, state,
-            "error".equals(state) ? error : null, !"current".equals(state) && !"manual".equals(state));
+            "error".equals(state) ? error : null, used && !"current".equals(state) && !"manual".equals(state));
     }
 
     private static String state(@Nullable String feed, List<SecurityPrice> prices, @Nullable LocalDate last,

@@ -2003,7 +2003,7 @@
     "show": "View",
     "all": "All",
     "attention": "Needs attention ({{n}})",
-    "allFine": "All securities get prices",
+    "allFine": "No security needs attention",
     "stale": "{{source}} · last price {{date}}",
     "never": "{{source}} · no price yet",
     "error": "{{source}} · download failed",

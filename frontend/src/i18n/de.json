@@ -2003,7 +2003,7 @@
     "show": "Ansehen",
     "all": "Alle",
     "attention": "Braucht Aufmerksamkeit ({{n}})",
-    "allFine": "Alle Wertpapiere bekommen Kurse",
+    "allFine": "Kein Wertpapier braucht Aufmerksamkeit",
     "stale": "{{source}} · letzter Kurs {{date}}",
     "never": "{{source}} · noch kein Kurs",
     "error": "{{source}} · Abruf fehlgeschlagen",

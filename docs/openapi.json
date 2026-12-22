@@ -13160,7 +13160,7 @@
           },
           "needsAttention" : {
             "type" : "boolean",
-            "description" : "Somebody has to do something, or no new prices arrive."
+            "description" : "No new prices arrive although somebody needs them: the security is held, on a watchlist, in an active savings plan or an exchange rate."
           }
         },
         "required" : [

@@ -11,6 +11,7 @@ export function quoteStatusText(t: TFunction, status: SecurityQuoteStatus, local
   const source = feedName(t, status.feed ?? 'MANUAL', status.feedName);
   const date = status.lastDate ? formatDate(status.lastDate, locale) : null;
   if (status.state === 'current' || status.state === 'manual') return [source, date].filter(Boolean).join(' · ');
-  if (status.state === 'stale') return date ? t('quoteStatus.stale', { source, date }) : t('quoteStatus.never', { source });
+  // A security nobody needs prices for states its last one and no problem.
+  if (status.state === 'stale' || !status.needsAttention) return date ? t('quoteStatus.stale', { source, date }) : t('quoteStatus.never', { source });
   return t(`quoteStatus.${status.state}`, { source });
 }

@@ -23,6 +23,8 @@ describe('quoteStatusText', () => {
     expect(text({ state: 'manual', feed: 'MANUAL', feedName: 'No automatic quote download' })).toMatch(/^Manual · /);
     expect(text({ state: 'stale' })).toMatch(/^Yahoo Finance · .*18/);
     expect(text({ state: 'stale', lastDate: null })).toBe('Yahoo Finance · no price yet');
-    expect(text({ state: 'no-source', feed: null, feedName: null })).toBe('No quote source');
+    expect(text({ state: 'error', needsAttention: true })).toBe('Yahoo Finance · download failed');
+    expect(text({ state: 'error' })).toMatch(/^Yahoo Finance · last price .*18/);
+    expect(text({ state: 'no-source', feed: null, feedName: null, needsAttention: true })).toBe('No quote source');
   });
 });

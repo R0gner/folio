@@ -150,14 +150,16 @@ public class QuoteUpdateService implements AutoCloseable {
         if (quoteSources != null) {
             quoteSources.lastRefreshFailures().getOrDefault(fileId, List.of()).forEach(f -> failures.putIfAbsent(f.securityUuid() + "/" + f.feedId(), f));
         }
-        List<SecurityQuoteStatus> securities = registry.readLocked(fileId, managed -> managed.client().getSecurities().stream()
-            .filter(s -> !s.isRetired())
-            .map(s -> {
+        LocalDate today = LocalDate.now();
+        List<SecurityQuoteStatus> securities = registry.readLocked(fileId, managed -> {
+            Set<Security> used = QuoteStatus.used(managed.client(), today);
+            return managed.client().getSecurities().stream().filter(s -> !s.isRetired()).map(s -> {
                 // A failure of a feed the security no longer uses says nothing.
                 QuoteFailure failure = failures.get(s.getUUID() + "/" + s.getFeed());
-                return QuoteStatus.of(s, feed -> quoteSources == null || quoteSources.feedReady(feed),
-                    failure == null ? null : failure.message(), LocalDate.now());
-            }).toList());
+                return QuoteStatus.of(s, used.contains(s), feed -> quoteSources == null || quoteSources.feedReady(feed),
+                    failure == null ? null : failure.message(), today);
+            }).toList();
+        });
         return new QuoteStatusReport(fileId, quoteSources == null ? null : quoteSources.lastRefresh(fileId).orElse(null),
             scheduler == null ? null : nextRun(Instant.now()), securities);
     }
