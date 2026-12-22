@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContributorList } from '@/components/domain/Contributors';
+import { FigureInfo } from '@/components/domain/FigureInfo';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import type { DayView } from '@/hooks/useDayView';
@@ -18,11 +19,12 @@ export function DayMovers({ view }: { view: DayView }) {
   const { locale } = usePortfolio();
   return (
     <>
-      <CardHeader>
+      <CardHeader className="flex-nowrap justify-start gap-1.5">
         <CardTitle>
           {t('day.movers')}
           {view.day && <span className="font-normal text-fg-muted"> · {pastDayName(view.day.to, locale) ?? t('day.today')}</span>}
         </CardTitle>
+        <FigureInfo figures={['dayContribution']} />
       </CardHeader>
       <CardContent className="px-0 pb-1">
         <DayMoverLists day={view.day} />

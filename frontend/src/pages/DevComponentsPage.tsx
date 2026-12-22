@@ -75,6 +75,7 @@ import { newWidget } from '@/lib/dashboards';
 import { asIsoDate } from '@/lib/dates';
 import { formatCompactAxis, formatCurrency } from '@/lib/format';
 import type { ShareModel } from '@/lib/shareImage/model';
+import { PERFORMANCE_PATH } from '@/lib/routes';
 
 const SAMPLE_TILES = [newWidget('kpi', 3), newWidget('kpi', 3, { metric: 'ttwror' }), newWidget('performance', 6), newWidget('allocation', 4), newWidget('holdings', 8)];
 
@@ -1613,8 +1614,8 @@ function TemplatesTab() {
       </PageSection>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-3.5 md:px-0">
-        <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Invested 10.800,00 €" trend="positive" />
-        <KpiCard label="TTWROR" value="+19,40%" subValue="+19,40% p.a." trend="positive" />
+        <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Invested 10.800,00 €" trend="positive" to={PERFORMANCE_PATH} explains={['absoluteGain']} />
+        <KpiCard label="TTWROR" value="+19,40%" subValue="+19,40% p.a." trend="positive" explains={['ttwror', 'ttwrorAnnualized']} />
         <KpiCard label="IRR" value="-2,15%" subValue="Max. drawdown -8,40%" trend="negative" />
         <KpiCard label="Cash" value="1.450,00 €" subValue="Dividends 320,50 €" trend="neutral" />
         <KpiCard label="TTWROR" value="+4,10%" trend="positive" aside={<Badge>2024</Badge>} />

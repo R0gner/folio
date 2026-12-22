@@ -21,6 +21,8 @@ export interface SortOption<T extends string> {
 export interface ListHeaderProps<F extends string> {
   /** Left side: the row count ("12 Positionen", "3 von 12"), optionally with a key figure; `null` where there is none. */
   summary: ReactNode;
+  /** Beside the summary: the info button that explains the figures of the list. */
+  info?: ReactNode;
   /** Phones: search icon → field that replaces the row while searching. Desktop: an inline field. */
   search?: { value: string; onChange: (value: string) => void; placeholder: string };
   /** Phones: current sort as text ("Marktwert ↓") → sheet; desktop sorts via the column heads. */
@@ -52,6 +54,7 @@ const ICON_BUTTON =
  */
 export function ListHeader<F extends string>({
   summary,
+  info,
   search,
   sort,
   filter,
@@ -129,7 +132,10 @@ export function ListHeader<F extends string>({
         <>
           {/* Without a count the inline search field starts on the edge of the rows and takes its place. */}
           {(summary !== null || !search || !fromTablet) && (
-            <div className="flex-1 min-w-0 text-[13px] text-fg-muted tabular-nums truncate">{summary}</div>
+            <div className="flex flex-1 min-w-0 items-center gap-1.5">
+              <div className="min-w-0 text-[13px] text-fg-muted tabular-nums truncate">{summary}</div>
+              {info}
+            </div>
           )}
           {sort && activeSort && (
             <button

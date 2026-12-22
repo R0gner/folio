@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { DashboardWidget } from '@/api/types';
 import type { QueryLike } from '@/components/ui/QueryState';
 import type { WidgetWidth } from '@/lib/dashboards';
+import type { FigureId } from '@/lib/figures';
 
 /** One setting of a tile; its value is stored as text under `key`. */
 export type WidgetOption =
@@ -44,6 +45,10 @@ export interface WidgetDefinition {
   placeholderClassName: string;
   /** Title while the user has not set one; default: the name of the type. */
   defaultTitle?: (options: WidgetOptions, t: TFunction) => string;
+  /** Figures the info button of the tile explains. */
+  figures?: (options: WidgetOptions) => readonly FigureId[];
+  /** They belong to single securities (`FigureInfo`). */
+  ofSecurity?: true;
   /** Page that shows more of the same. The tile's period and filter are added to the link. */
   moreTo?: string;
   /** Instead of `moreTo` where the page has to open on what the tile is set to; null = no page shows it now. */

@@ -132,6 +132,7 @@ export function TradesPage() {
       >
         <KpiCard
           label={t('trades.totalPnl')}
+          explains={['averageTradeReturn']}
           value={formatCurrency(summary?.totalProfitLoss, activeCurrency, locale, { signed: true })}
           subValue={
             summary?.averageReturnPct !== null && summary?.averageReturnPct !== undefined
@@ -170,6 +171,7 @@ export function TradesPage() {
         />
         <KpiCard
           label={t('trades.avgDuration')}
+          explains={['averageHoldingPeriod', 'turnoverRate']}
           value={formatDurationDays(summary?.averageHoldingPeriodDays, locale)}
           subValue={
             turnoverRate === null || turnoverRate === undefined

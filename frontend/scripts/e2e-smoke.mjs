@@ -193,7 +193,23 @@ async function checkOverlayHistory(page, route, problems) {
     problems.push(`${how}: ${JSON.stringify(before)} became ${JSON.stringify(after)}`);
   };
 
-  if (route === '/transactions') {
+  if (route === '/') {
+    // The button that explains the total gain lies on a card that is a link itself.
+    const info = page.getByRole('button', { name: 'Explain: Total gain', exact: true });
+    await info.waitFor({ timeout });
+    const before = await position();
+    const sheet = dialog('Total gain');
+    await info.tap({ timeout });
+    await sheet.getByText('What you gained or lost').waitFor({ timeout });
+    await expectPosition({ ...before, idx: before.idx + 1 }, 'the info button of a linked card');
+    await page.goBack();
+    await gone(sheet);
+    await expectPosition(before, 'Back with an explanation open');
+    await page.getByRole('link', { name: /^Total Gain/ }).tap({ timeout });
+    await at('/performance', before.idx + 1);
+    await page.goBack();
+    await at('/', before.idx);
+  } else if (route === '/transactions') {
     // The touch ends the restoring of an earlier position, as with a real finger.
     await page.evaluate(() => {
       dispatchEvent(new Event('touchstart'));
@@ -688,7 +704,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle('[aria-busy="true"]');
     }
-    if (phone && theme === 'dark' && ['/transactions', '/settings', '/dev/components'].includes(route)) {
+    if (phone && theme === 'dark' && ['/', '/transactions', '/settings', '/dev/components'].includes(route)) {
       const busy = route === '/dev/components' ? null : '[aria-busy="true"]';
       await checkOverlayHistory(page, route, problems).catch((e) => problems.push(`overlay history check stuck: ${e.message}`));
       if (route === '/dev/components') await checkReorder(page, baseUrl).catch((e) => problems.push(`reordering by touch failed: ${e.message}`));

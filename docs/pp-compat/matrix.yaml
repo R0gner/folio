@@ -4009,9 +4009,9 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: 'Inspirationsquelle: welche Erklärungen PP zeigt, prüfen'
+    status: done
+    since: 0.4.0
+    note: 'Info-Knopf bei TTWROR, IZF, Gewinn, investiertem Kapital, Einstandswert, Dividendenrendite, Risiko und Trades'
   edit:
     status: n/a
     since: null

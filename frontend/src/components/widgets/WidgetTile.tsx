@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import type { DashboardWidget, ReportingPeriod } from '@/api/types';
+import { FigureInfo } from '@/components/domain/FigureInfo';
 import { Button } from '@/components/ui/Button';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -94,8 +95,10 @@ function WidgetBody({
       ? withScope(path, { timeframe: definition.unscoped ? undefined : timeframe, filter })
       : path;
   const missing = report.error instanceof ApiError && report.error.problem?.code === 'filter-not-found';
-  const aside = (own || more) && (
+  const figures = definition.figures?.(widget.options) ?? [];
+  const aside = (own || more || figures.length > 0) && (
     <div className="flex shrink-0 items-center gap-1">
+      <FigureInfo figures={figures} ofSecurity={definition.ofSecurity} hitArea="start" className="mr-1 last:mr-0" />
       <ScopeBadges period={widget.period} filter={widget.filter} periods={periods} />
       {more && !missing && (
         <Button variant="ghost" size="iconSm" asChild className="-mr-2 shrink-0">

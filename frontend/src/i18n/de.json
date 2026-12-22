@@ -181,7 +181,7 @@
       }
     },
     "monthly": "Monatsrenditen",
-    "monthlyHint": "TTWROR, erster und letzter Monat ganz",
+    "monthlyHint": "TTWROR, erster/letzter Monat ganz",
     "monthlyEmpty": "In diesem Zeitraum gibt es keine Bestände",
     "year": "Jahr",
     "contributors": "Gewinner und Verlierer",
@@ -241,17 +241,6 @@
     "risk": "Risiko",
     "riskHint": "TTWROR, ohne Einfluss von Einlagen",
     "drawdownChart": "Rückgang im Zeitverlauf",
-    "riskHints": {
-      "maxDrawdown": "Der größte Verlust von einem Hoch bis zu einem späteren Tief (Drawdown).",
-      "currentDrawdown": "Wie weit die Rendite am Ende des Zeitraums unter ihrem letzten Hoch liegt.",
-      "longestDrawdown": "Die längste Zeit, bis ein Hoch wieder übertroffen wurde.",
-      "longestRecovery": "Die längste Zeit von einem Tief bis über das Hoch davor.",
-      "volatility": "Wie stark die täglichen Renditen um ihren Durchschnitt schwanken. Höher heißt unruhiger.",
-      "semiVolatility": "Wie die Volatilität, aber nur für die Tage unter dem Durchschnitt.",
-      "sharpeRatio": "Wie viel Rendite über einer risikofreien Anlage jede Einheit Volatilität gebracht hat. Höher ist besser.",
-      "highestValue": "Der höchste Gesamtwert im Zeitraum, Einlagen eingeschlossen.",
-      "belowHighestValue": "Wie weit der Gesamtwert am Ende des Zeitraums unter seinem höchsten Stand liegt, Entnahmen eingeschlossen."
-    },
     "riskNotes": {
       "days_one": "{{count}} Tag",
       "days_other": "{{count}} Tage",
@@ -268,6 +257,115 @@
       "label": "Zins pro Jahr in %",
       "hint": "Was eine sichere Anlage gebracht hätte, zum Beispiel Tagesgeld. Gilt für die ganze Datei, auch in Portfolio Performance.",
       "invalid": "Gib eine Zahl zwischen -100 und 100 ein."
+    }
+  },
+  "figures": {
+    "explain": "Erklärung: {{names}}",
+    "title": "Kennzahlen erklärt",
+    "withoutTaxes": "Beim einzelnen Wertpapier sind TTWROR und IZF vor Steuern gerechnet, beim ganzen Portfolio nach Steuern.",
+    "ttwror": {
+      "what": "Wie gut die Anlagen gelaufen sind, egal wann und wie viel Geld du eingelegt oder entnommen hast.",
+      "how": "Für jeden Tag wird die Rendite berechnet; alle Tage werden mit Zinseszins verknüpft.",
+      "example": "Beispiel: +10 % im ersten Halbjahr und −5 % im zweiten ergeben +4,5 %, auch wenn du dazwischen viel Geld eingelegt hast."
+    },
+    "ttwrorAnnualized": {
+      "what": "Der TTWROR auf ein Jahr umgerechnet, damit sich verschieden lange Zeiträume vergleichen lassen.",
+      "how": "Bei weniger als einem Jahr wird hochgerechnet; dann sagt die Zahl wenig aus.",
+      "example": "Beispiel: +21 % in zwei Jahren sind 10 % pro Jahr."
+    },
+    "irr": {
+      "what": "Der interne Zinsfuß: der Zins pro Jahr, den dein Geld gebracht hat. Anders als beim TTWROR zählt, wann du wie viel angelegt hast.",
+      "how": "Es ist der Zinssatz, bei dem Anfangswert, alle Einlagen und Entnahmen und der Endwert zusammen aufgehen. Bei weniger als einem Jahr wird hochgerechnet; dann kann die Zahl sehr groß werden.",
+      "example": "Beispiel: 1.000, die in zwei Jahren auf 1.100 wachsen, haben rund 4,9 % pro Jahr gebracht."
+    },
+    "absoluteGain": {
+      "what": "Was du im Zeitraum gewonnen oder verloren hast, in Geld.",
+      "how": "Endwert minus Anfangswert und Einlagen, plus Entnahmen. Kursgewinne, Dividenden und Zinsen sind enthalten, Gebühren und Steuern schon abgezogen.",
+      "example": "Beispiel: 1.000 am Anfang, 500 eingelegt, 1.700 am Ende: 200 Gewinn."
+    },
+    "securityGain": {
+      "what": "Was ein Wertpapier in der gezeigten Zeit gewonnen oder verloren hat, in Geld.",
+      "how": "Endwert plus Verkäufe und Dividenden, minus Anfangswert und Käufe. Gebühren und Steuern sind schon abgezogen."
+    },
+    "dayChange": {
+      "what": "Wie stark sich der Wert am letzten Tag mit Kursen gegenüber dem Tag davor verändert hat. An Wochenenden und Feiertagen bleibt der letzte Handelstag stehen.",
+      "how": "Einlagen und Entnahmen dieses Tages sind herausgerechnet."
+    },
+    "dayContribution": {
+      "what": "Was deine Stücke dieses Wertpapiers an diesem Tag gegenüber dem Tag davor gewonnen oder verloren haben.",
+      "how": "Käufe und Verkäufe des Tages zählen mit ihrem Preis, Dividenden sind enthalten, Gebühren und Steuern abgezogen."
+    },
+    "investedCapital": {
+      "what": "Das Geld, das du seit der ersten Buchung eingelegt hast, abzüglich dessen, was du entnommen hast.",
+      "how": "Es zählen Einlagen und Entnahmen sowie ein- und ausgelieferte Wertpapiere mit ihrem Wert. Kursänderungen, Käufe und Verkäufe ändern nichts daran.",
+      "example": "Beispiel: 5.000 eingelegt und 1.000 entnommen ergeben 4.000, egal was das Portfolio heute wert ist."
+    },
+    "costFifo": {
+      "name": "Einstandswert (FIFO)",
+      "what": "Was du für die Stücke bezahlt hast, die du noch hältst, mit Gebühren und Steuern des Kaufs.",
+      "how": "Bei einem Verkauf gelten die zuerst gekauften Stücke eines Depots als zuerst verkauft (first in, first out).",
+      "example": "Beispiel: 10 Stück zu 10 gekauft, dann 10 zu 20. Nach dem Verkauf von 10 bleiben die zu 20: Einstandswert 200."
+    },
+    "costMovingAverage": {
+      "name": "Einstandswert (gleitender Durchschnitt)",
+      "what": "Was du für die Stücke bezahlt hast, die du noch hältst; dabei zählt jedes Stück mit dem Durchschnittspreis aller gehaltenen Stücke.",
+      "how": "Ein Verkauf nimmt Stücke zu diesem Durchschnittspreis heraus, der Durchschnitt bleibt also gleich.",
+      "example": "Beispiel: 10 Stück zu 10 gekauft, dann 10 zu 20. Nach dem Verkauf von 10 zählen die übrigen 10 mit je 15: Einstandswert 150."
+    },
+    "dividendYield": {
+      "name": "Dividendenrendite (Einstand)",
+      "what": "Die Dividenden des Zeitraums vor Steuern, gemessen am Einstandswert der Stücke, die du noch hältst.",
+      "how": "Über mehrere Jahre summieren sich die Dividenden. Für die Rendite eines Jahres öffne ein Wertpapier: Die Details zeigen auch den Schnitt pro Jahr und die Rendite auf den Marktwert.",
+      "example": "Beispiel: 40 Dividende auf 1.000 Einstandswert sind 4 %."
+    },
+    "maxDrawdown": {
+      "what": "Der größte Verlust von einem Hoch bis zu einem späteren Tief (Drawdown).",
+      "how": "Gemessen wird am TTWROR, Einlagen und Entnahmen zählen also nicht mit.",
+      "example": "Beispiel: 100 steigt auf 120, fällt auf 90 und steigt später auf 150. Der Rückgang beträgt 25 %, von 120 auf 90."
+    },
+    "currentDrawdown": {
+      "what": "Wie weit die Rendite am Ende des Zeitraums unter ihrem letzten Hoch liegt."
+    },
+    "longestDrawdown": {
+      "what": "Die längste Zeit, bis ein Hoch wieder übertroffen wurde."
+    },
+    "longestRecovery": {
+      "what": "Die längste Zeit von einem Tief bis über das Hoch davor."
+    },
+    "volatility": {
+      "what": "Wie stark die täglichen Renditen um ihren Durchschnitt schwanken. Höher heißt unruhiger.",
+      "how": "Es ist die Standardabweichung der Renditen an Handelstagen, umgerechnet auf die Länge des Zeitraums: je länger der Zeitraum, desto höher die Zahl. Nur der Wert p. a. lässt sich zwischen Zeiträumen vergleichen."
+    },
+    "semiVolatility": {
+      "what": "Wie die Volatilität, aber nur für die Tage unter dem Durchschnitt.",
+      "how": "Sie zeigt also die Ausschläge nach unten. Wie die Volatilität wächst sie mit der Länge des Zeitraums."
+    },
+    "sharpeRatio": {
+      "what": "Wie viel Rendite über einer risikofreien Anlage jede Einheit Volatilität gebracht hat. Höher ist besser.",
+      "how": "Gerechnet wird IZF minus risikofreier Zins, geteilt durch die Volatilität pro Jahr.",
+      "example": "Beispiel: 8 % IZF, 2 % risikofreier Zins und 12 % Volatilität ergeben 0,5."
+    },
+    "highestValue": {
+      "what": "Der höchste Gesamtwert im Zeitraum, Einlagen eingeschlossen."
+    },
+    "belowHighestValue": {
+      "what": "Wie weit der Gesamtwert am Ende des Zeitraums unter seinem höchsten Stand liegt, Entnahmen eingeschlossen."
+    },
+    "turnoverRate": {
+      "what": "Wie viel vom Portfolio im Zeitraum ausgetauscht wurde. 100 % heißt: einmal komplett umgeschichtet.",
+      "how": "Die Summe der Käufe oder die der Verkäufe, je nachdem welche kleiner ist, geteilt durch den durchschnittlichen Gesamtwert.",
+      "example": "Beispiel: 3.000 gekauft, 2.000 verkauft und im Schnitt 20.000 Gesamtwert ergeben 10 %."
+    },
+    "averageHoldingPeriod": {
+      "name": "Ø Haltedauer",
+      "what": "Wie lange ein Trade im Schnitt dauert. Jeder gezeigte Trade zählt gleich viel, offene bis heute.",
+      "how": "Hat ein Trade mehrere Käufe, ist seine Dauer der Schnitt je Stück; davor steht dann ein „Ø“."
+    },
+    "averageTradeReturn": {
+      "name": "Ø pro Trade",
+      "what": "Die durchschnittliche Rendite der gezeigten Trades. Jeder Trade zählt gleich viel, egal wie groß er war.",
+      "how": "Sie kann also positiv sein, obwohl du insgesamt Geld verloren hast.",
+      "example": "Beispiel: +50 % auf 100 und −10 % auf 10.000 sind im Schnitt +20 %, aber 950 Verlust."
     }
   },
   "dashboards": {

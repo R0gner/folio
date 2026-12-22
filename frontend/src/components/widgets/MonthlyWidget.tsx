@@ -20,6 +20,7 @@ export const monthlyWidget: WidgetDefinition = {
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: [],
+  figures: () => ['ttwror'],
   placeholderClassName: 'min-h-[260px]',
   moreTo: PERFORMANCE_PATH,
   useReport: useMonthlyReturnsQuery,

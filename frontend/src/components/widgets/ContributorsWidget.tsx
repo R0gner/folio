@@ -20,6 +20,8 @@ export const contributorsWidget: WidgetDefinition = {
   widths: [6, 8, 12],
   defaultWidth: 12,
   options: [],
+  figures: () => ['securityGain', 'ttwror'],
+  ofSecurity: true,
   placeholderClassName: 'min-h-[340px]',
   moreTo: PERFORMANCE_PATH,
   useReport: () => useContributorsQuery(),

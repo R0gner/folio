@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { CostMethod, SecurityPerformanceItem } from '@/api/types';
+import { FigureInfo } from '@/components/domain/FigureInfo';
 import { PageSection } from '@/components/layout/Page';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -581,6 +582,8 @@ export function SecurityPerformanceSection() {
     isValid: isOneOf(COST_METHODS),
   });
 
+  const costHint = useCostHint();
+
   const methodControl = IS_DEMO_MODE ? undefined : (
     <SegmentedControl
       size="sm"
@@ -595,7 +598,18 @@ export function SecurityPerformanceSection() {
   );
 
   return (
-    <PageSection title={t('performance.securities')} aside={methodControl} detached>
+    <PageSection
+      title={t('performance.securities')}
+      info={
+        <FigureInfo
+          figures={['securityGain', 'ttwror', 'irr', 'costFifo', ...(IS_DEMO_MODE ? [] : (['costMovingAverage'] as const)), 'dividendYield']}
+          ofSecurity
+          note={costHint && `${t('performance.colCostBasis')}: ${costHint}`}
+        />
+      }
+      aside={methodControl}
+      detached
+    >
       <SecurityPerformanceTable costMethod={IS_DEMO_MODE ? 'fifo' : costMethod} />
     </PageSection>
   );

@@ -36,6 +36,7 @@ export const dayMoversWidget: WidgetDefinition = {
   widths: [4, 6, 8, 12],
   defaultWidth: 6,
   options: [],
+  figures: () => ['dayContribution'],
   placeholderClassName: 'min-h-[340px]',
   // The overview shows them in its day view, which needs a course of the day.
   useMoreTo: () => (useContext(LiveContext).report?.hasCurve ? withParams('/', { period: DAY_PERIOD }) : null),

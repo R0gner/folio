@@ -488,6 +488,7 @@ export function InstrumentDetailPage() {
           />
           <KpiCard
             label={t('instrument.costBasis')}
+            explains={['costFifo']}
             value={formatCurrency(pos?.costBasis, activeCurrency, locale)}
             subValue={
               pos?.averagePurchasePrice !== null && pos?.averagePurchasePrice !== undefined
@@ -498,6 +499,8 @@ export function InstrumentDetailPage() {
           />
           <KpiCard
             label={t('instrument.dividendsReceived')}
+            explains={pos?.irr !== null ? ['irr'] : undefined}
+            ofSecurity
             value={formatCurrency(pos?.dividendsTotal, activeCurrency, locale)}
             subValue={pos?.irr !== null && pos?.irr !== undefined ? `${t('performance.colIrr')} ${formatIrr(pos.irr, locale)}` : undefined}
             loading={isInitialLoading}
