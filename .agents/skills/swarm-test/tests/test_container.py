@@ -67,7 +67,7 @@ class ContainerTest(unittest.TestCase):
                                   "/co:/co:ro", "/login:/run/agent-home:ro"])
         envs = [tester[i + 1] for i, a in enumerate(tester) if a == "-e"]
         self.assertNotIn("GH_TOKEN", envs)
-        self.assertNotIn(f"TMPDIR={self.work}/tmp", envs)  # the runner cleans up PIDs it finds there
+        self.assertIn("TMPDIR=/tmp", envs)  # not in the work dir: the runner cleans up PIDs it finds there
         self.assertEqual(self.calls()[-1][:2], ["rm", "-f"])
 
     def test_no_tester_without_firewall_or_on_a_shared_network(self):

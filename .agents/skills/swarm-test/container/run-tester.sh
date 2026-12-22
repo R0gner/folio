@@ -35,7 +35,8 @@ done
 [ "${ready:-}" = 1 ] || { echo "run-tester: firewall did not come up, not starting the tester" >&2; exit 2; }
 
 # Agents work with the runner's absolute paths. The swarm home is writable only for the queue database and the
-# task's own work dir. TMPDIR is not the runner's: it must never act on PIDs written inside another PID namespace.
+# task's own work dir. TMPDIR is the container's own /tmp: the runner must never act on PIDs written inside another PID
+# namespace, and Chrome's socket needs a short path.
 mounts=(-v "$SWARM_HOME:$SWARM_HOME")
 for p in swarm.py swarm.config.toml swarm.config.json prompts runs consolidate regression-issues.md runner.log runner.out; do
   if [ -e "$SWARM_HOME/$p" ]; then mounts+=(-v "$SWARM_HOME/$p:$SWARM_HOME/$p:ro"); fi
@@ -44,7 +45,7 @@ mounts+=(-v "$SWARM_WORKDIR:$SWARM_WORKDIR" -v "$FOLIO_CHECKOUT:$FOLIO_CHECKOUT:
 if [ -n "${SWARM_AGENT_BIN:-}" ]; then mounts+=(-v "$(readlink -f "$SWARM_AGENT_BIN"):/usr/local/bin/$(basename "$SWARM_AGENT_BIN"):ro"); fi
 if [ -n "${SWARM_AGENT_HOME:-}" ]; then mounts+=(-v "$SWARM_AGENT_HOME:/run/agent-home:ro"); fi
 
-envs=(-e TMPDIR="$SWARM_WORKDIR/ctmp" -e JAVA_OPTS)
+envs=(-e TMPDIR=/tmp -e JAVA_OPTS)
 while IFS= read -r v; do envs+=(-e "$v"); done < <(compgen -e | grep -E '^(SWARM|SWARM_(HOME|TASK_ID|CLAIM|ROLE|FEATURE|WORKDIR)|FOLIO_CHECKOUT)$')
 
 docker run -i --rm --init --name "$name" --network "container:$name-net" --user "$(id -u):$(id -g)" \
