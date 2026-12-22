@@ -50,6 +50,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 - **Saved Filters:** PP's grouped accounts (`CLIENT_FILTER_DEFINITIONS`) as filter, shared with PP desktop, and depot + reference account as one filter ([ADR 0009](adr/0009-filter-tokens-are-a-union.md)). All reports, the API and MCP use them, and Folio creates, changes, sorts and deletes them.
 - **Privacy mode (done):** one switch hides all amounts and share counts on this device; percentages, returns and prices stay.
 - **Share a view as an image (done):** the ⋯ menu makes an image laid out for sharing, without amounts unless they are turned on: overview, securities, holdings, allocation, income and costs, monthly returns.
+- **Price chart options (done):** average purchase price, logarithmic scale and markers for dividends, splits and notes on a security's price chart, chosen per device.
 - **Savings plans overview (done):** amount per month, next bookings and a page per plan with everything it booked, also as a dashboard tile.
 - **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.
 

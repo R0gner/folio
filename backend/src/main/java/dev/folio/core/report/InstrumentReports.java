@@ -85,6 +85,11 @@ public final class InstrumentReports {
             price.previousDate()
         );
 
+        // Indices (PP: securities without currency) have no quote currency to convert into.
+        CurrencyConverter toSecurityCurrency = security.getCurrencyCode() != null
+            ? scope.converter().with(security.getCurrencyCode())
+            : null;
+
         // The position block covers all time like Holdings; the period only selects prices and bookings.
         Interval positionInterval = ClientViews.allTime(client, LocalDate.now());
         LazySecurityPerformanceSnapshot secPerf =
@@ -99,11 +104,22 @@ public final class InstrumentReports {
             Quote avgQuote = scaledShares > 0L
                 ? rec.getCostPerSharesHeld(CostMethod.FIFO, TaxesAndFees.INCLUDED)
                 : null;
+            Double avgInSecurityCurrency = null;
+            if (scaledShares > 0L && toSecurityCurrency != null) {
+                // Converted booking by booking like PP's price chart, not the average at one rate.
+                LazySecurityPerformanceRecord quoted = scope.currency().equals(security.getCurrencyCode())
+                    ? rec
+                    : LazySecurityPerformanceSnapshot.create(client, toSecurityCurrency, positionInterval)
+                        .getRecord(security).orElseThrow();
+                avgInSecurityCurrency = PpNumberUtil.quote(
+                    quoted.getCostPerSharesHeld(CostMethod.FIFO, TaxesAndFees.INCLUDED));
+            }
             position = new InstrumentPosition(
                 PpNumberUtil.shares(scaledShares),
                 round2(PpNumberUtil.money(rec.getMarketValue())),
                 round2(costBasis),
                 PpNumberUtil.quote(avgQuote),
+                avgInSecurityCurrency,
                 round2(PpNumberUtil.money(rec.getCapitalGainsOnHoldings(CostMethod.FIFO))),
                 // Without a quote PP values the position from its bookings: no gain percentage to show.
                 costBasis != 0.0 && price.latest() != null
@@ -115,7 +131,7 @@ public final class InstrumentReports {
                 PpNumberUtil.rate(rec.getTrueTimeWeightedRateOfReturn())
             );
         } else {
-            position = new InstrumentPosition(0.0, 0.0, 0.0, 0.0, 0.0, null, 0.0, 0.0, null, null);
+            position = new InstrumentPosition(0.0, 0.0, 0.0, 0.0, null, 0.0, null, 0.0, 0.0, null, null);
         }
 
         List<PricePoint> prices = security.getPrices().stream()
@@ -123,10 +139,6 @@ public final class InstrumentReports {
             .map(p -> new PricePoint(p.getDate(), PpNumberUtil.quoteValue(p.getValue())))
             .toList();
 
-        // Indices (PP: securities without currency) have no quote currency to convert into.
-        CurrencyConverter toSecurityCurrency = security.getCurrencyCode() != null
-            ? scope.converter().with(security.getCurrencyCode())
-            : null;
         List<InstrumentTransaction> txs = new ArrayList<>();
         for (TransactionPair<?> pair : client.getAllTransactions()) {
             Transaction tx = pair.getTransaction();

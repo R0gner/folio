@@ -585,9 +585,9 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: events im DTO seit 0.2.8, nicht dargestellt
+    status: done
+    since: 0.4.0
+    note: Ereignisse (Notizen und Splits) im Kursdiagramm einblendbar und beim Scrubben lesbar
   edit:
     status: done
     since: 0.3.0
@@ -989,8 +989,8 @@ features:
   pp_since: vor 2021
   view:
     status: partial
-    since: 0.1.0
-    note: Zeiträume und Vollbild (0.1.2); keine Log-Skala/%-Achse, nur Schlusskurs
+    since: 0.4.0
+    note: Zeiträume, Vollbild (0.1.2) und Log-Skala (0.4.0); keine %-Achse, nur Schlusskurs
   edit:
     status: n/a
     since: null
@@ -1011,8 +1011,8 @@ features:
   pp_since: vor 2021
   view:
     status: partial
-    since: 0.1.1
-    note: nur Kauf/Verkauf-Marker (ab 0.2.10 zum Ausführungskurs)
+    since: 0.4.0
+    note: Kauf/Verkauf-, Dividenden-, Split- und Ereignis-Marker sowie Einstandslinie (0.4.0); kein Bestandsverlauf oder Limits
   edit:
     status: n/a
     since: null

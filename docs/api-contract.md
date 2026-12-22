@@ -641,6 +641,7 @@ Query params: `filter`, `from`, `to`, `currency`.
     "marketValue": 14467.50,
     "costBasis": 10200.00,
     "averagePurchasePrice": 22.6667,
+    "averagePurchasePriceInSecurityCurrency": 22.6667,
     "unrealizedGain": 4267.50,
     "unrealizedGainPct": 0.41838235,
     "realizedGain": 0.0,

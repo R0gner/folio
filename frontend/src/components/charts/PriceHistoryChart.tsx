@@ -1,24 +1,27 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
-import type { InstrumentTransaction, IsoDate, PricePoint } from '@/api/types';
+import type { InstrumentTransaction, IsoDate, PricePoint, SecurityEventInfo } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { formatPriceAxis } from '@/lib/format';
+import { formatPrice, formatPriceAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
 import { baselineVisualMap, getChartThemeTokens } from './chartTheme';
 import { createEventSnap } from './eventSnap';
-import { buildPriceAxis } from './priceAxis';
+import { logAxis } from './logAxis';
+import { buildPriceAxis, type PriceMarker } from './priceAxis';
+import { DEFAULT_PRICE_CHART_OPTIONS, type PriceChartOptions } from './priceChartOptions';
+import { MARKER_STYLES, markerSeries, purchaseLineSeries } from './priceMarkers';
 import type { PriceScrubStore } from './priceScrub';
-
-export const BUY_MARKER_COLOR = '#38bdf8'; // sky-cyan (high contrast against green & red)
-export const SELL_MARKER_COLOR = '#f59e0b'; // amber-orange (high contrast against green & red)
-
 
 interface PriceHistoryChartProps {
   prices: PricePoint[];
   transactions?: InstrumentTransaction[];
+  events?: SecurityEventInfo[];
+  /** Average purchase price per share in `currency`; null without a position. */
+  purchasePrice?: number | null;
+  options?: PriceChartOptions;
   currency: string | null;
   securityName: string;
   className?: string;
@@ -30,6 +33,9 @@ interface PriceHistoryChartProps {
 export function PriceHistoryChart({
   prices,
   transactions = [],
+  events = [],
+  purchasePrice = null,
+  options = DEFAULT_PRICE_CHART_OPTIONS,
   currency,
   securityName,
   className,
@@ -42,27 +48,22 @@ export function PriceHistoryChart({
   const { option, scrubAt } = useMemo(() => {
     const tokens = getChartThemeTokens(theme);
     const surfaceBg = theme === 'dark' ? '#12141a' : '#ffffff';
-    const { dates, closes, trades: mappedTrades } = buildPriceAxis(prices, transactions);
+    const { dates, closes, markers: allMarkers } = buildPriceAxis(prices, transactions, events);
+    const markers = allMarkers.filter((m) => options[MARKER_STYLES[m.kind].option]);
+    const purchase = options.purchasePrice ? purchasePrice : null;
     const values = prices.map((p) => p.close);
-    const baseline = values.length > 0 ? values[0] : 0;
+    const log = options.logScale ? logAxis([...closes, ...markers.map((m) => m.markerY), purchase]) : null;
+    const firstValue = values.length > 0 ? values[0] : 0;
+    const baseline = log ? Math.max(firstValue, log.min) : firstValue;
 
-    // Trade days closer than a pixel are one spot (the tooltip lists the whole spot).
-    const tradesAt = new Map<number, typeof mappedTrades>();
-    for (const tr of mappedTrades) {
-      const list = tradesAt.get(tr.priceIndex);
-      if (list) list.push(tr);
-      else tradesAt.set(tr.priceIndex, [tr]);
+    // Days with markers closer than a pixel are one spot (the lines above the chart list the whole spot).
+    const markersAt = new Map<number, PriceMarker[]>();
+    for (const m of markers) {
+      const list = markersAt.get(m.priceIndex);
+      if (list) list.push(m);
+      else markersAt.set(m.priceIndex, [m]);
     }
-    const snap = createEventSnap(chartRef, dates.length, [...tradesAt.keys()].sort((x, y) => x - y));
-
-    // Markers sit at the execution price (the value axis scales to include them). Same-day trades at
-    // the same price collapse into one point so they stay crisp.
-    const buyPointsMap = new Map<string, [IsoDate, number]>();
-    const sellPointsMap = new Map<string, [IsoDate, number]>();
-    for (const tr of mappedTrades) {
-      const point: [IsoDate, number] = [tr.priceDate, tr.markerY];
-      (tr.kind === 'buy' ? buyPointsMap : sellPointsMap).set(`${tr.priceDate}|${tr.markerY}`, point);
-    }
+    const snap = createEventSnap(chartRef, dates.length, [...markersAt.keys()].sort((x, y) => x - y));
 
     const lastVal = values.length > 0 ? values[values.length - 1] : baseline;
     const dotColor = lastVal >= baseline ? tokens.positive : tokens.negative;
@@ -71,7 +72,8 @@ export function PriceHistoryChart({
       {
         name: securityName,
         type: 'line',
-        data: closes,
+        // Zero and below have no place on a logarithmic axis: a gap.
+        data: log ? closes.map((v) => (v !== null && v > 0 ? v : null)) : closes,
         // A lone quote has no line to draw; show it as a dot.
         showSymbol: values.length === 1,
         smooth: 0.15,
@@ -82,59 +84,23 @@ export function PriceHistoryChart({
         areaStyle: { origin: baseline, opacity: 0.14 },
         z: 2,
       },
-
     ];
 
-    if (buyPointsMap.size > 0) {
-      chartSeries.push({
-        name: t('instrument.buyMarker'),
-        type: 'scatter',
-        data: Array.from(buyPointsMap.values()),
-        symbol: 'triangle',
-        symbolSize: 9,
-        itemStyle: {
-          color: BUY_MARKER_COLOR,
-          borderColor: surfaceBg,
-          borderWidth: 2,
-        },
-        silent: true,
-        // Traders: thousands of markers are drawn as one batch instead of one element each.
-        large: true,
-        largeThreshold: 300,
-        z: 5,
-      });
+    if (purchase !== null && dates.length > 0) {
+      chartSeries.push(purchaseLineSeries(dates, purchase, `Ø ${formatPrice(purchase, currency, locale, 2)}`, surfaceBg));
     }
-
-    if (sellPointsMap.size > 0) {
-      chartSeries.push({
-        name: t('instrument.sellMarker'),
-        type: 'scatter',
-        data: Array.from(sellPointsMap.values()),
-        symbol: 'triangle',
-        symbolRotate: 180,
-        symbolSize: 9,
-        itemStyle: {
-          color: SELL_MARKER_COLOR,
-          borderColor: surfaceBg,
-          borderWidth: 2,
-        },
-        silent: true,
-        // Traders: thousands of markers are drawn as one batch instead of one element each.
-        large: true,
-        largeThreshold: 300,
-        z: 5,
-      });
-    }
+    // The value axis scales to include the markers.
+    chartSeries.push(...markerSeries(log ? markers.filter((m) => m.markerY > 0) : markers, surfaceBg));
 
     const axisLabels = timeAxisLabels(dates, locale, estimatedAxisWidth());
 
     const option: EChartsCoreOption = {
       animationDuration: 250,
-      visualMap: baselineVisualMap(baseline, tokens.positive, tokens.negative),
+      visualMap: baselineVisualMap(baseline, tokens.positive, tokens.negative, log ? log.min / 2 : undefined),
       // No point morphing on a new period (it criss-crosses); EChart fades the new chart in instead.
       animationDurationUpdate: 0,
       grid: { top: 10, right: 8, bottom: 6, left: 10, containLabel: true },
-      // Crosshair only: the day's price and trades are shown above the chart (scrubStore).
+      // Crosshair only: the day's price and markers are shown above the chart (scrubStore).
       tooltip: {
         trigger: 'axis',
         triggerOn: 'mousemove',
@@ -161,12 +127,14 @@ export function PriceHistoryChart({
         },
       },
       yAxis: {
-        type: 'value',
-        scale: true,
+        ...(log
+          ? { type: 'log', min: log.min, max: log.max, axisTick: { customValues: log.ticks } }
+          : { type: 'value', scale: true }),
         splitLine: { lineStyle: { color: tokens.borderColor, type: 'dashed' } },
         axisLabel: {
           color: tokens.mutedColor,
           fontSize: 10,
+          ...(log && { customValues: log.ticks }),
           formatter: (val: number) => formatPriceAxis(val, currency, locale),
         },
       },
@@ -175,13 +143,13 @@ export function PriceHistoryChart({
     const scrubAt = (idx: number) => {
       const date = dates[idx];
       if (!date) return null;
-      const spot = tradesAt.size > 0 ? snap.clusterAt(idx) : null;
-      const trades: typeof mappedTrades = [];
-      if (spot) for (let i = spot.from; i <= spot.to; i++) trades.push(...(tradesAt.get(i) ?? []));
-      return { index: idx, date, close: closes[idx] ?? null, trades };
+      const spot = markersAt.size > 0 ? snap.clusterAt(idx) : null;
+      const spotMarkers: PriceMarker[] = [];
+      if (spot) for (let i = spot.from; i <= spot.to; i++) spotMarkers.push(...(markersAt.get(i) ?? []));
+      return { index: idx, date, close: closes[idx] ?? null, markers: spotMarkers };
     };
     return { option, scrubAt };
-  }, [prices, transactions, currency, securityName, theme, locale, t]);
+  }, [prices, transactions, events, purchasePrice, options, currency, securityName, theme, locale]);
 
   useEffect(() => {
     const chart = chartRef.current;

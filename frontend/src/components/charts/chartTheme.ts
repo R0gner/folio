@@ -122,15 +122,16 @@ export function topPinnedTooltipPosition(
  */
 const BASELINE_SPAN = 1e12;
 
-export function baselineVisualMap(baseline: number, positive: string, negative: string) {
+export function baselineVisualMap(baseline: number, positive: string, negative: string, minBound?: number) {
   return {
     type: 'piecewise',
     show: false,
     seriesIndex: 0,
     // Finite bounds: with open-ended pieces ECharts finds no gradient stops for a line and throws.
+    // On a logarithmic axis the lower bound must stay strictly positive (log(<=0) is NaN).
     pieces: [
       { gte: baseline, lte: baseline + BASELINE_SPAN, color: positive },
-      { gte: baseline - BASELINE_SPAN, lt: baseline, color: negative },
+      { gte: minBound ?? baseline - BASELINE_SPAN, lt: baseline, color: negative },
     ],
   };
 }

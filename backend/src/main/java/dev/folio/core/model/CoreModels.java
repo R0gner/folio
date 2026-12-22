@@ -495,6 +495,8 @@ public final class CoreModels {
         double marketValue,
         double costBasis,
         double averagePurchasePrice,
+        /** Same in the security's quote currency (the price chart's axis); null without shares held or for a security without currency. */
+        Double averagePurchasePriceInSecurityCurrency,
         double unrealizedGain,
         Double unrealizedGainPct,
         double realizedGain,

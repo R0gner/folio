@@ -884,6 +884,7 @@ export interface InstrumentPosition {
   marketValue: number;
   costBasis: number;
   averagePurchasePrice: number;
+  averagePurchasePriceInSecurityCurrency: number | null;
   unrealizedGain: number;
   unrealizedGainPct: number | null;
   realizedGain: number;
