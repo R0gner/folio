@@ -19,7 +19,7 @@ export interface SortOption<T extends string> {
 }
 
 export interface ListHeaderProps<F extends string> {
-  /** Left side: the row count ("12 Positionen", "3 von 12"), optionally with a key figure. */
+  /** Left side: the row count ("12 Positionen", "3 von 12"), optionally with a key figure; `null` where there is none. */
   summary: ReactNode;
   /** Phones: search icon → field that replaces the row while searching. Desktop: an inline field. */
   search?: { value: string; onChange: (value: string) => void; placeholder: string };
@@ -77,7 +77,7 @@ export function ListHeader<F extends string>({
   };
 
   const searchField = search && (
-    <div className="relative flex-1 min-w-0 md:flex-initial md:w-76">
+    <div className={cn('relative flex-1 min-w-0', summary !== null && 'md:flex-initial md:w-76')}>
       <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <Input
         type="search"
@@ -110,6 +110,8 @@ export function ListHeader<F extends string>({
     <div
       className={cn(
         'flex items-center gap-1 min-h-[52px] px-3.5 md:px-4 border-b border-border bg-surface',
+        // The last icon, not its hit area, ends on the edge of the rows.
+        summary === null && filter && !views && 'pr-1 md:pr-1.5',
         sticky && 'max-md:sticky max-md:top-[var(--folio-sticky-top,3rem)] max-md:z-[15]',
         className,
       )}
@@ -125,7 +127,10 @@ export function ListHeader<F extends string>({
         </>
       ) : (
         <>
-          <div className="flex-1 min-w-0 text-[13px] text-fg-muted tabular-nums truncate">{summary}</div>
+          {/* Without a count the inline search field starts on the edge of the rows and takes its place. */}
+          {(summary !== null || !search || !fromTablet) && (
+            <div className="flex-1 min-w-0 text-[13px] text-fg-muted tabular-nums truncate">{summary}</div>
+          )}
           {sort && activeSort && (
             <button
               type="button"

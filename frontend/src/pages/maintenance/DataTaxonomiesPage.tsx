@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check, Landmark, Layers, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, StructureAssignment, StructureCategory, StructureTaxonomy } from '@/api/types';
-import { EditorPane, MaskLayout, NoteField } from '@/components/maintenance/MaskLayout';
+import { MaskRow } from '@/components/maintenance/MaskList';
+import { EditorPane, FieldRow, MaskLayout, NoteField } from '@/components/maintenance/MaskLayout';
 import { AssignVehiclesSheet, QuickAssignUnassignedSheet } from '@/components/maintenance/TaxonomyAssignSheets';
 import { TaxonomyTree } from '@/components/maintenance/TaxonomyTree';
 import { Page, PageSection } from '@/components/layout/Page';
@@ -194,7 +195,7 @@ export function DataTaxonomiesPage() {
 
   if (target === NEW) {
     return (
-      <Page className="md:max-w-3xl">
+      <Page>
         <NewTaxonomyForm
           onCreated={(id) => navigate(dataTaxonomyPath(id), { replace: true })}
           onCancel={back}
@@ -259,6 +260,7 @@ export function DataTaxonomiesPage() {
               header={
                 <PageHeader
                   variant="detail"
+                  compact
                   title={currentTaxonomy.name}
                   actionsLayout="stack"
                   editableTitle={{
@@ -533,15 +535,15 @@ function TaxonomiesOverview({
               ]}
               renderMobileRow={(r) => ({
                 main: (
-                  <>
-                    <div className="font-medium text-fg truncate">{r.taxonomy.name}</div>
-                    <div className="text-xs text-fg-muted truncate tabular-nums">
-                      {[
+                  <MaskRow
+                    name={r.taxonomy.name}
+                    facts={[
+                      [
                         t('data.taxonomies.categoryCount', { count: r.categoryCount }),
                         t('data.taxonomies.assignedVehicleCount', { count: r.assignedCount }),
-                      ].join(' · ')}
-                    </div>
-                  </>
+                      ].join(' · '),
+                    ]}
+                  />
                 ),
               })}
             />
@@ -856,7 +858,6 @@ function CategoryEditor({
     <>
       <EditorPane
         formId="category-editor"
-        variant="pane"
         title={isNew ? t('data.taxonomies.newCategory') : v.name || (node?.name ?? '')}
         titleLeading={
           <span
@@ -904,8 +905,7 @@ function CategoryEditor({
           )}
         </FormField>
 
-        {/* Colour + Target weight side by side on >= sm */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <FieldRow>
           <FormField label={t('data.taxonomies.color')}>
             {(f) => (
               <div className="space-y-2">
@@ -1048,7 +1048,7 @@ function CategoryEditor({
               </div>
             )}
           </FormField>
-        </div>
+        </FieldRow>
 
         <FormField
           label={t('data.taxonomies.parent')}

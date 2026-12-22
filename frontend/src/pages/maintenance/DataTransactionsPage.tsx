@@ -63,7 +63,7 @@ export function DataTransactionsPage() {
   const instruments = instrumentsQuery.data;
 
   return (
-    <Page className="md:max-w-3xl">
+    <Page>
       {accounts && instruments ? (
         <BookingEditor
           key={`${target}:${params.toString()}`}

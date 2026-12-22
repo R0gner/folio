@@ -6,15 +6,14 @@ import type { AccountsResponse, Change, InstrumentsResponse, PlanState } from '@
 import { SecurityField } from '@/components/domain/SecurityPicker';
 import { AmountsGate } from '@/components/maintenance/AmountsGate';
 import { AccountSelect, EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
+import { MaskList } from '@/components/maintenance/MaskList';
 import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
-import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError } from '@/components/ui/QueryState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
@@ -70,12 +69,9 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
         <MaskLayout
           header={
             <PageHeader
-              // Next to an open plan (from 1024 px) the plan is the page's title.
-              variant={target ? 'section' : 'detail'}
+              variant="detail"
+              compact
               title={t('plans.manage')}
-              adornment={<Badge variant="accent">{t('nav.sections.data')}</Badge>}
-              actionsLayout="inline"
-              actionsHiddenOnMobile
               actions={
                 <PrimaryAction label={t('data.plans.new')} onClick={create} disabled={Boolean(writeLock)} title={writeLock} fab={!target} />
               }
@@ -111,39 +107,19 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const rows = useMemo(() => [...plans].sort((a, b) => a.name.localeCompare(b.name, locale)), [plans, locale]);
-  const subtitle = (p: PlanState) =>
-    [p.securityName ?? t(`data.plans.types.${p.type}`, { defaultValue: p.type }), planInterval(p, t)].join(' · ');
-  const amount = (p: PlanState) => formatCurrency(p.amount, p.currency, locale);
   return (
-    <PagedList
+    <MaskList
       rows={rows}
-      rowType="object"
-      getRowKey={(p) => p.name}
-      getRowHref={(p) => dataPlanPath(p.name)}
-      onRowClick={(p) => onSelect(p.name)}
-      getRowAriaLabel={(p) => `${p.name} ${subtitle(p)} ${amount(p)}`}
-      getRowClassName={(p) => (p.name === selected ? 'bg-accent/10' : undefined)}
-      emptyTitle={t('data.plans.none')}
-      columns={[
-        {
-          id: 'name',
-          header: t('data.plans.name'),
-          fill: true,
-          cell: (p) => (
-            <>
-              <div className="font-medium text-fg truncate">{p.name}</div>
-              <div className="text-[11px] text-fg-muted truncate">{subtitle(p)}</div>
-            </>
-          ),
-        },
-        {
-          id: 'amount',
-          header: t('data.plans.amount'),
-          align: 'right',
-          cellClassName: 'tabular-nums',
-          cell: (p) => amount(p),
-        },
+      getKey={(p) => p.name}
+      getHref={(p) => dataPlanPath(p.name)}
+      selected={selected}
+      onSelect={onSelect}
+      name={(p) => p.name}
+      facts={(p) => [
+        [p.securityName ?? t(`data.plans.types.${p.type}`, { defaultValue: p.type }), planInterval(p, t)].join(' · '),
       ]}
+      value={(p) => formatCurrency(p.amount, p.currency, locale)}
+      emptyTitle={t('data.plans.none')}
     />
   );
 }
@@ -338,13 +314,12 @@ function PlanEditor({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               disabled={!due || draft.dirty}
               busy={execute.isPending}
               onClick={runDue}
               title={due ? undefined : t('data.plans.nothingDue')}
             >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <Play className="h-4 w-4" aria-hidden="true" />
               {t('data.plans.execute')}
             </Button>
           )

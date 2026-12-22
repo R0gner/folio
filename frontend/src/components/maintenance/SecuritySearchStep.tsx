@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PencilLine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { SecurityHit } from '@/api/types';
-import { PageSection } from '@/components/layout/Page';
-import { PageHeader } from '@/components/layout/PageHeader';
+import { MaskFrame } from '@/components/maintenance/MaskLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
@@ -51,24 +50,20 @@ export function SecuritySearchStep({ flow }: { flow: NewSecurity }) {
   );
 
   return (
-    <PageSection>
-      <div className="px-3.5 pt-3 md:px-5 md:pt-4">
-        <PageHeader
-          variant="pane"
-          title={t('data.securities.new')}
-          subtitle={
-            params.watchlist && (
-              <p className="mt-0.5 text-xs text-fg-muted">{t('newSecurity.forWatchlist', { name: params.watchlist })}</p>
-            )
-          }
-          actions={byHandButton}
-        />
-      </div>
+    <MaskFrame
+      title={t('data.securities.new')}
+      subtitle={
+        params.watchlist && (
+          <p className="mt-0.5 text-xs text-fg-muted">{t('newSecurity.forWatchlist', { name: params.watchlist })}</p>
+        )
+      }
+      actions={byHandButton}
+    >
       <div className="bg-surface px-3.5 pt-3 max-md:sticky max-md:top-[var(--folio-sticky-top)] max-md:z-10 md:px-5">
         <SearchInput value={text} onValueChange={setText} label={t('newSecurity.searchLabel')} autoFocus={autoFocus} />
       </div>
       <SearchResults text={searched} typed={text.trim()} flow={flow} byHandButton={byHandButton} />
-    </PageSection>
+    </MaskFrame>
   );
 }
 

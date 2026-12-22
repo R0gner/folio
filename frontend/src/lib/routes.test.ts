@@ -15,7 +15,7 @@ import {
 describe('resolveRoute', () => {
   test('every nav entry resolves to itself', () => {
     for (const r of NAV_ROUTES) {
-      expect(resolveRoute(r.to)).toEqual({ isDetail: false, navRoot: r.to, titleKey: r.labelKey, sharedEntity: false });
+      expect(resolveRoute(r.to)).toEqual({ isDetail: false, navRoot: r.to, titleKey: r.labelKey });
     }
   });
   test('sub-paths of a nav entry keep it active, "/" matches only itself', () => {
@@ -25,8 +25,8 @@ describe('resolveRoute', () => {
     expect(resolveRoute('/holdingsx').navRoot).toBe('/');
   });
   test('detail views name their parent', () => {
-    expect(resolveRoute('/accounts/u1')).toEqual({ isDetail: true, navRoot: '/accounts', titleKey: 'nav.accounts', sharedEntity: false });
-    expect(resolveRoute('/securities/u1')).toMatchObject({ isDetail: true, navRoot: '/holdings', sharedEntity: true });
+    expect(resolveRoute('/accounts/u1')).toEqual({ isDetail: true, navRoot: '/accounts', titleKey: 'nav.accounts' });
+    expect(resolveRoute('/securities/u1')).toMatchObject({ isDetail: true, navRoot: '/holdings' });
     expect(resolveRoute('/holdings/u1').isDetail).toBe(true);
     expect(resolveRoute('/securities/').isDetail).toBe(false);
     expect(resolveRoute('/data/accounts/u1')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
@@ -34,9 +34,9 @@ describe('resolveRoute', () => {
     expect(resolveRoute('/data/accounts/depot/u2')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
     expect(resolveRoute('/data/accounts')).toMatchObject({ isDetail: true, navRoot: '/accounts' });
     expect(resolveRoute('/data/transactions/new')).toMatchObject({ isDetail: true, navRoot: '/transactions' });
-    expect(resolveRoute('/data/taxonomies')).toEqual({ isDetail: false, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies', sharedEntity: false });
-    expect(resolveRoute('/data/taxonomies/t1')).toEqual({ isDetail: true, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies', sharedEntity: false });
-    expect(resolveRoute('/data/taxonomies/new')).toEqual({ isDetail: true, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies', sharedEntity: false });
+    expect(resolveRoute('/data/taxonomies')).toEqual({ isDetail: false, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies' });
+    expect(resolveRoute('/data/taxonomies/t1')).toEqual({ isDetail: true, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies' });
+    expect(resolveRoute('/data/taxonomies/new')).toEqual({ isDetail: true, navRoot: '/data/taxonomies', titleKey: 'nav.dataTaxonomies' });
   });
   test('a shared entity follows the list it was opened from', () => {
     expect(resolveRoute('/securities/u1', { fromTab: '/watchlists' }).navRoot).toBe('/watchlists');
