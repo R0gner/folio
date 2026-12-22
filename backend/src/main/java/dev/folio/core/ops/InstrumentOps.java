@@ -584,8 +584,14 @@ public final class InstrumentOps {
 
     public static SecurityInfo info(Security sec) {
         PriceChange price = PriceChange.of(sec, LocalDate.now());
+        String feed = trimToNull(sec.getFeed());
+        String latestFeed = trimToNull(sec.getLatestFeed());
         return new SecurityInfo(sec.getUUID(), sec.getName(), trimToNull(sec.getIsin()), trimToNull(sec.getWkn()),
-            trimToNull(sec.getTickerSymbol()), sec.getCurrencyCode(), sec.getFeed(), trimToNull(sec.getNote()),
+            trimToNull(sec.getTickerSymbol()), sec.getCurrencyCode(), feed,
+            feed != null ? trimToNull(dev.folio.core.QuoteSourceCatalog.feedName(feed)) : null,
+            latestFeed,
+            latestFeed != null ? trimToNull(dev.folio.core.QuoteSourceCatalog.feedName(latestFeed)) : null,
+            trimToNull(sec.getTargetCurrencyCode()), trimToNull(sec.getCalendar()), trimToNull(sec.getNote()),
             sec.isRetired(), price.latestValue(), price.latestDate(), price.pct(), price.previousDate());
     }
 }

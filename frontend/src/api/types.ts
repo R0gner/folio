@@ -89,6 +89,7 @@ export type {
   SearchSource,
   SecurityHit,
   SecurityHitReport,
+  SecurityInfo,
   SecurityListing,
   SecuritySearchReport,
   FeedTestInput,

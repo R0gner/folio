@@ -13,6 +13,7 @@ import { PriceHistoryChart } from '@/components/charts/PriceHistoryChart';
 import { buildPriceAxis } from '@/components/charts/priceAxis';
 import { createPriceScrubStore } from '@/components/charts/priceScrub';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
+import { InstrumentMasterDataSection } from '@/components/domain/InstrumentMasterDataSection';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
@@ -363,6 +364,7 @@ export function InstrumentDetailPage() {
           variant="detail"
           loading={!sec}
           title={sec?.name ?? ''}
+          adornment={sec?.retired && <Badge className="shrink-0">{t('instrument.inactive')}</Badge>}
           className="border-b-0 px-4 pt-3.5 pb-0 md:px-5 md:pt-3"
           actions={idActions}
           subtitle={
@@ -379,7 +381,10 @@ export function InstrumentDetailPage() {
         <FullscreenCard open={fullscreenOpen} onOpenChange={setFullscreenOpen} label={sec?.name ?? t('instrument.priceHistory')}>
           {/* Same title row as the page header (plain text here: the page keeps its one h1). */}
           <div className="flex items-start justify-between gap-3 px-4 pt-3.5 md:px-5 md:pt-3">
-            <div className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words">{sec?.name}</div>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="text-xl md:text-2xl font-semibold tracking-tight text-fg line-clamp-2 break-words">{sec?.name}</div>
+              {sec?.retired && <Badge className="shrink-0">{t('instrument.inactive')}</Badge>}
+            </div>
             <div className="shrink-0">{idActions}</div>
           </div>
           {cardBody(true)}
@@ -653,6 +658,8 @@ export function InstrumentDetailPage() {
           </PageSection>
         </div>
       )}
+      {sec && <InstrumentMasterDataSection security={sec} />}
+
       <RowSheet sheet={sheet}>
         {(booking, open, close) => (
           <BookingSheet booking={booking} open={open} onClose={close} showSecurityAction={false} />

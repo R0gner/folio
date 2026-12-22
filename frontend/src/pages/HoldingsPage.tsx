@@ -71,9 +71,10 @@ function rowKey(row: HoldingsRow): string {
 /** A closed position, or one PP reports as a problem: a depot holds negative shares, or there is no quote. */
 function PositionMarkers({ item }: { item: HoldingItem }) {
   const { t } = useTranslation();
-  if (!item.closed && !item.negativeShares && item.currentPrice !== null) return null;
+  if (!item.closed && !item.retired && !item.negativeShares && item.currentPrice !== null) return null;
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
+      {item.retired && <Badge className="text-[10px] px-1.5 py-0">{t('instrument.inactive')}</Badge>}
       {item.closed && <Badge className="text-[10px] px-1.5 py-0">{t('holdings.closedBadge')}</Badge>}
       {item.negativeShares && (
         <Badge variant="negative" className="text-[10px] px-1.5 py-0">

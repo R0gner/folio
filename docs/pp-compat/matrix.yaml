@@ -443,9 +443,12 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Name/ISIN/WKN/Ticker sichtbar; Notiz, Kalender, Zielwährung nicht
+    status: done
+    since: 0.4.0
+    note: Stammdaten-Block am Ende der Wertpapierseite (ISIN, WKN, Ticker, Währung, Zielwährung, Kursquelle, letzter Kurstag, Handelskalender, Notiz)
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: done
     since: 0.3.0
@@ -470,9 +473,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: Status nirgends angezeigt; nur Watchlist-Auswahl blendet inaktive aus
+    status: done
+    since: 0.4.0
+    note: Inaktiv-Schild am Wertpapiertitel, in Stammdaten, in Beständen und Watchlists; Watchlist-Auswahl blendet inaktive aus
   edit:
     status: done
     since: 0.3.0
@@ -777,9 +780,12 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.2.8
-    note: 'nur indirekt: Quelle in Hinweisen bei Abruffehlern, Anzahl Wertpapiere je Quelle in Einstellungen; nicht am Wertpapier'
+    status: done
+    since: 0.4.0
+    note: Kursquelle, optionale aktuelle Kursquelle und letzter Kurstag im Stammdaten-Block der Wertpapierseite
+    history:
+    - v: 0.2.8
+      status: partial
   edit:
     status: done
     since: 0.3.0

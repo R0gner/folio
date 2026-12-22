@@ -10678,6 +10678,36 @@
               "null"
             ]
           },
+          "feedName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "latestFeed" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "latestFeedName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "targetCurrency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "calendar" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "note" : {
             "type" : [
               "string",
@@ -10722,6 +10752,11 @@
           "ticker",
           "currency",
           "feed",
+          "feedName",
+          "latestFeed",
+          "latestFeedName",
+          "targetCurrency",
+          "calendar",
           "note",
           "retired",
           "latestPrice",
@@ -12167,6 +12202,9 @@
               "null"
             ]
           },
+          "retired" : {
+            "type" : "boolean"
+          },
           "latestPrice" : {
             "type" : [
               "number",
@@ -12206,6 +12244,7 @@
           "isin",
           "ticker",
           "currency",
+          "retired",
           "latestPrice",
           "latestPriceDate",
           "changePct",

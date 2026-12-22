@@ -98,6 +98,7 @@ public final class WatchlistOps {
     /** One listed security with its latest price and its price change over every period. */
     public record WatchlistEntry(
         String uuid, String name, @Nullable String isin, @Nullable String ticker, @Nullable String currency,
+        boolean retired,
         Double latestPrice, @Nullable LocalDate latestPriceDate, Double changePct, @Nullable LocalDate previousPriceDate,
         List<PeriodChange> changes
     ) {}
@@ -240,7 +241,8 @@ public final class WatchlistOps {
             changes.add(new PeriodChange(code, p.pct(), p.previousDate()));
         });
         return new WatchlistEntry(s.getUUID(), s.getName(), blankToNull(s.getIsin()), blankToNull(s.getTickerSymbol()),
-            s.getCurrencyCode(), price.latestValue(), price.latestDate(), price.pct(), price.previousDate(), changes);
+            s.getCurrencyCode(), s.isRetired(), price.latestValue(), price.latestDate(), price.pct(),
+            price.previousDate(), changes);
     }
 
     private static ConfigurationSet columnsSet(Client client) {
