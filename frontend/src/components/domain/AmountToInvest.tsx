@@ -37,7 +37,7 @@ export function AmountToInvest({ value, currency, onChange }: { value: number; c
       <FormField
         label={t('taxonomies.rebalancing.amountToInvest', { currency })}
         hint={t(hidden ? 'attributes.hiddenHint' : 'taxonomies.rebalancing.amountToInvestHint')}
-        error={invalid ? t('data.transactions.notANumber') : null}
+        error={invalid ? t('data.numberProblems.notANumber') : null}
       >
         {(field) => (
           <div className="flex items-center gap-2">
