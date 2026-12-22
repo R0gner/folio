@@ -1767,13 +1767,19 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.2.1
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
     note: Vorschau, Depot und ein Konto je Währung, je Bank oder Datei; Einträge einzeln wählbar (Duplikate abgewählt, Fehler gesperrt wie in PP); Optionen Einlieferung statt Kauf, Dividende entnehmen, Notizen;
       Gegenkonto von Umbuchungen automatisch
   api:
-    status: partial
-    since: 0.2.1
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
     note: dryRun, skipDuplicates, items (einzelne Einträge), targets (Depot/Konten je Dokument oder Bank), convertToDelivery, removeDividends, importNotes, securities (Zuordnung)
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
@@ -1789,8 +1795,11 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.2.1
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
     note: Neue Wertpapiere werden automatisch angelegt (ab 0.2.8 einmal je Import statt je Dokument); ab 0.3.4 nennt die Vorschau neue Wertpapiere und führt je Wertpapier zur Online-Suche mit Kursquelle;
       Zuordnung zu einem bestehenden wählbar und für den nächsten Import gemerkt
   api:
