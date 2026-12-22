@@ -31,6 +31,7 @@ import { EditorPane, MaskLayout } from '@/components/maintenance/MaskLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { ChoiceList } from '@/components/ui/ChoiceList';
 import { ColorPicker } from '@/components/ui/ColorPicker';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
@@ -946,6 +947,7 @@ function PatternsTab({
   const [apiKeyDraft, setApiKeyDraft] = useState('');
   const [sheetRow, setSheetRow] = useState<SampleRow | null>(null);
   const [removed, setRemoved] = useState<SampleRow | null>(null);
+  const [chosen, setChosen] = useState<readonly string[]>([]);
   const [galleryView, setGalleryView] = useState('list');
   const [filterKinds, setFilterKinds] = useState<('etf' | 'bond' | 'stock')[]>([]);
   const [dialogSize, setDialogSize] = useState<'sm' | 'md' | 'lg' | null>(null);
@@ -1230,6 +1232,7 @@ function PatternsTab({
               { value: 'object', label: 'object' },
               { value: 'aggregate', label: 'aggregate' },
               { value: 'event', label: 'event' },
+              { value: 'choice', label: 'choice' },
               { value: 'display', label: 'display' },
             ]}
           />
@@ -1238,7 +1241,8 @@ function PatternsTab({
         <p className="px-3.5 pb-2 md:px-5 text-xs text-fg-muted">
           One row = one action: <code>object</code> opens a detail page (here also showing <code>removable</code> +{' '}
           <code>Snackbar</code> undo), <code>aggregate</code> drills into its items, <code>event</code> opens a{' '}
-          <code>DetailSheet</code>, <code>display</code> is read-only.
+          <code>DetailSheet</code>, <code>choice</code> ticks the row (with a <code>Checkbox</code> for all of them above the
+          list), <code>display</code> is read-only.
         </p>
         <ListHeader
           sticky={false}
@@ -1282,6 +1286,15 @@ function PatternsTab({
             ),
           }}
         />
+        {rowType === 'choice' && (
+          <div className="px-3.5 pb-2 md:px-5">
+            <Checkbox
+              label="Select all"
+              checked={chosen.length === 0 ? false : filteredRows.every((r) => chosen.includes(r.id)) || 'mixed'}
+              onCheckedChange={(on) => setChosen(on ? filteredRows.map((r) => r.id) : [])}
+            />
+          </div>
+        )}
         <Snackbar
           message={removed && `${removed.name} removed`}
           actionLabel="Undo"
@@ -1296,7 +1309,15 @@ function PatternsTab({
           removable={rowType === 'object' ? { onRemove: setRemoved, label: (r) => `Remove ${r.name}` } : undefined}
           {...(rowType === 'display'
             ? { rowType }
-            : {
+            : rowType === 'choice'
+              ? {
+                  rowType,
+                  isChosen: (r: SampleRow) => chosen.includes(r.id),
+                  onRowClick: (r: SampleRow) =>
+                    setChosen((ids) => (ids.includes(r.id) ? ids.filter((id) => id !== r.id) : [...ids, r.id])),
+                  getRowAriaLabel: (r: SampleRow) => r.name,
+                }
+              : {
                 ...(rowType === 'event' ? { rowType } : { rowType, getRowHref: () => '/dev/components' }),
                 onRowClick: (r: SampleRow) => (rowType === 'event' ? setSheetRow(r) : undefined),
                 getRowAriaLabel: (r: SampleRow) => r.name,

@@ -1541,13 +1541,19 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
 
     // The import knows the security from the second preview on.
     let previews = 0;
+    let imported;
     const leftOut = { code: 'missing-field', line: 3, field: 'value', value: null, message: 'Line 3: Missing required field: Value' };
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/csv/, (route) => {
       if (route.request().postData()?.includes('filename="empty.csv"')) {
         return route.fulfill({ status: 422, json: { type: 'about:blank', title: 'Validation failed', status: 422, detail: 'A non-empty CSV file is required.', code: 'csv-empty' } });
       }
-      const item = { index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews++ === 0, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [] };
-      return route.fulfill({ json: { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files: [{ filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 1, errors: [leftOut.message], problems: [leftOut] }], items: [item] } });
+      const commit = /name="dryRun"\s+false/.test(route.request().postData());
+      if (commit) imported = /name="items"\s+(\S+)/.exec(route.request().postData())?.[1];
+      else previews++;
+      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews === 1, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [] };
+      const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, shares: 0 };
+      const items = [item, { ...deposit, id: 'a-2', index: 1, duplicate: true }, { ...deposit, id: 'a-3', index: 2, importable: false, warnings: ['Wrong currency'] }];
+      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items } });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: /^Import/ }).click();
@@ -1564,13 +1570,22 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await missing.waitFor();
     await dialog.getByText('Line 3: Value is missing').waitFor();
     await axe();
+    const ticked = () => dialog.locator('[role="checkbox"]').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-checked')).join());
+    expect('import ticks what is new, offers the duplicate and not the error', await ticked(), 'true,true,false');
+    await dialog.getByText('Wrong currency').waitFor();
+    await dialog.getByRole('checkbox', { name: /Duplicate/ }).click();
+    expect('import with the duplicate ticked by hand', await ticked(), 'true,true,true');
     await missing.click();
     await createBayer();
     await dialog.getByText('a.csv').waitFor();
     await waitUntil(() => previews === 2, { label: 'the second import preview' });
     await missing.waitFor({ state: 'detached' });
     expect('import back on its page', (await position()).path, before.path);
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect('what was ticked is kept over the search', await ticked(), 'true,true,true');
+    await dialog.getByRole('button', { name: /^Import 2 / }).click();
+    await dialog.getByText('2 transactions imported · 1 left out').waitFor();
+    expect('imported items', imported, 'a-1,a-2');
+    await dialog.getByRole('button', { name: 'Done' }).click();
     await dialog.waitFor({ state: 'detached' });
 
     await page.goto(`${baseUrl}/data/securities`, { waitUntil: 'load' });

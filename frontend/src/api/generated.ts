@@ -900,6 +900,8 @@ export interface ImportedFileSummary {
 }
 
 export interface ImportedItemPreview {
+  /** Stays the same for the same document, whatever else the batch holds; names the item in 'items' of the import */
+  id: string;
   index: number;
   filename: string;
   type: string;
@@ -914,6 +916,8 @@ export interface ImportedItemPreview {
   fees: number;
   taxes: number;
   currency: string;
+  /** False: never booked. Portfolio Performance reports an error (see warnings), or it is in sameDocumentAs */
+  importable: boolean;
   duplicate: boolean;
   duplicateReason: string | null;
   /** Earlier file of the same batch with byte-identical content; such items are never booked */

@@ -1071,7 +1071,7 @@ export function useImportMutation() {
       dryRun: boolean;
       portfolioUuid?: string;
       accountUuid?: string;
-      skipDuplicates?: boolean;
+      items?: string[];
       onFile?: (progress: ImportFileProgress) => void;
     }) => {
       if (!selectedFileId) throw new Error('No file selected');
@@ -1082,7 +1082,7 @@ export function useImportMutation() {
           dryRun: params.dryRun,
           portfolioUuid: params.portfolioUuid,
           accountUuid: params.accountUuid,
-          skipDuplicates: params.skipDuplicates,
+          items: params.items,
           source: 'web-ui',
           language,
         });
@@ -1092,7 +1092,7 @@ export function useImportMutation() {
         dryRun: params.dryRun,
         portfolioUuid: params.portfolioUuid,
         accountUuid: params.accountUuid,
-        skipDuplicates: params.skipDuplicates,
+        items: params.items,
         source: 'web-ui',
         onFile: params.onFile,
       });

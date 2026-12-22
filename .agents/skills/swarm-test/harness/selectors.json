@@ -83,7 +83,7 @@
       {"role":"textbox","en":"Target Cash Account","de":"Ziel-Verrechnungskonto","key":"import.targetAccount","on":"FormField"},
       {"role":"text","en":"No active cash account","de":"Kein aktives Verrechnungskonto","key":"import.noActiveAccount","on":"SelectValue"},
       {"role":"textbox","en":"CSV Preset","de":"CSV-Vorlage","key":"import.csvPreset","on":"FormField"},
-      {"role":"switch","en":"Skip duplicates","de":"Duplikate überspringen","key":"import.skipDuplicates","on":"Switch"}
+      {"role":"checkbox","en":"Select all new ones","de":"Alle neuen auswählen","key":"import.chooseAllNew","on":"Checkbox"}
     ],
     "components/domain/LedgerPanel.tsx": [
       {"role":"text","en":"Bookings","de":"Umsätze","key":"accounts.bookings","on":"PageSection"},

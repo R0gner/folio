@@ -3,6 +3,7 @@ package dev.folio.core.ops;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.PortfolioImportAdapter;
 import dev.folio.core.model.ImportModels.ImportCoreResult;
+import dev.folio.core.model.ImportModels.ImportOptions;
 import dev.folio.core.model.ImportModels.UploadedFile;
 import java.io.IOException;
 import java.util.List;
@@ -12,11 +13,15 @@ public final class ImportOps {
 
     private ImportOps() {}
 
+    static final String ITEMS_DOC = "Import exactly these items (items[].id of a dry run), also ones that look booked "
+        + "already. Omit it for every item, minus duplicates when skipDuplicates is on.";
+
     public record PdfInput(
         @Doc(value = "Broker PDF documents (contract notes, dividend notices).", required = true) List<UploadedFile> files,
         @Doc("Target depot UUID. Defaults to the first active depot.") String portfolioUuid,
         @Doc("Target cash account UUID. Defaults to the depot's reference account.") String accountUuid,
-        @Doc("Skip documents PP recognises as already booked. Default true.") Boolean skipDuplicates
+        @Doc("Skip documents PP recognises as already booked. Default true.") Boolean skipDuplicates,
+        @Doc(ITEMS_DOC) List<String> items
     ) {}
 
     public record CsvInput(
@@ -29,7 +34,8 @@ public final class ImportOps {
             + "the file's amount columns is ambiguous, such as 1.234.") String language,
         @Doc("Target depot UUID. Defaults to the first active depot.") String portfolioUuid,
         @Doc("Target cash account UUID. Defaults to the depot's reference account.") String accountUuid,
-        @Doc("Skip rows PP recognises as already booked. Default true.") Boolean skipDuplicates
+        @Doc("Skip rows PP recognises as already booked. Default true.") Boolean skipDuplicates,
+        @Doc(ITEMS_DOC) List<String> items
     ) {}
 
     static List<Operation<?>> all(PortfolioImportAdapter adapter) {
@@ -37,12 +43,12 @@ public final class ImportOps {
             Operation.of("import.pdf", "Import broker PDFs with Portfolio Performance's bank extractors.",
                 PdfInput.class, "PDF_IMPORTED",
                 (client, in, ctx) -> outcome(run(() -> adapter.importPdf(client, in.files(),
-                    in.portfolioUuid(), in.accountUuid(), false, in.skipDuplicates() == null || in.skipDuplicates(),
+                    ImportOptions.of(in.portfolioUuid(), in.accountUuid(), in.skipDuplicates(), in.items()),
                     ctx::report)))),
             Operation.of("import.csv", "Import a broker CSV export.",
                 CsvInput.class, "CSV_IMPORTED",
                 (client, in, ctx) -> outcome(run(() -> adapter.importCsv(client, in.file(), in.preset(), in.numberFormat(), in.language(),
-                    in.portfolioUuid(), in.accountUuid(), false, in.skipDuplicates() == null || in.skipDuplicates()))))
+                    ImportOptions.of(in.portfolioUuid(), in.accountUuid(), in.skipDuplicates(), in.items())))))
         );
     }
 

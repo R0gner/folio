@@ -383,6 +383,82 @@ class McpAndImportTest {
         }
     }
 
+    @Test
+    void importBooksExactlyTheChosenItems() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String url = app.baseUrl() + "/api/v1/files/sample/import/csv?preset=generic&dryRun=";
+            String csv = """
+                Date;Type;Value;Transaction Currency;Shares;ISIN;Security Name
+                2025-01-15;BUY;100;EUR;10;XFZZZZZZZZZ9;Wanted fund
+                2025-01-16;BUY;200;EUR;10;XFYYYYYYYYY8;Unwanted fund
+                2025-01-17;DEPOSIT;300;EUR;;;
+                2025-01-18;DEPOSIT;400;USD;;;
+                """;
+            JsonNode preview = csvPreview(http, app.baseUrl(), "generic", csv);
+            assertEquals(4, preview.get("items").size(), preview.toString());
+            String buy = preview.at("/items/0/id").asText();
+            String deposit = preview.at("/items/2/id").asText();
+            String wrongCurrency = preview.at("/items/3/id").asText();
+            assertTrue(preview.at("/items/0/importable").asBoolean(), preview.toString());
+            // The target account is in EUR: PP calls that an error, so nobody can pick it, and nothing is booked.
+            assertFalse(preview.at("/items/3/importable").asBoolean(), preview.toString());
+            assertFalse(preview.at("/items/3/warnings").isEmpty(), preview.toString());
+
+            for (String bad : new String[] {wrongCurrency, "0-1"}) {
+                HttpResponse<String> refused = postCsv(http, url + "false&items=" + buy + "," + bad, csv);
+                assertEquals(422, refused.statusCode(), refused.body());
+                assertEquals("import-preview-outdated", JSON.readTree(refused.body()).get("code").asText(), refused.body());
+            }
+            assertEquals(0, JSON.readTree(postCsv(http, url + "false&items=", csv).body()).get("importedCount").asInt());
+
+            JsonNode done = JSON.readTree(postCsv(http, url + "false&items=" + buy, csv).body());
+            assertEquals(1, done.get("importedCount").asInt(), done.toString());
+            String instruments = http.send(
+                HttpRequest.newBuilder(URI.create(app.baseUrl() + "/api/v1/files/sample/instruments?limit=500")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).body();
+            assertTrue(instruments.contains("XFZZZZZZZZZ9"), instruments);
+            assertFalse(instruments.contains("XFYYYYYYYYY8"), "a security none of the booked items needs: " + instruments);
+
+            // Everything: the booked one is left out as a duplicate, unless it is chosen itself. Ids stay the same.
+            JsonNode again = csvPreview(http, app.baseUrl(), "generic", csv);
+            assertEquals(buy, again.at("/items/0/id").asText());
+            assertTrue(again.at("/items/0/duplicate").asBoolean(), again.toString());
+            assertTrue(again.at("/items/0/importable").asBoolean(), again.toString());
+            JsonNode both = JSON.readTree(postCsv(http, url + "false&items=" + buy + "," + deposit, csv).body());
+            assertEquals(2, both.get("importedCount").asInt(), both.toString());
+            JsonNode rest = JSON.readTree(postCsv(http, url + "false", csv).body());
+            assertEquals(1, rest.get("importedCount").asInt(), rest.toString());
+            assertEquals(2, rest.get("skippedDuplicates").asInt(), rest.toString());
+        }
+    }
+
+    @Test
+    void importTakesAChoiceOfThousandsOfItemsAsFormField() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            StringBuilder csv = new StringBuilder("Date;Type;Value;Transaction Currency\n");
+            for (int i = 0; i < 3000; i++) csv.append("2025-01-15;DEPOSIT;").append(i + 1).append(";EUR\n");
+            HttpClient http = HttpClient.newHttpClient();
+            JsonNode preview = csvPreview(http, app.baseUrl(), "generic", csv.toString());
+            StringBuilder ids = new StringBuilder();
+            for (JsonNode item : preview.get("items")) ids.append(ids.isEmpty() ? "" : ",").append(item.get("id").asText());
+            String b = "choice";
+            String body = "--" + b + "\r\nContent-Disposition: form-data; name=\"items\"\r\n\r\n" + ids
+                + "\r\n--" + b + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"upload.csv\"\r\n\r\n" + csv
+                + "\r\n--" + b + "--\r\n";
+            HttpResponse<String> res = http.send(HttpRequest.newBuilder(
+                    URI.create(app.baseUrl() + "/api/v1/files/sample/import/csv?preset=generic&dryRun=false"))
+                .header("Content-Type", "multipart/form-data; boundary=" + b)
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(201, res.statusCode(), res.body());
+            assertEquals(3000, JSON.readTree(res.body()).get("importedCount").asInt());
+        }
+    }
+
+    private static HttpResponse<String> postCsv(HttpClient http, String url, String csv) throws Exception {
+        return TestApp.postMultipart(http, url, "file", "upload.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+    }
+
     // Text of PP's own ScalableCapital Kauf05 test case, rendered into real PDFs.
     private static final String[] SCALABLE_BUY = {
             "Scalable Capital Bank GmbH \u2022 Seitzstra\u00dfe 8e \u2022 80538 M\u00fcnchen \u2022 Deutschland",

@@ -1109,7 +1109,8 @@ export const api = {
       dryRun: boolean;
       portfolioUuid?: string;
       accountUuid?: string;
-      skipDuplicates?: boolean;
+      /** Ids of the previewed items to import. */
+      items?: string[];
       source?: string;
       /** Dry run only: streams each analyzed file before the result. */
       onFile?: (progress: ImportFileProgress) => void;
@@ -1120,14 +1121,13 @@ export const api = {
       fd.append('files', file);
     }
     fd.append('dryRun', String(params.dryRun));
-    fd.append('skipDuplicates', String(params.skipDuplicates ?? true));
+    if (params.items) fd.append('items', params.items.join(','));
     if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
     if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
     if (params.source) fd.append('source', params.source);
     const stream = params.dryRun && params.onFile !== undefined;
     const path = `/files/${encodeURIComponent(fileId)}/import/pdf${buildQuery({
       dryRun: params.dryRun,
-      skipDuplicates: params.skipDuplicates ?? true,
       stream: stream || undefined,
     })}`;
     if (stream && params.onFile) return requestImportStream(path, fd, params.onFile);
@@ -1142,7 +1142,8 @@ export const api = {
       dryRun: boolean;
       portfolioUuid?: string;
       accountUuid?: string;
-      skipDuplicates?: boolean;
+      /** Ids of the previewed items to import. */
+      items?: string[];
       source?: string;
       /** UI language: decides the decimal separator only when every amount in the file is ambiguous. */
       language?: string;
@@ -1151,7 +1152,7 @@ export const api = {
     const fd = new FormData();
     fd.append('file', params.file);
     fd.append('dryRun', String(params.dryRun));
-    fd.append('skipDuplicates', String(params.skipDuplicates ?? true));
+    if (params.items) fd.append('items', params.items.join(','));
     if (params.preset) fd.append('preset', params.preset);
     if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
     if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
@@ -1161,7 +1162,6 @@ export const api = {
       `/files/${encodeURIComponent(fileId)}/import/csv${buildQuery({
         preset: params.preset,
         dryRun: params.dryRun,
-        skipDuplicates: params.skipDuplicates ?? true,
       })}`,
       { method: 'POST', body: fd },
     );

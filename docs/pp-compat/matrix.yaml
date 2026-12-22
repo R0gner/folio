@@ -1746,7 +1746,7 @@ features:
   edit:
     status: partial
     since: 0.2.7
-    note: Drag & Drop, Depot/Konto vorgewählt; keine Einzelauswahl/-bearbeitung der Positionen, eine Bank und ein Ziel je Lauf
+    note: Drag & Drop, Depot/Konto vorgewählt; Einträge einzeln wählbar; keine Bearbeitung der Positionen, eine Bank und ein Ziel je Lauf
   api:
     status: done
     since: 0.2.7
@@ -1769,12 +1769,12 @@ features:
   edit:
     status: partial
     since: 0.2.1
-    note: Vorschau, ein Zieldepot/-konto für den ganzen Import, Schalter Duplikate überspringen, ab 0.2.7 Datei entfernen; keine Einzelauswahl von Einträgen, keine Optionen (Einlieferung, Entnahme für Dividende),
+    note: Vorschau, ein Zieldepot/-konto für den ganzen Import, ab 0.2.7 Datei entfernen; Einträge einzeln wählbar (Duplikate abgewählt, Fehler gesperrt wie in PP); keine Optionen (Einlieferung, Entnahme für Dividende),
       keine Wertpapierzuordnung
   api:
     status: partial
     since: 0.2.1
-    note: dryRun, skipDuplicates, portfolioUuid/accountUuid (MCP import.pdf/csv ab 0.2.8); keine Einzelauswahl/Optionen
+    note: dryRun, skipDuplicates, items (einzelne Einträge), portfolioUuid/accountUuid (MCP import.pdf/csv ab 0.2.8); keine Optionen
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: ReviewExtractedItemsPage, ImportController'

@@ -1739,6 +1739,8 @@ Content-Type: `multipart/form-data`
   - `portfolioUuid`: optional target depot UUID (defaults to first active portfolio)
   - `accountUuid`: optional target cash account UUID (defaults to target portfolio's reference account or first active account)
   - `skipDuplicates`: boolean (default `true`)
+  - `items`: optional, comma-separated `items[].id` of a dry run. Imports exactly these, also duplicates, and ignores
+    `skipDuplicates`; an empty value imports none; missing means every item
   - `source`: optional audit actor label (default `"pdf-import"`)
   - `stream`: boolean (default `false`, dry run only). Answers `application/x-ndjson`: one line
     `{"type":"file","progress":{"index","done","total","file":ImportFileResult}}` per document as soon as it
@@ -1772,6 +1774,7 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
   ],
   "items": [
     {
+      "id": "9f2c41d07b3e-1",
       "index": 0,
       "filename": "scalable-buy-2026-03.pdf",
       "type": "BUY",
@@ -1785,6 +1788,7 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "fees": 0.99,
       "taxes": 0.0,
       "currency": "EUR",
+      "importable": true,
       "duplicate": false,
       "duplicateReason": null,
       "sameDocumentAs": null,
@@ -1797,6 +1801,8 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 `itemCount` counts the bookings of the file, not the securities it brings along. `errors` are PP's messages for a file or rows it could not read; such rows are left out. `problems` has the same entries in the same order for display: `code` (`unsupported`, `unreadable`, `missing-field`, `missing-security`, `invalid-value`, `row-too-short`, `other`), for a CSV row its `line`, the `field` (PP's code: `date`, `value`, `shares`, ...) and the refused `value`, and PP's English `message`. `csvType` (`account-transaction`, `portfolio-transaction`, ...) is set when PP's general CSV importer read the file, whose `extractorLabel` is only the name of that row type.
 
 `newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one.
+
+`id` names an item by the content of its document and its position in it, so it stays the same when other files join or leave the batch. `importable` is `false` when PP reports an error for the item, as in its import review (e.g. a booking in USD for an account in EUR; `warnings` has PP's message), and for `sameDocumentAs`. Such items are never booked; naming one in `items`, or an id the documents do not have, is `422` `import-preview-outdated` and imports nothing. A new security is created only when an imported booking needs it.
 
 `duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
 
@@ -1811,6 +1817,8 @@ Content-Type: `multipart/form-data`
   - `portfolioUuid`: optional target depot UUID
   - `accountUuid`: optional target cash account UUID
   - `skipDuplicates`: boolean (default `true`)
+  - `items`: optional, comma-separated `items[].id` of a dry run. Imports exactly these, also duplicates, and ignores
+    `skipDuplicates`; an empty value imports none; missing means every item
   - `source`: optional audit actor label (default `"csv-import"`)
   - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
     detection below for every amount column. Any other value is `422`.

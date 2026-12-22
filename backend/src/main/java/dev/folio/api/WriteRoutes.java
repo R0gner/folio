@@ -6,6 +6,7 @@ import dev.folio.core.model.CoreModels.BenchmarksResponse;
 import dev.folio.core.model.CoreModels.SaveBenchmarksRequest;
 import dev.folio.core.model.DashboardModels.DashboardsResponse;
 import dev.folio.core.model.DashboardModels.SaveDashboardsRequest;
+import dev.folio.core.model.ImportModels.ImportOptions;
 import dev.folio.core.model.ImportModels.ImportResponse;
 import dev.folio.core.model.SearchModels.QuotePreview;
 import dev.folio.core.model.SearchModels.SecurityHitReport;
@@ -37,6 +38,7 @@ import io.javalin.http.HandlerType;
 import io.javalin.http.Context;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static dev.folio.api.QueryParams.DRY_RUN;
 import static dev.folio.api.QueryParams.OFFSET;
@@ -75,6 +77,9 @@ public class WriteRoutes {
     private static final ApiParam IMPORT_DRY_RUN = ApiParam.bool("dryRun", "Preview only (default true)");
     private static final ApiParam SKIP_DUPLICATES = ApiParam.bool("skipDuplicates",
         "Leave out items that are already booked (default true)");
+    private static final ApiParam ITEMS = ApiParam.string("items",
+        "Import exactly these items: comma-separated items[].id of a dry run, also ones already booked. An empty value "
+            + "imports none. Omit it for every item, minus duplicates when skipDuplicates is on");
     private static final ApiParam PORTFOLIO_UUID = ApiParam.string("portfolioUuid", "Target depot UUID");
     private static final ApiParam ACCOUNT_UUID = ApiParam.string("accountUuid", "Target cash account UUID");
 
@@ -277,19 +282,16 @@ public class WriteRoutes {
                 String id = ctx.pathParam("id");
                 List<dev.folio.core.model.ImportModels.UploadedFile> uploads = extractUploads(ctx);
                 boolean dryRun = parseImportDryRun(ctx);
-                boolean skipDuplicates = parseImportBool(ctx, "skipDuplicates", true);
-                String portfolioUuid = paramOrForm(ctx, "portfolioUuid");
-                String accountUuid = paramOrForm(ctx, "accountUuid");
+                ImportOptions options = importOptions(ctx);
                 String source = paramOrForm(ctx, "source");
                 if (dryRun && parseImportBool(ctx, "stream", false)) {
-                    streamPdfPreview(ctx, id, uploads, portfolioUuid, accountUuid, skipDuplicates, source);
+                    streamPdfPreview(ctx, id, uploads, options, source);
                     return null;
                 }
-                ImportResponse res = importService.importPdf(
-                    id, uploads, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
+                ImportResponse res = importService.importPdf(id, uploads, options, dryRun, source);
                 ctx.status(res.dryRun() ? 200 : 201);
                 return res;
-            }).form(FILES, FILE, IMPORT_DRY_RUN, SKIP_DUPLICATES, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
+            }).form(FILES, FILE, IMPORT_DRY_RUN, SKIP_DUPLICATES, ITEMS, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
                 ApiParam.bool("stream", "With dryRun: answer as NDJSON, one line per analyzed file, then the result"))
               .status(200, 201)
               .stream("application/x-ndjson", ImportStreamLine.class);
@@ -301,18 +303,16 @@ public class WriteRoutes {
                     throw new InvalidQueryException("Missing multipart file field ('file' or 'files').");
                 }
                 boolean dryRun = parseImportDryRun(ctx);
-                boolean skipDuplicates = parseImportBool(ctx, "skipDuplicates", true);
+                ImportOptions options = importOptions(ctx);
                 String preset = paramOrForm(ctx, "preset");
                 String numberFormat = paramOrForm(ctx, "numberFormat");
                 String language = paramOrForm(ctx, "language");
-                String portfolioUuid = paramOrForm(ctx, "portfolioUuid");
-                String accountUuid = paramOrForm(ctx, "accountUuid");
                 String source = paramOrForm(ctx, "source");
                 ImportResponse res = importService.importCsv(
-                    id, uploads.get(0), preset, numberFormat, language, portfolioUuid, accountUuid, dryRun, skipDuplicates, source);
+                    id, uploads.get(0), preset, numberFormat, language, options, dryRun, source);
                 ctx.status(res.dryRun() ? 200 : 201);
                 return res;
-            }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
+            }).form(FILE, FILES, IMPORT_DRY_RUN, SKIP_DUPLICATES, ITEMS, PORTFOLIO_UUID, ACCOUNT_UUID, SOURCE,
                 ApiParam.string("preset", "CSV preset: auto (default), traderepublic, xtb, scalable, generic"),
                 ApiParam.string("numberFormat", "Amount format: 1.234,56 (decimal comma) or 1,234.56 (decimal point); "
                     + "overrides the detection from the column values"),
@@ -362,7 +362,7 @@ public class WriteRoutes {
      * Errors before the first line still answer with a normal problem response.
      */
     private void streamPdfPreview(Context ctx, String fileId, List<dev.folio.core.model.ImportModels.UploadedFile> uploads,
-                                  String portfolioUuid, String accountUuid, boolean skipDuplicates, String source)
+                                  ImportOptions options, String source)
             throws java.io.IOException {
         java.io.OutputStream out = ctx.res().getOutputStream();
         boolean[] started = {false};
@@ -384,8 +384,8 @@ public class WriteRoutes {
             }
         };
         try {
-            ImportResponse res = importService.previewPdf(fileId, uploads, portfolioUuid, accountUuid,
-                skipDuplicates, source, p -> emit.accept(new ImportFileLine("file", p)));
+            ImportResponse res = importService.previewPdf(fileId, uploads, options, source,
+                p -> emit.accept(new ImportFileLine("file", p)));
             emit.accept(new ImportResultLine("result", res));
         } catch (Exception e) {
             synchronized (lock) {
@@ -393,6 +393,14 @@ public class WriteRoutes {
             }
             emit.accept(new ImportErrorLine("error", ProblemDetail.of(ctx.path(), e)));
         }
+    }
+
+    private static ImportOptions importOptions(Context ctx) {
+        // Not paramOrForm: an empty list means none, a missing one means all.
+        String items = ctx.queryParam("items") != null ? ctx.queryParam("items") : ctx.formParam("items");
+        return ImportOptions.of(paramOrForm(ctx, "portfolioUuid"), paramOrForm(ctx, "accountUuid"),
+            parseImportBool(ctx, "skipDuplicates", true),
+            items == null ? null : Stream.of(items.split(",")).map(String::trim).filter(id -> !id.isEmpty()).toList());
     }
 
     private static boolean parseImportDryRun(Context ctx) {

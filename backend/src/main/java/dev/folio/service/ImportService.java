@@ -21,20 +21,18 @@ public class ImportService {
     }
 
     public ImportResponse importPdf(String fileId, List<UploadedFile> uploads,
-                                    String portfolioUuid, String accountUuid,
-                                    boolean dryRun, boolean skipDuplicates, String source) throws IOException {
+                                    ImportOptions options, boolean dryRun, String source) throws IOException {
         ChangesetResponse res = executor.executeOne(fileId, executor.catalog().get("import.pdf"),
-            new ImportOps.PdfInput(uploads, portfolioUuid, accountUuid, skipDuplicates),
+            pdfInput(uploads, options),
             dryRun, defaultSource(source, "pdf-import"));
         return toResponse(fileId, res);
     }
 
     /** Dry run of a PDF import that reports each analyzed document to {@code onFile} as soon as it is done. */
-    public ImportResponse previewPdf(String fileId, List<UploadedFile> uploads, String portfolioUuid,
-                                     String accountUuid, boolean skipDuplicates, String source,
+    public ImportResponse previewPdf(String fileId, List<UploadedFile> uploads, ImportOptions options, String source,
                                      Consumer<ImportFileProgress> onFile) throws IOException {
         ChangesetResponse res = executor.previewOne(fileId, executor.catalog().get("import.pdf"),
-            new ImportOps.PdfInput(uploads, portfolioUuid, accountUuid, skipDuplicates),
+            pdfInput(uploads, options),
             defaultSource(source, "pdf-import"),
             event -> {
                 if (event instanceof ImportFileProgress p) onFile.accept(p);
@@ -43,12 +41,17 @@ public class ImportService {
     }
 
     public ImportResponse importCsv(String fileId, UploadedFile upload, String preset,
-                                    String numberFormat, String language, String portfolioUuid, String accountUuid,
-                                    boolean dryRun, boolean skipDuplicates, String source) throws IOException {
+                                    String numberFormat, String language, ImportOptions options,
+                                    boolean dryRun, String source) throws IOException {
         ChangesetResponse res = executor.executeOne(fileId, executor.catalog().get("import.csv"),
-            new ImportOps.CsvInput(upload, preset, numberFormat, language, portfolioUuid, accountUuid, skipDuplicates),
+            new ImportOps.CsvInput(upload, preset, numberFormat, language,
+                options.portfolioUuid(), options.accountUuid(), options.skipDuplicates(), options.items()),
             dryRun, defaultSource(source, "csv-import"));
         return toResponse(fileId, res);
+    }
+
+    private static ImportOps.PdfInput pdfInput(List<UploadedFile> uploads, ImportOptions options) {
+        return new ImportOps.PdfInput(uploads, options.portfolioUuid(), options.accountUuid(), options.skipDuplicates(), options.items());
     }
 
     private static ImportResponse toResponse(String fileId, ChangesetResponse res) {
