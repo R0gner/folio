@@ -105,9 +105,7 @@ export function DataFilesPage() {
               title={lockedFile.name}
               subtitle={<p className="mt-0.5 text-xs text-fg-muted">{t('fileUnlock.locked')}</p>}
             >
-              <div className="px-3.5 py-4 md:px-5">
-                <FileUnlockForm file={lockedFile} />
-              </div>
+              <FileUnlockForm mask file={lockedFile} />
             </MaskFrame>
           ) : (
             target && <MutationError mutation={{ isError: true, error: new Error(t('data.files.notFound')) }} />

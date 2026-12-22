@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { LockOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LockedPortfolioFile, PortfolioFileSummary } from '@/api/types';
+import { MaskFooter } from '@/components/maintenance/MaskLayout';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { DropZone } from '@/components/ui/DropZone';
@@ -16,10 +17,13 @@ function PasswordForm({
   onSubmit,
   busy,
   error,
+  mask = false,
 }: {
   onSubmit: (password: string, onFailed: () => void) => void;
   busy: boolean;
   error: unknown;
+  /** Fills a `MaskFrame`: the button stands in the mask's footer. */
+  mask?: boolean;
 }) {
   const { t } = useTranslation();
   const [password, setPassword] = useState('');
@@ -32,34 +36,54 @@ function PasswordForm({
       input.current?.select();
     });
   };
-  return (
+  const field = (
+    <FormField label={t('fileUnlock.password')} hint={t('fileUnlock.hint')} error={errorMessage(error)}>
+      {(f) => (
+        <Input
+          {...f}
+          ref={input}
+          type="password"
+          autoComplete="off"
+          autoFocus
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      )}
+    </FormField>
+  );
+  const button = (
+    <Button type="submit" className={mask ? undefined : 'w-full'} busy={busy} disabled={!password}>
+      <LockOpen className="h-4 w-4" aria-hidden="true" />
+      {t('fileUnlock.open')}
+    </Button>
+  );
+  return mask ? (
+    <form onSubmit={submit}>
+      <div className="px-3.5 py-4 md:px-5">{field}</div>
+      <MaskFooter>{button}</MaskFooter>
+    </form>
+  ) : (
     <form onSubmit={submit} className="space-y-4">
-      <FormField label={t('fileUnlock.password')} hint={t('fileUnlock.hint')} error={errorMessage(error)}>
-        {(f) => (
-          <Input
-            {...f}
-            ref={input}
-            type="password"
-            autoComplete="off"
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        )}
-      </FormField>
-      <Button type="submit" className="w-full" busy={busy} disabled={!password}>
-        <LockOpen className="h-4 w-4" aria-hidden="true" />
-        {t('fileUnlock.open')}
-      </Button>
+      {field}
+      {button}
     </form>
   );
 }
 
 /** Opens a password protected file, for everybody who uses this Folio, and switches to it. */
-export function FileUnlockForm({ file, onOpened }: { file: LockedPortfolioFile; onOpened?: () => void }) {
+export function FileUnlockForm({
+  file,
+  onOpened,
+  mask,
+}: {
+  file: LockedPortfolioFile;
+  onOpened?: () => void;
+  mask?: boolean;
+}) {
   const unlock = useUnlockFileMutation(onOpened);
   return (
     <PasswordForm
+      mask={mask}
       busy={unlock.isPending}
       error={unlock.error}
       onSubmit={(password, onFailed) =>
