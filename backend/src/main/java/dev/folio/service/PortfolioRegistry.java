@@ -429,6 +429,11 @@ public class PortfolioRegistry implements AutoCloseable {
             "No portfolio file with id '" + fileId + "' is registered.");
     }
 
+    /**
+     * Never call this, or {@link #writeLocked}, inside {@code synchronized} or a {@code computeIfAbsent}: on Java 21 a
+     * virtual thread that waits there keeps its carrier thread. With as many of them as the machine has cores, whoever
+     * is next for the file cannot run any more and the server hangs for good.
+     */
     public <T> T readLocked(String fileId, Function<ManagedPortfolio, T> action) {
         ManagedPortfolio managed = require(fileId);
         managed.lock().readLock().lock();
