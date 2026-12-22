@@ -2485,9 +2485,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: feste Spalten; API liefert ttwror/irr je Bestand
+    status: partial
+    since: 0.4.0
+    note: Periodenperformance (TTWROR, IZF, Gewinne) und Dividendenkennzahlen in Performance → Wertpapiere; kein ATH, SMA, Kursspanne in Beständen
   edit:
     status: n/a
     since: null
@@ -2663,9 +2663,9 @@ features:
   weight: 2
   pp_since: '0.75'
   view:
-    status: open
-    since: null
-    note: FIFO fest
+    status: partial
+    since: 0.4.0
+    note: FIFO / Gleitender Durchschnitt wählbar in Performance → Wertpapiere (je Gerät gespeichert); Bestände weiter FIFO
   edit:
     status: n/a
     since: null
@@ -2726,9 +2726,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.1.0
-    note: Detailseite zeigt Gewinn/Einstand/Dividenden; keine Tabelle, API liefert ttwror/irr
+    status: done
+    since: 0.4.0
+    note: Tabelle auf Performance-Seite und als Dashboard-Kachel mit TTWROR, IZF, Gewinnen, Einstand, Dividenden, Gebühren, Steuern, Detail-Sheet und FIFO/gleitendem Durchschnitt
   edit:
     status: n/a
     since: null
@@ -3016,8 +3016,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
+    note: Performance → Wertpapiere zeigt Dividendenrendite auf Einstand/Marktwert/Jahr, Periodizität, Anzahl und letzte Zahlung je Wertpapier (Tabelle und Detail-Sheet)
   edit:
     status: n/a
     since: null

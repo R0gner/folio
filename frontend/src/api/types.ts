@@ -103,6 +103,8 @@ export type {
   RestoreResult as RestoreBackupResponse,
   SecurityCost,
   SecurityDividends as DividendBySecurity,
+  SecurityPerformanceItem,
+  SecurityPerformanceReport as SecurityPerformanceResponse,
   SourceStatus as QuoteSource,
   TaxonomiesReport as TaxonomiesResponse,
   TaxonomyCategoryNode as TaxonomyCategory,
@@ -156,6 +158,8 @@ export const TRADE_SORT_FIELDS: readonly TradeSortField[] = [
 
 /** `preset` form field of `POST /import/csv`. */
 export type CsvImportPreset = 'auto' | 'traderepublic' | 'xtb' | 'scalable' | 'generic';
+
+export type CostMethod = 'fifo' | 'moving_average';
 
 export type TimeframeKey = '1M' | '3M' | 'YTD' | '1Y' | '3Y' | '5Y' | 'MAX';
 

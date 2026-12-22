@@ -14,6 +14,7 @@ import type {
   AuthStatusResponse,
   BackupsResponse,
   CostsResponse,
+  CostMethod,
   CsvImportPreset,
   DashboardInput,
   DashboardsResponse,
@@ -44,6 +45,7 @@ import type {
   FeedTestResult,
   RestoreBackupResponse,
   SecurityHitReport,
+  SecurityPerformanceResponse,
   SecuritySearchReport,
   TaxonomiesResponse,
   TaxonomyHistoryResponse,
@@ -468,6 +470,22 @@ export const api = {
             to: params?.to,
             currency: params?.currency,
             prices: params?.prices,
+          })}`,
+        ),
+
+  getSecurityPerformance: (fileId: string, params?: CommonQueryParams & { costMethod?: CostMethod }) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<SecurityPerformanceResponse>(
+          `files/${encodeURIComponent(fileId)}/performance-securities/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<SecurityPerformanceResponse>(
+          `/files/${encodeURIComponent(fileId)}/performance/securities${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+            prices: params?.prices,
+            costMethod: params?.costMethod,
           })}`,
         ),
 

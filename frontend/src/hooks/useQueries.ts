@@ -12,6 +12,7 @@ import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
 import type {
   BenchmarksResponse,
   Change,
+  CostMethod,
   FeedTestInput,
   CsvImportPreset,
   Dashboard,
@@ -289,6 +290,29 @@ export function useContributorsQuery() {
     meta: live.meta,
     queryKey: ['performance-contributors', selectedFileId, filter, currency, dateRange.from, dateRange.to],
     queryFn: () => api.getContributors(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency, ...live.params }),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Performance, gains, costs and dividend metrics per security in the selected period. */
+export function useSecurityPerformanceQuery(costMethod: CostMethod = 'fifo') {
+  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+  const { authenticated } = useAuth();
+  const live = livePrices(dateRange.to);
+  return useQuery({
+    meta: live.meta,
+    queryKey: ['performance-securities', selectedFileId, filter, currency, dateRange.from, dateRange.to, costMethod],
+    queryFn: () =>
+      api.getSecurityPerformance(selectedFileId!, {
+        filter,
+        from: dateRange.from,
+        to: dateRange.to,
+        currency,
+        costMethod,
+        ...live.params,
+      }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,

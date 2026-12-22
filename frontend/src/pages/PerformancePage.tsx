@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Contributors } from '@/components/domain/Contributors';
 import { MonthlyReturns } from '@/components/domain/MonthlyReturns';
 import { PerformanceCalculation } from '@/components/domain/PerformanceCalculation';
+import { SecurityPerformanceSection } from '@/components/domain/SecurityPerformance';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -21,6 +22,7 @@ export function PerformancePage() {
       <PageSection title={t('performance.contributors')} aside={t('performance.contributorsHint')} detached>
         <Contributors />
       </PageSection>
+      <SecurityPerformanceSection />
     </Page>
   );
 }

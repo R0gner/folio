@@ -12,6 +12,7 @@ import { kpiWidget } from './KpiWidget';
 import { monthlyWidget } from './MonthlyWidget';
 import { noteWidget } from './NoteWidget';
 import { performanceWidget } from './PerformanceWidget';
+import { securityPerformanceWidget } from './SecurityPerformanceWidget';
 import { watchlistWidget } from './WatchlistWidget';
 import type { WidgetDefinition } from './widget';
 
@@ -28,6 +29,7 @@ const WIDGETS = {
   costsChart: costsChartWidget,
   holdings: holdingsWidget,
   contributors: contributorsWidget,
+  securityPerformance: securityPerformanceWidget,
   calculation: calculationWidget,
   watchlist: watchlistWidget,
   earningsList: earningsListWidget,
