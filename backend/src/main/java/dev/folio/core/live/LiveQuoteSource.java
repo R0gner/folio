@@ -165,7 +165,7 @@ public final class LiveQuoteSource {
         LatestSecurityPrice price = feed.getLatestQuote(asked).orElse(null);
         if (price == null || price.getValue() <= 0) return null;
         if (TwelveDataQuoteFeed.ID.equals(feed.getId())) price = datedToTradingDay(asked, price);
-        return new Quote(feed.getId(), price, null, ALWAYS_OPEN.contains(feed.getId()) ? clock.instant() : null, null, null);
+        return new Quote(feed.getId(), price, null, ALWAYS_OPEN.contains(feed.getId()) ? clock.instant() : null, null, null, List.of());
     }
 
     /** Twelve Data dates every price today; at the weekend that is Friday's. */

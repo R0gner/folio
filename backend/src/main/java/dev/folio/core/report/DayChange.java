@@ -14,12 +14,13 @@ import name.abuchen.portfolio.util.Interval;
  * security held at that day's close has a price decides, so weekends, holidays and a day without quotes yet show
  * the last trading day, while a security quoted every day makes every day count.
  *
+ * @param total value at the end of that day
  * @param pct  ratio; null without a change to report
  * @param date the day the change belongs to; null when nothing is held or nothing held has a price
  */
-record DayChange(double amount, Double pct, LocalDate date) {
+record DayChange(double amount, Double pct, LocalDate date, double total) {
 
-    private static final DayChange NONE = new DayChange(0.0, null, null);
+    private static final DayChange NONE = new DayChange(0.0, null, null, 0.0);
 
     static DayChange upTo(ReportScope scope, LocalDate reportEnd) {
         // PP's index stops at today, whatever the period's end.
@@ -27,13 +28,16 @@ record DayChange(double amount, Double pct, LocalDate date) {
         LocalDate end = reportEnd.isAfter(today) ? today : reportEnd;
 
         LocalDate day = heldSecurities(scope, end).isEmpty() ? null : lastDayWithPrice(scope, end);
-        if (day == null) return NONE;
+        return day == null ? NONE : on(scope, day);
+    }
 
+    static DayChange on(ReportScope scope, LocalDate day) {
         PerformanceIndex index = PerformanceIndex.forClient(
             scope.client(), scope.converter(), Interval.of(day.minusDays(1), day), new ArrayList<>());
         long[] totals = index.getTotals();
         long diff = totals[1] - totals[0] - index.getTransferals()[1];
-        return new DayChange(PpNumberUtil.amount(diff), PpNumberUtil.rate(index.getDeltaPercentage()[1]), day);
+        return new DayChange(PpNumberUtil.amount(diff), PpNumberUtil.rate(index.getDeltaPercentage()[1]), day,
+            PpNumberUtil.amount(totals[1]));
     }
 
     /**

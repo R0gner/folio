@@ -39,6 +39,9 @@ with the next booking. The roadmap planned a server-sent event stream.
 9. **Yahoo only after one confirmation.** For held securities whose source has no live quote, Folio offers Yahoo once
    per file. Accepting tells Yahoo the tickers and stores the choice in PP's own field (`latestFeed`), so PP desktop
    uses it too. Each ticker is checked first: the same letters can be another security at Yahoo.
+10. **The course of the day is PP's calculation, repeated.** Yahoo's answer already holds the prices of every minute.
+    For the curve Folio puts the prices of each moment into the copy and lets PP value it, then restores the newest
+    ones; no other report can run on the copy meanwhile. It is computed only when somebody asks, once per version.
 
 ## Consequences
 

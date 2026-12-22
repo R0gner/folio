@@ -65,6 +65,17 @@ class LiveQuoteSourceTest {
     }
 
     @Test
+    void theMinutesOfTheDayAreInTheUnitOfThePrice() throws Exception {
+        assertEquals(List.of(68.9, 69.02, 69.26, 69.38, 69.5), minutes(yahoo("vodafone-pence", "GBX")));
+        assertEquals(List.of(0.689, 0.6902, 0.6926, 0.6938, 0.695), minutes(yahoo("vodafone-pence", "GBP")));
+        assertEquals(212.49, minutes(yahoo("apple", "USD")).getLast());
+    }
+
+    private static List<Double> minutes(Quote quote) {
+        return quote.bars().stream().map(b -> b.price() / Values.Quote.divider()).toList();
+    }
+
+    @Test
     void anAnswerWithoutAPriceIsNoQuote() throws Exception {
         assertNull(yahoo("empty", "EUR"));
     }

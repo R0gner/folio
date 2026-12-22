@@ -1,6 +1,9 @@
 package dev.folio.service;
 
+import dev.folio.core.model.LiveModels.LiveDay;
+import dev.folio.core.model.LiveModels.LiveQuote;
 import dev.folio.core.model.LiveModels.LiveReport;
+import dev.folio.core.model.LiveModels.LiveSecurityDay;
 import dev.folio.core.model.LiveModels.LiveSettings;
 import dev.folio.core.model.LiveModels.YahooAnswer;
 import dev.folio.core.model.LiveModels.YahooOffer;
@@ -52,8 +55,20 @@ public final class LiveService {
         String status = settings.enabled() ? status(state, asked) : "off";
         return new LiveReport(fileId, day.filter(), day.currency(), state.version(), status,
             nextPoll(state, status, focus != null), day.day(), quotedAt, day.totalValue(), day.change(), day.changePct(),
+            state.quotes().values().stream().anyMatch(q -> q.hasCurve() && q.date().equals(day.day()) && day.held().contains(q.securityUuid())),
             state.quotes().values().stream().filter(q -> asked.contains(q.securityUuid())).toList(),
             state.gaps().values().stream().filter(g -> asked.contains(g.securityUuid())).toList());
+    }
+
+    /** The course of the day with the quotes loaded so far; {@link #report} is what loads them. */
+    public LiveDay day(String fileId, String filter, String currency) {
+        return calculations.getLiveCurve(fileId, filter, currency);
+    }
+
+    /** The course of the day of one security; like {@link #report} with it as {@code focus}. */
+    public LiveSecurityDay security(String fileId, String uuid) {
+        LiveQuote quote = portfolios.refresh(fileId, List.of(), uuid).quotes().get(uuid);
+        return calculations.getLiveSecurity(fileId, uuid, quote);
     }
 
     public LiveSettings settings() {

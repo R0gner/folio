@@ -65,6 +65,10 @@ class LiveQuotesApiTest {
         final AtomicInteger requests = new AtomicInteger();
         final Set<String> asked = ConcurrentHashMap.newKeySet();
         final long now = Instant.now().getEpochSecond();
+        /** Minutes after the start of today and the price of each ticker then. */
+        final List<Long> minutes = List.of(0L, 1L, 5L, 9L, 10L, 21L);
+        final Map<String, List<Double>> courses = new ConcurrentHashMap<>();
+        final long dayStart = TODAY.atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
         volatile long quotedAt = now;
         volatile long closesAt = now + 7200;
         volatile boolean closesBroken;
@@ -79,8 +83,9 @@ class LiveQuotesApiTest {
             if (price == null) throw new WebAccessException("gone", 404, List.of(), "");
             return """
                 {"chart":{"result":[{"meta":{"currency":"EUR","exchangeTimezoneName":"%s","regularMarketTime":%d,\
-                "regularMarketPrice":%s,"regularMarketVolume":5,"currentTradingPeriod":{"regular":{"start":%d,"end":%d}}}}],\
-                "error":null}}""".formatted(ZoneId.systemDefault().getId(), quotedAt, price, now - 7200, closesAt);
+                "regularMarketPrice":%s,"regularMarketDayHigh":%s,"regularMarketVolume":5,"currentTradingPeriod":{"regular":{"start":%d,"end":%d}}},\
+                "timestamp":%s,"indicators":{"quote":[{"close":%s}]}}],"error":null}}""".formatted(ZoneId.systemDefault().getId(), quotedAt, price, price, now - 7200, closesAt,
+                minutes.stream().map(m -> dayStart + m * 60).toList(), courses.getOrDefault(security.getTickerSymbol(), List.of()));
         }
 
         @Override
@@ -286,6 +291,48 @@ class LiveQuotesApiTest {
             JsonNode live = settled(app, "");
             assertEquals("closed", live.get("status").asText());
             assertEquals(YESTERDAY.toString(), live.get("day").asText());
+        }
+    }
+
+    @Test
+    void theCourseOfTheDayEndsAtTheValueOfNow() throws Exception {
+        Security up = held("UP", price(YESTERDAY, 100));
+        Security late = held("LATE", price(YESTERDAY, 50));
+        Security plain = held("PLAIN", price(YESTERDAY, 20));
+        yahoo.prices.putAll(Map.of("UP", 104.0, "LATE", 49.0, "PLAIN", 21.0));
+        yahoo.courses.put("UP", java.util.Arrays.asList(101.0, 102.0, 103.0, null, 99.0, 104.0));
+        yahoo.courses.put("LATE", java.util.Arrays.asList(null, null, null, null, 48.0, 49.0));
+
+        try (TestApp app = start()) {
+            assertEquals(0, app.get(API + "/live/day").get("points").size(), "nothing is loaded by asking for the course");
+            JsonNode live = settled(app, "");
+            assertTrue(live.get("hasCurve").asBoolean());
+            JsonNode day = app.get(API + "/live/day");
+            assertEquals(live.get("version"), day.get("version"));
+            assertEquals(1700, day.get("previousValue").asDouble(), 1e-9);
+            // PLAIN has no course: 21 all day. LATE counts with yesterday's 50 until its first trade.
+            List<Double> values = new java.util.ArrayList<>();
+            day.get("points").forEach(p -> values.add(p.get("value").asDouble()));
+            assertEquals(List.of(1720.0, 1740.0, 1680.0, 1680.0, 1680.0, 1740.0), values);
+            JsonNode last = day.get("points").get(5);
+            assertEquals(live.get("totalValue"), last.get("value"));
+            assertEquals(live.get("dayChange"), last.get("change"));
+            assertEquals(live.get("dayChangePct"), last.get("changePct"));
+            assertEquals(1, day.get("withoutCurve").size());
+            assertEquals(plain.getUUID(), day.get("withoutCurve").get(0).get("securityUuid").asText());
+            assertEquals(live, app.get(API + "/live"), "earlier prices are gone again");
+
+            JsonNode security = app.get(API + "/live/securities/" + up.getUUID());
+            assertEquals(5, security.get("bars").size(), "a minute without a trade is left out");
+            assertEquals(101, security.get("bars").get(0).get("price").asDouble(), 1e-9);
+            assertEquals(100, security.get("previousClose").asDouble(), 1e-9);
+            assertEquals(104, security.get("high").asDouble(), 1e-9);
+            assertTrue(security.get("low").isNull());
+            assertEquals(of(live, "quotes", up), security.get("quote"));
+            assertEquals(false, app.get(API + "/live/securities/" + plain.getUUID()).get("quote").get("hasCurve").asBoolean());
+            assertEquals("instrument-not-found",
+                app.json("GET", API + "/live/securities/nope", null, 404).get("code").asText());
+            assertTrue(late.getLatest() == null);
         }
     }
 

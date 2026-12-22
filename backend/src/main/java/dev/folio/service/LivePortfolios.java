@@ -64,8 +64,12 @@ public final class LivePortfolios {
     public record State(long version, Map<String, LiveQuote> quotes, Map<String, LiveGap> gaps, Set<String> pending,
                         Set<String> open, Duration idle) {}
 
-    /** The copy to compute a report on; {@code version} changes with its quotes. */
-    public record View(long version, LiveClient client) {}
+    /**
+     * The copy to compute a report on; {@code version} changes with its quotes.
+     *
+     * @param quotes the quotes it carries as their sources answered them, by uuid
+     */
+    public record View(long version, LiveClient client, Map<String, Quote> quotes) {}
 
     /** A security of the file as a copy of its own, so nothing here needs the lock of the file. */
     private record Listed(String uuid, String name, Security security) {}
@@ -88,6 +92,7 @@ public final class LivePortfolios {
         final Map<String, Listed> listed = new LinkedHashMap<>();
         LiveClient client;
         final Map<String, LiveQuote> shown = new HashMap<>();
+        final Map<String, Quote> quotes = new HashMap<>();
         long version;
         Instant takenOver;
 
@@ -185,7 +190,7 @@ public final class LivePortfolios {
             if (state == null) return null;
             // As in refresh: a report and the answer of /live asked for together have the same quotes.
             if (state.client == null || collected(state)) takeOver(fileId, state);
-            return state.client == null ? null : new View(state.version, state.client);
+            return state.client == null ? null : new View(state.version, state.client, Map.copyOf(state.quotes));
         }
     }
 
@@ -286,9 +291,11 @@ public final class LivePortfolios {
             for (Progress p : ready) {
                 Security security = byUuid.get(p.listed().uuid());
                 Quote quote = p.answer();
+                state.quotes.put(p.listed().uuid(), quote);
                 state.shown.put(p.listed().uuid(), new LiveQuote(p.listed().uuid(),
                     PpNumberUtil.quoteValue(quote.price().getValue()), security.getCurrencyCode(),
-                    PpNumberUtil.rate(PriceChange.of(security, state.today).pct()), quote.price().getDate(), quote.quotedAt(), quote.feedId()));
+                    PpNumberUtil.rate(PriceChange.of(security, state.today).pct()), quote.price().getDate(), quote.quotedAt(), quote.feedId(),
+                    !quote.bars().isEmpty()));
             }
             return null;
         });
