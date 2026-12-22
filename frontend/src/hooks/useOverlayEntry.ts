@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { createOverlayHistory } from '@/lib/overlayHistory';
+import { createRepeatTapGuard } from '@/lib/repeatTap';
 
 /** Created on import, so its `popstate` listener runs before the router's. */
-export const overlayHistory = createOverlayHistory(window);
+export const overlayHistory = createOverlayHistory(window, createRepeatTapGuard(window).surfaceChanged);
 
 /**
  * Back (Android gesture, browser button) runs `close` while `open`, instead of leaving the page. The shared

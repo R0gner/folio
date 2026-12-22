@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, Change, InstrumentsResponse, PlanState } from '@/api/types';
@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/Switch';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
 import { useDraft } from '@/hooks/useDraft';
+import { useMovedPlans } from '@/hooks/useMovedPlans';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery, useDataChangesMutation, useInstrumentsQuery, usePlansQuery, useWriteLockReason } from '@/hooks/useQueries';
@@ -161,6 +162,7 @@ function PlanEditor({
   const { selectedFileId, locale, language, amountsHidden } = usePortfolio();
   const mutation = useDataChangesMutation();
   const execute = useDataChangesMutation();
+  const movedPlans = useMovedPlans();
   const writeLock = useWriteLockReason();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [booked, setBooked] = useState<number | null>(null);
@@ -189,6 +191,8 @@ function PlanEditor({
   const v = draft.values;
 
   if (!isNew && !plan) {
+    const moved = movedPlans.find(target, plans);
+    if (moved !== undefined) return <Navigate to={dataPlanPath(moved ?? undefined)} replace />;
     return <MutationError mutation={{ isError: true, error: new Error(t('data.plans.notFound')) }} />;
   }
 
@@ -210,7 +214,7 @@ function PlanEditor({
     [!v.start, t('data.plans.start')],
     [!everyOk, t('data.plans.interval'), v.every],
     [amount === null || amount <= 0, t('data.plans.amount'), v.amount],
-    [numberProblem(v.fees, locale) !== null, t('transactions.fees'), v.fees],
+    [securityPlan && numberProblem(v.fees, locale) !== null, t('transactions.fees'), v.fees],
     [numberProblem(v.taxes, locale) !== null, t('transactions.taxes'), v.taxes],
   ];
   const blocker = blockers.find(([blocks]) => blocks);
@@ -239,7 +243,7 @@ function PlanEditor({
           start: v.start,
           ...intervalInput,
           amount,
-          fees,
+          fees: securityPlan ? fees : undefined,
           taxes,
           autoGenerate: v.autoGenerate,
           note: v.note.trim() || undefined,
@@ -263,6 +267,7 @@ function PlanEditor({
     }
     draft.save(mutation, [change], {
       onSuccess: () => {
+        if (!isNew) movedPlans.record(target, v.name.trim());
         onSaved(v.name.trim());
       },
     });
@@ -406,8 +411,21 @@ function PlanEditor({
           onChange={(next) => draft.set('amount', next)}
           positive
         />
+        {/* PP books the taxes of every plan, but fees only when it buys a security. */}
+        {!securityPlan && fees > 0 && (
+          <Notice
+            tone="warning"
+            actions={
+              <Button type="button" variant="secondary" size="sm" onClick={() => draft.set('fees', '')}>
+                {t('data.plans.removeFees')}
+              </Button>
+            }
+          >
+            {t('data.plans.feesNotBooked', { amount: formatCurrency(fees, currency, locale) })}
+          </Notice>
+        )}
         <FieldRow>
-          <NumberField label={t('transactions.fees')} value={v.fees} onChange={(next) => draft.set('fees', next)} />
+          {securityPlan && <NumberField label={t('transactions.fees')} value={v.fees} onChange={(next) => draft.set('fees', next)} />}
           <NumberField label={t('transactions.taxes')} value={v.taxes} onChange={(next) => draft.set('taxes', next)} />
         </FieldRow>
         <Switch checked={v.autoGenerate} onCheckedChange={(next) => draft.set('autoGenerate', next)} label={t('data.plans.autoGenerate')} />
@@ -427,6 +445,7 @@ function PlanEditor({
           draft.save(mutation, [{ op: 'plan.delete', input: { name: target } }], {
             onSuccess: () => {
               setConfirmDelete(false);
+              movedPlans.record(target, null);
               onClosed();
             },
             onError: () => setConfirmDelete(false),
