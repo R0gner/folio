@@ -551,6 +551,59 @@ What each security added to the period's result, best first: every security held
 ```
 `gain` is PP's delta of the security: price gains, realized gains and dividends minus its fees and taxes. `closed` means no shares are left at `to`. `totalGain` equals `kpis.absoluteGain` of `/performance`; `otherGain` is the rest, earned by no security (interest, account fees and taxes, currency gains on cash; also the gap `/performance/calculation` lists as `DIFFERENCE`), so `securitiesGain + otherGain == totalGain`.
 
+### `GET /api/v1/files/{id}/performance/securities`
+Query params: `filter`, `from`, `to`, `currency`, `prices`, `costMethod` (`fifo` default, as in PP, or `moving_average`).
+
+Full performance, capital-gains, cost and dividend table per security in a period — PP's "Performance → Securities" (`LazySecurityPerformanceSnapshot`), including positions sold during the period (`closed: true`), sorted by `totalGain` descending.
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "from": "2019-03-12",
+  "to": "2021-08-17",
+  "costMethod": "fifo",
+  "securities": [
+    {
+      "securityUuid": "c770a389-...",
+      "name": "iShares Core MSCI Europe UCITS ETF EUR (Dist)",
+      "isin": "IE00B1YZSC51",
+      "ticker": "EUNK.DE",
+      "securityCurrency": "EUR",
+      "retired": false,
+      "closed": false,
+      "shares": 25,
+      "currentPrice": 28.45,
+      "currentPriceDate": "2021-08-17",
+      "marketValue": 711.25,
+      "costBasis": 600.00,
+      "averagePurchasePrice": 24.00,
+      "totalGain": 136.25,
+      "totalGainPct": 0.2271,
+      "ttwror": 0.2412,
+      "ttwrorAnnualized": 0.0951,
+      "irr": 0.1120,
+      "unrealizedGain": 111.25,
+      "realizedGain": 0.00,
+      "holdingsGain": 111.25,
+      "holdingsGainPct": 0.1854,
+      "dividends": 25.00,
+      "fees": 2.50,
+      "taxes": 6.50,
+      "dividendYieldOnCost": 0.0417,
+      "dividendYieldOnMarketValue": 0.0351,
+      "dividendYieldPerYear": 0.0210,
+      "dividendPaymentsCount": 4,
+      "lastDividendDate": "2021-06-15",
+      "dividendPeriodicity": "QUARTERLY"
+    }
+  ]
+}
+```
+- `costBasis`, `averagePurchasePrice`, `unrealizedGain`, `realizedGain`, `holdingsGain`, `holdingsGainPct` and `dividendYieldOnCost` follow `costMethod` (`fifo` or `moving_average`).
+- `unrealizedGain` and `realizedGain` are PP's period capital gains (`getUnrealizedCapitalGains` / `getRealizedCapitalGains`, taxes/fees excluded because `fees` and `taxes` are reported separately); `holdingsGain` is cumulative gain on shares still held (`marketValue - costBasis`, PP's `getCapitalGainsOnHoldings`).
+- `dividendYieldOnCost` is PP's `getTotalRateOfReturnDiv(costMethod)` (`dividends / costBasis`); `dividendYieldOnMarketValue` is `dividends / marketValue`; both are `null` when `closed` or the denominator is not positive. `dividendYieldPerYear` is PP's `getRateOfReturnPerYear()`, `null` when `dividendPaymentsCount == 0`. `dividendPeriodicity` is PP's `Periodicity` enum (`NONE`, `ANNUAL`, `SEMIANNUAL`, `QUARTERLY`, `MONTHLY`, `IRREGULAR`, `INDEFINITE`, `UNKNOWN`).
+
 ---
 
 ## 9. Instrument Detail
@@ -1001,7 +1054,7 @@ Value and change of the last trading day with live quotes. Query: `filter`, `cur
 - `quotedAt` is the time of the quote as the source states it, often 15 minutes old; `null` where it states only a day.
 - `dayChange` is computed like in the overview.
 - `gaps[].reason`: `manual`, `end-of-day-only`, `needs-login`, `needs-key`, `needs-plan` (the PP plan has no latest quotes), `no-quote`, `closes-missing` (the close before the quote could not be loaded), `rate-limited`, `error`. Such a security counts with its last stored price.
-- **Reports with the same quotes:** `prices=live` on `overview`, `holdings`, `performance` (also `/calculation`, `/monthly`, `/contributors`), `instruments/{uuid}`, `accounts`, `taxonomies` (also `/history`), `watchlists` and `trades`, and as an argument of their MCP tools. It is the same report, valued with the quotes `/live` has loaded; it loads none itself, and without any it equals `prices=stored` (default). Ask again when `version` has changed. `performance/contributors?from=<day before day>&to=<day>&prices=live` splits `dayChange` by security, the rest is `otherGain`.
+- **Reports with the same quotes:** `prices=live` on `overview`, `holdings`, `performance` (also `/calculation`, `/monthly`, `/contributors`, `/securities`), `instruments/{uuid}`, `accounts`, `taxonomies` (also `/history`), `watchlists` and `trades`, and as an argument of their MCP tools. It is the same report, valued with the quotes `/live` has loaded; it loads none itself, and without any it equals `prices=stored` (default). Ask again when `version` has changed. `performance/contributors?from=<day before day>&to=<day>&prices=live` splits `dayChange` by security, the rest is `otherGain`.
 - Quotes live in memory only: no revision, no save, no activity entry ([ADR 0008](adr/0008-live-quotes.md)). MCP: `folio_get_live_quotes`.
 
 ### `GET /api/v1/live-settings`, `PUT /api/v1/live-settings`
@@ -1613,7 +1666,7 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`, as is an unknown file id, resource or prompt; failures of a known tool are a result with `isError: true`. The request body is limited to 1 MB like every JSON body: a larger one is error `-32600` "Request too large" (import bigger CSV/PDF files with the REST multipart upload).
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_get_live_quotes`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_performance_calculation`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_get_instrument`, `folio_list_dividends`, `folio_list_fees`, `folio_list_taxes`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_get_live_quotes`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_performance_calculation`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_list_security_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_list_fees`, `folio_list_taxes`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
 - `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).

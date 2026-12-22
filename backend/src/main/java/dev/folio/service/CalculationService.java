@@ -137,6 +137,13 @@ public class CalculationService {
             client -> adapter.computeContributors(fileId, client, filter, from, to, currency));
     }
 
+    public SecurityPerformanceReport getSecurityPerformance(String fileId, String filter, LocalDate from, LocalDate to,
+                                                            String currency, String costMethod) {
+        String extra = costMethod != null ? costMethod : "fifo";
+        return computeCached(fileId, "security-performance", filter, from, to, currency, extra,
+            client -> adapter.computeSecurityPerformance(fileId, client, filter, from, to, currency, costMethod));
+    }
+
     private PeriodReports getPeriodReports(String fileId, String filter, LocalDate from, LocalDate to, String currency,
                                            List<String> benchmarks) {
         return computeCached(fileId, "period", filter, from, to, currency,

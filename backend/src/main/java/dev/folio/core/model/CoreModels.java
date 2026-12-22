@@ -318,6 +318,74 @@ public final class CoreModels {
         boolean closed
     ) {}
 
+    /** Performance and dividend metrics per security in a period, like PP's "Performance → Securities". */
+    public record SecurityPerformanceReport(
+        String fileId,
+        String filter,
+        String currency,
+        LocalDate from,
+        LocalDate to,
+        @Doc(value = "Cost method used for cost basis, gains and dividend yield on cost", allowed = {"fifo", "moving_average"})
+        String costMethod,
+        List<SecurityPerformanceItem> securities
+    ) {}
+
+    public record SecurityPerformanceItem(
+        String securityUuid,
+        String name,
+        @Nullable String isin,
+        @Nullable String ticker,
+        @Nullable String securityCurrency,
+        boolean retired,
+        boolean closed,
+        double shares,
+        /** Latest quote as of {@code to}; null when the security has no quote. */
+        Double currentPrice,
+        @Nullable LocalDate currentPriceDate,
+        double marketValue,
+        /** Cost basis of shares held at {@code to} (taxes and fees included) under {@code costMethod}. */
+        double costBasis,
+        /** Average purchase price per held share in report currency under {@code costMethod}; null when closed. */
+        Double averagePurchasePrice,
+        /** Total absolute gain (delta) in the period. */
+        double totalGain,
+        /** Relative total gain (delta percent) in the period; null when undefined. */
+        Double totalGainPct,
+        /** Time-weighted rate of return in the period; null when undefined. */
+        Double ttwror,
+        /** Annualized time-weighted rate of return; null when undefined. */
+        Double ttwrorAnnualized,
+        /** Internal rate of return in the period; null when undefined. */
+        Double irr,
+        /** Unrealized capital gains in the period under {@code costMethod}. */
+        double unrealizedGain,
+        /** Realized capital gains in the period under {@code costMethod}. */
+        double realizedGain,
+        /** Cumulative gain/loss on current holdings (marketValue - costBasis) under {@code costMethod}. */
+        double holdingsGain,
+        /** Cumulative gain/loss % on current holdings; null when closed, costBasis is 0, or no quote. */
+        Double holdingsGainPct,
+        /** Gross dividends / earnings in the period. */
+        double dividends,
+        /** Fees paid on this security in the period. */
+        double fees,
+        /** Taxes paid on this security in the period. */
+        double taxes,
+        /** Dividend yield on cost (Div %: dividends / costBasis) under {@code costMethod}; null when closed or costBasis <= 0. */
+        Double dividendYieldOnCost,
+        /** Dividend yield on market value (dividends / marketValue); null when closed or marketValue <= 0. */
+        Double dividendYieldOnMarketValue,
+        /** Annualized dividend yield (Div %/year) from PP's DividendCalculation; null when no payments or undefined. */
+        Double dividendYieldPerYear,
+        /** Number of dividend payments in the period. */
+        int dividendPaymentsCount,
+        /** Date of the last dividend payment in the period; null when none. */
+        @Nullable LocalDate lastDividendDate,
+        @Doc(value = "Payment periodicity detected by PP",
+            allowed = {"NONE", "ANNUAL", "SEMIANNUAL", "QUARTERLY", "MONTHLY", "IRREGULAR", "INDEFINITE", "UNKNOWN"})
+        String dividendPeriodicity
+    ) {}
+
     public record CashflowDay(
         LocalDate date,
         double netAmount,

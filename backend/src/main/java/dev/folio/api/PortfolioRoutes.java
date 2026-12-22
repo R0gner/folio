@@ -20,6 +20,7 @@ import dev.folio.core.model.CoreModels.MonthlyReturnsReport;
 import dev.folio.core.model.CoreModels.OverviewReport;
 import dev.folio.core.model.CoreModels.PerformanceCalculation;
 import dev.folio.core.model.CoreModels.PerformanceReport;
+import dev.folio.core.model.CoreModels.SecurityPerformanceReport;
 import dev.folio.core.model.CoreModels.TaxonomiesReport;
 import dev.folio.core.model.CoreModels.TaxonomyHistoryReport;
 import dev.folio.core.model.CoreModels.TradesReport;
@@ -140,6 +141,14 @@ public class PortfolioRoutes {
             return reports(ctx).getContributors(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
         }).query(FILTER, FROM, TO, CURRENCY, PRICES);
+
+        api.get("/api/v1/files/{id}/performance/securities", SecurityPerformanceReport.class, ctx -> {
+            QueryParams.Range range = range(ctx);
+            String costMethod = QueryParams.lowerEnum("costMethod", ctx.queryParam("costMethod"), "fifo",
+                QueryParams.COST_METHOD_VALUES);
+            return reports(ctx).getSecurityPerformance(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(),
+                range.to(), currency(ctx), costMethod);
+        }).query(FILTER, FROM, TO, CURRENCY, PRICES, QueryParams.COST_METHOD);
 
         api.get("/api/v1/files/{id}/instruments", InstrumentsListReport.class, ctx -> {
             boolean includeRetired = !"false".equalsIgnoreCase(ctx.queryParam("includeRetired"));

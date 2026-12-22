@@ -3195,6 +3195,112 @@
         }
       }
     },
+    "/api/v1/files/{id}/performance/securities" : {
+      "get" : {
+        "operationId" : "getFilesByIdPerformanceSecurities",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "from",
+            "in" : "query",
+            "description" : "Start of the period (YYYY-MM-DD): it is valued at the close of this day, bookings count from the next day on, like PP. The year 2026 starts on 2025-12-31",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "to",
+            "in" : "query",
+            "description" : "Last day of the period (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "prices",
+            "in" : "query",
+            "description" : "live: also use the quotes GET /live has loaded; without any the same as stored",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "live",
+                "stored"
+              ],
+              "default" : "stored"
+            }
+          },
+          {
+            "name" : "costMethod",
+            "in" : "query",
+            "description" : "Cost basis method: fifo (default, as in PP) or moving_average",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "fifo",
+                "moving_average"
+              ],
+              "default" : "fifo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SecurityPerformanceReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/plans" : {
       "get" : {
         "operationId" : "getFilesByIdPlans",
@@ -11061,6 +11167,241 @@
           "ticker",
           "currency",
           "exchange"
+        ]
+      },
+      "SecurityPerformanceItem" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "isin" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "ticker" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "securityCurrency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "retired" : {
+            "type" : "boolean"
+          },
+          "closed" : {
+            "type" : "boolean"
+          },
+          "shares" : {
+            "type" : "number"
+          },
+          "currentPrice" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "currentPriceDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "marketValue" : {
+            "type" : "number"
+          },
+          "costBasis" : {
+            "type" : "number"
+          },
+          "averagePurchasePrice" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "totalGain" : {
+            "type" : "number"
+          },
+          "totalGainPct" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "ttwror" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "ttwrorAnnualized" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "irr" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "unrealizedGain" : {
+            "type" : "number"
+          },
+          "realizedGain" : {
+            "type" : "number"
+          },
+          "holdingsGain" : {
+            "type" : "number"
+          },
+          "holdingsGainPct" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "dividends" : {
+            "type" : "number"
+          },
+          "fees" : {
+            "type" : "number"
+          },
+          "taxes" : {
+            "type" : "number"
+          },
+          "dividendYieldOnCost" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "dividendYieldOnMarketValue" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "dividendYieldPerYear" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "dividendPaymentsCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastDividendDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "dividendPeriodicity" : {
+            "type" : "string",
+            "enum" : [
+              "NONE",
+              "ANNUAL",
+              "SEMIANNUAL",
+              "QUARTERLY",
+              "MONTHLY",
+              "IRREGULAR",
+              "INDEFINITE",
+              "UNKNOWN"
+            ],
+            "description" : "Payment periodicity detected by PP"
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name",
+          "isin",
+          "ticker",
+          "securityCurrency",
+          "retired",
+          "closed",
+          "shares",
+          "currentPrice",
+          "currentPriceDate",
+          "marketValue",
+          "costBasis",
+          "averagePurchasePrice",
+          "totalGain",
+          "totalGainPct",
+          "ttwror",
+          "ttwrorAnnualized",
+          "irr",
+          "unrealizedGain",
+          "realizedGain",
+          "holdingsGain",
+          "holdingsGainPct",
+          "dividends",
+          "fees",
+          "taxes",
+          "dividendYieldOnCost",
+          "dividendYieldOnMarketValue",
+          "dividendYieldPerYear",
+          "dividendPaymentsCount",
+          "lastDividendDate",
+          "dividendPeriodicity"
+        ]
+      },
+      "SecurityPerformanceReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "filter" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "costMethod" : {
+            "type" : "string",
+            "enum" : [
+              "fifo",
+              "moving_average"
+            ],
+            "description" : "Cost method used for cost basis, gains and dividend yield on cost"
+          },
+          "securities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityPerformanceItem"
+            }
+          }
+        },
+        "required" : [
+          "fileId",
+          "filter",
+          "currency",
+          "from",
+          "to",
+          "costMethod",
+          "securities"
         ]
       },
       "SecuritySearchCandidate" : {

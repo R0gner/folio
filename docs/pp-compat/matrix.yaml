@@ -2670,9 +2670,9 @@ features:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
-    note: FIFO fest, kein Parameter für gleitenden Durchschnitt
+    status: partial
+    since: 0.4.0
+    note: costMethod=fifo|moving_average auf /performance/securities; Bestände weiter FIFO
   sources:
   - 'handbuch: en/concepts/cost-methodology.md'
   - 'core: CostMethod, CapitalGainsCalculationMovingAverage'
@@ -2733,9 +2733,9 @@ features:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: ttwror, irr, Gewinne, Dividenden je Wertpapier inkl. geschlossener; keine Gebühren/Steuern je Wertpapier
+    status: done
+    since: 0.4.0
+    note: GET /performance/securities (TTWROR, IZF, realisierte/unrealisierte Gewinne, Dividenden, Gebühren, Steuern, Einstand, inkl. verkaufter, FIFO/gleitender Durchschnitt)
   sources:
   - 'handbuch: en/reference/view/reports/performance/securities.md'
   - 'client: SecuritiesPerformanceView'
@@ -3022,9 +3022,9 @@ features:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: paymentsCount, lastPaymentDate; keine Dividendenrendite, Periodizität
+    status: done
+    since: 0.4.0
+    note: GET /performance/securities liefert Dividendenrendite auf Einstand/Marktwert/Jahr, Periodizität, Anzahl und letzte Zahlung je Wertpapier
   sources:
   - 'handbuch: en/reference/view/reports/performance/securities.md'
   - 'core: DividendCalculation'
