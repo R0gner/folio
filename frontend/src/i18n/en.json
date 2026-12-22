@@ -1726,5 +1726,10 @@
     "none": "No matching securities in this file",
     "searchOnline": "Search online",
     "searchOnlineFor": "Search online for “{{text}}”"
+  },
+  "export": {
+    "csv": "Download as CSV",
+    "csvStatement": "Download statement as CSV",
+    "csvQuotes": "Download quotes as CSV"
   }
 }

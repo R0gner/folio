@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AccountsList } from '@/components/domain/AccountsList';
@@ -13,6 +13,7 @@ import { isOneOf, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useAccountsQuery } from '@/hooks/useQueries';
+import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { useEditActions } from '@/hooks/useEditActions';
 import { sortAccounts } from '@/lib/accounts';
 import { FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
@@ -39,7 +40,17 @@ export function AccountsPage() {
     isValid: isOneOf(STATUS_FILTERS),
   });
   const data = accountsQuery.data;
-  const actions = useEditActions({ kind: 'accounts', selected: uuid });
+  const editActions = useEditActions({ kind: 'accounts', selected: uuid });
+  const selectedExists = Boolean(
+    uuid && (data?.accounts.some((a) => a.uuid === uuid) || data?.portfolios.some((p) => p.uuid === uuid)),
+  );
+  const exportAction = useCsvExportAction(selectedExists && uuid ? { kind: 'account', uuid } : null, {
+    labelKey: 'export.csvStatement',
+  });
+  const actions = useMemo(
+    () => (exportAction ? [...editActions, exportAction] : editActions),
+    [editActions, exportAction],
+  );
   usePageActions(actions);
 
   // Wide screens have room for the statement, so open the first listed item instead of an empty pane

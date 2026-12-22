@@ -255,6 +255,34 @@ export interface CommonQueryParams {
   currency?: string;
 }
 
+export type CsvExportParams =
+  | {
+      kind: 'transactions';
+      filter?: string;
+      from?: string;
+      to?: string;
+      type?: string;
+      securityUuid?: string;
+      search?: string;
+    }
+  | { kind: 'account'; uuid: string; from?: string; to?: string }
+  | { kind: 'securities'; includeRetired?: boolean }
+  | { kind: 'prices'; uuid: string };
+
+export function csvExportUrl(fileId: string, params: CsvExportParams): string {
+  const qs = buildQuery(params);
+  return `/api/v1/files/${encodeURIComponent(fileId)}/export/csv${qs}`;
+}
+
+export function triggerFileDownload(url: string): void {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 export const api = {
   getHealth: () =>
     IS_DEMO_MODE

@@ -31,6 +31,7 @@ public final class QueryParams {
         "entryDate", "exitDate", "security", "shares", "entryValue", "exitValue",
         "profitLoss", "returnPct", "irr", "holdingPeriodDays");
     public static final Set<String> SORT_DIR = Set.of("asc", "desc");
+    public static final Set<String> CSV_EXPORT_KINDS = Set.of("transactions", "account", "securities", "prices");
     /** Page sizes: transactions and ledger allow 1..1000, the audit log 1..500. */
     public static final int MAX_LIMIT = 1000;
     public static final int MAX_AUDIT_LIMIT = 500;

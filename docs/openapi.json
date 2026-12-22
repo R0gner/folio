@@ -1366,6 +1366,128 @@
         }
       }
     },
+    "/api/v1/files/{id}/export/csv" : {
+      "get" : {
+        "operationId" : "getFilesByIdExportCsv",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "kind",
+            "in" : "query",
+            "description" : "What to export as CSV",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "account",
+                "prices",
+                "securities",
+                "transactions"
+              ]
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "from",
+            "in" : "query",
+            "description" : "First day of the period (YYYY-MM-DD)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "to",
+            "in" : "query",
+            "description" : "Last day of the period (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "uuid",
+            "in" : "query",
+            "description" : "Account/depot UUID (kind=account) or security UUID (kind=prices)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "type",
+            "in" : "query",
+            "description" : "Comma-separated transaction types (kind=transactions)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "securityUuid",
+            "in" : "query",
+            "description" : "Only transactions of this security (kind=transactions)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "search",
+            "in" : "query",
+            "description" : "Text search over security, account, depot and note (kind=transactions)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "includeRetired",
+            "in" : "query",
+            "description" : "Include retired securities (kind=securities, default true)",
+            "schema" : {
+              "type" : "boolean"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/csv" : { }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/fees" : {
       "get" : {
         "operationId" : "getFilesByIdFees",

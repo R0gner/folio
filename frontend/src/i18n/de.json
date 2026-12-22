@@ -1726,5 +1726,10 @@
     "none": "Keine passenden Wertpapiere in dieser Datei",
     "searchOnline": "Online suchen",
     "searchOnlineFor": "„{{text}}“ online suchen"
+  },
+  "export": {
+    "csv": "Als CSV herunterladen",
+    "csvStatement": "Umsätze als CSV herunterladen",
+    "csvQuotes": "Kurse als CSV herunterladen"
   }
 }

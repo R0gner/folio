@@ -5,6 +5,7 @@ import dev.folio.core.report.AccountReports;
 import dev.folio.core.report.CalculationReports;
 import dev.folio.core.report.ContributorReports;
 import dev.folio.core.report.CostReports;
+import dev.folio.core.report.CsvExport;
 import dev.folio.core.report.DividendReports;
 import dev.folio.core.report.HoldingsReports;
 import dev.folio.core.report.InstrumentReports;
@@ -214,5 +215,23 @@ public class PortfolioClientAdapter {
     public TradesReport computeTrades(String fileId, Client client, String filter, String currency,
                                       String status, String securityUuid, String sortBy, String sortDir) {
         return TradeReports.trades(fileId, client, filter, currency, status, securityUuid, sortBy, sortDir);
+    }
+
+    public CsvExport.Result exportTransactionsCsv(String fileId, Client client, String filter,
+                                                  LocalDate from, LocalDate to,
+                                                  Set<String> types, String securityUuid, String search) {
+        return CsvExport.transactions(fileId, client, filter, from, to, types, securityUuid, search);
+    }
+
+    public Optional<CsvExport.Result> exportAccountCsv(Client client, String ownerUuid, LocalDate from, LocalDate to) {
+        return CsvExport.account(client, ownerUuid, from, to);
+    }
+
+    public CsvExport.Result exportSecuritiesCsv(String fileId, Client client, boolean includeRetired) {
+        return CsvExport.securities(fileId, client, includeRetired);
+    }
+
+    public Optional<CsvExport.Result> exportPricesCsv(Client client, String securityUuid) {
+        return CsvExport.prices(client, securityUuid);
     }
 }

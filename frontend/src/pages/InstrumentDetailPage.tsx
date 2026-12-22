@@ -35,6 +35,7 @@ import { ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useCsvExportAction } from '@/hooks/useCsvExportAction';
 import { usePageActions } from '@/hooks/usePageActions';
 import { useEditActions } from '@/hooks/useEditActions';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
@@ -82,7 +83,15 @@ export function InstrumentDetailPage() {
   const requestedTab = SECURITY_TABS.find((tab) => tab === searchParams.get('tab'));
   const [activeTab, setActiveTab] = useState<SecurityTab>(requestedTab ?? 'transactions');
   const sheet = useRowSheet<Booking>();
-  const pageActions = useEditActions({ kind: 'security', uuid: uuid ?? '' });
+  const editActions = useEditActions({ kind: 'security', uuid: uuid ?? '' });
+  const exportPrices = useCsvExportAction(uuid ? { kind: 'prices', uuid } : null, {
+    id: 'export-prices-csv',
+    labelKey: 'export.csvQuotes',
+  });
+  const pageActions = useMemo(
+    () => (exportPrices ? [...editActions, exportPrices] : editActions),
+    [editActions, exportPrices],
+  );
   usePageActions(pageActions);
   const activityRef = useRef<HTMLDivElement>(null);
   const txSort = useSortState<TxSortField>({
