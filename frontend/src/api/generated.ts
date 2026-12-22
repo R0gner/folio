@@ -592,6 +592,8 @@ export interface ImportedItemPreview {
   securityName: string | null;
   isin: string | null;
   ticker: string | null;
+  /** The file does not have this security yet: booking the item creates it from the document's data */
+  newSecurity: boolean;
   shares: number;
   amount: number;
   fees: number;

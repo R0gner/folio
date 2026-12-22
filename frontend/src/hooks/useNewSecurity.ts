@@ -21,8 +21,11 @@ interface StepState {
   };
 }
 
-/** On its way to the page that asked; that page mounts when the history entry before the first step opens. */
-let handedBack: string | null = null;
+/** `returnTo` of the import dialog: it lies over any page, and the page below must not take its security. */
+export const IMPORT_RETURN = '/#import';
+
+/** On its way to who asked (`returnTo`), who mounts when the history entry before the first step opens. */
+let handedBack: { uuid: string; returnTo: string } | null = null;
 
 /** Opens the online search from another page. */
 export function useOpenNewSecurity(): (params?: NewSecurityParams) => void {
@@ -36,12 +39,12 @@ export function useOpenNewSecurity(): (params?: NewSecurityParams) => void {
   );
 }
 
-/** The security the user created or picked for this page, right after coming back; else null. */
-export function usePickedSecurity(): string | null {
-  const [picked] = useState(() => handedBack);
+/** The security the user created or picked for the asker with this `returnTo`, right after coming back; else null. */
+export function usePickedSecurity(returnTo: string): string | null {
+  const [picked] = useState(() => (handedBack?.returnTo === returnTo ? handedBack.uuid : null));
   useEffect(() => {
-    handedBack = null;
-  }, []);
+    if (picked) handedBack = null;
+  }, [picked]);
   return picked;
 }
 
@@ -88,7 +91,7 @@ export function useNewSecurity(): NewSecurity {
     if (stepsDone() > 0) navigate(-stepsDone());
   };
   const finish = (uuid: string) => {
-    if (params.returnTo) handedBack = uuid;
+    if (params.returnTo) handedBack = { uuid, returnTo: params.returnTo };
     if (params.returnTo && opened) goBack();
     else replaceSteps(params.returnTo ?? dataSecurityPath(uuid));
   };

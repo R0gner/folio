@@ -874,7 +874,8 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
 
 /**
  * "New security" on a phone, with a mocked search and nothing written: from a watchlist through venue and
- * quote source back to that watchlist, and a security whose currency nobody states.
+ * quote source back to that watchlist, from a booking mask and from an import and back, and a security whose
+ * currency nobody states.
  */
 async function checkNewSecurity(browser, baseUrl, fileId, created) {
   const { watchlists } = await api(baseUrl, `/files/${fileId}/watchlists`);
@@ -932,6 +933,52 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
         { op: 'watchlist.update', input: { name: watchlist, add: ['$security'] } },
       ]);
     }
+
+    const { name: createdName } = (await api(baseUrl, `/files/${fileId}/instruments?limit=500`)).instruments.find((i) => i.uuid === created);
+    const createBayer = async () => {
+      await hit(BAYER.isin).click();
+      await create.click();
+    };
+
+    await page.goto(`${baseUrl}/transactions`, { waitUntil: 'load' });
+    const before = await position();
+    await page.goto(`${baseUrl}/data/transactions/new?type=SELL`, { waitUntil: 'load' });
+    const mask = await position();
+    const securityField = page.getByRole('combobox', { name: 'Security' });
+    await page.getByLabel('Shares').fill('3');
+    await securityField.click();
+    await page.getByRole('dialog').getByRole('searchbox').fill('bayer');
+    await axe();
+    await page.getByRole('button', { name: 'Search online for “bayer”' }).click();
+    await createBayer();
+    await securityField.filter({ hasText: createdName }).waitFor();
+    expect('back at the booking mask', await position(), mask);
+    expect('typed shares after the search', await page.getByLabel('Shares').inputValue(), '3');
+    await page.goBack();
+    await page.waitForURL(`${baseUrl}/transactions`);
+    expect('Back from the booking mask', await position(), before);
+
+    // The import knows the security from the second preview on.
+    let previews = 0;
+    await context.route(/\/api\/v1\/files\/[^/]+\/import\/csv/, (route) => {
+      const item = { index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews++ === 0, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [] };
+      return route.fulfill({ json: { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files: [{ filename: 'a.csv', extractorLabel: null, itemCount: 1, errors: [] }], items: [item] } });
+    });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: /^Import/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import PDF / CSV' });
+    await dialog.locator('input[type="file"]').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Value') });
+    const missing = dialog.getByRole('link', { name: 'Search BAYER AG NA online' });
+    await missing.waitFor();
+    await axe();
+    await missing.click();
+    await createBayer();
+    await dialog.getByText('a.csv').waitFor();
+    await waitUntil(() => previews === 2, { label: 'the second import preview' });
+    await missing.waitFor({ state: 'detached' });
+    expect('import back on its page', (await position()).path, before.path);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.waitFor({ state: 'detached' });
 
     await page.goto(`${baseUrl}/data/securities`, { waitUntil: 'load' });
     const start = await position();

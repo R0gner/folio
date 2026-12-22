@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, Change, InstrumentsResponse, PlanState } from '@/api/types';
+import { SecurityField } from '@/components/domain/SecurityPicker';
 import { AccountSelect, EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -232,7 +233,6 @@ function PlanEditor({
 
   const active = <T extends { uuid: string; retired: boolean }>(items: readonly T[], selected: string) =>
     items.filter((i) => !i.retired || i.uuid === selected);
-  const securities = [...instruments.instruments].sort((a, b) => a.name.localeCompare(b.name, locale));
   const security = instruments.instruments.find((i) => i.uuid === v.securityUuid);
   const account = accounts.accounts.find((a) => a.uuid === v.accountUuid);
   // A delivery plan (no account) books in the depot's reference account currency, like the server (#509).
@@ -370,13 +370,7 @@ function PlanEditor({
           </FormField>
         )}
         {securityPlan && (
-          <AccountSelect
-            label={t('transactions.security')}
-            value={v.securityUuid}
-            onChange={(next) => draft.set('securityUuid', next)}
-            options={active(securities, v.securityUuid).map((s) => ({ uuid: s.uuid, name: s.name, currency: s.currency ?? undefined }))}
-            withCurrency
-          />
+          <SecurityField value={v.securityUuid} onChange={(next) => draft.set('securityUuid', next)} />
         )}
         <FieldRow>
           {securityPlan && (

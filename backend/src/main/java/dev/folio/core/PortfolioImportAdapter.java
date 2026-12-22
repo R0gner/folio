@@ -416,8 +416,7 @@ public class PortfolioImportAdapter {
      * are pointed at one instance, as PP desktop's single SecurityCache does within one import.
      */
     private static void shareNewSecurities(Client client, List<ExtractedRecord> records) {
-        Set<Security> known = Collections.newSetFromMap(new IdentityHashMap<>());
-        known.addAll(client.getSecurities());
+        Set<Security> known = securitiesOf(client);
         Map<String, Security> shared = new HashMap<>();
         records.removeIf(rec -> {
             Extractor.Item item = rec.item();
@@ -429,6 +428,12 @@ public class PortfolioImportAdapter {
             item.setSecurity(first);
             return false;
         });
+    }
+
+    private static Set<Security> securitiesOf(Client client) {
+        Set<Security> known = Collections.newSetFromMap(new IdentityHashMap<>());
+        known.addAll(client.getSecurities());
+        return known;
     }
 
     private static String securityKey(Security s) {
@@ -490,6 +495,7 @@ public class PortfolioImportAdapter {
         CheckSecurityRelatedValuesAction checkSecVals = new CheckSecurityRelatedValuesAction();
         InsertAction insertAction = new InsertAction(client);
 
+        Set<Security> known = securitiesOf(client);
         List<ImportedItemPreview> previews = new ArrayList<>();
         List<Extractor.Item> toInsertSecurity = new ArrayList<>();
         List<Extractor.Item> toInsertTransactions = new ArrayList<>();
@@ -533,7 +539,8 @@ public class PortfolioImportAdapter {
                 toInsertTransactions.add(item);
             }
 
-            previews.add(toPreview(idx++, rec.filename(), item, isDup, dupReason, sameDocumentAs, warnings));
+            boolean newSecurity = item.getSecurity() != null && !known.contains(item.getSecurity());
+            previews.add(toPreview(idx++, rec.filename(), item, newSecurity, isDup, dupReason, sameDocumentAs, warnings));
         }
 
         int importedCount = 0;
@@ -558,7 +565,7 @@ public class PortfolioImportAdapter {
     }
 
     private static ImportedItemPreview toPreview(int index, String filename, Extractor.Item item,
-                                                 boolean duplicate, String dupReason, String sameDocumentAs,
+                                                 boolean newSecurity, boolean duplicate, String dupReason, String sameDocumentAs,
                                                  List<String> warnings) {
         Annotated subject = item.getSubject();
         Security sec = item.getSecurity();
@@ -590,6 +597,7 @@ public class PortfolioImportAdapter {
             sec != null ? sec.getName() : null,
             sec != null ? trimToNull(sec.getIsin()) : null,
             sec != null ? trimToNull(sec.getTickerSymbol()) : null,
+            newSecurity,
             shares,
             round2(amount),
             round2(fees),

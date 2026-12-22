@@ -341,7 +341,11 @@
     "unsupportedFile": "Nur PDF- und CSV-Dateien werden unterstützt.",
     "mixedBanksError": "Die Dateien stammen von verschiedenen Banken. Bitte pro Bank getrennt importieren.",
     "duplicateSkippedHint": "Bereits vorhanden, wird übersprungen",
-    "sameDocumentAs": "Gleiches Dokument wie {{name}}"
+    "sameDocumentAs": "Gleiches Dokument wie {{name}}",
+    "newSecurities": "Noch nicht in dieser Datei",
+    "newSecuritiesHint": "Der Import legt sie aus dem Dokument an. Online gesucht, kommen sie vorher mit Kursen in die Datei.",
+    "searchOnline": "{{name}} online suchen",
+    "stillNew": "„{{name}}“ passt nicht zum Dokument. Trage in den Stammdaten die ISIN {{isin}} ein, sonst legt der Import ein neues Wertpapier an."
   },
   "activity": {
     "title": "Protokoll",
@@ -631,8 +635,6 @@
     "save": "Speichern",
     "delete": "Watchlist löschen",
     "deleteConfirm": "Löschen",
-    "searchSecurity": "Wertpapier suchen",
-    "noCandidates": "Keine passenden Wertpapiere in dieser Datei",
     "defaultName": "Watchlist",
     "onList": "Auf der Watchlist",
     "putOnList": "Auf die Watchlist",
@@ -671,9 +673,7 @@
       "1Y": "1 Jahr",
       "3Y": "3 Jahre",
       "5Y": "5 Jahre"
-    },
-    "searchOnline": "Online suchen",
-    "searchOnlineFor": "„{{text}}“ online suchen"
+    }
   },
   "priceChange": {
     "day": "1T",
@@ -1423,5 +1423,11 @@
     "currencyHint": "Die Kursquelle nennt sie nicht. Eine falsche Währung macht alle Werte falsch. London notiert meist in Pence (GBX).",
     "watchlist": "Watchlist",
     "noWatchlist": "Keine"
+  },
+  "securityPicker": {
+    "search": "Wertpapier suchen",
+    "none": "Keine passenden Wertpapiere in dieser Datei",
+    "searchOnline": "Online suchen",
+    "searchOnlineFor": "„{{text}}“ online suchen"
   }
 }

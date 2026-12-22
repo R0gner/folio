@@ -2,7 +2,7 @@
  * Answers for the online security search, so a browser check never asks a real source: search report (source by
  * source, as the long poll delivers it), one hit, quote previews. The texts below lead to the cases.
  *
- *   bayer       12 venues in EUR/USD/HUF/PLN, two usable quote sources and two blocked ones on XETRA
+ *   bayer       (or its ISIN) 12 venues in EUR/USD/HUF/PLN, two usable quote sources and two blocked ones on XETRA
  *   world       a fund whose third source answers late, with an exact ticker match on top for `VWCE.DE`
  *   bitcoin     one venue, no ISIN
  *   yahoo       a US share whose currency no source states
@@ -127,6 +127,7 @@ function steps(text, inFile) {
   const known = inFile && { ...BAYER, key: inFile.isin ?? `s~${inFile.uuid}`, securityUuid: inFile.uuid, name: inFile.name, isin: inFile.isin, wkn: null };
   switch (text.toLowerCase()) {
     case 'bayer':
+    case 'de000bay0017':
       return [[known].filter(Boolean), [known, BAYER].filter(Boolean), [known, BAYER_LEVERKUSEN_BOND, BAYER].filter(Boolean)];
     case 'world':
       return [[DEVELOPED_WORLD], [DEVELOPED_WORLD, WORLD_FUND], [ALL_WORLD, DEVELOPED_WORLD, WORLD_FUND]];

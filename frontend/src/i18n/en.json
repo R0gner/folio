@@ -341,7 +341,11 @@
     "unsupportedFile": "Only PDF and CSV files are supported.",
     "mixedBanksError": "These files come from different banks. Please import each bank separately.",
     "duplicateSkippedHint": "Already booked, will be skipped",
-    "sameDocumentAs": "Same document as {{name}}"
+    "sameDocumentAs": "Same document as {{name}}",
+    "newSecurities": "Not in this file yet",
+    "newSecuritiesHint": "The import creates them from the document. Search one online to add it with quotes first.",
+    "searchOnline": "Search {{name}} online",
+    "stillNew": "“{{name}}” was not matched to the document. Give it the ISIN {{isin}} in its master data, or the import creates a new security."
   },
   "activity": {
     "title": "Log",
@@ -631,8 +635,6 @@
     "save": "Save",
     "delete": "Delete watchlist",
     "deleteConfirm": "Delete",
-    "searchSecurity": "Search security",
-    "noCandidates": "No matching securities in this file",
     "defaultName": "Watchlist",
     "onList": "On the watchlist",
     "putOnList": "Add to watchlist",
@@ -671,9 +673,7 @@
       "1Y": "1 year",
       "3Y": "3 years",
       "5Y": "5 years"
-    },
-    "searchOnline": "Search online",
-    "searchOnlineFor": "Search online for “{{text}}”"
+    }
   },
   "priceChange": {
     "day": "1D",
@@ -1423,5 +1423,11 @@
     "currencyHint": "The quote source does not state it. A wrong currency makes every value wrong. London mostly quotes in pence (GBX).",
     "watchlist": "Watchlist",
     "noWatchlist": "None"
+  },
+  "securityPicker": {
+    "search": "Search security",
+    "none": "No matching securities in this file",
+    "searchOnline": "Search online",
+    "searchOnlineFor": "Search online for “{{text}}”"
   }
 }
