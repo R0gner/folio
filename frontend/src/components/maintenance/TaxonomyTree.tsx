@@ -371,7 +371,7 @@ export function TaxonomyTree({
                     )}
                   </button>
                 ) : (
-                  <span aria-hidden="true" className="w-5 md:w-7 shrink-0" />
+                  <span aria-hidden="true" className="w-7 tap:w-11 shrink-0" />
                 )}
 
                 {/* Main selectable category button */}

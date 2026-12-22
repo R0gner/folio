@@ -404,6 +404,7 @@ public final class AttributeOps {
     private static String text(AttributeType t, Object v) {
         Object value = read(t, v);
         if (Kind.of(t) == Kind.PERCENT) return plain(Math.round((Double) value * 1e8) / 1e6) + " %";
+        if (Kind.of(t) == Kind.PERCENT_PLAIN) return plain((Double) value) + " %";
         return value instanceof Double d ? plain(d) : String.valueOf(value);
     }
 

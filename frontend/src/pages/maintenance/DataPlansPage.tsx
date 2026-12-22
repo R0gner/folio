@@ -312,6 +312,16 @@ function PlanEditor({
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
+        result={
+          <>
+            {booked !== null && (
+              <Notice tone="success" onDismiss={() => setBooked(null)}>
+                {t('data.plans.executed', { count: booked })}
+              </Notice>
+            )}
+            <MutationError mutation={execute} />
+          </>
+        }
         blocked={blocker && t(blocker[2]?.trim() ? 'data.check' : 'data.missing', { field: blocker[1] })}
         extraActions={
           plan &&
@@ -330,12 +340,6 @@ function PlanEditor({
           )
         }
       >
-        {booked !== null && (
-          <Notice tone="success" onDismiss={() => setBooked(null)}>
-            {t('data.plans.executed', { count: booked })}
-          </Notice>
-        )}
-        <MutationError mutation={execute} />
         <FormField label={t('data.plans.name')} error={nameTaken ? t('data.plans.nameTaken') : null}>
           {(f) => <Input {...f} autoFocus={isNew} maxLength={200} autoComplete="off" value={v.name} onChange={(e) => draft.set('name', e.target.value)} />}
         </FormField>

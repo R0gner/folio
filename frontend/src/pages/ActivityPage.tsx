@@ -383,7 +383,18 @@ export function ActivityPage() {
           if (!open) setRestoreTarget(null);
         }}
         title={t('activity.restoreDialogTitle')}
-        description={t('activity.restoreDialogBody', { backupId: restoreTarget?.backupId ?? '' })}
+        description={
+          restoreTarget && (
+            <>
+              {t('activity.restoreDialogBody', { time: formatTimestamp(restoreTarget.createdAt, locale) })}
+              {triggerText(restoreTarget) && (
+                <span className="mt-2 block">
+                  {t('activity.restoreDialogFirst', { change: triggerText(restoreTarget) })}
+                </span>
+              )}
+            </>
+          )
+        }
         confirmLabel={restoreMutation.isPending ? t('activity.restoring') : t('activity.restoreConfirm')}
         cancelLabel={t('import.cancel')}
         busy={restoreMutation.isPending}

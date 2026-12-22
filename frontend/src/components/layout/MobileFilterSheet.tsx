@@ -213,9 +213,10 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
             />
           )}
           {showFileSwitcher && unsaved && (
-            <li className="px-5 py-3 text-sm text-fg-muted" title={t('controls.fileLockedUnsaved')}>
+            <li className="px-5 py-3 text-sm text-fg-muted">
               <span className="block text-base text-fg-muted">{t('controls.portfolioFile')}</span>
               <span className="block truncate text-sm">{selectedFile?.name ?? ''}</span>
+              <span className="block text-xs">{t('controls.fileLockedUnsaved')}</span>
             </li>
           )}
           {showPortfolioFilters && (

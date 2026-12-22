@@ -3,6 +3,7 @@ import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SheetShell } from '@/components/ui/Dialog';
 import type { RowSheetOpener } from '@/hooks/useRowSheet';
+import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 
 interface DetailSheetProps {
@@ -69,7 +70,8 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       type="button"
       aria-label={`${t('common.copy')}: ${label}`}
       onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
+        void copyText(text).then((ok) => {
+          if (!ok) return;
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         });

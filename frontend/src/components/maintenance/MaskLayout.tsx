@@ -220,6 +220,7 @@ export function EditorPane({
   onDelete,
   deleteLocked,
   mutation,
+  result,
   onReload,
   canSave = true,
   blocked,
@@ -251,6 +252,8 @@ export function EditorPane({
   /** Why this object cannot be deleted; Delete is then disabled. */
   deleteLocked?: string | null;
   mutation: { isError: boolean; error: unknown };
+  /** What an action of the bar other than Save led to, shown where a failed save shows. */
+  result?: ReactNode;
   onReload?: () => void;
   /** False while a required field is empty (mirrors the server's check; the server still validates). */
   canSave?: boolean;
@@ -307,6 +310,7 @@ export function EditorPane({
           )}
         >
           {guard && !writeLock && <DraftConflict guard={guard} saving={busy} canSave={ready} onSaveAnyway={onSubmit} />}
+          {result}
           <MutationError mutation={mutation} onReload={onReload} />
         </div>
       </form>
