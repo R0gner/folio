@@ -17,7 +17,7 @@ import {
 import { setAppLanguage } from '@/i18n';
 import { isIsoDate } from '@/lib/dates';
 import { filterValue } from '@/lib/dashboards';
-import { setLinkedFile, storeFile, storedFiles } from '@/lib/newTabFile';
+import { keepFileInTab, setLinkedFile, storeFile, storedFiles } from '@/lib/newTabFile';
 import { displayLocale, type SupportedLocale } from '@/lib/format';
 
 const THEME_STORAGE_KEY = 'folio.theme';
@@ -181,6 +181,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const activeFileId = selectedFile?.id ?? null;
   useEffect(() => setLinkedFile(files.length > 1 ? activeFileId : null), [files.length, activeFileId]);
+  useEffect(() => {
+    if (activeFileId) keepFileInTab(activeFileId);
+  }, [activeFileId]);
 
   const handleFileDeleted = useCallback(
     (deletedFileId: string, remainingFiles: PortfolioFileSummary[]): PortfolioFileSummary | null => {

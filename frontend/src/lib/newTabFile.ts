@@ -43,6 +43,17 @@ export function storedFiles(): string[] {
   }
 }
 
+/**
+ * What a tab without a choice of its own started with is its choice from then on: a reload must not follow another tab.
+ */
+export function keepFileInTab(id: string): void {
+  try {
+    if (sessionStorage.getItem(STORAGE_KEY) === null) sessionStorage.setItem(STORAGE_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
 export function storeFile(id: string | null): void {
   try {
     for (const storage of [sessionStorage, localStorage]) {
