@@ -263,6 +263,21 @@ class LiveQuotesApiTest {
     }
 
     @Test
+    void aQuoteThatStatesTheCloseBeforeItNeedsNoOtherSource() throws Exception {
+        held("UP", price(TODAY.minusDays(12), 90));
+        yahoo.prices.put("UP", 104.0);
+        yahoo.previousClose = 100.0;
+        yahoo.closesBroken = true;
+        try (TestApp app = start()) {
+            JsonNode live = settled(app, "");
+            assertEquals(0, live.get("gaps").size());
+            assertEquals(1040, live.get("totalValue").asDouble(), 1e-9);
+            assertEquals(100, app.get(API + "/live/securities/" + live.get("quotes").get(0).get("securityUuid").asText())
+                .get("previousClose").asDouble(), 1e-9);
+        }
+    }
+
+    @Test
     void namesWhatHasNoLiveQuote() throws Exception {
         Security gone = held("GONE", price(YESTERDAY, 100));
         Security manual = held("MANUAL", price(YESTERDAY, 50));

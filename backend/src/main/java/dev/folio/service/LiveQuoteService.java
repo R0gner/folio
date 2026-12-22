@@ -188,7 +188,7 @@ public final class LiveQuoteService implements AutoCloseable {
         entry.failures = 0;
         entry.unchanged = value instanceof Quote now && entry.value instanceof Quote before && now.price().equals(before.price())
             ? entry.unchanged + 1 : 0;
-        entry.value = value;
+        entry.value = value instanceof Quote now && entry.value instanceof Quote before ? now.keepingCourse(before) : value;
     }
 
     private synchronized void finish(String name, List<FeedRequest<?>> asked, List<Future<?>> answers) {

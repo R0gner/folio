@@ -50,6 +50,8 @@ final class YahooLive {
     /** The minutes of the day of {@code price}, in its unit; minutes without a trade are left out. */
     private static List<Quote.Bar> bars(JsonNode result, LatestSecurityPrice price) {
         JsonNode meta = result.path("meta");
+        // One price a day, which is no course.
+        if ("MUTUALFUND".equals(meta.path("instrumentType").asText())) return List.of();
         JsonNode times = result.path("timestamp");
         JsonNode closes = result.path("indicators").path("quote").path(0).path("close");
         double unit = unit(meta, price);

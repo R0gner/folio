@@ -61,7 +61,7 @@ export function useLiveTotal(): { time?: string; gaps: readonly LiveGap[] } {
   const { filter, currency, locale } = usePortfolio();
   return useMemo(() => {
     if (!report?.version || report.filter !== filter || report.currency !== currency) return { gaps: [] };
-    return { time: quoteTime(report.quotedAt, locale), gaps: report.gaps };
+    return { time: quoteTime(report.quotedAt, report.day, locale), gaps: report.gaps };
   }, [report, filter, currency, locale]);
 }
 
@@ -77,7 +77,7 @@ export function useLiveSecurity(uuid: string): { quote?: { price: number; when: 
   useLiveScope({ securities: uuid });
   const quote = report?.quotes.find((q) => q.securityUuid === uuid);
   return {
-    quote: quote && { price: quote.price, when: quoteTime(quote.quotedAt, locale) ?? formatDate(quote.date, locale) },
+    quote: quote && { price: quote.price, when: quoteTime(quote.quotedAt, quote.date, locale) ?? formatDate(quote.date, locale) },
     gap: report?.gaps.find((g) => g.securityUuid === uuid)?.reason,
   };
 }
@@ -90,7 +90,7 @@ export function useQuoteTimes(): (uuid: string, date: IsoDate | null) => string 
     const quotes = new Map(report?.quotes.map((q) => [q.securityUuid, q]));
     return (uuid, date) => {
       const quote = quotes.get(uuid);
-      return quote && quote.date === date ? quoteTime(quote.quotedAt, locale) : undefined;
+      return quote && quote.date === date ? quoteTime(quote.quotedAt, date, locale) : undefined;
     };
   }, [report, locale]);
 }
@@ -104,7 +104,7 @@ export function useQuoteTexts(): (uuid: string) => string | undefined {
     return (uuid) => {
       const quote = quotes.get(uuid);
       if (!quote) return undefined;
-      const when = quoteTime(quote.quotedAt, locale) ?? pastDayName(quote.date, locale);
+      const when = quoteTime(quote.quotedAt, quote.date, locale) ?? pastDayName(quote.date, locale);
       return [formatPrice(quote.price, quote.currency, locale), when].filter(Boolean).join(' · ');
     };
   }, [report, locale]);

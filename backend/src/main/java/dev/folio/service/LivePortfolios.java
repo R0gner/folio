@@ -261,6 +261,8 @@ public final class LivePortfolios {
         }
         Answer<List<SecurityPrice>> loaded = quotes.answer(closes.request());
         if (loaded.value() != null) return ready(listed, lookup.request(), closes.request(), quote, loaded.value());
+        // That source does not answer, but the quote itself says what the day is measured against.
+        if (loaded.failure() != null && quote.previousClose() != null) return ready(listed, lookup.request(), closes.request(), quote, List.of());
         return new Progress(listed, lookup.request(), closes.request(),
             loaded.failure() == null ? null : GapReason.CLOSES_MISSING, quote, null);
     }

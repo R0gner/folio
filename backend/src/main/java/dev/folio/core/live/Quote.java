@@ -20,6 +20,12 @@ public record Quote(String feedId, LatestSecurityPrice price, @Nullable String c
     /** What was paid in the minute from {@code time} on, in PP's unit for quotes. */
     public record Bar(Instant time, long price) {}
 
+    /** With the course of {@code before} if only that one has it: from the opening to the first trade Yahoo sends an empty one. */
+    public Quote keepingCourse(Quote before) {
+        if (!bars.isEmpty() || before.bars.isEmpty() || !before.price.getDate().equals(price.getDate())) return this;
+        return new Quote(feedId, price, currency, quotedAt, previousClose, opensAt, closesAt, before.bars);
+    }
+
     /** Whether the source says that nothing is traded at {@code now}. */
     public boolean closedAt(Instant now) {
         return opensAt != null && closesAt != null && (now.isBefore(opensAt) || !now.isBefore(closesAt));

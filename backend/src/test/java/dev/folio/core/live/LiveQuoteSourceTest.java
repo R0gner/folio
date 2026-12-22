@@ -73,6 +73,24 @@ class LiveQuoteSourceTest {
         assertEquals(List.of(214.24, 213.89, 213.19, 212.84, 212.49), minutes(yahoo("apple", "USD")), "without the noise of 32-bit numbers");
     }
 
+    @Test
+    void aFundWithOnePriceADayHasNoCourse() throws Exception {
+        Quote fund = yahoo("fund", "USD");
+        assertEquals(Values.Quote.factorize(677.88), fund.price().getValue());
+        assertEquals(Values.Quote.factorize(675.46), fund.previousClose());
+        assertEquals(List.of(), fund.bars());
+    }
+
+    /** What Yahoo sends for a share between the opening and its first trade. */
+    @Test
+    void theCourseOfTheLastDayStaysUntilTheFirstTradeOfTheNext() throws Exception {
+        Quote friday = yahoo("sap", "EUR");
+        Quote opened = new Quote("YAHOO", friday.price(), "EUR", friday.quotedAt(), null, null, null, List.of());
+        assertEquals(friday.bars(), opened.keepingCourse(friday).bars());
+        Quote monday = new Quote("YAHOO", new LatestSecurityPrice(FRIDAY.plusDays(3), 100), "EUR", null, null, null, null, List.of());
+        assertEquals(List.of(), monday.keepingCourse(friday).bars());
+    }
+
     private static List<Double> minutes(Quote quote) {
         return quote.bars().stream().map(b -> b.price() / Values.Quote.divider()).toList();
     }
