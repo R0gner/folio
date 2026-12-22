@@ -28,7 +28,7 @@ if os.environ.get("FAKE_CRASH") == tid:
 
 if role == "planner":
     feature = os.environ["SWARM_FEATURE"]
-    tasks = [{"feature": feature, "title": f"Case group {i}", "spec": f"1. check thing {i}", "priority": 10 * i}
+    tasks = [{"feature": feature, "title": ("Explore: " if i == 2 else "") + f"Case group {i}", "spec": f"1. check thing {i}", "priority": 10 * i}
              for i in (1, 2)]
     with open(os.path.join(wd, "tasks.json"), "w") as f:
         json.dump(tasks, f)
@@ -55,7 +55,7 @@ elif role == "reviewer":
     feature = os.environ["SWARM_FEATURE"]
     items = sw("findings", "--feature", feature, "--json")
     clusters = {"feature": feature, "clusters": [{
-        "key": f"{feature}/total-zero-after-reload", "title": "Total shows zero after reload", "severity": "high",
+        "key": f"{feature}/total-zero-after-reload", "title": "Total shows zero after reload", "severity": "high", "kind": "wrong-figure",
         "verdict": "verified", "root_cause": "cache key misses the file revision", "repro_kind": "api",
         "repro": "control-folio launch --scenario edge-basic\ncurl $BASE/api/v1/files/<id>/overview",
         "caught_by": "[api-roundtrip] API golden test on the overview total", "finding_ids": [f["id"] for f in items]}]}

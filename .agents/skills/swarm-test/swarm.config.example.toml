@@ -3,7 +3,10 @@
 # Model names are aliases of the agent CLI, never pinned versions.
 
 [run]
-workers = 5                 # parallel agents
+workers = 5                 # parallel agents; `swarm.py workers N` changes it while the runner works
+max_load = 0                # no new task while the 1-minute load is above this (0 = no limit; about the number of CPU threads)
+min_free_gb = 0             # ... or less memory than this is available
+start_gap_seconds = 30      # with a limit set: pause between two starts
 task_timeout_minutes = 60   # an agent still running after this is stopped; counts as one attempt
 heartbeat_seconds = 60      # the runner renews each claim's lease this often
 lease_seconds = 300         # a claim whose lease ran out AND whose runner/agent process is gone is requeued
@@ -36,8 +39,8 @@ reset_margin_seconds = 120
 
 [env]
 # Safety comes from the environment, not from CLI flags: a dedicated, built checkout that only the swarm uses
-# (git worktree or clone; `./gradlew installDist` + `npm ci && npm run build`), fixture data only, each agent's
-# TMPDIR inside its own work dir (control-folio puts instances and data there), no access to the live instance.
+# (git worktree or clone; `./gradlew installDist` + `npm ci && npm run build`), fixture data only, each agent
+# has a TMPDIR of its own (control-folio puts instances and data there), no access to the live instance.
 checkout = "/path/to/dedicated/folio-checkout"
 # Removed from every agent's environment: agents never talk to GitHub. Add any other credential you hold.
 drop = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
@@ -81,6 +84,17 @@ command = "opencode run --standalone --archived --auto --format json -m {model}"
 
 [roles.reviewer]
 model = "sonnet"
+command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
+
+# Optional: another agent for the testers' `Explore: ...` tasks. A strong model with good eyes pays off there
+# (calibration/runs.md, "Which model tests"); without this section [roles.tester] runs them too.
+[roles.explorer]
+model = "opus"
+command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
+
+# Only for `init --critic`: compares pages side by side for looks and consistency.
+[roles.critic]
+model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 
 [roles.fixer]

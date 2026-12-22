@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import json
 import os
 import re
@@ -22,15 +23,19 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
 
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
-ROLES = ("planner", "tester", "reviewer", "fixer")
-PHASE = {r: i for i, r in enumerate(ROLES)}
+ROLES = ("planner", "tester", "critic", "reviewer", "fixer")
+CONFIG_ROLES = (*ROLES, "explorer")  # [roles.explorer]: optional other agent for the testers' `Explore:` tasks
+PHASE = {"planner": 0, "tester": 1, "critic": 1, "reviewer": 2, "fixer": 3}
+EXPLORE = "Explore:"  # title prefix of an exploratory tester task; its prompt gets prompts/explore.md
 SEVERITIES = ("high", "medium", "low")
 VERDICTS = ("verified", "not-reproduced", "rejected")
+KINDS = ("function", "layout", "consistency", "wording", "a11y", "performance", "wrong-figure")
 REPRO_KINDS = ("api", "playwright", "fixture", "unit", "manual")
 MARK_KEY = "swarm-key:"
 # v3: `caught_by` starts with one of these classes in brackets, so the retro counts classes, not symptoms
@@ -43,6 +48,9 @@ BODY_LIMIT = 60000  # GitHub caps issue/comment bodies at 65536 characters
 DEFAULTS = {
     "run": {
         "workers": 5,
+        "max_load": 0,  # no new agent while the 1 minute load is above this; 0 = no limit
+        "min_free_gb": 0,  # ... or while less memory is available
+        "start_gap_seconds": 30,  # with a limit: one start at a time, so the load shows it before the next
         "task_timeout_minutes": 60,
         "heartbeat_seconds": 60,
         "lease_seconds": 300,
@@ -136,7 +144,7 @@ def jaccard(a: str, b: str) -> float:
 
 
 def merge(base: dict, over: dict) -> dict:
-    res = dict(base)
+    res = copy.deepcopy(base)
     for k, v in over.items():
         res[k] = merge(res[k], v) if isinstance(v, dict) and isinstance(res.get(k), dict) else v
     return res
@@ -153,8 +161,8 @@ def load_config(path: str | None) -> dict:
             data = tomllib.load(f)
     cfg = merge(DEFAULTS, data)
     for role, rc in cfg["roles"].items():
-        if role not in ROLES:
-            die(f"config: unknown role '{role}' (known: {', '.join(ROLES)})")
+        if role not in CONFIG_ROLES:
+            die(f"config: unknown role '{role}' (known: {', '.join(CONFIG_ROLES)})")
         if not rc.get("command"):
             die(f"config: roles.{role}.command is required")
     return cfg
@@ -186,7 +194,7 @@ CREATE TABLE IF NOT EXISTS clusters(
   key TEXT PRIMARY KEY, feature TEXT NOT NULL, title TEXT NOT NULL, severity TEXT NOT NULL,
   root_cause TEXT, verdict TEXT NOT NULL, repro_kind TEXT, repro TEXT, caught_by TEXT,
   body TEXT, existing_issue INTEGER, needs_decision INTEGER NOT NULL DEFAULT 0,
-  finding_ids TEXT NOT NULL DEFAULT '[]', task_id TEXT, imported_at REAL);
+  finding_ids TEXT NOT NULL DEFAULT '[]', task_id TEXT, imported_at REAL, kind TEXT);
 CREATE TABLE IF NOT EXISTS filings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, cluster_key TEXT, action TEXT, number INTEGER,
   url TEXT, ts REAL);
@@ -205,8 +213,9 @@ class Store:
         self.c.execute("PRAGMA busy_timeout=30000")
         self.c.executescript(SCHEMA)
         cols = {r[1] for r in self.c.execute("PRAGMA table_info(clusters)").fetchall()}
-        if "needs_decision" not in cols:
-            self.c.execute("ALTER TABLE clusters ADD COLUMN needs_decision INTEGER NOT NULL DEFAULT 0")
+        for col, spec in (("needs_decision", "INTEGER NOT NULL DEFAULT 0"), ("kind", "TEXT")):
+            if col not in cols:
+                self.c.execute(f"ALTER TABLE clusters ADD COLUMN {col} {spec}")
 
     @contextlib.contextmanager
     def tx(self):
@@ -269,13 +278,19 @@ def add_task(st: Store, role, feature, title, spec="", priority=50, parent=None,
 def tokens_used(st: Store, cfg: dict, group: str | None = None) -> int:
     where, args = "", []
     if group is not None:
-        roles = [r for r in ROLES if limit_group(cfg, r) == group]
+        roles = [r for r in CONFIG_ROLES if limit_group(cfg, r) == group]
         if not roles:
             return 0
         where, args = " WHERE role IN (%s)" % ",".join("?" * len(roles)), roles
     r = st.c.execute("SELECT COALESCE(SUM(tokens_in),0), COALESCE(SUM(tokens_out),0), COALESCE(SUM(cache_read),0),"
                      " COALESCE(SUM(cache_write),0) FROM attempts" + where, args).fetchone()
     return int(r[0] + r[1] + r[3] + r[2] * float(cfg["budget"]["cache_read_weight"]))
+
+
+def agent_role(cfg: dict, t) -> str:
+    """The [roles.*] section whose agent runs this task."""
+    explore = t["role"] == "tester" and t["title"].startswith(EXPLORE) and "explorer" in cfg["roles"]
+    return "explorer" if explore else t["role"]
 
 
 def limit_group(cfg: dict, role: str) -> str:
@@ -446,9 +461,9 @@ def claim(st: Store, cfg: dict, owner: str, role: str | None = None, roles=None)
                 # is done (v2 run 2: one rate-limited planner held 24 testers on another provider for 2 h 20 min).
                 if r["feature"] in open_planners:
                     continue
-            elif any(open_by_phase[x] for x in ROLES[:PHASE[r["role"]]]):
+            elif r["role"] != "critic" and any(open_by_phase[x] for x in ROLES if PHASE[x] < PHASE[r["role"]]):
                 continue  # an earlier phase still has open work
-            g = limit_group(cfg, r["role"])
+            g = limit_group(cfg, agent_role(cfg, r))
             if g not in blocked:
                 blocked[g] = group_block(st, cfg, g)
             if blocked[g][0]:
@@ -490,7 +505,7 @@ def release(st: Store, cfg: dict, tid: str, token: str | None, outcome: str, not
         if not t or t["status"] != "claimed" or (token is not None and t["claim_token"] != token):
             return t["status"] if t else None
         if outcome == "rate_limited":
-            g = limit_group(cfg, t["role"])
+            g = limit_group(cfg, agent_role(cfg, t))
             hits = int(st.meta(f"consecutive_rate_limits:{g}", 0) or 0) + 1
             steps = cfg["rate_limit"]["backoff_seconds"] or [0]
             st.set_meta(f"consecutive_rate_limits:{g}", hits, c)
@@ -526,7 +541,7 @@ def finish(st: Store, tid: str, token: str | None, status: str, text: str) -> st
         c.execute("UPDATE tasks SET status=?, finished_at=?, result=?, claim_token=NULL, agent_pid=NULL,"
                   " attempts=attempts+? WHERE id=?", (status, now_ts(), text, 1 if status == "failed" else 0, tid))
         if status == "done":
-            st.set_meta(f"consecutive_rate_limits:{limit_group(st.config(), t['role'])}", 0, c)
+            st.set_meta(f"consecutive_rate_limits:{limit_group(st.config(), agent_role(st.config(), t))}", 0, c)
         st.log(tid, status, text[:500], c)
     return status
 
@@ -661,6 +676,8 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
     errors = []
     known = {r["id"]: r for r in st.q("SELECT id, feature FROM findings")}
     seen: dict[int, str] = {}
+    others = [dict(r) for r in st.q("SELECT * FROM clusters WHERE verdict='verified' AND task_id IS NOT ?", (task_id,))]
+    joined = {o["key"] for o in others}  # another reviewer's root cause: findings are added, its text stays
     for i, cl in enumerate(data.get("clusters", [])):
         where = f"clusters[{i}]"
         for k in ("key", "title", "severity", "verdict", "finding_ids"):
@@ -677,9 +694,18 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
                 errors.append(f"{where}: a verified cluster needs 'repro' and 'repro_kind' in {REPRO_KINDS}")
             if not cl.get("caught_by"):
                 errors.append(f"{where}: a verified cluster needs 'caught_by' (which deterministic check would have caught it)")
-            elif check_class(cl["caught_by"]) is None:
+            if cl.get("kind") not in KINDS:
+                errors.append(f"{where}: 'kind' must be one of {KINDS}")
+            if cl.get("caught_by") and check_class(cl["caught_by"]) is None:
                 errors.append(f"{where}: 'caught_by' must start with a check class in brackets, one of "
                               + ", ".join(f"[{c}]" for c in CHECK_CLASSES))
+            if cl.get("key") in joined and cl.get("verdict") != "verified":
+                errors.append(f"{where}: {cl['key']} was verified by another reviewer; use a key of your own")
+            twin = max(((similar(cl, o), o["key"]) for o in others if o["key"] != cl.get("key")), default=(0, None))
+            if (cl.get("title") and twin[0] >= SAME_RUN_SIMILARITY and cl.get("key") not in joined
+                    and twin[1] not in (cl.get("distinct_from") or [])):
+                errors.append(f"{where}: looks like {twin[1]}, already verified by another reviewer. Same root cause: use that "
+                              f"key (your findings join it). Really another one: add \"distinct_from\": [\"{twin[1]}\"]")
         for fid in cl.get("finding_ids") or []:
             if fid not in known:
                 errors.append(f"{where}: unknown finding {fid}")
@@ -703,12 +729,16 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
         for cl in data.get("clusters", []):
             prev = c.execute("SELECT finding_ids FROM clusters WHERE key=?", (cl["key"],)).fetchone()
             fids = sorted(set(json.loads(prev[0]) if prev else []) | set(cl["finding_ids"]))
-            c.execute("INSERT OR REPLACE INTO clusters(key,feature,title,severity,root_cause,verdict,repro_kind,repro,caught_by,"
-                      "body,existing_issue,needs_decision,finding_ids,task_id,imported_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                      (cl["key"], cl.get("feature") or feature or cl["key"].split("/")[0], cl["title"], cl["severity"],
-                       cl.get("root_cause"), cl["verdict"], cl.get("repro_kind"), cl.get("repro"), cl.get("caught_by"),
-                       cl.get("body"), cl.get("existing_issue"), 1 if cl.get("needs_decision") else 0,
-                       json.dumps(fids), task_id, now_ts()))
+            if cl["key"] in joined and cl["verdict"] == "verified":
+                c.execute("UPDATE clusters SET finding_ids=? WHERE key=?", (json.dumps(fids), cl["key"]))
+            else:
+                c.execute("INSERT OR REPLACE INTO clusters(key,feature,title,severity,root_cause,verdict,repro_kind,repro,"
+                          "caught_by,body,existing_issue,needs_decision,finding_ids,task_id,imported_at,kind)"
+                          " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (cl["key"], cl.get("feature") or feature or cl["key"].split("/")[0], cl["title"], cl["severity"],
+                           cl.get("root_cause"), cl["verdict"], cl.get("repro_kind"), cl.get("repro"), cl.get("caught_by"),
+                           cl.get("body"), cl.get("existing_issue"), 1 if cl.get("needs_decision") else 0,
+                           json.dumps(fids), task_id, now_ts(), cl.get("kind")))
             for fid in cl["finding_ids"]:
                 c.execute("UPDATE findings SET cluster_key=?, verdict=? WHERE id=?", (cl["key"], cl["verdict"], fid))
         for rj in data.get("rejected", []):
@@ -719,7 +749,7 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
 # ---------------------------------------------------------------- filing
 
 def check_class(caught_by: str | None) -> str | None:
-    m = re.match(r"\s*\[([a-z-]+)\]", caught_by or "")
+    m = re.match(r"\s*\[([a-z0-9-]+)\]", caught_by or "")
     return m.group(1) if m and m.group(1) in CHECK_CLASSES else None
 
 
@@ -1006,6 +1036,9 @@ def render_prompt(st: Store, cfg: dict, t: dict, workdir: str) -> str:
         tpl_path = os.path.join(SKILL_DIR, "prompts", f"{t['role']}.md")
     with open(tpl_path, encoding="utf-8") as f:
         tpl = f.read()
+    if t["role"] == "tester" and t["title"].startswith(EXPLORE):
+        with open(os.path.join(os.path.dirname(tpl_path), "explore.md"), encoding="utf-8") as f:
+            tpl += "\n" + f.read()
     rules = os.path.join(os.path.dirname(tpl_path), "RULES.md")
     vals = {"TASK_ID": t["id"], "ROLE": t["role"], "FEATURE": t["feature"], "TITLE": t["title"], "SPEC": t["spec"],
             "WORKDIR": workdir, "SWARM": swarm_cmd(st), "RULES": rules, "CHECKOUT": cfg["env"]["checkout"] or "(not set)",
@@ -1105,16 +1138,19 @@ FINISH_GRACE_SECONDS = 120
 
 
 class Running:
-    def __init__(self, task, proc, attempt_id, workdir, started, last_hb):
-        self.task, self.proc, self.attempt_id, self.workdir = task, proc, attempt_id, workdir
+    def __init__(self, task, proc, attempt_id, workdir, tmp, started, last_hb):
+        self.task, self.proc, self.attempt_id, self.workdir, self.tmp = task, proc, attempt_id, workdir, tmp
         self.started, self.last_hb, self.killed = started, last_hb, None
         self.finished_at = None  # when the agent marked its own task done/failed (it is still exiting)
 
 
-def agent_env(st: Store, cfg: dict, t: dict, workdir: str) -> dict:
+def agent_tmp() -> str:
+    """A throwaway TMPDIR with a short path: Chrome puts a socket below it and those paths end at 108 characters."""
+    return tempfile.mkdtemp(prefix="sw-", dir="/tmp" if os.access("/tmp", os.W_OK) else None)
+
+
+def agent_env(st: Store, cfg: dict, t: dict, workdir: str, tmp: str) -> dict:
     env = {k: v for k, v in os.environ.items() if k not in set(cfg["env"]["drop"])}
-    tmp = os.path.join(workdir, "tmp")
-    os.makedirs(tmp, exist_ok=True)
     env.update({str(k): str(v) for k, v in cfg["env"]["set"].items()})
     env.update({"SWARM": swarm_cmd(st), "SWARM_HOME": st.home, "SWARM_TASK_ID": t["id"], "SWARM_CLAIM": t["claim_token"],
                 "SWARM_ROLE": t["role"], "SWARM_FEATURE": t["feature"], "SWARM_WORKDIR": workdir, "TMPDIR": tmp,
@@ -1123,10 +1159,11 @@ def agent_env(st: Store, cfg: dict, t: dict, workdir: str) -> dict:
 
 
 def start_agent(st: Store, cfg: dict, t: dict, owner: str) -> Running:
-    rc = role_cfg(cfg, t["role"])
+    role = agent_role(cfg, t)
+    rc = role_cfg(cfg, role)
     model = t["model"] or rc.get("model")
     cur = st.c.execute("INSERT INTO attempts(task_id, role, model, owner, started_at) VALUES(?,?,?,?,?)",
-                       (t["id"], t["role"], model, owner, now_ts()))
+                       (t["id"], role, model, owner, now_ts()))
     aid = cur.lastrowid
     workdir = os.path.join(st.home, "runs", t["id"], f"attempt-{aid}")
     os.makedirs(workdir, exist_ok=True)
@@ -1135,12 +1172,14 @@ def start_agent(st: Store, cfg: dict, t: dict, owner: str) -> Running:
     with open(prompt_file, "w", encoding="utf-8") as f:
         f.write(render_prompt(st, cfg, t, workdir))
     argv, via_stdin = build_argv(rc, model, prompt_file, workdir)
+    tmp = agent_tmp()
     stdin = open(prompt_file, "rb") if via_stdin else subprocess.DEVNULL
     try:
         with open(os.path.join(workdir, "transcript.out"), "wb") as so, open(os.path.join(workdir, "stderr.log"), "wb") as se:
-            proc = subprocess.Popen(argv, stdin=stdin, stdout=so, stderr=se, cwd=workdir, env=agent_env(st, cfg, t, workdir),
+            proc = subprocess.Popen(argv, stdin=stdin, stdout=so, stderr=se, cwd=workdir, env=agent_env(st, cfg, t, workdir, tmp),
                                     start_new_session=True)
     except OSError as e:
+        shutil.rmtree(tmp, ignore_errors=True)
         st.c.execute("UPDATE attempts SET ended_at=?, outcome='error' WHERE id=?", (now_ts(), aid))
         release(st, cfg, t["id"], t["claim_token"], "error", f"could not start agent: {e}")
         return None
@@ -1148,7 +1187,7 @@ def start_agent(st: Store, cfg: dict, t: dict, owner: str) -> Running:
         if via_stdin:
             stdin.close()
     heartbeat(st, cfg, t["id"], t["claim_token"], proc.pid)
-    return Running(t, proc, aid, workdir, now_ts(), now_ts())
+    return Running(t, proc, aid, workdir, tmp, now_ts(), now_ts())
 
 
 def kill_group(proc, grace=10.0):
@@ -1164,10 +1203,9 @@ def kill_group(proc, grace=10.0):
             continue
 
 
-def cleanup_instances(cfg: dict, workdir: str):
+def cleanup_instances(cfg: dict, tmp: str):
     """Stops Folio/Chrome instances the agent launched (control-folio state files under its TMPDIR)."""
     ctrl = os.path.join(cfg["env"]["checkout"] or "", ".agents/skills/verify-folio/scripts/control-folio.mjs")
-    tmp = os.path.join(workdir, "tmp")
     if not cfg["env"]["checkout"] or not os.path.exists(ctrl) or not os.path.isdir(tmp) or not shutil.which("node"):
         return
     for d in os.listdir(tmp):
@@ -1180,7 +1218,12 @@ def end_agent(st: Store, cfg: dict, r: Running, rc: int):
     t = r.task
     so, se = os.path.join(r.workdir, "transcript.out"), os.path.join(r.workdir, "stderr.log")
     usage = parse_usage(so)
-    cleanup_instances(cfg, r.workdir)
+    try:
+        cleanup_instances(cfg, r.tmp)
+    except subprocess.TimeoutExpired:
+        print(f"swarm: cleanup of {r.tmp} timed out, folder kept", file=sys.stderr)
+    else:
+        shutil.rmtree(r.tmp, ignore_errors=True)
     cur = st.task(t["id"])
     if cur["status"] != "claimed" or cur["claim_token"] != t["claim_token"]:
         # The agent finished it itself (done/fail clear the token), or the claim was lost to a lease takeover.
@@ -1201,8 +1244,8 @@ def end_agent(st: Store, cfg: dict, r: Running, rc: int):
             reset_at = parse_reset(tail(se) + "\n" + "\n".join(tail(so, 3000).splitlines()[-3:]))
             until = (reset_at + float(cfg["rate_limit"]["reset_margin_seconds"]) if reset_at and reset_at > now_ts()
                      else now_ts() + (cfg["rate_limit"]["backoff_seconds"] or [0])[0])
-            st.set_meta(f"backoff_until:{limit_group(cfg, t['role'])}", until)
-            st.log(t["id"], "released", f"plan imported, then rate limited: {limit_group(cfg, t['role'])} paused until {iso(until)}")
+            st.set_meta(f"backoff_until:{limit_group(cfg, agent_role(cfg, t))}", until)
+            st.log(t["id"], "released", f"plan imported, then rate limited: {limit_group(cfg, agent_role(cfg, t))} paused until {iso(until)}")
     elif is_rate_limited(cfg, rc, so, se):
         outcome = "rate_limited"
         msg = tail(se) + "\n" + "\n".join(tail(so, 3000).splitlines()[-3:])
@@ -1226,7 +1269,7 @@ def maybe_consolidate(st: Store, cfg: dict, quiet=False) -> bool:
     """When every planner/tester task is terminal: export the findings and queue one reviewer task per feature."""
     if not cfg["run"]["auto_consolidate"] or st.meta("consolidation_queued"):
         return False
-    if st.one("SELECT COUNT(*) FROM tasks WHERE role IN ('planner','tester') AND status IN ('pending','claimed')"):
+    if st.one("SELECT COUNT(*) FROM tasks WHERE role IN ('planner','tester','critic') AND status IN ('pending','claimed')"):
         return False
     if not st.one("SELECT COUNT(*) FROM tasks WHERE role='tester'"):
         return False
@@ -1236,8 +1279,10 @@ def maybe_consolidate(st: Store, cfg: dict, quiet=False) -> bool:
     except SystemExit:
         existing = []
         print("swarm: could not list existing issues for the reviewer; dedupe happens again at `file`", file=sys.stderr)
-    files = consolidate_export(st, cfg, outdir, existing)
-    with st.tx() as c:
+    with st.tx() as c:  # check, export and queue under one lock: several runners may arrive here together
+        if st.meta("consolidation_queued"):
+            return False
+        files = consolidate_export(st, cfg, outdir, existing)
         for feature, path in files.items():
             add_task(st, "reviewer", feature, f"Consolidate and verify findings of {feature}",
                      spec=f"Findings: {path}\nExisting issues: {os.path.join(outdir, 'existing-issues.json')}", priority=50, c=c)
@@ -1247,10 +1292,37 @@ def maybe_consolidate(st: Store, cfg: dict, quiet=False) -> bool:
     return True
 
 
+def machine_block(cfg: dict) -> str | None:
+    """Why the machine should not get another agent now (config run.max_load, run.min_free_gb)."""
+    limit, free_min = cfg["run"]["max_load"], cfg["run"]["min_free_gb"]
+    if limit and os.getloadavg()[0] > limit:
+        return f"load {os.getloadavg()[0]:.1f} > {limit}"
+    if free_min and os.path.exists("/proc/meminfo"):
+        with open("/proc/meminfo", encoding="ascii") as f:
+            free = next(int(x.split()[1]) for x in f if x.startswith("MemAvailable")) / 1e6
+        if free < free_min:
+            return f"{free:.1f} GB free < {free_min}"
+    return None
+
+
+def workers(st: Store, cfg: dict) -> int:
+    """`swarm.py workers N` changes the number while the runner is busy; 0 pauses new starts."""
+    return int(st.meta("workers", cfg["run"]["workers"]))
+
+
+def cmd_workers(a, st: Store):
+    if a.n is not None:
+        if a.n < 0:
+            die("workers must be 0 or more")
+        st.set_meta("workers", a.n)
+    out({"workers": workers(st, st.config())})
+
+
 def cmd_run(a, st: Store):
     cfg = st.config()
     if a.workers:
-        cfg["run"]["workers"] = a.workers
+        st.set_meta("workers", a.workers)
+    last_start, paused = 0.0, None
     poll = a.poll if a.poll is not None else cfg["run"]["poll_seconds"]
     owner = owner_id()
     if not st.meta("run_started_at"):
@@ -1307,14 +1379,25 @@ def cmd_run(a, st: Store):
                     del running[tid]
             if stopping is None:
                 maybe_consolidate(st, cfg)
-            while stopping is None and len(running) < cfg["run"]["workers"]:
+            limited = cfg["run"]["max_load"] or cfg["run"]["min_free_gb"]
+            # A stop or used-up budget must get through while the machine is busy or workers is 0.
+            while stopping is None and (len(running) < workers(st, cfg) or gate(st, cfg)[0]):
+                if limited and not gate(st, cfg)[0]:
+                    why = machine_block(cfg)
+                    if bool(why) != bool(paused):
+                        log(f"machine busy, no new agents: {why}" if why else "machine has room again")
+                    paused = why
+                    if why or now_ts() - last_start < cfg["run"]["start_gap_seconds"]:
+                        last_reason = "machine"
+                        break
                 res = claim(st, cfg, owner, roles=set(cfg["roles"]))
                 if res["task"]:
                     t = res["task"]
                     r = start_agent(st, cfg, t, owner)
+                    last_start = now_ts()
                     if r:
                         running[t["id"]] = r
-                        log(f"start {t['id']} ({t['role']}, {t['model'] or role_cfg(cfg, t['role']).get('model') or '-'})")
+                        log(f"start {t['id']} ({t['role']}, {t['model'] or role_cfg(cfg, agent_role(cfg, t)).get('model') or '-'})")
                     else:
                         log(f"could not start an agent for {t['id']}; see `swarm.py report`")
                     continue
@@ -1348,6 +1431,16 @@ def cmd_run(a, st: Store):
 
 
 # ---------------------------------------------------------------- commands
+
+# What the design critics look at: `folio-page.mjs tour` arguments per task (prompts/critic.md).
+CRITIC_TOURS = {
+    "analysis pages": "Launch with `--scenario multi-currency`. `tour --routes nav:view`, plus the detail page of one security,"
+                      " one account and one depot (ids from the API).",
+    "management pages": "Launch without --scenario (sample file). `tour --routes nav:manage`, plus /data/accounts,"
+                        " /data/transactions/new, /data/securities/new and the mask of one existing security, booking and file"
+                        " (ids from the API).",
+}
+
 
 def cmd_init(a, st: Store):
     if a.config:
@@ -1390,6 +1483,9 @@ def cmd_init(a, st: Store):
                 spec += (f"\nDelta run: test what changed since {a.since} and its direct neighbours, not the whole "
                          f"feature. Changed files:\n" + "\n".join(f"- {x}" for x in code))
             added.append(add_task(st, "planner", feature, f"Plan tests for {feature}", spec))
+    if a.critic and not st.one("SELECT 1 FROM tasks WHERE role='critic'"):
+        for name, spec in CRITIC_TOURS.items():
+            added.append(add_task(st, "critic", "design", f"Design review: {name}", spec))
     if a.regression:
         # v3: one regression task for the whole run instead of a re-check sweep in every planner's plan
         # (v2 run 2: 5 planners planned overlapping sweeps, ~8 of 24 tester tasks, and filed the same bug twice).
@@ -1428,6 +1524,9 @@ def cmd_plan_import(a, st):
     errs = [f"tasks[{i}]: needs feature, title and spec" for i, t in enumerate(items)
             if not (t.get("feature") and t.get("title") and t.get("spec"))]
     errs += [f"tasks[{i}]: role {t.get('role')} unknown" for i, t in enumerate(items) if t.get("role", "tester") not in ROLES]
+    explore = sum(t.get("title", "").startswith(EXPLORE) for t in items)
+    if os.environ.get("SWARM_ROLE") == "planner" and explore < len(items) // 2:
+        errs.append(f"{explore} of {len(items)} tasks are exploratory: about half must be, title '{EXPLORE} ...'")
     if errs:
         out({"ok": False, "errors": errs})
         raise SystemExit(1)
@@ -1507,7 +1606,7 @@ def cmd_status(a, st):
     cfg = st.config()
     s = summary(st)
     reason, detail = gate(st, cfg)
-    s.update({"run_id": st.meta("run_id"), "gate": reason or "go", "gate_detail": detail,
+    s.update({"workers": workers(st, cfg), "machine": machine_block(cfg) or "ok", "run_id": st.meta("run_id"), "gate": reason or "go", "gate_detail": detail,
               "weighted_tokens": tokens_used(st, cfg),
               "limit_groups": {g: {"weighted_tokens": tokens_used(st, cfg, g),
                                    "blocked": group_block(st, cfg, g)[1] or None}
@@ -1541,10 +1640,10 @@ def cmd_stop(a, st):
 def cmd_doctor(a, st):
     cfg = st.config()
     problems, notes = [], []
-    for role in ROLES:
+    for role in CONFIG_ROLES:
         rc = cfg["roles"].get(role)
         if not rc:
-            (notes if role == "fixer" else problems).append(f"no [roles.{role}] in config")
+            (notes if role in ("explorer", "critic", "fixer") else problems).append(f"no [roles.{role}] in config")
             continue
         exe = shlex.split(rc["command"])[0]
         if not shutil.which(exe):
@@ -1586,6 +1685,7 @@ def main(argv=None):
     x.add_argument("--only", help="comma-separated feature ids"); x.add_argument("--focus")
     x.add_argument("--since", metavar="REF", help="delta run: only features whose feature map page changed since REF")
     x.add_argument("--regression", metavar="N,N,...", help="one tester task that replays these fixed issues' repros")
+    x.add_argument("--critic", action="store_true", help="queue the design critic tasks (needs [roles.critic])")
     x.set_defaults(f=cmd_init)
 
     x = s.add_parser("add", help="add one task")
@@ -1636,6 +1736,8 @@ def main(argv=None):
 
     x = s.add_parser("run", help="keep N agents busy until the queue is empty, stopped or out of budget")
     x.add_argument("--workers", type=int); x.add_argument("--poll", type=float); x.set_defaults(f=cmd_run)
+    x = s.add_parser("workers", help="show or change the number of parallel agents, also during a run (0 = pause)")
+    x.add_argument("n", type=int, nargs="?"); x.set_defaults(f=cmd_workers)
 
     x = s.add_parser("report", help="run summary, failed tasks, usage, retro table")
     x.add_argument("--full", action="store_true"); x.set_defaults(f=cmd_report)

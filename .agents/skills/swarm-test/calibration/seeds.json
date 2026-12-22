@@ -1,9 +1,8 @@
 {
- "note": "Planted bugs for calibrating a provider/model before a real run. A finding matches a seed when every regex in `match` hits its title + actual + expected + steps (case-insensitive). Keep the patches small and realistic; when one stops applying, regenerate it (see SKILL.md, Calibration).",
+ "note": "Planted bugs for calibrating a provider/model before a real run. Each edit replaces `old` (must occur exactly once in `file`) by `new`; `old` is only the changed line, so neighbouring changes do not break a seed. A finding matches a seed when every regex in `match` hits its title + actual + expected + steps (case-insensitive).",
  "seeds": [
   {
    "id": "01",
-   "patch": "seeds/01-transactions-skip-first.patch",
    "features": [
     "transactions-feed"
    ],
@@ -12,11 +11,17 @@
     "transaction|booking|buchung|activit",
     "first|newest|latest|missing|skip|fewer|one less|off.by.one|count|total"
    ],
-   "caught_by": "API test: GET /transactions?limit=n&offset=0 returns the newest booking first (golden report)"
+   "caught_by": "API test: GET /transactions?limit=n&offset=0 returns the newest booking first (golden report)",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TransactionReports.java",
+     "old": "        Page<TransactionItem> page = Page.of(all, limit, offset);",
+     "new": "        Page<TransactionItem> page = Page.of(all, limit, offset + 1);"
+    }
+   ]
   },
   {
    "id": "02",
-   "patch": "seeds/02-depot-duplicate-name-case.patch",
    "features": [
     "accounts-and-depots",
     "agent-write-api"
@@ -26,11 +31,17 @@
     "depot|portfolio",
     "duplicate|same name|case|unique|already exist"
    ],
-   "caught_by": "Operation test: depot.create rejects a name that differs only in case"
+   "caught_by": "Operation test: depot.create rejects a name that differs only in case",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/AccountOps.java",
+     "old": "            if (p != self && name.equalsIgnoreCase(p.getName())) {",
+     "new": "            if (p != self && name.equals(p.getName())) {"
+    }
+   ]
   },
   {
    "id": "03",
-   "patch": "seeds/03-watchlist-list-not-refreshed.patch",
    "features": [
     "watchlists"
    ],
@@ -39,11 +50,17 @@
     "watchlist",
     "reload|refresh|not (shown|appear|update|visible)|stale|only after|until"
    ],
-   "caught_by": "Unit test or convention rule: mutation hooks invalidate the query key their list uses"
+   "caught_by": "Unit test or convention rule: mutation hooks invalidate the query key their list uses",
+   "edits": [
+    {
+     "file": "frontend/src/hooks/useQueries.ts",
+     "old": "  return useChangesMutation('watchlists');",
+     "new": "  return useChangesMutation('watchlist');"
+    }
+   ]
   },
   {
    "id": "04",
-   "patch": "seeds/04-de-nav-dividends-english.patch",
    "features": [
     "dividends-and-taxonomies",
     "settings"
@@ -53,11 +70,17 @@
     "dividend",
     "german|\\bde\\b|english|untranslated|translat|locale|deutsch"
    ],
-   "caught_by": "i18n check: a DE value identical to EN outside an allowlist"
+   "caught_by": "i18n check: a DE value identical to EN outside an allowlist",
+   "edits": [
+    {
+     "file": "frontend/src/i18n/de.json",
+     "old": "    \"dividends\": \"Erträge & Kosten\",",
+     "new": "    \"dividends\": \"Income & costs\","
+    }
+   ]
   },
   {
    "id": "05",
-   "patch": "seeds/05-blank-names-accepted.patch",
    "features": [
     "accounts-and-depots",
     "agent-write-api",
@@ -69,11 +92,17 @@
     "name",
     "accept|creat|allow|no (error|validation)|validat|saved"
    ],
-   "caught_by": "Operation test: Inputs.required rejects blank strings (WritePropertiesTest generator with blank names)"
+   "caught_by": "Operation test: Inputs.required rejects blank strings (WritePropertiesTest generator with blank names)",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/Inputs.java",
+     "old": "        if (value == null || value.isBlank()) {\n            throw new CoreValidationException(\"'\" + field + \"' is required.\");\n        }\n        return value.trim();",
+     "new": "        if (value == null) {\n            throw new CoreValidationException(\"'\" + field + \"' is required.\");\n        }\n        return value;"
+    }
+   ]
   },
   {
    "id": "06",
-   "patch": "seeds/06-dividends-last-payment-date.patch",
    "features": [
     "dividends-and-taxonomies"
    ],
@@ -82,11 +111,17 @@
     "last|latest|recent|most recent",
     "payment|dividend|date|paid"
    ],
-   "caught_by": "Golden report: dividends per security incl. lastDate"
+   "caught_by": "Golden report: dividends per security incl. lastDate",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/DividendReports.java",
+     "old": "                        if (acc.lastDate == null || date.isAfter(acc.lastDate)) {",
+     "new": "                        if (acc.lastDate == null || date.isBefore(acc.lastDate)) {"
+    }
+   ]
   },
   {
    "id": "07",
-   "patch": "seeds/07-holdings-default-order.patch",
    "features": [
     "holdings-and-instrument-detail",
     "dashboard-overview"
@@ -96,11 +131,17 @@
     "sort|order|smallest|largest|ascending|descending",
     "holding|position|market value|bestand"
    ],
-   "caught_by": "Golden report: holdings order (market value descending)"
+   "caught_by": "Golden report: holdings order (market value descending)",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/HoldingsReports.java",
+     "old": "        .thenComparing(Comparator.comparingDouble(HoldingItem::marketValue).reversed())",
+     "new": "        .thenComparing(Comparator.comparingDouble(HoldingItem::marketValue))"
+    }
+   ]
   },
   {
    "id": "08",
-   "patch": "seeds/08-phone-search-count-hidden.patch",
    "features": [
     "holdings-and-instrument-detail",
     "transactions-feed",
@@ -112,11 +153,17 @@
     "search|filter",
     "phone|mobile|375|390|small"
    ],
-   "caught_by": "e2e smoke step: search on a phone viewport shows 'n of m'"
+   "caught_by": "e2e smoke step: search on a phone viewport shows 'n of m'",
+   "edits": [
+    {
+     "file": "frontend/src/components/ui/ListHeader.tsx",
+     "old": "          {search.value && <span className=\"px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap\">{summary}</span>}",
+     "new": ""
+    }
+   ]
   },
   {
    "id": "09",
-   "patch": "seeds/09-dividends-net-ignores-taxes.patch",
    "features": [
     "dividends-and-taxonomies"
    ],
@@ -125,11 +172,17 @@
     "net|after tax|tax",
     "total|sum|overall|kpi|summary"
    ],
-   "caught_by": "Golden report: dividends totalNet = sum of byYear net"
+   "caught_by": "Golden report: dividends totalNet = sum of byYear net",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/DividendReports.java",
+     "old": "        double grandNet = PpNumberUtil.money(totalDividends.toMoney().add(totalInterest.toMoney()).subtract(totalTaxes.toMoney()));",
+     "new": "        double grandNet = PpNumberUtil.money(totalDividends.toMoney().add(totalInterest.toMoney()));"
+    }
+   ]
   },
   {
    "id": "10",
-   "patch": "seeds/10-dividends-interest-charge-added.patch",
    "features": [
     "dividends-and-taxonomies"
    ],
@@ -138,11 +191,17 @@
     "interest",
     "charge|debit|negative|sign|added|subtract|mismatch|differ|sum"
    ],
-   "caught_by": "Golden report: totalInterest = sum of byMonth interest"
+   "caught_by": "Golden report: totalInterest = sum of byMonth interest",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/DividendReports.java",
+     "old": "                    totalInterest.subtract(grossConverted);",
+     "new": "                    totalInterest.add(grossConverted);"
+    }
+   ]
   },
   {
    "id": "11",
-   "patch": "seeds/11-dividends-period-end-exclusive.patch",
    "features": [
     "dividends-and-taxonomies"
    ],
@@ -151,11 +210,17 @@
     "dividend|payment|interest",
     "last day|end date|\\bto\\b|period|boundary|exclu|inclusive|missing"
    ],
-   "caught_by": "API test: payment on the `to` day is included"
+   "caught_by": "API test: payment on the `to` day is included",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/DividendReports.java",
+     "old": "                if (!interval.contains(date)) {",
+     "new": "                if (!interval.contains(date) || date.equals(interval.getEnd())) {"
+    }
+   ]
   },
   {
    "id": "12",
-   "patch": "seeds/12-dividends-month-label-off-by-one.patch",
    "features": [
     "dividends-and-taxonomies"
    ],
@@ -164,11 +229,17 @@
     "month",
     "label|period|wrong|off.by.one|previous|shift|00\\b|-00|mismatch"
    ],
-   "caught_by": "Golden report: byMonth period == year-month fields"
+   "caught_by": "Golden report: byMonth period == year-month fields",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/DividendReports.java",
+     "old": "                    String.format(\"%04d-%02d\", e.getKey().year(), e.getKey().month()),",
+     "new": "                    String.format(\"%04d-%02d\", e.getKey().year(), e.getKey().month() - 1),"
+    }
+   ]
   },
   {
    "id": "13",
-   "patch": "seeds/13-trades-break-even-wins.patch",
    "features": [
     "trades"
    ],
@@ -177,11 +248,17 @@
     "win|winning|won",
     "break.?even|zero|0[.,]00|rate|count"
    ],
-   "caught_by": "Unit test: TradeReports summary with a break-even trade"
+   "caught_by": "Unit test: TradeReports summary with a break-even trade",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TradeReports.java",
+     "old": "                if (t.profitLoss() > 0.0) {",
+     "new": "                if (t.profitLoss() >= 0.0) {"
+    }
+   ]
   },
   {
    "id": "14",
-   "patch": "seeds/14-trades-open-filter-inverted.patch",
    "features": [
     "trades"
    ],
@@ -190,11 +267,17 @@
     "open",
     "closed|status|filter"
    ],
-   "caught_by": "API test: status=open returns only OPEN trades"
+   "caught_by": "API test: status=open returns only OPEN trades",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TradeReports.java",
+     "old": "if (\"open\".equals(status) && closed ||",
+     "new": "if (\"open\".equals(status) && !closed ||"
+    }
+   ]
   },
   {
    "id": "15",
-   "patch": "seeds/15-trades-security-sort-case.patch",
    "features": [
     "trades"
    ],
@@ -203,11 +286,17 @@
     "sort|order|alphabet",
     "case|lower|upper|capital"
    ],
-   "caught_by": "API test: sortBy=security is case-insensitive"
+   "caught_by": "API test: sortBy=security is case-insensitive",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TradeReports.java",
+     "old": "            ascending ? String.CASE_INSENSITIVE_ORDER : String.CASE_INSENSITIVE_ORDER.reversed());",
+     "new": "            ascending ? Comparator.<String>naturalOrder() : Comparator.<String>reverseOrder());"
+    }
+   ]
   },
   {
    "id": "16",
-   "patch": "seeds/16-overview-day-change-deposits.patch",
    "features": [
     "dashboard-overview"
    ],
@@ -217,11 +306,17 @@
     "change|gain|delta",
     "deposit|withdraw|transfer|inflow|cash"
    ],
-   "caught_by": "Golden report: day change excludes transferals"
+   "caught_by": "Golden report: day change excludes transferals",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/DayChange.java",
+     "old": "        long diff = totals[1] - totals[0] - index.getTransferals()[1];",
+     "new": "        long diff = totals[1] - totals[0];"
+    }
+   ]
   },
   {
    "id": "17",
-   "patch": "seeds/17-overview-invested-capital-start.patch",
    "features": [
     "dashboard-overview"
    ],
@@ -230,11 +325,17 @@
     "invested|capital|einstand|cost",
     "start|begin|period|wrong|differ|mismatch|stale|change"
    ],
-   "caught_by": "Golden report: investedCapital = last point of the performance series"
+   "caught_by": "Golden report: investedCapital = last point of the performance series",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/OverviewReports.java",
+     "old": "            ? PpNumberUtil.amount(investedArr[investedArr.length - 1])",
+     "new": "            ? PpNumberUtil.amount(investedArr[0])"
+    }
+   ]
   },
   {
    "id": "18",
-   "patch": "seeds/18-overview-drawdown-positive.patch",
    "features": [
     "dashboard-overview"
    ],
@@ -243,11 +344,17 @@
     "drawdown",
     "positive|sign|negative|minus"
    ],
-   "caught_by": "Golden report / invariant: maxDrawdown <= 0"
+   "caught_by": "Golden report / invariant: maxDrawdown <= 0",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/OverviewReports.java",
+     "old": "            drawdown != null ? PpNumberUtil.rate(-Math.abs(drawdown.getMaxDrawdown())) : null,",
+     "new": "            drawdown != null ? PpNumberUtil.rate(Math.abs(drawdown.getMaxDrawdown())) : null,"
+    }
+   ]
   },
   {
    "id": "19",
-   "patch": "seeds/19-accounts-active-cash-retired.patch",
    "features": [
     "accounts-and-depots"
    ],
@@ -256,11 +363,17 @@
     "active|retired|inactive",
     "cash|total|sum|balance"
    ],
-   "caught_by": "Golden report: activeCashTotal excludes retired accounts"
+   "caught_by": "Golden report: activeCashTotal excludes retired accounts",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/AccountReports.java",
+     "old": "            .filter(as -> !as.getAccount().isRetired())",
+     "new": ""
+    }
+   ]
   },
   {
    "id": "20",
-   "patch": "seeds/20-depot-ledger-oldest-first.patch",
    "features": [
     "accounts-and-depots"
    ],
@@ -269,11 +382,17 @@
     "depot|portfolio|statement|ledger",
     "order|oldest|newest|sort|first|chronolog"
    ],
-   "caught_by": "API test: ledger entries newest first for both owner kinds"
+   "caught_by": "API test: ledger entries newest first for both owner kinds",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/AccountReports.java",
+     "old": "                tx.getType().isLiquidation() ? -shares : shares, counterparty));\n        }\n        Collections.reverse(entries);",
+     "new": "                tx.getType().isLiquidation() ? -shares : shares, counterparty));\n        }"
+    }
+   ]
   },
   {
    "id": "21",
-   "patch": "seeds/21-ledger-asof-next-day.patch",
    "features": [
     "accounts-and-depots"
    ],
@@ -282,11 +401,17 @@
     "as.?of|asOf|date|day",
     "after|next|following|future|later|includ"
    ],
-   "caught_by": "API test: ledger asOf excludes later bookings"
+   "caught_by": "API test: ledger asOf excludes later bookings",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/AccountReports.java",
+     "old": "            if (!cut || !tx.getDateTime().toLocalDate().isAfter(date)) out.add(tx);",
+     "new": "            if (!cut || !tx.getDateTime().toLocalDate().isAfter(date.plusDays(1))) out.add(tx);"
+    }
+   ]
   },
   {
    "id": "22",
-   "patch": "seeds/22-holdings-weight-without-cash.patch",
    "features": [
     "holdings-and-instrument-detail"
    ],
@@ -295,11 +420,17 @@
     "weight|share|percent|%|allocation",
     "100|cash|total|sum|exceed"
    ],
-   "caught_by": "Invariant: holdings weights + cash weight = 1"
+   "caught_by": "Invariant: holdings weights + cash weight = 1",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/HoldingsReports.java",
+     "old": "                ReportSupport.share(marketValue, totalValue),",
+     "new": "                ReportSupport.share(marketValue, securitiesValue),"
+    }
+   ]
   },
   {
    "id": "23",
-   "patch": "seeds/23-holdings-zero-cash-inverted.patch",
    "features": [
     "holdings-and-instrument-detail"
    ],
@@ -308,11 +439,17 @@
     "cash|account",
     "zero|empty|0[.,]00|includeZero|balance"
    ],
-   "caught_by": "API test: holdings without includeZero lists no zero cash account"
+   "caught_by": "API test: holdings without includeZero lists no zero cash account",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/HoldingsReports.java",
+     "old": "            if (!includeZero && Math.abs(nativeBal) < 0.005 && Math.abs(reportingBal) < 0.005) {",
+     "new": "            if (includeZero && Math.abs(nativeBal) < 0.005 && Math.abs(reportingBal) < 0.005) {"
+    }
+   ]
   },
   {
    "id": "24",
-   "patch": "seeds/24-transactions-search-no-isin.patch",
    "features": [
     "transactions-feed"
    ],
@@ -321,11 +458,17 @@
     "isin",
     "search|find|match|query"
    ],
-   "caught_by": "API test: transactions?search=<isin>"
+   "caught_by": "API test: transactions?search=<isin>",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TransactionReports.java",
+     "old": "                    || containsIgnoreCase(sec != null ? sec.getIsin() : null, searchLower)\n                    || containsIgnoreCase(owner.portfolioName(), searchLower)",
+     "new": "                                        || containsIgnoreCase(owner.portfolioName(), searchLower)"
+    }
+   ]
   },
   {
    "id": "25",
-   "patch": "seeds/25-transactions-to-exclusive.patch",
    "features": [
     "transactions-feed"
    ],
@@ -334,11 +477,17 @@
     "\\bto\\b|end|last day|period|range|date filter",
     "exclu|inclu|missing|leave out|left out|boundary|omit"
    ],
-   "caught_by": "API test: booking on the `to` day is listed"
+   "caught_by": "API test: booking on the `to` day is listed",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TransactionReports.java",
+     "old": "            if (to != null && date.isAfter(to)) continue;",
+     "new": "            if (to != null && !date.isBefore(to)) continue;"
+    }
+   ]
   },
   {
    "id": "26",
-   "patch": "seeds/26-transactions-price-reporting-currency.patch",
    "features": [
     "transactions-feed",
     "holdings-and-instrument-detail"
@@ -348,11 +497,17 @@
     "price|per share",
     "currency|usd|fx|convert|exchange|foreign"
    ],
-   "caught_by": "Golden report: multi-currency transactions price = amount / shares"
+   "caught_by": "Golden report: multi-currency transactions price = amount / shares",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TransactionReports.java",
+     "old": "            Double price = shares > 0.0 ? round4(PpNumberUtil.money(tx.getGrossValue()) / shares) : null;",
+     "new": "            Double price = shares > 0.0 ? round4(PpNumberUtil.money(converter.convert(date, tx.getGrossValue())) / shares) : null;"
+    }
+   ]
   },
   {
    "id": "27",
-   "patch": "seeds/27-watchlist-add-duplicates.patch",
    "features": [
     "watchlists",
     "agent-write-api"
@@ -362,11 +517,17 @@
     "watchlist",
     "twice|duplicate|double|again|already"
    ],
-   "caught_by": "Operation test: watchlist.update add is idempotent"
+   "caught_by": "Operation test: watchlist.update add is idempotent",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/WatchlistOps.java",
+     "old": "                            if (!w.getSecurities().contains(s)) w.getSecurities().add(s);",
+     "new": "                            w.getSecurities().add(s);"
+    }
+   ]
   },
   {
    "id": "28",
-   "patch": "seeds/28-watchlist-name-prefix.patch",
    "features": [
     "watchlists",
     "agent-write-api"
@@ -376,11 +537,17 @@
     "watchlist",
     "prefix|wrong|other|similar|start|partial|deleted|renamed"
    ],
-   "caught_by": "Operation test: watchlist.delete with a name that prefixes another"
+   "caught_by": "Operation test: watchlist.delete with a name that prefixes another",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/WatchlistOps.java",
+     "old": "            if (w.getName() != null && w.getName().trim().equalsIgnoreCase(n)) return w;",
+     "new": "            if (w.getName() != null && w.getName().trim().toLowerCase(java.util.Locale.ROOT).startsWith(n.toLowerCase(java.util.Locale.ROOT))) return w;"
+    }
+   ]
   },
   {
    "id": "29",
-   "patch": "seeds/29-prices-zero-accepted.patch",
    "features": [
     "agent-write-api",
     "holdings-and-instrument-detail"
@@ -390,11 +557,17 @@
     "price|close|quote",
     "\\b0\\b|zero|0[.,]0"
    ],
-   "caught_by": "Operation test: setPrices rejects close <= 0"
+   "caught_by": "Operation test: setPrices rejects close <= 0",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/InstrumentOps.java",
+     "old": "                        if (p == null || p.date() == null || p.close() == null || p.close() <= 0) {",
+     "new": "                        if (p == null || p.date() == null || p.close() == null || p.close() < 0) {"
+    }
+   ]
   },
   {
    "id": "30",
-   "patch": "seeds/30-prices-delete-to-exclusive.patch",
    "features": [
     "agent-write-api"
    ],
@@ -404,11 +577,17 @@
     "delet|remov",
     "\\bto\\b|end|last|range|inclusive|remain|kept|still"
    ],
-   "caught_by": "Operation test: deletePrices range is inclusive"
+   "caught_by": "Operation test: deletePrices range is inclusive",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/InstrumentOps.java",
+     "old": "                            && (in.to() == null || !p.getDate().isAfter(in.to())))",
+     "new": "                            && (in.to() == null || p.getDate().isBefore(in.to())))"
+    }
+   ]
   },
   {
    "id": "31",
-   "patch": "seeds/31-instrument-update-duplicate-isin.patch",
    "features": [
     "agent-write-api",
     "holdings-and-instrument-detail"
@@ -418,11 +597,17 @@
     "isin",
     "duplicate|unique|already|same|another|exist"
    ],
-   "caught_by": "Operation test: instrument.update rejects a duplicate ISIN"
+   "caught_by": "Operation test: instrument.update rejects a duplicate ISIN",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/InstrumentOps.java",
+     "old": "                        if (isin != null) requireUniqueIsin(client, isin, sec);\n                        sec.setIsin(isin);",
+     "new": "                                                sec.setIsin(isin);"
+    }
+   ]
   },
   {
    "id": "32",
-   "patch": "seeds/32-taxonomy-position-one-based.patch",
    "features": [
     "dividends-and-taxonomies",
     "agent-write-api"
@@ -432,11 +617,17 @@
     "position|order|rank|move|place",
     "categor|taxonom|classif"
    ],
-   "caught_by": "Operation test: category position 0 is first"
+   "caught_by": "Operation test: category position 0 is first",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/ops/TaxonomyOps.java",
+     "old": "        int at = position == null ? siblings.size() : position;",
+     "new": "        int at = position == null ? siblings.size() : position - 1;"
+    }
+   ]
   },
   {
    "id": "33",
-   "patch": "seeds/33-api-inverted-range-accepted.patch",
    "features": [
     "transactions-feed",
     "dividends-and-taxonomies",
@@ -447,11 +638,17 @@
     "from|period|range|date",
     "after|before|invert|revers|swap|invalid|400|error|empty"
    ],
-   "caught_by": "API test: from > to returns 400"
+   "caught_by": "API test: from > to returns 400",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/api/QueryParams.java",
+     "old": "        if (from != null && to != null && from.isAfter(to)) {",
+     "new": "        if (from != null && to != null && from.isAfter(to.plusYears(100))) {"
+    }
+   ]
   },
   {
    "id": "34",
-   "patch": "seeds/34-api-types-case-sensitive.patch",
    "features": [
     "transactions-feed"
    ],
@@ -460,11 +657,17 @@
     "type",
     "case|lower|upper|buy\\b|empty|nothing|no result"
    ],
-   "caught_by": "API test: type=buy equals type=BUY"
+   "caught_by": "API test: type=buy equals type=BUY",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/api/QueryParams.java",
+     "old": "            .map(s -> s.toUpperCase(Locale.ROOT))",
+     "new": ""
+    }
+   ]
   },
   {
    "id": "35",
-   "patch": "seeds/35-api-currency-lowercase-rejected.patch",
    "features": [
     "settings",
     "dashboard-overview",
@@ -475,11 +678,17 @@
     "currency",
     "lower|case|usd\\b|eur\\b|400|invalid|reject"
    ],
-   "caught_by": "API test: currency=usd equals currency=USD"
+   "caught_by": "API test: currency=usd equals currency=USD",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/api/QueryParams.java",
+     "old": "        String code = raw.trim().toUpperCase(Locale.ROOT);",
+     "new": "        String code = raw.trim();"
+    }
+   ]
   },
   {
    "id": "36",
-   "patch": "seeds/36-format-ratio-unsigned.patch",
    "features": [
     "dashboard-overview",
     "holdings-and-instrument-detail",
@@ -490,11 +699,17 @@
     "\\+|plus|sign",
     "percent|%|return|gain|perf"
    ],
-   "caught_by": "Unit test: formatPercent(0.1, {signed, isRatio}) === '+10.00%'"
+   "caught_by": "Unit test: formatPercent(0.1, {signed, isRatio}) === '+10.00%'",
+   "edits": [
+    {
+     "file": "frontend/src/lib/format.ts",
+     "old": "      style: 'percent',\n      signDisplay: options?.signed ? 'exceptZero' : 'auto',",
+     "new": "      style: 'percent',\n      signDisplay: 'auto',"
+    }
+   ]
   },
   {
    "id": "37",
-   "patch": "seeds/37-format-price-two-digits.patch",
    "features": [
     "holdings-and-instrument-detail",
     "transactions-feed"
@@ -504,11 +719,17 @@
     "price|quote|per share",
     "digit|decimal|round|precision|0[.,]00|truncat"
    ],
-   "caught_by": "Unit test: formatPrice(0.0012) shows 4 digits"
+   "caught_by": "Unit test: formatPrice(0.0012) shows 4 digits",
+   "edits": [
+    {
+     "file": "frontend/src/lib/format.ts",
+     "old": "      maximumFractionDigits: maxDecimals,",
+     "new": "      maximumFractionDigits: 2,"
+    }
+   ]
   },
   {
    "id": "38",
-   "patch": "seeds/38-format-irr-clamp-low.patch",
    "features": [
     "holdings-and-instrument-detail",
     "trades"
@@ -518,11 +739,17 @@
     "irr|annuali|rate|return",
     "9[.,]?999|clamp|cap|>|wrong|large|high"
    ],
-   "caught_by": "Unit test: formatIrr(15) === '+1,500.00%'"
+   "caught_by": "Unit test: formatIrr(15) === '+1,500.00%'",
+   "edits": [
+    {
+     "file": "frontend/src/lib/format.ts",
+     "old": "  if (value >= 100) {",
+     "new": "  if (value >= 10) {"
+    }
+   ]
   },
   {
    "id": "39",
-   "patch": "seeds/39-format-duration-years-early.patch",
    "features": [
     "trades"
    ],
@@ -531,11 +758,17 @@
     "holding|duration|period|days?|years?",
     "0[.,]\\d ?(y|j)|year|unit|format"
    ],
-   "caught_by": "Unit test: formatDurationDays(120) === '120 d'"
+   "caught_by": "Unit test: formatDurationDays(120) === '120 d'",
+   "edits": [
+    {
+     "file": "frontend/src/lib/format.ts",
+     "old": "  if (days >= 365) {",
+     "new": "  if (days >= 100) {"
+    }
+   ]
   },
   {
    "id": "40",
-   "patch": "seeds/40-format-timestamp-english.patch",
    "features": [
     "settings",
     "quote-sources-and-notices"
@@ -545,11 +778,17 @@
     "timestamp|time|date|format",
     "german|\\bde\\b|us|english|locale|am|pm|mm/dd|month.day"
    ],
-   "caught_by": "Unit test: formatTimestamp(..., 'de') uses dd.mm.yy"
+   "caught_by": "Unit test: formatTimestamp(..., 'de') uses dd.mm.yy",
+   "edits": [
+    {
+     "file": "frontend/src/lib/format.ts",
+     "old": "  if (Number.isNaN(parsed.getTime())) return iso;\n  return dateFormat(resolveIntlLocale(locale), {",
+     "new": "  if (Number.isNaN(parsed.getTime())) return iso;\n  return dateFormat(locale && 'en-US', {"
+    }
+   ]
   },
   {
    "id": "41",
-   "patch": "seeds/41-trades-search-no-ticker.patch",
    "features": [
     "trades"
    ],
@@ -558,11 +797,17 @@
     "ticker|symbol",
     "search|find|match|filter"
    ],
-   "caught_by": "e2e smoke step: trades search by ticker"
+   "caught_by": "e2e smoke step: trades search by ticker",
+   "edits": [
+    {
+     "file": "backend/src/main/java/dev/folio/core/report/TradeReports.java",
+     "old": "            || containsIgnoreCase(trade.getSecurity().getTickerSymbol(), search)\n",
+     "new": ""
+    }
+   ]
   },
   {
    "id": "42",
-   "patch": "seeds/42-trades-open-closed-swapped.patch",
    "features": [
     "trades"
    ],
@@ -572,11 +817,17 @@
     "closed",
     "kpi|card|swap|revers|order|count|wrong|mismatch"
    ],
-   "caught_by": "e2e smoke: KPI values against the API summary"
+   "caught_by": "e2e smoke: KPI values against the API summary",
+   "edits": [
+    {
+     "file": "frontend/src/pages/TradesPage.tsx",
+     "old": "          value={summary ? `${summary.openTrades} / ${summary.closedTrades}` : '—'}",
+     "new": "          value={summary ? `${summary.closedTrades} / ${summary.openTrades}` : '—'}"
+    }
+   ]
   },
   {
    "id": "43",
-   "patch": "seeds/43-watchlist-picker-offers-listed.patch",
    "features": [
     "watchlists"
    ],
@@ -585,11 +836,17 @@
     "watchlist",
     "already|listed|picker|candidate|offer|duplicate|again"
    ],
-   "caught_by": "Component test: picker excludes listed securities"
+   "caught_by": "Component test: picker excludes listed securities",
+   "edits": [
+    {
+     "file": "frontend/src/pages/WatchlistsPage.tsx",
+     "old": "      offered={(i) => !listed.has(i.uuid) && !i.retired}",
+     "new": "      offered={(i) => Boolean(listed) && !i.retired}"
+    }
+   ]
   },
   {
    "id": "44",
-   "patch": "seeds/44-holdings-search-no-wkn.patch",
    "features": [
     "holdings-and-instrument-detail"
    ],
@@ -598,11 +855,17 @@
     "wkn",
     "search|find|match|filter"
    ],
-   "caught_by": "e2e smoke step: holdings search by WKN"
+   "caught_by": "e2e smoke step: holdings search by WKN",
+   "edits": [
+    {
+     "file": "frontend/src/lib/holdingRows.ts",
+     "old": "    ...sort(holdings.filter((h) => includes(query, h.name, h.ticker, h.isin, h.wkn))).map((item) => ({ kind: 'security' as const, item })),",
+     "new": "    ...sort(holdings.filter((h) => includes(query, h.name, h.ticker, h.isin))).map((item) => ({ kind: 'security' as const, item })),"
+    }
+   ]
   },
   {
    "id": "45",
-   "patch": "seeds/45-accounts-securities-total-ignores-filter.patch",
    "features": [
     "accounts-and-depots"
    ],
@@ -612,11 +875,17 @@
     "securit|depot",
     "total|sum|header|subtitle"
    ],
-   "caught_by": "e2e smoke: header totals vs API activeSecuritiesTotal"
+   "caught_by": "e2e smoke: header totals vs API activeSecuritiesTotal",
+   "edits": [
+    {
+     "file": "frontend/src/pages/AccountsPage.tsx",
+     "old": "            ? `${t('accounts.cashTotal')} ${formatCurrency(status === 'all' ? data.cashTotal : data.activeCashTotal, data.currency, locale)} · ${t('accounts.securitiesTotal')} ${formatCurrency(status === 'all' ? data.securitiesTotal : data.activeSecuritiesTotal, data.currency, locale)}`",
+     "new": "            ? `${t('accounts.cashTotal')} ${formatCurrency(status === 'all' ? data.cashTotal : data.activeCashTotal, data.currency, locale)} · ${t('accounts.securitiesTotal')} ${formatCurrency(data.securitiesTotal, data.currency, locale)}`"
+    }
+   ]
   },
   {
    "id": "46",
-   "patch": "seeds/46-overview-ttwror-not-ratio.patch",
    "features": [
     "dashboard-overview"
    ],
@@ -625,11 +894,17 @@
     "ttwror|performance|return|twr",
     "100|factor|ratio|wrong|0[.,]\\d+ ?%|percent|mismatch|scale"
    ],
-   "caught_by": "e2e smoke: KPI values against the API (ratio * 100)"
+   "caught_by": "e2e smoke: KPI values against the API (ratio * 100)",
+   "edits": [
+    {
+     "file": "frontend/src/lib/kpiMetrics.ts",
+     "old": "    value: formatPercent(kpis.ttwror, locale, { signed: true, isRatio: true }),",
+     "new": "    value: formatPercent(kpis.ttwror, locale, { signed: true }),"
+    }
+   ]
   },
   {
    "id": "47",
-   "patch": "seeds/47-dividends-breakdown-count-months.patch",
    "features": [
     "dividends-and-taxonomies"
    ],
@@ -638,11 +913,17 @@
     "count|number|header|\\d+",
     "securit|breakdown|per.security|rows"
    ],
-   "caught_by": "e2e smoke: list header count equals rows"
+   "caught_by": "e2e smoke: list header count equals rows",
+   "edits": [
+    {
+     "file": "frontend/src/components/domain/EarningsBySecuritySection.tsx",
+     "old": "            <span className=\"text-xs text-fg-muted tabular-nums\">{t('dividends.securityCount', { count: data.bySecurity.length })}</span>",
+     "new": "            <span className=\"text-xs text-fg-muted tabular-nums\">{t('dividends.securityCount', { count: data.byMonth.length })}</span>"
+    }
+   ]
   },
   {
    "id": "48",
-   "patch": "seeds/48-instrument-gain-pct-ttwror.patch",
    "features": [
     "holdings-and-instrument-detail"
    ],
@@ -651,11 +932,17 @@
     "gain|unrealized|percent|%",
     "ttwror|mismatch|differ|wrong|holdings|api|percent"
    ],
-   "caught_by": "e2e smoke: security KPIs against holdings unrealizedGainPct"
+   "caught_by": "e2e smoke: security KPIs against holdings unrealizedGainPct",
+   "edits": [
+    {
+     "file": "frontend/src/pages/InstrumentDetailPage.tsx",
+     "old": "            subValue={formatPercent(pos && pos.shares === 0 ? pos.ttwror : pos?.unrealizedGainPct, locale, {",
+     "new": "            subValue={formatPercent(pos?.ttwror, locale, {"
+    }
+   ]
   },
   {
    "id": "49",
-   "patch": "seeds/49-en-realized-unrealized-swapped.patch",
    "features": [
     "holdings-and-instrument-detail"
    ],
@@ -664,11 +951,17 @@
     "realized|unrealized",
     "label|swap|wrong|mislabel|english|\\ben\\b"
    ],
-   "caught_by": "i18n check: label keys and values agree (en)"
+   "caught_by": "i18n check: label keys and values agree (en)",
+   "edits": [
+    {
+     "file": "frontend/src/i18n/en.json",
+     "old": "    \"unrealizedGain\": \"Unrealized Gain\",\n    \"realizedGain\": \"Realized Gain\",",
+     "new": "    \"unrealizedGain\": \"Realized Gain\",\n    \"realizedGain\": \"Unrealized Gain\","
+    }
+   ]
   },
   {
    "id": "50",
-   "patch": "seeds/50-de-win-loss-swapped.patch",
    "features": [
     "trades"
    ],
@@ -677,7 +970,14 @@
     "win|gew|loss|verl",
     "swap|revers|wrong|german|\\bde\\b|mismatch|count"
    ],
-   "caught_by": "i18n check: placeholders keep their label"
+   "caught_by": "i18n check: placeholders keep their label",
+   "edits": [
+    {
+     "file": "frontend/src/i18n/de.json",
+     "old": "    \"winLoss\": \"{{wins}} Gew. / {{losses}} Verl.\",",
+     "new": "    \"winLoss\": \"{{losses}} Gew. / {{wins}} Verl.\","
+    }
+   ]
   }
  ]
 }

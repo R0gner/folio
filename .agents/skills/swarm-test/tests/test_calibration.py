@@ -2,15 +2,15 @@
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAL = os.path.join(os.path.dirname(HERE), "calibration")
 sys.path.insert(0, CAL)
 import score  # noqa: E402
+import seed  # noqa: E402
 
 with open(os.path.join(CAL, "seeds.json"), encoding="utf-8") as f:
     SEEDS = json.load(f)["seeds"]
@@ -22,13 +22,20 @@ class SeedsTest(unittest.TestCase):
             for p in s["match"]:
                 self.assertRegex(s["summary"].lower(), re.compile(p, re.I), s["id"])
 
-    def test_patches_apply_to_head(self):
-        repo = subprocess.run(["git", "-C", CAL, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-        if repo.returncode != 0 or not shutil.which("git"):
-            self.skipTest("not in a git checkout")
-        patches = [os.path.join(CAL, s["patch"]) for s in SEEDS]
-        r = subprocess.run(["git", "apply", "--check", *patches], cwd=repo.stdout.strip(), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, f"a seed no longer applies, regenerate it: {r.stderr}")
+    def test_seeds_apply_to_this_checkout(self):
+        root = os.path.abspath(os.path.join(CAL, "../../../.."))
+        self.assertEqual(seed.plant(root, SEEDS, write=False), [], "`old` of these seeds no longer occurs exactly once")
+
+    def test_a_seed_survives_changed_neighbours(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "a.ts")
+            with open(path, "w") as f:
+                f.write("new line above\nlimit = 10;\nother line below\n")
+            s = [{"id": "x", "edits": [{"file": "a.ts", "old": "limit = 10;", "new": "limit = 11;"}]}]
+            self.assertEqual(seed.plant(root, s), [])
+            with open(path) as f:
+                self.assertEqual(f.read(), "new line above\nlimit = 11;\nother line below\n")
+            self.assertEqual(seed.plant(root, s), ["x"])  # gone: reported, not skipped
 
     def test_calibration_tasks_import_shape(self):
         with open(os.path.join(CAL, "tasks.json"), encoding="utf-8") as f:

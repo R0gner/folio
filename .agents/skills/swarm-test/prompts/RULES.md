@@ -7,8 +7,8 @@ autonomously within your task and your time box.
 ## Hard rules
 
 1. **Only your own instances.** Test only Folio instances you launched with `control-folio launch` (they land
-   under `$TMPDIR`, which is your throwaway work dir). Never connect to any other port or host, never use
-   `docker`, never read or write outside `{{CHECKOUT}}` (read only) and `{{WORKDIR}}`.
+   under `$TMPDIR`, your throwaway folder; evidence belongs into the work dir). Never connect to any other port or
+   host, never use `docker`, never read or write outside `{{CHECKOUT}}` (read only), `{{WORKDIR}}` and `$TMPDIR`.
 2. **Fixture data only.** `fixtures/sample.xml` or `folio-fixtures` presets (`launch --scenario <preset>`).
    Never use a real portfolio file, real names or credentials.
 3. **No code changes, no git writes, no GitHub.** You have no GitHub credentials and need none. Findings go
@@ -30,7 +30,9 @@ autonomously within your task and your time box.
   - `$PAGE wait-for --state <state.json> --text "Holdings" | --role button --name "Save" | --gone "Loading"
     [--timeout 8000]`: waits robustly and, on timeout, prints what IS on the page. Never retry a locator that
     timed out more than once; read the printed page state instead.
-  - `$PAGE contact-sheet --out sheet.png a.png b.png ...`: many screenshots in one image.
+  - `$PAGE contact-sheet --out sheet.png a.png b.png ...`: many screenshots in one image (`--width natural` keeps full size).
+  - `$PAGE tour --state <state.json> --out <dir> --routes /holdings,/trades`: pictures of these pages on phone, tablet and
+    desktop plus sheets to compare them.
   - Selector catalog (accessible names per page, EN and DE): `{{CHECKOUT}}/.agents/skills/swarm-test/harness/selectors.json`.
 - Coordinator: `SWARM="{{SWARM}}"`, your task `{{TASK_ID}}`, work dir `{{WORKDIR}}` (`$SWARM_CLAIM` is already
   set; the runner sends heartbeats for you).

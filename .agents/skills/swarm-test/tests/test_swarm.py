@@ -6,12 +6,14 @@ import io
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -239,6 +241,7 @@ class V3Test(Base):
         open(os.path.join(work, "transcript.out"), "w").close()
 
         class R:
+            tmp = tempfile.mkdtemp()
             task, workdir, killed, attempt_id = t, work, None, 0
         self.st.c.execute("INSERT INTO attempts(id, task_id) VALUES(0, ?)", (t["id"],))
         self.assertEqual(swarm.end_agent(self.st, self.cfg, R(), 1), "done")
@@ -260,6 +263,60 @@ class V3Test(Base):
         self.assertGreaterEqual(swarm.similar(a, b), swarm.SAME_RUN_SIMILARITY)
         self.assertGreaterEqual(swarm.similar(c, d), swarm.SAME_RUN_SIMILARITY)
         self.assertLess(swarm.similar(e, f), swarm.SAME_RUN_SIMILARITY)
+
+
+class RunnerControlTest(Base):
+    def test_workers_and_machine_limits_change_during_a_run(self):
+        self.assertEqual(swarm.workers(self.st, self.cfg), 5)
+        self.assertEqual(run_cli(self.home, "workers", "2")[0], 0)
+        self.assertEqual(swarm.workers(self.st, self.cfg), 2)
+        self.assertIsNone(swarm.machine_block(self.cfg))
+        self.cfg["run"] = {**self.cfg["run"], "max_load": 20}
+        with mock.patch("os.getloadavg", return_value=(21.0, 5.0, 5.0)):
+            self.assertIn("load 21.0 > 20", swarm.machine_block(self.cfg))
+        with mock.patch("os.getloadavg", return_value=(19.0, 50.0, 50.0)):
+            self.assertIsNone(swarm.machine_block(self.cfg))
+
+    def test_critics_run_beside_testers_and_before_reviewers(self):
+        swarm.add_task(self.st, "reviewer", "f", "r", "s")
+        swarm.add_task(self.st, "critic", "design", "c", "s")
+        swarm.add_task(self.st, "tester", "f", "t", "s")
+        swarm.add_task(self.st, "planner", "g", "p", "s")
+        self.assertEqual([self.claim()["task"]["role"] for _ in range(3)], ["planner", "critic", "tester"])
+        self.assertEqual(self.claim()["reason"], "waiting")
+
+    def test_explorer_config_takes_the_exploratory_tasks_with_its_own_limits(self):
+        self.cfg["roles"] = {"tester": {"command": "opencode run", "model": "cheap"},
+                             "explorer": {"command": "claude -p", "model": "strong"}}
+        a = self.st.task(swarm.add_task(self.st, "tester", "f", "Explore: a user", "s"))
+        b = self.st.task(swarm.add_task(self.st, "tester", "f", "cases", "s"))
+        self.assertEqual([swarm.agent_role(self.cfg, t) for t in (a, b)], ["explorer", "tester"])
+        t = self.claim()["task"]
+        self.assertEqual(t["id"], a["id"])
+        swarm.release(self.st, self.cfg, t["id"], t["claim_token"], "rate_limited", "limit")
+        self.assertEqual(self.claim()["task"]["id"], b["id"], "a limit of the explorer's provider leaves testers alone")
+        self.assertEqual(self.claim()["reason"], "backoff")
+        del self.cfg["roles"]["explorer"]
+        self.assertEqual(swarm.agent_role(self.cfg, a), "tester")
+
+    def test_agents_get_a_tmpdir_short_enough_for_chromes_socket(self):
+        tmp = swarm.agent_tmp()
+        self.addCleanup(os.rmdir, tmp)
+        self.assertLess(len(tmp), 30)
+
+    def test_exploratory_tasks_get_their_prompt_and_planners_must_plan_them(self):
+        a = self.st.task(swarm.add_task(self.st, "tester", "f", "Explore: a user", "s"))
+        b = self.st.task(swarm.add_task(self.st, "tester", "f", "cases", "s"))
+        self.assertIn("## Exploratory task", swarm.render_prompt(self.st, self.cfg, a, self.home))
+        self.assertNotIn("## Exploratory task", swarm.render_prompt(self.st, self.cfg, b, self.home))
+        path = os.path.join(self.home, "tasks.json")
+        plan = [{"feature": "f", "title": t, "spec": "s"} for t in ("one", "two", "three", "four")]
+        for titles, rc in ((0, 1), (2, 0)):
+            for i in range(titles):
+                plan[i]["title"] = "Explore: " + plan[i]["title"]
+            with open(path, "w") as f:
+                json.dump(plan, f)
+            self.assertEqual(run_cli(self.home, "plan-import", path, env={"SWARM_ROLE": "planner"})[0], rc)
 
 
 class LeaseTest(Base):
@@ -395,8 +452,8 @@ class Seeded(Base):
 
     def cluster(self, **kw):
         c = {"key": "holdings/sort-arrow", "title": "Sort arrow points the wrong way", "severity": "low",
-             "verdict": "verified", "repro_kind": "playwright", "repro": "digest /holdings",
-             "caught_by": "[architecture] convention rule", "finding_ids": [self.f1, self.f2]}
+             "verdict": "verified", "kind": "layout", "repro_kind": "playwright", "repro": "digest /holdings",
+             "caught_by": "[e2e] convention rule", "finding_ids": [self.f1, self.f2]}
         c.update(kw)
         return c
 
@@ -422,6 +479,39 @@ class ConsolidationTest(Seeded):
         v = {f["id"]: (f["verdict"], f["cluster_key"]) for f in swarm.findings(self.st)}
         self.assertEqual(v[self.f1], ("verified", "holdings/sort-arrow"))
         self.assertEqual(v[self.f3], ("rejected", None))
+
+    def test_same_cause_under_two_features_is_one_cluster(self):
+        # run a: three reviewers, each working on one feature, verified a root cause that another one had already
+        self.assertTrue(swarm.consolidate_import(self.st, self.write(
+            {"feature": "holdings", "clusters": [self.cluster()], "rejected": [{"finding_id": self.f3, "reason": "x"}]}), "r-1")["ok"])
+        t = swarm.add_task(self.st, "tester", "trades", "t", "s")
+        f = swarm.add_finding(self.st, t, {"title": "Sort arrow wrong on trades", "severity": "low"})
+        twin = self.cluster(key="trades/arrow", title="Sort arrow points the wrong way on trades", finding_ids=[f])
+        res = swarm.consolidate_import(self.st, self.write({"feature": "trades", "clusters": [twin]}), "r-2")
+        self.assertIn("looks like holdings/sort-arrow", res["errors"][0])
+        joined = {**twin, "key": "holdings/sort-arrow", "title": "other words"}
+        self.assertTrue(swarm.consolidate_import(self.st, self.write({"feature": "trades", "clusters": [joined]}), "r-2")["ok"])
+        cl = self.st.q("SELECT title, finding_ids FROM clusters")
+        self.assertEqual([(c["title"], json.loads(c["finding_ids"])) for c in cl],
+                         [("Sort arrow points the wrong way", [self.f1, self.f2, f])])
+        distinct = {**twin, "distinct_from": ["holdings/sort-arrow"]}
+        self.assertTrue(swarm.consolidate_import(self.st, self.write({"feature": "trades", "clusters": [distinct]}), "r-2")["ok"])
+
+    def test_several_runners_queue_the_reviewers_once(self):
+        self.st.c.execute("UPDATE tasks SET status='done'")
+        other = swarm.Store(self.home)
+        real = swarm.consolidate_export
+
+        def slow(*args):  # the second runner arrives while the first one exports
+            with self.assertRaises(sqlite3.OperationalError):
+                other.c.execute("PRAGMA busy_timeout=0")
+                swarm.maybe_consolidate(other, self.cfg, quiet=True)
+            return real(*args)
+        with mock.patch.object(swarm, "consolidate_export", slow):
+            self.assertTrue(swarm.maybe_consolidate(self.st, self.cfg, quiet=True))
+        self.assertFalse(swarm.maybe_consolidate(other, self.cfg, quiet=True))
+        other.c.close()
+        self.assertEqual(self.st.one("SELECT COUNT(*) FROM tasks WHERE role='reviewer'"), 1)
 
     def test_export_groups_by_feature(self):
         files = swarm.consolidate_export(self.st, self.cfg, os.path.join(self.home, "exp"), [])
@@ -559,7 +649,7 @@ max_attempts = 2
 backoff_seconds = [0.1]
 [budget]
 max_tokens = 10_000_000
-""" + "".join(f'[roles.{r}]\nmodel = "fake"\ncommand = "{agent}"\n' for r in ("planner", "tester", "reviewer")))
+""" + "".join(f'[roles.{r}]\nmodel = "fake"\ncommand = "{agent}"\n' for r in ("planner", "tester", "explorer", "reviewer")))
             feats = os.path.join(home, "features")
             os.makedirs(feats)
             for name in ("holdings.md", "README.md"):

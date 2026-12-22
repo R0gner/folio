@@ -1,29 +1,32 @@
 ---
 name: swarm-test
-description: "Run a model- and vendor-neutral agent test swarm against a disposable Folio: planners design test matrices per feature, cheap testers run them (deterministic layers first) and record findings locally, reviewers dedupe and reproduce them, and only verified root causes become GitHub issues (plus one run-report issue). Includes budget/rate-limit control, a calibration kit with planted bugs, and page helpers (digest, wait-for, contact sheet, selector catalog). Use for overnight exploratory QA runs or to calibrate a new model/provider."
+description: "Run a model- and vendor-neutral agent test swarm against a disposable Folio: planners design test matrices per feature, cheap testers run them (deterministic layers first) and record findings locally, reviewers dedupe and reproduce them, and design critics compare pages side by side, and only verified root causes become GitHub issues (plus one run-report issue). Includes budget/rate-limit/load control, metrics per run, a calibration kit with planted bugs, and page helpers (digest, wait-for, tour, contact sheet, selector catalog). Use for overnight exploratory QA runs or to calibrate a new model/provider."
 disable-model-invocation: true
 ---
 
-# Swarm test (v3)
+# Swarm test (v4)
 
 A swarm is a queue of agent tasks in SQLite (`swarm.py`, Python 3.11+ stdlib only) and a runner that keeps N agent
 CLIs busy. Phases run in order per feature: a feature's testers start as soon as that feature's plan is imported;
-reviewers start when every planner and tester is finished:
+reviewers start when every planner, tester and critic is finished:
 
 ```text
-plan (planner) → test (tester) → consolidate (reviewer) → file (operator) → retro (operator)
+plan (planner) → test (tester, critic) → consolidate (reviewer) → file (operator) → retro and metrics (operator)
 ```
 
 | Role | Default model alias | Does |
 |---|---|---|
-| planner | `opus` | reads one feature map page + code, writes 3-6 tester task specs (`plan-import`) |
+| planner | `opus` | reads one feature map page + code, writes 3-6 tester task specs, half of them exploratory (`plan-import`) |
 | tester | a cheap, fast model (example config: DeepSeek V4.1 Flash via OpenCode; `haiku` on Claude Code) | runs one spec, records raw findings in the local DB (`finding-add`); never GitHub |
+| explorer | `opus` | optional config section: runs the testers' `Explore: ...` tasks instead of the tester model |
+| critic | `opus` | optional (`init --critic`): photographs neighbouring pages in three widths, judges looks and consistency, records findings |
 | reviewer | `sonnet` | per feature: groups findings by root cause, reproduces each deterministically, names the check that would have caught it (`consolidate-import`) |
 | fixer | `opus` | optional, queued by hand: fixes one verified issue, check first |
 
-Files: `swarm.py` (queue, runner, findings, filing, report), `prompts/` (`RULES.md` + one template per role),
-`swarm.config.example.toml`, `container/` (isolated testers), `harness/` (page helpers, selector catalog), `calibration/` (planted bugs, tasks,
-scorer), `tests/` (unit tests + a fake agent). `./verify swarm` runs the tests (~1 s).
+Files: `swarm.py` (queue, runner, findings, filing, report), `metrics.py` (numbers of a run), `prompts/` (`RULES.md` +
+one template per role), `swarm.config.example.toml`, `container/` (isolated testers), `harness/` (page helpers, selector
+catalog), `calibration/` (planted bugs, tasks, scorer, `runs.md`: every run in numbers and what changed after it),
+`tests/` (unit tests + a fake agent). `./verify swarm` runs the tests (~15 s).
 
 ## 1. Prepare the environment (safety lives here)
 
@@ -34,8 +37,8 @@ Safety comes from where the agents run, not from CLI permission flags:
   developer checkout (`doctor` refuses the checkout the skill runs from). Refresh the selector catalog there:
   `node .agents/skills/swarm-test/harness/selectors.mjs`.
 - **Fixture data only**: agents launch Folio with `control-folio launch [--scenario <preset>]`; every agent gets
-  `TMPDIR` inside its own work dir, so instances, data dirs and Chrome profiles are throwaway and the runner stops
-  leftovers after each task.
+  a short `TMPDIR` of its own (`/tmp/sw-*`; Chrome refuses long socket paths), so instances, data dirs and Chrome
+  profiles are throwaway; the runner stops leftovers and deletes the folder after each task.
 - **Never the live instance**: run the swarm on a machine (or container/VM user) that cannot reach the live
   deployment, its ports or its data directory. Use a network allowlist where you can (package mirrors and the
   model API only; Folio needs no network with fixtures).
@@ -93,16 +96,20 @@ line with a `usage` object on the agent's stdout; CLIs without one count as 0 (u
 ```bash
 SK=.agents/skills/swarm-test
 S="python3 $SK/swarm.py --home ~/swarm/run-1"
-$S init --config my.toml --plan-features <checkout>/.agents/skills/verify-folio/features [--only holdings-and-instrument-detail,trades] [--focus "..."]
+$S init --config my.toml --plan-features <checkout>/.agents/skills/verify-folio/features [--only holdings-and-instrument-detail,trades] [--focus "..."] [--critic]
 $S doctor                     # config, agent CLIs on PATH, checkout built, playwright-core, selector catalog
 setsid nohup $S run > ~/swarm/run-1/runner.out 2>&1 &
-$S status                     # gate (go/stop/backoff/budget), totals, running claims
+$S status                     # gate (go/stop/backoff/budget), workers, machine load, totals, running claims
+$S workers 6                  # change the number of agents while it runs; 0 pauses, running agents finish
 $S stop / $S stop --clear     # stop file: no new claims, running agents finish
 ```
 
-**Delta run** (v3): `init ... --since <git ref>` queues planners only for features whose feature map page changed
+**Machine load**: `[run] max_load` and `min_free_gb` hold back new tasks (never running ones) while the 1-minute load is
+above or the free memory below the limit; `start_gap_seconds` spaces the starts so each shows up in the load first.
+
+**Delta run**: `init ... --since <git ref>` queues planners only for features whose feature map page changed
 since the ref (the docs guard makes every feature PR touch its page) and puts the changed files into their specs.
-**Regression** (v3): `init ... --regression 471,474,479` fetches those issues with your `gh` once and queues one
+**Regression**: `init ... --regression 471,474,479` fetches those issues with your `gh` once and queues one
 tester task that replays their repros; planners no longer plan their own re-check sweeps.
 
 `init` copies `swarm.py` and `prompts/` into the home (frozen for the run; the calibration answers stay out of
@@ -139,20 +146,24 @@ PAGE="node .agents/skills/swarm-test/harness/folio-page.mjs"
 $PAGE digest --state $STATE --path /holdings --viewport 375x812   # headings, numbers by row, fields, alerts, raw i18n keys, overflow, console errors
 $PAGE wait-for --state $STATE --role button --name "Save"           # robust wait; on timeout prints what is on the page
 $PAGE contact-sheet --out sheet.png shots/*.png                     # one image for the reviewer
+$PAGE tour --state $STATE --out tour --routes nav:manage            # those pages in 3 widths + sheets to compare them (critic)
 ```
 
 With `--state`, digest/wait-for attach to the `control-folio browser` Chrome (CDP) and see its current page.
 `harness/selectors.json` lists accessible names (EN + DE) per source file, generated from `frontend/src`.
+Exploratory tasks (title `Explore: ...`) name a user and a goal instead of cases and get `prompts/explore.md` on top.
+Testers write a judgement per opened picture into `looks.md`; what looks odd is recorded, not listed as a "weak spot".
 Every finding carries a `--check-hint`: which deterministic check could have caught it.
 
 ## 5. Consolidate, file, retro
 
-When all planner/tester tasks are finished the runner exports findings per feature
+When all planner/tester/critic tasks are finished the runner exports findings per feature
 (`<home>/consolidate/findings-<feature>.json`) plus every open and closed `agent-found` issue (paginated, with
 the root-cause key of earlier runs) and queues one reviewer task per feature. Reviewers write `clusters.json`
-(key `feature/slug`, verdict `verified | not-reproduced | rejected`, `repro_kind` + exact `repro`, `caught_by`,
+(key `feature/slug`, `kind`, verdict `verified | not-reproduced | rejected`, `repro_kind` + exact `repro`, `caught_by`,
 optional `existing_issue`); `consolidate-import` rejects it unless every finding of the feature is in exactly one
-cluster or rejected and every verified cluster has a repro and a `caught_by`.
+cluster or rejected and every verified cluster has a repro and a `caught_by`. A cluster that looks like one of another
+feature's is refused too: the reviewer uses that key, or says `distinct_from` if the cause differs.
 
 ```bash
 $S file                       # dry run (default): prints every issue/comment it would send, writes filing/plan-dry-run.md
@@ -177,6 +188,10 @@ stops the filing. Re-running `file --execute` never files twice.
 (AGENTS.md section 6): a type or architecture rule, a lint/convention rule, a unit/golden/API test, the e2e smoke.
 A bug class that a check now catches should not need the swarm again.
 
+**Metrics**: after every run, spot-check 60 random screenshots yourself *before* reading the findings, run `metrics.py`,
+add the row and what you change next to `calibration/runs.md` (definitions are there). Change a prompt only where the
+numbers or a transcript show the cause.
+
 ## 6. Calibrate a provider or model (before any real run)
 
 ```bash
@@ -187,48 +202,17 @@ python3 $SK/swarm.py --home /tmp/cal-home run
 python3 $SK/calibration/score.py --db /tmp/cal-home/swarm.db [--baseline <unseeded run>/swarm.db] [--labels labels.json]
 ```
 
-`calibration/seeds/*.patch` are 50 small, realistic bugs across features and layers (report arithmetic and
+`calibration/seeds.json` holds 50 small, realistic bugs across features and layers (report arithmetic and
 boundaries, sort and filter logic, write-API validation, query parameters, formatting, i18n labels, page wiring);
-`tasks.json` has 17 tester tasks that cover every seed's feature without naming the bug; `seeds.json` says what each is and which regexes a
-matching finding must hit. The scorer prints recall (seeds found), a precision lower bound (findings on seeds vs.
+`tasks.json` has 17 tester tasks that cover every seed's feature without naming the bug; each seed says what it is, which text it
+replaces (`edits`) and which regexes a matching finding must hit. The scorer prints recall (seeds found), a precision lower bound (findings on seeds vs.
 false or unlabeled ones; `--baseline` from the same tasks on an unseeded checkout marks pre-existing real bugs) and
 duplicates per seed. With 50 seeds the regexes are a first pass only: several seeds share words, so for a model comparison check every
 seed match by hand, label the rest (`--labels`, real/false) and count seeds per verified cluster too. Compare models on the same seeds; keep a tester model only if its recall and precision are
-acceptable for the cost. When the code moves and a seed no longer applies (`./verify swarm` checks this),
-regenerate it: make the edit in a clean tree, `git diff > seeds/NN-name.patch`, revert.
+acceptable for the cost. When `./verify swarm` says a
+seed's `old` text no longer occurs exactly once, update that text.
 
 ## 7. Pipeline test without an LLM
 
 `tests/fake_agent.py` plays planner, tester (rate-limited once per task) and reviewer with canned output; point
 every role's `command` at it to rehearse a run end to end (the unit tests do exactly that).
-
-## What v3.2 adds over v3
-
-- **Visual, Design-System & UX QA focus**: prompts (`RULES.md`, `planner.md`, `tester.md`, `reviewer.md`) now
-  explicitly audit what deterministic CI checks cannot judge — layout craft, spacing, alignment, mid-word title
-  wrapping, Desktop + Mobile screenshots, `docs/design-system.md` button roles, analysis `⋯` vs. visible
-  maintenance-mask actions, canonical overlays (`ConfirmDialog`, `ColorPicker`, `EditableTitle`), and logical
-  Back/Save flows.
-- **Antigravity (`agy`) CLI support**: `parse_usage` reads nested `result.usage` (`thinking_tokens`,
-  `cache_read_tokens`), `parse_reset` parses relative `Resets in XhYmZs` / `Resets in XmYs` quota windows, and
-  `is_rate_limited` recognizes JSON `ERROR` result events.
-
-## What v3 fixes from v2
-
-v2 (two runs on 2026-12-14: 121 raw findings, 79 verified root causes, 60 issues, 0 failed tasks) left three gaps:
-a Claude planner that hit the 5-hour limit after importing its plan held all 24 OpenCode testers for 2 h 20 min
-(global phase barrier); ~9 issues were the same root cause found under two features (per-feature reviewers);
-and nearly every `caught_by` named "an e2e test for this case", so fixes covered symptoms and 6 came back.
-v3: per-feature pipeline, a planner with an imported plan is done whatever its CLI does next (its provider still
-pauses), same-run twins (title or root-cause words, or two shared code identifiers) become a comment on the first
-issue, `caught_by` starts with a check class from `CHECK_CLASSES` (the report counts classes), one regression task
-per run, delta runs.
-
-## What v2 fixes from v1
-
-v1 (one overnight run: 85 tasks, 375 issues filed directly, ~6 % false positives, 42 duplicates, 931M tokens,
-180 locator timeouts, usage window exhausted) had: rate-limit exits counted as attempts (two = failed forever);
-failed tasks counted as finished; a 100-minute stale-claim requeue that could double-run a living worker;
-`--comment-on` reposting full bodies; dedupe against only the latest 500 issues with a bypass flag. v2: attempts
-count only real failures, `failed` is its own outcome, leases need a dead owner, comments are one line and
-idempotent, dedupe sees every `agent-found` issue and a root-cause key, and nothing reaches GitHub unverified.
