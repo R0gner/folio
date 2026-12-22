@@ -3,16 +3,16 @@
 # Model names are aliases of the agent CLI, never pinned versions.
 
 [run]
-workers = 5                 # parallel agents; `swarm.py workers N` changes it while the runner works
-max_load = 0                # no new task while the 1-minute load is above this (0 = no limit; about the number of CPU threads)
-min_free_gb = 0             # ... or less memory than this is available
+workers = 4                 # parallel agents, about one per 4 CPU threads; `swarm.py workers N` changes it while the runner works
+max_load = "auto"           # no new task while the 1-minute load is above this ("auto" = 1.5 per CPU thread, 0 = no limit)
+min_free_gb = 4             # ... or less memory than this is available (an agent with Folio and Chrome takes about 2)
 start_gap_seconds = 30      # with a limit set: pause between two starts
 task_timeout_minutes = 60   # an agent still running after this is stopped; counts as one attempt
 heartbeat_seconds = 60      # the runner renews each claim's lease this often
 lease_seconds = 300         # a claim whose lease ran out AND whose runner/agent process is gone is requeued
 max_attempts = 2            # real failures (crash, timeout, no result) before a task is `failed`
 max_lease_expiries = 3
-auto_consolidate = true     # queue one reviewer task per feature when all tester tasks are finished
+auto_consolidate = true     # queue a reviewer for each feature as soon as its testers and all critics are finished
 
 [budget]                    # 0 = unlimited. When a budget is used up no new task starts; running ones finish.
 max_tokens = 150_000_000    # weighted: input + output + cache writes + cache_read_weight * cache reads
@@ -65,15 +65,15 @@ max_new_issues = 120        # `file` refuses to create more; consolidate harder 
 # That is acceptable only because the environment above is the boundary (dedicated checkout, throwaway data,
 # no credentials); never run a swarm from your developer checkout or a machine with production access.
 #
-# Recommended mix from the calibration run (50 planted bugs): a strong model plans, a mid model consolidates,
-# a cheap fast model tests. Each CLI uses its own login and its own limits. Calibrate any other mix first.
+# Recommended mix (calibration/runs.md): a strong model plans, explores, criticises and reviews; a cheap one on a limit of
+# its own runs the one planned task per feature. Each CLI uses its own login and its own limits. Calibrate any other mix first.
 
 [roles.planner]
 model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 
 [roles.tester]
-# OpenCode: prompt on stdin; `--auto` approves every tool call that is not explicitly denied (the environment
+# The planned tasks. OpenCode: prompt on stdin; `--auto` approves every tool call that is not explicitly denied (the environment
 # above is the boundary); `--standalone` gives each agent its own server. Models are `provider/model` as
 # `opencode models` lists them.
 model = "opencode-go/deepseek-v4.1-flash"
@@ -83,16 +83,16 @@ command = "opencode run --standalone --archived --auto --format json -m {model}"
 # command = "/path/to/container/run-tester.sh opencode run --standalone --archived --auto --format json -m {model}"
 
 [roles.reviewer]
-model = "sonnet"
+model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 
-# Optional: another agent for the testers' `Explore: ...` tasks. A strong model with good eyes pays off there
-# (calibration/runs.md, "Which model tests"); without this section [roles.tester] runs them too.
+# The testers' `Explore: ...` tasks, nearly all of a run. Keep this on a strong model with good eyes (calibration/runs.md,
+# "Which model tests"); without this section [roles.tester] runs them too.
 [roles.explorer]
 model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"
 
-# Only for `init --critic`: compares pages side by side for looks and consistency.
+# Compares pages side by side for looks and consistency: two short tasks at the start of every run (`init --no-critic` skips them).
 [roles.critic]
 model = "opus"
 command = "claude -p --model {model} --output-format stream-json --verbose --permission-mode bypassPermissions"

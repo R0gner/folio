@@ -20,10 +20,12 @@ Feature: `{{FEATURE}}`
 - **No list of weak spots.** Nobody reads remarks in `result.md`. A concrete flaw you can show in a picture or repeat is a
   finding with severity low, even when it is small or you are not sure: the reviewer decides. Leave out only taste,
   wishes and what the feature map calls intended.
+- **Trifles go together.** Offsets and gaps below 8 px, and wording that is merely uneven: one finding per page that lists
+  them all. A word, date format or control that differs across the app: one finding with all the places.
 - Before recording a finding, ask: **could a deterministic check catch this?** (an API assertion, a golden
   report, a unit test of `lib/`, the e2e route smoke, a lint/convention rule, an i18n parity check). Put the
   answer into `--check-hint`.
-- Record each distinct finding right away (one per symptom; duplicates are fine, the reviewer merges them):
+- Record each distinct finding right away (one per symptom, trifles together; duplicates are fine, the reviewer merges them):
   ```bash
   {{SWARM}} finding-add --title "Short precise summary" --severity high|medium|low \
     --layer api|ui|mcp|persistence|log|a11y|i18n|perf --error-class http-5xx|wrong-number|console-error|layout|consistency|logic|i18n|validation|state|other \

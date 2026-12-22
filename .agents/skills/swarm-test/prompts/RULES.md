@@ -8,7 +8,8 @@ autonomously within your task and your time box.
 
 1. **Only your own instances.** Test only Folio instances you launched with `control-folio launch` (they land
    under `$TMPDIR`, your throwaway folder; evidence belongs into the work dir). Never connect to any other port or
-   host, never use `docker`, never read or write outside `{{CHECKOUT}}` (read only), `{{WORKDIR}}` and `$TMPDIR`.
+   host, not even to see what answers there: no port scans, no list of listening ports, no guessed `localhost` address. The
+   only exception is a stub server you started yourself for a case. Never use `docker`, never read or write outside `{{CHECKOUT}}` (read only), `{{WORKDIR}}` and `$TMPDIR`.
 2. **Fixture data only.** `fixtures/sample.xml` or `folio-fixtures` presets (`launch --scenario <preset>`).
    Never use a real portfolio file, real names or credentials.
 3. **No code changes, no git writes, no GitHub.** You have no GitHub credentials and need none. Findings go
