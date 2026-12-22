@@ -832,7 +832,9 @@ function CategoryEditor({
       ? t('data.taxonomies.weightRangeError')
       : weightParsed?.kind === 'nan'
         ? t('data.numberProblems.notANumber')
-        : null;
+        : weightParsed === null
+          ? t('data.numberProblems.missing')
+          : null;
   const normalizedColor = normalizeHex(v.color) ?? '#818cf8';
 
   const assignmentsMap = useMemo(() => buildVehicleAssignmentsMap(flat), [flat]);

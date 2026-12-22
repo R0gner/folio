@@ -48,9 +48,9 @@ const SECURITY_METRICS = {
           ],
   }),
   longestDrawdown: (c) => span(c.figures.longestDrawdown, c),
-  volatility: ({ figures: f, locale }) => ({
+  volatility: ({ figures: f, locale, t }) => ({
     value: percent(f.volatility, locale),
-    notes: f.volatilityAnnualized === null ? [] : [`${percent(f.volatilityAnnualized, locale)} p.a.`],
+    notes: f.volatilityAnnualized === null ? [] : [t('performance.perYear', { value: percent(f.volatilityAnnualized, locale) })],
   }),
   semiVolatility: ({ figures: f, locale }) => ({ value: percent(f.semiVolatility, locale), notes: [] }),
 } satisfies Record<string, (context: SecurityRiskContext) => RiskFigure>;

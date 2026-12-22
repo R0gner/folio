@@ -1149,6 +1149,48 @@ async function checkShareImage(browser, baseUrl, fileId, shareRoutes) {
   return (await Promise.all([combo('phone', { width: 390, height: 844 }), combo('desktop', { width: 1440, height: 900 })])).flat();
 }
 
+/** Phone: a search kept from the last visit does not take the focus, and the New period form names what is wrong. Nothing is written. */
+async function checkPhoneInputs(browser, baseUrl, fileId) {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  setTimeouts(page);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  try {
+    await page.goto(`${baseUrl}/trades`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Search', exact: true }).tap();
+    const search = page.getByRole('searchbox');
+    if (!(await search.evaluate((el) => el === document.activeElement))) problems.push('opening the search does not focus it');
+    await search.fill('e');
+    await page.reload({ waitUntil: 'load' });
+    await search.waitFor();
+    if (await search.evaluate((el) => el === document.activeElement)) problems.push('a kept search takes the focus');
+
+    await page.goto(`${baseUrl}/performance`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Custom period' }).tap();
+    await page.getByRole('button', { name: 'New period' }).tap();
+    const years = page.getByLabel('Years', { exact: true });
+    await years.fill('');
+    if ((await years.inputValue()) !== '') problems.push('Years cannot be emptied');
+    const choose = async (type) => {
+      await page.getByRole('combobox', { name: 'Type' }).tap();
+      await page.getByRole('option', { name: type, exact: true }).tap();
+    };
+    await choose('Calendar year');
+    await page.getByLabel('Year', { exact: true }).fill('20245');
+    await page.getByText('Enter a year from 1901 to 9999').waitFor();
+    await choose('From – to');
+    await page.getByLabel('From', { exact: true }).fill('2025-06-30');
+    await page.getByLabel('To', { exact: true }).fill('2025-01-01');
+    await page.getByText('The end is before the start').waitFor();
+  } catch (e) {
+    problems.push(`phone inputs: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/trades', combo: 'kept search and period form, phone', problems, violations: [] };
+}
+
 /** Earnings split by year and by month and the comparison of the years: the totals agree, and nothing scrolls sideways. */
 async function checkEarningsMatrix(browser, baseUrl, fileId) {
   const { calendar } = await api(baseUrl, `/files/${encodeURIComponent(fileId)}/dividends`);
@@ -2776,6 +2818,7 @@ try {
       security && routeList.includes('/data/securities') ? atOnce(() => checkPanes(browser, baseUrl, fileId, `/data/securities/${security}`, 'folio.mask.listWidth')) : [],
       routeList.includes('/settings') ? atOnce(() => checkTheme(browser, baseUrl, fileId, security)) : [],
       !READ_ONLY && routeList.includes('/settings') ? atOnce(() => checkRulesBar(browser, baseUrl, fileId)) : [],
+      security && !READ_ONLY && routeList.includes('/trades') ? atOnce(() => checkPhoneInputs(browser, baseUrl, fileId)) : [],
       routeList.includes('/dividends') ? atOnce(() => checkEarningsMatrix(browser, baseUrl, fileId)) : [],
       routeList.includes('/dividends') ? atOnce(() => checkEmptyPeriod(browser, baseUrl, fileId)) : [],
       launched && routeList.includes('/dividends') ? atOnce(() => checkDividendTotal(browser, baseUrl, fileId)) : [],

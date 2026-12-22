@@ -41,6 +41,12 @@ function pnlTone(value: number): 'positive' | 'negative' | 'default' {
 }
 
 /** The figures of a trade that a group has as well. */
+/** A gain or loss in its colour. */
+function Signed({ value, children }: { value: number | null; children: string }) {
+  const tone = pnlTone(value ?? 0);
+  return <span className={cn(tone === 'positive' && 'text-positive', tone === 'negative' && 'text-negative')}>{children}</span>;
+}
+
 function ProfitLoss({ of, currency }: { of: Pick<TradeItem, 'profitLoss' | 'returnPct'>; currency: string }) {
   const { locale } = usePortfolio();
   const tone = pnlTone(of.profitLoss);
@@ -354,10 +360,10 @@ function TradeSheet({
       {tr && (
         <DetailFields
           fields={[
-            { label: t('trades.pnl'), value: formatCurrency(tr.profitLoss, cur, locale, { signed: true }) },
+            { label: t('trades.pnl'), value: <Signed value={tr.profitLoss}>{formatCurrency(tr.profitLoss, cur, locale, { signed: true })}</Signed> },
             {
               label: t('trades.returnPct'),
-              value: formatPercent(tr.returnPct, locale, { signed: true, isRatio: true }),
+              value: <Signed value={tr.returnPct}>{formatPercent(tr.returnPct, locale, { signed: true, isRatio: true })}</Signed>,
             },
             { label: t('trades.irr'), value: formatIrr(tr.irr, locale) },
             { label: t('trades.start'), value: formatDate(tr.entryDate, locale) },

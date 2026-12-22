@@ -213,6 +213,7 @@
     "statusClosed": "Verkauft",
     "colTtwror": "TTWROR",
     "colIrr": "IZF",
+    "unrealizedGain": "Nicht realisierter Gewinn",
     "colUnrealized": "Nicht real.",
     "colRealized": "Realisiert",
     "colCostBasis": "Einstand",
@@ -221,6 +222,7 @@
     "colDivYieldCost": "Div % (Einst.)",
     "colFees": "Gebühren",
     "colTaxes": "Steuern",
+    "perYear": "{{value}} p. a.",
     "ttwrorAnnualized": "TTWROR p. a.",
     "holdingsGain": "Kursgewinn Bestand",
     "divYieldCost": "Dividendenrendite (Einstand)",
@@ -489,7 +491,7 @@
       },
       "rebalancing": {
         "name": "Soll und Ist",
-        "description": "Wie weit jede Kategorie von ihrem Zielgewicht entfernt ist"
+        "description": "Rebalancing: wie weit jede Kategorie von ihrem Zielgewicht entfernt ist"
       },
       "dayMovers": {
         "name": "Größte Bewegungen",
@@ -743,12 +745,12 @@
     "untilMonth": "Bis {{month}}",
     "split": {
       "label": "Spalten",
-      "total": "Summe",
+      "total": "Gesamt",
       "years": "Je Jahr",
       "months": "Monate {{year}}"
     },
     "quarterLabel": "Q{{quarter}} {{year}}",
-    "chartTitle": "Dividendenerträge",
+    "chartTitle": "Dividenden und Zinsen",
     "calendarTitle": "Zahlungskalender",
     "year": "Jahr",
     "total": "Gesamt",
@@ -814,7 +816,8 @@
     "categories": "Kategorien",
     "unassigned": "Nicht zugeordnet",
     "overAssigned": "Zu mehr als 100 % zugeordnet: {{names}}. Das zählt mit mehr als dem eigenen Wert, deshalb ergeben die Kategorien zusammen nicht den Gesamtwert.",
-    "empty": "In dieser Portfolio-Datei sind keine Klassifizierungen vorhanden",
+    "empty": "Noch keine Klassifizierung",
+    "emptyHint": "Eine Klassifizierung teilt deine Wertpapiere und Konten in Kategorien ein, zum Beispiel nach Region oder Anlageklasse.",
     "chartType": "Diagrammtyp",
     "breadcrumb": "Pfad der Aufteilung",
     "tabsLabel": "Ansichten der Allokation",
@@ -849,8 +852,8 @@
       "amount": "Betrag",
       "buy": "Kaufen {{amount}}",
       "sell": "Verkaufen {{amount}}",
-      "payIn": "Aufstocken {{amount}}",
-      "payOut": "Verringern {{amount}}",
+      "payIn": "Um {{amount}} aufstocken",
+      "payOut": "Um {{amount}} verringern",
       "keep": "Unverändert",
       "excluded": "Ausgenommen",
       "noPositions": "In dieser Klassifizierung ist nichts zugeordnet, das sich kaufen oder verkaufen lässt",
@@ -1388,7 +1391,6 @@
     }
   },
   "share": {
-    "earnings": "Dividenden und Zinsen",
     "moreYears_one": "+{{count}} weiteres Jahr",
     "moreYears_other": "+{{count}} weitere Jahre",
     "priceChange": "Veränderung im Zeitraum",
@@ -1772,6 +1774,10 @@
       "to": "Bis",
       "since": "Seit",
       "year": "Jahr"
+    },
+    "problems": {
+      "order": "Das Ende liegt vor dem Beginn",
+      "year": "Gib ein Jahr von 1901 bis 9999 ein"
     }
   },
   "errors": {
@@ -1902,7 +1908,8 @@
     "numberProblems": {
       "notANumber": "Keine gültige Zahl",
       "negative": "Darf nicht negativ sein",
-      "zero": "Muss größer als 0 sein"
+      "zero": "Muss größer als 0 sein",
+      "missing": "Gib eine Zahl ein"
     },
     "delete": "Löschen",
     "cancel": "Abbrechen",

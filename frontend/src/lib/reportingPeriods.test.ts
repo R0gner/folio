@@ -36,6 +36,9 @@ describe('periodCode (PP ReportingPeriod#getCode)', () => {
     [{ type: 'FROM_TO', from: '2024-01-01' }, null],
     [{ type: 'YEAR', year: 2024 }, 'Y2024'],
     [{ type: 'YEAR', year: 1900 }, null],
+    [{ type: 'YEAR', year: 20245 }, null],
+    [{ type: 'YEAR', year: null }, null],
+    [{ type: 'LAST_YEARS_MONTHS', years: null, months: 3 }, 'L0Y3'],
     [{ type: 'YEAR_TO_DATE' }, 'X'],
     [{ type: 'PREVIOUS_YEAR' }, 'Z'],
   ] as [Partial<PeriodDraft>, string | null][])('%j -> %s', (patch, code) => {

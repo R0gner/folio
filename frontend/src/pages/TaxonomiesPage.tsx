@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ListTree, PieChart, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { TaxonomyHistoryChart, type HistoryUnit } from '@/components/charts/TaxonomyHistoryChart';
 import { TreemapChart } from '@/components/charts/TreemapChart';
 import { DrilldownDonut } from '@/components/domain/DrilldownDonut';
@@ -31,12 +31,13 @@ import { useEditActions } from '@/hooks/useEditActions';
 import { useLinkParams } from '@/hooks/useLinkParams';
 import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
+import { useCanWrite, useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useFillViewport } from '@/hooks/useFillViewport';
 import { FROM_TABLET } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
+import { newTaxonomyPath } from '@/lib/routes';
 
 const VIEW_MODES = ['donut', 'history', 'treemap'] as const;
 type ViewMode = (typeof VIEW_MODES)[number];
@@ -49,6 +50,8 @@ const HISTORY_UNITS: readonly HistoryUnit[] = ['value', 'share'];
 
 export function TaxonomiesPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const canWrite = useCanWrite();
   const { currency, locale, setSelectedTaxonomyId, resolveActiveTaxonomy } = usePortfolio();
   const [viewMode, setViewMode] = usePersistentState<ViewMode>('folio.taxonomies.view', 'donut', {
     isValid: isOneOf(VIEW_MODES),
@@ -169,6 +172,14 @@ export function TaxonomiesPage() {
           loading={<Skeleton className="h-[340px] w-full m-3.5 md:m-0" />}
           isEmpty={() => !activeTaxonomy}
           emptyTitle={t('taxonomies.empty')}
+          emptyDescription={t('taxonomies.emptyHint')}
+          emptyAction={
+            canWrite && (
+              <Button variant="secondary" size="sm" onClick={() => navigate(newTaxonomyPath())}>
+                {t('data.taxonomies.new')}
+              </Button>
+            )
+          }
         >
           {() =>
             activeTaxonomy &&

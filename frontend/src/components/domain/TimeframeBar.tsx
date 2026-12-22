@@ -32,9 +32,11 @@ interface TimeframeBarProps {
 export function TimeframeBar({ className, layout = 'grid', day }: TimeframeBarProps) {
   const { t } = useTranslation();
   const { timeframe, setTimeframe } = usePortfolio();
-  const [explain, setExplain] = useState(false);
+  // The period chosen when the reason was asked for: another one hides it.
+  const [explainedAt, setExplainedAt] = useState<typeof timeframe | null>(null);
   const dayOffered = day?.offered ?? false;
   const dayActive = dayOffered && Boolean(day?.active);
+  const reason = day && !day.available && !dayActive ? (day.gap ? t(`live.gap.${day.gap}`) : t('day.unavailable')) : undefined;
   // The fullscreen bar (layout 'row') keeps the pills.
   const style = layout === 'grid' ? { bar: 'mt-1.5 gap-0', item: itemClass } : null;
   const pillClassName =
@@ -60,9 +62,10 @@ export function TimeframeBar({ className, layout = 'grid', day }: TimeframeBarPr
         <Button
           variant={style ? 'ghost' : dayActive ? 'pillActive' : 'pill'}
           size="pill"
-          onClick={() => (day.available ? day.open() : setExplain(!explain))}
+          onClick={() => (day.available ? day.open() : setExplainedAt(explainedAt === timeframe ? null : timeframe))}
           aria-pressed={dayActive}
           aria-disabled={!day.available && !dayActive}
+          title={reason}
           className={cn(pillClassName, style?.item(dayActive), !day.available && !dayActive && 'opacity-40')}
         >
           {t('timeframes.1D')}
@@ -73,7 +76,10 @@ export function TimeframeBar({ className, layout = 'grid', day }: TimeframeBarPr
           key={tf}
           variant={style ? 'ghost' : isActive(tf) ? 'pillActive' : 'pill'}
           size="pill"
-          onClick={() => setTimeframe(tf)}
+          onClick={() => {
+            setExplainedAt(null);
+            setTimeframe(tf);
+          }}
           aria-pressed={isActive(tf)}
           className={cn(pillClassName, style?.item(isActive(tf)))}
         >
@@ -81,9 +87,9 @@ export function TimeframeBar({ className, layout = 'grid', day }: TimeframeBarPr
         </Button>
       ))}
       <PeriodPicker pillClassName={pillClassName} pillClass={style?.item} inactive={dayActive} />
-      {explain && day && dayOffered && !day.available && !dayActive && (
+      {dayOffered && reason && explainedAt === timeframe && (
         <p role="status" className="col-span-full w-full px-1 pb-1 text-xs text-fg-muted md:px-2.5">
-          {day.gap ? t(`live.gap.${day.gap}`) : t('day.unavailable')}
+          {reason}
         </p>
       )}
     </div>

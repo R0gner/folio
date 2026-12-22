@@ -127,7 +127,7 @@ function Line({
   const { locale } = usePortfolio();
   const panelId = useId();
   const isValue = VALUES.includes(line.type);
-  const expandable = line.items.length > 0;
+  const expandable = line.items.some((item) => item.amount !== 0 || Boolean(item.currencyGain) || item.bookings.length > 0);
   const Chevron = open ? ChevronDown : ChevronRight;
 
   const content = (

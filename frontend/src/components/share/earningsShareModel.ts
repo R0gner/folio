@@ -47,7 +47,7 @@ export function earningsShareModel(report: DividendsResponse, { mode, subtitle }
     { label: t('dividends.interestLabel'), color: accent, shape: 'dot' },
   ];
   return {
-    title: t(hasInterest ? 'share.earnings' : 'dividends.dividendsLabel'),
+    title: t(hasInterest ? 'dividends.chartTitle' : 'dividends.dividendsLabel'),
     subtitle: subtitle(t(MODE_LABEL[mode])),
     figures: [
       amount(t('dividends.totalDividends'), report.totalDividends, currency),

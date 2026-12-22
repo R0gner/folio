@@ -65,7 +65,9 @@ function AttributeField({ type, text, onChange }: { type: AttributeTypeInfo; tex
   }
   const invalid = attributeValue(kind, text, language) === undefined;
   const numeric = isNumberKind(kind);
-  const label = kind === 'PERCENT' || kind === 'PERCENT_PLAIN' ? t('attributes.inPercent', { name }) : name;
+  // PP's own names often say it already: "Management Fee (percentage)".
+  const percent = (kind === 'PERCENT' || kind === 'PERCENT_PLAIN') && !/%|percent|prozent/i.test(name);
+  const label = percent ? t('attributes.inPercent', { name }) : name;
   return (
     <FormField
       label={label}

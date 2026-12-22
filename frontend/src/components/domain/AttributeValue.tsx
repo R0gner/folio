@@ -47,6 +47,8 @@ export function AttributeValue({
         return formatPrice(value, null, locale);
       case 'PERCENT':
         return formatPercent(value, locale, { isRatio: true });
+      case 'PERCENT_PLAIN':
+        return formatPercent(value, locale);
       default:
         return formatRatio(value, locale);
     }
