@@ -23,6 +23,7 @@ import dev.folio.core.model.CoreModels.PerformanceCalculation;
 import dev.folio.core.model.CoreModels.PerformanceReport;
 import dev.folio.core.model.CoreModels.RiskReport;
 import dev.folio.core.model.CoreModels.SecurityPerformanceReport;
+import dev.folio.core.model.CoreModels.RebalancingReport;
 import dev.folio.core.model.CoreModels.TaxonomiesReport;
 import dev.folio.core.model.CoreModels.TaxonomyHistoryReport;
 import dev.folio.core.model.CoreModels.TradesReport;
@@ -203,6 +204,11 @@ public class PortfolioRoutes {
 
         api.get("/api/v1/files/{id}/taxonomies", TaxonomiesReport.class, ctx ->
             reports(ctx).getTaxonomies(ctx.pathParam("id"), ctx.queryParam("filter"), asOfOrTo(ctx), currency(ctx))
+        ).query(FILTER, AS_OF, TO, CURRENCY, PRICES);
+
+        api.get("/api/v1/files/{id}/taxonomies/{taxonomyId}/rebalancing", RebalancingReport.class, ctx ->
+            reports(ctx).getRebalancing(ctx.pathParam("id"), ctx.pathParam("taxonomyId"), ctx.queryParam("filter"),
+                asOfOrTo(ctx), currency(ctx))
         ).query(FILTER, AS_OF, TO, CURRENCY, PRICES);
 
         api.get("/api/v1/files/{id}/taxonomies/{taxonomyId}/history", TaxonomyHistoryReport.class, ctx -> {

@@ -830,6 +830,58 @@ public final class CoreModels {
         Double weight
     ) {}
 
+    public record RebalancingReport(
+        String fileId,
+        String filter,
+        String currency,
+        LocalDate asOf,
+        String taxonomyId,
+        String taxonomyName,
+        /** Value of everything assigned in the taxonomy: what the target weights distribute. */
+        double totalValue,
+        double unassignedValue,
+        /** Whether the weights of the top-level categories add up to 100 %. */
+        boolean weightsComplete,
+        List<RebalancingCategory> categories,
+        List<RebalancingPosition> positions
+    ) {}
+
+    public record RebalancingCategory(
+        String id,
+        String name,
+        @Nullable String color,
+        /** Target share of the parent category. */
+        double targetWeight,
+        /** Actual share of the parent category; null while the parent is worth nothing. */
+        Double actualWeight,
+        double targetValue,
+        double actualValue,
+        /** Target minus actual value: positive = too little of it. */
+        double change,
+        /** Whether the weights of the sub-categories add up to 100 %. */
+        boolean weightsComplete,
+        List<RebalancingCategory> children
+    ) {}
+
+    public record RebalancingPosition(
+        @Doc(allowed = {"SECURITY", "ACCOUNT"}) String kind,
+        String uuid,
+        String name,
+        /** Names of its categories; empty when it is assigned to the taxonomy itself. */
+        List<String> categories,
+        double value,
+        /** False when PP's "used for rebalancing" is off for it: it keeps its value. */
+        boolean included,
+        /** Amount to buy (positive) or sell (negative); null when not included. */
+        Double change,
+        /** The same in shares at the price of the day; null without a price and for accounts. */
+        Double changeShares,
+        /** False when the targets cannot all be met; the amount is then the closest solution. */
+        boolean exact,
+        /** True when other amounts would meet the targets just as well. */
+        boolean ambiguous
+    ) {}
+
     public record TaxonomyHistoryReport(
         String fileId,
         String filter,

@@ -147,6 +147,8 @@ class FileOpsTest {
             assertEquals(sec, app.tool("folio_get_instrument", "{\"fileId\":\"sample\",\"uuid\":\"" + sec + "\"}")
                 .get("security").get("uuid").asText());
             assertTrue(app.tool("folio_list_dividends", "{\"fileId\":\"sample\"}").has("payments"));
+            assertEquals(app.get("/api/v1/files/sample/taxonomies/" + tax + "/rebalancing"), app.tool("folio_get_rebalancing",
+                "{\"fileId\":\"sample\",\"taxonomyId\":\"" + tax + "\"}"));
             assertEquals(tax, app.tool("folio_get_taxonomy_history",
                 "{\"fileId\":\"sample\",\"taxonomyId\":\"" + tax + "\"}").get("taxonomyId").asText());
             JsonNode file = app.tool("folio_create_file", "{\"name\":\"Agent\",\"format\":\"xml\"}");

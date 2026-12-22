@@ -896,6 +896,36 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
 ```
 *Note:* `positions` lists all securities (`type: "security"`) and accounts (`type: "account"`) directly assigned to that category node (sorted descending by `marketValue`, in the active reporting `currency`, respecting `filter`). Multi-level taxonomies populate `children` (with their own `actualValue` and `positions`) as well as any direct `positions` at every level, including the `Unassigned` (`"$unassigned$"`) node when present. Like PP's taxonomy view, negative positions (loans, overdrawn accounts) count with their negative value, so top-level `actualWeight`s (including `Unassigned`, which can itself be negative) add up to 1 of the net `totalValue`; a single category can then exceed 100 %.
 
+### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/rebalancing`
+Query params: `filter`, `to` (or `asOf`), `currency`. MCP: `folio_get_rebalancing`.
+
+Target against actual value of every category, and what to buy or sell to get there, like PP's rebalancing view. The amounts per security come from PP's solver (`Rebalancer`). Nothing is booked. An unknown taxonomy is `404 taxonomy-not-found`.
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "asOf": "2026-12-09",
+  "taxonomyId": "f4c1a2b3-...",
+  "taxonomyName": "Asset Classes",
+  "totalValue": 30000.0,
+  "unassignedValue": 0.0,
+  "weightsComplete": true,
+  "categories": [
+    { "id": "cat-uuid-1", "name": "Equity", "color": "#4f46e5", "targetWeight": 0.5, "actualWeight": 0.66666667, "targetValue": 15000.0, "actualValue": 20000.0, "change": -5000.0, "weightsComplete": true, "children": [] }
+  ],
+  "positions": [
+    { "kind": "SECURITY", "uuid": "c770a389-...", "name": "World ETF", "categories": ["Equity"], "value": 20000.0, "included": true, "change": -5000.0, "changeShares": -50.0, "exact": true, "ambiguous": false }
+  ]
+}
+```
+- `totalValue` is the value of everything assigned; `unassignedValue` is left out of the targets.
+- `targetWeight` and `actualWeight` are shares of the parent category. Securities assigned to a category beside its sub-categories are taken off before the rest is shared out, so `targetValue` can differ from `targetWeight` × the parent's target.
+- `change` is target minus actual: positive = buy, negative = sell. The amounts of the categories are independent of whether a security can move them.
+- `weightsComplete: false`: the weights of the (sub-)categories do not add up to 100 %, so the amounts do not cancel out.
+- `positions` has one entry per security or cash account, buys first; what is neither held nor to be traded is left out. `included: false` is PP's "used for rebalancing" switched off: the position keeps its value and the others make up for it.
+- `exact: false`: the targets cannot all be met, the amounts are the closest solution. `ambiguous: true`: several distributions meet the targets, for example two funds in one category; PP picks an even one.
+
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`
 Query params: `filter`, `from`, `to`, `currency`.
 
@@ -1751,7 +1781,7 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`, as is an unknown file id, resource or prompt; failures of a known tool are a result with `isError: true`. The request body is limited to 1 MB like every JSON body: a larger one is error `-32600` "Request too large" (import bigger CSV/PDF files with the REST multipart upload).
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_get_live_quotes`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_performance_calculation`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_list_security_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_list_fees`, `folio_list_taxes`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_client_filters`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_get_live_quotes`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_performance_calculation`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_list_security_performance`, `folio_get_instrument`, `folio_list_dividends`, `folio_list_fees`, `folio_list_taxes`, `folio_get_rebalancing`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_client_filters`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
 - `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).
