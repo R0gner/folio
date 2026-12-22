@@ -73,7 +73,11 @@
     "reset": "Reset",
     "categoriesMore": "{{first}} +{{count}}",
     "more": "More",
-    "pageActions": "Actions"
+    "pageActions": "Actions",
+    "hideAmounts": "Hide amounts",
+    "showAmounts": "Show amounts",
+    "amountsHidden": "Amounts are hidden",
+    "amountsHiddenHint": "Editing needs visible amounts and share counts."
   },
   "timeframes": {
     "1M": "1M",

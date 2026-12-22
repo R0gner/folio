@@ -4,6 +4,7 @@ import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, Change, InstrumentsResponse, PlanState } from '@/api/types';
 import { SecurityField } from '@/components/domain/SecurityPicker';
+import { AmountsGate } from '@/components/maintenance/AmountsGate';
 import { AccountSelect, EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -179,7 +180,7 @@ function PlanEditor({
   onClosed: () => void;
 }) {
   const { t } = useTranslation();
-  const { selectedFileId, locale } = usePortfolio();
+  const { selectedFileId, locale, language, amountsHidden } = usePortfolio();
   const mutation = useDataChangesMutation();
   const execute = useDataChangesMutation();
   const writeLock = useWriteLockReason();
@@ -206,12 +207,14 @@ function PlanEditor({
     }),
     [plan, firstDepot, locale],
   );
-  const draft = useDraft<PlanValues>(`folio.draft.${selectedFileId}.plan.${locale}.${target}`, stored);
+  const draft = useDraft<PlanValues>(`folio.draft.${selectedFileId}.plan.${language}.${target}`, stored);
   const v = draft.values;
 
   if (!isNew && !plan) {
     return <MutationError mutation={{ isError: true, error: new Error(t('data.plans.notFound')) }} />;
   }
+
+  if (plan && amountsHidden) return <AmountsGate title={plan.name} />;
 
   const securityPlan = v.type === 'PURCHASE_OR_DELIVERY';
   const every = parseWholeNumber(v.every);

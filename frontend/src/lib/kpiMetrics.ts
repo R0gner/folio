@@ -1,13 +1,13 @@
 import type { TFunction } from 'i18next';
 import type { OverviewResponse } from '@/api/types';
 import { dayChangeText } from '@/lib/dayChange';
-import { formatCurrency, formatDate, formatIrr, formatPercent, type SupportedLocale } from '@/lib/format';
+import { formatCurrency, formatDate, formatIrr, formatPercent, type DisplayLocale } from '@/lib/format';
 
 type Kpis = OverviewResponse['kpis'];
 
 export interface KpiContext {
   report: OverviewResponse;
-  locale: SupportedLocale;
+  locale: DisplayLocale;
   t: TFunction;
 }
 

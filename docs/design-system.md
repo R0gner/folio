@@ -66,6 +66,7 @@ Light mode uses a warm Notion-inspired palette (`:root`); Dark mode uses a Linea
 - **Fonts:** `Inter` (`--font-sans`) for UI; `JetBrains Mono` (`--font-mono`) for ISIN/WKN, hex codes, API key hints, backup IDs, and SHA-256 digests.
 - **Mandatory `tabular-nums`:** Every currency amount, percentage, share count, date, and counter carries `tabular-nums` so table columns and live chart scrubbers never jitter.
 - **Numbers by meaning:** An amount of money goes through `formatCurrency`, a share count through `formatShares`, a price per share (quote, purchase price, dividend per share) through `formatPrice`, a percentage through `formatPercent`; chart axes through `formatCompactAxis` (amounts), `formatPriceAxis` (prices) or `formatPercentAxis`. The formatter is what tells an amount from a price, so the wrong one shows a value that should be hidden, or hides one that should show (convention rule `intl-only-in-format`).
+- **Hidden amounts (privacy mode):** `locale` from `usePortfolio()` carries the mode, so the formatters hide amounts and share counts by themselves and charts redraw. Count nouns go through `shareCountText` (singular would tell one share from many), a mask that opens a stored object with amounts shows `<AmountsGate>`, and everything that is not formatting (typed numbers, draft keys, requests) uses `language`. `./verify e2e --privacy` proves that no route leaks an amount.
 
 | Role | Classes | Usage |
 |---|---|---|

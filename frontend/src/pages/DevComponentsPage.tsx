@@ -22,6 +22,7 @@ import { DonutChart } from '@/components/charts/DonutChart';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
+import { AmountsToggle } from '@/components/layout/AmountsToggle';
 import { MobileFilterSheet } from '@/components/layout/MobileFilterSheet';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -261,7 +262,7 @@ const MASK_DEMO_ITEMS = [
 ] as const;
 
 export function DevComponentsPage() {
-  const { theme, toggleTheme, locale, setLocale } = usePortfolio();
+  const { theme, toggleTheme, language, setLocale } = usePortfolio();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
   const tab: GalleryTab = isGalleryTab(rawTab) ? rawTab : 'foundations';
@@ -282,7 +283,7 @@ export function DevComponentsPage() {
 
         <div className="flex items-center gap-2 shrink-0">
           <SegmentedControl
-            value={locale}
+            value={language}
             onValueChange={setLocale}
             ariaLabel="Language"
             size="sm"
@@ -823,7 +824,7 @@ function PrimitivesTab() {
         </CardContent>
       </PageSection>
 
-      <PageSection title="Navigation & Actions — PageTabs, SegmentedControl, TimeframeBar, PageMenu & Fab">
+      <PageSection title="Navigation & Actions — PageTabs, SegmentedControl, TimeframeBar, PageMenu, AmountsToggle & Fab">
         <CardContent className="space-y-4">
           <p className="text-xs text-fg-muted">
             <code>PageTabs</code> switch views of a page (gliding underline, swipe on phones).{' '}
@@ -873,6 +874,7 @@ function PrimitivesTab() {
               fab={false}
               onClick={() => setActionMsg('PrimaryAction triggered (desktop header button)')}
             />
+            <AmountsToggle />
             <PageMenu
               label="Sample contextual actions"
               actions={[

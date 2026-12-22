@@ -4,6 +4,7 @@ import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountsResponse, InstrumentsResponse, TransactionDraft, WriteWarning } from '@/api/types';
 import { SecurityField } from '@/components/domain/SecurityPicker';
+import { AmountsGate } from '@/components/maintenance/AmountsGate';
 import { AccountSelect, EditorPane, FieldRow, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -171,7 +172,7 @@ function BookingForm({
   title?: string;
 }) {
   const { t } = useTranslation();
-  const { locale, selectedFileId, selectedFile } = usePortfolio();
+  const { locale, language, amountsHidden, selectedFileId, selectedFile } = usePortfolio();
   const mutation = useDataChangesMutation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isNew = target === NEW;
@@ -193,7 +194,7 @@ function BookingForm({
   }, [stored, isNew, locale, params, accounts.portfolios, accounts.accounts, instruments.instruments]);
 
   // Numbers are kept as typed, so the key carries the UI language: another language starts from the stored values.
-  const draft = useDraft<BookingValues>(`folio.draft.${selectedFileId}.tx.${locale}.${target}${isNew ? `.${params.toString()}` : ''}`, initial);
+  const draft = useDraft<BookingValues>(`folio.draft.${selectedFileId}.tx.${language}.${target}${isNew ? `.${params.toString()}` : ''}`, initial);
   const v = draft.values;
   const f = fieldsOf(v.type);
 
@@ -256,6 +257,9 @@ function BookingForm({
   const typeChoices = isNew ? BOOKING_GROUPS : [groupOf(v.type)];
   const activeOrSelected = <T extends { uuid: string; retired: boolean }>(items: readonly T[], selected: string) =>
     items.filter((i) => !i.retired || i.uuid === selected);
+  const heading = title ?? `${t(`transactions.types.${v.type}`)} · ${security?.name ?? bookingAccount?.name ?? ''}`;
+  if (stored && amountsHidden) return <AmountsGate variant="detail" title={heading} />;
+
   const amountLabel = `${t(f.price ? 'data.transactions.total' : 'transactions.amount')}${bookingCurrency ? ` (${bookingCurrency})` : ''}`;
 
   return (
@@ -263,7 +267,7 @@ function BookingForm({
       <EditorPane
         formId="booking-editor"
         variant="detail"
-        title={title ?? `${t(`transactions.types.${v.type}`)} · ${security?.name ?? bookingAccount?.name ?? ''}`}
+        title={heading}
         subtitle={
           !isNew && (
             <p className="text-xs text-fg-muted mt-0.5 tabular-nums">{formatDate(stored!.date, locale)}</p>

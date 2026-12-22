@@ -41,6 +41,7 @@ import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '
 import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
+import { shareCountText } from '@/lib/shareCount';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 
 const TX_FIELDS = ['date', 'type', 'portfolio', 'account', 'shares', 'fees', 'taxes', 'amount'] as const;
@@ -394,7 +395,7 @@ export function InstrumentDetailPage() {
           <KpiCard
             label={t('instrument.marketValue')}
             value={formatCurrency(pos?.marketValue, activeCurrency, locale)}
-            subValue={pos ? t('instrument.shareCount', { count: pos.shares, shares: formatShares(pos.shares, locale) }) : undefined}
+            subValue={pos ? shareCountText(pos.shares, t, locale) : undefined}
             loading={isInitialLoading}
           />
           <KpiCard
@@ -598,7 +599,7 @@ export function InstrumentDetailPage() {
                       </div>
                       {tx.shares !== null && tx.shares !== 0 && (
                         <div className="text-xs text-fg-muted tabular-nums">
-                          {t('instrument.shareCount', { count: tx.shares, shares: formatShares(tx.shares, locale) })}
+                          {shareCountText(tx.shares, t, locale)}
                         </div>
                       )}
                     </>
@@ -626,7 +627,7 @@ export function InstrumentDetailPage() {
                         {[
                           tx.accountName || tx.portfolioName,
                           tx.shares !== null && tx.shares !== 0
-                            ? t('instrument.shareCount', { count: tx.shares, shares: formatShares(tx.shares, locale) })
+                            ? shareCountText(tx.shares, t, locale)
                             : null,
                         ]
                           .filter(Boolean)

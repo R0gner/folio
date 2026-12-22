@@ -1,7 +1,7 @@
 import type { IsoDate } from '@/api/types';
 import { BELOW_TABLET, FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
 import { isoDateDayNumber } from '@/lib/dates';
-import { formatAxisDate, type SupportedLocale } from '@/lib/format';
+import { formatAxisDate, type DisplayLocale } from '@/lib/format';
 
 type Unit = 'day' | 'month' | 'year';
 
@@ -30,7 +30,7 @@ const EDGE_SHARE = 0.04;
  * months on medium ones ("Jun 26"), years on long ones ("2026"). Labels sit on the first day of each
  * period; none close to either end, so the plot can run to the edges.
  */
-export function timeAxisLabels(dates: IsoDate[], locale: SupportedLocale, axisWidthPx: number) {
+export function timeAxisLabels(dates: IsoDate[], locale: DisplayLocale, axisWidthPx: number) {
   const parts = dates.map((iso) => ({
     y: Number(iso.slice(0, 4)),
     m: Number(iso.slice(5, 7)),

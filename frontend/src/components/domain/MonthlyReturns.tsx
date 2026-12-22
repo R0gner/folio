@@ -6,7 +6,7 @@ import { ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useMonthlyReturnsQuery } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
-import { formatPercent, formatShortMonth, type SupportedLocale } from '@/lib/format';
+import { formatPercent, formatShortMonth, type DisplayLocale } from '@/lib/format';
 
 type YearReturns = MonthlyReturnsResponse['years'][number];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
@@ -21,7 +21,7 @@ function tint(value: number | null): string | undefined {
   return `color-mix(in srgb, var(--folio-${value > 0 ? 'positive' : 'negative'}) ${Math.round(strength)}%, transparent)`;
 }
 
-const cellPercent = (value: number, locale: SupportedLocale) =>
+const cellPercent = (value: number, locale: DisplayLocale) =>
   formatPercent(value, locale, { isRatio: true, fractionDigits: Math.abs(value) >= 1 ? 0 : 1 });
 
 /**

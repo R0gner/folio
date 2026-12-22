@@ -19,6 +19,7 @@ import { usePageActions } from '@/hooks/usePageActions';
 import { useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
 import { useSortState } from '@/hooks/useSort';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
+import { shareCountText } from '@/lib/shareCount';
 import { TRANSACTION_TYPE_FILTERS } from '@/lib/transactionTypes';
 
 const SORT_FIELDS = ['date', 'type', 'security', 'account', 'shares', 'amount'] as const;
@@ -148,7 +149,7 @@ export function TransactionsPage() {
         </div>
         {tx.shares !== null && tx.shares !== 0 && (
           <div className="text-[11px] text-fg-muted tabular-nums">
-            {t('instrument.shareCount', { count: tx.shares, shares: formatShares(tx.shares, locale) })}
+            {shareCountText(tx.shares, t, locale)}
           </div>
         )}
       </>

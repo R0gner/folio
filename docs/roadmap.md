@@ -48,6 +48,7 @@ The rules for masks, ⋯ menus and primary actions are [AGENTS.md](../AGENTS.md)
 
 - **On-Demand Intraday Quotes:** near-time quotes from the quote feeds of the file, loaded only while somebody looks and kept strictly in memory, never in the portfolio file ([ADR 0008](adr/0008-live-quotes.md)). The API and MCP side is there (`GET /api/v1/files/{id}/live`); the web UI follows.
 - **Saved Filters:** Read and expose PP's native saved `CLIENT_FILTER_DEFINITIONS` (category filter and custom reporting periods shipped in `v0.2.8`).
+- **Privacy mode (done):** one switch hides all amounts and share counts on this device; percentages, returns and prices stay.
 - **Live Day View & Benchmarks:** Intraday P&L, top daily movers, and benchmark / CPI chart overlays.
 
 ---
@@ -72,7 +73,6 @@ Dashboards are Folio's own and live beside the portfolio file ([ADR 0007](adr/00
 
 Collected ideas without a version yet; inspired partly by Parqet's demo.
 
-- **Privacy mode:** global toggle that hides all absolute amounts and shows only relative values (percentages, shares, returns), like the privacy switch in banking apps. Lets you show your allocation to others without revealing how much is invested.
 - **Share button per view:** a share action on individual charts and views (allocation donut with its legend table, dividends chart, performance chart on the overview, …). It opens a share screen with a generated image laid out for sharing rather than a literal screenshot: lists are expanded (up to a limit) even if the page needs scrolling. The share screen has a Privacy toggle with live preview, then copy or share the image. Rolled out view by view, each with its own layout.
 - **Customizable sidebar:** reorder views, hide or show them, add, rename, reorder and delete the section headings (the shipped sections become presets). Combined with configurable dashboards (`v0.5`), every user-built dashboard becomes a page of its own in the sidebar. Curated detail pages (security, account) stay fixed.
 - **Wertpapier-/Firmenlogos:** show company logos on security pages and in lists. Needs source research first: free, reliable logo sources/APIs, their licensing, and caching in the data folder. PP's own built-in `Logo` image attribute serves as fallback and override.

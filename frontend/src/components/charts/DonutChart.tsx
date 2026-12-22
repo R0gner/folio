@@ -3,7 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatPercent } from '@/lib/format';
-import type { SupportedLocale } from '@/lib/format';
+import type { DisplayLocale } from '@/lib/format';
 import { EChart, type ChartPoint } from './EChart';
 import { CHART_PALETTE, getChartThemeTokens } from './chartTheme';
 
@@ -240,7 +240,7 @@ function useRoomForLabels(ref: RefObject<HTMLDivElement | null>, enabled: boolea
   return roomy;
 }
 
-function outsideLabels(tokens: ReturnType<typeof getChartThemeTokens>, locale: SupportedLocale) {
+function outsideLabels(tokens: ReturnType<typeof getChartThemeTokens>, locale: DisplayLocale) {
   return {
     // Thinner slices and labels that would still collide after ECharts shifts them show in the center on hover.
     minShowLabelAngle: 4,

@@ -44,7 +44,7 @@ function FilterControls({ filters }: { filters: boolean }) {
             size="sm"
             aria-label={t('controls.portfolioFile')}
             title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
-            className="max-w-[170px]"
+            className="max-w-24 lg:max-w-[170px]"
           >
             <SelectValue />
           </SelectTrigger>
@@ -61,7 +61,7 @@ function FilterControls({ filters }: { filters: boolean }) {
       {filters && (
       <>
       <Select value={depotFilter} onValueChange={setDepotFilter}>
-        <SelectTrigger size="sm" aria-label={t('controls.depotFilter')} className="max-w-[200px]">
+        <SelectTrigger size="sm" aria-label={t('controls.depotFilter')} className="max-w-28 lg:max-w-[200px]">
           <SelectValue placeholder={t('controls.allDepots')} />
         </SelectTrigger>
         <SelectContent>
@@ -206,7 +206,7 @@ export function GlobalControls({ layout, onOpenImport, scope = 'analysis' }: Con
       className={cn(
         layout === 'mobile'
           ? 'flex flex-col gap-4'
-          : 'flex items-center gap-3 flex-wrap justify-end',
+          : 'flex items-center gap-2 lg:gap-3 justify-end',
       )}
     >
       {layout === 'desktop' && scope !== 'app' && (

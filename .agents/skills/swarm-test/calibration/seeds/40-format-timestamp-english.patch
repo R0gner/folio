@@ -1,9 +1,9 @@
 diff --git a/frontend/src/lib/format.ts b/frontend/src/lib/format.ts
-index df0cae5..1085eb0 100644
+index c417273..504558d 100644
 --- a/frontend/src/lib/format.ts
 +++ b/frontend/src/lib/format.ts
-@@ -346,7 +346,7 @@ export function formatAxisDate(isoDate: IsoDate, locale: SupportedLocale, unit:
- export function formatTimestamp(iso: string, locale: SupportedLocale, withSeconds = false): string {
+@@ -382,7 +382,7 @@ export function formatAxisDate(isoDate: IsoDate, locale: DisplayLocale, unit: 'd
+ export function formatTimestamp(iso: string, locale: DisplayLocale, withSeconds = false): string {
    const parsed = parseTimestamp(iso);
    if (Number.isNaN(parsed.getTime())) return iso;
 -  return dateFormat(resolveIntlLocale(locale), {

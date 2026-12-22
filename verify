@@ -6,6 +6,7 @@
 #   ./verify e2e [args] every route x phone/desktop x light/dark on a fixtures scenario: console errors,
 #                       failed API calls, axe-core (needs Java 21 + Chromium, ~45 s; not in `all`, CI runs it
 #                       in the Docker image job and nightly). Args go to frontend/scripts/e2e-smoke.mjs.
+#                       With --privacy instead: no amount or share count leaks while amounts are hidden (e2e-privacy.mjs).
 #                       Serialized per host with flock when available (parallel worktrees share the host).
 #   ./verify swarm      swarm-test tooling: queue/lease/budget/filing unit tests, calibration seeds apply (~1 s)
 #   ./verify backend    JUnit suite incl. golden reports, write properties, operation input types and
@@ -43,9 +44,11 @@ e2e() {
     export FOLIO_E2E_LOCKED=1
     exec flock -o "$lock" "$0" e2e "$@"
   fi
-  echo "== e2e smoke"
+  local script=e2e-smoke.mjs
+  if [ "${1:-}" = "--privacy" ]; then script=e2e-privacy.mjs; shift; fi
+  echo "== ${script%.mjs}"
   (cd backend && ./gradlew --no-daemon --quiet installDist)
-  (cd frontend && { [ -d node_modules ] || npm ci; } && npm run --silent build >/dev/null && node scripts/e2e-smoke.mjs "$@")
+  (cd frontend && { [ -d node_modules ] || npm ci; } && npm run --silent build >/dev/null && node "scripts/$script" "$@")
 }
 
 backend_deep() {

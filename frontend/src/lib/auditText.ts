@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { parseIsoDate } from '@/lib/dates';
-import { formatPlainNumber, type SupportedLocale } from '@/lib/format';
+import { formatPlainNumber, type DisplayLocale } from '@/lib/format';
 import { formatNumberInput } from '@/lib/numberInput';
 import type { AuditChange, AuditEntry, IsoDate } from '@/api/types';
 
@@ -101,7 +101,7 @@ function columnName(id: string, t: TFunction): string {
 }
 
 /** One recorded field as "Name: old → new", "Hinzugefügt: Bayer" (no old value) or just the label. */
-export function valueLine(v: AuditChange['values'][number], t: TFunction, locale: SupportedLocale = 'de'): string {
+export function valueLine(v: AuditChange['values'][number], t: TFunction, locale: DisplayLocale = 'de'): string {
   const label = t(`activity.fields.${v.field}`, { defaultValue: v.field });
   const show = (s: string | null) => {
     if (s === 'true') return t('activity.yes');

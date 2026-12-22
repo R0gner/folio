@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import type { IsoDate } from '@/api/types';
+import { shareCountText } from '@/lib/shareCount';
+import { translator } from '@/lib/testI18n';
 import {
+  areAmountsHidden,
+  displayLocale,
   escapeHtml,
   formatBytes,
   formatCompactAxis,
@@ -196,5 +200,48 @@ describe('prices per share and plain numbers', () => {
   test('plain numbers are grouped with at most two decimals', () => {
     expect(formatPlainNumber(1000.505, 'de')).toBe('1.000,51');
     expect(formatPlainNumber(-1000.5, 'en')).toBe('-1,000.5');
+  });
+});
+
+describe('hidden amounts (privacy mode)', () => {
+  const values = [0.004, 1, 9.99, 1234.5, 1_234_567.891, -0.5, -1234.5];
+  const formatters = {
+    currency: (v: number, l: 'de-x-private' | 'en-x-private') => formatCurrency(v, 'EUR', l),
+    signed: (v: number, l: 'de-x-private' | 'en-x-private') => formatCurrency(v, 'JPY', l, { signed: true }),
+    compact: (v: number, l: 'de-x-private' | 'en-x-private') => formatCurrency(v, 'USD', l, { compact: true }),
+    axis: (v: number, l: 'de-x-private' | 'en-x-private') => formatCompactAxis(v, 'EUR', l),
+    shares: (v: number, l: 'de-x-private' | 'en-x-private') => formatShares(v, l),
+    signedShares: (v: number, l: 'de-x-private' | 'en-x-private') => formatSignedShares(v, l),
+    plain: (v: number, l: 'de-x-private' | 'en-x-private') => formatPlainNumber(v, l),
+  };
+  test.each(Object.entries(formatters))('%s shows neither digits nor size', (_, format) => {
+    for (const locale of ['de-x-private', 'en-x-private'] as const) {
+      for (const v of values) {
+        expect(format(v, locale)).toBe(format(v * 10, locale));
+        expect(format(v, locale)).not.toMatch(/\d/);
+      }
+    }
+  });
+  test('the sign of a gain or loss stays, and a missing value stays a dash', () => {
+    expect(formatCurrency(5, 'EUR', 'de-x-private', { signed: true })).toBe('+•••');
+    expect(formatCurrency(-5, 'EUR', 'en-x-private')).toBe('-•••');
+    expect(formatCurrency(null, 'EUR', 'de-x-private')).toBe('—');
+  });
+  test('prices, percentages and dates read as in the plain language', () => {
+    expect(formatPrice(12.5, 'EUR', 'de-x-private')).toBe(formatPrice(12.5, 'EUR', 'de'));
+    expect(formatPriceAxis(12.5, 'EUR', 'de-x-private')).toBe(formatPriceAxis(12.5, 'EUR', 'de'));
+    expect(formatPercent(0.125, 'de-x-private', { isRatio: true })).toBe(formatPercent(0.125, 'de', { isRatio: true }));
+    expect(formatIrr(150, 'de-x-private')).toBe(formatIrr(150, 'de'));
+    expect(formatDate(d('2025-03-01'), 'de-x-private')).toBe(formatDate(d('2025-03-01'), 'de'));
+  });
+  test('one share reads like many', async () => {
+    const t = await translator('en');
+    expect(shareCountText(1, t, 'en')).toBe('1 Share');
+    expect(shareCountText(1, t, 'en-x-private')).toBe(shareCountText(10, t, 'en-x-private'));
+  });
+  test('the display locale carries language and mode', () => {
+    expect(displayLocale('de', false)).toBe('de');
+    expect(areAmountsHidden(displayLocale('de', true))).toBe(true);
+    expect(areAmountsHidden('en')).toBe(false);
   });
 });

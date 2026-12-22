@@ -832,11 +832,11 @@ export function useInfiniteAuditLogQuery(pageSize = 50) {
 }
 
 export function useAccountingRulesQuery() {
-  const { selectedFileId, locale } = usePortfolio();
+  const { selectedFileId, language } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['accounting-rules', selectedFileId, locale],
-    queryFn: () => api.getAccountingRules(selectedFileId!, locale),
+    queryKey: ['accounting-rules', selectedFileId, language],
+    queryFn: () => api.getAccountingRules(selectedFileId!, language),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 5 * 60_000,
   });
@@ -861,7 +861,7 @@ export function useSaveAccountingRulesMutation() {
 }
 
 export function useImportMutation() {
-  const { selectedFileId, locale } = usePortfolio();
+  const { selectedFileId, language } = usePortfolio();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (params: {
@@ -884,7 +884,7 @@ export function useImportMutation() {
           accountUuid: params.accountUuid,
           skipDuplicates: params.skipDuplicates,
           source: 'web-ui',
-          language: locale,
+          language,
         });
       }
       return api.importPdf(selectedFileId, {

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { ReportingPeriod, ReportingPeriodType } from '@/api/types';
-import { formatDate, type SupportedLocale } from '@/lib/format';
+import { formatDate, type DisplayLocale } from '@/lib/format';
 
 /** Types a user can add; PAST/FUTURE are PP dashboard-only periods. */
 export const PERIOD_FORM_TYPES = [
@@ -72,7 +72,7 @@ export function periodCode(d: PeriodDraft): string | null {
 }
 
 /** Full label, as in the picker list ("Letzte 1 Jahr 6 Monate", "Seit 01. März 2020"). */
-export function periodLabel(p: ReportingPeriod, t: TFunction, locale: SupportedLocale): string {
+export function periodLabel(p: ReportingPeriod, t: TFunction, locale: DisplayLocale): string {
   const { params } = p;
   switch (p.type) {
     case 'LAST_YEARS_MONTHS': {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Eye, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
@@ -40,6 +40,7 @@ import {
 } from '@/lib/routes';
 import { consumeSharedFiles, onLaunchedFiles, readSharedStatus } from '@/lib/sharedFiles';
 import { GlobalControls, SettingsControls } from './GlobalControls';
+import { AmountsToggle } from './AmountsToggle';
 import { MobileFilterSheet } from './MobileFilterSheet';
 
 const SECTION_ROUTES = NAV_SECTIONS.map((section) => ({
@@ -229,7 +230,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { authMode } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { detailTitle, largeTitleInView, scrolledSectionTitle, selectedFileId } = usePortfolio();
+  const { detailTitle, largeTitleInView, scrolledSectionTitle, selectedFileId, amountsHidden, setAmountsHidden } = usePortfolio();
   useStaleScopeReset();
   // Every route restores its scroll position on Back/Forward once its data is in (#475, #488, #504): owned
   // here so a new page or mask cannot forget it.
@@ -255,6 +256,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const noticeBadge = useNoticeBadge();
   const canWrite = useCanWrite();
   const [pageActions, setPageActions] = useState<readonly PageAction[]>([]);
+  // Below lg the eye's place in the ⋯ menu; from lg it has its own button.
+  const menuActions = useMemo<readonly PageAction[]>(
+    () => [
+      ...pageActions,
+      {
+        id: 'toggle-amounts',
+        label: t(amountsHidden ? 'controls.showAmounts' : 'controls.hideAmounts'),
+        icon: amountsHidden ? Eye : EyeOff,
+        group: 'app',
+        onSelect: () => setAmountsHidden(!amountsHidden),
+      },
+    ],
+    [pageActions, amountsHidden, setAmountsHidden, t],
+  );
   const pageActionsContext = useMemo(() => ({ setActions: setPageActions }), []);
   const [closedSections, setClosedSections] = usePersistentState<NavSection[]>(
     'folio.nav.closedSections',
@@ -590,7 +605,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           {/* Desktop Global Controls */}
-          <div className="hidden md:flex items-center justify-end gap-3 min-w-0 shrink-0">
+          <div className="hidden md:flex items-center justify-end gap-2 lg:gap-3 min-w-0 shrink-0">
             {IS_DEMO_MODE && (
               <Badge variant="accent" className="shrink-0">
                 {t('controls.demoBadge')}
@@ -604,66 +619,59 @@ export function AppShell({ children }: { children: ReactNode }) {
                 openImportWith();
               }}
             />
-            <PageActionBar actions={pageActions} />
+            {(fromDesktop || amountsHidden) && <AmountsToggle className="-mx-1" />}
+            <PageActionBar actions={fromDesktop ? pageActions : menuActions} />
           </div>
 
           {/* Mobile split controls: scope (sliders: which accounts/depots) + more (import, quotes, language). The funnel belongs to list filters. */}
-          {(() => {
-            const showMore = barScope !== 'app' || pageActions.length > 0 || authMode === 'password';
-            return (
-              <div className="flex md:hidden items-center gap-0.5 shrink-0">
-                <MobileFilterSheet scope={barScope} onOpen={dismissAllChartTooltips} />
+          <div className="flex md:hidden items-center gap-0.5 shrink-0">
+            <MobileFilterSheet scope={barScope} onOpen={dismissAllChartTooltips} />
 
-                {showMore && (
-                  <BottomSheet
-                    open={settingsDrawerOpen}
-                    onOpenChange={handleSettingsOpenChange}
-                    phoneOnly
-                    title={t('controls.more')}
-                    trigger={
-                      <Button variant="ghost" size="icon" aria-label={t('controls.more')} className="h-11 w-11 text-fg-muted hover:text-fg">
-                        <EllipsisVertical className="h-4 w-4" />
-                      </Button>
-                    }
-                  >
-                    {/* One ⋯ on phones: the page's own actions (edit, new …) above the app-wide ones. */}
-                    {pageActions.length > 0 && (
-                      <div className={cn('-mx-1 space-y-0.5', (barScope !== 'app' || authMode === 'password') && 'mb-3 pb-3 border-b border-border')}>
-                        {pageActions.map(({ id, label, icon: Icon, onSelect, group }, i) => (
-                          <div key={id}>
-                            {i > 0 && group !== pageActions[i - 1]?.group && (
-                              <div role="separator" className="my-1.5 border-t border-border" />
-                            )}
-                            <button
-                              type="button"
-                              data-action={id}
-                              onClick={() => {
-                                setSettingsDrawerOpen(false);
-                                onSelect();
-                              }}
-                              className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-left text-fg hover:bg-surface-hover active:bg-surface-hover cursor-pointer"
-                            >
-                              {Icon && <Icon className="h-4 w-4 text-fg-muted shrink-0" aria-hidden="true" />}
-                              <span className="truncate">{label}</span>
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+            {amountsHidden && <AmountsToggle />}
+            <BottomSheet
+              open={settingsDrawerOpen}
+              onOpenChange={handleSettingsOpenChange}
+              phoneOnly
+              title={t('controls.more')}
+              trigger={
+                <Button variant="ghost" size="icon" aria-label={t('controls.more')} className="h-11 w-11 text-fg-muted hover:text-fg">
+                  <EllipsisVertical className="h-4 w-4" />
+                </Button>
+              }
+            >
+              {/* One ⋯ on phones: the page's own actions (edit, new …) above the app-wide ones. */}
+              <div className={cn('-mx-1 space-y-0.5', (barScope !== 'app' || authMode === 'password') && 'mb-3 pb-3 border-b border-border')}>
+                {menuActions.map(({ id, label, icon: Icon, onSelect, group }, i) => (
+                  <div key={id}>
+                    {i > 0 && group !== menuActions[i - 1]?.group && (
+                      <div role="separator" className="my-1.5 border-t border-border" />
                     )}
-                    <SettingsControls
-                      layout="mobile"
-                      scope={barScope}
-                      onOpenImport={() => {
+                    <button
+                      type="button"
+                      data-action={id}
+                      onClick={() => {
                         setSettingsDrawerOpen(false);
-                        dismissAllChartTooltips();
-                        openImportWith();
+                        onSelect();
                       }}
-                    />
-                  </BottomSheet>
-                )}
+                      className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-left text-fg hover:bg-surface-hover active:bg-surface-hover cursor-pointer"
+                    >
+                      {Icon && <Icon className="h-4 w-4 text-fg-muted shrink-0" aria-hidden="true" />}
+                      <span className="truncate">{label}</span>
+                    </button>
+                  </div>
+                ))}
               </div>
-            );
-          })()}
+              <SettingsControls
+                layout="mobile"
+                scope={barScope}
+                onOpenImport={() => {
+                  setSettingsDrawerOpen(false);
+                  dismissAllChartTooltips();
+                  openImportWith();
+                }}
+              />
+            </BottomSheet>
+          </div>
         </header>
 
         {/* Page Content: full-bleed on mobile (<768px), spacious container on desktop (no bottom nav padding!) */}

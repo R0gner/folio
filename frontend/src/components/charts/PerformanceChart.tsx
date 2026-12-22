@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { IsoDate, PerformanceCashflow, PerformanceSeriesPoint } from '@/api/types';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { escapeHtml, formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
+import { areAmountsHidden, escapeHtml, formatCompactAxis, formatCurrency, formatDate, formatPercent, formatPercentAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
@@ -301,7 +301,9 @@ export function PerformanceChart({
           const dateLabel = formatDate(pt.date, locale);
           const primaryVal = (mode === 'percent' ? pt.accumulatedReturn : pt.totalValue) ?? baseline;
           const valColor = primaryVal >= baseline ? tokens.positive : tokens.negative;
-          if (mode === 'percent') {
+          const amountsHidden = areAmountsHidden(locale);
+          // Without amounts the return is the figure of both modes.
+          if (mode === 'percent' || (amountsHidden && !barAtMouse())) {
             const ret = formatPercent(pt.accumulatedReturn, locale, { signed: true, isRatio: true });
             if (comparing) {
               const row = (color: string, name: string, value: number | null) =>
@@ -315,8 +317,8 @@ export function PerformanceChart({
             const val = formatCurrency(pt.totalValue, currency, locale);
             return `<div style="font-variant-numeric:tabular-nums;line-height:1.3">
               <div style="font-size:11px;color:${tokens.mutedColor}">${dateLabel}</div>
-              <div style="font-size:15px;font-weight:700;color:${valColor}">${ret}</div>
-              <div style="font-size:11px;color:${tokens.mutedColor}">${val}</div>
+              <div style="font-size:15px;font-weight:700;color:${(pt.accumulatedReturn ?? 0) >= 0 ? tokens.positive : tokens.negative}">${ret}</div>
+              ${amountsHidden ? '' : `<div style="font-size:11px;color:${tokens.mutedColor}">${val}</div>`}
             </div>`;
           }
           const val = formatCurrency(pt.totalValue, currency, locale);
@@ -334,7 +336,7 @@ export function PerformanceChart({
                   const typeLabel = item.type ? t(`transactions.types.${item.type}`, { defaultValue: item.type }) : '';
                   const amt = formatCurrency(item.amount, currency, locale, { signed: true });
                   lines.push(
-                    `<div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;white-space:nowrap"><span style="color:${tokens.mutedColor}">${day}${typeLabel ? ` · ${typeLabel}` : ''}</span><span style="color:${item.amount >= 0 ? tokens.textColor : tokens.negative}">${amt}</span></div>`,
+                    `<div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;white-space:nowrap"><span style="color:${tokens.mutedColor}">${day}${typeLabel ? ` · ${typeLabel}` : ''}</span>${amountsHidden ? '' : `<span style="color:${item.amount >= 0 ? tokens.textColor : tokens.negative}">${amt}</span>`}</div>`,
                   );
                 }
               }
