@@ -151,6 +151,20 @@ export function usePerformanceQuery() {
   });
 }
 
+/** How the initial value of the selected period became the final value. */
+export function usePerformanceCalculationQuery() {
+  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['performance-calculation', selectedFileId, filter, currency, dateRange.from, dateRange.to],
+    queryFn: () =>
+      api.getPerformanceCalculation(selectedFileId!, { filter, from: dateRange.from, to: dateRange.to, currency }),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** `to`: value the holdings as of that day (default today). */
 export function useHoldingsQuery(includeZero = false, to?: string) {
   const { selectedFileId, filter, currency } = usePortfolio();

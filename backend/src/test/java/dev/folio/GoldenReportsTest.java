@@ -72,6 +72,7 @@ class GoldenReportsTest {
         actual.set("overview", app.get(path(preset, "overview?" + range)).path("kpis"));
         actual.set("holdings", holdings(app.get(path(preset, "holdings?asOf=" + TO + "&includeZero=true"))));
         actual.set("performance", app.get(path(preset, "performance?" + range)).path("kpis"));
+        actual.set("calculation", calculation(app.get(path(preset, "performance/calculation?" + range))));
         actual.set("monthlyReturns", app.get(path(preset, "performance/monthly?" + range)).path("years"));
         actual.set("contributors", contributors(app.get(path(preset, "performance/contributors?" + range))));
         String text = JSON.writerWithDefaultPrettyPrinter().writeValueAsString(actual) + "\n";
@@ -123,6 +124,18 @@ class GoldenReportsTest {
 
     private static String path(String preset, String report) {
         return "/api/v1/files/" + preset + "/" + report;
+    }
+
+    private static JsonNode calculation(JsonNode report) {
+        ObjectNode out = JSON.createObjectNode();
+        for (JsonNode line : report.path("lines")) {
+            ObjectNode row = out.putObject(line.path("type").asText());
+            row.set("amount", line.path("amount"));
+            for (JsonNode item : line.path("items")) {
+                row.set(item.path("name").asText(item.path("kind").asText()), item.path("amount"));
+            }
+        }
+        return out;
     }
 
     private static JsonNode contributors(JsonNode report) {

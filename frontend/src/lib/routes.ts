@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   Bell,
   Briefcase,
+  ChartLine,
   Coins,
   Eye,
   History,
@@ -43,12 +44,16 @@ export interface NavRoute {
 export const NAV_SECTIONS = ['portfolio', 'analysis', 'data'] as const;
 export type NavSection = (typeof NAV_SECTIONS)[number];
 
+/** How a period's result came about; the overview's total gain leads there. */
+export const PERFORMANCE_PATH = '/performance';
+
 export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, end: true, section: 'portfolio' },
   { to: '/holdings', labelKey: 'nav.holdings', icon: Briefcase, end: true, section: 'portfolio' },
   { to: '/transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight, section: 'portfolio' },
   { to: '/accounts', labelKey: 'nav.accounts', icon: Landmark, section: 'portfolio' },
   { to: '/watchlists', labelKey: 'nav.watchlists', icon: Eye, section: 'portfolio', editing: true },
+  { to: '/performance', labelKey: 'nav.performance', icon: ChartLine, section: 'analysis' },
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
@@ -119,7 +124,7 @@ export interface ResolvedRoute {
  * about the app itself (settings, log, notices) none of the portfolio controls.
  */
 export type TopBarScope = 'analysis' | 'object' | 'app';
-const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', '/accounts', '/taxonomies', '/dividends', '/trades'];
+const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', '/accounts', PERFORMANCE_PATH, '/taxonomies', '/dividends', '/trades'];
 const APP_PATHS = ['/settings', '/activity', NOTICES_PATH];
 
 export function topBarScope(pathname: string): TopBarScope {

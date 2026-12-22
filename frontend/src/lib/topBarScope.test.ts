@@ -3,7 +3,7 @@ import { topBarScope } from './routes';
 
 describe('topBarScope', () => {
   it('gives analysis views the filters', () => {
-    for (const p of ['/', '/holdings', '/transactions', '/accounts/abc', '/taxonomies', '/dividends', '/trades']) {
+    for (const p of ['/', '/holdings', '/transactions', '/accounts/abc', '/performance', '/taxonomies', '/dividends', '/trades']) {
       expect(topBarScope(p)).toBe('analysis');
     }
   });

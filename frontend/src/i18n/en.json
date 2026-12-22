@@ -14,6 +14,7 @@
     "holdings": "Holdings",
     "accounts": "Accounts & Depots",
     "trades": "Trades",
+    "performance": "Performance",
     "dividends": "Dividends",
     "taxonomies": "Allocation",
     "transactions": "Transactions",
@@ -111,6 +112,33 @@
     "topHoldings": "Top Holdings",
     "viewAllHoldings": "View all holdings",
     "noData": "No portfolio data available for this selection."
+  },
+  "performance": {
+    "title": "Performance",
+    "calculation": "Calculation",
+    "empty": "There is nothing to calculate for this period.",
+    "line": {
+      "INITIAL_VALUE": "Initial value",
+      "CAPITAL_GAINS": "Unrealized gains",
+      "REALIZED_CAPITAL_GAINS": "Realized gains",
+      "EARNINGS": "Earnings",
+      "FEES": "Fees",
+      "TAXES": "Taxes",
+      "CURRENCY_GAINS": "Currency gains on accounts",
+      "TRANSFERS": "Deposits and removals",
+      "DIFFERENCE": "Difference",
+      "FINAL_VALUE": "Final value"
+    },
+    "differenceHint": "Caused by exchange rates, or by selling more than was held.",
+    "item": {
+      "INTEREST": "Interest",
+      "OTHER": "Without a security",
+      "DEPOSITS": "Deposits",
+      "REMOVALS": "Removals"
+    },
+    "ofWhichCurrency": "of which currency {{amount}}",
+    "booking": "Booking",
+    "amount": "Amount"
   },
   "asOf": {
     "title": "Valuation date",

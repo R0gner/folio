@@ -33,6 +33,7 @@ import { NoticesPage } from '@/pages/NoticesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { DevComponentsPage } from '@/pages/DevComponentsPage';
 import { DividendsPage } from '@/pages/DividendsPage';
+import { PerformancePage } from '@/pages/PerformancePage';
 import { HoldingsPage } from '@/pages/HoldingsPage';
 import { InstrumentDetailPage } from '@/pages/InstrumentDetailPage';
 import { OverviewPage } from '@/pages/OverviewPage';
@@ -46,7 +47,7 @@ import { DataPlansPage } from '@/pages/maintenance/DataPlansPage';
 import { DataSecuritiesPage } from '@/pages/maintenance/DataSecuritiesPage';
 import { DataTaxonomiesPage } from '@/pages/maintenance/DataTaxonomiesPage';
 import { DataTransactionsPage } from '@/pages/maintenance/DataTransactionsPage';
-import { securityPath, settingsPath } from '@/lib/routes';
+import { PERFORMANCE_PATH, securityPath, settingsPath } from '@/lib/routes';
 
 const queryClient: QueryClient = new QueryClient({
   // A rejected read (400) usually means the global filter names an account or depot that was deleted
@@ -176,6 +177,7 @@ function FolioRoutes() {
           <Route path="/trades" element={<TradesPage />} />
           <Route path="/securities/:uuid" element={<InstrumentDetailPage />} />
           <Route path="/holdings/:uuid" element={<InstrumentDetailPage />} />
+          <Route path={PERFORMANCE_PATH} element={<PerformancePage />} />
           <Route path="/dividends" element={<DividendsPage />} />
           <Route path="/dividends/:uuid" element={<LegacyDividendsRedirect />} />
           <Route path="/taxonomies" element={<TaxonomiesPage />} />

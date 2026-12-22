@@ -46,12 +46,12 @@ class ReadParamsParityTest {
     @Test
     void invertedRangeIsRejectedInsteadOfRewritten() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
-            for (String endpoint : new String[] { "overview", "performance", "performance/monthly",
+            for (String endpoint : new String[] { "overview", "performance", "performance/calculation", "performance/monthly",
                     "performance/contributors", "dividends", "transactions" }) {
                 assertBadRequest(app, "/api/v1/files/sample/" + endpoint + "?from=2024-12-31&to=2024-01-01",
                     "'from' (2024-12-31) must not be after 'to' (2024-01-01)");
             }
-            for (String tool : new String[] { "folio_get_overview", "folio_get_performance", "folio_get_monthly_returns",
+            for (String tool : new String[] { "folio_get_overview", "folio_get_performance", "folio_get_performance_calculation", "folio_get_monthly_returns",
                     "folio_list_contributors", "folio_list_dividends", "folio_list_transactions" }) {
                 assertTrue(app.toolError(tool, "{\"fileId\":\"sample\",\"from\":\"2025-01-01\",\"to\":\"2024-01-01\"}")
                     .contains("must not be after"), tool);

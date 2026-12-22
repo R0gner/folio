@@ -88,6 +88,46 @@
     "maxDrawdownFrom" : "2024-02-20",
     "maxDrawdownTo" : "2025-12-05"
   },
+  "calculation" : {
+    "INITIAL_VALUE" : {
+      "amount" : 27092.72,
+      "Generic Active Fund" : 10627.0,
+      "Active Cash" : 9845.05,
+      "Old Broker Cash (retired, residual balance)" : 3600.07,
+      "Generic Retired But Held Fund" : 3020.6
+    },
+    "CAPITAL_GAINS" : {
+      "amount" : -1166.6,
+      "Generic Active Fund" : -1163.0,
+      "Generic Retired But Held Fund" : -3.6
+    },
+    "REALIZED_CAPITAL_GAINS" : {
+      "amount" : 0.0
+    },
+    "EARNINGS" : {
+      "amount" : 0.0
+    },
+    "FEES" : {
+      "amount" : 0.0
+    },
+    "TAXES" : {
+      "amount" : 0.0
+    },
+    "CURRENCY_GAINS" : {
+      "amount" : 0.0
+    },
+    "TRANSFERS" : {
+      "amount" : -3000.0,
+      "REMOVALS" : -3000.0
+    },
+    "FINAL_VALUE" : {
+      "amount" : 22926.12,
+      "Active Cash" : 9845.05,
+      "Generic Active Fund" : 9464.0,
+      "Generic Retired But Held Fund" : 3017.0,
+      "Old Broker Cash (retired, residual balance)" : 600.07
+    }
+  },
   "monthlyReturns" : [ {
     "year" : 2023,
     "months" : [ -0.00272787, 0.01642303, -0.03563879, 0.01621871, -0.00598704, 0.01651088, 0.01450241, -0.02382788, 0.00999978, 0.01363739, 0.01692773, -0.02756107 ],

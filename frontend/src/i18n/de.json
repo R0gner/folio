@@ -14,6 +14,7 @@
     "holdings": "Bestände",
     "accounts": "Konten & Depots",
     "trades": "Trades",
+    "performance": "Performance",
     "dividends": "Dividenden",
     "taxonomies": "Allokation",
     "transactions": "Buchungen",
@@ -111,6 +112,33 @@
     "topHoldings": "Größte Positionen",
     "viewAllHoldings": "Alle Bestände ansehen",
     "noData": "Für diese Auswahl sind keine Portfoliodaten verfügbar."
+  },
+  "performance": {
+    "title": "Performance",
+    "calculation": "Berechnung",
+    "empty": "Für diesen Zeitraum gibt es nichts zu berechnen.",
+    "line": {
+      "INITIAL_VALUE": "Anfangswert",
+      "CAPITAL_GAINS": "Nicht realisierte Kursgewinne",
+      "REALIZED_CAPITAL_GAINS": "Realisierte Kursgewinne",
+      "EARNINGS": "Erträge",
+      "FEES": "Gebühren",
+      "TAXES": "Steuern",
+      "CURRENCY_GAINS": "Währungsgewinne auf Konten",
+      "TRANSFERS": "Ein- und Auszahlungen",
+      "DIFFERENCE": "Differenz",
+      "FINAL_VALUE": "Endwert"
+    },
+    "differenceHint": "Folge von Wechselkursen oder von mehr Verkäufen als Bestand.",
+    "item": {
+      "INTEREST": "Zinsen",
+      "OTHER": "Ohne Wertpapier",
+      "DEPOSITS": "Einzahlungen",
+      "REMOVALS": "Auszahlungen"
+    },
+    "ofWhichCurrency": "davon Währung {{amount}}",
+    "booking": "Buchung",
+    "amount": "Betrag"
   },
   "asOf": {
     "title": "Stichtag",

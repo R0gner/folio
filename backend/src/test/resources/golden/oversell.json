@@ -69,6 +69,50 @@
     "maxDrawdownFrom" : "2025-02-18",
     "maxDrawdownTo" : "2025-11-04"
   },
+  "calculation" : {
+    "INITIAL_VALUE" : {
+      "amount" : 0.0
+    },
+    "CAPITAL_GAINS" : {
+      "amount" : -621.95,
+      "Generic Normal Stock" : -248.85,
+      "Generic Oversold Stock" : -373.1
+    },
+    "REALIZED_CAPITAL_GAINS" : {
+      "amount" : 190.15,
+      "Generic Normal Stock" : -34.15,
+      "Generic Oversold Stock" : 224.3
+    },
+    "EARNINGS" : {
+      "amount" : 4.0,
+      "Generic Oversold Stock" : 4.0
+    },
+    "FEES" : {
+      "amount" : -4.0,
+      "Generic Normal Stock" : -2.0,
+      "Generic Oversold Stock" : -2.0
+    },
+    "TAXES" : {
+      "amount" : -1.06,
+      "Generic Oversold Stock" : -1.06
+    },
+    "CURRENCY_GAINS" : {
+      "amount" : 0.0
+    },
+    "TRANSFERS" : {
+      "amount" : 5000.0,
+      "DEPOSITS" : 5000.0
+    },
+    "DIFFERENCE" : {
+      "amount" : 267.85
+    },
+    "FINAL_VALUE" : {
+      "amount" : 4834.99,
+      "Cash Account" : 4362.39,
+      "Generic Normal Stock" : 845.7,
+      "Generic Oversold Stock" : -373.1
+    }
+  },
   "monthlyReturns" : [ {
     "year" : 2023,
     "months" : [ 0.0, 0.00416, -0.00350542, 0.00117925, 0.00189655, -0.02717889, -0.00823399, 0.01173069, -0.00275578, 0.01328475, 0.00614117, 0.01977673 ],

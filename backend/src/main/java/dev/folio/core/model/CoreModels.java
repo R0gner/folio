@@ -236,6 +236,47 @@ public final class CoreModels {
         double total
     ) {}
 
+    /**
+     * How the initial value became the final value, like PP's "Performance calculation". Every amount is signed
+     * by what it does to the value (fees and taxes are negative), so all lines before FINAL_VALUE add up to it.
+     * DIFFERENCE is only there when PP's own figures leave a gap.
+     */
+    public record PerformanceCalculation(
+        String fileId,
+        String filter,
+        String currency,
+        LocalDate from,
+        LocalDate to,
+        double absoluteGain,
+        List<CalculationLine> lines
+    ) {}
+
+    public record CalculationLine(
+        @Doc(value = "Line, in display order", allowed = {"INITIAL_VALUE", "CAPITAL_GAINS", "REALIZED_CAPITAL_GAINS",
+            "EARNINGS", "FEES", "TAXES", "CURRENCY_GAINS", "TRANSFERS", "DIFFERENCE", "FINAL_VALUE"}) String type,
+        double amount,
+        List<CalculationItem> items
+    ) {}
+
+    /** One part of a line. {@code bookings} is filled for parts that belong to no security. */
+    public record CalculationItem(
+        @Doc(value = "What the part stands for", allowed = {"SECURITY", "ACCOUNT", "INTEREST", "OTHER", "CURRENCY",
+            "DEPOSITS", "REMOVALS"}) String kind,
+        @Nullable String uuid,
+        @Nullable String name,
+        double amount,
+        Double currencyGain,
+        List<CalculationBooking> bookings
+    ) {}
+
+    public record CalculationBooking(
+        LocalDate date,
+        String type,
+        @Nullable String accountName,
+        @Nullable String securityName,
+        double amount
+    ) {}
+
     /** What each security added to the gain of a period, best first. */
     public record ContributorsReport(
         String fileId,

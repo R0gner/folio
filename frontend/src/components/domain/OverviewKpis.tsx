@@ -1,4 +1,4 @@
-import { Banknote, Percent, TrendingUp } from 'lucide-react';
+import { Banknote, Percent } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -6,6 +6,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery } from '@/hooks/useQueries';
 import { dayChangeText } from '@/lib/dayChange';
 import { formatCurrency, formatDate, formatIrr, formatPercent } from '@/lib/format';
+import { PERFORMANCE_PATH } from '@/lib/routes';
 
 /** Total value with the period's key figures below it (two per row on phones, four on wide screens). */
 export function OverviewKpis() {
@@ -64,7 +65,7 @@ export function OverviewKpis() {
                   : 'neutral'
               : 'neutral'
           }
-          icon={<TrendingUp className="h-3.5 w-3.5" />}
+          to={PERFORMANCE_PATH}
           loading={overviewInitialLoading}
           className="py-2.5 px-3 md:rounded-none md:border-none"
         />
