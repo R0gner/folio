@@ -296,12 +296,7 @@ public class PortfolioRoutes {
                 }
                 default -> throw new IllegalStateException("Unexpected kind: " + kind);
             };
-            String ascii = csv.fileName().replaceAll("[^A-Za-z0-9._-]", "_");
-            ctx.header("Content-Disposition", "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''"
-                + URLEncoder.encode(csv.fileName(), StandardCharsets.UTF_8).replace("+", "%20"));
-            ctx.header("Cache-Control", "no-store");
-            ctx.contentType("text/csv; charset=utf-8");
-            ctx.result(csv.bytes());
+            download(ctx, csv, "text/csv; charset=utf-8");
         }).query(
             ApiParam.oneOf("kind", "What to export as CSV", QueryParams.CSV_EXPORT_KINDS, null),
             FILTER, LIST_FROM, TO,
@@ -312,6 +307,12 @@ public class PortfolioRoutes {
             ApiParam.bool("includeRetired", "Include retired securities (kind=securities, default true)"))
             .binary("text/csv");
 
+        api.raw(HandlerType.GET, "/api/v1/files/{id}/export/taxonomies", null, ctx ->
+            download(ctx, calculations.exportTaxonomies(ctx.pathParam("id"), dev.folio.core.CoreStrings.trimToNull(ctx.queryParam("taxonomyId"))),
+                "application/json"))
+            .query(ApiParam.string("taxonomyId", "Only this taxonomy (one JSON object); omitted: a list of all"))
+            .binary("application/json");
+
         api.post("/api/v1/files/{id}/quotes/refresh", QuoteRefreshResult.class, ctx -> {
             if (config.readOnly()) {
                 throw new dev.folio.service.ServiceExceptions.ReadOnlyException(ErrorCode.READ_ONLY, java.util.Map.of(),
@@ -321,6 +322,15 @@ public class PortfolioRoutes {
         }).query(ApiParam.string("source", "Who asked, recorded in the activity log (default api)"));
 
         api.get("/api/v1/files/{id}/quotes/status", QuoteStatusReport.class, ctx -> quoteUpdates.status(ctx.pathParam("id")));
+    }
+
+    private static void download(Context ctx, CsvExport.Result file, String contentType) {
+        String ascii = file.fileName().replaceAll("[^A-Za-z0-9._-]", "_");
+        ctx.header("Content-Disposition", "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''"
+            + URLEncoder.encode(file.fileName(), StandardCharsets.UTF_8).replace("+", "%20"));
+        ctx.header("Cache-Control", "no-store");
+        ctx.contentType(contentType);
+        ctx.result(file.bytes());
     }
 
     private CalculationService reports(Context ctx) {

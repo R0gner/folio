@@ -55,6 +55,7 @@ export function routes(ids) {
       ? [`/dashboards/${ids.dashboard}`, ...['', '/add', '/settings', '/tile/allocation-6'].map((level) => `/data/dashboards/edit/${ids.dashboard}${level}`)]
       : []),
     '/data/taxonomies/new',
+    '/data/taxonomies/import',
     ...(ids.taxonomy ? [`/data/taxonomies/${ids.taxonomy}`] : []),
     ...(ids.taxonomy && ids.category ? [`/data/taxonomies/${ids.taxonomy}?category=${ids.category}`] : []),
     '/dev/components',

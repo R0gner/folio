@@ -333,6 +333,14 @@ public class CalculationService {
                 "No instrument with uuid '" + securityUuid + "' in file '" + fileId + "'.")));
     }
 
+    /** One classification in PP's JSON format, or a list of all for a null id. */
+    public CsvExport.Result exportTaxonomies(String fileId, String taxonomyId) {
+        return computeUncached(fileId, client -> adapter.exportTaxonomies(client, taxonomyId)
+            .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.TAXONOMY_NOT_FOUND,
+                java.util.Map.of("id", taxonomyId),
+                "No taxonomy with id '" + taxonomyId + "' in file '" + fileId + "'.")));
+    }
+
     private <T> T computeUncached(String fileId, Function<Client, T> compute) {
         return registry.readLocked(fileId, m -> {
             try {

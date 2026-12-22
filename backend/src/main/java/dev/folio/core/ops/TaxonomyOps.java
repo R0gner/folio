@@ -59,6 +59,16 @@ public final class TaxonomyOps {
         @Doc(value = "Ids of all taxonomies in display order.", required = true) List<String> ids
     ) {}
 
+    public record TaxonomyImportInput(
+        @Doc(value = "One classification as the JSON text PP desktop or folio_export_taxonomies writes (one entry of a "
+            + "file with several).", required = true) String json,
+        @Doc("Taxonomy to change. Omitted = create a new one.") String taxonomyId,
+        @Doc("Name of a new taxonomy, unique among taxonomies. Defaults to the name in the file.") String name,
+        @Doc("Keep names and notes of categories that exist already. Default false.") Boolean keepNames,
+        @Doc("Delete categories and assignments the file does not list, and take over its order. Default false.")
+        Boolean deleteMissing
+    ) {}
+
     public record RebalancingVehicle(
         @Doc(value = "UUID of a security or cash account assigned in this taxonomy.", required = true) String uuid,
         @Doc(value = "false: rebalancing suggests no trade for it; its value still counts.", required = true) Boolean used
@@ -221,6 +231,34 @@ public final class TaxonomyOps {
                     TaxonomyState s = state(copy, null);
                     return OpOutcome.changed(s.id(), s, "Copied taxonomy '" + original.getName() + "' to '" + s.name()
                         + "' (" + s.id() + ")").on(s.name());
+                }),
+            Operation.of("taxonomy.import", "Import a taxonomy from the JSON format of PP desktop, as a new one or into an "
+                    + "existing one. The result lists every change and what could not be matched: preview it with dryRun. "
+                    + "Target weights are not part of the format; new categories get 0.",
+                TaxonomyImportInput.class, "TAXONOMY_IMPORTED",
+                (client, in, ctx) -> {
+                    java.util.Map<String, Object> json = TaxonomyImport.parse(Inputs.required(in.json(), "json"));
+                    boolean create = trimToNull(in.taxonomyId()) == null;
+                    Taxonomy taxonomy;
+                    if (create) {
+                        String name = trimToNull(in.name());
+                        if (name == null && json.get("name") instanceof String s) name = trimToNull(s);
+                        name = Inputs.required(name, "name");
+                        requireUniqueName(client, name, null);
+                        taxonomy = new Taxonomy(name);
+                        taxonomy.setRootNode(new Classification(UUID.randomUUID().toString(), name));
+                        client.addTaxonomy(taxonomy);
+                    } else {
+                        taxonomy = requireTaxonomy(client, in.taxonomyId());
+                    }
+                    TaxonomyImport.Imported result = TaxonomyImport.into(client, taxonomy, create, json,
+                        Boolean.TRUE.equals(in.keepNames()), Boolean.TRUE.equals(in.deleteMissing()));
+                    if (!create && result.changes().isEmpty()) {
+                        return OpOutcome.unchanged(taxonomy.getId(), result, "Import changed nothing in taxonomy '"
+                            + taxonomy.getName() + "'").on(taxonomy.getName());
+                    }
+                    return OpOutcome.changed(taxonomy.getId(), result, "Imported taxonomy '" + taxonomy.getName() + "' ("
+                        + result.changes().size() + " changes)").on(taxonomy.getName());
                 }),
             Operation.of("taxonomy.reorder", "Set the order of the taxonomies.", TaxonomyReorderInput.class,
                 "TAXONOMIES_REORDERED",

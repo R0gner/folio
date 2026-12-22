@@ -306,6 +306,9 @@ export function newTaxonomyPath(from?: string): string {
   return from ? `/data/taxonomies/new?from=${encodeURIComponent(from)}` : '/data/taxonomies/new';
 }
 
+/** Import of classifications from a JSON file. */
+export const TAXONOMY_IMPORT_PATH = '/data/taxonomies/import';
+
 /** Classification management overview (`/data/taxonomies`) or one taxonomy mask (`new` creates one); `category` opens a category (`new` adds one under `parent`). */
 export function dataTaxonomyPath(target?: string, category?: string, parent?: string): string {
   if (!target) return '/data/taxonomies';

@@ -53,6 +53,7 @@ import { PlansPage } from '@/pages/PlansPage';
 import { DataPlansPage } from '@/pages/maintenance/DataPlansPage';
 import { DataSecuritiesPage } from '@/pages/maintenance/DataSecuritiesPage';
 import { DataTaxonomiesPage } from '@/pages/maintenance/DataTaxonomiesPage';
+import { ImportTaxonomyPage } from '@/pages/maintenance/ImportTaxonomyPage';
 import { DataTransactionsPage } from '@/pages/maintenance/DataTransactionsPage';
 import { PERFORMANCE_PATH, securityPath, settingsPath } from '@/lib/routes';
 
@@ -212,6 +213,7 @@ function FolioRoutes() {
           <Route path="/data/plans/new" element={<DataPlansPage creating />} />
           <Route path="/data/plans/edit/:target" element={<DataPlansPage />} />
           <Route path="/data/taxonomies" element={<DataTaxonomiesPage />} />
+          <Route path="/data/taxonomies/import" element={<ImportTaxonomyPage />} />
           <Route path="/data/taxonomies/:target" element={<DataTaxonomiesPage />} />
           <Route path="/data/accounts" element={<DataAccountsPage />} />
           <Route path="/data/accounts/filters" element={<DataClientFiltersPage />} />

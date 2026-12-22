@@ -330,6 +330,11 @@ export function csvExportUrl(fileId: string, params: CsvExportParams): string {
   return `/api/v1/files/${encodeURIComponent(fileId)}/export/csv${qs}`;
 }
 
+/** One classification, or all of them, as the JSON file PP desktop imports. */
+export function taxonomyExportUrl(fileId: string, taxonomyId?: string): string {
+  return `/api/v1/files/${encodeURIComponent(fileId)}/export/taxonomies${buildQuery({ taxonomyId })}`;
+}
+
 export function triggerFileDownload(url: string): void {
   const link = document.createElement('a');
   link.href = url;
@@ -1079,6 +1084,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ source: 'web-ui', changes } satisfies ChangesetRequest),
       keepalive: opts?.keepalive,
+    }),
+
+  /** What `applyChanges` would do; writes nothing. */
+  previewChanges: (fileId: string, changes: Change[], signal: AbortSignal) =>
+    request<ChangesResponse>(`/files/${encodeURIComponent(fileId)}/changes`, {
+      method: 'POST',
+      body: JSON.stringify({ source: 'web-ui', dryRun: true, changes } satisfies ChangesetRequest),
+      signal,
     }),
 
   restoreBackup: (fileId: string, backupId: string) =>

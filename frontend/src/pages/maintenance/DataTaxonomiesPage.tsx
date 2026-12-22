@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowUpDown, Check, Copy, Landmark, Layers, Plus, Trash2, X } from 'lucide-react';
+import { ArrowUpDown, Check, Copy, Landmark, Layers, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Change, StructureAssignment, StructureCategory, StructureTaxonomy } from '@/api/types';
 import { MaskRow } from '@/components/maintenance/MaskList';
@@ -28,6 +28,7 @@ import { useDraft } from '@/hooks/useDraft';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useTaxonomyExportAction } from '@/hooks/useTaxonomyExportAction';
 import {
   useAccountsQuery,
   useDataChangesMutation,
@@ -41,7 +42,8 @@ import { cn } from '@/lib/cn';
 import { COLOR_PALETTE, contrastInkFor, normalizeHex } from '@/lib/color';
 import { freeName } from '@/lib/dashboards';
 import type { PageAction } from '@/lib/pageActions';
-import { dataTaxonomyPath, newTaxonomyPath } from '@/lib/routes';
+import { dataTaxonomyPath, newTaxonomyPath, TAXONOMY_IMPORT_PATH } from '@/lib/routes';
+import { MAX_TAXONOMY_NAME } from '@/lib/taxonomyImport';
 import {
   buildSetCategoryAssignmentChange,
   buildVehicleAssignmentsMap,
@@ -76,7 +78,6 @@ const TEMPLATES = [
 ] as const;
 const EMPTY = '__empty';
 const COPY = 'copy:';
-const MAX_NAME = 200;
 /** Legacy `?category=__taxonomy` deep link: redirects cleanly into inline title edit mode. */
 const TAXONOMY_LEGACY = '__taxonomy';
 
@@ -194,15 +195,22 @@ export function DataTaxonomiesPage() {
   }, [rawCategory, target, writeLock, navigate]);
 
   const taxonomyCount = structure.data?.taxonomies.length ?? 0;
+  const exportAction = useTaxonomyExportAction(target);
   const pageActions = useMemo<PageAction[]>(() => {
-    if (writeLock || target === NEW) return [];
-    if (target) {
-      return [{ id: 'copy', label: t('data.taxonomies.copy'), icon: Copy, onSelect: () => navigate(newTaxonomyPath(target)) }];
+    if (target === NEW) return [];
+    const actions: PageAction[] = [];
+    if (!writeLock && target) {
+      actions.push({ id: 'copy', label: t('data.taxonomies.copy'), icon: Copy, onSelect: () => navigate(newTaxonomyPath(target)) });
     }
-    return taxonomyCount > 1
-      ? [{ id: 'reorder', label: t('data.taxonomies.reorder'), icon: ArrowUpDown, onSelect: () => setOrderOpen(true) }]
-      : [];
-  }, [writeLock, target, taxonomyCount, t, navigate]);
+    if (!writeLock && !target) {
+      if (taxonomyCount > 1) {
+        actions.push({ id: 'reorder', label: t('data.taxonomies.reorder'), icon: ArrowUpDown, onSelect: () => setOrderOpen(true) });
+      }
+      actions.push({ id: 'import', label: t('data.taxonomies.importAction'), icon: Upload, onSelect: () => navigate(TAXONOMY_IMPORT_PATH) });
+    }
+    if (exportAction && taxonomyCount > 0) actions.push(exportAction);
+    return actions;
+  }, [writeLock, target, taxonomyCount, exportAction, t, navigate]);
   usePageActions(pageActions);
 
   const commitUndoDelete = useCallback(() => {
@@ -685,7 +693,7 @@ function NewTaxonomyForm({
   const template = chosen ?? (taxonomies.some((x) => x.id === from) ? COPY + from : EMPTY);
   const copied = taxonomies.find((x) => COPY + x.id === template);
   const suggested = copied
-    ? freeName(t('data.taxonomies.copyName', { name: copied.name }), taxonomies.map((x) => x.name), MAX_NAME)
+    ? freeName(t('data.taxonomies.copyName', { name: copied.name }), taxonomies.map((x) => x.name), MAX_TAXONOMY_NAME)
     : '';
   const name = typedName ?? suggested;
   return (
@@ -740,7 +748,7 @@ function NewTaxonomyForm({
         label={t('data.taxonomies.name')}
         hint={template !== EMPTY && !copied ? t('data.taxonomies.nameFromTemplate') : undefined}
       >
-        {(f) => <Input {...f} autoFocus value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} />}
+        {(f) => <Input {...f} autoFocus value={name} maxLength={MAX_TAXONOMY_NAME} onChange={(e) => setName(e.target.value)} />}
       </FormField>
     </EditorPane>
   );

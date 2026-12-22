@@ -19,13 +19,15 @@ Classifications have a dedicated management overview (`/data/taxonomies`) under 
 - `taxonomy-order` (`/data/taxonomies` → `⋯` → `Change order`, from two classifications on) puts the classifications in order in a sheet with a `ReorderList`; Save writes once. The overview and every picker list them in this order, which is also PP's. Op: `taxonomy.reorder`.
 - `category-sort` (sort button beside the search of the category tree) sorts a level by hand (`ReorderList`: drag, arrow keys, up and down buttons; several levels before one Save), or a level with or without everything below it by name or by today's value of the whole file. Ops: `category.reorder`, `category.sort`.
 - `use-for-rebalancing` is a switch at every assigned security and account of a category (PP's column "Used for rebalancing"). It holds for the whole classification, so the same security in another category switches too; the Rebalancing tab then shows the position as `Excluded`. Op: `taxonomy.setRebalancing`.
+- `taxonomy-export` (`⋯` → `Export as JSON` on `/data/taxonomies/{id}`, `Export all as JSON` on `/data/taxonomies`, also by address in read-only mode) downloads PP's JSON format (`GET /export/taxonomies`, MCP `folio_export_taxonomies`).
+- `taxonomy-import` (`/data/taxonomies` → `⋯` → `Import from JSON`, `/data/taxonomies/import`) reads a file of PP desktop or Folio with one or several classifications. Each goes to the existing one of the same name or becomes a new one; with several, one can be left out. Two options as in PP (existing ones only): delete what the file does not contain, keep existing names and notes. The preview is a dry run of the same changeset: every change, and a note for everything PP leaves out. `Import` is off while nothing would change. Op: `taxonomy.import` (PP's `TaxonomyJSONImporter`).
 
 ## How to get to it (user POV)
 
 - Manage / Verwaltung sidebar section: `Classifications` / `Klassifizierungen` (`/data/taxonomies`) → click a classification to edit it, hover/swipe to delete, or press `New classification` (`+` FAB on phone).
 - Allocation (`/taxonomies`): `⋯` → `Edit classification` or `New classification`.
 - Securities mask: select a security → `Classification` tab.
-- Deep links: `/data/taxonomies`, `/data/taxonomies/{id}`, `?category={id}`, `?category=new&parent={id}`, `/data/taxonomies/new`, `/data/securities/{uuid}?tab=classification`.
+- Deep links: `/data/taxonomies`, `/data/taxonomies/{id}`, `?category={id}`, `?category=new&parent={id}`, `/data/taxonomies/new`, `/data/taxonomies/import`, `/data/securities/{uuid}?tab=classification`.
 
 ## Driving it with control-folio
 
@@ -40,6 +42,7 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 - **Sort categories.** Press `Sort categories` in the tree header. `By hand`: move a row, `Save`; `taxonomy-structure` has the new order. `Name` / `Value` with `Sort subcategories too` sends one `category.sort`. On a phone, tap a row's handle for its up and down buttons.
 - **Copy and order.** `⋯` → `Copy classification` → `Create` opens the copy. On `/data/taxonomies`, `⋯` → `Change order`, move, `Save`: the list shows the new order.
 - **Use for rebalancing.** Open a category, switch `Use for rebalancing` off at a security: `/taxonomies?tab=rebalancing` shows it as `Excluded`.
+- **Export and import.** `⋯` → `Export as JSON`, then `⋯` → `Import from JSON` on the overview with that file: `No changes`, `Import` is off. Choose `As new classification …`: the preview lists all categories and assignments as `New`; `Import` opens the new classification. A text file shows an error and no preview.
 - **Assign securities.** Inside an open category, click `+ Assign` to pick securities/accounts, edit a row's share `%`, or click `×` to remove; or click `Quick assign` in the tree's unassigned banner for batch assignment (`taxonomy.assign`).
 - **Read-only.** With `FOLIO_READ_ONLY=true` the overview hides `New classification` and quick-delete controls, `/data/taxonomies/{id}` renders a static heading with no pencil button, hides `Delete classification`, `New category`, FAB, drag handles, hover/swipe actions, `+ Assign` and `+ Subcategory`; a deep link shows the read-only notice and disables every form control.
 
@@ -48,6 +51,8 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 - Category names must be unique among siblings; a duplicate answers 409 with the server's message.
 - PP sorts by changing only the rank of a category, not the stored list; every read goes through `ClientViews.children`, never `getChildren()` directly.
 - PP ranks categories and assignments of one level together. Ordering by hand keeps the assignments between the categories where they were (visible in PP only), sorting by name or value puts them last, as PP's "Type, …" does.
+- PP's JSON has no target weights and no rebalancing switches: new categories start at 0 %. Securities are matched by ISIN, WKN, ticker or name.
+- PP describes import changes only in English sentences. Folio compares before and after instead, and gives PP's notes a code (`TaxonomyImport.NOTE_FORMATS`, pinned by `TaxonomyExchangeTest`).
 - Template names come from PP in the server's language.
 - `taxonomy.assign` replaces all assignments of a vehicle within that taxonomy, so single-category edits in the inspector preserve the vehicle's shares in other categories of the same taxonomy.
 - PP's built-in templates initialize every category to `weight = 10000` (`100 %`), so 2+ siblings all at `10000` (or all at `0`) are treated as unconfigured (`isUnconfiguredWeights`) rather than an over-allocation error.

@@ -15,6 +15,7 @@ import dev.folio.core.report.PlanReports;
 import dev.folio.core.report.RebalancingReports;
 import dev.folio.core.report.RiskReports;
 import dev.folio.core.report.SecurityPerformanceReports;
+import dev.folio.core.report.TaxonomyExport;
 import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeQuery;
 import dev.folio.core.report.TradeReports;
@@ -223,5 +224,10 @@ public class PortfolioClientAdapter {
 
     public Optional<CsvExport.Result> exportPricesCsv(Client client, String securityUuid) {
         return CsvExport.prices(client, securityUuid);
+    }
+
+    /** One classification, or a list of all for a null id. */
+    public Optional<CsvExport.Result> exportTaxonomies(Client client, String taxonomyId) {
+        return taxonomyId == null ? Optional.of(TaxonomyExport.all(client)) : TaxonomyExport.one(client, taxonomyId);
     }
 }

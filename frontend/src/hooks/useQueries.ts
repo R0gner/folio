@@ -901,6 +901,22 @@ export function useDataChangesMutation(fileId?: string) {
   });
 }
 
+/** What the changes would do, without writing them; no changes = no request. */
+export function useChangesPreviewQuery(changes: Change[]) {
+  const { selectedFileId } = usePortfolio();
+  const writeLock = useWriteLockReason();
+  return useQuery({
+    queryKey: ['changes-preview', selectedFileId, changes],
+    queryFn: ({ signal }) => api.previewChanges(selectedFileId!, changes, signal),
+    enabled: Boolean(selectedFileId) && changes.length > 0 && !writeLock,
+    placeholderData: keepPreviousData,
+    // What it is compared with may have changed since, and an answer can be large.
+    staleTime: 0,
+    gcTime: 0,
+    retry: (count, error) => !isPermanentError(error) && count < 2,
+  });
+}
+
 /** One booking as edit draft; `live` false stops refetching (after a save re-booked it under a new UUID). */
 export function useTransactionDraftQuery(uuid: string | undefined, live = true) {
   const { selectedFileId } = usePortfolio();
