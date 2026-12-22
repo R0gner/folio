@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useRef } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { EllipsisVertical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -14,11 +14,13 @@ import { suppressNextClick } from '@/lib/suppressClick';
  */
 export function PageMenu({ actions, label, className }: { actions: readonly PageAction[]; label?: string; className?: string }) {
   const { t } = useTranslation();
+  const button = useRef<HTMLButtonElement>(null);
   if (actions.length === 0) return null;
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <Button
+          ref={button}
           variant="ghost"
           size="icon"
           aria-label={label ?? t('controls.pageActions')}
@@ -33,8 +35,11 @@ export function PageMenu({ actions, label, className }: { actions: readonly Page
           align="end"
           sideOffset={4}
           onCloseAutoFocus={(e) => {
+            e.preventDefault();
             // An action that opened a field for typing (rename) keeps the focus there.
-            if (document.activeElement?.matches('input, textarea')) e.preventDefault();
+            if (document.activeElement?.matches('input, textarea')) return;
+            // Without scrolling: that would be saved as the place of the list the action leaves.
+            button.current?.focus({ preventScroll: true });
           }}
           onPointerDownOutside={(e) => suppressNextClick(e.detail.originalEvent.pointerType)}
           className="z-50 min-w-44 max-w-[min(20rem,var(--radix-dropdown-menu-content-available-width))] rounded-xl border border-border-strong bg-surface p-1 text-fg shadow-lg"

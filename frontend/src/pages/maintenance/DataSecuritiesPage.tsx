@@ -909,7 +909,7 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
     { op: 'instrument.setPrices', input: { uuid: security.uuid, prices: [{ date: day, close: value }] } },
   ];
   const setPrice = (day: string, value: number) => mutation.mutate(priceChange(day, value));
-  const add = () => draft.save(mutation, priceChange(date, closeValue ?? 0), { onSuccess: () => draft.set('date', date) });
+  const add = () => draft.save(mutation, priceChange(date, closeValue ?? 0));
   const removeOne = useCallback(
     (p: PricePoint) =>
       mutation.mutate([{ op: 'instrument.deletePrices', input: { uuid: security.uuid, from: p.date, to: p.date } }], {
@@ -1098,10 +1098,6 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
       ),
     [mutation, security.uuid],
   );
-  const keepDateAndType = () => {
-    draft.set('date', form.date);
-    draft.set('type', form.type);
-  };
   const typeLabel = (type: string) => t(`data.securities.eventTypes.${type}`, { defaultValue: type });
 
   return (
@@ -1116,9 +1112,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
               setConfirmSplit(true);
               return;
             }
-            draft.save(mutation, [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details } }], {
-              onSuccess: keepDateAndType,
-            });
+            draft.save(mutation, [{ op: 'instrument.addEvent', input: { uuid: security.uuid, date: form.date, type: form.type, details } }]);
           }}
           className="px-3.5 py-3 md:px-5 space-y-3 border-b border-border"
         >
@@ -1197,10 +1191,7 @@ function EventsTab({ security }: { security: InstrumentMetadata }) {
         onConfirm={() => {
           const [newShares, oldShares] = ratio ?? [0, 0];
           draft.save(mutation, [{ op: 'instrument.split', input: { uuid: security.uuid, date: form.date, newShares, oldShares } }], {
-            onSuccess: () => {
-              keepDateAndType();
-              setConfirmSplit(false);
-            },
+            onSuccess: () => setConfirmSplit(false),
             onError: () => setConfirmSplit(false),
           });
         }}
