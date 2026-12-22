@@ -53,6 +53,9 @@ public final class QueryParams {
     public static final Set<String> PRICES_VALUES = Set.of("stored", "live");
     public static final ApiParam PRICES = ApiParam.oneOf("prices",
         "live: also use the quotes GET /live has loaded; without any the same as stored", PRICES_VALUES, "stored");
+    public static final Set<String> COST_METHOD_VALUES = Set.of("fifo", "moving_average");
+    public static final ApiParam COST_METHOD = ApiParam.oneOf("costMethod",
+        "Cost basis method: fifo (default, as in PP) or moving_average", COST_METHOD_VALUES, "fifo");
     public static final ApiParam LIMIT = ApiParam.integer("limit", "Page size", 1, MAX_LIMIT, 100);
     public static final ApiParam OFFSET = ApiParam.integer("offset", "Rows to skip", 0, Integer.MAX_VALUE, 0);
     public static final ApiParam SOURCE = ApiParam.string("source", "Who made the change, for the audit log");

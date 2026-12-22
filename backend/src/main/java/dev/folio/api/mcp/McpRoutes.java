@@ -246,6 +246,13 @@ public class McpRoutes {
                 yield reports(args).getContributors(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
+            case "folio_list_security_performance" -> {
+                QueryParams.Range range = optRange(args);
+                String costMethod = QueryParams.lowerEnum("costMethod", argText(args, "costMethod"), "fifo",
+                    QueryParams.COST_METHOD_VALUES);
+                yield reports(args).getSecurityPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args), costMethod);
+            }
             case "folio_get_instrument" -> {
                 QueryParams.Range range = optRange(args);
                 yield reports(args).getInstrumentDetail(reqStr(args, "fileId"), reqStr(args, "uuid"),
@@ -522,6 +529,10 @@ public class McpRoutes {
             objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_contributors", "Gain and TTWROR of every security in a period, best first, plus the gain that belongs to no security. Same as GET /performance/contributors.",
             objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
+        tools.add(tool("folio_list_security_performance", "Performance, gains, costs and dividend metrics per security in a period (TTWROR, IRR, realized/unrealized gains, dividends, fees, taxes, cost basis, dividend yields), with FIFO or moving-average cost method. Same as GET /performance/securities.",
+            objSchema(withProps(periodProps(), "prices", pricesProp(),
+                "costMethod", enumProp("Cost basis method: fifo (default) or moving_average", QueryParams.COST_METHOD_VALUES)),
+                List.of("fileId"))));
         tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions and events. Same as GET /instruments/{uuid}.",
             objSchema(withProps(periodProps(), "prices", pricesProp(), "uuid", strProp("Security UUID")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_dividends", "Dividends and interest per period, per security, per account and per month/quarter/year. Same as GET /dividends.",

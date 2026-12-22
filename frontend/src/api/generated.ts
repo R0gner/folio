@@ -1514,6 +1514,52 @@ export interface SecurityMarket {
   exchange: string | null;
 }
 
+export interface SecurityPerformanceItem {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  ticker: string | null;
+  securityCurrency: string | null;
+  retired: boolean;
+  closed: boolean;
+  shares: number;
+  currentPrice: number | null;
+  currentPriceDate: IsoDate | null;
+  marketValue: number;
+  costBasis: number;
+  averagePurchasePrice: number | null;
+  totalGain: number;
+  totalGainPct: number | null;
+  ttwror: number | null;
+  ttwrorAnnualized: number | null;
+  irr: number | null;
+  unrealizedGain: number;
+  realizedGain: number;
+  holdingsGain: number;
+  holdingsGainPct: number | null;
+  dividends: number;
+  fees: number;
+  taxes: number;
+  dividendYieldOnCost: number | null;
+  dividendYieldOnMarketValue: number | null;
+  dividendYieldPerYear: number | null;
+  dividendPaymentsCount: number;
+  lastDividendDate: IsoDate | null;
+  /** Payment periodicity detected by PP */
+  dividendPeriodicity: 'NONE' | 'ANNUAL' | 'SEMIANNUAL' | 'QUARTERLY' | 'MONTHLY' | 'IRREGULAR' | 'INDEFINITE' | 'UNKNOWN';
+}
+
+export interface SecurityPerformanceReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  /** Cost method used for cost basis, gains and dividend yield on cost */
+  costMethod: 'fifo' | 'moving_average';
+  securities: SecurityPerformanceItem[];
+}
+
 export interface SecuritySearchCandidate {
   key: string;
   name: string | null;

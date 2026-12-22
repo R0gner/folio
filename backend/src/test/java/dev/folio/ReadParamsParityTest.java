@@ -47,12 +47,12 @@ class ReadParamsParityTest {
     void invertedRangeIsRejectedInsteadOfRewritten() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
             for (String endpoint : new String[] { "overview", "performance", "performance/calculation", "performance/monthly",
-                    "performance/contributors", "dividends", "transactions" }) {
+                    "performance/contributors", "performance/securities", "dividends", "transactions" }) {
                 assertBadRequest(app, "/api/v1/files/sample/" + endpoint + "?from=2024-12-31&to=2024-01-01",
                     "'from' (2024-12-31) must not be after 'to' (2024-01-01)");
             }
             for (String tool : new String[] { "folio_get_overview", "folio_get_performance", "folio_get_performance_calculation", "folio_get_monthly_returns",
-                    "folio_list_contributors", "folio_list_dividends", "folio_list_transactions" }) {
+                    "folio_list_contributors", "folio_list_security_performance", "folio_list_dividends", "folio_list_transactions" }) {
                 assertTrue(app.toolError(tool, "{\"fileId\":\"sample\",\"from\":\"2025-01-01\",\"to\":\"2024-01-01\"}")
                     .contains("must not be after"), tool);
             }
@@ -108,6 +108,7 @@ class ReadParamsParityTest {
                 "prices");
             assertProps(tools, "folio_list_holdings", "fileId", "filter", "asOf", "currency", "includeClosed", "prices");
             assertProps(tools, "folio_get_ledger", "fileId", "uuid", "asOf", "currency", "limit", "offset");
+            assertProps(tools, "folio_list_security_performance", "fileId", "filter", "from", "to", "currency", "prices", "costMethod");
         }
     }
 
