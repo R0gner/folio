@@ -119,7 +119,7 @@ class AuditRegressionTest {
 
         assertThrows(IOException.class, () -> ws.createInstrument("rollback",
             new dev.folio.core.ops.InstrumentOps.CreateInput(
-                "Ghost ETF", "IE00GHOST0001", null, "GHST", "EUR", null, null, "MANUAL", null, null, null, null, false),
+                "Ghost ETF", "IE00GHOST0001", null, "GHST", "EUR", null, null, "MANUAL", null, null, null, null, null, false),
             "test"));
 
         // Verify live Client was rolled back from snapshot — zero ghost instrument in memory!
@@ -145,7 +145,7 @@ class AuditRegressionTest {
 
         assertThrows(IOException.class, () -> poisoningWs.createInstrument("rollback",
             new dev.folio.core.ops.InstrumentOps.CreateInput(
-                "Poison ETF", "IE00POIS0001", null, "POIS", "EUR", null, null, "MANUAL", null, null, null, null, false),
+                "Poison ETF", "IE00POIS0001", null, "POIS", "EUR", null, null, "MANUAL", null, null, null, null, null, false),
             "test"));
 
         assertTrue(registry.require("rollback").isPoisoned(), "Unrecoverable rollback failure must poison portfolio");

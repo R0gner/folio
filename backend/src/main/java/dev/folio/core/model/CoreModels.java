@@ -4,6 +4,7 @@ import dev.folio.core.ops.Doc;
 import dev.folio.core.ops.PlanOps.PlanState;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Immutable Java 21 domain records returned by the Portfolio Performance core adapter.
@@ -524,6 +525,7 @@ public final class CoreModels {
         @Nullable String feedUrl,
         @Nullable String latestFeed,
         @Nullable String latestFeedUrl,
+        Map<String, String> feedProperties,
         boolean retired,
         @Nullable String note,
         int priceCount,

@@ -423,8 +423,8 @@ public class McpRoutes {
                 ## Step-by-Step Discovery Workflow
                 1. **Inspect Accounts & Depots:** Call `folio_list_accounts(fileId="%s")` to map all depots, reference accounts, checking accounts, and currencies.
                 2. **Inspect All Instruments & Quote Feeds:** Call `folio_list_instruments(fileId="%s", includeRetired=true)` to observe:
-                   - Quote providers (`feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`) per asset class (stocks/ETFs vs derivatives/warrants vs crypto).
-                   - **IMPORTANT for `GENERIC_HTML_TABLE` / `GENERIC_JSON` feeds:** Whenever any security uses `GENERIC_HTML_TABLE` or `GENERIC_JSON`, you MUST inspect its `feedUrl` (and `latestFeedUrl`) and document the concrete **URL pattern** (e.g., `https://www.ariva.de/optionsscheine/<WKN>/historische_kurse`), never just "HTML table" or "JSON".
+                   - Quote providers (`feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `feedProperties`) per asset class (stocks/ETFs vs derivatives/warrants vs crypto).
+                   - **IMPORTANT for `GENERIC_HTML_TABLE` / `GENERIC-JSON` feeds:** Whenever any security uses `GENERIC_HTML_TABLE` or `GENERIC-JSON`, you MUST inspect its `feedUrl` (and `latestFeedUrl`) and document the concrete **URL pattern** (e.g., `https://www.ariva.de/optionsscheine/<WKN>/historische_kurse`), never just "HTML table" or "JSON".
                    - Exchange ticker suffixes (`.DE`, `.TG`, etc.), identifier completeness (ISIN/WKN/Ticker), naming style, and which taxonomies are actively populated vs ignored.
                 3. **Inspect Open & Closed Holdings:** Call `folio_list_holdings(fileId="%s", includeClosed=true)`.
                 4. **Sample Historical Transactions:** Call `folio_list_transactions(fileId="%s", limit=200, offset=0)` (and sample older pages across years) to measure exact empirical patterns:

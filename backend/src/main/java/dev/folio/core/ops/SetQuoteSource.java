@@ -61,7 +61,6 @@ final class SetQuoteSource {
         requireContinues(sec, prepared.quotes());
 
         Map<String, Object> before = InstrumentOps.masterData(sec);
-        List<String> propertiesBefore = feedProperties(sec);
         Security found = prepared.offer().item().create(new Client());
         String latestTicker = QuoteDownload.latestTicker(sec);
         sec.setFeed(found.getFeed());
@@ -72,7 +71,7 @@ final class SetQuoteSource {
         keepLatestFeed(sec, latestTicker);
 
         List<FieldChange> values = FieldChange.between(before, InstrumentOps.masterData(sec));
-        boolean changed = !values.isEmpty() || !propertiesBefore.equals(feedProperties(sec));
+        boolean changed = !values.isEmpty();
         SourceSet result = new SourceSet(InstrumentOps.info(sec), changed);
         if (!changed) {
             return OpOutcome.unchanged(sec.getUUID(), result, "'" + sec.getName() + "' already has this quote source")
@@ -96,15 +95,11 @@ final class SetQuoteSource {
         sec.setPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.TICKER_SYMBOL_LATEST, pinned);
     }
 
-    private static List<String> feedProperties(Security sec) {
-        return sec.getProperties().map(SecurityProperty::toString).sorted().toList();
-    }
-
     /** New quotes are added to the stored ones, so both must mean the same. */
     private static void requireContinues(Security sec, QuotePreview quotes) {
         String source = QuoteSourceCatalog.feedName(quotes.feed());
         if (quotes.prices().isEmpty()) {
-            throw new CoreValidationException(ErrorCode.QUOTE_SOURCE_EMPTY, Map.of("name", sec.getName(), "source", source),
+            throw new CoreValidationException(ErrorCode.QUOTE_SOURCE_EMPTY, Map.of("name", sec.getName(), "feed", quotes.feed(), "source", source),
                 source + " returned no quotes for '" + sec.getName() + "'"
                     + (quotes.errors().isEmpty() ? "." : ": " + quotes.errors().get(0)));
         }
@@ -122,7 +117,7 @@ final class SetQuoteSource {
         PricePoint nearest = quotes.prices().stream()
             .min(Comparator.comparingLong(p -> Math.abs(ChronoUnit.DAYS.between(last.getDate(), p.date())))).orElseThrow();
         if (!QuoteProbe.plausible(last, nearest.date(), nearest.close())) {
-            throw new CoreValidationException(ErrorCode.QUOTE_SOURCE_PRICE_DIFFERS, Map.of("name", sec.getName(), "source", source),
+            throw new CoreValidationException(ErrorCode.QUOTE_SOURCE_PRICE_DIFFERS, Map.of("name", sec.getName(), "feed", quotes.feed(), "source", source),
                 "The quotes of " + source + " are far from the stored prices of '" + sec.getName() + "' ("
                     + nearest.close() + " on " + nearest.date() + "); probably another security.");
         }

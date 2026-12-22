@@ -1,6 +1,7 @@
 import { ApiError, NetworkError } from '@/api/client';
 import type { WriteWarning } from '@/api/types';
 import i18n from '@/i18n';
+import { feedName } from '@/lib/feedName';
 
 /**
  * Human-readable message of a thrown value, in the user's language: API errors with a `code`
@@ -11,12 +12,16 @@ export function errorMessage(error: unknown): string | undefined {
   if (error instanceof ApiError) {
     const code = error.problem?.code;
     const key = code ? `errors.${code}` : undefined;
-    if (key && i18n.exists(key)) return i18n.t(key, error.problem?.params ?? {});
+    if (key && i18n.exists(key)) return i18n.t(key, sourceNamed(error.problem?.params ?? {}));
     return error.message;
   }
   if (error instanceof NetworkError) return i18n.t('errors.unreachable');
   return error instanceof Error ? error.message : undefined;
 }
+
+/** `source` is PP's name of the quote feed `feed`. */
+const sourceNamed = (params: Record<string, unknown>) =>
+  typeof params.feed === 'string' ? { ...params, source: feedName(i18n.t, params.feed, String(params.source)) } : params;
 
 /** The backend ErrorCode of an API error (e.g. `rules-changed`), if any. */
 export function errorCode(error: unknown): string | undefined {

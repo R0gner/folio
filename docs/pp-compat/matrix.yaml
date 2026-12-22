@@ -792,9 +792,12 @@ features:
     since: 0.3.0
     note: 'Kurse-Tab: jede PP-Kursquelle, Testen vor dem Speichern, Jetzt laden'
   api:
-    status: partial
-    since: 0.2.0
-    note: feed/feedUrl/ticker (0.2.0), latestFeed + test-feed (0.2.8); keine Feed-Properties (JSON-Pfade, CoinGecko-ID u.a.)
+    status: done
+    since: 0.4.0
+    note: 'feed/feedUrl/ticker (0.2.0), latestFeed + test-feed (0.2.8); feedProperties je Quelle (JSON-Pfade, CoinGecko-ID, Quandl u.a., 0.4.0), Liste in /quote-feeds'
+    history:
+    - v: 0.2.0
+      status: partial
   sources:
   - 'handbuch: en/how-to/downloading-historical-prices/index.md'
   - 'client: HistoricalQuoteProviderPage'
@@ -900,17 +903,23 @@ features:
     since: 0.1.0
     note: Abruf bestehender Konfigurationen
   edit:
-    status: partial
-    since: 0.3.0
-    note: URL für HTML-Tabelle/JSON; JSON-Pfade noch nicht
+    status: done
+    since: 0.4.0
+    note: URL für HTML-Tabelle/JSON (0.3.0), JSON-Pfade mit Testen vor dem Speichern (0.4.0)
+    history:
+    - v: 0.3.0
+      status: partial
   api:
-    status: partial
-    since: 0.2.0
-    note: feedUrl setzbar (HTML-Tabelle komplett); JSON-Pfade/Feed-Properties nicht
+    status: done
+    since: 0.4.0
+    note: feedUrl (0.2.0), JSON-Pfade über feedProperties (0.4.0)
+    history:
+    - v: 0.2.0
+      status: partial
   sources:
   - 'handbuch: en/how-to/downloading-historical-prices/json.md, table-website.md'
   - 'core: GenericJSONQuoteFeed, HTMLTableQuoteFeed'
-  - 'folio: instrument.update feedUrl'
+  - 'folio: instrument.update feedUrl, feedProperties'
 - id: KUR-12
   area: KUR
   name: Kurstabelle ansehen und bearbeiten

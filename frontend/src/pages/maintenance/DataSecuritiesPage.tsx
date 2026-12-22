@@ -4,6 +4,7 @@ import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus
 import { useTranslation } from 'react-i18next';
 import type { InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
+import { FeedSettingsFields, FeedTestNotices } from '@/components/maintenance/FeedSettingsFields';
 import { FindSourceStep } from '@/components/maintenance/FindSourceStep';
 import { EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { SecurityOfferStep } from '@/components/maintenance/SecurityOfferStep';
@@ -45,6 +46,8 @@ import { formatNumberInput, parseNumber } from '@/lib/bookingForm';
 import { BELOW_TABLET, FROM_DESKTOP, matchesMedia } from '@/lib/breakpoints';
 import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
+import { changedProperties, missingSetting, settingLabel, settingsFor, withProperty, type FeedProperties } from '@/lib/feedSettings';
+import { feedName } from '@/lib/feedName';
 import { splitRatio } from '@/lib/splitRatio';
 import { formatDate, formatPrice } from '@/lib/format';
 import { feedDraftKey, prefillFrom, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
@@ -441,6 +444,7 @@ interface FeedValues {
   feedUrl: string;
   latestFeed: string;
   latestFeedUrl: string;
+  properties: FeedProperties;
 }
 
 /** Quote feeds (with a test download before saving) and the stored prices. */
@@ -460,6 +464,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
       feedUrl: security.feedUrl ?? '',
       latestFeed: security.latestFeed || SAME_FEED,
       latestFeedUrl: security.latestFeedUrl ?? '',
+      properties: security.feedProperties,
     }),
     [security],
   );
@@ -467,7 +472,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
   const v = draft.values;
   const urlBased = (id: string) => feeds.find((f) => f.id === id)?.urlBased ?? false;
   // Saved feeds that PP no longer ships still show by their id.
-  const choices = (current: string) => (feeds.some((f) => f.id === current) || current === SAME_FEED ? feeds : [...feeds, { id: current, name: current, urlBased: false }]);
+  const choices = (current: string) => (feeds.some((f) => f.id === current) || current === SAME_FEED ? feeds : [...feeds, { id: current, name: current }]);
 
   const save = () => {
     const c = draft.changed;
@@ -476,8 +481,24 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
     if (c.feedUrl !== undefined || c.feed !== undefined) input.feedUrl = urlBased(v.feed) ? v.feedUrl.trim() : '';
     if (c.latestFeed !== undefined) input.latestFeed = v.latestFeed === SAME_FEED ? '' : v.latestFeed;
     if (c.latestFeedUrl !== undefined || c.latestFeed !== undefined) input.latestFeedUrl = urlBased(v.latestFeed) ? v.latestFeedUrl.trim() : '';
+    if (c.properties) input.feedProperties = changedProperties(stored.properties, v.properties);
     mutation.mutate([{ op: 'instrument.update', input }], { onSuccess: () => draft.reset() });
   };
+
+  const edit = <K extends keyof FeedValues>(field: K, value: FeedValues[K]) => {
+    draft.set(field, value);
+    test.reset();
+  };
+  const separate = v.latestFeed !== SAME_FEED;
+  const settings = settingsFor(feeds.find((f) => f.id === v.feed), 'HISTORICAL');
+  // A setting both uses share is one field.
+  const latestSettings = separate
+    ? settingsFor(feeds.find((f) => f.id === v.latestFeed), 'LATEST').filter((s) => !settings.some((o) => o.name === s.name))
+    : [];
+  const missing = missingSetting([...settings, ...latestSettings], v.properties);
+  const setProperty = (name: string, value: string) => edit('properties', withProperty(v.properties, name, value));
+  const hasLatestFields = urlBased(v.latestFeed) || latestSettings.length > 0;
+  const hasFields = urlBased(v.feed) || settings.length > 0;
 
   const liveFeed = v.latestFeed === SAME_FEED ? v.feed : v.latestFeed;
   const liveState = useLiveSecurity(security.uuid);
@@ -499,10 +520,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
       {(f) => (
         <Select
           value={v[field]}
-          onValueChange={(next) => {
-            draft.set(field, next);
-            test.reset();
-          }}
+          onValueChange={(next) => edit(field, next)}
         >
           <SelectTrigger {...f} className="w-full">
             <SelectValue />
@@ -511,7 +529,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
             {field === 'latestFeed' && <SelectItem value={SAME_FEED}>{t('data.securities.sameFeed')}</SelectItem>}
             {choices(v[field]).map((feed) => (
               <SelectItem key={feed.id} value={feed.id}>
-                {feed.name}
+                {feedName(t, feed.id, feed.name)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -519,14 +537,6 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
       )}
     </FormField>
   );
-  const urlField = (field: 'feedUrl' | 'latestFeedUrl') => (
-    <FormField label={t('data.securities.feedUrl')}>
-      {(f) => (
-        <Input {...f} type="url" autoComplete="off" value={v[field]} onChange={(e) => draft.set(field, e.target.value)} />
-      )}
-    </FormField>
-  );
-
   return (
     <>
       <EditorPane
@@ -543,14 +553,22 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           test.reset();
         }}
         mutation={mutation}
+        blocked={draft.dirty && missing ? t('feedSettings.missing', { field: t(`feedSettings.label.${settingLabel(missing)}`) }) : undefined}
         extraActions={
-          v.feed !== MANUAL && (
+          (v.feed !== MANUAL || (separate && v.latestFeed !== MANUAL)) && (
             <Button
               type="button"
               variant="ghost"
               busy={test.isPending}
               onClick={() =>
-                test.mutate({ uuid: security.uuid, feed: v.feed, feedUrl: urlBased(v.feed) ? v.feedUrl.trim() : undefined })
+                test.mutate({
+                  uuid: security.uuid,
+                  feed: v.feed,
+                  feedUrl: urlBased(v.feed) ? v.feedUrl.trim() : undefined,
+                  latestFeed: separate ? v.latestFeed : '',
+                  latestFeedUrl: urlBased(v.latestFeed) ? v.latestFeedUrl.trim() : undefined,
+                  feedProperties: changedProperties(stored.properties, v.properties),
+                })
               }
             >
               <FlaskConical className="h-4 w-4" aria-hidden="true" />
@@ -567,30 +585,25 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           <Search className="h-3.5 w-3.5" aria-hidden="true" />
           {t('findSource.open')}
         </Button>
-        {(urlBased(v.feed) || urlBased(v.latestFeed)) && (
-          <FieldRow>
-            {urlBased(v.feed) ? urlField('feedUrl') : <div />}
-            {urlBased(v.latestFeed) ? urlField('latestFeedUrl') : <div />}
-          </FieldRow>
-        )}
-        {test.isSuccess &&
-          (test.data.errors.length > 0 || test.data.priceCount === 0 ? (
-            <Notice tone="warning">
-              <p>{t('data.securities.testNone')}</p>
-              {test.data.errors.map((e) => (
-                <p key={e} className="break-words">{e}</p>
-              ))}
-            </Notice>
-          ) : (
-            <Notice tone="success">
-              {t('data.securities.testResult', {
-                count: test.data.priceCount,
-                from: formatDate(test.data.firstDate, locale),
-                to: formatDate(test.data.lastDate, locale),
-                last: formatPrice(test.data.lastPrices.at(-1)?.close, security.currency, locale),
-              })}
-            </Notice>
-          ))}
+        <FeedSettingsFields
+          key={`feed ${v.feed} ${settings.length}`}
+          title={hasLatestFields ? t('data.securities.feed') : undefined}
+          url={urlBased(v.feed) ? v.feedUrl : undefined}
+          onUrl={(url) => edit('feedUrl', url)}
+          settings={settings}
+          values={v.properties}
+          onChange={setProperty}
+        />
+        <FeedSettingsFields
+          key={`latest ${v.latestFeed} ${latestSettings.length}`}
+          title={hasFields ? t('data.securities.latestFeed') : undefined}
+          url={urlBased(v.latestFeed) ? v.latestFeedUrl : undefined}
+          onUrl={(url) => edit('latestFeedUrl', url)}
+          settings={latestSettings}
+          values={v.properties}
+          onChange={setProperty}
+        />
+        {test.isSuccess && <FeedTestNotices result={test.data} currency={security.currency} />}
         <MutationError mutation={test} />
       </EditorPane>
       <PriceTable security={security} writeLock={writeLock} />

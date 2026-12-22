@@ -300,7 +300,8 @@ public final class QuoteSourceCatalog {
     /** A quote feed of PP core as a choice for a security's historical or latest quotes. */
     public record QuoteFeedInfo(String id, String name, boolean urlBased,
         @Doc("Whether it answers during the trading day, not only with closing prices. PORTFOLIO-PERFORMANCE does so for "
-            + "US tickers only, a page (`urlBased`) when it is set as `latestFeed`.") boolean live) {}
+            + "US tickers only, a page (`urlBased`) when it is set as `latestFeed`.") boolean live,
+        @Doc("What the feed needs besides ticker and URL.") List<FeedSettings.FeedSetting> settings) {}
 
     public record QuoteFeedList(List<QuoteFeedInfo> feeds) {}
 
@@ -310,7 +311,7 @@ public final class QuoteSourceCatalog {
     public static QuoteFeedList feeds() {
         return new QuoteFeedList(Factory.getQuoteFeedProvider().stream()
             .map(f -> new QuoteFeedInfo(f.getId(), f.getName(), URL_FEEDS.contains(f.getId()),
-                URL_FEEDS.contains(f.getId()) || isLive(f.getId(), null)))
+                URL_FEEDS.contains(f.getId()) || isLive(f.getId(), null), FeedSettings.of(f.getId())))
             .toList());
     }
 }

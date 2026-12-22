@@ -152,7 +152,7 @@ final class Schemas {
             if (doc != null && doc.allowed().length > 0) s.put("enum", List.of(doc.allowed()));
             if (use == Use.RESPONSE) {
                 boolean nullable = nullable(rc);
-                if (nullable && !omitsNulls) s = withNull(s);
+                if (nullable && !omitsNulls) s = new LinkedHashMap<>(withNull(s));
                 if (!nullable || !omitsNulls) required.add(rc.getName());
             } else if (doc != null && doc.required()) {
                 required.add(rc.getName());

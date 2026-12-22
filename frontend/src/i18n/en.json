@@ -518,7 +518,6 @@
     "note": "Note",
     "status": "Status",
     "inactive": "Inactive",
-    "manualFeed": "Manual",
     "transactions": "Instrument Transactions",
     "noTransactions": "No transactions recorded for this security."
   },
@@ -932,6 +931,7 @@
       "feedUrl": "Quote source",
       "latestFeed": "Quote source",
       "latestFeedUrl": "Quote source",
+      "feedProperties": "Settings of the quote source",
       "note": "Note",
       "retired": "Inactive",
       "referenceAccount": "Reference account",
@@ -1945,6 +1945,62 @@
     "lastClose": "Last price {{price}} on {{date}}",
     "noIdentifier": "Folio searches by ISIN or ticker. This security has neither.",
     "toMasterData": "Enter ISIN"
+  },
+  "feedNames": {
+    "MANUAL": "Manual",
+    "PP": "Portfolio Performance",
+    "BITFINEX": "Bitfinex (crypto exchange)",
+    "KRAKEN": "Kraken (crypto exchange)",
+    "MEXC": "MEXC (crypto exchange)",
+    "CREDITSUISSE_HTML_TABLE": "VIAC/CS funds (residents of Switzerland only)",
+    "EUROSTATHICP": "Eurostat: consumer prices (HICP)",
+    "ECBSDW": "European Central Bank (interest rate indices)",
+    "MFAPI": "Indian mutual funds (mfapi.in)",
+    "GENERIC_HTML_TABLE": "Table on a web page",
+    "YAHOO-ADJUSTEDCLOSE": "Yahoo Finance (adjusted close)"
+  },
+  "feedSettings": {
+    "urlHint": "Placeholders: {ISIN}, {TICKER}, {WKN}, {DATE:yyyy-MM-dd}, {PAGE}",
+    "more": "More settings",
+    "default": "Default",
+    "missing": "Missing: {{field}}",
+    "testLatest": "Live quote: {{price}} on {{date}}.",
+    "testLatestNone": "No live quote found.",
+    "label": {
+      "GENERIC-JSON-DATE": "Path to date",
+      "GENERIC-JSON-CLOSE": "Path to close",
+      "GENERIC-JSON-DATE-FORMAT": "Date format",
+      "GENERIC-JSON-DATE-TIMEZONE": "Time zone of the date",
+      "GENERIC-JSON-DATE-LOCALE": "Language of the date",
+      "GENERIC-JSON-FACTOR": "Factor for quotes",
+      "GENERIC-JSON-HIGH": "Path to day's high",
+      "GENERIC-JSON-LOW": "Path to day's low",
+      "GENERIC-JSON-VOLUME": "Path to volume",
+      "COINGECKOCOINID": "CoinGecko ID",
+      "QUANDLCODE": "Quandl code",
+      "QUANDLCLOSE": "Column with the quote",
+      "SCHEMECODE": "Scheme code",
+      "SIFTINGASSETCLASS": "Asset class",
+      "TICKER-SYMBOL": "Ticker for live quote"
+    },
+    "hint": {
+      "GENERIC-JSON-DATE": "JSONPath, e.g. $.data[*].date",
+      "GENERIC-JSON-CLOSE": "JSONPath, e.g. $.data[*].close",
+      "GENERIC-JSON-DATE-FORMAT": "e.g. dd.MM.yyyy; empty for 2026-01-31 or Unix time",
+      "GENERIC-JSON-DATE-TIMEZONE": "e.g. Europe/Berlin or +01:00",
+      "GENERIC-JSON-DATE-LOCALE": "For month names, e.g. de; empty for English",
+      "GENERIC-JSON-FACTOR": "e.g. 0.01 when the source sends cents",
+      "COINGECKOCOINID": "Needed when several coins share the ticker",
+      "QUANDLCODE": "Database/dataset, e.g. LBMA/GOLD",
+      "QUANDLCLOSE": "Empty for \"Close\" or \"Net Asset Value\"",
+      "TICKER-SYMBOL": "Only when it differs from the ticker of the closing prices"
+    },
+    "option": {
+      "stocks": "Stocks",
+      "forex": "Currencies",
+      "crypto": "Cryptocurrencies",
+      "commodities": "Commodities"
+    }
   },
   "securityPicker": {
     "search": "Search security",

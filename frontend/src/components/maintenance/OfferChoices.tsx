@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import type { OfferPreview } from '@/hooks/useSecuritySearch';
 import { errorMessage } from '@/lib/errors';
+import { feedName } from '@/lib/feedName';
 import { formatDate, formatPrice } from '@/lib/format';
 import { settingsPath } from '@/lib/routes';
 import { MANUAL_QUOTES, isSilent, listingId } from '@/lib/securitySearch';
@@ -110,7 +111,8 @@ export function SourceChoice({
   const { locale } = usePortfolio();
 
   const choice = (offer: QuoteOffer): Choice<string> => {
-    const base = { value: offer.id, label: offer.id === current ? t('findSource.current', { name: offer.feedName }) : offer.feedName };
+    const name = feedName(t, offer.feed, offer.feedName);
+    const base = { value: offer.id, label: offer.id === current ? t('findSource.current', { name }) : name };
     if (offer.state !== 'READY') {
       return {
         ...base,
@@ -149,7 +151,7 @@ export function SourceChoice({
           <span className="block">{t(offer.live ? 'live.feedLive' : 'live.gap.end-of-day-only')}</span>
         </>
       ),
-      aside: <Sparkline prices={prices} label={offer.feedName} className="h-9 w-24 md:w-40" />,
+      aside: <Sparkline prices={prices} label={name} className="h-9 w-24 md:w-40" />,
     };
   };
 

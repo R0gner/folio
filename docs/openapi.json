@@ -2203,6 +2203,13 @@
                     "type" : "string",
                     "description" : "URL for a URL-based latest-quote feed."
                   },
+                  "feedProperties" : {
+                    "type" : "object",
+                    "additionalProperties" : {
+                      "type" : "string"
+                    },
+                    "description" : "What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed."
+                  },
                   "note" : {
                     "type" : "string",
                     "description" : "Free-text note."
@@ -2293,11 +2300,26 @@
                   },
                   "feed" : {
                     "type" : "string",
-                    "description" : "PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC_JSON, PORTFOLIO_REPORT."
+                    "description" : "PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC-JSON, PORTFOLIO_REPORT."
                   },
                   "feedUrl" : {
                     "type" : "string",
                     "description" : "Feed URL for URL-based feeds."
+                  },
+                  "latestFeed" : {
+                    "type" : "string",
+                    "description" : "Feed of the latest quote; tested as well unless it is empty (same as 'feed') or MANUAL."
+                  },
+                  "latestFeedUrl" : {
+                    "type" : "string",
+                    "description" : "URL for a URL-based latest-quote feed."
+                  },
+                  "feedProperties" : {
+                    "type" : "object",
+                    "additionalProperties" : {
+                      "type" : "string"
+                    },
+                    "description" : "What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed."
                   },
                   "ticker" : {
                     "type" : "string",
@@ -2537,6 +2559,13 @@
                   "latestFeedUrl" : {
                     "type" : "string",
                     "description" : "Latest-quote feed URL; empty string clears it."
+                  },
+                  "feedProperties" : {
+                    "type" : "object",
+                    "additionalProperties" : {
+                      "type" : "string"
+                    },
+                    "description" : "What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed. Properties not named stay; an empty string clears one."
                   },
                   "note" : {
                     "type" : "string",
@@ -7340,6 +7369,13 @@
             "type" : "string",
             "description" : "URL for a URL-based latest-quote feed."
           },
+          "feedProperties" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed."
+          },
           "note" : {
             "type" : "string",
             "description" : "Free-text note."
@@ -8124,6 +8160,41 @@
           "stackTrace"
         ]
       },
+      "FeedSetting" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "PP's name of the feed property, the key in `feedProperties`."
+          },
+          "use" : {
+            "type" : "string",
+            "enum" : [
+              "HISTORICAL",
+              "LATEST",
+              "BOTH"
+            ],
+            "description" : "Whether the feed reads it for the closing prices (as `feed`), for the latest quote (as `latestFeed`) or for both."
+          },
+          "required" : {
+            "type" : "boolean",
+            "description" : "The feed returns nothing without it."
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "The only values the feed knows; empty = free text."
+          }
+        },
+        "required" : [
+          "name",
+          "use",
+          "required",
+          "options"
+        ]
+      },
       "FeedTestInput" : {
         "type" : "object",
         "properties" : {
@@ -8133,11 +8204,26 @@
           },
           "feed" : {
             "type" : "string",
-            "description" : "PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC_JSON, PORTFOLIO_REPORT."
+            "description" : "PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC-JSON, PORTFOLIO_REPORT."
           },
           "feedUrl" : {
             "type" : "string",
             "description" : "Feed URL for URL-based feeds."
+          },
+          "latestFeed" : {
+            "type" : "string",
+            "description" : "Feed of the latest quote; tested as well unless it is empty (same as 'feed') or MANUAL."
+          },
+          "latestFeedUrl" : {
+            "type" : "string",
+            "description" : "URL for a URL-based latest-quote feed."
+          },
+          "feedProperties" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed."
           },
           "ticker" : {
             "type" : "string",
@@ -8192,6 +8278,17 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "latest" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/LatestTest"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The latest quote; null when it comes from 'feed' or is MANUAL."
           }
         },
         "required" : [
@@ -8200,7 +8297,8 @@
           "firstDate",
           "lastDate",
           "lastPrices",
-          "errors"
+          "errors",
+          "latest"
         ]
       },
       "FieldChange" : {
@@ -8953,6 +9051,12 @@
               "null"
             ]
           },
+          "feedProperties" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
           "retired" : {
             "type" : "boolean"
           },
@@ -9003,6 +9107,7 @@
           "feedUrl",
           "latestFeed",
           "latestFeedUrl",
+          "feedProperties",
           "retired",
           "note",
           "priceCount",
@@ -9284,6 +9389,35 @@
             "description" : "Optional: the source's `version` the change is based on (from GET /quote-sources); a newer one answers 409 keys-changed. Omitted = last write wins."
           }
         }
+      },
+      "LatestTest" : {
+        "type" : "object",
+        "properties" : {
+          "feed" : {
+            "type" : "string"
+          },
+          "price" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/PriceInput"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [
+          "feed",
+          "price",
+          "errors"
+        ]
       },
       "LedgerEntry" : {
         "type" : "object",
@@ -11207,13 +11341,21 @@
           "live" : {
             "type" : "boolean",
             "description" : "Whether it answers during the trading day, not only with closing prices. PORTFOLIO-PERFORMANCE does so for US tickers only, a page (`urlBased`) when it is set as `latestFeed`."
+          },
+          "settings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FeedSetting"
+            },
+            "description" : "What the feed needs besides ticker and URL."
           }
         },
         "required" : [
           "id",
           "name",
           "urlBased",
-          "live"
+          "live",
+          "settings"
         ]
       },
       "QuoteFeedList" : {
@@ -13781,6 +13923,13 @@
             "type" : "string",
             "description" : "Latest-quote feed URL; empty string clears it."
           },
+          "feedProperties" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed. Properties not named stay; an empty string clears one."
+          },
           "note" : {
             "type" : "string",
             "description" : "Note; empty string clears it."
@@ -13993,9 +14142,13 @@
           "ticker" : {
             "type" : "string"
           },
+          "feed" : {
+            "type" : "string",
+            "description" : "Id of the feed that is asked for the latest quote now."
+          },
           "source" : {
             "type" : "string",
-            "description" : "Name of the feed that is asked for the latest quote now."
+            "description" : "PP's name of that feed."
           },
           "reason" : {
             "type" : "string",
@@ -14009,6 +14162,7 @@
           "securityUuid",
           "name",
           "ticker",
+          "feed",
           "source",
           "reason"
         ]
