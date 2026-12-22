@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Check, Copy, Eye, Pencil, Save } from 'lucide-react';
+import { Check, Copy, Eye, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageSection } from '@/components/layout/Page';
+import { MaskFooter } from '@/components/maintenance/MaskLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader } from '@/components/ui/Card';
@@ -44,6 +45,7 @@ export function AccountingRulesSettings() {
   const saveRulesMutation = useSaveAccountingRulesMutation();
 
   const isReadOnly = Boolean(writeLock);
+  const isEditing = !isReadOnly && rulesMode === 'edit';
   const conflict = errorCode(saveRulesMutation.error) === 'rules-changed';
   const serverRulesContent = rulesQuery.data?.content ?? rulesQuery.data?.markdown ?? '';
   const activeRulesText = rulesDraft !== null ? rulesDraft : serverRulesContent;
@@ -87,7 +89,8 @@ export function AccountingRulesSettings() {
     );
   };
   return (
-    <PageSection>
+    // The bar sticks to the viewport bottom, not inside a clipping card.
+    <PageSection className="overflow-visible">
       <CardHeader className="md:pb-3">
         <div className="flex flex-wrap items-center gap-2">
           {rulesQuery.data && (
@@ -111,22 +114,6 @@ export function AccountingRulesSettings() {
               ]}
             />
           )}
-          {!isReadOnly && hasUnsavedRules && (
-            <Button variant="secondary" size="sm" disabled={saveRulesMutation.isPending} onClick={discardDraft}>
-              {t('activity.discardChanges')}
-            </Button>
-          )}
-          <Button
-            variant="default"
-            size="sm"
-            disabled={isReadOnly || !hasUnsavedRules}
-            title={writeLock}
-            busy={saveRulesMutation.isPending}
-            onClick={() => handleSaveRules()}
-          >
-            <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{saveRulesMutation.isPending ? t('activity.savingRules') : t('activity.saveRules')}</span>
-          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -147,37 +134,9 @@ export function AccountingRulesSettings() {
           {t('activity.rulesPathHint', { fileId: selectedFileId ?? 'portfolio' })}
         </p>
         {isStarterTemplate && <Notice tone="hint">{t('activity.starterTemplateHint')}</Notice>}
-        {rulesSavedNotice && <Notice tone="success">{t('activity.rulesSaved')}</Notice>}
-        {conflict ? (
-          <Notice
-            tone="warning"
-            actions={
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    discardDraft();
-                    void rulesQuery.refetch();
-                  }}
-                >
-                  {t('activity.rulesReload')}
-                </Button>
-                <Button variant="ghost" size="sm" busy={saveRulesMutation.isPending} onClick={() => handleSaveRules(true)}>
-                  {t('activity.rulesSaveAnyway')}
-                </Button>
-              </>
-            }
-          >
-            {t('activity.rulesChanged')}
-          </Notice>
-        ) : (
-          <MutationError mutation={saveRulesMutation} />
-        )}
-
         <QueryState query={rulesQuery} loading={<Skeleton className="h-64 w-full" />} errorClassName="">
           {() =>
-            !isReadOnly && rulesMode === 'edit' ? (
+            isEditing ? (
               <textarea
                 value={activeRulesText}
                 onChange={(e) => {
@@ -187,14 +146,56 @@ export function AccountingRulesSettings() {
                 aria-label={t('activity.tabRules')}
                 placeholder={t('activity.rulesEditorPlaceholder')}
                 spellCheck={false}
-                className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-18.5rem)] md:min-h-[460px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
+                className="w-full h-[55dvh] min-h-[340px] md:h-[calc(100dvh-22.5rem)] md:min-h-[400px] rounded-lg border border-border bg-bg p-3.5 md:p-4 text-xs font-mono text-fg placeholder:text-fg-subtle leading-relaxed focus:outline-none focus-visible:ring-1 focus-visible:ring-accent resize-y"
               />
             ) : (
               <MarkdownView content={activeRulesText} />
             )
           }
         </QueryState>
+        {/* Above the bar, in view however long the rules are (like the messages of `EditorPane`). */}
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 rounded-xl bg-surface empty:hidden">
+          {rulesSavedNotice && <Notice tone="success">{t('activity.rulesSaved')}</Notice>}
+          {conflict ? (
+            <Notice
+              tone="warning"
+              actions={
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      discardDraft();
+                      void rulesQuery.refetch();
+                    }}
+                  >
+                    {t('activity.rulesReload')}
+                  </Button>
+                  <Button variant="ghost" size="sm" busy={saveRulesMutation.isPending} onClick={() => handleSaveRules(true)}>
+                    {t('activity.rulesSaveAnyway')}
+                  </Button>
+                </>
+              }
+            >
+              {t('activity.rulesChanged')}
+            </Notice>
+          ) : (
+            <MutationError mutation={saveRulesMutation} />
+          )}
+        </div>
       </CardContent>
+      {!isReadOnly && (isEditing || hasUnsavedRules) && (
+        <MaskFooter>
+          {hasUnsavedRules && (
+            <Button variant="secondary" disabled={saveRulesMutation.isPending} onClick={discardDraft}>
+              {t('data.discard')}
+            </Button>
+          )}
+          <Button disabled={!hasUnsavedRules} busy={saveRulesMutation.isPending} onClick={() => handleSaveRules()}>
+            {t('data.save')}
+          </Button>
+        </MaskFooter>
+      )}
     </PageSection>
   );
 }

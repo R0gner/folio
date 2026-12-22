@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { PlanBookingsSection } from '@/components/domain/PlanBookingsSection';
@@ -10,13 +11,15 @@ import { Button } from '@/components/ui/Button';
 import { CardContent } from '@/components/ui/Card';
 import { DetailFields } from '@/components/ui/DetailSheet';
 import { EmptyState, ListSkeleton, QueryError } from '@/components/ui/QueryState';
-import { useOpenSecurity } from '@/hooks/useAppNavigation';
+import { useOpenSection, useOpenSecurity } from '@/hooks/useAppNavigation';
 import { useEditActions } from '@/hooks/useEditActions';
+import { useMovedPlans } from '@/hooks/useMovedPlans';
 import { usePageActions } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { usePlansOverviewQuery } from '@/hooks/useQueries';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { planInterval, planSubject } from '@/lib/plans';
+import { planPath } from '@/lib/routes';
 
 /** One savings plan: when it books, what it has booked so far and every booking. */
 export function PlanDetailPage() {
@@ -27,6 +30,14 @@ export function PlanDetailPage() {
   const query = usePlansOverviewQuery('all');
   const data = query.data;
   const item = data?.plans.find((p) => p.plan.name === name);
+  // Back from the mask: the address still has the name the plan had before it was renamed or deleted there.
+  const movedPlans = useMovedPlans();
+  const moved = data && !item ? movedPlans.find(name, data.plans.map((p) => p.plan)) : undefined;
+  const openSection = useOpenSection();
+  const deleted = moved === null;
+  useEffect(() => {
+    if (deleted) openSection('/plans');
+  }, [deleted, openSection]);
   usePageActions(useEditActions(item ? { kind: 'plans', selected: name } : { kind: 'plans' }));
 
   if (query.isError) {
@@ -37,11 +48,13 @@ export function PlanDetailPage() {
       </Page>
     );
   }
+  if (moved) return <Navigate to={planPath(moved)} replace />;
   if (!item) {
+    const missing = data && !deleted;
     return (
       <Page>
-        <PageHeader variant="detail" title={data ? name : ''} loading={!data} />
-        <PageSection>{data ? <EmptyState title={t('data.plans.notFound')} /> : <ListSkeleton className="p-3.5" />}</PageSection>
+        <PageHeader variant="detail" title={missing ? name : ''} loading={!missing} />
+        <PageSection>{missing ? <EmptyState title={t('data.plans.notFound')} /> : <ListSkeleton className="p-3.5" />}</PageSection>
       </Page>
     );
   }

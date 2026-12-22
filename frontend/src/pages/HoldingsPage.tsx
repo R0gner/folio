@@ -38,6 +38,7 @@ import { isIsoDate, todayIsoDate } from '@/lib/dates';
 import type { FigureId } from '@/lib/figures';
 import { formatCurrency, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
 import { groupedRows, holdingRowKey, positionRows, type HoldingsRow } from '@/lib/holdingRows';
+import { SECURITY_RISK_METRICS, securityRiskFigure } from '@/lib/riskMetrics';
 import { isPriceColumn } from '@/lib/priceRange';
 import { shareSubtitle } from '@/lib/shareImage/subtitle';
 
@@ -322,6 +323,18 @@ function useHoldingColumns(currency: string, pricesOf: (row: HoldingsRow) => Sec
       amount('dividendsTotal', t('holdings.dividends'), (h) => h.dividendsTotal),
       rate('ttwror', t('performance.colTtwror'), (h) => h.ttwror, (v, l) => formatPercent(v, l, { isRatio: true, signed: true })),
       rate('irr', t('performance.colIrr'), (h) => h.irr, formatIrr),
+      ...SECURITY_RISK_METRICS.map((metric): HoldingColumn => {
+        const text = ofSecurity((h) => (h.risk ? securityRiskFigure(metric, { figures: h.risk, locale, t }).value : null));
+        return {
+          id: metric,
+          label: t(`dashboards.kpis.${metric}`),
+          header: t(`dashboards.kpis.${metric}`),
+          group: t('performance.risk'),
+          sortValue: ofSecurity((h) => (metric === 'longestDrawdown' ? h.risk?.longestDrawdown?.days : h.risk?.[metric]) ?? null),
+          cell: text,
+          compact: text,
+        };
+      }),
       // The price itself is `currentPrice`, which the holdings bring along.
       ...(IS_DEMO_MODE ? [] : priceColumns.filter((d) => d.id !== 'price')),
     ];
@@ -337,6 +350,7 @@ const EXPLAINED: Partial<Record<string, FigureId>> = {
   totalGain: 'securityGain',
   ttwror: 'ttwror',
   irr: 'irr',
+  ...Object.fromEntries(SECURITY_RISK_METRICS.map((metric) => [metric, metric])),
 };
 
 /** What a link here hands over: the classification to group by. */

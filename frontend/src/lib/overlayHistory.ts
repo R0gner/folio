@@ -29,8 +29,10 @@ const TRAVERSAL_TIMEOUT_MS = 1000;
  *
  * One entry per overlay, added when it opens: Chrome's Back skips entries added without a tap, so an entry
  * put back after each Back would not hold.
+ *
+ * `onSurfaceChange` runs when an overlay opened or closed and when the page changed.
  */
-export function createOverlayHistory(win: HistoryWindow) {
+export function createOverlayHistory(win: HistoryWindow, onSurfaceChange: () => void = () => {}) {
   const open: Overlay[] = [];
   /** Router navigations wait here until the overlay entries are gone. */
   const waiting: (() => void)[] = [];
@@ -57,7 +59,10 @@ export function createOverlayHistory(win: HistoryWindow) {
   /** The router moved to another entry. Overlays do not outlive their page (see `useAutoClose`). */
   const follow = () => {
     const path = win.location.pathname;
-    if (path !== shown.path) open.length = 0;
+    if (path !== shown.path) {
+      open.length = 0;
+      onSurfaceChange();
+    }
     shown = { key: entry().key, path };
   };
 
@@ -110,12 +115,14 @@ export function createOverlayHistory(win: HistoryWindow) {
     /** Adds the entry of an overlay that opened; returns the function that removes it when it closed. */
     add(overlay: Overlay): () => void {
       open.push(overlay);
+      onSurfaceChange();
       // Deferred, so an overlay replaced by another in one render (or StrictMode's second effect run) keeps
       // the entry instead of going back and adding it again.
       queueMicrotask(settle);
       return () => {
         const i = open.indexOf(overlay);
         if (i !== -1) open.splice(i, 1);
+        onSurfaceChange();
         queueMicrotask(settle);
       };
     },

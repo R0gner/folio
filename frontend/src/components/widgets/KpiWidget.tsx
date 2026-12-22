@@ -43,7 +43,7 @@ function KpiContent({ options, title, aside }: WidgetContentProps) {
 
   let figure: KpiFigure | undefined;
   if (isRisk(metric)) {
-    const shown = risk && riskFigure(metric, { report: risk, locale, t });
+    const shown = risk && riskFigure(metric, { figures: risk.figures, currency: risk.currency, locale, t });
     figure = shown && { value: shown.value, subValue: shown.notes[0] };
   } else {
     figure = overview && kpiFigure(metric, { report: overview, locale, t, quoteTime });

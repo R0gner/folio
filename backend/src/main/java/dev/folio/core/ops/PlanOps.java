@@ -6,12 +6,14 @@ import dev.folio.core.ClientViews;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.ErrorCode;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.Nullable;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentPlan;
@@ -43,7 +45,7 @@ public final class PlanOps {
         @Doc(value = "Amount per execution in the plan's currency (account currency, or security currency for "
             + "deliveries).", required = true)
         Double amount,
-        @Doc("Fees per execution.") Double fees,
+        @Doc("Fees per execution, security plans only: PP books cash plans without fees.") Double fees,
         @Doc("Taxes per execution.") Double taxes,
         @Doc("Book due executions automatically: Folio does so hourly, PP when it opens the file. Default false.") Boolean autoGenerate,
         @Doc("Free-text note.") String note
@@ -59,7 +61,7 @@ public final class PlanOps {
         @Doc("Every n months (1..12).") Integer intervalMonths,
         @Doc("Every n weeks (1..52).") Integer intervalWeeks,
         @Doc("Amount per execution.") Double amount,
-        @Doc("Fees per execution.") Double fees,
+        @Doc("Fees per execution, security plans only: PP books cash plans without fees.") Double fees,
         @Doc("Taxes per execution.") Double taxes,
         @Doc("Automatic booking of due executions (Folio hourly, PP on open).") Boolean autoGenerate,
         @Doc("Note; empty string clears it.") String note
@@ -106,7 +108,7 @@ public final class PlanOps {
                     plan.setInterval(interval(in.intervalMonths(), in.intervalWeeks(), 1));
                     if (in.amount() == null) throw new CoreValidationException("amount is required.");
                     plan.setAmount(money(in.amount(), "amount", true));
-                    plan.setFees(in.fees() != null ? money(in.fees(), "fees", false) : 0);
+                    if (in.fees() != null) setFees(plan, in.fees());
                     plan.setTaxes(in.taxes() != null ? money(in.taxes(), "taxes", false) : 0);
                     plan.setAutoGenerate(Boolean.TRUE.equals(in.autoGenerate()));
                     plan.setNote(trimToNull(in.note()));
@@ -136,7 +138,7 @@ public final class PlanOps {
                         plan.setInterval(interval(in.intervalMonths(), in.intervalWeeks(), plan.getInterval()));
                     }
                     if (in.amount() != null) plan.setAmount(money(in.amount(), "amount", true));
-                    if (in.fees() != null) plan.setFees(money(in.fees(), "fees", false));
+                    if (in.fees() != null) setFees(plan, in.fees());
                     if (in.taxes() != null) plan.setTaxes(money(in.taxes(), "taxes", false));
                     if (in.autoGenerate() != null) plan.setAutoGenerate(in.autoGenerate());
                     if (in.note() != null) plan.setNote(trimToNull(in.note()));
@@ -225,6 +227,19 @@ public final class PlanOps {
         // 0.004 rounds to 0.00: a plan that books zero amounts (#510).
         if (positive && amount <= 0) throw new CoreValidationException(field + " must be at least 0.01.");
         return amount;
+    }
+
+    /**
+     * PP core books a cash plan's taxes but drops its fees ({@code InvestmentPlan.createAccountTx}), so they are refused.
+     * Only when given: a plan that carries some already stays editable, and 0 removes them.
+     */
+    private static void setFees(InvestmentPlan plan, double value) {
+        long fees = money(value, "fees", false);
+        if (fees != 0 && plan.getPlanType() != InvestmentPlan.Type.PURCHASE_OR_DELIVERY) {
+            throw new CoreValidationException(ErrorCode.PLAN_FEES_UNSUPPORTED, Map.of("name", plan.getName()),
+                plan.getPlanType() + " plans are booked without fees; leave fees out or set them to 0.");
+        }
+        plan.setFees(fees);
     }
 
     private static void validate(InvestmentPlan plan) {

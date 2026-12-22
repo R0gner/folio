@@ -1,6 +1,7 @@
 package dev.folio.core.model;
 
 import dev.folio.core.PriceRange;
+import dev.folio.core.QuoteCompleteness;
 import dev.folio.core.ops.Doc;
 import dev.folio.core.ops.PlanOps.PlanState;
 import java.time.LocalDate;
@@ -233,7 +234,9 @@ public final class CoreModels {
         double dividendsTotal,
         boolean retired,
         /** A depot holds a negative number of shares of this security (sold more than it held). */
-        boolean negativeShares
+        boolean negativeShares,
+        /** Since the first booking, like {@code ttwror}; null without a quote. */
+        @Nullable SecurityRisk risk
     ) {}
 
     public record CashHoldingItem(
@@ -405,6 +408,18 @@ public final class CoreModels {
         Double riskFreeRate
     ) {}
 
+    /** The figures of {@link RiskFigures} that PP also has per security, measured on the return of its holding. */
+    public record SecurityRisk(
+        Double maxDrawdown,
+        @Nullable LocalDate maxDrawdownHigh,
+        @Nullable LocalDate maxDrawdownLow,
+        @Nullable LocalDate maxDrawdownRecovered,
+        @Nullable RiskSpan longestDrawdown,
+        Double volatility,
+        Double volatilityAnnualized,
+        Double semiVolatility
+    ) {}
+
     /** {@code open}: still going on at the end of the period. */
     public record RiskSpan(LocalDate from, LocalDate to, long days, boolean open) {}
 
@@ -553,7 +568,11 @@ public final class CoreModels {
         /** Highest and lowest price ever, up to the end of the period; null without prices. */
         @Nullable PriceRange allTimeRange,
         /** Highest and lowest price of the period; null without prices in it. */
-        @Nullable PriceRange periodRange
+        @Nullable PriceRange periodRange,
+        /** Risk of the holding in the period; null when it was not held then or has no quote. */
+        @Nullable SecurityRisk risk,
+        /** Whether trading days are missing in the stored quotes, whatever the period; null without stored quotes. */
+        @Nullable QuoteCompleteness quoteCompleteness
     ) {}
 
     public record SecurityEventInfo(
