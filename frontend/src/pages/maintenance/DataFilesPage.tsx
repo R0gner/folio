@@ -607,10 +607,12 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
   const { t } = useTranslation();
   const writeLock = useWriteLockReason();
   const create = useAddPortfolioFileMutation();
-  const [name, setName] = useState('');
-  const [baseCurrency, setBaseCurrency] = useState('EUR');
-  const [depotName, setDepotName] = useState(() => t('welcome.defaultDepot'));
-  const [accountName, setAccountName] = useState(() => t('welcome.defaultAccount'));
+  const stored = useMemo(
+    () => ({ name: '', baseCurrency: 'EUR', depotName: t('welcome.defaultDepot'), accountName: t('welcome.defaultAccount') }),
+    [t],
+  );
+  const draft = useDraft(`folio.draft.${NEW}.file`, stored);
+  const { name, baseCurrency, depotName, accountName } = draft.values;
   const currencies = useMemo(() => currencyOptions([baseCurrency]), [baseCurrency]);
 
   return (
@@ -628,20 +630,23 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
         title={t('data.files.new')}
         draft={null}
         isNew
-        dirty={Boolean(name.trim())}
+        dirty={draft.dirty}
         saving={create.isPending}
         canSave={Boolean(name.trim())}
         mutation={create}
-        onDiscard={onCancel}
-        onSubmit={() => create.mutate({ name, baseCurrency, depotName, accountName }, { onSuccess: (f) => onCreated(f.id) })}
+        onDiscard={() => {
+          draft.reset();
+          onCancel();
+        }}
+        onSubmit={() => draft.save(create, draft.values, { onSuccess: (f) => onCreated(f.id) })}
       >
         <FieldRow>
           <FormField label={t('data.files.name')}>
-            {(f) => <Input {...f} autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+            {(f) => <Input {...f} autoFocus value={name} maxLength={200} onChange={(e) => draft.set('name', e.target.value)} />}
           </FormField>
           <FormField label={t('data.files.baseCurrency')}>
             {(f) => (
-              <Select value={baseCurrency} onValueChange={setBaseCurrency}>
+              <Select value={baseCurrency} onValueChange={(next) => draft.set('baseCurrency', next)}>
                 <SelectTrigger {...f} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -658,10 +663,10 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
         </FieldRow>
         <FieldRow>
           <FormField label={t('welcome.depot')} hint={t('welcome.optional')}>
-            {(f) => <Input {...f} value={depotName} onChange={(e) => setDepotName(e.target.value)} />}
+            {(f) => <Input {...f} value={depotName} onChange={(e) => draft.set('depotName', e.target.value)} />}
           </FormField>
           <FormField label={t('welcome.account')} hint={t('welcome.optional')}>
-            {(f) => <Input {...f} value={accountName} onChange={(e) => setAccountName(e.target.value)} />}
+            {(f) => <Input {...f} value={accountName} onChange={(e) => draft.set('accountName', e.target.value)} />}
           </FormField>
         </FieldRow>
       </EditorPane>

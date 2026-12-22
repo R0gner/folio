@@ -674,6 +674,12 @@ function TaxonomyStatusPills({
   );
 }
 
+interface NewTaxonomyValues {
+  /** Null = the suggested name of a copy. */
+  name: string | null;
+  template: string;
+}
+
 function NewTaxonomyForm({
   taxonomies,
   from,
@@ -688,14 +694,16 @@ function NewTaxonomyForm({
 }) {
   const { t } = useTranslation();
   const mutation = useDataChangesMutation();
-  const [typedName, setName] = useState<string | null>(null);
-  const [chosen, setTemplate] = useState<string | null>(null);
-  const template = chosen ?? (taxonomies.some((x) => x.id === from) ? COPY + from : EMPTY);
+  const { selectedFileId } = usePortfolio();
+  const preselected = taxonomies.some((x) => x.id === from) ? COPY + from : EMPTY;
+  const stored = useMemo<NewTaxonomyValues>(() => ({ name: null, template: preselected }), [preselected]);
+  const draft = useDraft<NewTaxonomyValues>(`folio.draft.${selectedFileId}.taxonomy.${NEW}.${from ?? ''}`, stored);
+  const { template } = draft.values;
   const copied = taxonomies.find((x) => COPY + x.id === template);
   const suggested = copied
     ? freeName(t('data.taxonomies.copyName', { name: copied.name }), taxonomies.map((x) => x.name), MAX_TAXONOMY_NAME)
     : '';
-  const name = typedName ?? suggested;
+  const name = draft.values.name ?? suggested;
   return (
     <EditorPane
       formId="taxonomy-new"
@@ -707,9 +715,13 @@ function NewTaxonomyForm({
       saving={mutation.isPending}
       canSave={Boolean(name.trim()) || (template !== EMPTY && !copied)}
       mutation={mutation}
-      onDiscard={onCancel}
+      onDiscard={() => {
+        draft.reset();
+        onCancel();
+      }}
       onSubmit={() =>
-        mutation.mutate(
+        draft.save(
+          mutation,
           [
             copied
               ? { op: 'taxonomy.copy', input: { id: copied.id, name: name.trim() } }
@@ -724,7 +736,7 @@ function NewTaxonomyForm({
     >
       <FormField label={t('data.taxonomies.template')}>
         {(f) => (
-          <Select value={template} onValueChange={setTemplate}>
+          <Select value={template} onValueChange={(next) => draft.set('template', next)}>
             <SelectTrigger {...f} className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -748,7 +760,7 @@ function NewTaxonomyForm({
         label={t('data.taxonomies.name')}
         hint={template !== EMPTY && !copied ? t('data.taxonomies.nameFromTemplate') : undefined}
       >
-        {(f) => <Input {...f} autoFocus value={name} maxLength={MAX_TAXONOMY_NAME} onChange={(e) => setName(e.target.value)} />}
+        {(f) => <Input {...f} autoFocus value={name} maxLength={MAX_TAXONOMY_NAME} onChange={(e) => draft.set('name', e.target.value)} />}
       </FormField>
     </EditorPane>
   );

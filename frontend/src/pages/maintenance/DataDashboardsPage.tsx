@@ -11,6 +11,7 @@ import { Notice } from '@/components/ui/Notice';
 import { MutationError, QueryState } from '@/components/ui/QueryState';
 import { ReorderList } from '@/components/ui/ReorderList';
 import { DashboardNameField } from '@/components/widgets/DashboardNameField';
+import { useBack } from '@/hooks/useAppNavigation';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDashboardsQuery, useSaveDashboardsMutation, useWriteLockReason } from '@/hooks/useQueries';
@@ -120,13 +121,14 @@ export function NewDashboardPage() {
 function NewDashboard({ data, onReload }: { data: DashboardsResponse; onReload: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const back = useBack();
   const { selectedFileId } = usePortfolio();
   const [params] = useSearchParams();
   const save = useSaveDashboardsMutation();
   const { dashboards, version } = data;
   const from = dashboards.find((d) => d.id === params.get('from'));
   const stored = useMemo<NewValues>(() => ({ name: null, source: from ? COPY + from.id : 'overview' }), [from]);
-  const draft = useDraft<NewValues>(`folio.draft.${selectedFileId}.dashboard.new`, stored);
+  const draft = useDraft<NewValues>(`folio.draft.${selectedFileId}.dashboard.new.${from?.id ?? ''}`, stored);
 
   const copied = dashboards.find((d) => COPY + d.id === draft.values.source);
   const template = DASHBOARD_TEMPLATES.find((x) => x === draft.values.source) ?? 'overview';
@@ -164,7 +166,7 @@ function NewDashboard({ data, onReload }: { data: DashboardsResponse; onReload: 
       saving={save.isPending}
       onDiscard={() => {
         draft.reset();
-        navigate(-1);
+        back();
       }}
       mutation={save}
       onReload={() => {
