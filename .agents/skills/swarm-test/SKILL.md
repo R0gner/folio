@@ -22,7 +22,7 @@ plan (planner) → test (tester) → consolidate (reviewer) → file (operator) 
 | fixer | `opus` | optional, queued by hand: fixes one verified issue, check first |
 
 Files: `swarm.py` (queue, runner, findings, filing, report), `prompts/` (`RULES.md` + one template per role),
-`swarm.config.example.toml`, `harness/` (page helpers, selector catalog), `calibration/` (planted bugs, tasks,
+`swarm.config.example.toml`, `container/` (isolated testers), `harness/` (page helpers, selector catalog), `calibration/` (planted bugs, tasks,
 scorer), `tests/` (unit tests + a fake agent). `./verify swarm` runs the tests (~1 s).
 
 ## 1. Prepare the environment (safety lives here)
@@ -42,6 +42,36 @@ Safety comes from where the agents run, not from CLI permission flags:
 - **No credentials**: the runner drops `GH_TOKEN`/`GITHUB_TOKEN` (config `env.drop`) from every agent; agents need
   only their own model API login. Only `swarm.py file --execute`, run by you, talks to GitHub.
 - Chromium: `CHROME_BIN` or `/opt/pw-browsers/chromium`; never `playwright install`.
+
+### Testers in containers (when the machine also runs something they must not reach)
+
+`container/` runs every tester in a container of its own while the runner, planners and reviewers stay on the host.
+A separate bridge network alone is **not** enough: from there the host's published ports, a reverse proxy, the LAN
+and a VPN still answer. So `run-tester.sh` first starts a holder container that sets firewall rules (only the public
+web on 80/443; private, CGNAT and link-local ranges rejected), and the tester joins that network namespace without
+any capability. It does not start the tester when the firewall is not up.
+
+```bash
+docker build -t folio-swarm-tester .agents/skills/swarm-test/container
+docker network create folio-swarm
+# swarm config:
+#   [roles.tester]
+#   limit_group = "opencode"        # otherwise the group is named after the script
+#   command = "<path>/run-tester.sh opencode run --standalone --archived --auto --format json -m {model}"
+export SWARM_AGENT_BIN=$(command -v opencode)     # a self-contained CLI binary, mounted read-only
+export SWARM_AGENT_HOME=<folder>                  # laid out like $HOME, holding ONLY this CLI's login and config
+export SWARM_DENY=<public IP of your own network> # the router may lead it back to this host
+/usr/bin/python3 $SK/swarm.py --home <home> run   # the image has the same path; agents call this interpreter
+```
+
+The tester runs as your user id and sees the swarm home (writable: queue database and its own work dir), the checkout
+(read-only) and the login copy; no Docker socket, no home directory, no other environment variables. Limits:
+`SWARM_CPUS` (1.5), `SWARM_MEMORY` (2500m), 512 processes. Stopping or timing out a task removes its containers.
+
+Prove the isolation before the first run: note some addresses that answer on the host (loopback, the bridge gateway,
+the LAN and VPN address, another container, the live instance), check them from a plain container on `folio-swarm`
+(many will answer), then through `run-tester.sh` (none may). Then run one tester task as a smoke test. Planners and
+reviewers are not isolated: they run with the operator's rights and only the prompt keeps them off other instances.
 
 ## 2. Configure roles
 

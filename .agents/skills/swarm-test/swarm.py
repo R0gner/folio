@@ -1017,7 +1017,8 @@ def swarm_cmd(st: Store) -> str:
     script = os.path.join(st.home, "swarm.py")
     if not os.path.exists(script):
         script = os.path.abspath(__file__)
-    return f"{shlex.quote(sys.executable)} {shlex.quote(script)} --home {shlex.quote(st.home)}"
+    # -I: the home is writable for agents; never import modules from it.
+    return f"{shlex.quote(sys.executable)} -I {shlex.quote(script)} --home {shlex.quote(st.home)}"
 
 
 def build_argv(rc: dict, model: str | None, prompt_file: str, workdir: str) -> tuple[list[str], bool]:
