@@ -15,11 +15,12 @@ const FIRST_PROBLEMS = 3;
  */
 export function ImportFileStatus({ result }: { result: ImportFileResult }) {
   const { t } = useTranslation();
-  const { extractorLabel, csvType, itemCount, problems } = result;
+  const { extractorLabel, csvType, itemCount, problems, csv } = result;
   const found = itemCount > 0;
   const source = csvType ? t(`import.csvTypes.${csvType}`, { defaultValue: t('import.presetGeneric') }) : extractorLabel;
   // A bank document nobody knows says so; a table was read, so its problems say what to change.
-  const failure = csvType ? (problems.length > 0 ? t('import.csvNothingRead') : t('import.csvNoRows')) : problems[0];
+  const missing = csv?.missing.map((code) => t(`import.csvFields.${code}`, { defaultValue: code })).join(', ');
+  const failure = missing ? t('import.columns.missing', { fields: missing }) : csvType ? (problems.length > 0 ? t('import.csvNothingRead') : t('import.csvNoRows')) : problems[0];
 
   return (
     <>

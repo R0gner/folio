@@ -25,8 +25,6 @@ final class ImportProblems {
     static final String MISSING_SECURITY = "missing-security";
     /** {@code value} is no valid {@code field} (date, number, ...). */
     static final String INVALID_VALUE = "invalid-value";
-    /** A row has fewer columns than the header, so PP cannot read the columns at all. */
-    static final String ROW_TOO_SHORT = "row-too-short";
     static final String OTHER = "other";
 
     private ImportProblems() {}

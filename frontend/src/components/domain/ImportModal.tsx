@@ -7,7 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { CsvImportPreset, ImportFileResult, ImportPreviewItem, ImportResponse } from '@/api/types';
+import type { CsvImportPreset, CsvMapping, ImportFileResult, ImportPreviewItem, ImportResponse } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
+import { ImportCsvColumns, type CsvRemember } from '@/components/domain/ImportCsvColumns';
 import { ImportFileStatus, ImportProblems } from '@/components/domain/ImportFileStatus';
 import { ImportNewSecurities } from '@/components/domain/ImportNewSecurities';
 import { ImportOptionFields } from '@/components/domain/ImportOptionFields';
@@ -33,8 +34,9 @@ import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { IMPORT_RETURN, usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useAccountsQuery, useImportMutation, useInstrumentsQuery } from '@/hooks/useQueries';
+import { useAccountsQuery, useCsvTemplatesQuery, useImportMutation, useInstrumentsQuery, useSaveCsvTemplateMutation } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
+import { isDateOpen, templateNameFor, templateOf } from '@/lib/csvMapping';
 import { errorMessage } from '@/lib/errors';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
@@ -58,6 +60,8 @@ import { addImportFiles, detectImportKind, withImportExtension } from '@/lib/sha
 export interface PausedImport {
   files: File[];
   csvPreset: CsvImportPreset;
+  csvMapping: CsvMapping | null;
+  csvRemember: Partial<CsvRemember>;
   targets: ImportTargets;
   securities: ImportSecurities;
   choice: ImportChoice;
@@ -89,10 +93,16 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   const importMutation = useImportMutation();
   const { mutate: mutateImport, reset: resetImport } = importMutation;
   const prevOpenRef = useRef(open);
+  const saveTemplate = useSaveCsvTemplateMutation();
+  const { reset: resetTemplate } = saveTemplate;
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileKind, setFileKind] = useState<'pdf' | 'csv' | null>(null);
   const [csvPreset, setCsvPreset] = useState<CsvImportPreset>(resumed?.csvPreset ?? 'auto');
+  const [csvMapping, setCsvMapping] = useState<CsvMapping | null>(resumed?.csvMapping ?? null);
+  const [csvRemember, setCsvRemember] = useState<Partial<CsvRemember>>(resumed?.csvRemember ?? {});
+  // A changed template is not "the template" any more for the server, but it is what gets the changes.
+  const [lastTemplate, setLastTemplate] = useState<string | null>(null);
   const [targets, setTargets] = useState<ImportTargets>(resumed?.targets ?? {});
   const picked = usePickedSecurity(IMPORT_RETURN);
   const [securities, setSecurities] = useState<ImportSecurities>(() =>
@@ -122,6 +132,10 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     setSelectedFiles((prev) => (prev.length === 0 ? prev : []));
     setFileKind(null);
     setCsvPreset('auto');
+    setCsvMapping(null);
+    setCsvRemember({});
+    setLastTemplate(null);
+    resetTemplate();
     setChoice({});
     setTargets({});
     setSecurities({});
@@ -131,7 +145,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
     setStreamed(null);
     runIdRef.current++;
     resetImport();
-  }, [resetImport]);
+  }, [resetImport, resetTemplate]);
 
   useEffect(() => {
     if (prevOpenRef.current && !open) {
@@ -146,6 +160,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       kind: 'pdf' | 'csv',
       opts?: {
         preset?: CsvImportPreset;
+        mapping?: CsvMapping | null;
         targets?: ImportTargets;
         securities?: ImportSecurities;
         options?: ImportOptions;
@@ -170,6 +185,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
             );
           },
           preset: kind === 'csv' ? (opts?.preset ?? csvPreset) : undefined,
+          mapping: (kind === 'csv' && (opts?.mapping === undefined ? csvMapping : opts.mapping)) || undefined,
           dryRun: true,
           settings: {
             ...(opts?.options ?? options),
@@ -187,7 +203,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
         },
       );
     },
-    [csvPreset, mutateImport, options, securities, targets],
+    [csvMapping, csvPreset, mutateImport, options, securities, targets],
   );
 
   /** Other targets or securities: duplicates depend on both, so the preview is computed again. */
@@ -301,14 +317,48 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
 
   const summary = useMemo(() => summarizeChoice(preview?.items ?? [], choice), [preview, choice]);
 
+  const templates = useCsvTemplatesQuery(fileKind === 'csv').data?.templates.map((x) => x.name) ?? [];
+  const csv = fileKind === 'csv' ? (preview?.files[0]?.csv ?? null) : null;
+  if (csv?.template && csv.template !== lastTemplate) setLastTemplate(csv.template);
+  const savedTemplate = [csv?.template, csvPreset].find((name) => name && templates.includes(name)) ?? null;
+  // Without a header there is nothing to recognize the next file by.
+  const remember: CsvRemember | null =
+    csv?.header && csv.missing.length === 0 && (csvMapping || !csv.complete)
+      ? {
+          on: csvRemember.on ?? true,
+          name: csvRemember.name ?? lastTemplate ?? templateNameFor(selectedFiles[0]?.name ?? '', templates),
+        }
+      : null;
+  const dateOpen = csv?.columns.some((c) => isDateOpen(c)) ?? false;
+  const columnsRef = useRef<HTMLDivElement>(null);
+
+  const changeMapping = (mapping: CsvMapping | null, preset = csvPreset) => {
+    setCsvMapping(mapping);
+    setCsvPreset(preset);
+    runPreview(selectedFiles, 'csv', { mapping, preset });
+  };
+
+  const showOpenDate = () => {
+    const field = columnsRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const folded = field?.closest('details');
+    if (folded) folded.open = true;
+    field?.focus();
+    field?.scrollIntoView({ block: 'center' });
+  };
+
   const handleCommit = () => {
     if (!fileKind || selectedFiles.length === 0) return;
+    if (dateOpen) {
+      showOpenDate();
+      return;
+    }
     setLocalError(null);
     importMutation.mutate(
       {
         kind: fileKind,
         files: selectedFiles,
         preset: fileKind === 'csv' ? csvPreset : undefined,
+        mapping: (fileKind === 'csv' && csvMapping) || undefined,
         dryRun: false,
         settings: { ...options, targets: toRequestTargets(targets), securities: toRequestSecurities(securities) },
         items: summary.chosen,
@@ -316,6 +366,9 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       {
         onSuccess: (res) => {
           setCommitted(res);
+          if (csv && remember?.on && remember.name.trim()) {
+            saveTemplate.mutate({ name: remember.name.trim(), mapping: templateOf(csv, csvMapping) });
+          }
           if (selectedFileId) rememberImportSecurities(selectedFileId, res.newSecurities);
           for (const group of targetGroups(res.files, targets)) {
             if (selectedFileId && group.bank && !group.single) rememberImportTarget(selectedFileId, group.bank, targetOf(group));
@@ -417,8 +470,9 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
       case 'generic':
         return t('import.presetGeneric');
       case 'auto':
-      default:
         return t('import.presetAuto');
+      default:
+        return preset;
     }
   };
 
@@ -443,7 +497,9 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
           ? t('import.importing')
           : analyzing
             ? t('import.previewLoading')
-            : t('import.importButton', { count: summary.chosen.length })}
+            : dateOpen && summary.chosen.length > 0
+              ? t('import.columns.chooseDate')
+              : t('import.importButton', { count: summary.chosen.length })}
       </Button>
     </>
   );
@@ -474,6 +530,12 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                 </div>
                 {/* Said again after the import: these rows still have to be booked by hand. */}
                 <ImportProblems problems={committed.files.flatMap((f) => f.problems)} className="text-left" />
+                {saveTemplate.isSuccess && (
+                  <p className="text-xs text-fg-muted">{t('import.columns.remembered', { name: saveTemplate.variables.name })}</p>
+                )}
+                {saveTemplate.isError && (
+                  <ErrorBanner message={`${t('import.columns.notRemembered')} ${errorMessage(saveTemplate.error)}`} />
+                )}
                 {committed.backupId && (
                   <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-fg-muted">
                     <span>{t('import.backupCreated')}:</span>
@@ -553,6 +615,25 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                   </div>
                 )}
 
+                {csv && (
+                  <div ref={columnsRef} className={cn('transition-opacity', refreshing && 'opacity-50')} aria-busy={refreshing || undefined}>
+                    <ImportCsvColumns
+                      key={`${preview?.files[0]?.document}-${csvPreset}`}
+                      layout={csv}
+                      mapping={csvMapping}
+                      onChange={(mapping) => changeMapping(mapping)}
+                      remember={remember}
+                      onRemember={setCsvRemember}
+                      template={savedTemplate}
+                      onTemplateDeleted={() => {
+                        setLastTemplate(null);
+                        changeMapping(null, 'auto');
+                      }}
+                      disabled={committing}
+                    />
+                  </div>
+                )}
+
                 {preview && preview.files.some((f) => f.itemCount > 0) && (
                   <ImportTargetFields
                     files={preview.files}
@@ -573,18 +654,16 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                         <Select
                           value={csvPreset}
                           onValueChange={(val) => {
-                            const next = val as CsvImportPreset;
-                            setCsvPreset(next);
-                            if (selectedFiles.length > 0) {
-                              runPreview(selectedFiles, 'csv', { preset: next });
-                            }
+                            setCsvRemember({});
+                            setLastTemplate(null);
+                            changeMapping(null, val);
                           }}
                         >
                           <SelectTrigger {...field} className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {CSV_PRESETS.map((p) => (
+                            {[...CSV_PRESETS, ...templates].map((p) => (
                               <SelectItem key={p} value={p}>
                                 {presetLabel(p)}
                               </SelectItem>
@@ -611,6 +690,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                           onSearchSecurity({
                             files: selectedFiles,
                             csvPreset,
+                            csvMapping,
+                            csvRemember: remember ?? csvRemember,
                             targets,
                             securities,
                             choice,

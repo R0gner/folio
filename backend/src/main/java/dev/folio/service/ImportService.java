@@ -1,6 +1,7 @@
 package dev.folio.service;
 
 import dev.folio.core.model.ChangeModels.ChangesetResponse;
+import dev.folio.core.model.CsvModels.CsvMapping;
 import dev.folio.core.model.ImportModels.*;
 import dev.folio.core.ops.ImportOps;
 import java.io.IOException;
@@ -41,10 +42,10 @@ public class ImportService {
     }
 
     public ImportResponse importCsv(String fileId, UploadedFile upload, String preset,
-                                    String numberFormat, String language, ImportOptions options,
+                                    String numberFormat, String language, CsvMapping mapping, ImportOptions options,
                                     boolean dryRun, String source) throws IOException {
         ChangesetResponse res = executor.executeOne(fileId, executor.catalog().get("import.csv"),
-            new ImportOps.CsvInput(upload, preset, numberFormat, language,
+            new ImportOps.CsvInput(upload, preset, numberFormat, mapping, language,
                 options.portfolioUuid(), options.accountUuid(), options.targets(), options.securities(),
                 options.skipDuplicates(), options.items(), options.convertToDelivery(), options.removeDividends(), options.importNotes()),
             dryRun, defaultSource(source, "csv-import"));

@@ -37,6 +37,10 @@ export type {
   DashboardWidget,
   DashboardsResponse,
   DeleteFileResponse,
+  CsvColumn,
+  CsvLayout,
+  CsvMapping,
+  CsvTemplatesResponse,
   DividendsReport as DividendsResponse,
   EarningsCalendarCell,
   ErrorEntry as ErrorLogEntry,
@@ -188,7 +192,8 @@ export const TRADE_SORT_FIELDS: readonly TradeSortField[] = [
 ];
 
 /** `preset` form field of `POST /import/csv`. */
-export type CsvImportPreset = 'auto' | 'traderepublic' | 'xtb' | 'scalable' | 'generic';
+/** One of Folio's presets, or the name of a saved template. */
+export type CsvImportPreset = 'auto' | 'traderepublic' | 'xtb' | 'scalable' | 'generic' | (string & {});
 
 export type CostMethod = 'fifo' | 'moving_average';
 

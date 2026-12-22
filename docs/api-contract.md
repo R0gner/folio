@@ -1853,7 +1853,7 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 }
 ```
 
-`itemCount` counts the bookings of the file, not the securities it brings along. `errors` are PP's messages for a file or rows it could not read; such rows are left out. `problems` has the same entries in the same order for display: `code` (`unsupported`, `unreadable`, `missing-field`, `missing-security`, `invalid-value`, `row-too-short`, `other`), for a CSV row its `line`, the `field` (PP's code: `date`, `value`, `shares`, ...) and the refused `value`, and PP's English `message`. `csvType` (`account-transaction`, `portfolio-transaction`, ...) is set when PP's general CSV importer read the file, whose `extractorLabel` is only the name of that row type.
+`itemCount` counts the bookings of the file, not the securities it brings along. `errors` are PP's messages for a file or rows it could not read; such rows are left out. `problems` has the same entries in the same order for display: `code` (`unsupported`, `unreadable`, `missing-field`, `missing-security`, `invalid-value`, `other`), for a CSV row its `line`, the `field` (PP's code: `date`, `value`, `shares`, ...) and the refused `value`, and PP's English `message`. `csvType` (`account-transaction`, `portfolio-transaction`, ...) is set when PP's general CSV importer read the file, whose `extractorLabel` is only the name of that row type; `csv` then says how it was read (see the CSV import), else it is `null`.
 
 `newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one, or name any security of the file in `securities`.
 
@@ -1870,7 +1870,7 @@ Content-Type: `multipart/form-data`
 - Form file field: `file` (single `.csv` file; also accepts `files`)
 - Query or form params:
   - `preset`: optional (`auto` [default], `traderepublic`, `xtb`, `generic`, or a PP built-in CSV
-    configuration matched by a part of its label, e.g. `scalable`, `comdirect`); an unknown preset is `422`
+    configuration matched by a part of its label, e.g. `scalable`, `comdirect`, or the name of a saved template); an unknown preset is `422`
     and the message lists the valid ones
   - `dryRun`: boolean (default `true`)
   - `portfolioUuid`: optional target depot UUID
@@ -1880,11 +1880,17 @@ Content-Type: `multipart/form-data`
     `skipDuplicates`; an empty value imports none; missing means every item
   - `targets`, `securities`, `convertToDelivery`, `removeDividends`, `importNotes`: as for PDF
   - `source`: optional audit actor label (default `"csv-import"`)
+  - `mapping`: optional JSON (`CsvMapping`), how to read the file: `kind`, `delimiter`, `skipLines`, `header`, `columns[]`
+    (`index`, `name`, `field`, `format`), `types[]` (`value`, `type`; `type: null` leaves these rows out). What is left out
+    is found out from the file; with `columns`, a column that is not listed is ignored. Goes before `preset`'s templates.
+    JSON that cannot be read is `400`, an unknown field, format or type `422`
   - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
     detection below for every amount column. Any other value is `422`.
   - `language`: optional UI language tag (`de`, `en`, ...); only a tie-breaker, see below. The web UI sends its language.
 
-The delimiter is a comma, or, when that gives a single column, the first of `;`, tab and `|` that gives more. A file without any content is `422` `csv-empty`.
+How a file is read, in this order: `mapping`; with `auto` or `generic` a saved template whose columns are all in the file's header (the one with the most columns); with `auto` the Trade Republic and XTB extractors, then PP's built-in configurations; else detection. Detection finds the separator (`,`, `;`, `|`, tab), the header line within the first 30 lines, and the encoding (UTF-8, UTF-16, Windows-1252). A column gets its field by PP's own name for it in any of PP's languages, else by what brokers often call it, else by its values. An amount is never guessed from its values, as it may be a balance or a price. Rows shorter than the header count as having empty cells. A file without any content is `422` `csv-empty`.
+
+`files[].csv` is the result: `template` (the saved template or PP configuration that fits), `kind` (`account-transaction`, `portfolio-transaction`), `delimiter`, `skipLines`, `header`, `columns[]` (`index`, `name`, `field`, `format`, `formatChosen`, `guessed`, `formats`, `samples`), `types[]` (`value`, `count`, `type`, `guessed`), `fields[]` (`code`, `required`) and `missing` (required fields without a column; then there are no items and no error per row). More than one of a date column's `formats` means the days are ambiguous (`01/02/2025`): the first is used unless `formatChosen`. `complete: false` means something is missing, guessed or ambiguous, so look at it before the import; the import itself does not refuse it.
 
 Amount columns of PP's CSV importer (`generic`, `auto` fallback, PP configurations; shares, value, fees,
 taxes, exchange rate, ...) are parsed with one of PP's own amount formats, chosen per column in this order:
@@ -1897,7 +1903,10 @@ negative amount and thousands separators in their places (`.` or `,`, space, apo
 `12-4,00`, `1,2,3`) leaves its row out with the problem `invalid-value`.
 
 Returns the exact same JSON response schema as `POST /api/v1/files/{id}/import/pdf` (`ImportResponse`).
-Rows PP cannot read (impossible date, an amount that is no number, row shorter than the header) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
+Rows PP cannot read (impossible date, an amount that is no number) are reported in `files[].errors` ("Line N: ..."), never as HTTP 500 or a shifted date.
+
+### `GET /api/v1/csv-templates`, `PUT` and `DELETE /api/v1/csv-templates/{name}`
+Saved column mappings for CSV files, shared by all files and users of the server (`csv-templates.json` in the data directory). All three answer `{templates: [{name}]}`, the newest first. `PUT` takes a `CsvMapping` with at least one column that has a field, and replaces a template of the same name (any case). `422` for a name over 80 characters or one of Folio's presets, and for more than 100 templates. Deleting one that is not there changes nothing. `403` in read-only mode.
 
 ### `POST /mcp` (Streamable HTTP MCP Server — JSON-RPC 2.0)
 - Protocol versions: `2025-03-26` / `2024-11-05`, stateless `application/json` responses (`GET`/`DELETE /mcp` return `405 Method Not Allowed`).
@@ -2032,7 +2041,7 @@ Response `200`:
 | `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |
 | `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
 | `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `securities[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
-| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `securities[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
+| `import.csv` | `file`, `preset`, `mapping`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `securities[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 

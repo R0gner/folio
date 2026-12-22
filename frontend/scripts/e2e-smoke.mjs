@@ -1978,6 +1978,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     const field = (route, name) => new RegExp(`name="${name}"\\s+(\\S.*)`).exec(route.request().postData())?.[1].trim();
     const leftOut = { code: 'missing-field', line: 3, field: 'value', value: null, message: 'Line 3: Missing required field: Value' };
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/csv/, (route) => {
+      if (route.request().postData()?.includes('filename="bank.csv"')) return route.continue();
       if (route.request().postData()?.includes('filename="empty.csv"')) {
         return route.fulfill({ status: 422, json: { type: 'about:blank', title: 'Validation failed', status: 422, detail: 'A non-empty CSV file is required.', code: 'csv-empty' } });
       }
@@ -2045,6 +2046,31 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await dialog.getByText('2 transactions imported · 1 left out').waitFor();
     expect('imported items and options', imported, ['a-1,a-2', 'true', 'true']);
     await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.waitFor({ state: 'detached' });
+
+    // A file with column names nobody knows: the columns are proposed, and what is open is asked for.
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: /^Import/ }).click();
+    const bank = ['Alpha;Beta;Gamma;Delta', '01/02/2025;Einzahlung;100,00;5,00', '03/02/2025;Sonstiges;7,00;5,00'].join('\n');
+    await dialog.locator('input[type="file"]').setInputFiles({ name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(bank) });
+    const choose = async (name, option) => {
+      await dialog.getByRole('combobox', { name, exact: true }).click();
+      const read = page.waitForResponse(/\/import\/csv/);
+      await page.getByRole('option', { name: option, exact: true }).click();
+      return (await (await read).json()).files[0].csv;
+    };
+    await dialog.getByRole('list', { name: 'Columns' }).waitFor();
+    await choose('Beta', 'Type');
+    const amounts = await choose('Gamma', 'Value');
+    expect('CSV columns after choosing them', amounts.columns.map((c) => c.field).join(), 'date,type,value,');
+    await axe();
+    await dialog.getByRole('button', { name: 'Choose the date format' }).click();
+    await waitUntil(() => dialog.getByRole('combobox', { name: 'Date format' }).evaluate((el) => el === document.activeElement), { label: 'the focus on the open date format' });
+    await choose('Date format', 'DD/MM/YYYY');
+    expect('CSV is read once its types are decided', (await choose('Sonstiges', 'Leave out')).types.map((x) => x.type).sort().join(), 'DEPOSIT,');
+    await dialog.getByRole('textbox', { name: 'Name' }).waitFor();
+    await dialog.getByRole('button', { name: /^Import 1 / }).waitFor();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     await dialog.waitFor({ state: 'detached' });
 
     // Two banks in one import: a target each, and one more for a single file of the first.

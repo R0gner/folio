@@ -1842,13 +1842,19 @@ features:
     status: n/a
     since: null
   edit:
-    status: partial
-    since: 0.2.1
-    note: nur Presets (auto/generisch/Scalable, PP-Vorlagen per Name), Zahlenformat automatisch erkannt, kein Mapping-Assistent, keine eigenen Vorlagen
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
+    note: Spalten, Buchungsarten, Datums- und Zahlenformat, Trennzeichen und Kopfzeile einstellbar, Vorschläge aus Namen und Werten; eigene Vorlagen werden an den Spaltennamen erkannt, PP-Vorlagen auch
   api:
-    status: partial
-    since: 0.2.1
-    note: gleiche Presets; Zahlenformat aus den Werten erkannt, per numberFormat überschreibbar
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.2.1
+      status: partial
+    note: mapping und files[].csv am CSV-Import, Vorlagen unter /csv-templates (nur REST); Zahlenformat aus den Werten erkannt, per numberFormat überschreibbar
   sources:
   - 'handbuch: en/reference/file/import/csv-import.md'
   - 'client: CSVImportWizard'
