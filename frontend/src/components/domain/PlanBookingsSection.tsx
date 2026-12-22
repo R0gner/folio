@@ -47,7 +47,7 @@ export function PlanBookingsSection({ plan }: { plan: string }) {
         header: t('sheet.price'),
         align: 'right',
         cellClassName: 'tabular-nums whitespace-nowrap',
-        cell: (tx) => (tx.price ? formatPrice(tx.price, tx.currency, locale) : '—'),
+        cell: (tx) => (tx.paidPrice ? formatPrice(tx.paidPrice, tx.paidPriceCurrency, locale) : '—'),
       },
       {
         id: 'amount',

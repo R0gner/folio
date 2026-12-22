@@ -35,3 +35,8 @@ test('by month: only securities that paid in the year, no interest row without i
   expect(matrix.securities.map((r) => [r.id, r.cells[2], r.total])).toEqual([['a', 20, 20]]);
   expect(matrix.summary.map((r) => [r.id, r.cells[2], r.total])).toEqual([['total', 20, 20]]);
 });
+
+test('by year without earnings: no rows at all, not a total of nothing', () => {
+  const none = { totalInterest: 0, byYear: [], calendar: { grandGross: 0, years: [] }, bySecurity: [] } as unknown as DividendsResponse;
+  expect(earningsMatrix(none, 'years')).toEqual({ columns: [], securities: [], summary: [] });
+});

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Contributor } from '@/api/types';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
@@ -32,6 +33,7 @@ export function Contributors() {
       loading={<ListSkeleton rows={5} className="px-3.5 pb-3.5 md:px-5 md:pb-5" />}
       isEmpty={(d) => d.otherGain === 0 && d.contributors.every((c) => c.gain === 0)}
       emptyTitle={t('performance.contributorsEmpty')}
+      emptyAction={<ShowMaxPerformance />}
       errorClassName="p-3.5 md:px-5 md:pb-5 md:pt-0"
     >
       {(data) => (

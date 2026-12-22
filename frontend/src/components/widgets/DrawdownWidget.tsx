@@ -1,6 +1,7 @@
 import { TrendingDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DrawdownChart } from '@/components/charts/DrawdownChart';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import { EmptyState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useRiskQuery } from '@/hooks/useQueries';
@@ -22,7 +23,7 @@ function DrawdownContent({ title, aside }: WidgetContentProps) {
           {!data ? (
             <Skeleton className="h-full w-full" />
           ) : data.series.length === 0 ? (
-            <EmptyState title={t('performance.monthlyEmpty')} />
+            <EmptyState title={t('performance.monthlyEmpty')} action={<ShowMaxPerformance />} />
           ) : (
             <DrawdownChart series={data.series} className="h-full w-full" />
           )}

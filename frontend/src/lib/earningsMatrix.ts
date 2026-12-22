@@ -47,12 +47,16 @@ export function earningsMatrix(data: DividendsResponse, period: MatrixPeriod): E
       securities: data.bySecurity.map((s) =>
         securityRow(s, columns.map((year) => s.years.find((y) => y.year === year)?.gross ?? null), s.totalAmount),
       ),
-      summary: summary(
-        columns.map((year) => orNull(interestOf(year))),
-        data.totalInterest,
-        calendar.years.map((y) => (y.paymentsCount > 0 ? y.gross : null)),
-        calendar.grandGross,
-      ),
+      // Nothing in the period: no rows, so that the list says so instead of showing a total of nothing.
+      summary:
+        columns.length > 0
+          ? summary(
+              columns.map((year) => orNull(interestOf(year))),
+              data.totalInterest,
+              calendar.years.map((y) => (y.paymentsCount > 0 ? y.gross : null)),
+              calendar.grandGross,
+            )
+          : [],
     };
   }
 

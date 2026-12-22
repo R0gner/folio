@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { CostMethod, SecurityPerformanceItem } from '@/api/types';
 import { FigureInfo } from '@/components/domain/FigureInfo';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -321,6 +322,7 @@ export function SecurityPerformanceTable({
         loading={<ListSkeleton rows={limit ?? 6} className="px-3.5 pb-3.5 md:px-5 md:pb-5" />}
         isEmpty={(d) => d.securities.length === 0}
         emptyTitle={t('performance.securitiesEmpty')}
+        emptyAction={<ShowMaxPerformance />}
         errorClassName="p-3.5 md:px-5 md:pb-5 md:pt-0"
       >
         {() => (

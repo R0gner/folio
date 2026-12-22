@@ -7,13 +7,14 @@ import { FullscreenCard } from '@/components/charts/FullscreenCard';
 import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { getChartThemeTokens } from '@/components/charts/chartTheme';
 import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
+import { NoPerformance } from '@/components/domain/ShowMax';
 import { benchmarkView } from '@/components/domain/benchmarkView';
 import { ComparisonPickerSheet } from '@/components/domain/ComparisonPicker';
 import { PortfolioDayCurve } from '@/components/domain/DayPanel';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { overviewShareModel } from '@/components/share/overviewShareModel';
 import { Button } from '@/components/ui/Button';
-import { EmptyState, MutationError } from '@/components/ui/QueryState';
+import { MutationError } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { comparedSecurities, useBenchmarks } from '@/hooks/useBenchmarks';
@@ -144,7 +145,7 @@ export function PerformancePanel() {
             className={full ? 'flex-1 min-h-0 w-full' : 'h-[235px] sm:h-[290px]'}
           />
         ) : (
-          <EmptyState title={t('overview.noData')} />
+          <NoPerformance />
         )}
       </div>
       {/* Timeframe pills belong to the chart: no divider, close under the axis */}

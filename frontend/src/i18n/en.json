@@ -91,6 +91,7 @@
     "3Y": "3Y",
     "5Y": "5Y",
     "MAX": "Max",
+    "showMax": "Show Max",
     "custom": "Custom period",
     "yearUnit": "Y",
     "monthUnit": "M",
@@ -642,6 +643,7 @@
     "weight": "Weight",
     "empty": "No holdings match your filter",
     "none": "No holdings yet",
+    "noneAtPeriodEnd": "No holdings at the end of this period",
     "noneAtDate": "No holdings on this date",
     "filterPositions": "Positions",
     "allocationChart": "Positions Allocation",
@@ -723,7 +725,8 @@
     "status": "Status",
     "inactive": "Inactive",
     "transactions": "Instrument Transactions",
-    "noTransactions": "No transactions recorded for this security"
+    "noTransactions": "No transactions recorded for this security",
+    "noTransactionsInPeriod": "No transactions in this period"
   },
   "dividends": {
     "title": "Income & costs",

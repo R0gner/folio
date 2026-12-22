@@ -2030,6 +2030,45 @@ async function checkLinksKeepTheFile(browser, baseUrl, fileId) {
   return { route: '/holdings', combo: 'new tab with two files', problems, violations: [] };
 }
 
+/** A period without data says so and leads to the whole time; it never looks as if there were no data at all. */
+async function checkEmptyPeriod(browser, baseUrl, fileId) {
+  const { payments } = await api(baseUrl, `/files/${encodeURIComponent(fileId)}/dividends`);
+  const uuid = payments.find((p) => p.type === 'DIVIDENDS' && p.securityUuid)?.securityUuid;
+  if (!uuid) return [];
+  const visit = async (route, steps) => {
+    const problems = [];
+    const context = await browser.newContext({ viewport: VIEWPORTS.phone, locale: 'en-US', reducedMotion: 'reduce' });
+    context.setDefaultTimeout(5000);
+    await context.addInitScript((f) => {
+      localStorage.setItem('folio.fileId', f);
+      if (!localStorage.getItem('folio.timeframe')) {
+        localStorage.setItem('folio.timeframe', JSON.stringify({ code: 'F1980-01-01_1980-12-31', from: '1980-01-01', to: '1980-12-31' }));
+      }
+    }, fileId);
+    const page = await context.newPage();
+    try {
+      await page.goto(`${baseUrl}${route}`, { waitUntil: 'load' });
+      await steps(page);
+      await page.getByRole('button', { name: 'Show Max' }).first().click();
+      await page.getByRole('button', { name: 'Show Max' }).first().waitFor({ state: 'detached' });
+    } catch (e) {
+      problems.push(`period without data: ${e.message}`);
+    }
+    await context.close();
+    return { route, combo: 'phone, period without data', problems, violations: [] };
+  };
+  return Promise.all([
+    visit('/dividends', async (page) => {
+      await page.getByRole('combobox', { name: 'Columns' }).click();
+      await page.getByRole('option', { name: 'By year', exact: true }).click();
+      // Chart, calendar, securities and accounts: none of them shows a table without rows.
+      const empty = page.getByText('No dividend payments found for the selected period');
+      await waitUntil(async () => (await empty.count()) === 4, { label: 'four sections that say the period is empty' });
+    }),
+    visit(`/securities/${uuid}`, (page) => page.getByText('No transactions in this period').waitFor()),
+  ]);
+}
+
 /** Dividends of a security: the total is that of the rows shown, whatever the period. */
 async function checkDividendTotal(browser, baseUrl, fileId) {
   const { payments } = await api(baseUrl, `/files/${encodeURIComponent(fileId)}/dividends`);
@@ -2489,6 +2528,7 @@ try {
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
       !READ_ONLY && routeList.includes('/settings') ? checkRulesBar(browser, baseUrl, fileId) : [],
       routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
+      routeList.includes('/dividends') ? checkEmptyPeriod(browser, baseUrl, fileId) : [],
       launched && routeList.includes('/dividends') ? checkDividendTotal(browser, baseUrl, fileId) : [],
       security && routeList.includes('/data/securities') ? checkWideLists(browser, baseUrl, fileId) : [],
       READ_ONLY ? [] : checkNewDrafts(browser, baseUrl, fileId, NEW_DRAFTS.filter((list) => routeList.includes(list))),

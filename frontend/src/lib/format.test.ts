@@ -12,6 +12,7 @@ import {
   formatCurrency,
   formatDate,
   formatDurationDays,
+  formatExchangeRate,
   formatIrr,
   formatPercent,
   formatPercentAxis,
@@ -195,6 +196,11 @@ describe('prices per share and plain numbers', () => {
     expect(plain(formatPrice(1234.56789, 'EUR', 'de'))).toBe('1.234,5679 €');
     expect(formatPrice(1234.56789, 'EUR', 'en', 2)).toBe('€1,234.57');
     expect(formatPrice(0.0001, 'EUR', 'en')).toBe('€0.0001');
+  });
+  test('an exchange rate keeps the decimals a booking is recalculated with', () => {
+    expect(formatExchangeRate(0.9015, 'de')).toBe('0,9015');
+    expect(formatExchangeRate(0.00612345, 'en')).toBe('0.00612345');
+    expect(formatExchangeRate(1.2, 'en')).toBe('1.20');
   });
   test('price axis ticks read like amount ticks', () => {
     expect(plain(formatPriceAxis(15_500, 'EUR', 'de'))).toBe('15,5k €');

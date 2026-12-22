@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { DividendBarChart, type EarningsGroupMode } from '@/components/charts/DividendBarChart';
 import { comparedYearColor } from '@/components/charts/chartTheme';
 import { EarningsComparisonChart } from '@/components/charts/EarningsComparisonChart';
+import { ShowMaxEarnings } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import { earningsShareModel } from '@/components/share/earningsShareModel';
 import { CardContent, CardTitle } from '@/components/ui/Card';
@@ -51,6 +52,7 @@ export function EarningsChart({ mode }: { mode: EarningsGroupMode }) {
         loading={<Skeleton className="h-[260px] w-full mx-2 md:mx-0" />}
         isEmpty={(d) => d.byMonth.length === 0 && d.byYear.length === 0}
         emptyTitle={t('dividends.empty')}
+        emptyAction={<ShowMaxEarnings has={(d) => d.byYear.length > 0} />}
       >
         {(d) => (
           <DividendBarChart

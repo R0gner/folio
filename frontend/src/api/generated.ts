@@ -1145,7 +1145,14 @@ export interface InstrumentTransaction {
   amount: number;
   currency: string;
   shares: number;
+  /** Price per share in the booking currency, before fees and taxes. */
   price: number | null;
+  /** Price per share before fees and taxes in the currency it was paid in. */
+  paidPrice: number | null;
+  /** Currency of `paidPrice`: the original one of a converted booking, else the booking's; null without a price. */
+  paidPriceCurrency: string | null;
+  /** Exchange rate of a converted booking: booking currency per unit of `paidPriceCurrency`. */
+  fxRate: number | null;
   grossPricePerShare: number | null;
   fees: number;
   taxes: number;
@@ -2370,7 +2377,12 @@ export interface TransactionItem {
   currency: string;
   amountInReportingCurrency: number;
   shares: number;
+  /** Price per share in the booking currency, before fees and taxes. */
   price: number | null;
+  /** Price per share before fees and taxes in the currency it was paid in. */
+  paidPrice: number | null;
+  /** Currency of `paidPrice`: the original one of a converted booking, else the booking's; null without a price. */
+  paidPriceCurrency: string | null;
   fees: number;
   taxes: number;
   securityUuid: string | null;

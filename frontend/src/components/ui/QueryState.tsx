@@ -61,7 +61,7 @@ export function EmptyState({
       {/* The title may repeat what was searched for, of any length and without a space. */}
       <p className="max-w-full text-sm font-medium text-fg wrap-anywhere">{title}</p>
       {description && <p className="text-xs text-fg-muted mt-1 max-w-sm wrap-anywhere">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="mt-4 empty:hidden">{action}</div>}
     </div>
   );
 }
@@ -143,6 +143,8 @@ export interface QueryStateProps<T> {
   isEmpty?: (data: T) => boolean;
   emptyTitle?: string;
   emptyDescription?: string;
+  /** The way on from the empty state (a button). */
+  emptyAction?: ReactNode;
   errorClassName?: string;
   children: (data: T) => ReactNode;
 }
@@ -157,6 +159,7 @@ export function QueryState<T>({
   isEmpty,
   emptyTitle,
   emptyDescription,
+  emptyAction,
   errorClassName,
   children,
 }: QueryStateProps<T>) {
@@ -165,7 +168,7 @@ export function QueryState<T>({
   }
   if (query.data === undefined) return <div aria-busy="true">{loading}</div>;
   if (emptyTitle && isEmpty?.(query.data)) {
-    return <EmptyState title={emptyTitle} description={emptyDescription} />;
+    return <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />;
   }
   return <>{children(query.data)}</>;
 }

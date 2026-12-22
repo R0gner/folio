@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AccountCost } from '@/api/types';
+import { ShowMaxCosts } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ListHeader } from '@/components/ui/ListHeader';
@@ -164,6 +165,7 @@ export function CostByAccountSection({ kind }: { kind: 'fees' | 'taxes' }) {
           onRowClick={(acc) => openAccount(acc.accountUuid)}
           getRowAriaLabel={(acc) => acc.name}
           emptyTitle={emptyTitle}
+          emptyAction={<ShowMaxCosts kind={kind} has={(d) => d.byAccount.length > 0} />}
           borderedTop
           compact
         />

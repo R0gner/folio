@@ -497,12 +497,12 @@
     "price|per share",
     "currency|usd|fx|convert|exchange|foreign"
    ],
-   "caught_by": "Golden report: multi-currency transactions price = amount / shares",
+   "caught_by": "SharePriceTest: shares x price x rate with fees and taxes is the amount",
    "edits": [
     {
-     "file": "backend/src/main/java/dev/folio/core/report/TransactionReports.java",
-     "old": "            Double price = shares > 0.0 ? round4(PpNumberUtil.money(tx.getGrossValue()) / shares) : null;",
-     "new": "            Double price = shares > 0.0 ? round4(PpNumberUtil.money(converter.convert(date, tx.getGrossValue())) / shares) : null;"
+     "file": "backend/src/main/java/dev/folio/core/report/ReportSupport.java",
+     "old": "                ? PpNumberUtil.quote(ptx.getGrossPricePerShare(converter.with(currency)))",
+     "new": "                ? PpNumberUtil.quote(ptx.getGrossPricePerShare())"
     }
    ]
   },

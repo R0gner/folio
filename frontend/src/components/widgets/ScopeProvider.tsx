@@ -7,7 +7,7 @@ export function ScopeProvider({ period, filter, children }: { period: ResolvedPe
   const app = usePortfolio();
   const value = useMemo(() => {
     if (!period && !filter) return app;
-    const scoped = { ...app, ...period };
+    const scoped = { ...app, ...period, ownPeriod: Boolean(period) };
     if (!filter) return scoped;
     const { depot, categories } = parseFilter(filter);
     return { ...scoped, filter, depotFilter: depot, categoryFilter: categories };

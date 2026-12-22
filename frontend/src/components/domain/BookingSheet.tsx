@@ -9,7 +9,7 @@ import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite } from '@/hooks/useQueries';
 import { dataTransactionPath } from '@/lib/routes';
-import { formatCurrency, formatDate, formatPrice, formatShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatExchangeRate, formatPrice, formatShares } from '@/lib/format';
 
 /** One booking as every list knows it (transactions, account statement, security activity). */
 export interface Booking {
@@ -22,7 +22,11 @@ export interface Booking {
   /** Converted amount when the list shows the reporting currency. */
   reporting?: { amount: number; currency: string };
   shares?: number | null;
-  price?: number | null;
+  /** Price per share before fees and taxes, in the currency it was paid in. */
+  paidPrice?: number | null;
+  paidPriceCurrency?: string | null;
+  /** Booking currency per unit of `paidPriceCurrency`. */
+  fxRate?: number | null;
   fees?: number;
   taxes?: number;
   /** Running account balance after this booking. */
@@ -131,7 +135,14 @@ export function BookingSheet({
               value:
                 b.shares !== null && b.shares !== undefined && b.shares !== 0 ? formatShares(b.shares, locale) : null,
             },
-            { label: t('sheet.price'), value: b.price ? formatPrice(b.price, b.currency, locale) : null },
+            { label: t('sheet.price'), value: b.paidPrice ? formatPrice(b.paidPrice, b.paidPriceCurrency, locale) : null },
+            {
+              label: t('data.transactions.fxRateShort'),
+              value:
+                b.fxRate && b.paidPriceCurrency && b.paidPriceCurrency !== b.currency
+                  ? `1 ${b.paidPriceCurrency} = ${formatExchangeRate(b.fxRate, locale)} ${b.currency}`
+                  : null,
+            },
             { label: t('transactions.fees'), value: money(b.fees) },
             { label: t('transactions.taxes'), value: money(b.taxes) },
             {

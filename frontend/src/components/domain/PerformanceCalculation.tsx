@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CalculationItem, CalculationLine } from '@/api/types';
 import { FigureInfo } from '@/components/domain/FigureInfo';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { DetailSheet, RowSheet } from '@/components/ui/DetailSheet';
 import { PagedList } from '@/components/ui/PagedList';
@@ -54,6 +55,7 @@ export function PerformanceCalculation() {
       loading={<ListSkeleton rows={9} rowClassName="h-9" className="px-3.5 pb-3.5 md:px-5 md:pb-5" />}
       isEmpty={(d) => d.lines.every((line) => line.amount === 0 && line.items.length === 0)}
       emptyTitle={t('performance.empty')}
+      emptyAction={<ShowMaxPerformance />}
       errorClassName="p-3.5 md:px-5 md:pb-5 md:pt-0"
     >
       {(data) => (

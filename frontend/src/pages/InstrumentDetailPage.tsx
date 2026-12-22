@@ -16,6 +16,7 @@ import { createPriceScrubStore } from '@/components/charts/priceScrub';
 import { BookingSheet, type Booking } from '@/components/domain/BookingSheet';
 import { SecurityDayCurve, SecurityDayFigures } from '@/components/domain/DayPanel';
 import { InstrumentMasterDataSection } from '@/components/domain/InstrumentMasterDataSection';
+import { ShowMaxOfSecurity } from '@/components/domain/ShowMax';
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
@@ -47,7 +48,7 @@ import { useLiveFocus, useQuoteTimes } from '@/hooks/useLive';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePageActions, useShareImage } from '@/hooks/usePageActions';
 import { useEditActions } from '@/hooks/useEditActions';
-import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
+import { useInstrumentAtMaxQuery, useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { bookingPlace } from '@/lib/bookingPlace';
 import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
@@ -88,7 +89,7 @@ function trendOf(value: number | null | undefined): 'positive' | 'negative' | 'n
 export function InstrumentDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
   const { t } = useTranslation();
-  const { currency, locale } = usePortfolio();
+  const { currency, locale, timeframe } = usePortfolio();
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [chartOptions, setChartOptions] = usePersistentState('folio.priceChart.options', DEFAULT_PRICE_CHART_OPTIONS, {
@@ -139,6 +140,9 @@ export function InstrumentDetailPage() {
   });
 
   const data = detailQuery.data;
+  const inPeriod = (data?.transactions.length ?? 0) > 0 || (tradesQuery.data?.trades.length ?? 0) > 0;
+  const askWholeTime = timeframe !== 'MAX' && !inPeriod && Boolean(data) && !tradesQuery.isPending;
+  const wholeTime = useInstrumentAtMaxQuery(uuid, askWholeTime).data;
   const activeCurrency = data?.currency ?? currency;
   const sec = data?.security;
   const pos = data?.position;
@@ -309,7 +313,7 @@ export function InstrumentDetailPage() {
 
   // One page for every security: position block only while held, activity only with history.
   const hasPosition = Boolean(pos && pos.shares !== 0);
-  const hasHistory = (data?.transactions.length ?? 0) > 0 || (tradesQuery.data?.trades.length ?? 0) > 0;
+  const hasHistory = inPeriod || (askWholeTime && (wholeTime?.transactions.length ?? 0) > 0);
   const shownGain = pos && pos.shares === 0 && pos.realizedGain !== 0 ? pos.realizedGain : pos?.unrealizedGain;
 
   // Header and chart are one card: a one-line title row (name | short id, star), then
@@ -403,6 +407,7 @@ export function InstrumentDetailPage() {
               loading={<Skeleton className="h-[250px] w-full mx-2.5 md:mx-0" />}
               isEmpty={() => !hasChart}
               emptyTitle={t('instrument.noPrices')}
+              emptyAction={<ShowMaxOfSecurity uuid={uuid} has={(all) => all.prices.length > 0} />}
             >
               {(d) => (
                 <PriceHistoryChart
@@ -674,7 +679,8 @@ export function InstrumentDetailPage() {
                   getRowKey={(tx) => tx.uuid}
                   sort={txSort}
                   compact
-                  emptyTitle={t('instrument.noTransactions')}
+                  emptyTitle={t(timeframe === 'MAX' ? 'instrument.noTransactions' : 'instrument.noTransactionsInPeriod')}
+                  emptyAction={<ShowMaxOfSecurity uuid={uuid} has={(all) => all.transactions.length > 0} />}
                   renderMobileRow={(tx) => ({
                     main: (
                       <>
@@ -714,6 +720,7 @@ export function InstrumentDetailPage() {
                   sort={divSort}
                   compact
                   emptyTitle={t('dividends.empty')}
+                  emptyAction={<ShowMaxOfSecurity uuid={uuid} has={(all) => all.transactions.some((tx) => tx.type === 'DIVIDENDS')} />}
                   renderMobileRow={(tx) => ({
                     main: (
                       <>

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AccountEarnings } from '@/api/types';
+import { ShowMaxEarnings } from '@/components/domain/ShowMax';
 import { PageSection } from '@/components/layout/Page';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ListHeader } from '@/components/ui/ListHeader';
@@ -177,6 +178,7 @@ export function EarningsByAccountSection() {
           onRowClick={(acc) => openAccount(acc.accountUuid)}
           getRowAriaLabel={(acc) => acc.name}
           emptyTitle={t('dividends.empty')}
+          emptyAction={<ShowMaxEarnings has={(d) => d.byAccount.length > 0} />}
           borderedTop
           compact
         />

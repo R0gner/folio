@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarAmount } from '@/components/domain/CalendarAmount';
+import { ShowMaxEarnings } from '@/components/domain/ShowMax';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ListHeader } from '@/components/ui/ListHeader';
 import { PagedList } from '@/components/ui/PagedList';
@@ -162,6 +163,7 @@ export function EarningsMatrix({ period }: { period: MatrixPeriod }) {
         prefetchRow={(row) => prefetchSecurity(row.id)}
         getRowAriaLabel={nameOf}
         emptyTitle={t('dividends.empty')}
+        emptyAction={<ShowMaxEarnings has={(d) => d.calendar.years.length > 0} />}
         borderedTop
         compact
         fixedLayout

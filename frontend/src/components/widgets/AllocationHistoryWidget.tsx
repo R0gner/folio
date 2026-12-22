@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { TaxonomyHistoryChart, type HistoryUnit } from '@/components/charts/TaxonomyHistoryChart';
 import { OverAssignedNotice } from '@/components/domain/OverAssignedNotice';
+import { ShowMaxPerformance } from '@/components/domain/ShowMax';
 import { CardContent } from '@/components/ui/Card';
 import { QueryState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -34,7 +35,7 @@ function useReport(options: WidgetOptions) {
 
 function AllocationHistoryContent({ options, ...header }: WidgetContentProps) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
+  const { locale, timeframe } = usePortfolio();
   const taxonomy = useTileTaxonomy(options);
   const query = useTaxonomyHistoryQuery(taxonomy.id);
   const overAssigned = useTaxonomiesQuery().data?.taxonomies.find((tax) => tax.id === taxonomy.id)?.overAssigned;
@@ -45,7 +46,8 @@ function AllocationHistoryContent({ options, ...header }: WidgetContentProps) {
           query={query}
           loading={<Skeleton className="h-[280px] w-full" />}
           isEmpty={(h) => h.dates.length === 0 || h.categories.length === 0}
-          emptyTitle={t('overview.noData')}
+          emptyTitle={t(timeframe === 'MAX' ? 'overview.noData' : 'performance.monthlyEmpty')}
+          emptyAction={<ShowMaxPerformance />}
         >
           {({ dates, categories, currency }) => {
             const latest = categories
