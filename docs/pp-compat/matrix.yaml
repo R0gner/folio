@@ -2029,7 +2029,7 @@ features:
   api:
     status: done
     since: 0.2.8
-    note: Pläne mit Intervall, Beträgen, letzter/nächster Ausführung
+    note: Pläne mit Intervall, Beträgen, letzter/nächster Ausführung; plans/overview dazu Summe pro Monat, Status und bisher gebucht
   sources:
   - 'handbuch: en/reference/view/accounts/investment-plans.md'
   - 'client: InvestmentPlanListView'
@@ -2108,14 +2108,14 @@ features:
   view:
     status: open
     since: null
-    note: API liefert nur die Anzahl
+    note: bisher nur über die API
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.2.8
-    note: nur transactionCount je Plan, keine Buchungsliste
+    status: done
+    since: 0.4.0
+    note: transactions?plan=<Name>
   sources:
   - 'handbuch: en/reference/view/accounts/investment-plans.md'
   - 'client: InvestmentPlanListView'

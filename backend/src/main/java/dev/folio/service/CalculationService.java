@@ -190,6 +190,11 @@ public class CalculationService {
             client -> dev.folio.core.ops.PlanOps.report(fileId, client));
     }
 
+    public PlansOverview getPlansOverview(String fileId, String filter, String currency) {
+        return computeCached(fileId, "plans-overview", filter, null, null, currency, null,
+            client -> adapter.computePlansOverview(fileId, client, filter, currency));
+    }
+
     public dev.folio.core.ops.AttributeOps.AttributesReport getAttributes(String fileId) {
         return computeCached(fileId, "attributes", null, null, null, null, null,
             client -> dev.folio.core.ops.AttributeOps.report(fileId, client));
@@ -225,14 +230,14 @@ public class CalculationService {
 
     public TransactionsPage getTransactions(String fileId, String filter, LocalDate from, LocalDate to,
                                             String currency, Set<String> types, String securityUuid,
-                                            String search, String sortBy, String sortDir,
+                                            String plan, String search, String sortBy, String sortDir,
                                             int limit, int offset) {
         String extra = Objects.toString(types, "") + "|" + Objects.toString(securityUuid, "")
-            + "|" + Objects.toString(search, "") + "|" + Objects.toString(sortBy, "date")
+            + "|" + Objects.toString(plan, "") + "|" + Objects.toString(search, "") + "|" + Objects.toString(sortBy, "date")
             + "|" + Objects.toString(sortDir, "desc") + "|" + limit + "|" + offset;
         return computeCached(fileId, "transactions", filter, from, to, currency, extra,
             client -> adapter.computeTransactions(
-                fileId, client, filter, from, to, currency, types, securityUuid, search,
+                fileId, client, filter, from, to, currency, types, securityUuid, plan, search,
                 sortBy, sortDir, limit, offset));
     }
 

@@ -404,7 +404,7 @@ class PortfolioCalculationTest {
     @Test
     void sortsTransactionsDeterministicallyBeforePagination() {
         TransactionsPage byAmountDesc = adapter.computeTransactions(
-            "sample", client, "all", null, null, "EUR", Set.of(), null, null, "amount", "desc", 50, 0);
+            "sample", client, "all", null, null, "EUR", Set.of(), null, null, null, "amount", "desc", 50, 0);
         assertEquals(50, byAmountDesc.transactions().size());
         for (int i = 1; i < byAmountDesc.transactions().size(); i++) {
             double prev = byAmountDesc.transactions().get(i - 1).amountInReportingCurrency();
@@ -413,7 +413,7 @@ class PortfolioCalculationTest {
         }
 
         TransactionsPage bySecurityAsc = adapter.computeTransactions(
-            "sample", client, "all", null, null, "EUR", Set.of(), null, null, "security", "asc", 100, 0);
+            "sample", client, "all", null, null, "EUR", Set.of(), null, null, null, "security", "asc", 100, 0);
         assertFalse(bySecurityAsc.transactions().isEmpty());
         boolean sawNull = false;
         String prevName = null;

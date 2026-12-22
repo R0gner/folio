@@ -1,6 +1,7 @@
 package dev.folio.core.model;
 
 import dev.folio.core.ops.Doc;
+import dev.folio.core.ops.PlanOps.PlanState;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -794,6 +795,36 @@ public final class CoreModels {
         String name,
         @Nullable String color,
         List<Double> values
+    ) {}
+
+    public record PlansOverview(
+        String fileId,
+        String filter,
+        String currency,
+        @Doc("Per plan type that has any, without dormant plans. Types are not added up: a deposit usually pays for a purchase.")
+        List<PlanMonthlyTotal> totals,
+        @Doc("By next execution, dormant plans last.") List<PlanOverviewItem> plans
+    ) {}
+
+    public record PlanMonthlyTotal(
+        @Doc(allowed = {"PURCHASE_OR_DELIVERY", "DEPOSIT", "REMOVAL", "INTEREST"}) String type,
+        @Doc("Sum of the plans' monthlyAmount.") double monthlyAmount,
+        int planCount
+    ) {}
+
+    public record PlanOverviewItem(
+        PlanState plan,
+        @Nullable String portfolioName,
+        @Nullable String accountName,
+        @Doc(value = "UPCOMING: the next execution is ahead. DUE: it is today or up to one interval ago. DORMANT: more "
+            + "than one interval overdue; PP cannot pause a plan.", allowed = {"UPCOMING", "DUE", "DORMANT"})
+        String status,
+        @Doc("Amount per execution spread over an average month, at today's rate. Calculated by Folio, PP has no such figure.")
+        @Nullable Double monthlyAmount,
+        @Doc("Sum of the plan's bookings in the plan's currency; sales and deleted bookings are not taken into account.")
+        @Nullable Double bookedTotal,
+        @Doc("bookedTotal in the reporting currency, each booking at the rate of its day.")
+        double bookedTotalInReportingCurrency
     ) {}
 
     public record TransactionsPage(

@@ -211,7 +211,7 @@ public class McpRoutes {
                 QueryParams.Range range = optRange(args);
                 yield calculations.getTransactions(
                     reqStr(args, "fileId"), optStr(args, "filter"), range.from(), range.to(),
-                    optCurrency(args), optTypes(args, "type"), optStr(args, "securityUuid"), optStr(args, "search"),
+                    optCurrency(args), optTypes(args, "type"), optStr(args, "securityUuid"), optStr(args, "plan"), optStr(args, "search"),
                     QueryParams.lowerEnum("sortBy", argText(args, "sortBy"), "date", QueryParams.TX_SORT_BY),
                     QueryParams.lowerEnum("sortDir", argText(args, "sortDir"), "desc", QueryParams.SORT_DIR),
                     optInt(args, "limit", 100, 1, QueryParams.MAX_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
@@ -283,7 +283,9 @@ public class McpRoutes {
             case "folio_list_watchlists" -> reports(args).getWatchlists(reqStr(args, "fileId"));
             case "folio_list_client_filters" -> calculations.getClientFilters(reqStr(args, "fileId"));
             case "folio_list_reporting_periods" -> calculations.getReportingPeriods(reqStr(args, "fileId"));
-            case "folio_list_plans" -> calculations.getPlans(reqStr(args, "fileId"));
+            case "folio_list_plans" -> optBool(args, "overview", false)
+                ? calculations.getPlansOverview(reqStr(args, "fileId"), optStr(args, "filter"), optCurrency(args))
+                : calculations.getPlans(reqStr(args, "fileId"));
             case "folio_list_attributes" -> calculations.getAttributes(reqStr(args, "fileId"));
             case "folio_search_securities" -> writeService.searchSecurities(reqStr(args, "query"),
                 optInt(args, "limit", QueryParams.SEARCH_LIMIT, 1, QueryParams.MAX_LIMIT));
@@ -501,6 +503,7 @@ public class McpRoutes {
                 "from", strProp(QueryParams.LIST_FROM_DOC),
                 "type", strProp("Comma-separated transaction types (or an array), e.g. BUY,SELL"),
                 "securityUuid", strProp("Only transactions of this security"),
+                "plan", strProp("Only bookings of the savings plan with this name (not with a category filter)"),
                 "search", strProp("Case-insensitive substring of security name, ISIN, depot/account or note"),
                 "sortBy", enumProp("Sort field (default date)", QueryParams.TX_SORT_BY),
                 "sortDir", enumProp("Sort direction (default desc)", QueryParams.SORT_DIR),
@@ -554,8 +557,11 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_list_client_filters", "List the file's grouped accounts (shared with PP desktop): named combinations of depots and cash accounts with an ownership share in percent. Pass a group's uuid as filter to any report.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
-        tools.add(tool("folio_list_plans", "List savings plans (addressed by name) with interval, amount, last and next execution.",
-            objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
+        tools.add(tool("folio_list_plans", "List savings plans (addressed by name) with interval, amount, last and next execution. With overview=true also amount per month, amount booked so far and status (UPCOMING, DUE, DORMANT) per plan, and the monthly totals per type without dormant plans.",
+            objSchema(Map.of("fileId", strProp("Portfolio file ID"),
+                "overview", boolProp("Monthly amounts, totals and status (default false)"),
+                "filter", strProp("With overview: " + FILTER_DOC),
+                "currency", strProp("With overview: ISO reporting currency")), List.of("fileId"))));
         tools.add(tool("folio_list_attributes", "List custom attribute types (id, target, kind) and the values set on securities, cash accounts, depots and savings plans.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID")), List.of("fileId"))));
         tools.add(tool("folio_search_securities", "Search every online source of Portfolio Performance at once by ISIN, WKN, ticker, or name, best match first. One hit per security: ticker/currency are its primary market, markets lists every listing, currency is null when no source states it; totalCount says how many hits exist beyond limit. To add a hit to a file, pass its key to folio_get_search_hit.",

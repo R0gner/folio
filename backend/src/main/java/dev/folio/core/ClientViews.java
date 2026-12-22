@@ -3,16 +3,20 @@ package dev.folio.core;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.InvestmentPlan;
 import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Taxonomy;
@@ -65,25 +69,51 @@ public final class ClientViews {
         if (filter == null || filter.isBlank() || "all".equalsIgnoreCase(filter.trim())) {
             return client;
         }
-        Map<Taxonomy, List<Classification>> categories = new LinkedHashMap<>();
-        List<String> owners = new ArrayList<>();
-        for (String raw : filter.split(",")) {
-            String id = raw.trim();
-            if (id.isEmpty() || "all".equalsIgnoreCase(id)) continue;
-            if (id.contains(":")) {
-                int sep = id.indexOf(':');
-                Taxonomy taxonomy = client.getTaxonomy(id.substring(0, sep));
-                Classification c = taxonomy == null ? null : taxonomy.getClassificationById(id.substring(sep + 1));
-                if (c == null || c.getParent() == null) {
-                    throw new CoreValidationException(ErrorCode.FILTER_CATEGORY_NOT_FOUND, Map.of("id", id), "Unknown category: " + id);
+        Selection selection = Selection.parse(client, filter);
+        Client view = selection.owners() == null ? client : selection.owners().filter(client);
+        return selection.categories().isEmpty() ? view
+            : new ClientClassificationFilter(combine(selection.categories())).filter(view);
+    }
+
+    /** A filter taken apart: the depots, accounts and groups as PP's filter (null = none named), and the categories per taxonomy. */
+    private record Selection(PortfolioClientFilter owners, Map<Taxonomy, List<Classification>> categories) {
+
+        static Selection parse(Client client, String filter) {
+            List<String> owners = new ArrayList<>();
+            Map<Taxonomy, List<Classification>> categories = new LinkedHashMap<>();
+            for (String raw : filter.split(",")) {
+                String id = raw.trim();
+                if (id.isEmpty() || "all".equalsIgnoreCase(id)) continue;
+                if (id.contains(":")) {
+                    int sep = id.indexOf(':');
+                    Taxonomy taxonomy = client.getTaxonomy(id.substring(0, sep));
+                    Classification c = taxonomy == null ? null : taxonomy.getClassificationById(id.substring(sep + 1));
+                    if (c == null || c.getParent() == null) {
+                        throw new CoreValidationException(ErrorCode.FILTER_CATEGORY_NOT_FOUND, Map.of("id", id), "Unknown category: " + id);
+                    }
+                    categories.computeIfAbsent(taxonomy, t -> new ArrayList<>()).add(c);
+                    continue;
                 }
-                categories.computeIfAbsent(taxonomy, t -> new ArrayList<>()).add(c);
-                continue;
+                owners.add(id);
             }
-            owners.add(id);
+            return new Selection(owners.isEmpty() ? null : ownerFilter(client, owners), categories);
         }
-        Client view = owners.isEmpty() ? client : ownerFilter(client, owners).filter(client);
-        return categories.isEmpty() ? view : new ClientClassificationFilter(combine(categories)).filter(view);
+    }
+
+    /**
+     * Which savings plans a filter shows: the plan's depot or cash account is one of the filtered ones (or in a
+     * filtered group), and what it books (the security, or the account of a cash plan) is in the filtered
+     * categories. Like a group's bookings in {@link #listingFilter}, its plans keep their full amounts.
+     */
+    public static Predicate<InvestmentPlan> planFilter(Client client, String filter) {
+        Selection selection = Selection.parse(client, normalizeFilter(filter));
+        PortfolioClientFilter owners = selection.owners();
+        Set<InvestmentVehicle> vehicles = selection.categories().isEmpty() ? null
+            : combine(selection.categories()).getAssignments().stream()
+                .map(Classification.Assignment::getInvestmentVehicle).collect(Collectors.toSet());
+        return plan -> (owners == null
+            || Stream.of(plan.getPortfolio(), plan.getAccount()).filter(Objects::nonNull).anyMatch(owners::hasElement))
+            && (vehicles == null || vehicles.contains(plan.getSecurity() != null ? plan.getSecurity() : plan.getAccount()));
     }
 
     /**
@@ -176,13 +206,11 @@ public final class ClientViews {
         String normalized = normalizeFilter(filter);
         if ("all".equalsIgnoreCase(normalized)) return pair -> true;
         if (normalized.contains(":")) return null;
-        List<String> owners = Arrays.stream(normalized.split(",")).map(String::trim)
-            .filter(id -> !id.isEmpty() && !"all".equalsIgnoreCase(id)).toList();
-        if (owners.isEmpty()) return pair -> true;
-        PortfolioClientFilter selected = ownerFilter(client, owners);
-        return pair -> selected.hasElement(pair.getOwner())
+        PortfolioClientFilter owners = Selection.parse(client, normalized).owners();
+        if (owners == null) return pair -> true;
+        return pair -> owners.hasElement(pair.getOwner())
             || (pair.getTransaction().getCrossEntry() != null
-                && selected.hasElement(pair.getTransaction().getCrossEntry().getCrossOwner(pair.getTransaction())));
+                && owners.hasElement(pair.getTransaction().getCrossEntry().getCrossOwner(pair.getTransaction())));
     }
 
     public static LocalDate earliestTransactionDate(Client client) {

@@ -11,6 +11,7 @@ import dev.folio.core.report.HoldingsReports;
 import dev.folio.core.report.InstrumentReports;
 import dev.folio.core.report.MonthlyReturnsReports;
 import dev.folio.core.report.PeriodReports;
+import dev.folio.core.report.PlanReports;
 import dev.folio.core.report.SecurityPerformanceReports;
 import dev.folio.core.report.TaxonomyReports;
 import dev.folio.core.report.TradeReports;
@@ -208,15 +209,19 @@ public class PortfolioClientAdapter {
                                                 Set<String> types, String securityUuid, String search,
                                                 int limit, int offset) {
         return computeTransactions(
-            fileId, client, filter, from, to, currency, types, securityUuid, search, "date", "desc", limit, offset);
+            fileId, client, filter, from, to, currency, types, securityUuid, null, search, "date", "desc", limit, offset);
     }
 
     public TransactionsPage computeTransactions(String fileId, Client client, String filter,
                                                 LocalDate from, LocalDate to, String currency,
-                                                Set<String> types, String securityUuid, String search,
+                                                Set<String> types, String securityUuid, String plan, String search,
                                                 String sortBy, String sortDir, int limit, int offset) {
         return TransactionReports.transactions(
-            fileId, client, filter, from, to, currency, types, securityUuid, search, sortBy, sortDir, limit, offset);
+            fileId, client, filter, from, to, currency, types, securityUuid, plan, search, sortBy, sortDir, limit, offset);
+    }
+
+    public PlansOverview computePlansOverview(String fileId, Client client, String filter, String currency) {
+        return PlanReports.overview(fileId, client, filter, currency, LocalDate.now());
     }
 
     public TradesReport computeTrades(String fileId, Client client, String filter, String currency,
