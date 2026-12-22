@@ -102,6 +102,10 @@ async function main() {
 
     const taxonomies = await fetchJson(`/files/${fid}/taxonomies`);
     writeJson(`${fdir}/taxonomies.json`, taxonomies);
+    for (const tax of taxonomies.taxonomies ?? []) {
+      const tid = encodeURIComponent(tax.id);
+      writeJson(`${fdir}/holdings-grouped/${tid}.json`, await fetchJson(`/files/${fid}/holdings?groupBy=${tid}`));
+    }
 
     writeJson(`${fdir}/plans-overview.json`, await fetchJson(`/files/${fid}/plans/overview`));
 

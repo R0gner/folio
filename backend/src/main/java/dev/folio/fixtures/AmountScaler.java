@@ -17,9 +17,9 @@ import name.abuchen.portfolio.money.Money;
  * alone. Two such files differ on screen only where an amount or share count shows, which is how the privacy
  * mode is checked.
  */
-final class AmountScaler {
+public final class AmountScaler {
 
-    static void scale(Client client, int factor) {
+    public static void scale(Client client, int factor) {
         // Both halves of a cross entry are booked in an account or depot, so each is scaled exactly once.
         for (Account a : client.getAccounts()) a.getTransactions().forEach(t -> scale(t, factor));
         for (Portfolio p : client.getPortfolios()) p.getTransactions().forEach(t -> scale(t, factor));

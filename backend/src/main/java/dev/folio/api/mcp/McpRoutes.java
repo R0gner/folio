@@ -201,7 +201,7 @@ public class McpRoutes {
                 optInt(args, "limit", 100, 1, QueryParams.MAX_LIMIT), optInt(args, "offset", 0, 0, Integer.MAX_VALUE));
             case "folio_list_holdings" -> reports(args).getHoldings(
                 reqStr(args, "fileId"), optStr(args, "filter"), optDate(args, "asOf"),
-                optCurrency(args), optBool(args, "includeClosed", false));
+                optCurrency(args), optBool(args, "includeClosed", false), optStr(args, "groupBy"));
             case "folio_get_overview" -> {
                 QueryParams.Range range = optRange(args);
                 yield reports(args).getOverview(
@@ -500,7 +500,7 @@ public class McpRoutes {
         tools.add(tool("folio_get_ledger", "Statement of one cash account (balance + transactions with running balance) or depot (current positions + transactions), newest first. Use it to reconcile Folio against a real broker account.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "uuid", strProp("Account or depot UUID from folio_list_accounts"), "asOf", strProp("ISO date YYYY-MM-DD"), "currency", strProp("ISO reporting currency"), "limit", intProp("Page size 1-1000 (default 100)"), "offset", intProp("Rows to skip (default 0)")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_holdings", "List open (and optionally closed) holdings and cash accounts.",
-            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date YYYY-MM-DD (default today)"), "currency", strProp("ISO reporting currency"), "includeClosed", boolProp("Include closed positions")), "prices", pricesProp()), List.of("fileId"))));
+            objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date YYYY-MM-DD (default today)"), "currency", strProp("ISO reporting currency"), "includeClosed", boolProp("Include closed positions"), "groupBy", strProp("Id of a classification (folio_list_taxonomies): adds `grouping`, the positions by its top-level categories")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_overview", "Get portfolio KPIs (total value, gain, TTWROR, IRR) and allocation summary.",
             objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "from", strProp(QueryParams.PERIOD_FROM_DOC), "to", strProp("End date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_list_transactions", "List paginated, filterable, sortable transactions.",

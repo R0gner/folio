@@ -48,6 +48,8 @@ public final class QueryParams {
     public static final ApiParam LIST_FROM = ApiParam.date("from", LIST_FROM_DOC);
     public static final ApiParam TO = ApiParam.date("to", "Last day of the period (YYYY-MM-DD, default today)");
     public static final ApiParam AS_OF = ApiParam.date("asOf", "Valuation day (YYYY-MM-DD, default today)");
+    public static final ApiParam GROUP_BY = ApiParam.string("groupBy",
+        "Id of a classification (`GET /taxonomies`): adds `grouping`, the positions by its top-level categories");
     public static final ApiParam CURRENCY = ApiParam.string("currency",
         "ISO 4217 reporting currency (default: the file's base currency)");
     public static final Set<String> PRICES_VALUES = Set.of("stored", "live");

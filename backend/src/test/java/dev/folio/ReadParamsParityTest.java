@@ -106,7 +106,7 @@ class ReadParamsParityTest {
                 "securityUuid", "plan", "search", "sortBy", "sortDir", "limit", "offset");
             assertProps(tools, "folio_list_trades", "fileId", "filter", "currency", "status", "security", "sortBy", "sortDir",
                 "prices");
-            assertProps(tools, "folio_list_holdings", "fileId", "filter", "asOf", "currency", "includeClosed", "prices");
+            assertProps(tools, "folio_list_holdings", "fileId", "filter", "asOf", "currency", "includeClosed", "groupBy", "prices");
             assertProps(tools, "folio_get_ledger", "fileId", "uuid", "asOf", "currency", "limit", "offset");
             assertProps(tools, "folio_list_security_performance", "fileId", "filter", "from", "to", "currency", "prices", "costMethod");
         }

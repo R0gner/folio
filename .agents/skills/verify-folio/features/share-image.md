@@ -12,7 +12,7 @@
 - `share-overview`: the performance chart of the Overview with total value, gain, TTWROR, IRR and drawdown. Without amounts it shows the return curve instead of the value; with a comparison the benchmarks and their returns.
 - `share-security`: price chart of a security with the change in the period, price and ISIN; no bookings. Also a button beside the chart. Needs two prices.
 - `share-earnings`: Income & Costs, the open tab: bars by the chosen grouping, sums, securities with their number of bookings. Without amounts the bars have no scale.
-- `share-holdings`: Holdings in its list view, in the order on screen: weight and gain in percent, the value with amounts. All accounts are one row `Cash`; a search leaves out cash and total.
+- `share-holdings`: Holdings in its list view, in the order on screen: weight and gain in percent, the value with amounts. All accounts are one row `Cash`; a search leaves out cash and total. Grouped by a classification, the image has the categories (bold, with their color) and below them the positions of those that are unfolded; accounts are one row `Cash` per category.
 - `share-monthly`: Performance, the monthly returns of up to 10 years.
 
 ## How to get to it (user POV)

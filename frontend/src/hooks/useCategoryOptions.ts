@@ -39,7 +39,7 @@ function flatten(nodes: CategoryNode[]): CategoryNode[] {
 export function useCategoryOptions(selection?: readonly string[]) {
   const { t } = useTranslation();
   const { categoryFilter } = usePortfolio();
-  const { data } = useTaxonomyTreeQuery();
+  const { data, isPending } = useTaxonomyTreeQuery();
   const tree = useMemo(() => buildTree(data?.taxonomies ?? []), [data]);
   const all = useMemo(() => flatten(tree).filter((n) => n.path.length > 0), [tree]);
   const names = useMemo(() => new Map(all.map((n) => [n.key, n.name])), [all]);
@@ -50,5 +50,5 @@ export function useCategoryOptions(selection?: readonly string[]) {
       : applied.length === 1
         ? (names.get(applied[0]) ?? '')
         : t('controls.categoriesMore', { first: names.get(applied[0]), count: applied.length - 1 });
-  return { tree, all, applied, label };
+  return { tree, all, applied, label, isPending };
 }

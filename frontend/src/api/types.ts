@@ -41,6 +41,7 @@ export type {
   FileSummary as PortfolioFileSummary,
   FilesResponse,
   HealthResponse,
+  HoldingGroup,
   HoldingItem,
   HoldingsReport as HoldingsResponse,
   ImportedFileSummary as ImportFileResult,

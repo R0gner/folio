@@ -360,7 +360,9 @@ Aggregates top-level KPIs and an allocation summary for the Overview dashboard.
 ## 7. Holdings
 
 ### `GET /api/v1/files/{id}/holdings`
-Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeClosed` (boolean, default `false` — either alias includes closed positions with `shares == 0`).
+Query params: `filter`, `to` (or `asOf`), `currency`, `includeZero` / `includeClosed` (boolean, default `false` — either alias includes closed positions with `shares == 0`), `groupBy` (id of a classification from `GET /taxonomies`; unknown: `404 taxonomy-not-found`).
+
+With `groupBy` the report also has `grouping` (else `null`): the same positions by the classification's top-level categories, like PP's statement of assets grouped by a taxonomy. `groups` follow the order of the classification, `$unassigned$` comes last, categories without a position are left out. Each has `value`, `weight`, `costBasis`, `unrealizedGain`, `unrealizedGainPct` (gain against cost), `cashValue`, `cashWeight`, `holdings` and `cashAccounts`. A position assigned to several categories is in each of them with its part of shares, value, cost and gain, and `parts` (by uuid, `0.6` = 60 %) names that part; prices and returns stay those of the whole position. Assignments above 100 % count in full, as in PP, so the groups then exceed `totalValue`. Closed positions are listed where they are assigned.
 
 Like PP's statement of assets, `totalValue` = `securitiesValue` + `cashValue`, and every `weight` (holdings, `cashAccounts`, `cashWeight`) is a share of `totalValue`, so they add up to 1. While `totalValue` is not positive every weight is `null` (no meaningful share). PP states are reported, not hidden:
 - **Negative position** (a depot sold or transferred out more shares than it held): the security stays in the list with its negative `shares` and PP's (negative) `marketValue`, `closed: false`, and `negativeShares: true` (set whenever one depot holds negative shares of it, PP's consistency check).

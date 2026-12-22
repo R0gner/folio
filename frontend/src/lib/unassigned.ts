@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { OverviewResponse, TaxonomiesResponse, TaxonomyCategory, TaxonomyHistoryResponse } from '@/api/types';
+import type { HoldingsResponse, OverviewResponse, TaxonomiesResponse, TaxonomyCategory, TaxonomyHistoryResponse } from '@/api/types';
 
 /** PP's pseudo category for unclassified holdings (the API sends an English name for it). */
 export const UNASSIGNED_ID = '$unassigned$';
@@ -21,6 +21,14 @@ export const localizeTaxonomies = (data: TaxonomiesResponse, t: TFunction): Taxo
 export const localizeTaxonomyHistory = (data: TaxonomyHistoryResponse, t: TFunction): TaxonomyHistoryResponse => ({
   ...data,
   categories: data.categories.map((c) => named(c, t('taxonomies.unassigned'))),
+});
+
+export const localizeHoldings = (data: HoldingsResponse, t: TFunction): HoldingsResponse => ({
+  ...data,
+  grouping: data.grouping && {
+    ...data.grouping,
+    groups: data.grouping.groups.map((g) => named(g, t('taxonomies.unassigned'))),
+  },
 });
 
 export const localizeOverview = (data: OverviewResponse, t: TFunction): OverviewResponse => ({

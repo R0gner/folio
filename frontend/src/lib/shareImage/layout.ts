@@ -232,8 +232,8 @@ export function layoutShareImage(model: ShareModel, locale: DisplayLocale, theme
       const first = rowTop + 23;
       commands.push({ type: 'line', x: PAD, y: rowTop, width: INNER, color: colors.border });
       if (row.color) commands.push({ type: 'dot', x: PAD + 5, y: first - 5, radius: 5, color: row.color });
-      const lines = wrapText(row.name, NAME, edge - left, 3, measure);
-      lines.forEach((line, i) => text(line, left, first + i * 18, NAME, colors.text));
+      const lines = wrapText(row.name, row.heading ? STRONG : NAME, edge - left, 3, measure);
+      lines.forEach((line, i) => text(line, left, first + i * 18, row.heading ? STRONG : NAME, colors.text));
       for (const { index, right: x } of placed) {
         const cell = row.cells[index];
         text(cell.text(locale), x, first, cellStyle(cell), toneColor(cell.tone), 'right');
@@ -244,7 +244,8 @@ export function layoutShareImage(model: ShareModel, locale: DisplayLocale, theme
         rowTop += 17;
       }
     }
-    return rows.length > shown.length ? layoutMore(rows.length - shown.length, rowTop) : rowTop;
+    const more = rows.slice(shown.length).filter((row) => !row.heading).length;
+    return more > 0 ? layoutMore(more, rowTop) : rowTop;
   }
 }
 

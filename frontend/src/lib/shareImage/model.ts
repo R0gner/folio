@@ -24,6 +24,8 @@ export interface ShareRow {
   name: string;
   /** Small line below the name. */
   detail?: ShareText;
+  /** Heads the rows below it (a category): bold, and not counted in "+7 more". */
+  heading?: boolean;
   /** Dot in front of the name, the colour of its part of the chart. */
   color?: string;
   /** Right-aligned columns; an amount column is one in every row. */
