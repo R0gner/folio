@@ -1,8 +1,8 @@
-diff --git a/frontend/src/pages/DividendsPage.tsx b/frontend/src/pages/DividendsPage.tsx
-index 5639de4..2df5703 100644
---- a/frontend/src/pages/DividendsPage.tsx
-+++ b/frontend/src/pages/DividendsPage.tsx
-@@ -224,7 +224,7 @@ function Breakdown({ data, currency }: { data: DividendsResponse | undefined; cu
+diff --git a/frontend/src/components/domain/EarningsBySecuritySection.tsx b/frontend/src/components/domain/EarningsBySecuritySection.tsx
+index 0000000..1111111 100644
+--- a/frontend/src/components/domain/EarningsBySecuritySection.tsx
++++ b/frontend/src/components/domain/EarningsBySecuritySection.tsx
+@@ -101,7 +101,7 @@ export function EarningsBySecuritySection() {
          summary={
            <>
              <span className="font-medium text-fg">{t('dividends.breakdownTitle')}</span>

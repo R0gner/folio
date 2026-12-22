@@ -14,6 +14,7 @@ import {
   formatPrice,
   formatPriceAxis,
   formatShares,
+  formatShortMonth,
   formatSignedShares,
   formatTimestamp,
 } from '@/lib/format';
@@ -157,6 +158,13 @@ test('formatBytes', () => {
   expect(formatBytes(1_310_720, 'en')).toBe('1.3 MB');
   expect(formatBytes(-1, 'en')).toBe('—');
   expect(formatBytes(Number.POSITIVE_INFINITY, 'en')).toBe('—');
+});
+
+test('formatShortMonth returns localized short month names', () => {
+  expect(formatShortMonth(1, 'en')).toBe('Jan');
+  expect(formatShortMonth(3, 'de')).toBe('Mär');
+  expect(formatShortMonth(12, 'en')).toBe('Dec');
+  expect(formatShortMonth(12, 'de')).toBe('Dez');
 });
 
 test('escapeHtml neutralizes markup in chart tooltip strings', () => {

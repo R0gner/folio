@@ -7,6 +7,7 @@ import type { IsoDate, PeriodState } from './generated';
 
 export type {
   AccountingRulesResponse,
+  AccountEarnings,
   AccountItem as CashAccountSummary,
   AccountMutationResponse,
   AccountsSummary as AccountsResponse,
@@ -23,6 +24,7 @@ export type {
   ChangesetResponse as ChangesResponse,
   DeleteFileResponse,
   DividendsReport as DividendsResponse,
+  EarningsCalendarCell,
   ErrorEntry as ErrorLogEntry,
   FileSummary as PortfolioFileSummary,
   FilesResponse,
@@ -55,6 +57,7 @@ export type {
   PeriodState as ReportingPeriod,
   PricePoint,
   ProblemDetail,
+  QuarterlyEarnings as DividendByQuarter,
   QuoteRefreshResult as QuoteRefreshResponse,
   QuoteSourcesStatus,
   QuoteFeedList,

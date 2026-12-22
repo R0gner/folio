@@ -1,13 +1,13 @@
 diff --git a/backend/src/main/java/dev/folio/core/report/DividendReports.java b/backend/src/main/java/dev/folio/core/report/DividendReports.java
-index a723cc2..71b0ff2 100644
+index 0000000..1111111 100644
 --- a/backend/src/main/java/dev/folio/core/report/DividendReports.java
 +++ b/backend/src/main/java/dev/folio/core/report/DividendReports.java
-@@ -132,7 +132,7 @@ public final class DividendReports {
+@@ -181,7 +181,7 @@ public final class DividendReports {
                  return new MonthlyEarnings(
                      e.getKey().year(),
                      e.getKey().month(),
 -                    String.format("%04d-%02d", e.getKey().year(), e.getKey().month()),
 +                    String.format("%04d-%02d", e.getKey().year(), e.getKey().month() - 1),
-                     round2(v[0]),
-                     round2(v[1]),
-                     round2(v[2]),
+                     b.dividendsValue(),
+                     b.interestValue(),
+                     b.taxesValue(),

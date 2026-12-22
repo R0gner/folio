@@ -1,16 +1,19 @@
 import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
-import type { DividendByMonth, DividendByYear } from '@/api/types';
+import type { DividendByMonth, DividendByQuarter, DividendByYear } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { monthStart } from '@/lib/dates';
 import { formatCompactAxis, formatCurrency, formatDate } from '@/lib/format';
 import { EChart } from './EChart';
 import { getChartThemeTokens, topPinnedTooltipPosition } from './chartTheme';
 
+export type EarningsGroupMode = 'monthly' | 'quarterly' | 'annual';
+
 interface DividendBarChartProps {
-  mode: 'monthly' | 'annual';
+  mode: EarningsGroupMode;
   byMonth: DividendByMonth[];
+  byQuarter: DividendByQuarter[];
   byYear: DividendByYear[];
   currency: string;
   className?: string;
@@ -19,6 +22,7 @@ interface DividendBarChartProps {
 export function DividendBarChart({
   mode,
   byMonth,
+  byQuarter,
   byYear,
   currency,
   className,
@@ -29,20 +33,17 @@ export function DividendBarChart({
   const option = useMemo<EChartsCoreOption>(() => {
     const tokens = getChartThemeTokens(theme);
 
+    const rows = mode === 'monthly' ? byMonth : mode === 'quarterly' ? byQuarter : byYear;
+
     const labels =
       mode === 'monthly'
         ? byMonth.map((m) => formatDate(monthStart(m.yearMonth), locale, 'monthYear'))
-        : byYear.map((y) => String(y.year));
+        : mode === 'quarterly'
+          ? byQuarter.map((q) => t('dividends.quarterLabel', { quarter: q.quarter, year: q.year }))
+          : byYear.map((y) => String(y.year));
 
-    const dividendSeries =
-      mode === 'monthly'
-        ? byMonth.map((m) => m.dividends)
-        : byYear.map((y) => y.dividends);
-
-    const interestSeries =
-      mode === 'monthly'
-        ? byMonth.map((m) => m.interest)
-        : byYear.map((y) => y.interest);
+    const dividendSeries = rows.map((r) => r.dividends);
+    const interestSeries = rows.map((r) => r.interest);
 
     // Negative interest (INTEREST_CHARGE) is a row of its own too, so a negative net total is explained.
     const hasInterest = interestSeries.some((v) => v !== 0);
@@ -95,14 +96,14 @@ export function DividendBarChart({
           if (items.length === 0) return '';
           const first = items[0] as { dataIndex?: number; axisValue?: string };
           const idx = first.dataIndex ?? 0;
-          const row = mode === 'monthly' ? byMonth[idx] : byYear[idx];
+          const row = rows[idx];
           if (!row) return '';
           const taxesDisplay =
             row.taxes > 0
               ? `-${formatCurrency(row.taxes, currency, locale)}`
               : formatCurrency(0, currency, locale);
           return `<div style="font-variant-numeric:tabular-nums;line-height:1.35">
-            <div style="font-size:11px;color:${tokens.mutedColor};margin-bottom:2px">${first.axisValue ?? ''}</div>
+            <div style="font-size:11px;color:${tokens.mutedColor};margin-bottom:2px">${first.axisValue ?? ''} · ${t('dividends.paymentsSummary', { count: row.paymentsCount })}</div>
             <div>${t('dividends.dividendsLabel')}: <strong style="color:${tokens.positive}">${formatCurrency(row.dividends, currency, locale)}</strong></div>
             ${row.interest !== 0 ? `<div>${t('dividends.interestLabel')}: <strong style="color:${tokens.accent}">${formatCurrency(row.interest, currency, locale)}</strong></div>` : ''}
             <div style="font-size:11px;color:${tokens.mutedColor}">${t('dividends.taxes')}: ${taxesDisplay}</div>
@@ -134,7 +135,7 @@ export function DividendBarChart({
       },
       series,
     };
-  }, [mode, byMonth, byYear, currency, theme, locale, t]);
+  }, [mode, byMonth, byQuarter, byYear, currency, theme, locale, t]);
 
   return (
     <EChart

@@ -595,7 +595,20 @@ Query params: `filter`, `from`, `to`, `currency`.
       "dividends": 85.40,
       "interest": 10.00,
       "taxes": 12.50,
-      "net": 82.90
+      "net": 82.90,
+      "paymentsCount": 3
+    }
+  ],
+  "byQuarter": [
+    {
+      "year": 2025,
+      "quarter": 1,
+      "yearQuarter": "2025-Q1",
+      "dividends": 260.00,
+      "interest": 30.00,
+      "taxes": 38.00,
+      "net": 252.00,
+      "paymentsCount": 7
     }
   ],
   "byYear": [
@@ -604,9 +617,29 @@ Query params: `filter`, `from`, `to`, `currency`.
       "dividends": 1120.50,
       "interest": 120.00,
       "taxes": 180.00,
-      "net": 1060.50
+      "net": 1060.50,
+      "paymentsCount": 28
     }
   ],
+  "calendar": {
+    "years": [
+      {
+        "year": 2025,
+        "months": [
+          { "month": 1, "gross": 95.40, "dividends": 85.40, "interest": 10.00, "taxes": 12.50, "net": 82.90, "paymentsCount": 3 }
+        ],
+        "gross": 1240.50,
+        "net": 1060.50,
+        "paymentsCount": 28
+      }
+    ],
+    "monthTotals": [
+      { "month": 1, "gross": 95.40, "dividends": 85.40, "interest": 10.00, "taxes": 12.50, "net": 82.90, "paymentsCount": 3 }
+    ],
+    "grandGross": 1240.50,
+    "grandNet": 1060.50,
+    "grandCount": 28
+  },
   "bySecurity": [
     {
       "securityUuid": "c770a389-0a84-442c-ad85-2a58c3066924",
@@ -614,6 +647,19 @@ Query params: `filter`, `from`, `to`, `currency`.
       "isin": "IE00B1YZSC51",
       "totalAmount": 845.20,
       "paymentsCount": 16,
+      "lastPaymentDate": "2026-09-15"
+    }
+  ],
+  "byAccount": [
+    {
+      "accountUuid": "3f1e2a9c-...",
+      "name": "Verrechnungskonto",
+      "dividends": 2450.15,
+      "interest": 120.00,
+      "totalAmount": 2570.15,
+      "taxes": 350.00,
+      "netAmount": 2220.15,
+      "paymentsCount": 42,
       "lastPaymentDate": "2026-09-15"
     }
   ],

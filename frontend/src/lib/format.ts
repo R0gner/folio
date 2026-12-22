@@ -3,7 +3,7 @@
  * Invariant (AGENTS.md): ZERO financial math in TypeScript — formatting only.
  */
 import type { IsoDate } from '@/api/types';
-import { parseIsoDate, parseTimestamp } from '@/lib/dates';
+import { monthStart, parseIsoDate, parseTimestamp } from '@/lib/dates';
 
 export type SupportedLocale = 'en' | 'de';
 
@@ -319,6 +319,14 @@ export function formatDate(
     month: 'short',
     year: 'numeric',
   }).format(parsed);
+}
+
+/** Localized short month label (1–12): "Jan", "Feb", "Mär", …, "Dez" / "Dec". */
+export function formatShortMonth(month: number, locale: SupportedLocale): string {
+  const iso = monthStart(`2024-${String(month).padStart(2, '0')}`);
+  const parsed = parseIsoDate(iso);
+  if (Number.isNaN(parsed.getTime())) return String(month);
+  return dateFormat(resolveIntlLocale(locale), { month: 'short' }).format(parsed).replace('.', '');
 }
 
 /** Weekday name of a calendar day: "Friday" / "Freitag". */
