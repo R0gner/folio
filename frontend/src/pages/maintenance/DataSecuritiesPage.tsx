@@ -252,7 +252,7 @@ function SecurityEditor({
   ];
   const index = tabs.findIndex((x) => x.value === tab);
   return (
-    <div className="space-y-0 md:space-y-5">
+    <div>
       <PageSection className="px-3.5 py-3 md:px-5 md:pt-4 md:pb-3 md:rounded-b-none border-b-0">
         <PageHeader
           variant="pane"
@@ -261,13 +261,13 @@ function SecurityEditor({
           subtitle={<p className="text-xs text-fg-muted mt-0.5">{[security.isin, security.wkn, security.currency].filter(Boolean).join(' · ')}</p>}
         />
       </PageSection>
-      <div ref={tabsAnchorRef} aria-hidden="true" className="mt-0! h-0" />
-      <div className="folio-sticky-tabs max-md:sticky max-md:top-12 max-md:z-20 bg-surface md:border-x md:border-b md:border-border md:rounded-b-xl md:px-5 md:mt-0!">
+      <div ref={tabsAnchorRef} aria-hidden="true" />
+      <div className="folio-sticky-tabs max-md:sticky max-md:top-12 max-md:z-20 bg-surface md:border-x md:border-b md:border-border md:rounded-b-xl md:px-5">
         <PageTabs value={tab} onValueChange={selectTab} tabs={tabs} ariaLabel={t('data.securities.title')} className="md:border-b-0" />
       </div>
       <TabPanel
         index={index}
-        className="max-md:[--folio-sticky-top:calc(3rem+45px)] max-md:min-h-[calc(100dvh-3rem-45px-1.5rem)]"
+        className="md:mt-5 max-md:[--folio-sticky-top:calc(3rem+45px)] max-md:min-h-[calc(100dvh-3rem-45px-1.5rem)]"
       >
         {tab === 'master' && <MasterForm security={security} instruments={instruments} onDeleted={onDeleted} />}
         {tab === 'quotes' && <QuotesTab security={security} />}
