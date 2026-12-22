@@ -1,5 +1,6 @@
 package dev.folio.api;
 
+import dev.folio.core.ClientFilters.ClientFiltersReport;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.report.CsvExport;
 import dev.folio.service.CalculationService;
@@ -174,6 +175,8 @@ public class PortfolioRoutes {
             ctx -> reports(ctx).getWatchlists(ctx.pathParam("id"))).query(PRICES);
         api.get("/api/v1/files/{id}/reporting-periods", ReportingPeriodsReport.class,
             ctx -> calculations.getReportingPeriods(ctx.pathParam("id")));
+        api.get("/api/v1/files/{id}/client-filters", ClientFiltersReport.class,
+            ctx -> calculations.getClientFilters(ctx.pathParam("id")));
         api.get("/api/v1/files/{id}/plans", PlansReport.class, ctx -> calculations.getPlans(ctx.pathParam("id")));
         api.get("/api/v1/files/{id}/attributes", AttributesReport.class,
             ctx -> calculations.getAttributes(ctx.pathParam("id")));

@@ -53,7 +53,7 @@ class GoldenReportsTest {
     @BeforeAll
     static void start() throws Exception {
         dataDir = Files.createTempDirectory("folio-golden-");
-        for (String preset : List.of("edge-basic", "retired", "oversell", "plans")) {
+        for (String preset : List.of("edge-basic", "retired", "oversell", "plans", "client-filters")) {
             Files.write(dataDir.resolve(preset + ".xml"), WriteHarness.presetXml(preset));
         }
         app = TestApp.startEmpty(dataDir);
@@ -65,7 +65,7 @@ class GoldenReportsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"edge-basic", "retired", "oversell", "plans"})
+    @ValueSource(strings = {"edge-basic", "retired", "oversell", "plans", "client-filters"})
     void reportsMatchTheGoldenFile(String preset) throws Exception {
         String range = "from=" + FROM + "&to=" + TO;
         ObjectNode actual = JSON.createObjectNode();
@@ -91,7 +91,7 @@ class GoldenReportsTest {
 
     /** Folio's numbers vs. PP core's own snapshot and performance index on the same file (pp-ref). */
     @ParameterizedTest
-    @ValueSource(strings = {"edge-basic", "retired", "oversell", "plans"})
+    @ValueSource(strings = {"edge-basic", "retired", "oversell", "plans", "client-filters"})
     void apiAgreesWithPortfolioPerformanceCore(String preset) throws Exception {
         Client client = app.registry.require(preset).client();
         CurrencyConverter converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client),

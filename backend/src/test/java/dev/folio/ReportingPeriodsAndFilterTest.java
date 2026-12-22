@@ -111,7 +111,8 @@ class ReportingPeriodsAndFilterTest {
             app.get("/api/v1/files/sample/performance?filter=" + spec);
             app.get("/api/v1/files/sample/overview?filter=" + depot + "," + spec);
 
-            app.json("GET", "/api/v1/files/sample/holdings?filter=" + depot + "," + depot + "," + spec, null, 400);
+            assertEquals(both, app.get("/api/v1/files/sample/holdings?filter=" + depot + "," + depot + "," + spec).get("holdings"),
+                "naming a depot twice changes nothing");
             app.json("GET", "/api/v1/files/sample/holdings?filter=" + tax, null, 400);
             app.json("GET", "/api/v1/files/sample/holdings?filter=" + tax + ":nope", null, 400);
             // PP template category ids (EQUITY, R10, ...) repeat across taxonomies, hence the taxonomy part

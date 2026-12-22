@@ -1,5 +1,6 @@
 package dev.folio.fixtures;
 
+import dev.folio.fixtures.FixtureBuilder.Member;
 import dev.folio.fixtures.FixtureBuilder.Step;
 import java.time.LocalDate;
 import java.time.Month;
@@ -59,6 +60,8 @@ public final class Presets {
             true, Presets::taxonomiesDeep);
         add("plans", "Investment plans: weekly, bi-weekly, monthly, quarterly, yearly; buy, deposit, removal, interest.",
             true, Presets::plans);
+        add("client-filters", "Two depots with their accounts and PP's grouped accounts: all, half, mixed shares, one with a deleted "
+            + "account, one with deleted ones only.", true, Presets::clientFilters);
         add("large", "About 20 years, 500 securities, 20,000 bookings, daily prices for 10% of securities (scale 1).",
             true, (b, s) -> LargeGenerator.generate(b, s));
         add("huge", "Like large, five times the size (load tests).", false, (b, s) -> LargeGenerator.generate(b, 5 * s));
@@ -168,6 +171,38 @@ public final class Presets {
         europe.addSecurity(eurEtf);
         europe.addSecurity(ukCo);
         b.client.addWatchlist(europe);
+    }
+
+    private static void clientFilters(FixtureBuilder b, double scale) {
+        Account own = b.account("Own Cash", "EUR");
+        Account joint = b.account("Joint Cash", "EUR");
+        Portfolio ownDepot = b.depot("Own Depot", own);
+        Portfolio jointDepot = b.depot("Joint Depot", joint);
+        Security world = b.security("Generic World ETF", "EUR");
+        Security bonds = b.security("Generic Bond ETF", "EUR");
+        LocalDate start = LocalDate.of(2023, 1, 2);
+        b.prices(world, start, b.asOf, 80, 0.07, 0.18, Step.DAILY);
+        b.prices(bonds, start, b.asOf, 100, 0.02, 0.05, Step.DAILY);
+
+        b.deposit(own, start, 10_000);
+        b.deposit(joint, start, 30_000);
+        b.buy(ownDepot, own, world, LocalDate.of(2023, 1, 10), 60, 1.50, 0);
+        b.buy(jointDepot, joint, world, LocalDate.of(2023, 2, 6), 100, 4.90, 0);
+        b.buy(jointDepot, joint, bonds, LocalDate.of(2023, 2, 7), 120, 4.90, 0);
+        b.transfer(joint, own, LocalDate.of(2023, 9, 1), 2_000);
+        // Paid from the account of the other depot: the booking crosses the border of most groups.
+        b.buy(ownDepot, joint, bonds, LocalDate.of(2024, 3, 4), 10, 4.90, 0);
+        b.dividend(joint, world, LocalDate.of(2024, 6, 14), 100, 1.10, 0.26375, 0);
+        b.dividend(own, world, LocalDate.of(2024, 6, 14), 60, 1.10, 0.26375, 0);
+        b.sell(jointDepot, joint, world, LocalDate.of(2025, 5, 12), 40, 4.90, 21.30);
+        b.interest(joint, LocalDate.of(2025, 6, 30), 40, 10.55);
+
+        b.group("Own", new Member(ownDepot, 100), new Member(own, 100));
+        b.group("Half of the joint accounts", new Member(jointDepot, 50), new Member(joint, 50));
+        b.group("My share of everything", new Member(ownDepot, 100), new Member(jointDepot, 50),
+            new Member(own, 100), new Member(joint, 25));
+        b.group("With a deleted account", new Member(ownDepot, 100), new Member(null, 100));
+        b.group("Only deleted accounts", new Member(null, 100), new Member(null, 50));
     }
 
     private static void retired(FixtureBuilder b, double scale) {

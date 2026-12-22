@@ -1,5 +1,6 @@
 package dev.folio.core.ops;
 
+import dev.folio.core.ConfigurationSets;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;

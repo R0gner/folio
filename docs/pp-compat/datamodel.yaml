@@ -158,13 +158,13 @@ entities:
   ClientSettings:
     - {field: bookmarks, read: false, write: false}
     - {field: attributeTypes, read: true, write: true}
-    - {field: configurationSets, read: true, write: true, note: "nur reporting-periods"}
+    - {field: configurationSets, read: true, write: true, note: "reporting-periods, folio-watchlist-columns; client-filter-definitions nur lesen"}
   Bookmark:
     - {field: label, read: false, write: false}
     - {field: pattern, read: false, write: false}
   ConfigurationSet:
     - {field: reporting-periods, read: true, write: true}
-    - {field: client-filter-definitions, read: false, write: false}
+    - {field: client-filter-definitions, read: true, write: false}
     - {field: client-filter-selection, read: false, write: false}
     - {field: view-configurations, read: false, write: false, note: "Spalten-/Diagrammeinstellungen der UI"}
   Client:

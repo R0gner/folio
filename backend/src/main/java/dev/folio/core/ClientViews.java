@@ -3,6 +3,7 @@ package dev.folio.core;
 import dev.folio.core.CoreErrors.CoreValidationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,18 +55,18 @@ public final class ClientViews {
 
     /**
      * Returns {@code client} itself for "all"/blank, otherwise PP's filtered view. The filter is a
-     * comma-separated list of at most one depot/account UUID and any number of taxonomy categories as
-     * {@code <taxonomyId>:<categoryId>} (category ids from PP templates repeat across taxonomies).
-     * Categories of one taxonomy combine with OR, different taxonomies with AND (weights multiply);
-     * the result narrows the depot/account view via PP's classification filter, the order it expects.
+     * comma-separated list of depots, cash accounts and PP's grouped accounts (their UUIDs; several are
+     * the union of their bookings) and of taxonomy categories as {@code <taxonomyId>:<categoryId>}
+     * (category ids from PP templates repeat across taxonomies). Categories of one taxonomy combine with
+     * OR, different taxonomies with AND (weights multiply); the result narrows the depot/account view via
+     * PP's classification filter, the order it expects.
      */
     public static Client applyFilter(Client client, String filter) {
         if (filter == null || filter.isBlank() || "all".equalsIgnoreCase(filter.trim())) {
             return client;
         }
-        Client view = client;
         Map<Taxonomy, List<Classification>> categories = new LinkedHashMap<>();
-        boolean scoped = false;
+        List<String> owners = new ArrayList<>();
         for (String raw : filter.split(",")) {
             String id = raw.trim();
             if (id.isEmpty() || "all".equalsIgnoreCase(id)) continue;
@@ -79,10 +80,9 @@ public final class ClientViews {
                 categories.computeIfAbsent(taxonomy, t -> new ArrayList<>()).add(c);
                 continue;
             }
-            if (scoped) throw new IllegalArgumentException("At most one depot or account per filter: " + filter);
-            view = scope(client, id);
-            scoped = true;
+            owners.add(id);
         }
+        Client view = owners.isEmpty() ? client : ownerFilter(client, owners).filter(client);
         return categories.isEmpty() ? view : new ClientClassificationFilter(combine(categories)).filter(view);
     }
 
@@ -137,22 +137,31 @@ public final class ClientViews {
         return Math.min(weight, Classification.ONE_HUNDRED_PERCENT) / (double) Classification.ONE_HUNDRED_PERCENT;
     }
 
-    private static Client scope(Client client, String uuid) {
-        return ownerFilter(client, uuid).filter(client);
-    }
-
-    private static PortfolioClientFilter ownerFilter(Client client, String uuid) {
-        for (Portfolio portfolio : client.getPortfolios()) {
-            if (uuid.equals(portfolio.getUUID())) {
-                return new PortfolioClientFilter(portfolio);
+    /**
+     * PP's filter for the union of depots, cash accounts and grouped accounts, looked up in this order. Only a
+     * group carries shares below 100 %; an element named more than once counts with its highest share.
+     */
+    private static PortfolioClientFilter ownerFilter(Client client, List<String> uuids) {
+        Map<Portfolio, Integer> portfolios = new LinkedHashMap<>();
+        Map<Account, Integer> accounts = new LinkedHashMap<>();
+        for (String uuid : uuids) {
+            Portfolio portfolio = client.getPortfolios().stream().filter(p -> uuid.equals(p.getUUID())).findFirst().orElse(null);
+            Account account = client.getAccounts().stream().filter(a -> uuid.equals(a.getUUID())).findFirst().orElse(null);
+            if (portfolio != null) {
+                portfolios.put(portfolio, Classification.ONE_HUNDRED_PERCENT);
+            } else if (account != null) {
+                accounts.put(account, Classification.ONE_HUNDRED_PERCENT);
+            } else {
+                ClientFilters.SavedFilter saved = ClientFilters.find(client, uuid).filter(ClientFilters.SavedFilter::usable)
+                    .orElseThrow(() -> new CoreValidationException(ErrorCode.FILTER_NOT_FOUND, Map.of("uuid", uuid),
+                        "Unknown filter UUID: " + uuid));
+                saved.portfolios().forEach(p -> portfolios.merge(p, saved.weight(p), Math::max));
+                saved.accounts().forEach(a -> accounts.merge(a, saved.weight(a), Math::max));
             }
         }
-        for (Account account : client.getAccounts()) {
-            if (uuid.equals(account.getUUID())) {
-                return new PortfolioClientFilter(List.of(), List.of(account));
-            }
-        }
-        throw new CoreValidationException(ErrorCode.FILTER_NOT_FOUND, Map.of("uuid", uuid), "Unknown filter UUID: " + uuid);
+        Map<Object, Integer> weights = new HashMap<>(portfolios);
+        weights.putAll(accounts);
+        return new PortfolioClientFilter(List.copyOf(portfolios.keySet()), List.copyOf(accounts.keySet()), weights);
     }
 
     /**
@@ -160,21 +169,17 @@ public final class ClientViews {
      * desktop's "All transactions" view: the owner or the other side of a coupled entry is in the filter.
      * PP's filtered client is for calculations; it rewrites bookings that cross the filter boundary into
      * synthetic ones (a buy paid from an outside account becomes a delivery, with new uuids on every call).
+     * Like there, the bookings of a group keep their full amounts, whatever share of it the group counts.
      * Returns null for a filter with categories, which only the filtered client can express.
      */
     public static Predicate<TransactionPair<?>> listingFilter(Client client, String filter) {
         String normalized = normalizeFilter(filter);
         if ("all".equalsIgnoreCase(normalized)) return pair -> true;
         if (normalized.contains(":")) return null;
-        PortfolioClientFilter owners = null;
-        for (String raw : normalized.split(",")) {
-            String id = raw.trim();
-            if (id.isEmpty() || "all".equalsIgnoreCase(id)) continue;
-            if (owners != null) throw new IllegalArgumentException("At most one depot or account per filter: " + filter);
-            owners = ownerFilter(client, id);
-        }
-        if (owners == null) return pair -> true;
-        PortfolioClientFilter selected = owners;
+        List<String> owners = Arrays.stream(normalized.split(",")).map(String::trim)
+            .filter(id -> !id.isEmpty() && !"all".equalsIgnoreCase(id)).toList();
+        if (owners.isEmpty()) return pair -> true;
+        PortfolioClientFilter selected = ownerFilter(client, owners);
         return pair -> selected.hasElement(pair.getOwner())
             || (pair.getTransaction().getCrossEntry() != null
                 && selected.hasElement(pair.getTransaction().getCrossEntry().getCrossOwner(pair.getTransaction())));

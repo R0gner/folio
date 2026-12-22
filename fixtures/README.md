@@ -41,6 +41,7 @@ Launch a disposable Folio on generated scenarios (instead of copying this folder
 | `unicode` | emoji (incl. ZWJ), `<b>x</b>`/`<script>`, quotes, 375-char names, Arabic/Hebrew (RTL), CJK, newlines in notes | 56 KB | < 0.1 s |
 | `taxonomies-deep` | six-level taxonomy, assignments summing to 100 %, 50 % and 120 %, sibling weights not summing to 100 %, a flat second taxonomy | 95 KB | < 0.1 s |
 | `plans` | weekly, bi-weekly, monthly, quarterly, yearly plans; buy, deposit, removal, interest; executions up to `--as-of` | 300 KB | < 0.1 s |
+| `client-filters` | PP's grouped accounts: full, half and mixed shares, one with a deleted account, one with deleted ones only; two depots with bookings across them | 97 KB | < 0.1 s |
 | `large` | 20 years, 500 securities, ~22,000 bookings, 324k prices (daily for 10 %), delistings, asset-class taxonomy | 46 MB (3.6 MB `.portfolio`) | ~1 s |
 | `huge` | `large` × 5 for load tests: 2,500 securities, ~110,000 bookings, 1.6M prices | 236 MB (18 MB `.portfolio`) | ~5 s |
 

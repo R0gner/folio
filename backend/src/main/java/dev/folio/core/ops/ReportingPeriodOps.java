@@ -1,6 +1,7 @@
 package dev.folio.core.ops;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.folio.core.ConfigurationSets;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.CoreErrors.CoreNotFoundException;

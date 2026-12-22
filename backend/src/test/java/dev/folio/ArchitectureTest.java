@@ -161,7 +161,7 @@ class ArchitectureTest {
     /** PP adds a missing settings list on access, which must not happen in a read (they run side by side). */
     @Test
     void settingsListsOnlyThroughConfigurationSets() {
-        noClasses().that().doNotHaveFullyQualifiedName("dev.folio.core.ops.ConfigurationSets")
+        noClasses().that().doNotHaveFullyQualifiedName("dev.folio.core.ConfigurationSets")
             .should().callMethodWhere(describe("ClientSettings.getConfigurationSet",
                 (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(ClientSettings.class)
                     && call.getName().equals("getConfigurationSet")))
