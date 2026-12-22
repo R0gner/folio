@@ -691,7 +691,7 @@ features:
   view:
     status: partial
     since: 0.3.4
-    note: wird bei jeder Kursaktualisierung mit abgerufen und bewertet; ohne Tageshoch/-tief und Volumen, kein Intraday-Takt (SSE geplant v0.4)
+    note: wird bei jeder Kursaktualisierung mit abgerufen und bewertet; ohne Tageshoch/-tief und Volumen, Intraday-Takt bisher nur über GET /files/{id}/live und MCP, ohne die Datei zu ändern (ADR 0008)
   edit:
     status: done
     since: 0.3.0

@@ -2294,6 +2294,84 @@
         }
       }
     },
+    "/api/v1/files/{id}/live" : {
+      "get" : {
+        "operationId" : "getFilesByIdLive",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "securities",
+            "in" : "query",
+            "description" : "Comma-separated security UUIDs to load quotes for besides the held ones",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "focus",
+            "in" : "query",
+            "description" : "UUID of one security whose quote is loaded every minute instead of every five",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiveReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/overview" : {
       "get" : {
         "operationId" : "getFilesByIdOverview",
@@ -7878,6 +7956,175 @@
           "limit",
           "offset",
           "entries"
+        ]
+      },
+      "LiveGap" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [
+              "manual",
+              "end-of-day-only",
+              "needs-login",
+              "needs-key",
+              "needs-plan",
+              "no-quote",
+              "closes-missing",
+              "rate-limited",
+              "error"
+            ]
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name",
+          "reason"
+        ]
+      },
+      "LiveQuote" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "changePct" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Ratio to the close before; null without one."
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "quotedAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time",
+            "description" : "When the price was made; null when the source states only the day."
+          },
+          "feedId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "price",
+          "currency",
+          "changePct",
+          "date",
+          "quotedAt",
+          "feedId"
+        ]
+      },
+      "LiveReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "filter" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Changes whenever a value computed with live quotes can have changed; 0 while there is no live quote."
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [
+              "refreshing",
+              "live",
+              "closed",
+              "unavailable"
+            ],
+            "description" : "refreshing: quotes are being loaded, ask again after nextPollSeconds; live; closed: every quote is from a market that is closed now; unavailable: no security has a live quote."
+          },
+          "nextPollSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "When to ask again. Nothing is loaded unless someone asks."
+          },
+          "day" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date",
+            "description" : "The day dayChange belongs to: the newest one with a price of a held security."
+          },
+          "quotedAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time",
+            "description" : "Time of the newest live quote of a held security; null when no source states one."
+          },
+          "totalValue" : {
+            "type" : "number"
+          },
+          "dayChange" : {
+            "type" : "number"
+          },
+          "dayChangePct" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Ratio; null without a change to report."
+          },
+          "quotes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LiveQuote"
+            }
+          },
+          "gaps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LiveGap"
+            },
+            "description" : "Securities without a live quote; they count with their last closing price."
+          }
+        },
+        "required" : [
+          "fileId",
+          "filter",
+          "currency",
+          "version",
+          "status",
+          "nextPollSeconds",
+          "day",
+          "quotedAt",
+          "totalValue",
+          "dayChange",
+          "dayChangePct",
+          "quotes",
+          "gaps"
         ]
       },
       "LoginCompleteRequest" : {

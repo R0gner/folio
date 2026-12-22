@@ -9,6 +9,7 @@ import com.github.benmanes.caffeine.cache.Ticker;
 import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.core.live.LiveQuoteSource;
 import dev.folio.core.search.QuoteProbe;
 import dev.folio.core.search.SecuritySource;
 import dev.folio.service.AccountingRulesService;
@@ -16,6 +17,9 @@ import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
+import dev.folio.service.LivePortfolios;
+import dev.folio.service.LiveQuoteService;
+import dev.folio.service.LiveService;
 import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PersistenceService;
@@ -31,9 +35,12 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import name.abuchen.portfolio.online.QuoteFeed;
 
 /** Full Folio server (REST + MCP) on a copy of fixtures/sample.xml, with small HTTP helpers. */
 final class TestApp implements AutoCloseable {
@@ -47,16 +54,19 @@ final class TestApp implements AutoCloseable {
     final HttpClient http = HttpClient.newHttpClient();
     private final FolioServer server;
     private final QuoteUpdateService quotes;
+    private final LiveQuoteService liveQuotes;
     private final SecuritySearchService search;
     private int rpcId;
 
     private TestApp(Path dataDir, PortfolioRegistry registry, QuoteSourceService quoteSources,
-                    FolioServer server, QuoteUpdateService quotes, SecuritySearchService search, int port) {
+                    FolioServer server, QuoteUpdateService quotes, LiveQuoteService liveQuotes,
+                    SecuritySearchService search, int port) {
         this.dataDir = dataDir;
         this.registry = registry;
         this.quoteSources = quoteSources;
         this.server = server;
         this.quotes = quotes;
+        this.liveQuotes = liveQuotes;
         this.search = search;
         this.base = "http://127.0.0.1:" + port;
     }
@@ -95,22 +105,31 @@ final class TestApp implements AutoCloseable {
     /** On a copy of the sample file, with these search sources instead of none. */
     static TestApp startWithSearch(Path dataDir, List<SecuritySource> sources) throws Exception {
         Files.copy(sampleFixture(), dataDir.resolve("sample.xml"));
-        return startServer(dataDir, null, false, sources);
+        return startServer(dataDir, null, false, sources, id -> null);
+    }
+
+    /** On the portfolio files already in {@code dataDir}, with live quotes from {@code feeds} instead of none. */
+    static TestApp startWithLive(Path dataDir, Function<String, QuoteFeed> feeds) throws Exception {
+        return startServer(dataDir, null, false, List.of(), feeds);
     }
 
     private static TestApp startServer(Path dataDir, Path staticDir, boolean readOnly) throws Exception {
-        return startServer(dataDir, staticDir, readOnly, List.of());
+        return startServer(dataDir, staticDir, readOnly, List.of(), id -> null);
     }
 
-    private static TestApp startServer(Path dataDir, Path staticDir, boolean readOnly, List<SecuritySource> sources)
-            throws Exception {
+    private static TestApp startServer(Path dataDir, Path staticDir, boolean readOnly, List<SecuritySource> sources,
+                                       Function<String, QuoteFeed> liveFeeds) throws Exception {
         FolioConfig config = new FolioConfig(
             0, dataDir, staticDir, "none", null, Set.of(), Map.of(), false, 7, false, 22, readOnly, 20);
         PortfolioClientAdapter readAdapter = new PortfolioClientAdapter();
         PersistenceService persistence = new PersistenceService(readAdapter, false, 7, 20);
         PortfolioRegistry registry = new PortfolioRegistry(dataDir, readAdapter, Map.of());
         registry.start();
-        CalculationService calc = new CalculationService(registry, readAdapter);
+        Clock clock = Clock.systemDefaultZone();
+        LiveQuoteService liveQuotes = new LiveQuoteService(clock);
+        LivePortfolios livePortfolios = new LivePortfolios(registry, readAdapter, liveQuotes,
+            new LiveQuoteSource(liveFeeds, id -> true, () -> null, clock), clock);
+        CalculationService calc = new CalculationService(registry, readAdapter, livePortfolios);
         QuoteUpdateService quotes = new QuoteUpdateService(registry, readAdapter, persistence, false, 22, readOnly);
         AccountingRulesService rules = new AccountingRulesService(dataDir);
         WriteService writeService = new WriteService(config, registry, readAdapter, new PortfolioWriteAdapter(),
@@ -125,9 +144,10 @@ final class TestApp implements AutoCloseable {
         NoticeService notices = new NoticeService(quoteSources, null, registry);
         notices.setSearch(search);
         FolioServer server = new FolioServer(config, registry, calc, quotes, writeService,
-            new ImportService(writeService.executor()), rules, quoteSources, notices);
+            new ImportService(writeService.executor()), rules, quoteSources, notices,
+            new LiveService(livePortfolios, calc));
         int port = server.start(0);
-        return new TestApp(dataDir, registry, quoteSources, server, quotes, search, port);
+        return new TestApp(dataDir, registry, quoteSources, server, quotes, liveQuotes, search, port);
     }
 
     FolioServer server() {
@@ -214,6 +234,7 @@ final class TestApp implements AutoCloseable {
     @Override
     public void close() {
         quotes.close();
+        liveQuotes.close();
         search.close();
         server.close();
         registry.close();

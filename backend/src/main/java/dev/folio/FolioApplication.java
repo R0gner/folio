@@ -4,11 +4,15 @@ import dev.folio.api.FolioServer;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.core.RedactingPrintStream;
+import dev.folio.core.live.LiveQuoteSource;
 import dev.folio.service.AccountingRulesService;
 import dev.folio.service.AuditLogService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
+import dev.folio.service.LivePortfolios;
+import dev.folio.service.LiveQuoteService;
+import dev.folio.service.LiveService;
 import dev.folio.core.ErrorReporter;
 import dev.folio.service.ErrorLogService;
 import dev.folio.service.NoticeService;
@@ -21,6 +25,8 @@ import dev.folio.service.ExchangeRateService;
 import dev.folio.service.QuoteUpdateService;
 import dev.folio.service.SecuritySearchService;
 import dev.folio.service.WriteService;
+import java.time.Clock;
+import name.abuchen.portfolio.online.Factory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,7 +56,12 @@ public final class FolioApplication {
             config.dataDir(), adapter, config.filePasswords());
         registry.start();
 
-        CalculationService calculations = new CalculationService(registry, adapter);
+        QuoteSourceService quoteSources = new QuoteSourceService(config.dataDir(), FolioConfig.ppPrefsFile(), registry);
+        LiveQuoteService liveQuotes = new LiveQuoteService(Clock.systemDefaultZone());
+        LivePortfolios livePortfolios = new LivePortfolios(registry, adapter, liveQuotes, new LiveQuoteSource(
+            Factory::getQuoteFeedProvider, quoteSources::feedReady, quoteSources::ppPlan, Clock.systemDefaultZone()),
+            Clock.systemDefaultZone());
+        CalculationService calculations = new CalculationService(registry, adapter, livePortfolios);
         QuoteUpdateService quoteUpdates = new QuoteUpdateService(
             registry, adapter, persistence, config.quoteRefreshEnabled(), config.quoteRefreshHourUtc(), config.readOnly());
         quoteUpdates.startScheduler();
@@ -58,7 +69,6 @@ public final class FolioApplication {
             config.dataDir(), calculations, FolioConfig.fxRefreshEnabled(), config.quoteRefreshHourUtc());
         exchangeRates.start();
         quoteUpdates.setExchangeRates(exchangeRates);
-        QuoteSourceService quoteSources = new QuoteSourceService(config.dataDir(), FolioConfig.ppPrefsFile(), registry);
         quoteSources.start(true);
         quoteUpdates.setQuoteSources(quoteSources);
         NoticeService notices = new NoticeService(quoteSources, errorLog, registry);
@@ -78,12 +88,13 @@ public final class FolioApplication {
 
         FolioServer server = new FolioServer(
             config, registry, calculations, quoteUpdates, writeService, importService, accountingRules,
-            quoteSources, notices);
+            quoteSources, notices, new LiveService(livePortfolios, calculations));
         int boundPort = server.start(config.port());
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutting down Folio...");
             quoteUpdates.close();
+            liveQuotes.close();
             planAutoBooking.close();
             exchangeRates.close();
             search.close();

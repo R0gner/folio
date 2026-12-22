@@ -13,6 +13,7 @@ import dev.folio.service.AccountingRulesService;
 import dev.folio.service.CalculationService;
 import dev.folio.service.FolioConfig;
 import dev.folio.service.ImportService;
+import dev.folio.service.LiveService;
 import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PortfolioRegistry;
@@ -67,6 +68,15 @@ public class FolioServer implements AutoCloseable {
                        WriteService writeService, ImportService importService,
                        AccountingRulesService accountingRules, QuoteSourceService quoteSources,
                        NoticeService notices) {
+        this(config, registry, calculations, quoteUpdates, writeService, importService, accountingRules, quoteSources,
+            notices, null);
+    }
+
+    public FolioServer(FolioConfig config, PortfolioRegistry registry,
+                       CalculationService calculations, QuoteUpdateService quoteUpdates,
+                       WriteService writeService, ImportService importService,
+                       AccountingRulesService accountingRules, QuoteSourceService quoteSources,
+                       NoticeService notices, LiveService live) {
         ObjectMapper mapper = JsonInputs.applyTo(new ObjectMapper()
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS));
@@ -170,11 +180,15 @@ public class FolioServer implements AutoCloseable {
         if (quoteSources != null && notices != null) {
             new QuoteSourceRoutes(quoteSources, notices, config.readOnly()).register(api);
         }
+        if (live != null) {
+            new LiveRoutes(live).register(api);
+        }
         if (writeService != null) {
             new WriteRoutes(writeService, importService).register(api);
             if (accountingRules != null) {
                 new McpRoutes(mapper, config, registry, calculations, writeService, quoteUpdates, accountingRules)
                     .withNotices(notices)
+                    .withLive(live)
                     .register(app);
             }
         }

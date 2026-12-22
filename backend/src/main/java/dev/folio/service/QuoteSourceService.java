@@ -224,6 +224,11 @@ public class QuoteSourceService implements AutoCloseable {
         return pp != null && !pp.isLoggedIn() && state.ppLoginKnown;
     }
 
+    /** Plan of the signed-in PP account; null when signed out or not known. May ask PP's server the first time. */
+    public @Nullable String ppPlan() {
+        return accountStatus(state).plan();
+    }
+
     /** One security that needs a source's credentials. */
     public record UsedBy(String fileId, String securityUuid, String securityName) {}
 
