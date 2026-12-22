@@ -91,13 +91,13 @@ function Heatmap({ years, stale }: { years: YearReturns[]; stale: boolean }) {
                   style={{ backgroundColor: tint(value) }}
                   title={value === null ? undefined : formatPercent(value, locale, { isRatio: true, signed: true })}
                   className={cn(
-                    'rounded-sm py-1.5 text-center text-xs whitespace-nowrap @[41rem]:h-9 @[41rem]:py-0',
+                    'rounded-sm py-1.5 text-center text-xs font-medium whitespace-nowrap @[41rem]:font-normal @[41rem]:h-9 @[41rem]:py-0',
                     wideCell,
-                    value === null ? 'text-fg-subtle' : 'text-fg',
+                    value === null ? 'text-fg-muted' : 'text-fg',
                     value === 0 && 'bg-surface-subtle',
                   )}
                 >
-                  <span className="block text-[11px] text-fg-muted @[41rem]:hidden" aria-hidden="true">
+                  <span className="block text-[11px] font-normal text-fg @[41rem]:hidden" aria-hidden="true">
                     {formatMonthName(month, locale)}
                   </span>
                   {value === null ? '—' : cellPercent(value, locale)}
