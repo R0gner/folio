@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { IS_DEMO_MODE } from '@/api/client';
 import type { RebalancingCategory, RebalancingPosition, RebalancingReport } from '@/api/types';
 import { AmountToInvest } from '@/components/domain/AmountToInvest';
+import { OverAssignedNotice } from '@/components/domain/OverAssignedNotice';
 import { CategoryTree } from '@/components/domain/TaxonomyTree';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -174,6 +175,7 @@ export function TargetTree({ report }: { report: RebalancingReport }) {
           {t(report.weightsComplete ? 'taxonomies.rebalancing.weightsOffBelow' : 'taxonomies.rebalancing.weightsOff')}
         </Notice>
       )}
+      <OverAssignedNotice names={report.overAssigned} className="mx-3.5 mb-3 md:mx-5" />
       <div className="@container px-1.5 pb-2 md:px-3 [--tree-indent:0.625rem] md:[--tree-indent:1.25rem]">
         <div
           aria-hidden="true"

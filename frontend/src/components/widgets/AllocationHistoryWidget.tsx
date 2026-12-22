@@ -2,11 +2,12 @@ import { ChartArea } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { TaxonomyHistoryChart, type HistoryUnit } from '@/components/charts/TaxonomyHistoryChart';
+import { OverAssignedNotice } from '@/components/domain/OverAssignedNotice';
 import { CardContent } from '@/components/ui/Card';
 import { QueryState } from '@/components/ui/QueryState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { useTaxonomyHistoryQuery } from '@/hooks/useQueries';
+import { useTaxonomiesQuery, useTaxonomyHistoryQuery } from '@/hooks/useQueries';
 import { formatPercent } from '@/lib/format';
 import { TaxonomyTile } from './TaxonomyTile';
 import { reportOf, TAXONOMY_OPTION, useTaxonomyLink, useTileTaxonomy } from './useTileTaxonomy';
@@ -36,6 +37,7 @@ function AllocationHistoryContent({ options, ...header }: WidgetContentProps) {
   const { locale } = usePortfolio();
   const taxonomy = useTileTaxonomy(options);
   const query = useTaxonomyHistoryQuery(taxonomy.id);
+  const overAssigned = useTaxonomiesQuery().data?.taxonomies.find((tax) => tax.id === taxonomy.id)?.overAssigned;
   return (
     <TaxonomyTile taxonomy={taxonomy} {...header}>
       <CardContent className="px-1 pb-2.5 md:px-4 md:pb-4">
@@ -52,6 +54,7 @@ function AllocationHistoryContent({ options, ...header }: WidgetContentProps) {
               .sort((a, b) => b.weight - a.weight);
             return (
               <div className="space-y-2">
+                <OverAssignedNotice names={overAssigned ?? []} className="mx-2.5 md:mx-0" />
                 <ul className="flex flex-wrap gap-x-3 gap-y-1 px-2.5 text-xs text-fg-muted md:px-1">
                   {latest.slice(0, NAMED).map(({ id, name, color, weight }) => (
                     <li key={id} className="flex min-w-0 max-w-full items-center gap-1.5">

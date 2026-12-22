@@ -184,6 +184,8 @@ public final class CoreModels {
     public record HoldingsGrouping(
         String taxonomyId,
         String taxonomyName,
+        @Doc("Names of the positions assigned to more than 100 %: they count with more than their value, so the categories do not add up to the total.")
+        List<String> overAssigned,
         @Doc("In the order of the classification, `$unassigned$` last; categories without a position are left out.")
         List<HoldingGroup> groups
     ) {}
@@ -902,6 +904,8 @@ public final class CoreModels {
         String name,
         double totalValue,
         double unassignedValue,
+        @Doc("Names of the positions assigned to more than 100 %: they count with more than their value, so the categories do not add up to the total.")
+        List<String> overAssigned,
         List<TaxonomyCategoryNode> categories
     ) {}
 
@@ -946,6 +950,8 @@ public final class CoreModels {
         /** Value of everything assigned in the taxonomy: what the target weights distribute. */
         double totalValue,
         double unassignedValue,
+        @Doc("Names of the positions assigned to more than 100 %: they count in `totalValue` with more than their value.")
+        List<String> overAssigned,
         /** Spread over the positions on top, as asked for (negative: withdrawn); the categories do not include it. */
         double amountToInvest,
         /** Whether the weights of the top-level categories add up to 100 %. */

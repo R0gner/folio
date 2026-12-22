@@ -809,6 +809,7 @@
     "treemapView": "Treemap",
     "categories": "Categories",
     "unassigned": "Unassigned",
+    "overAssigned": "Assigned to more than 100%: {{names}}. This counts with more than its value, so the categories do not add up to the total value.",
     "empty": "No taxonomies configured in this portfolio file",
     "chartType": "Chart type",
     "breadcrumb": "Allocation breadcrumb",
@@ -1411,6 +1412,8 @@
     "undo": "Undo"
   },
   "accounts": {
+    "notFound": "This account or depot no longer exists",
+    "toList": "To the list",
     "title": "Accounts & Depots",
     "subtitle": "Current state of every cash account and depot",
     "cashAccounts": "Cash accounts",

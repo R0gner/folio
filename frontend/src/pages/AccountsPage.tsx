@@ -5,6 +5,7 @@ import { AccountsList } from '@/components/domain/AccountsList';
 import { LedgerPanel } from '@/components/domain/LedgerPanel';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ListSkeleton, QueryError, QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -40,10 +41,11 @@ export function AccountsPage() {
     isValid: isOneOf(STATUS_FILTERS),
   });
   const data = accountsQuery.data;
-  const editActions = useEditActions({ kind: 'accounts', selected: uuid });
   const selectedExists = Boolean(
     uuid && (data?.accounts.some((a) => a.uuid === uuid) || data?.portfolios.some((p) => p.uuid === uuid)),
   );
+  const notFound = Boolean(uuid && data && !selectedExists);
+  const editActions = useEditActions({ kind: 'accounts', selected: notFound ? undefined : uuid });
   const exportAction = useCsvExportAction(selectedExists && uuid ? { kind: 'account', uuid } : null, {
     labelKey: 'export.csvStatement',
   });
@@ -126,7 +128,20 @@ export function AccountsPage() {
             {uuid ? (
               <>
                 <TabletBack />
-                <LedgerPanel key={uuid} uuid={uuid} />
+                {notFound ? (
+                  <PageSection>
+                    <EmptyState
+                      title={t('accounts.notFound')}
+                      action={
+                        <Button variant="secondary" size="sm" onClick={() => navigate('/accounts', { replace: true })}>
+                          {t('accounts.toList')}
+                        </Button>
+                      }
+                    />
+                  </PageSection>
+                ) : (
+                  <LedgerPanel key={uuid} uuid={uuid} />
+                )}
               </>
             ) : (
               <Card>

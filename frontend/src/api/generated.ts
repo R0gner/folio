@@ -930,6 +930,8 @@ export interface HoldingReconcileItem {
 export interface HoldingsGrouping {
   taxonomyId: string;
   taxonomyName: string;
+  /** Names of the positions assigned to more than 100 %: they count with more than their value, so the categories do not add up to the total. */
+  overAssigned: string[];
   /** In the order of the classification, `$unassigned$` last; categories without a position are left out. */
   groups: HoldingGroup[];
 }
@@ -1798,6 +1800,8 @@ export interface RebalancingReport {
   taxonomyName: string;
   totalValue: number;
   unassignedValue: number;
+  /** Names of the positions assigned to more than 100 %: they count in `totalValue` with more than their value. */
+  overAssigned: string[];
   amountToInvest: number;
   weightsComplete: boolean;
   categories: RebalancingCategory[];
@@ -2256,6 +2260,8 @@ export interface TaxonomyTree {
   name: string;
   totalValue: number;
   unassignedValue: number;
+  /** Names of the positions assigned to more than 100 %: they count with more than their value, so the categories do not add up to the total. */
+  overAssigned: string[];
   categories: TaxonomyCategoryNode[];
 }
 

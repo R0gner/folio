@@ -6,6 +6,7 @@ import type { IsoDate, TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } 
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
 import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
+import { OverAssignedNotice } from '@/components/domain/OverAssignedNotice';
 import { ringShareModel } from '@/components/share/ringShareModel';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
@@ -331,6 +332,7 @@ export function DrilldownDonut({
             {t('donut.negativeNotInChart')}
           </p>
         )}
+        {!activeCategory && <OverAssignedNotice names={taxonomy.overAssigned} className="shrink-0" />}
         <DonutLegend
           items={legendItems}
           currency={currency}

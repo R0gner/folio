@@ -252,6 +252,23 @@ async function checkOverlayHistory(page, route, problems) {
     await at('/holdings', 1);
     await page.goBack();
     await at('/', 0);
+    // Overview left at its top: Back shows it there, however far the section was scrolled, and Forward its place.
+    await page.evaluate(() => (dispatchEvent(new Event('touchstart')), scrollTo(0, 0)));
+    await press(menu);
+    await press(drawer.getByRole('link', { name: 'Transactions' }));
+    await at('/transactions', 1);
+    await rows.first().waitFor({ timeout });
+    await page.evaluate(() => (dispatchEvent(new Event('touchstart')), scrollTo(0, 60)));
+    // The position is recorded in the frame after the scroll event.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    const section = await position();
+    if (!section.y) problems.push('the list does not scroll, so Back to the top of the overview proves nothing');
+    await page.goBack();
+    await at('/', 0);
+    await expectPosition({ path: '/', idx: 0, y: 0 }, 'Back from a scrolled section to the top of the overview');
+    await page.goForward();
+    await at('/transactions', 1);
+    await expectPosition(section, 'Forward to the scrolled section');
   } else if (route === '/settings') {
     const before = await position();
     const list = page.getByRole('listbox');
@@ -1213,6 +1230,44 @@ async function checkTheme(browser, baseUrl, fileId, security) {
  * Holdings grouped by a classification, chosen like a user does, on all three layouts: a category folds and keeps
  * its subtotal, the choice survives a reload, a search opens a folded category, nothing scrolls sideways. On desktop a row also opens in a new tab, as a link does.
  */
+/**
+ * The narrowest window with two panes: the divider leaves the statement or editor its minimum, and a wider
+ * remembered width stays for wider windows. An unknown account says so and leads to the list.
+ */
+async function checkPanes(browser, baseUrl, fileId, route, storageKey) {
+  const context = await browser.newContext({ viewport: { width: DESKTOP_PX, height: 768 }, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  const problems = [];
+  const divider = page.getByRole('separator', { name: 'Adjust width' });
+  const main = () => divider.evaluate((el) => el.parentElement.nextElementSibling.offsetWidth);
+  const remembered = () => page.evaluate((key) => localStorage.getItem(key), storageKey);
+  try {
+    await page.goto(baseUrl + route, { waitUntil: 'load' });
+    await divider.focus();
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight');
+    if ((await main()) < 360) problems.push(`the divider leaves the main pane only ${await main()}px`);
+    await page.evaluate((key) => localStorage.setItem(key, '640'), storageKey);
+    await page.reload({ waitUntil: 'load' });
+    await divider.focus();
+    await page.keyboard.press('ArrowRight');
+    if ((await main()) < 360) problems.push(`a remembered width leaves the main pane only ${await main()}px`);
+    if ((await remembered()) !== '640') problems.push(`the remembered width 640 became ${await remembered()}`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await waitUntil(async () => (await divider.getAttribute('aria-valuenow')) === '640', { timeout: 3000, interval: 50, label: 'the remembered width in a wide window' });
+    if (route === '/accounts') {
+      await page.goto(`${baseUrl}/accounts/unknown`, { waitUntil: 'load' });
+      await page.getByText('This account or depot no longer exists').waitFor({ timeout: 5000 });
+      await page.getByRole('button', { name: 'To the list' }).click();
+      await page.waitForURL((url) => !url.pathname.endsWith('/unknown'), { timeout: 3000 });
+    }
+  } catch (error) {
+    problems.push(`stuck: ${String(error.message ?? error).split('\n')[0]}`);
+  }
+  await context.close();
+  return [{ route, combo: 'panes', problems, violations: [] }];
+}
+
 async function checkGroupedHoldings(browser, baseUrl, fileId) {
   const combo = async (name, viewport) => {
     const phone = name === 'phone';
@@ -2429,6 +2484,8 @@ try {
       checkShareImage(browser, baseUrl, fileId, security ? routeList.filter(isShared) : []),
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
       security && category && routeList.includes('/holdings') ? checkGroupedHoldings(browser, baseUrl, fileId) : [],
+      routeList.includes('/accounts') ? checkPanes(browser, baseUrl, fileId, '/accounts', 'folio.split.accounts') : [],
+      security && routeList.includes('/data/securities') ? checkPanes(browser, baseUrl, fileId, `/data/securities/${security}`, 'folio.mask.listWidth') : [],
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
       !READ_ONLY && routeList.includes('/settings') ? checkRulesBar(browser, baseUrl, fileId) : [],
       routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
