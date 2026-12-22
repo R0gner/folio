@@ -23,7 +23,9 @@ function numberFormat(intlLocale: string, options: Intl.NumberFormatOptions): In
   const key = `n|${intlLocale}|${JSON.stringify(options)}`;
   let fmt = formatters.get(key) as Intl.NumberFormat | undefined;
   if (!fmt) {
-    fmt = new Intl.NumberFormat(intlLocale, options);
+    // A value that rounds to zero has no sign: "0.0%", never "-0.0%" ("exceptZero" does the same for signed ones).
+    const signDisplay = options.signDisplay === 'exceptZero' ? 'exceptZero' : 'negative';
+    fmt = new Intl.NumberFormat(intlLocale, { ...options, signDisplay });
     formatters.set(key, fmt);
   }
   return fmt;
@@ -256,11 +258,6 @@ export function formatShares(
   }).format(value);
 }
 
-/** Short name of a month (0 = January), three letters without a dot: "Jan", "Mär". */
-export function formatMonthName(month: number, locale: SupportedLocale): string {
-  return dateFormat(resolveIntlLocale(locale), { month: 'short' }).format(parseIsoDate(monthStart(`2024-${String(month + 1).padStart(2, '0')}`))).replace('.', '').slice(0, 3);
-}
-
 /** An amount or share count without a unit (activity log values): grouped, at most 2 decimals. */
 export function formatPlainNumber(value: number, locale: SupportedLocale): string {
   return numberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 2 }).format(value);
@@ -328,12 +325,12 @@ export function formatDate(
   }).format(parsed);
 }
 
-/** Localized short month label (1–12): "Jan", "Feb", "Mär", …, "Dez" / "Dec". */
+/** Short name of a month (1–12), three letters without a dot: "Jan", "Mär", "Dez". */
 export function formatShortMonth(month: number, locale: SupportedLocale): string {
   const iso = monthStart(`2024-${String(month).padStart(2, '0')}`);
   const parsed = parseIsoDate(iso);
   if (Number.isNaN(parsed.getTime())) return String(month);
-  return dateFormat(resolveIntlLocale(locale), { month: 'short' }).format(parsed).replace('.', '');
+  return dateFormat(resolveIntlLocale(locale), { month: 'short' }).format(parsed).replace('.', '').slice(0, 3);
 }
 
 /** Weekday name of a calendar day: "Friday" / "Freitag". */

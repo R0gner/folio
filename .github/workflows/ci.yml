@@ -46,9 +46,9 @@ jobs:
             # The generated API contract is checked by the backend tests (OpenApiContractTest).
             echo "backend=$(has '^(backend/|fixtures/|docs/openapi\.json$|frontend/src/api/generated\.ts$|\.github/workflows/ci\.yml$)')"
             echo "frontend=$(has '^(frontend/|\.agents/skills/verify-folio-persistence/|\.github/workflows/ci\.yml$)')"
-            # Image build + smoke/E2E test only when packaging (or the E2E script) can break; Backend
-            # and Frontend already compile and test the code that goes into it.
-            echo "docker=$(has '^(docker/|backend/(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/)|frontend/(package(-lock)?\.json|vite\.config\.ts|index\.html|public/|scripts/e2e-)|\.github/workflows/ci\.yml$|LICENSE$|THIRD_PARTY_NOTICES\.md$)')"
+            # Image build + smoke/E2E test when the UI, the packaging or the E2E script changes. Backend already
+            # tests its own code; the Frontend job has no browser, so a UI error would only show on main.
+            echo "docker=$(has '^(docker/|backend/(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/)|frontend/(src/|package(-lock)?\.json|vite\.config\.ts|index\.html|public/|scripts/e2e-)|\.github/workflows/ci\.yml$|LICENSE$|THIRD_PARTY_NOTICES\.md$)')"
             # Swarm tooling tests (~1 s, stdlib Python) when the skill changes or a file a calibration
             # seed patches changes (otherwise a code PR silently breaks a seed).
             seeds=$(sed -n 's|^+++ b/||p' .agents/skills/swarm-test/calibration/seeds/*.patch | sort -u)
