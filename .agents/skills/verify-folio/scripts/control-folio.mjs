@@ -440,6 +440,21 @@ async function getPageCdp(state) {
   return cdp;
 }
 
+/**
+ * Gives the window itself the viewport's size. The metrics override ends with each command's connection; with a
+ * 1440 px window behind it the page would turn into the desktop layout between two commands, which closes every
+ * phone sheet (`onlyBelow`).
+ */
+async function resizeWindow(cdp, width, height) {
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  const { windowId } = await cdp.send('Browser.getWindowForTarget');
+  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width, height } });
+  const chromeHeight = height - (await cdp.evalJs('window.innerHeight'));
+  if (chromeHeight > 0) {
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width, height: height + chromeHeight } });
+  }
+}
+
 async function cmdBrowser(positional, flags) {
   const sub = positional[0];
   const { statePath, state } = loadState(flags);
@@ -502,6 +517,7 @@ async function cmdBrowser(positional, flags) {
         state.viewport = String(flags.viewport);
         saveState(statePath, state);
         const [w, h] = String(flags.viewport).split('x').map(Number);
+        await resizeWindow(cdp, w, h);
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width: w,
           height: h,
