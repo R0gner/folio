@@ -42,8 +42,8 @@ export function MaskLayout({
   editor: ReactNode;
   /** An object (or a new one) is open in the editor. */
   selected: boolean;
-  /** Shown in the editor pane while nothing is selected (wide screens only). */
-  emptyHint: string;
+  /** Shown in the editor pane while nothing is selected (wide screens only); leave it out while the list is empty. */
+  emptyHint?: string;
   /** Optional width constraints for the left list pane on `>= lg`. */
   asideWidth?: { initial: number; min: number; max: number };
 }) {
@@ -70,9 +70,11 @@ export function MaskLayout({
           {selected ? (
             editor
           ) : (
-            <Card>
-              <EmptyState title={emptyHint} />
-            </Card>
+            emptyHint && (
+              <Card>
+                <EmptyState title={emptyHint} />
+              </Card>
+            )
           )}
         </div>
       </SplitView>

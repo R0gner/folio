@@ -8,10 +8,13 @@ import { cn } from '@/lib/cn';
 import { errorMessage, isPermanentError, isVersionConflict } from '@/lib/errors';
 
 export function ErrorBanner({
+  title,
   message,
   onRetry,
   retryLabel,
 }: {
+  /** Names the case; without it the banner says that something went wrong. */
+  title?: string;
   message?: string;
   onRetry?: () => void;
   retryLabel?: string;
@@ -26,7 +29,7 @@ export function ErrorBanner({
         <AlertCircle className="h-4 w-4 text-negative shrink-0 mt-0.5" />
         {/* Long unbroken words (file names, class names) wrap inside the card instead of overflowing it. */}
         <div className="text-sm min-w-0 break-words">
-          <p className="font-medium text-fg">{t('common.error')}</p>
+          <p className="font-medium text-fg">{title ?? t('common.error')}</p>
           {message && <p className="text-xs text-fg-muted mt-0.5">{message}</p>}
         </div>
       </div>
@@ -119,15 +122,17 @@ export function QueryError({
  */
 export function MutationError({
   mutation,
+  title,
   onReload,
 }: {
   mutation: { isError: boolean; error: unknown };
+  title?: string;
   onReload?: () => void;
 }) {
   const { t } = useTranslation();
   if (!mutation.isError) return null;
   const reload = onReload && isVersionConflict(mutation.error) ? onReload : undefined;
-  return <ErrorBanner message={errorMessage(mutation.error)} onRetry={reload} retryLabel={reload && t('common.reload')} />;
+  return <ErrorBanner title={title} message={errorMessage(mutation.error)} onRetry={reload} retryLabel={reload && t('common.reload')} />;
 }
 
 export interface QueryStateProps<T> {

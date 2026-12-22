@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, Download, EllipsisVertical, Eye, EyeOff, Menu, PanelLeftClose, PanelLeftOpen, Share2, SunMoon, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -230,6 +230,17 @@ function NavItem({
   );
 }
 
+/** Scrolls a sidebar, and nothing else, until the entry of the open page shows; one that shows already stays where it is. */
+function revealActiveEntry(nav: HTMLElement | null) {
+  const entry = nav?.querySelector('a[aria-current="page"]');
+  if (!nav || !entry) return;
+  const { top, bottom } = nav.getBoundingClientRect();
+  const { top: entryTop, bottom: entryBottom } = entry.getBoundingClientRect();
+  const margin = 12;
+  if (entryBottom > bottom) nav.scrollTop += entryBottom - bottom + margin;
+  else if (entryTop < top) nav.scrollTop -= top - entryTop + margin;
+}
+
 /** Loaded on demand: it brings the chart library. */
 const ShareImageSheet = lazy(() => import('@/components/share/ShareImageSheet').then((m) => ({ default: m.ShareImageSheet })));
 
@@ -323,6 +334,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (foldedHere && foldedHere !== openSectionId) setFoldedHere(null);
   const isSectionOpen = (section: NavSection) =>
     section === openSectionId ? foldedHere !== section : !closedSections.includes(section);
+  // When the page changes, not on every render: whoever scrolls the sidebar meanwhile keeps the place. The dashboards
+  // arrive late and push the entries below them down.
+  const sidebarRef = useRef<HTMLElement>(null);
+  const drawerNavRef = useRef<HTMLElement>(null);
+  const dashboardCount = dashboardRoutes.length;
+  useLayoutEffect(() => {
+    revealActiveEntry(sidebarRef.current);
+    if (mobileNavOpen) revealActiveEntry(drawerNavRef.current);
+  }, [location.pathname, openSectionId, dashboardCount, mobileNavOpen]);
   const toggleSection = (section: NavSection) => {
     const fold = isSectionOpen(section);
     if (section === openSectionId) setFoldedHere(fold ? section : null);
@@ -509,7 +529,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
 
-        <nav className="flex-1 flex flex-col p-3 overflow-y-auto overflow-x-hidden">
+        <nav ref={sidebarRef} className="flex-1 flex flex-col p-3 overflow-y-auto overflow-x-hidden">
           {navSections.map(({ section, routes, open }) => (
             <div key={section} className="space-y-1 pt-2 first:pt-0">
               <NavSectionHeading
@@ -740,6 +760,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
         <nav
+          ref={drawerNavRef}
           aria-label={t('nav.mobile')}
           className="flex-1 flex flex-col p-2 overflow-y-auto overscroll-contain"
         >

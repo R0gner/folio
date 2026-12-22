@@ -1606,10 +1606,10 @@ function TemplatesTab() {
       </PageSection>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-3.5 md:px-0">
-        <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Inv. 10.800,00 €" trend="positive" />
+        <KpiCard label="Total Gain" value="+2.100,00 €" subValue="Invested 10.800,00 €" trend="positive" />
         <KpiCard label="TTWROR" value="+19,40%" subValue="+19,40% p.a." trend="positive" />
-        <KpiCard label="IRR" value="-2,15%" subValue="DD -8,40%" trend="negative" />
-        <KpiCard label="Cash" value="1.450,00 €" subValue="Div. 320,50 €" trend="neutral" />
+        <KpiCard label="IRR" value="-2,15%" subValue="Max. drawdown -8,40%" trend="negative" />
+        <KpiCard label="Cash" value="1.450,00 €" subValue="Dividends 320,50 €" trend="neutral" />
         <KpiCard label="TTWROR" value="+4,10%" trend="positive" aside={<Badge>2024</Badge>} />
       </div>
 

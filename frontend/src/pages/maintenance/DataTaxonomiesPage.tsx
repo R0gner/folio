@@ -346,7 +346,7 @@ export function DataTaxonomiesPage() {
                 />
               }
               selected={Boolean(category)}
-              emptyHint={t('data.taxonomies.selectHint')}
+              emptyHint={currentTaxonomy.categories.length > 0 ? t('data.taxonomies.selectHint') : undefined}
               list={
                 <TaxonomyTree
                   taxonomyId={currentTaxonomy.id}

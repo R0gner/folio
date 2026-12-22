@@ -1,5 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { formatCount } from '@/lib/format';
 import en from './en.json';
 import de from './de.json';
 
@@ -32,6 +33,10 @@ void i18n.use(initReactI18next).init({
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false,
+    // Every number in a text gets its thousands separators; a year has none.
+    alwaysFormat: true,
+    format: (value: unknown, _format, lng, options) =>
+      typeof value === 'number' && options?.interpolationkey !== 'year' ? formatCount(value, lng === 'de' ? 'de' : 'en') : (value as string),
   },
 });
 

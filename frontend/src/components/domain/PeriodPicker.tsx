@@ -142,7 +142,6 @@ export function PeriodPicker({
       open={open}
       onOpenChange={openSheet}
       title={view === 'form' ? t('periods.add') : t('periods.title')}
-      panel
       footer={footer}
       trigger={
         <Button

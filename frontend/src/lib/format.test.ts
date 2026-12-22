@@ -144,9 +144,9 @@ describe('shares and durations', () => {
 
 describe('formatDate (calendar days are the same day in every time zone)', () => {
   test.each([
-    ['2024-02-29', 'en', 'Feb 29, 2024', '02/29/24', 'Feb 2024'],
+    ['2024-02-29', 'en', 'Feb 29, 2024', 'Feb 29, 2024', 'Feb 2024'],
     ['2024-02-29', 'de', '29. Feb. 2024', '29.02.24', 'Feb. 2024'],
-    ['2024-01-01', 'en', 'Jan 01, 2024', '01/01/24', 'Jan 2024'],
+    ['2024-01-01', 'en', 'Jan 1, 2024', 'Jan 1, 2024', 'Jan 2024'],
     ['2023-12-31', 'de', '31. Dez. 2023', '31.12.23', 'Dez. 2023'],
     ['2024-03-31', 'de', '31. März 2024', '31.03.24', 'März 2024'],
   ] as const)('%s %s', (iso, locale, medium, short, monthYear) => {

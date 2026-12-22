@@ -85,7 +85,8 @@ export function PageTabs<T extends string>({
       updateEdges();
     });
     observer.observe(list);
-    observer.observe(active);
+    // Every tab, not only the active one: a count that loads in a tab before it moves it without resizing it.
+    for (const tab of list.querySelectorAll('[role="tab"]')) observer.observe(tab);
     return () => {
       observer.disconnect();
     };

@@ -78,7 +78,7 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
             />
           }
           selected={Boolean(target)}
-          emptyHint={t('data.plans.selectHint')}
+          emptyHint={plans.length > 0 ? t('data.plans.selectHint') : undefined}
           list={<PlanList plans={plans} selected={creating ? undefined : target} onSelect={open} />}
           editor={
             target && (
@@ -201,7 +201,7 @@ function PlanEditor({
   const fees = parseNumber(v.fees, locale) ?? 0;
   const taxes = parseNumber(v.taxes, locale) ?? 0;
   const nameTaken = plans.some((p) => p !== plan && p.name.toLowerCase() === v.name.trim().toLowerCase());
-  const accountLabel = securityPlan ? t('data.transactions.counterAccount') : t('transactions.cashAccount');
+  const accountLabel = t('transactions.cashAccount');
   const blockers: [blocks: boolean, label: string, typed?: string][] = [
     [!v.name.trim() || nameTaken, t('data.plans.name'), v.name],
     [securityPlan && !v.securityUuid, t('transactions.security')],

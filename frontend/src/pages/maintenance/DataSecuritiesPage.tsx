@@ -125,7 +125,7 @@ export function DataSecuritiesPage({ create, findSource }: { create?: 'search' |
               />
             }
             selected={Boolean(target || create)}
-            emptyHint={t('data.securities.selectHint')}
+            emptyHint={data.instruments.length > 0 ? t('data.securities.selectHint') : undefined}
             list={<SecurityList columnIds={columns.ids} instruments={data.instruments} selectedUuid={target} onSelect={(uuid) => open(uuid, tab)} />}
             editor={
               create ? (

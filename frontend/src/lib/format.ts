@@ -349,6 +349,11 @@ export function formatPlainNumber(value: number, locale: DisplayLocale): string 
   return numberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 2 }).format(value);
 }
 
+/** A number of things in a text ("21,993 transactions"); how many there are is no amount, so privacy mode shows it. */
+export function formatCount(value: number, locale: SupportedLocale): string {
+  return numberFormat(resolveIntlLocale(locale), { maximumFractionDigits: 0 }).format(value);
+}
+
 /** Share delta with explicit sign (+ inbound, − outbound), e.g. depot bookings. */
 export function formatSignedShares(shares: number, locale: DisplayLocale): string {
   const formatted = formatShares(Math.abs(shares), locale);
@@ -374,11 +379,14 @@ export function formatDurationDays(
   return language(locale) === 'de' ? `${rounded} T.` : `${rounded} d`;
 }
 
-/** A calendar day (`IsoDate`); instants with a time go through `formatTimestamp`. */
+/**
+ * A calendar day (`IsoDate`); instants with a time go through `formatTimestamp`. `short` is for tight columns:
+ * "02.03.26" in German, while English keeps "Mar 2, 2026", because 03/02/26 reads as two different days.
+ */
 export function formatDate(
   isoDate: IsoDate | null | undefined,
   locale: DisplayLocale,
-  style: 'short' | 'medium' | 'mediumShortYear' | 'monthYear' = 'medium',
+  style: 'short' | 'medium' | 'monthYear' = 'medium',
 ): string {
   if (!isoDate) return '—';
   const parsed = parseIsoDate(isoDate);
@@ -390,22 +398,15 @@ export function formatDate(
       year: 'numeric',
     }).format(parsed);
   }
-  if (style === 'short') {
+  if (style === 'short' && language(locale) === 'de') {
     return dateFormat(intlLocale, {
       day: '2-digit',
       month: '2-digit',
       year: '2-digit',
     }).format(parsed);
   }
-  if (style === 'mediumShortYear') {
-    return dateFormat(intlLocale, {
-      day: 'numeric',
-      month: 'short',
-      year: '2-digit',
-    }).format(parsed);
-  }
   return dateFormat(intlLocale, {
-    day: '2-digit',
+    day: language(locale) === 'de' ? '2-digit' : 'numeric',
     month: 'short',
     year: 'numeric',
   }).format(parsed);
@@ -445,7 +446,7 @@ export function formatTimestamp(iso: string, locale: DisplayLocale, withSeconds 
   const parsed = parseTimestamp(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return dateFormat(resolveIntlLocale(locale), {
-    dateStyle: 'short',
+    dateStyle: language(locale) === 'de' ? 'short' : 'medium',
     timeStyle: withSeconds ? 'medium' : 'short',
   }).format(parsed);
 }

@@ -265,7 +265,7 @@ function BookingForm({
     securityUuid: t('transactions.security'),
     portfolioUuid: f.toDepot ? t('data.transactions.fromDepot') : t('transactions.portfolio'),
     toPortfolioUuid: t('data.transactions.toDepot'),
-    accountUuid: f.depot ? t('data.transactions.counterAccount') : t('transactions.cashAccount'),
+    accountUuid: t('transactions.cashAccount'),
     fromAccountUuid: t('data.transactions.fromAccount'),
     toAccountUuid: t('data.transactions.toAccount'),
     shares: t('transactions.shares'),
@@ -273,7 +273,7 @@ function BookingForm({
     fees: t('transactions.fees'),
     taxes: t('transactions.taxes'),
     fxRate: t('data.transactions.fxRateShort'),
-    amount: t(f.price ? 'data.transactions.total' : 'transactions.amount'),
+    amount: t('transactions.amount'),
   };
   const amountLabel = `${labels.amount}${bookingCurrency ? ` (${bookingCurrency})` : ''}`;
 

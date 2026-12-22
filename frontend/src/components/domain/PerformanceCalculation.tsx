@@ -81,6 +81,7 @@ export function PerformanceCalculation() {
                     <span className={cn('text-sm font-semibold tabular-nums whitespace-nowrap', tone(line.type, data.absoluteGain))}>
                       {formatCurrency(data.absoluteGain, currency, locale, { signed: true })}
                     </span>
+                    <span className="w-4 shrink-0" aria-hidden="true" />
                   </li>
                 )}
               </Line>
@@ -144,6 +145,8 @@ function Line({
       >
         {formatCurrency(line.amount, currency, locale, { signed: !isValue })}
       </span>
+      {/* The entries below open something and have an arrow here: all amounts end in one line. */}
+      <span className="w-4 shrink-0" aria-hidden="true" />
     </>
   );
 

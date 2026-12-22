@@ -60,7 +60,7 @@ export function DataClientFiltersPage() {
             />
           }
           selected={Boolean(target)}
-          emptyHint={t('data.groups.selectHint')}
+          emptyHint={groups.length > 0 ? t('data.groups.selectHint') : undefined}
           list={<GroupList groups={groups} selected={target} onSelect={open} />}
           editor={
             target && (

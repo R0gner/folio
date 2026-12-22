@@ -95,7 +95,7 @@ function ImportForm({ taxonomies }: { taxonomies: readonly StructureTaxonomy[] }
         hint={t('data.taxonomies.import.dropHint')}
         buttonLabel={t('welcome.choose')}
       />
-      {refused && <MutationError mutation={{ isError: true, error: new Error(`${refused}: ${t('errors.taxonomy-file-invalid')}`) }} />}
+      {refused && <MutationError title={t('data.taxonomies.import.unreadable')} mutation={{ isError: true, error: new Error(`${refused}: ${t('errors.taxonomy-file-invalid')}`) }} />}
 
       {entries.map((entry, i) => (
         <FormField key={i} label={t('data.taxonomies.import.target', { name: entry.name || t('data.taxonomies.new') })}>

@@ -125,7 +125,10 @@ export function TradesPage() {
           value={formatCurrency(summary?.totalProfitLoss, activeCurrency, locale, { signed: true })}
           subValue={
             summary?.averageReturnPct !== null && summary?.averageReturnPct !== undefined
-              ? `Ø ${formatPercent(summary.averageReturnPct, locale, { signed: true, isRatio: true })}`
+              ? // The total and the average can point in opposite directions, so the text says why.
+                t(summary.averageReturnPct * summary.totalProfitLoss < 0 ? 'trades.averageDiffers' : 'trades.average', {
+                  value: formatPercent(summary.averageReturnPct, locale, { signed: true, isRatio: true }),
+                })
               : undefined
           }
           trend={trend(summary?.totalProfitLoss)}
