@@ -26,7 +26,7 @@
     "mobile": "Mobile Navigation",
     "dataSecurities": "Wertpapiere",
     "dataTaxonomies": "Klassifizierungen",
-    "dataPlans": "Sparpläne",
+    "plans": "Sparpläne",
     "dataFiles": "Dateien",
     "dashboard": "Dashboard",
     "dataDashboards": "Dashboards"
@@ -304,6 +304,10 @@
         "name": "Zahlungskalender",
         "description": "Erträge je Monat und Jahr, volle Breite"
       },
+      "plans": {
+        "name": "Sparpläne",
+        "description": "Die nächsten Buchungen mit dem Betrag pro Monat"
+      },
       "heading": {
         "name": "Überschrift",
         "description": "Gliedert das Dashboard in Abschnitte"
@@ -327,7 +331,8 @@
       "securities_other": "{{count}} Wertpapiere",
       "kind": "Zeigen",
       "compare": "Rendite im Vergleich",
-      "costMethod": "Kostenmethode"
+      "costMethod": "Kostenmethode",
+      "plans": "{{count}} Sparpläne"
     },
     "kpis": {
       "totalValue": "Gesamtwert",
@@ -611,6 +616,38 @@
     "incomplete": "Trades unvollständig",
     "sellWithoutHoldings": "mehr verkauft als im Bestand",
     "transferWithoutHoldings": "mehr ausgebucht als im Bestand"
+  },
+  "plans": {
+    "title": "Sparpläne",
+    "manage": "Sparpläne verwalten",
+    "edit": "Sparplan bearbeiten",
+    "count_one": "{{count}} Sparplan",
+    "count_other": "{{count}} Sparpläne",
+    "noneActive": "Keine aktiven Sparpläne",
+    "empty": "Keine Sparpläne für den gewählten Filter",
+    "perMonth": {
+      "PURCHASE_OR_DELIVERY": "Käufe pro Monat",
+      "DEPOSIT": "Einlagen pro Monat",
+      "REMOVAL": "Entnahmen pro Monat",
+      "INTEREST": "Zinsen pro Monat"
+    },
+    "monthly": "{{amount}} pro Monat",
+    "interval": "Intervall",
+    "next": "Nächste Buchung",
+    "last": "Letzte Buchung",
+    "booked": "Bisher gebucht",
+    "bookedShort": "bisher {{amount}}",
+    "due": "Fällig",
+    "dormant": "Ruht",
+    "dormantTitle": "Ruhende Sparpläne",
+    "dormantHint": "Mehr als ein Intervall überfällig. Sie zählen nicht in die Beträge pro Monat.",
+    "details": "Eckdaten",
+    "account": "Depot · Konto",
+    "auto": "Automatisch, sobald fällig",
+    "manual": "Von Hand",
+    "booking": "Buchung",
+    "bookings": "Buchungen",
+    "noBookings": "Dieser Sparplan hat noch nichts gebucht."
   },
   "auth": {
     "title": "Bei Folio anmelden",
@@ -1647,7 +1684,6 @@
       "deleteText": "Die Depots und Konten bleiben. Dashboards mit dieser Gruppe verlieren ihren Filter; in Portfolio Performance zeigen sie dann alles."
     },
     "plans": {
-      "title": "Sparpläne",
       "new": "Neuer Sparplan",
       "selectHint": "Sparplan auswählen",
       "none": "Keine Sparpläne",

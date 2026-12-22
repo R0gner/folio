@@ -26,7 +26,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
-import { api, createDashboard, detailIds, executablePath, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
+import { api, createDashboard, createPlans, detailIds, executablePath, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -1080,7 +1080,10 @@ try {
   const plans = [];
   for (const fileId of fileIds) {
     const ids = await detailIds(baseUrl, fileId);
-    if (!arg('--url') && !READ_ONLY) ids.dashboard = await createDashboard(baseUrl, fileId, ids.depot);
+    if (!arg('--url') && !READ_ONLY) {
+      ids.dashboard = await createDashboard(baseUrl, fileId, ids.depot);
+      if (ids.account) ids.plan = await createPlans(baseUrl, fileId, ids.account);
+    }
     const routeList = routes(ids).filter((r) => !only || r.startsWith(only));
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);

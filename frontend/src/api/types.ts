@@ -89,6 +89,8 @@ export type {
   StructureTaxonomy,
   TaxonomyStructure,
   PlanState,
+  PlanOverviewItem,
+  PlansOverview,
   PlansReport,
   InstrumentMetadata,
   SecurityEventInfo,

@@ -58,7 +58,7 @@ Keep implementation details out of the map. Document only user paths, stable han
 - [`data-maintenance.md`](data-maintenance.md) — Maintenance masks (v0.3): entry through ⋯ menus, accounts & depots and bookings masks with drafts.
 - [`securities-management.md`](securities-management.md) — Securities mask (v0.3): all securities, master data, quote feeds with test, price table, events, classification tab.
 - [`taxonomy-management.md`](taxonomy-management.md) — Classification mask (v0.3): taxonomies from templates, category tree, weights, assignments.
-- [`savings-plans.md`](savings-plans.md) — Savings plan mask (v0.3): list, create/edit/delete, book due executions.
+- [`savings-plans.md`](savings-plans.md) — Savings plans: amounts per month, next bookings, one page per plan, and the mask (create/edit/delete, book due executions).
 - [`files-management.md`](files-management.md) — Files mask (v0.3): list, download, open, base currency, new or imported file.
 - [`agent-write-api.md`](agent-write-api.md) — Operation catalog and atomic changesets over REST (`/changes`) and MCP (`folio_apply_changes`), one backup per batch.
 - [`mcp-and-import.md`](mcp-and-import.md) — Streamable HTTP MCP server (`/mcp`), safe atomic Write & Reconciliation API, PDF/CSV import modal with per-file progress, and `/activity` (Log: activity entries with their operations, Backups + Restore).

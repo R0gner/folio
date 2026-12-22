@@ -2020,9 +2020,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.3.0
-    note: Liste in der Sparplan-Maske (Name, Wertpapier/Art, Intervall, Betrag; nächste/letzte Ausführung im Editor)
+    status: done
+    since: 0.4.0
+    note: Seite Sparpläne; dazu Summe pro Monat, bisher gebucht und Kachel
   edit:
     status: n/a
     since: null
@@ -2106,9 +2106,9 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: bisher nur über die API
+    status: done
+    since: 0.4.0
+    note: Seite des Sparplans
   edit:
     status: n/a
     since: null

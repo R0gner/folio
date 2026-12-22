@@ -8,6 +8,7 @@ import { AmountsGate } from '@/components/maintenance/AmountsGate';
 import { AccountSelect, EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
@@ -25,6 +26,7 @@ import { useAccountsQuery, useDataChangesMutation, useInstrumentsQuery, usePlans
 import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { formatNumberInput, parseNumber, parseWholeNumber } from '@/lib/numberInput';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { planInterval } from '@/lib/plans';
 import { dataPlanPath } from '@/lib/routes';
 
 const NEW = 'new';
@@ -39,8 +41,8 @@ const todayIso = () => {
 };
 
 /**
- * Savings plans (PP investment plans): list on the left, the plan's editor on the right from 1024 px. No view
- * lists plans elsewhere, so the mask has its own entry in the Manage section. PP addresses plans by name.
+ * Savings plans mask (PP investment plans), opened from `/plans`: list on the left, the plan's editor on the
+ * right from 1024 px. PP addresses plans by name.
  */
 export function DataPlansPage({ creating = false }: { creating?: boolean }) {
   const { t } = useTranslation();
@@ -68,7 +70,10 @@ export function DataPlansPage({ creating = false }: { creating?: boolean }) {
         <MaskLayout
           header={
             <PageHeader
-              title={t('data.plans.title')}
+              // Next to an open plan (from 1024 px) the plan is the page's title.
+              variant={target ? 'section' : 'detail'}
+              title={t('plans.manage')}
+              adornment={<Badge variant="accent">{t('nav.sections.data')}</Badge>}
               actionsLayout="inline"
               actionsHiddenOnMobile
               actions={
@@ -107,7 +112,7 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
   const { locale } = usePortfolio();
   const rows = useMemo(() => [...plans].sort((a, b) => a.name.localeCompare(b.name, locale)), [plans, locale]);
   const subtitle = (p: PlanState) =>
-    [p.securityName ?? t(`data.plans.types.${p.type}`, { defaultValue: p.type }), interval(p, t)].join(' · ');
+    [p.securityName ?? t(`data.plans.types.${p.type}`, { defaultValue: p.type }), planInterval(p, t)].join(' · ');
   const amount = (p: PlanState) => formatCurrency(p.amount, p.currency, locale);
   return (
     <PagedList
@@ -140,10 +145,6 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
       ]}
     />
   );
-}
-
-function interval(p: Pick<PlanState, 'intervalMonths' | 'intervalWeeks'>, t: (key: string, options?: Record<string, unknown>) => string) {
-  return p.intervalWeeks ? t('data.plans.everyWeeks', { count: p.intervalWeeks }) : t('data.plans.everyMonths', { count: p.intervalMonths ?? 1 });
 }
 
 interface PlanValues {
