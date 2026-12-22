@@ -17,8 +17,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -31,6 +33,7 @@ import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.TaxonomyTemplate;
 import name.abuchen.portfolio.model.Watchlist;
 import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
@@ -60,15 +63,19 @@ class LiveQuotesApiTest {
         final Map<String, Double> prices = new ConcurrentHashMap<>();
         final Map<String, List<SecurityPrice>> closes = new ConcurrentHashMap<>();
         final AtomicInteger requests = new AtomicInteger();
+        final Set<String> asked = ConcurrentHashMap.newKeySet();
         final long now = Instant.now().getEpochSecond();
         volatile long quotedAt = now;
         volatile long closesAt = now + 7200;
         volatile boolean closesBroken;
+        volatile boolean limited;
 
         @Override
         public String rpcLatestQuote(Security security) throws IOException {
             requests.incrementAndGet();
+            asked.add(security.getTickerSymbol());
             Double price = prices.get(security.getTickerSymbol());
+            if (limited) throw new WebAccessException("slow", 429, List.of(), "");
             if (price == null) throw new WebAccessException("gone", 404, List.of(), "");
             return """
                 {"chart":{"result":[{"meta":{"currency":"EUR","exchangeTimezoneName":"%s","regularMarketTime":%d,\
@@ -315,6 +322,68 @@ class LiveQuotesApiTest {
     }
 
     @Test
+    void theYahooOfferSwitchesOnlyTheLatestQuoteOfSecuritiesYahooKnows() throws Exception {
+        Security known = atPp("KNOWN.DE", "EUR");
+        Security other = atPp("OTHER.DE", "EUR");
+        Security dollars = atPp("DOLLARS.DE", "USD");
+        Security unknown = atPp("UNKNOWN.TG", "EUR");
+        Security noTicker = atPp(null, "EUR");
+        Security live = held("LIVE", price(YESTERDAY, 100));
+        yahoo.prices.putAll(Map.of("KNOWN.DE", 101.0, "OTHER.DE", 7.0, "DOLLARS.DE", 101.0, "LIVE", 100.0));
+
+        try (TestApp app = start()) {
+            JsonNode offer = app.get(API + "/live/yahoo-offer");
+            assertEquals(false, offer.get("answered").asBoolean());
+            assertEquals(4, offer.get("securities").size());
+            assertEquals("end-of-day-only", of(offer, "securities", known).get("reason").asText());
+            assertEquals("Portfolio Performance (built-in)", of(offer, "securities", known).get("source").asText());
+            settled(app, "");
+            assertEquals(List.of("LIVE"), List.copyOf(yahoo.asked), "no ticker goes to Yahoo before the user agrees");
+
+            JsonNode answer = answer(app, List.of(known, other, dollars, unknown, noTicker, live));
+            assertEquals(1, answer.get("switched").size());
+            assertEquals(known.getUUID(), answer.get("switched").get(0).asText());
+            assertEquals("price-differs", of(answer, "refused", other).get("reason").asText());
+            assertEquals("other-currency", of(answer, "refused", dollars).get("reason").asText());
+            assertEquals("no-quote", of(answer, "refused", unknown).get("reason").asText());
+            assertEquals(3, answer.get("refused").size());
+
+            assertEquals(101, of(settled(app, ""), "quotes", known).get("price").asDouble(), 1e-9);
+            offer = app.get(API + "/live/yahoo-offer");
+            assertEquals(true, offer.get("answered").asBoolean());
+            assertEquals(3, offer.get("securities").size(), "still to be had in the settings");
+        }
+        Client saved = new PortfolioClientAdapter().load(dir.resolve("live.portfolio"), null);
+        for (Security s : saved.getSecurities()) {
+            assertEquals(s.getUUID().equals(live.getUUID()) ? "YAHOO" : "PP", s.getFeed(), "closing prices keep their source");
+            assertEquals(s.getUUID().equals(known.getUUID()) ? "YAHOO" : null, s.getLatestFeed());
+        }
+    }
+
+    @Test
+    void theYahooOfferIsMadeOnce() throws Exception {
+        Security known = atPp("KNOWN.DE", "EUR");
+        yahoo.prices.put("KNOWN.DE", 101.0);
+        yahoo.limited = true;
+        try (TestApp app = start()) {
+            long revision = revision(app);
+            app.json("POST", API + "/live/yahoo-offer", "{}", 422);
+            assertEquals("rate-limited", of(answer(app, List.of(known)), "refused", known).get("reason").asText());
+            assertEquals(false, app.get(API + "/live/yahoo-offer").get("answered").asBoolean(), "Yahoo gave no answer");
+
+            assertEquals(0, answer(app, List.of()).get("switched").size());
+            assertEquals(true, app.get(API + "/live/yahoo-offer").get("answered").asBoolean());
+            assertEquals(revision, revision(app), "declining changes nothing");
+
+            app.json("PUT", "/api/v1/live-settings", "{\"enabled\":false}", 200);
+            assertEquals(0, app.get(API + "/live/yahoo-offer").get("securities").size());
+        }
+        try (TestApp app = TestApp.start(dir, true)) {
+            app.json("POST", API + "/live/yahoo-offer", "{\"securityUuids\":[]}", 403);
+        }
+    }
+
+    @Test
     void anUnknownFileIsNotFound() throws Exception {
         held("UP", price(YESTERDAY, 100));
         try (TestApp app = start()) {
@@ -341,6 +410,20 @@ class LiveQuotesApiTest {
         return StreamSupport.stream(report.get(list).spliterator(), false)
             .filter(n -> n.get("securityUuid").asText().equals(security.getUUID())).findFirst()
             .orElseThrow(() -> new AssertionError(security.getName() + " is not in " + report));
+    }
+
+    /** Closing prices from PP's quote service, which has no live quotes for European exchanges. */
+    private Security atPp(String ticker, String currency) {
+        Security s = held(ticker == null ? "none" : ticker, price(YESTERDAY, 100));
+        s.setTickerSymbol(ticker);
+        s.setCurrencyCode(currency);
+        s.setFeed("PP");
+        return s;
+    }
+
+    private static JsonNode answer(TestApp app, List<Security> chosen) throws Exception {
+        String uuids = chosen.stream().map(s -> "\"" + s.getUUID() + "\"").collect(Collectors.joining(","));
+        return app.json("POST", API + "/live/yahoo-offer", "{\"securityUuids\":[" + uuids + "]}", 200);
     }
 
     private static long revision(TestApp app) throws Exception {
@@ -377,6 +460,10 @@ class LiveQuotesApiTest {
         client.addPortfolio(depot);
         Path file = dir.resolve("live.portfolio");
         new PortfolioClientAdapter().saveNew(client, file, false);
-        return TestApp.startWithLive(dir, id -> QuoteFeed.MANUAL.equals(id) ? null : yahoo);
+        return TestApp.startWithLive(dir, id -> switch (id) {
+            case QuoteFeed.MANUAL -> null;
+            case "PP" -> Factory.getQuoteFeedProvider(id);
+            default -> yahoo;
+        });
     }
 }

@@ -7,6 +7,8 @@ import type {
   LedgerResponse,
   LiveReport,
   LiveSettings,
+  YahooAnswer,
+  YahooOffer,
   LoginStart,
   PatchAccountRequest,
   AuditResponse,
@@ -64,6 +66,7 @@ import type {
   CreateFileRequest,
   KeysRequest,
   LiveSettingsRequest,
+  YahooAnswerRequest,
   LoginCompleteRequest,
   LoginRequest,
   SaveAccountingRulesRequest,
@@ -373,6 +376,15 @@ export const api = {
     fileId: string,
     params: { filter: string; currency: string; securities?: string; focus?: string },
   ) => request<LiveReport>(`/files/${encodeURIComponent(fileId)}/live${buildQuery(params)}`),
+
+  getYahooOffer: (fileId: string) => request<YahooOffer>(`/files/${encodeURIComponent(fileId)}/live/yahoo-offer`),
+
+  /** Without securities the offer is declined. */
+  answerYahooOffer: (fileId: string, securityUuids: string[]) =>
+    request<YahooAnswer>(`/files/${encodeURIComponent(fileId)}/live/yahoo-offer`, {
+      method: 'POST',
+      body: JSON.stringify({ securityUuids } satisfies YahooAnswerRequest),
+    }),
 
   getLiveSettings: () =>
     IS_DEMO_MODE ? Promise.resolve<LiveSettings>({ enabled: false }) : request<LiveSettings>('/live-settings'),

@@ -78,6 +78,11 @@ public final class QuoteProbe {
         return listed != null && CONVERTED.contains(listed) && CONVERTED.contains(byFeed) ? listed : byFeed;
     }
 
+    /** Whether prices the feed states in {@code stated} mean what they say for a security in {@code listed}. */
+    public static boolean fits(@Nullable String listed, @Nullable String stated) {
+        return listed != null && listed.equals(unit(listed, SearchText.currency(stated)));
+    }
+
     public static QuotePreview failed(String offerId, OfferId offer, String feed, String error) {
         return new QuotePreview(offerId, feed, offer.currency(), 0, null, null, List.of(), List.of(error));
     }

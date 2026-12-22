@@ -21,6 +21,7 @@ import dev.folio.service.LivePortfolios;
 import dev.folio.service.LiveQuoteService;
 import dev.folio.service.LiveService;
 import dev.folio.service.LiveSettingsService;
+import dev.folio.service.YahooOfferService;
 import dev.folio.service.NoticeService;
 import dev.folio.service.QuoteSourceService;
 import dev.folio.service.PersistenceService;
@@ -129,8 +130,9 @@ final class TestApp implements AutoCloseable {
         Clock clock = Clock.systemDefaultZone();
         LiveQuoteService liveQuotes = new LiveQuoteService(clock);
         LiveSettingsService liveSettings = new LiveSettingsService(dataDir);
-        LivePortfolios livePortfolios = new LivePortfolios(registry, readAdapter, liveQuotes,
-            new LiveQuoteSource(liveFeeds, id -> true, () -> null, clock), liveSettings::enabled, clock);
+        LiveQuoteSource liveSource = new LiveQuoteSource(liveFeeds, id -> true, () -> null, clock);
+        LivePortfolios livePortfolios = new LivePortfolios(registry, readAdapter, liveQuotes, liveSource,
+            liveSettings::enabled, clock);
         CalculationService calc = new CalculationService(registry, readAdapter, livePortfolios);
         QuoteUpdateService quotes = new QuoteUpdateService(registry, readAdapter, persistence, false, 22, readOnly);
         AccountingRulesService rules = new AccountingRulesService(dataDir);
@@ -147,7 +149,8 @@ final class TestApp implements AutoCloseable {
         notices.setSearch(search);
         FolioServer server = new FolioServer(config, registry, calc, quotes, writeService,
             new ImportService(writeService.executor()), rules, quoteSources, notices,
-            new LiveService(livePortfolios, calc, liveSettings));
+            new LiveService(livePortfolios, calc, liveSettings,
+                new YahooOfferService(registry, livePortfolios, liveSource, writeService.executor())));
         int port = server.start(0);
         return new TestApp(dataDir, registry, quoteSources, server, quotes, liveQuotes, search, port);
     }

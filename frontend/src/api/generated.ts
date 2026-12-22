@@ -1905,6 +1905,44 @@ export interface WriteWarning {
   message: string;
 }
 
+export interface YahooAnswer {
+  fileId: string;
+  /** UUIDs of the securities that now take the latest quote from Yahoo Finance. */
+  switched: string[];
+  /** Securities left as they are. */
+  refused: YahooRefusal[];
+}
+
+export interface YahooAnswerRequest {
+  /** The securities of the offer to switch; an empty list declines it. */
+  securityUuids?: string[];
+}
+
+export interface YahooCandidate {
+  securityUuid: string;
+  name: string;
+  ticker: string;
+  /** Name of the feed that is asked for the latest quote now. */
+  source: string;
+  reason: 'end-of-day-only' | 'needs-plan';
+}
+
+export interface YahooOffer {
+  fileId: string;
+  /** Whether somebody accepted or declined it before; the web UI then only shows it in the settings. */
+  answered: boolean;
+  /** Held securities whose sources have closing prices only and that have a ticker to ask Yahoo Finance with. */
+  securities: YahooCandidate[];
+}
+
+export interface YahooRefusal {
+  securityUuid: string;
+  name: string;
+  ticker: string;
+  /** no-quote: Yahoo does not know the ticker; other-currency: its price is in another currency; price-differs: its price is far from the last close, probably another security. */
+  reason: 'no-quote' | 'other-currency' | 'price-differs' | 'rate-limited' | 'error';
+}
+
 export interface YearReturns {
   year: number;
   months: (number | null)[];

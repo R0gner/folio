@@ -56,6 +56,7 @@ class FileSidecarsTest {
         assertEquals(dataDir.resolve("new.accounting.md"), moves.get(dataDir.resolve("old.accounting.md")));
         assertEquals(dataDir.resolve("dashboards/new.json"), moves.get(dataDir.resolve("dashboards/old.json")));
         assertEquals(dataDir.resolve("benchmarks/new.json"), moves.get(dataDir.resolve("benchmarks/old.json")));
+        assertEquals(dataDir.resolve("live-quotes/files/new.json"), moves.get(dataDir.resolve("live-quotes/files/old.json")));
         assertEquals(dailyDir.resolve("new-2026-01-01.xml"), moves.get(oldDaily));
     }
 

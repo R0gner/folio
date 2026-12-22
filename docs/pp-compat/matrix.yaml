@@ -698,7 +698,7 @@ features:
   edit:
     status: done
     since: 0.3.0
-    note: 'Kurse-Tab: aktueller Kurs eigene Quelle oder wie historisch'
+    note: 'Kurse-Tab: aktueller Kurs eigene Quelle oder wie historisch; Yahoo auf einmal für alle ohne Live-Kurs'
   api:
     status: partial
     since: 0.2.2

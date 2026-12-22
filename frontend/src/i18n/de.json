@@ -1070,6 +1070,32 @@
       "closes-missing": "Der Schlusskurs vom Vortag fehlt",
       "rate-limited": "Quelle bremst gerade, Folio versucht es später wieder",
       "error": "Quelle antwortet nicht, Folio versucht es später wieder"
+    },
+    "yahoo": {
+      "title": "Live-Kurse von Yahoo",
+      "question_one": "{{count}} Wertpapier hat keinen Live-Kurs, weil seine Quelle nur Schlusskurse liefert. Yahoo Finance kann ihn liefern.",
+      "question_other": "{{count}} Wertpapiere haben keinen Live-Kurs, weil ihre Quelle nur Schlusskurse liefert. Yahoo Finance kann ihn liefern.",
+      "show": "Ansehen",
+      "decline": "Nein danke",
+      "accept": "Von Yahoo holen",
+      "open_one": "Live-Kurs von Yahoo holen ({{count}})",
+      "open_other": "Live-Kurse von Yahoo holen ({{count}})",
+      "explain": "Folio fragt Yahoo Finance nach diesen Kürzeln. Kennt Yahoo sie, wird Yahoo in der Datei als Quelle für den Live-Kurs eingetragen, auch für Portfolio Performance. Die Schlusskurse kommen weiter von der bisherigen Quelle.",
+      "why": {
+        "end-of-day-only": "nur Schlusskurse",
+        "needs-plan": "keine Live-Kurse in deinem Tarif"
+      },
+      "switched_one": "{{count}} Wertpapier bekommt den Live-Kurs jetzt von Yahoo.",
+      "switched_other": "{{count}} Wertpapiere bekommen den Live-Kurs jetzt von Yahoo.",
+      "refusedHint_one": "{{count}} Wertpapier bleibt, wie es ist:",
+      "refusedHint_other": "{{count}} Wertpapiere bleiben, wie sie sind:",
+      "refused": {
+        "no-quote": "Yahoo kennt das Kürzel nicht",
+        "other-currency": "Bei Yahoo in anderer Währung",
+        "price-differs": "Kurs weicht stark ab, wohl ein anderes Wertpapier",
+        "rate-limited": "Yahoo bremst gerade, später erneut versuchen",
+        "error": "Yahoo antwortet nicht, später erneut versuchen"
+      }
     }
   },
   "quoteSources": {

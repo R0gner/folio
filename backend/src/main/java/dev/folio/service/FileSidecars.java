@@ -38,6 +38,7 @@ public final class FileSidecars {
         ACCOUNTING_RULES,
         DASHBOARDS,
         BENCHMARKS,
+        YAHOO_OFFER,
         AUDIT_LOG,
         QUOTE_REFRESH_FAILURES
     }
@@ -94,6 +95,11 @@ public final class FileSidecars {
     /** The securities the performance chart is compared with: {@code <dataDir>/benchmarks/<fileId>.json}. */
     public static Path benchmarksFile(Path dataDir, String fileId) {
         return dataDir.resolve("benchmarks").resolve(fileId + ".json");
+    }
+
+    /** Whether the offer to take live quotes from Yahoo was answered: {@code <dataDir>/live-quotes/files/<fileId>.json}. */
+    public static Path yahooOfferFile(Path dataDir, String fileId) {
+        return dataDir.resolve("live-quotes").resolve("files").resolve(fileId + ".json");
     }
 
     /** Per-file append-only audit log: {@code <dataDir>/audit/<fileId>.jsonl}. */
@@ -160,6 +166,7 @@ public final class FileSidecars {
         moves.put(accountingRulesFile(dataDir, oldId), accountingRulesFile(dataDir, newId));
         moves.put(dashboardsFile(dataDir, oldId), dashboardsFile(dataDir, newId));
         moves.put(benchmarksFile(dataDir, oldId), benchmarksFile(dataDir, newId));
+        moves.put(yahooOfferFile(dataDir, oldId), yahooOfferFile(dataDir, newId));
         for (Path f : dailyBackups(dataDir, oldId)) {
             String suffix = f.getFileName().toString().substring(oldId.length());
             moves.put(f, f.resolveSibling(newId + suffix));

@@ -2,6 +2,8 @@ package dev.folio.service;
 
 import dev.folio.core.model.LiveModels.LiveReport;
 import dev.folio.core.model.LiveModels.LiveSettings;
+import dev.folio.core.model.LiveModels.YahooAnswer;
+import dev.folio.core.model.LiveModels.YahooOffer;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.report.LiveReports;
 import java.io.IOException;
@@ -23,11 +25,14 @@ public final class LiveService {
     private final LivePortfolios portfolios;
     private final CalculationService calculations;
     private final LiveSettingsService settings;
+    private final YahooOfferService yahoo;
 
-    public LiveService(LivePortfolios portfolios, CalculationService calculations, LiveSettingsService settings) {
+    public LiveService(LivePortfolios portfolios, CalculationService calculations, LiveSettingsService settings,
+                       YahooOfferService yahoo) {
         this.portfolios = portfolios;
         this.calculations = calculations.with(CalculationService.Prices.LIVE);
         this.settings = settings;
+        this.yahoo = yahoo;
     }
 
     /**
@@ -57,6 +62,14 @@ public final class LiveService {
 
     public LiveSettings setEnabled(boolean enabled) throws IOException {
         return settings.setEnabled(enabled);
+    }
+
+    public YahooOffer yahooOffer(String fileId) throws IOException {
+        return yahoo.offer(fileId);
+    }
+
+    public YahooAnswer answerYahooOffer(String fileId, List<String> securityUuids) throws IOException {
+        return yahoo.answer(fileId, securityUuids);
     }
 
     private static String status(LivePortfolios.State state, Set<String> asked) {

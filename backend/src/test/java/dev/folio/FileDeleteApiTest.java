@@ -35,6 +35,7 @@ class FileDeleteApiTest {
             app.json("PUT", "/api/v1/files/sample/dashboards",
                 "{\"dashboards\":[{\"name\":\"Mine\"}]}", 200);
             app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"securityUuids\":[]}", 200);
+            app.json("POST", "/api/v1/files/sample/live/yahoo-offer", "{\"securityUuids\":[]}", 200);
             Files.writeString(tempDir.resolve("accounting-rules.md"), "# Global rules");
             Path dailyDir = FileSidecars.dailyBackupDir(tempDir);
             Files.createDirectories(dailyDir);
@@ -76,6 +77,7 @@ class FileDeleteApiTest {
             assertFalse(Files.exists(FileSidecars.accountingRulesFile(tempDir, "sample")));
             assertFalse(Files.exists(FileSidecars.dashboardsFile(tempDir, "sample")));
             assertFalse(Files.exists(FileSidecars.benchmarksFile(tempDir, "sample")));
+            assertFalse(Files.exists(FileSidecars.yahooOfferFile(tempDir, "sample")));
             assertEquals(0, app.get("/api/v1/files").get("files").size());
             assertEquals(404, app.send("GET", "/api/v1/files/sample/overview", null).statusCode());
 
@@ -104,6 +106,7 @@ class FileDeleteApiTest {
             assertTrue(Files.isRegularFile(archiveDir.resolve("sample.accounting.md")));
             assertTrue(Files.isRegularFile(archiveDir.resolve("sample.dashboards.json")));
             assertTrue(Files.isRegularFile(archiveDir.resolve("sample.benchmarks.json")));
+            assertTrue(Files.isRegularFile(archiveDir.resolve("sample.live-quotes.json")));
 
             // Audit log ALWAYS kept with final FILE_DELETED entry
             Path auditFile = FileSidecars.auditLogFile(tempDir, "sample");
@@ -134,6 +137,7 @@ class FileDeleteApiTest {
             app.json("PUT", "/api/v1/files/sample/dashboards",
                 "{\"dashboards\":[{\"name\":\"Mine\"}]}", 200);
             app.json("PUT", "/api/v1/files/sample/benchmarks", "{\"securityUuids\":[]}", 200);
+            app.json("POST", "/api/v1/files/sample/live/yahoo-offer", "{\"securityUuids\":[]}", 200);
             Files.writeString(tempDir.resolve("accounting-rules.md"), "# Global rules");
             Path dailyDir = FileSidecars.dailyBackupDir(tempDir);
             Files.createDirectories(dailyDir);
@@ -159,6 +163,7 @@ class FileDeleteApiTest {
             assertFalse(Files.exists(FileSidecars.accountingRulesFile(tempDir, "sample")));
             assertFalse(Files.exists(FileSidecars.dashboardsFile(tempDir, "sample")));
             assertFalse(Files.exists(FileSidecars.benchmarksFile(tempDir, "sample")));
+            assertFalse(Files.exists(FileSidecars.yahooOfferFile(tempDir, "sample")));
             assertTrue(Files.exists(siblingDaily), "prefix-similar sibling daily backup must stay untouched");
             assertTrue(Files.exists(tempDir.resolve("accounting-rules.md")), "global accounting rules must stay untouched");
             assertFalse(app.quoteSources.lastRefreshFailures().containsKey("sample"));

@@ -3,6 +3,7 @@ import { AllocationPanel } from '@/components/domain/AllocationPanel';
 import { OverviewKpis } from '@/components/domain/OverviewKpis';
 import { PerformancePanel } from '@/components/domain/PerformancePanel';
 import { TopHoldings } from '@/components/domain/TopHoldings';
+import { YahooOfferNotice } from '@/components/domain/YahooOffer';
 import { Page } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
@@ -28,6 +29,8 @@ export function OverviewPage() {
   return (
     <Page className="space-y-3">
       <PageHeader title={t('overview.title')} />
+
+      <YahooOfferNotice />
 
       {/* Total value, key figures and chart form one card. */}
       <section
