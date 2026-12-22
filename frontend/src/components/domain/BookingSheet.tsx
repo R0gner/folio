@@ -135,7 +135,10 @@ export function BookingSheet({
               value:
                 b.shares !== null && b.shares !== undefined && b.shares !== 0 ? formatShares(b.shares, locale) : null,
             },
-            { label: t('sheet.price'), value: b.paidPrice ? formatPrice(b.paidPrice, b.paidPriceCurrency, locale) : null },
+            {
+              label: t(b.type === 'DIVIDENDS' ? 'sheet.perShare' : 'sheet.price'),
+              value: b.paidPrice ? formatPrice(b.paidPrice, b.paidPriceCurrency, locale) : null,
+            },
             {
               label: t('data.transactions.fxRateShort'),
               value:

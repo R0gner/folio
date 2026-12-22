@@ -67,6 +67,7 @@ export function PlanDetailPage() {
       <PageHeader
         variant="detail"
         title={plan.name}
+        actionsLayout="stack"
         adornment={<PlanStatusBadge status={item.status} />}
         subtitle={<p className="text-xs text-fg-muted mt-0.5">{[planSubject(plan, t), planInterval(plan, t)].join(' · ')}</p>}
         actions={

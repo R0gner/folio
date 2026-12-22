@@ -265,7 +265,7 @@ function EntriesList({
         getRowKey={(e) => e.uuid}
         rowType="event"
         onRowClick={(e) => sheet.open({ ...e, shares: isAccount ? null : e.shares })}
-        getRowAriaLabel={(e) => `${e.securityName ?? e.counterpartyName ?? e.type} ${formatDate(e.date, locale)}`}
+        getRowAriaLabel={(e) => `${e.securityName ?? e.counterpartyName ?? t(`transactions.types.${e.type}`, { defaultValue: e.type })} ${formatDate(e.date, locale)}`}
         compact
         borderedTop
         pagination={pagination}

@@ -21,6 +21,7 @@ import { usePageActions } from '@/hooks/usePageActions';
 import { useClientFiltersQuery, useInfiniteTransactionsQuery, useTransactionsTotalQuery } from '@/hooks/useQueries';
 import { useSortState } from '@/hooks/useSort';
 import { bookingPlace } from '@/lib/bookingPlace';
+import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatShares } from '@/lib/format';
 import { shareCountText } from '@/lib/shareCount';
 import { hasPartialShare } from '@/lib/scopeOptions';
@@ -154,7 +155,10 @@ export function TransactionsPage() {
           <TransactionBadge type={tx.type} compact />
           <span className="text-[11px] text-fg-muted tabular-nums">{formatDate(tx.date, locale)}</span>
         </div>
-        {tx.securityName && <div className="mt-1 text-sm font-medium text-fg truncate">{tx.securityName}</div>}
+        {/* Without a security the note says what it was, as in the table. */}
+        {(tx.securityName || tx.note) && (
+          <div className={cn('mt-1 text-sm truncate', tx.securityName ? 'font-medium text-fg' : 'text-fg-muted')}>{tx.securityName || tx.note}</div>
+        )}
         <div className="text-[11px] text-fg-muted truncate mt-0.5">
           {bookingPlace(tx)}
         </div>

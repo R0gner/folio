@@ -116,7 +116,8 @@ export function AccountHistoryChart({ kind, series, currency, className }: Accou
           </div>`;
         },
       }),
-      ...(isAccount ? { visualMap: baselineVisualMap(0, tokens.accent, tokens.negative) } : {}),
+      // A line at exactly 0 would be half red: it is split at the baseline, and its lower half lies below.
+      ...(isAccount && values.some((v) => v < 0) ? { visualMap: baselineVisualMap(0, tokens.accent, tokens.negative) } : {}),
       yAxis: {
         type: 'value',
         scale: !isAccount,

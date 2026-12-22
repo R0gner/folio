@@ -538,7 +538,10 @@ function FileDeleteDialog({
                 <div>
                   <dt className="text-fg-muted">{t('data.files.accountsAndDepots')}</dt>
                   <dd className="tabular-nums font-medium text-fg">
-                    {`${content.accountsCount} · ${content.portfoliosCount}`}
+                    {[
+                      t('data.files.accountsCount', { count: content.accountsCount }),
+                      t('data.files.depotsCount', { count: content.portfoliosCount }),
+                    ].join(' · ')}
                   </dd>
                 </div>
               </>

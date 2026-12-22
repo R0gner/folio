@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Landmark, Layers, Pencil, Plus, SlidersHorizontal, Wallet } from 'lucide-react';
+import { Briefcase, Layers, Pencil, Plus, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PageAction } from '@/lib/pageActions';
 import { dataAccountPath, dataClientFilterPath, dataDashboardPath, dataPlanPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath, newDashboardPath } from '@/lib/routes';
@@ -109,7 +109,7 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
         });
         items.push(
           { id: 'new-account', label: t('data.accounts.newAccount'), icon: Wallet, onSelect: () => navigate(dataAccountPath('new-account')) },
-          { id: 'new-depot', label: t('data.accounts.newDepot'), icon: Landmark, onSelect: () => navigate(dataAccountPath('new-depot')) },
+          { id: 'new-depot', label: t('data.accounts.newDepot'), icon: Briefcase, onSelect: () => navigate(dataAccountPath('new-depot')) },
         );
         return items;
       }

@@ -55,8 +55,8 @@ for (const key of base.keys()) {
 
 // One word per thing, the one Portfolio Performance uses, so nobody wonders whether two words mean two things.
 const WORDS = {
-  en: [[/\bbookings?\b/i, 'transaction'], [/\bremovals?\b/i, 'withdrawal']],
-  de: [[/Verrechnungskonto/, 'Konto (a depot\'s: Referenzkonto)'], [/Depotwechsel/, 'Umbuchung'], [/\b(Ein|Aus)zahlung/, 'Einlage / Entnahme']],
+  en: [[/\bbookings?\b/i, 'transaction'], [/\bremovals?\b/i, 'withdrawal'], [/\w\(s\)/, '_one and _other']],
+  de: [[/Verrechnungskonto/, 'Konto (a depot\'s: Referenzkonto)'], [/Depotwechsel/, 'Umbuchung'], [/\b(Ein|Aus)zahlung/, 'Einlage / Entnahme'], [/\w\((e|en|er|n|s)\)/, '_one and _other']],
 };
 for (const [locale, words] of Object.entries(WORDS))
   for (const [key, text] of locales[locale])

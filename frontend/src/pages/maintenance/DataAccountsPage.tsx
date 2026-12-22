@@ -662,7 +662,7 @@ function AccountForm({
         dirty={draft.dirty}
         isNew={isNew}
         saving={saveMutation.isPending}
-        canSave={v.name.trim().length > 0}
+        blocked={v.name.trim() ? undefined : t('data.missing', { field: t('data.accounts.name') })}
         onDiscard={() => {
           draft.reset();
           saveMutation.reset();
@@ -937,7 +937,7 @@ function DepotForm({
         dirty={draft.dirty}
         isNew={isNew}
         saving={saveMutation.isPending}
-        canSave={v.name.trim().length > 0}
+        blocked={v.name.trim() ? undefined : t('data.missing', { field: t('data.accounts.name') })}
         onDiscard={() => {
           draft.reset();
           saveMutation.reset();

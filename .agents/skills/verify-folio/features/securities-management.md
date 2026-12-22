@@ -39,7 +39,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 
 Preconditions: Folio is launched via `control-folio launch` on a disposable fixture copy, and the browser is started.
 
-- **List.** Open `/data/securities --viewport 1440x900`. The list shows every fixture security, including indices such as `Dax` that have no holding. Type `NVDA` into the search: only NVIDIA remains.
+- **List.** Open `/data/securities --viewport 1440x900`. The list shows every fixture security, including indices such as `Dax` that have no holding. Type `NVDA` into the search: only NVIDIA remains; a search without a hit says `No matching security found`.
 - **Phone tabs.** Open `/data/securities/{uuid}` at `390x844` in English and at `375x812` in German: every tab label is readable (no ellipsis; `span.scrollWidth <= span.clientWidth`), the strip scrolls horizontally if it overflows, and tapping `Classification` / `Klassifizierung` selects it and keeps it in view.
 - **Master data.** Select `NVIDIA Corp.`, change `Ticker` to `NVDA` and press `Save`. `GET /instruments/{uuid}` shows `ticker: "NVDA"`.
 - **Attributes** (scenario `multi-currency`). Select `Generic Euro Stoxx ETF`, set `Sell above` to `50`, empty `Vendor` and press `Save`: `GET /attributes` has `>= 50` and no `vendor`, `limits[]` says `reached: true`, and the security page shows `Reached` under `Master data`.
