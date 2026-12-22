@@ -158,6 +158,7 @@ function NewDashboard({ data, onReload }: { data: DashboardsResponse; onReload: 
       variant="detail"
       title={t('dashboards.new')}
       onSubmit={create}
+      draft={null}
       dirty={draft.dirty}
       isNew
       saving={save.isPending}

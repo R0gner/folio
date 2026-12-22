@@ -16,7 +16,7 @@ Dashboards users put together themselves from tiles, next to the fixed `/` overv
 - `dashboard-edit` `/data/dashboards/edit/:id`: the tiles in their order, `Add tile`, `Name, period and filter`, `Save`, `Discard`, `Delete` (dialog `Delete dashboard?`). Nothing changes in the dashboard before `Save`; unsaved changes survive a reload. From 1024 px the settings of what is selected stand beside the tiles; below that they are pages of their own (`…/settings`, `…/add`, `…/tile/:tile`) with `Done`, and Back returns to the tiles.
 - `dashboard-arrange` a list on phones, from 768 px a grid with the real widths. Drag the handle (`Move <name> (arrow keys)`) by finger, the whole tile by mouse; a line marks the place, Escape cancels, the page scrolls along at the edges. Without dragging: arrow keys on the handle, `Move forward` / `Move back` in the settings, on phones also a tap on the handle.
 - `dashboard-tile-settings` the tile itself with real figures on top, then its options, `Title`, `Width on wide screens` (only widths the tile stays readable at), `Timeframe`, `Accounts & depots` and `Category` (each follows the dashboard unless set), its position and `Remove tile` (`Undo` for five seconds).
-- `dashboard-conflict` when the dashboards changed elsewhere since the page loaded, saving is refused with `Reload`; what was typed stays.
+- `dashboard-conflict` when the dashboards changed elsewhere since the page loaded, saving is refused with `Reload`; what was typed stays. A draft opened again after such a change shows `This was changed elsewhere since you began editing.` with `Reload` / `Save anyway`, like every mask (`draft-conflict` in `data-maintenance.md`).
 
 ## How to get to it (user POV)
 
