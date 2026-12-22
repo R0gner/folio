@@ -75,6 +75,9 @@ command = "claude -p --model {model} --output-format stream-json --verbose --per
 # `opencode models` lists them.
 model = "opencode-go/deepseek-v4.1-flash"
 command = "opencode run --standalone --archived --auto --format json -m {model}"
+# Isolated in a container (SKILL.md section 1, "Testers in containers"):
+# limit_group = "opencode"
+# command = "/path/to/container/run-tester.sh opencode run --standalone --archived --auto --format json -m {model}"
 
 [roles.reviewer]
 model = "sonnet"
