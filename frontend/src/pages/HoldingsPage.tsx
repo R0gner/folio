@@ -473,7 +473,7 @@ export function HoldingsPage() {
         header: t('holdings.security'),
         sortKey: 'name',
         fill: true,
-        cellClassName: 'min-w-36',
+        cellClassName: 'min-w-36 lg:min-w-52',
         cell: (row) =>
           row.kind === 'group' ? (
             <GroupName row={row} foldable={!query} />

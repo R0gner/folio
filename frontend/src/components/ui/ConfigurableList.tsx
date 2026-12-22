@@ -95,7 +95,7 @@ export function ConfigurableList<T>({
 
   const columns = useMemo<DataTableColumn<T>[]>(
     () => [
-      { id: 'name', header: fixed.header, fill: true, cellClassName: 'min-w-36', sortKey: 'name', cell: fixed.cell },
+      { id: 'name', header: fixed.header, fill: true, cellClassName: 'min-w-36 lg:min-w-52', sortKey: 'name', cell: fixed.cell },
       ...shown.map(
         (d): DataTableColumn<T> => ({
           id: d.id,
