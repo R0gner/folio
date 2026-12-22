@@ -245,6 +245,7 @@ public class PersistenceService {
             }
             DashboardService.store(dataDir, fileId).delete();
             BenchmarkService.store(dataDir, fileId).delete();
+            YahooOfferService.store(dataDir, fileId).delete();
         }
 
         return new DeleteFileResult(
@@ -313,6 +314,7 @@ public class PersistenceService {
         }
         DashboardService.store(dataDir, fileId).moveTo(archiveDir.resolve(fileId + ".dashboards.json"));
         BenchmarkService.store(dataDir, fileId).moveTo(archiveDir.resolve(fileId + ".benchmarks.json"));
+        YahooOfferService.store(dataDir, fileId).moveTo(archiveDir.resolve(fileId + ".live-quotes.json"));
 
         fsyncDirectory(archiveDir);
         fsyncDirectory(deletedRoot);

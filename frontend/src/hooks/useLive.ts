@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IS_DEMO_MODE, api } from '@/api/client';
-import type { IsoDate, LiveGap, LiveReport } from '@/api/types';
+import type { IsoDate, LiveGap, LiveReport, YahooOffer } from '@/api/types';
 import { useAuth } from '@/hooks/useAuth';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useCanWrite } from '@/hooks/useQueries';
 import { formatDate } from '@/lib/format';
 import { quoteTime, type LiveScope } from '@/lib/liveQuotes';
 
@@ -103,6 +104,33 @@ export function useLiveSettingsMutation() {
     onSuccess: (saved) => {
       queryClient.setQueryData(['live-settings'], saved);
       return queryClient.invalidateQueries({ queryKey: ['live'] });
+    },
+  });
+}
+
+/** Held securities Yahoo could give a live quote, asked for only when there are some and somebody could accept. */
+export function useYahooOffer(gaps: readonly LiveGap[]) {
+  const { selectedFileId } = usePortfolio();
+  const canWrite = useCanWrite();
+  const { data } = useQuery({
+    queryKey: ['yahoo-offer', selectedFileId],
+    queryFn: () => api.getYahooOffer(selectedFileId!),
+    enabled: canWrite && Boolean(selectedFileId) && gaps.some((g) => g.reason === 'end-of-day-only' || g.reason === 'needs-plan'),
+    staleTime: 5 * 60_000,
+  });
+  return data && gaps.length > 0 && data.securities.length > 0 ? data : undefined;
+}
+
+/** Switches these securities, or declines the offer without any. */
+export function useAnswerYahooOffer() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (securityUuids: string[]) => api.answerYahooOffer(selectedFileId!, securityUuids),
+    onSuccess: (answer) => {
+      if (answer.switched.length > 0) return queryClient.invalidateQueries();
+      queryClient.setQueryData<YahooOffer>(['yahoo-offer', answer.fileId], (offer) => offer && { ...offer, answered: true });
+      return queryClient.invalidateQueries({ queryKey: ['yahoo-offer', answer.fileId] });
     },
   });
 }

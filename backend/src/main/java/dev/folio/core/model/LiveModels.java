@@ -15,6 +15,37 @@ public final class LiveModels {
         boolean enabled
     ) {}
 
+    public record YahooOffer(
+        String fileId,
+        @Doc("Whether somebody accepted or declined it before; the web UI then only shows it in the settings.")
+        boolean answered,
+        @Doc("Held securities whose sources have closing prices only and that have a ticker to ask Yahoo Finance with.")
+        List<YahooCandidate> securities
+    ) {}
+
+    public record YahooCandidate(
+        String securityUuid,
+        String name,
+        String ticker,
+        @Doc("Name of the feed that is asked for the latest quote now.") String source,
+        @Doc(allowed = {"end-of-day-only", "needs-plan"}) String reason
+    ) {}
+
+    public record YahooAnswer(
+        String fileId,
+        @Doc("UUIDs of the securities that now take the latest quote from Yahoo Finance.") List<String> switched,
+        @Doc("Securities left as they are.") List<YahooRefusal> refused
+    ) {}
+
+    public record YahooRefusal(
+        String securityUuid,
+        String name,
+        String ticker,
+        @Doc(value = "no-quote: Yahoo does not know the ticker; other-currency: its price is in another currency; "
+            + "price-differs: its price is far from the last close, probably another security.",
+            allowed = {"no-quote", "other-currency", "price-differs", "rate-limited", "error"}) String reason
+    ) {}
+
     public record LiveReport(
         String fileId,
         String filter,

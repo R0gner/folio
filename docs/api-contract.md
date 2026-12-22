@@ -193,7 +193,7 @@ Query params:
 Deletes a portfolio file from `FOLIO_DATA_DIR` and unregisters it. Blocked in read-only mode (`403 read-only`). Intentionally **not** exposed over MCP.
 
 Query params:
-- `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, `<id>.accounting.md`, `dashboards/<id>.json` (as `<id>.dashboards.json`) and `benchmarks/<id>.json` (as `<id>.benchmarks.json`) into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, `<id>.accounting.md`, `dashboards/<id>.json` and `benchmarks/<id>.json`.
+- `deleteBackups` (boolean, default `false`): when `false`, Folio first creates a final `fsync`-backed pre-delete snapshot of the current on-disk file and moves `backups/<id>/`, daily `.backups/<id>-YYYY-MM-DD.<ext>`, `<id>.accounting.md`, `dashboards/<id>.json` (as `<id>.dashboards.json`), `benchmarks/<id>.json` (as `<id>.benchmarks.json`) and `live-quotes/files/<id>.json` (as `<id>.live-quotes.json`) into `<dataDir>/backups/_deleted/<id>-<yyyyMMddTHHmmssZ>/` so a later recreated file of the same name starts clean while the deleted state stays recoverable; when `true`, deletes all snapshots, daily backups, `<id>.accounting.md`, `dashboards/<id>.json`, `benchmarks/<id>.json` and `live-quotes/files/<id>.json`.
 - `expectedRevision` (integer ≥ 1, optional; the web UI always sends it): fails with `409 file-changed` if the file moved on. Also verifies the optimistic mtime/SHA-256 guard (`409 file-changed` / `409 file-missing`, allowing deletion of a known unreadable file whose on-disk SHA has not changed again).
 - `source` (audit label, default `api`; the web UI sends `web-ui`).
 
@@ -1060,6 +1060,20 @@ Value and change of the last trading day with live quotes. Query: `filter`, `cur
 - `gaps[].reason`: `manual`, `end-of-day-only`, `needs-login`, `needs-key`, `needs-plan` (the PP plan has no latest quotes), `no-quote`, `closes-missing` (the close before the quote could not be loaded), `rate-limited`, `error`. Such a security counts with its last stored price.
 - **Reports with the same quotes:** `prices=live` on `overview`, `holdings`, `performance` (also `/calculation`, `/monthly`, `/contributors`, `/securities`), `instruments/{uuid}`, `accounts`, `taxonomies` (also `/history`), `watchlists` and `trades`, and as an argument of their MCP tools. It is the same report, valued with the quotes `/live` has loaded; it loads none itself, and without any it equals `prices=stored` (default). Ask again when `version` has changed. `performance/contributors?from=<day before day>&to=<day>&prices=live` splits `dayChange` by security, the rest is `otherGain`.
 - Quotes live in memory only: no revision, no save, no activity entry ([ADR 0008](adr/0008-live-quotes.md)). MCP: `folio_get_live_quotes`.
+
+### `GET /api/v1/files/{id}/live/yahoo-offer`, `POST /api/v1/files/{id}/live/yahoo-offer`
+Held securities whose sources have closing prices only and that Yahoo Finance could give a live quote. `answered` says whether somebody accepted or declined before; the web UI asks once on the overview and then only keeps the offer in the settings.
+```json
+{ "fileId": "sample", "answered": false,
+  "securities": [{ "securityUuid": "...", "name": "Some ETF", "ticker": "ABC.DE", "source": "Portfolio Performance (built-in)", "reason": "end-of-day-only" }] }
+```
+`reason`: `end-of-day-only`, `needs-plan`. While live quotes are off, `securities` is empty.
+
+`POST` with `{ "securityUuids": ["..."] }` asks Yahoo once per ticker and stores Yahoo as the source of the latest quote (`latestFeed`, as in PP desktop) for those it knows; `feed`, the source of the closing prices, stays. An empty list declines. Uuids that are not offered are ignored.
+```json
+{ "fileId": "sample", "switched": ["..."], "refused": [{ "securityUuid": "...", "name": "Other ETF", "ticker": "XYZ.TG", "reason": "no-quote" }] }
+```
+`refused[].reason`: `no-quote` (unknown ticker), `other-currency`, `price-differs` (more than twice or less than half the last close of the last 30 days: probably another security), `rate-limited`, `error`. If nothing was switched because Yahoo did not answer, the offer stays unanswered. `403` in read-only mode. The answer is kept in `<dataDir>/live-quotes/files/<fileId>.json`. Agents do the same per security with `instrument.update` and `latestFeed`.
 
 ### `GET /api/v1/live-settings`, `PUT /api/v1/live-settings`
 Whether Folio loads live quotes, for all files: `{ "enabled": true }` (default). `PUT` takes the same body; the last write wins, there is no `version`. `422` without `enabled`, `403` in read-only mode. Kept in `<dataDir>/live-quotes/settings.json`; a file Folio cannot read counts as off, so it never asks a source against the user's wish.

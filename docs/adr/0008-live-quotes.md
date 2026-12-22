@@ -36,6 +36,9 @@ with the next booking. The roadmap planned a server-sent event stream.
    is asked and every view shows the closing prices.
 8. **One question per open page.** The web UI asks `/live` once for the whole app, with the securities the visible
    page needs, and loads its reports again only when `version` changed. A tile, header or list never asks by itself.
+9. **Yahoo only after one confirmation.** For held securities whose source has no live quote, Folio offers Yahoo once
+   per file. Accepting tells Yahoo the tickers and stores the choice in PP's own field (`latestFeed`), so PP desktop
+   uses it too. Each ticker is checked first: the same letters can be another security at Yahoo.
 
 ## Consequences
 

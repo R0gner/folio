@@ -208,6 +208,6 @@ class LiveQuoteServiceTest {
 
     private static Quote quote(double price, Instant opens, Instant closes) {
         LatestSecurityPrice latest = StubQuoteFeed.quote(LocalDate.of(2024, 6, 14), price);
-        return new Quote("TEST", latest, null, opens, closes);
+        return new Quote("TEST", latest, null, null, opens, closes);
     }
 }

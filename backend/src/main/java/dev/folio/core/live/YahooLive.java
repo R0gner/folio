@@ -34,7 +34,7 @@ final class YahooLive {
 
         JsonNode meta = JSON.readTree(answer).path("chart").path("result").path(0).path("meta");
         JsonNode hours = meta.path("currentTradingPeriod").path("regular");
-        return new Quote(feed.getId(), price.get(), instant(meta.path("regularMarketTime")),
+        return new Quote(feed.getId(), price.get(), meta.path("currency").asText(null), instant(meta.path("regularMarketTime")),
             instant(hours.path("start")), instant(hours.path("end")));
     }
 

@@ -59,6 +59,8 @@ export type {
   LiveGap,
   LiveReport,
   LiveSettings,
+  YahooAnswer,
+  YahooOffer,
   LoginStart,
   MonthlyCost,
   MonthlyReturnsReport as MonthlyReturnsResponse,

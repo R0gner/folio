@@ -1120,6 +1120,32 @@
       "closes-missing": "The close of the day before is missing",
       "rate-limited": "Source is limiting requests, Folio tries again later",
       "error": "Source does not answer, Folio tries again later"
+    },
+    "yahoo": {
+      "title": "Live quotes from Yahoo",
+      "question_one": "{{count}} security has no live quote because its source has closing prices only. Yahoo Finance can provide it.",
+      "question_other": "{{count}} securities have no live quote because their source has closing prices only. Yahoo Finance can provide it.",
+      "show": "Show",
+      "decline": "No thanks",
+      "accept": "Get from Yahoo",
+      "open_one": "Get live quote from Yahoo ({{count}})",
+      "open_other": "Get live quotes from Yahoo ({{count}})",
+      "explain": "Folio asks Yahoo Finance for these tickers. If Yahoo knows them, Yahoo is stored in the file as their source for the live quote, also for Portfolio Performance. Closing prices keep coming from the source they have.",
+      "why": {
+        "end-of-day-only": "closing prices only",
+        "needs-plan": "no live quotes in your plan"
+      },
+      "switched_one": "{{count}} security now gets its live quote from Yahoo.",
+      "switched_other": "{{count}} securities now get their live quote from Yahoo.",
+      "refusedHint_one": "{{count}} security stays as it is:",
+      "refusedHint_other": "{{count}} securities stay as they are:",
+      "refused": {
+        "no-quote": "Yahoo does not know the ticker",
+        "other-currency": "In another currency at Yahoo",
+        "price-differs": "Price far off, probably another security",
+        "rate-limited": "Yahoo is limiting requests, try again later",
+        "error": "Yahoo does not answer, try again later"
+      }
     }
   },
   "quoteSources": {

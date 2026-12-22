@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { QuoteSource, QuoteSourcesStatus } from '@/api/types';
 import { LiveGapList } from '@/components/domain/LiveGaps';
+import { YahooOfferSheet } from '@/components/domain/YahooOffer';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import type { DataTableColumn } from '@/components/ui/DataTable';
@@ -15,7 +16,7 @@ import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { ListSkeleton, MutationError, QueryState } from '@/components/ui/QueryState';
 import { Switch } from '@/components/ui/Switch';
-import { useLiveReport, useLiveSettingsMutation, useLiveSettingsQuery } from '@/hooks/useLive';
+import { useLiveReport, useLiveSettingsMutation, useLiveSettingsQuery, useYahooOffer } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useQuoteSourceMutation, useQuoteSourcesQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { cn } from '@/lib/cn';
@@ -69,6 +70,8 @@ function LiveQuotesSection() {
   const settings = useLiveSettingsQuery();
   const save = useLiveSettingsMutation();
   const report = useLiveReport('all', {});
+  const offer = useYahooOffer(report?.gaps ?? []);
+  const [offerOpen, setOfferOpen] = useState(false);
   const writeLock = useWriteLockReason();
   const enabled = save.isPending ? save.variables : (settings.data?.enabled ?? false);
   return (
@@ -96,8 +99,16 @@ function LiveQuotesSection() {
             {t('live.gapsTitle')} ({report.gaps.length})
           </h3>
           <LiveGapList gaps={report.gaps} />
+          {offer && (
+            <div className="px-3.5 py-3.5 md:px-5">
+              <Button variant="secondary" onClick={() => setOfferOpen(true)}>
+                {t('live.yahoo.open', { count: offer.securities.length })}
+              </Button>
+            </div>
+          )}
         </>
       )}
+      <YahooOfferSheet offer={offer} open={offerOpen} onOpenChange={setOfferOpen} />
     </PageSection>
   );
 }

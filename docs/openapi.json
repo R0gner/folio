@@ -2765,6 +2765,115 @@
         }
       }
     },
+    "/api/v1/files/{id}/live/yahoo-offer" : {
+      "get" : {
+        "operationId" : "getFilesByIdLiveYahooOffer",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/YahooOffer"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      },
+      "post" : {
+        "operationId" : "postFilesByIdLiveYahooOffer",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/YahooAnswerRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/YahooAnswer"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/TooLarge"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/Unprocessable"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/overview" : {
       "get" : {
         "operationId" : "getFilesByIdOverview",
@@ -13196,6 +13305,132 @@
           "code",
           "params",
           "message"
+        ]
+      },
+      "YahooAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "switched" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "UUIDs of the securities that now take the latest quote from Yahoo Finance."
+          },
+          "refused" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/YahooRefusal"
+            },
+            "description" : "Securities left as they are."
+          }
+        },
+        "required" : [
+          "fileId",
+          "switched",
+          "refused"
+        ]
+      },
+      "YahooAnswerRequest" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "The securities of the offer to switch; an empty list declines it."
+          }
+        }
+      },
+      "YahooCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ticker" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "Name of the feed that is asked for the latest quote now."
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [
+              "end-of-day-only",
+              "needs-plan"
+            ]
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name",
+          "ticker",
+          "source",
+          "reason"
+        ]
+      },
+      "YahooOffer" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "answered" : {
+            "type" : "boolean",
+            "description" : "Whether somebody accepted or declined it before; the web UI then only shows it in the settings."
+          },
+          "securities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/YahooCandidate"
+            },
+            "description" : "Held securities whose sources have closing prices only and that have a ticker to ask Yahoo Finance with."
+          }
+        },
+        "required" : [
+          "fileId",
+          "answered",
+          "securities"
+        ]
+      },
+      "YahooRefusal" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ticker" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [
+              "no-quote",
+              "other-currency",
+              "price-differs",
+              "rate-limited",
+              "error"
+            ],
+            "description" : "no-quote: Yahoo does not know the ticker; other-currency: its price is in another currency; price-differs: its price is far from the last close, probably another security."
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name",
+          "ticker",
+          "reason"
         ]
       },
       "YearReturns" : {
