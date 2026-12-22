@@ -49,7 +49,7 @@ Preconditions:
 - In demo / read-only mode `Import` and `Refresh quotes` stay visible but disabled, with the reason as tooltip.
 - The category sheet's search shows `No category matches your search.` when nothing matches.
 - Header selects are Radix selects: open and pick them with `$CTRL browser select` in one step; a plain `click` on the trigger opens a list that closes again when the next command attaches.
-- The File Switcher is intentionally hidden when `FOLIO_DATA_DIR` contains only one portfolio file. Always use `--multi-file` when verifying multi-file switching.
+- The File Switcher is intentionally hidden when `FOLIO_DATA_DIR` contains only one portfolio file; locked files count and are listed with a lock (see `file-unlock` in files-management.md). Always use `--multi-file` when verifying multi-file switching.
 - Currency conversion uses PP Core's embedded FX tables; if a custom currency pair lacks historical FX quotes in a fixture, PP falls back to the nearest available rate.
 - On a tablet the names in the file, account and category filters shorten when the top bar is full; the buttons after them (`Import`, `Refresh EoD quotes`, `Actions`) always stay on screen.
 - Back goes up one level in the phone's `Filters` sheet (`Accounts & depots` → `Filters`), then closes it, then leaves the page. Every sheet also closes when the route changes, and a sheet closes when the window widens to the layout that no longer has its control (`BottomSheet onlyBelow`): `Filters`, `More`, list sort and `Categories` from 768 px, the watchlist switcher from 1024 px.

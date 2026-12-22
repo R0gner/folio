@@ -107,14 +107,18 @@ public final class PpBinaryZipWriter {
     private PpBinaryZipWriter() {}
 
     /** True when PP would save this client as compressed binary ({@code Client.getSaveFlags()} is package-private). */
-    @SuppressWarnings("unchecked")
     static boolean isCompressedBinary(Client client) {
-        if (GET_SAVE_FLAGS == null) return false;
+        return EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED).equals(saveFlags(client));
+    }
+
+    /** How PP loaded or last saved this client; empty when PP does not let us see it. */
+    @SuppressWarnings("unchecked")
+    static Set<SaveFlag> saveFlags(Client client) {
+        if (GET_SAVE_FLAGS == null) return Set.of();
         try {
-            Set<SaveFlag> flags = (Set<SaveFlag>) GET_SAVE_FLAGS.invoke(client);
-            return EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED).equals(flags);
+            return (Set<SaveFlag>) GET_SAVE_FLAGS.invoke(client);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            return false;
+            return Set.of();
         }
     }
 

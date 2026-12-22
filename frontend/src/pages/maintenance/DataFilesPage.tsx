@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowRightLeft, Check, Download, FileText, Info, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { PortfolioFileSummary } from '@/api/types';
+import type { LockedPortfolioFile, PortfolioFileSummary } from '@/api/types';
+import { FileUnlockForm, PortfolioFileImport } from '@/components/domain/FileUnlock';
 import { EditorPane, FieldRow, MaskLayout } from '@/components/maintenance/MaskLayout';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -10,7 +11,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BottomSheet } from '@/components/ui/Dialog';
-import { DropZone } from '@/components/ui/DropZone';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
@@ -29,6 +29,7 @@ import {
   useDataChangesMutation,
   useDeletePortfolioFileMutation,
   useFileBackupsQuery,
+  useLockedFiles,
   useWriteLockReason,
 } from '@/hooks/useQueries';
 import { FROM_DESKTOP } from '@/lib/breakpoints';
@@ -52,7 +53,9 @@ export function DataFilesPage() {
   const isSplit = useMediaQuery(FROM_DESKTOP);
   const [toast, setToast] = useState<string | null>(null);
   const open = (next?: string) => navigate(dataFilePath(next), { replace: isSplit || Boolean(target) });
+  const locked = useLockedFiles();
   const file = files.find((f) => f.id === target);
+  const lockedFile = locked.find((f) => f.id === target);
 
   return (
     <Page>
@@ -75,7 +78,7 @@ export function DataFilesPage() {
         }
         selected={Boolean(target)}
         emptyHint={t('data.files.selectHint')}
-        list={<FileList files={files} selected={target} onSelect={open} />}
+        list={<FileList files={files} locked={locked} selected={target} onSelect={open} />}
         editor={
           target === NEW ? (
             <NewFile onCreated={(id) => navigate(dataFilePath(id), { replace: true })} onCancel={() => open()} />
@@ -96,6 +99,12 @@ export function DataFilesPage() {
                 navigate(dataFilePath(), { replace: true });
               }}
             />
+          ) : lockedFile ? (
+            <PageSection key={lockedFile.id} detached title={lockedFile.name} className="pb-3.5 md:pb-5">
+              <div className="px-3.5 md:px-5 max-w-md">
+                <FileUnlockForm file={lockedFile} />
+              </div>
+            </PageSection>
           ) : (
             target && <MutationError mutation={{ isError: true, error: new Error(t('data.files.notFound')) }} />
           )
@@ -109,16 +118,21 @@ export function DataFilesPage() {
 
 function FileList({
   files,
+  locked,
   selected,
   onSelect,
 }: {
   files: readonly PortfolioFileSummary[];
+  locked: readonly LockedPortfolioFile[];
   selected?: string;
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const { selectedFileId, locale } = usePortfolio();
-  const rows = useMemo(() => [...files].sort((a, b) => a.name.localeCompare(b.name, locale)), [files, locale]);
+  const rows = useMemo<(PortfolioFileSummary | LockedPortfolioFile)[]>(
+    () => [...files, ...locked].sort((a, b) => a.name.localeCompare(b.name, locale)),
+    [files, locked, locale],
+  );
   return (
     <PagedList
       rows={rows}
@@ -126,7 +140,7 @@ function FileList({
       getRowKey={(f) => f.id}
       getRowHref={(f) => dataFilePath(f.id)}
       onRowClick={(f) => onSelect(f.id)}
-      getRowAriaLabel={(f) => `${f.name} ${f.baseCurrency}`}
+      getRowAriaLabel={(f) => `${f.name} ${'baseCurrency' in f ? f.baseCurrency : t('fileUnlock.locked')}`}
       getRowClassName={(f) => (f.id === selected ? 'bg-accent/10' : undefined)}
       emptyTitle={t('data.files.none')}
       columns={[
@@ -137,6 +151,7 @@ function FileList({
           cell: (f) => (
             <>
               <div className="flex items-center gap-1.5 min-w-0">
+                {!('baseCurrency' in f) && <Lock className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />}
                 <span className="font-medium text-fg truncate">{f.name}</span>
                 {f.id === selectedFileId && (
                   <Badge
@@ -148,7 +163,9 @@ function FileList({
                 )}
               </div>
               <div className="text-[11px] text-fg-muted truncate tabular-nums">
-                {[f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')}
+                {'baseCurrency' in f
+                  ? [f.baseCurrency, t('data.files.bookings', { count: f.transactionsCount })].join(' · ')
+                  : t('fileUnlock.locked')}
               </div>
             </>
           ),
@@ -600,7 +617,6 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
   const { t } = useTranslation();
   const writeLock = useWriteLockReason();
   const create = useAddPortfolioFileMutation();
-  const importFile = useAddPortfolioFileMutation();
   const [name, setName] = useState('');
   const [baseCurrency, setBaseCurrency] = useState('EUR');
   const [depotName, setDepotName] = useState(() => t('welcome.defaultDepot'));
@@ -613,15 +629,7 @@ function NewFile({ onCreated, onCancel }: { onCreated: (id: string) => void; onC
       {!writeLock && (
         <PageSection detached title={t('data.files.importTitle')} className="pb-3.5 md:pb-5">
           <div className="px-3.5 md:px-5 space-y-3">
-            <DropZone
-              accept=".portfolio,.xml"
-              onFiles={(files) => importFile.mutate(files[0], { onSuccess: (f) => onCreated(f.id) })}
-              title={t('welcome.importTitle')}
-              hint={t('welcome.importHint')}
-              buttonLabel={t('welcome.choose')}
-              busy={importFile.isPending}
-            />
-            <MutationError mutation={importFile} />
+            <PortfolioFileImport onImported={(f) => onCreated(f.id)} />
           </div>
         </PageSection>
       )}

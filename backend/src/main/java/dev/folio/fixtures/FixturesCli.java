@@ -17,7 +17,7 @@ import name.abuchen.portfolio.model.Client;
  * <pre>
  * folio-fixtures --list
  * folio-fixtures &lt;preset&gt; --out &lt;file&gt; [--seed N] [--format xml|portfolio] [--as-of YYYY-MM-DD] [--scale X]
- *     [--amount-factor N]
+ *     [--amount-factor N] [--password PW]
  * folio-fixtures &lt;preset&gt;[,&lt;preset&gt;...] --out-dir &lt;dir&gt; [same options]
  * </pre>
  */
@@ -33,6 +33,7 @@ public final class FixturesCli {
         --seed     random seed (default %d); same seed + as-of = byte-identical XML
         --as-of    last date of generated data (default %s)
         --scale    size factor for large/huge (default 1)
+        --password encrypts the file with this password (needs format portfolio)
         --amount-factor  whole number that multiplies all amounts and share counts; prices and ids stay (default 1)
         """.formatted(Presets.DEFAULT_SEED, Presets.DEFAULT_AS_OF);
 
@@ -58,6 +59,7 @@ public final class FixturesCli {
         LocalDate asOf = Presets.DEFAULT_AS_OF;
         double scale = 1;
         int amountFactor = 1;
+        String password = null;
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             switch (a) {
@@ -75,6 +77,7 @@ public final class FixturesCli {
                 case "--seed" -> seed = Long.parseLong(value(args, ++i, a));
                 case "--as-of" -> asOf = LocalDate.parse(value(args, ++i, a));
                 case "--scale" -> scale = Double.parseDouble(value(args, ++i, a));
+                case "--password" -> password = value(args, ++i, a);
                 case "--amount-factor" -> amountFactor = Integer.parseInt(value(args, ++i, a));
                 default -> {
                     if (a.startsWith("-") || presetArg != null) throw new IllegalArgumentException("unexpected argument " + a);
@@ -93,23 +96,25 @@ public final class FixturesCli {
         if (out != null && presets.size() > 1) throw new IllegalArgumentException("--out takes one preset; use --out-dir");
         if (format == null) format = out != null && out.toString().endsWith(".portfolio") ? "portfolio" : "xml";
         if (!format.equals("xml") && !format.equals("portfolio")) throw new IllegalArgumentException("unknown format " + format);
+        if (password != null && !format.equals("portfolio")) throw new IllegalArgumentException("--password needs --format portfolio");
 
         for (Presets.Preset p : presets) {
             Path target = out != null ? out : outDir.resolve(p.name() + "." + format);
-            write(p, target, format.equals("xml"), seed, asOf, scale, amountFactor);
+            write(p, target, format.equals("xml"), seed, asOf, scale, amountFactor, password);
         }
         return 0;
     }
 
     private static void write(Presets.Preset preset, Path target, boolean xml, long seed, LocalDate asOf, double scale,
-                              int amountFactor) throws IOException {
+                              int amountFactor, String password) throws IOException {
         long t0 = System.nanoTime();
         Client client = preset.build(seed, asOf, scale);
         if (amountFactor > 1) AmountScaler.scale(client, amountFactor);
         long t1 = System.nanoTime();
         Path parent = target.toAbsolutePath().getParent();
         if (parent != null) Files.createDirectories(parent);
-        new PortfolioClientAdapter().saveNew(client, target, xml);
+        if (password == null) new PortfolioClientAdapter().saveNew(client, target, xml);
+        else new PortfolioClientAdapter().saveNew(client, target, password.toCharArray());
         long t2 = System.nanoTime();
         System.out.printf(Locale.ROOT, "%s -> %s (%,d bytes; build %d ms, save %d ms) %s%n", preset.name(), target,
             Files.size(target), (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000, ClientStats.of(client).summary());

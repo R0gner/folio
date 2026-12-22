@@ -4,7 +4,7 @@ When `FOLIO_DATA_DIR` holds no `*.portfolio` / `*.xml`, the web UI shows a full-
 
 ## Sub-features
 
-- `first-start-import` drops (or chooses via `Choose file`) a Portfolio Performance file (`.portfolio` / `.xml`, first file only) onto the `Import a Portfolio Performance file` zone: `POST /api/v1/files/import` copies it into the data folder (name sanitised, e.g. `My Depot (2).xml` -> `My Depot 2.xml`), then the app opens it. Errors (not a PP file, encrypted, name taken, read-only, too large) show inline in the drop-zone card.
+- `first-start-import` drops (or chooses via `Choose file`) a Portfolio Performance file (`.portfolio` / `.xml`, first file only) onto the `Import a Portfolio Performance file` zone: `POST /api/v1/files/import` copies it into the data folder (name sanitised, e.g. `My Depot (2).xml` -> `My Depot 2.xml`), then the app opens it. An encrypted file asks for its password under the drop zone and goes on with it. Errors (not a PP file, wrong password, name taken, read-only, too large) show inline in the drop-zone card.
 - `first-start-create` `Start a new portfolio`: `Name`, `Base currency` (12 currencies, default EUR), optional `Depot` and `Cash account` (prefilled with the localized defaults, e.g. `Depot` / `Cash account` in English, `Depot` / `Verrechnungskonto` in German; empty skips them), `Create` (disabled while the name is blank). `POST /api/v1/files` creates `<Name>.portfolio`, then one changeset `account.create` + `depot.create` with the account as reference account; the app opens the new file.
 - `first-start-folder` a file put into the data folder by hand is listed by `GET /files` right away (file watcher); the open welcome screen switches on the next files poll (every 15 s, or at once on window focus). Footer hint: `Files placed in the data directory appear automatically.`
 
@@ -26,7 +26,7 @@ Preconditions:
 
 ## Gotchas
 
-- Encrypted files are not taken without their password in `FOLIO_FILE_PASSWORDS` (Folio never stores file passwords itself); the error says how to proceed.
+- After a restart a password protected file is locked again (Folio stores no file passwords, except those given in `FOLIO_FILE_PASSWORDS`). When no other file is open, the welcome screen shows its name with a password field above the import card.
 - Once one file exists, the welcome screen is gone; further files are added in the Files mask (`/data/files`, `New file`, see `files-management.md`).
 - Create is two calls (create file, then changeset): if the changeset fails, the empty file already exists. Pressing Create again with the same name and currency only applies depot/account to that file (no `file-exists`); after a reload or a name change the empty file stays and opens normally.
 - File ids keep non-ASCII letters transliterated (`Ölfeld-Ä` -> `oelfeld-ae`, `Café` -> `cafe`); files whose id changed with this rule get their activity log, backups and rules moved to the new id at startup.

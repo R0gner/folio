@@ -26,7 +26,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
-import { api, change, createDashboard, createPlans, detailIds, executablePath, GROUPED_TRADES, groupTrades, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
+import { api, change, createDashboard, createPlans, detailIds, executablePath, GROUPED_TRADES, groupTrades, launch, navRoutes, openShareImage, routes, settler, writeProtectedFile } from './e2e-shared.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -1464,6 +1464,62 @@ async function checkStaleDraft(browser, baseUrl, fileId, plan) {
   return { route: '/data/plans/edit/:id', combo: 'changed elsewhere', problems, violations: [] };
 }
 
+/**
+ * A password protected file: locked in the switcher, opened with its password there, locked again once its password
+ * changes outside Folio. The browser keeps no password.
+ */
+async function checkLockedFile(browser, baseUrl, fileId, dataDir) {
+  const file = path.join(dataDir, 'protected.portfolio');
+  const locked = async () => (await api(baseUrl, '/files')).locked.some((f) => f.id === 'protected');
+  const problems = [];
+  for (const [viewport, password] of [['desktop', 'first secret'], ['phone', 'second secret']]) {
+    const phone = viewport === 'phone';
+    const context = await browser.newContext({ viewport: VIEWPORTS[viewport], locale: 'en-US', reducedMotion: 'reduce' });
+    context.setDefaultTimeout(5000);
+    await context.addInitScript((f) => localStorage.getItem('folio.fileId') ?? localStorage.setItem('folio.fileId', f), fileId);
+    const page = await context.newPage();
+    let step = 'the file shows as locked';
+    try {
+      writeProtectedFile(file, password);
+      await waitUntil(locked, { label: 'the locked file' });
+      await page.goto(baseUrl, { waitUntil: 'load' });
+      step = 'choose the locked file';
+      if (phone) {
+        await page.getByRole('button', { name: /^Filters/ }).click();
+        await page.getByRole('button', { name: /^Portfolio file/ }).click();
+        await page.getByRole('radio', { name: 'protected.portfolio' }).click();
+        await page.getByRole('button', { name: 'Apply', exact: true }).click();
+      } else {
+        await page.getByRole('combobox', { name: 'Portfolio file' }).click();
+        await page.getByRole('option', { name: 'protected.portfolio' }).click();
+      }
+      const dialog = page.getByRole('dialog', { name: 'protected.portfolio' });
+      const field = dialog.getByLabel('Password of the file');
+      step = 'wrong password';
+      await field.waitFor();
+      await waitUntil(() => field.evaluate((e) => e === document.activeElement), { label: 'the focus in the password field' });
+      await page.keyboard.type('nope');
+      await page.keyboard.press('Enter');
+      await dialog.getByText('The password is not correct.').waitFor();
+      step = 'right password';
+      await field.fill(password);
+      // A button drops a press right after the last one, and this script is faster than any hand.
+      const press = () => dialog.getByRole('button', { name: 'Open', exact: true }).click({ timeout: 500 }).catch(() => {});
+      await waitUntil(async () => !(await field.count()) || (await press(), false), { interval: 600, label: 'the file to open' });
+      if (await locked()) problems.push(`${viewport}: the file is still locked`);
+      const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+      if (!stored.includes('"folio.fileId":"protected"')) problems.push(`${viewport}: the opened file is not the active one`);
+      if (/secret|nope/.test(stored)) problems.push(`${viewport}: the browser stored the password`);
+    } catch (e) {
+      problems.push(`${viewport}: stuck at "${step}": ${e.message}`);
+    }
+    await context.close();
+  }
+  fs.rmSync(file, { force: true });
+  await waitUntil(async () => !(await api(baseUrl, '/files')).files.some((f) => f.id === 'protected'), { label: 'the file to go' });
+  return { route: '/data/files', combo: 'locked file', problems, violations: [] };
+}
+
 async function checkNewSecurity(browser, baseUrl, fileId, created) {
   const { watchlists } = await api(baseUrl, `/files/${fileId}/watchlists`);
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
@@ -1757,6 +1813,7 @@ try {
     ]);
     // On its own: its writes would reload what the other checks look at.
     if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));
+    if (launched && fileId === fileIds[0] && routeList.includes('/data/files')) others.push(await checkLockedFile(browser, baseUrl, fileId, launched.dataDir));
     const combined = [...perCombo.flat(), ...others.flat()];
     results.push(...combined.map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
   }

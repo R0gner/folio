@@ -2,17 +2,19 @@ import { useState, type ReactNode } from 'react';
 import { Check, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CategorySearch, CategoryTree } from '@/components/domain/CategoryFilter';
+import { FileUnlockForm } from '@/components/domain/FileUnlock';
 import { Button } from '@/components/ui/Button';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
 import { useHasUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useLockedFiles } from '@/hooks/useQueries';
 import { useScopeOptions } from '@/hooks/useScopeOptions';
 import { cn } from '@/lib/cn';
 import type { TopBarScope } from '@/lib/routes';
 import type { ScopeOption } from '@/lib/scopeOptions';
 
-type Level = 'main' | 'file' | 'depot' | 'category';
+type Level = 'main' | 'file' | 'depot' | 'category' | 'unlock';
 
 function NavRow({ label, value, active, onClick }: { label: string; value: string; active: boolean; onClick: () => void }) {
   return (
@@ -86,6 +88,7 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
   const { groups } = useScopeOptions();
   const categories = useCategoryOptions();
   const unsaved = useHasUnsavedEdits();
+  const locked = useLockedFiles();
   const [open, setOpen] = useState(false);
   const [level, setLevel] = useState<Level>('main');
   const [choice, setChoice] = useState('');
@@ -93,13 +96,14 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
   const [search, setSearch] = useState('');
 
   const showPortfolioFilters = scope === 'analysis';
-  const showFileSwitcher = scope !== 'app' && files.length > 1;
+  const showFileSwitcher = scope !== 'app' && files.length + locked.length > 1;
   if (!showPortfolioFilters && !showFileSwitcher) return null;
 
   const filtersActive = showPortfolioFilters && filter !== 'all';
   const allDepots: ScopeOption = { value: 'all', label: t('controls.allDepots') };
   const depotLabel = groups.flatMap((g) => g.options).find((o) => o.value === depotFilter)?.label ?? allDepots.label;
   const fileOptions = files.map((f) => ({ value: f.id, label: f.name }));
+  const lockedChoice = locked.find((f) => f.id === choice);
 
   const openSheet = (next: boolean) => {
     if (next) {
@@ -116,6 +120,10 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
     setLevel(next);
   };
   const apply = () => {
+    if (level === 'file' && lockedChoice) {
+      setLevel('unlock');
+      return;
+    }
     if (level === 'file' && choice) setSelectedFileId(choice);
     if (level === 'depot') setDepotFilter(choice);
     if (level === 'category') setCategoryFilter(draft);
@@ -140,7 +148,21 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
     case 'file':
       title = t('controls.portfolioFile');
       footer = footerFor(true);
-      body = <ChoiceList options={fileOptions} value={choice} onChange={setChoice} />;
+      body = (
+        <>
+          <ChoiceList options={fileOptions} value={choice} onChange={setChoice} />
+          <ChoiceList
+            options={locked.map((f) => ({ value: f.id, label: f.name }))}
+            value={choice}
+            onChange={setChoice}
+            heading={t('fileUnlock.locked')}
+          />
+        </>
+      );
+      break;
+    case 'unlock':
+      title = lockedChoice?.name ?? '';
+      body = lockedChoice && <FileUnlockForm file={lockedChoice} onOpened={() => setLevel('main')} />;
       break;
     case 'depot':
       title = t('controls.depotFilter');
@@ -217,7 +239,7 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
       onOpenChange={openSheet}
       onlyBelow="tablet"
       title={title}
-      onBack={level === 'main' ? undefined : () => setLevel('main')}
+      onBack={level === 'main' ? undefined : () => setLevel(level === 'unlock' ? 'file' : 'main')}
       tall={level === 'category'}
       pinned={level === 'category' ? <CategorySearch value={search} onChange={setSearch} /> : undefined}
       footer={footer}
@@ -233,7 +255,7 @@ export function MobileFilterSheet({ onOpen, scope = 'analysis' }: { onOpen?: () 
         </Button>
       }
     >
-      {level === 'category' ? (
+      {level === 'category' || level === 'unlock' ? (
         body
       ) : (
         <ul className="-mx-5" role={level === 'main' ? undefined : 'radiogroup'} aria-label={title}>

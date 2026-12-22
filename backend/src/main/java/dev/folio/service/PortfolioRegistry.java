@@ -11,6 +11,8 @@ import java.nio.file.StandardWatchEventKinds;
 import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -49,6 +51,18 @@ public class PortfolioRegistry implements AutoCloseable {
         boolean encrypted
     ) {}
 
+    /** An encrypted file without a password that opens it; its {@code id} stays the same once it is open. */
+    public record LockedFile(String id, String name) {}
+
+    /** Wrong passwords in a row for one file: from the fifth on, each costs a minute. */
+    private record WrongPasswords(int count, Instant blockedUntil) {
+        static final WrongPasswords NONE = new WrongPasswords(0, Instant.EPOCH);
+
+        WrongPasswords oneMore(Instant now) {
+            return new WrongPasswords(count + 1, count + 1 >= 5 ? now.plusSeconds(60) : Instant.EPOCH);
+        }
+    }
+
     @FunctionalInterface
     public interface WriteAction<T> {
         T apply(ManagedPortfolio managed) throws IOException;
@@ -63,6 +77,13 @@ public class PortfolioRegistry implements AutoCloseable {
     private final ConcurrentHashMap<String, String> legacyIds = new ConcurrentHashMap<>();
     /** id -> last revision of a file that is gone: another file under this id counts on from there. */
     private final ConcurrentHashMap<String, Long> lastRevisions = new ConcurrentHashMap<>();
+    /** Encrypted files Folio has no password for, by path. */
+    private final ConcurrentHashMap<Path, LockedFile> locked = new ConcurrentHashMap<>();
+    private final Map<String, WrongPasswords> wrongPasswords = new ConcurrentHashMap<>();
+    /** Held while a file gets its id; never wait for a portfolio's lock inside. */
+    private final Object registration = new Object();
+    private final Object unlocking = new Object();
+    private final Clock clock;
     private final ScheduledExecutorService debounceExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "folio-watch-debounce");
         t.setDaemon(true);
@@ -75,6 +96,11 @@ public class PortfolioRegistry implements AutoCloseable {
     private Thread watchThread;
 
     public PortfolioRegistry(Path dataDir, PortfolioClientAdapter adapter, Map<String, char[]> filePasswords) {
+        this(dataDir, adapter, filePasswords, Clock.systemUTC());
+    }
+
+    public PortfolioRegistry(Path dataDir, PortfolioClientAdapter adapter, Map<String, char[]> filePasswords, Clock clock) {
+        this.clock = clock;
         this.dataDir = dataDir.toAbsolutePath().normalize();
         this.adapter = adapter;
         this.filePasswords = filePasswords != null ? filePasswords : Map.of();
@@ -172,84 +198,186 @@ public class PortfolioRegistry implements AutoCloseable {
         pendingReloads.put(path, future);
     }
 
+    /** Loads a new file or takes over an external change; a file that cannot be opened is logged, never thrown. */
     public void loadOrReloadFile(Path path) {
         Path normalized = path.toAbsolutePath().normalize();
-        if (!Files.isRegularFile(normalized)) {
-            return;
-        }
         try {
-            String existingId = pathToId.get(normalized);
-
-            if (existingId != null) {
-                ManagedPortfolio managed = portfolios.get(existingId);
-                if (managed != null) {
-                    managed.lock().writeLock().lock();
-                    try {
-                        if (managed.isDeleted() || !Files.isRegularFile(normalized)) {
-                            return;
-                        }
-                        // Fix #7: Compute mtime & SHA-256 INSIDE the write lock, BEFORE loading
-                        Instant diskMtime = Files.getLastModifiedTime(normalized).toInstant();
-                        String diskSha = PersistenceService.computeSha256(normalized);
-
-                        // Same content as loaded (our own atomic save, a touch, or an edit reverted before
-                        // its reload ran): nothing to reload, but adopt the new mtime so the optimistic
-                        // guard does not refuse every later write.
-                        if (diskSha.equals(managed.loadedSha256())) {
-                            managed.adoptMtime(diskMtime);
-                            return;
-                        }
-                        Client reloaded;
-                        try {
-                            reloaded = adapter.load(normalized, managed.password());
-                        } catch (Exception e) {
-                            // Keep serving the loaded state; the notice and FILE_UNREADABLE tell the user (#224).
-                            if (PersistenceService.computeSha256(normalized).equals(diskSha)) {
-                                managed.markUnreadable(e.getMessage(), diskSha);
-                            }
-                            log.error("Failed to reload portfolio '{}' after external change, keeping the last "
-                                + "loaded state: {}", existingId, e.getMessage());
-                            return;
-                        }
-                        if (!PersistenceService.computeSha256(normalized).equals(diskSha)) {
-                            return; // changed while parsing: the parse may not match diskSha; its own event reloads
-                        }
-                        managed.updateState(reloaded, diskMtime, diskSha);
-                        log.info("Reloaded portfolio '{}' after external change (revision={})",
-                            existingId, managed.revision());
-                    } finally {
-                        managed.lock().writeLock().unlock();
-                    }
-                    return;
-                }
-            }
-
-            Instant diskMtime = Files.getLastModifiedTime(normalized).toInstant();
-            String diskSha = PersistenceService.computeSha256(normalized);
-            String id = allocateFileId(normalized);
-            boolean encrypted = adapter.isEncrypted(normalized);
-            String legacyId = allocateLegacyFileId(normalized);
-            char[] password = resolvePassword(id, normalized.getFileName().toString());
-            // FOLIO_FILE_PASSWORDS may still name the file by its pre-#88 id.
-            if (password == null) password = resolvePassword(legacyId, normalized.getFileName().toString());
-            Client client = adapter.load(normalized, password);
-            ManagedPortfolio managed = new ManagedPortfolio(id, normalized, encrypted, password, client, diskMtime, diskSha,
-                lastRevisions.getOrDefault(id, 0L) + 1);
-            portfolios.put(id, managed);
-            legacyIds.put(id, legacyId);
-            pathToId.put(normalized, id);
-            log.info("Loaded portfolio '{}' from {} (base={}, securities={}, accounts={}, portfolios={})",
-                id, normalized.getFileName(), client.getBaseCurrency(),
-                client.getSecurities().size(), client.getAccounts().size(), client.getPortfolios().size());
+            load(normalized, null);
         } catch (Exception e) {
             log.error("Failed to load portfolio file {}: {}", normalized, e.getMessage());
         }
+    }
+
+    /** @param given password somebody entered for this file; null = the configured one, if any */
+    private void load(Path file, char[] given) throws IOException {
+        if (!Files.isRegularFile(file) || reloadRegistered(file)) return;
+        synchronized (registration) {
+            if (!pathToId.containsKey(file)) {
+                registerFile(file, given);
+                return;
+            }
+        }
+        reloadRegistered(file); // registered by another thread meanwhile
+    }
+
+    /** False when the file is not registered (any more), so it has to be opened like a new one. */
+    private boolean reloadRegistered(Path file) throws IOException {
+        String existingId = pathToId.get(file);
+        ManagedPortfolio managed = existingId == null ? null : portfolios.get(existingId);
+        if (managed == null) return false;
+        managed.lock().writeLock().lock();
+        try {
+            if (managed.isDeleted() || !Files.isRegularFile(file)) {
+                return true;
+            }
+            // Fix #7: Compute mtime & SHA-256 INSIDE the write lock, BEFORE loading
+            Instant diskMtime = Files.getLastModifiedTime(file).toInstant();
+            String diskSha = PersistenceService.computeSha256(file);
+
+            // Same content as loaded (our own atomic save, a touch, or an edit reverted before
+            // its reload ran): nothing to reload, but adopt the new mtime so the optimistic
+            // guard does not refuse every later write.
+            if (diskSha.equals(managed.loadedSha256())) {
+                managed.adoptMtime(diskMtime);
+                return true;
+            }
+            boolean encrypted = adapter.isEncrypted(file);
+            if (encrypted ? managed.password() == null : managed.encrypted()) {
+                return passwordChanged(managed);
+            }
+            Client reloaded;
+            try {
+                reloaded = adapter.load(file, managed.password());
+            } catch (PortfolioClientAdapter.WrongPasswordException e) {
+                return passwordChanged(managed);
+            } catch (Exception e) {
+                // Keep serving the loaded state; the notice and FILE_UNREADABLE tell the user (#224).
+                if (PersistenceService.computeSha256(file).equals(diskSha)) {
+                    managed.markUnreadable(e.getMessage(), diskSha);
+                }
+                log.error("Failed to reload portfolio '{}' after external change, keeping the last "
+                    + "loaded state: {}", existingId, e.getMessage());
+                return true;
+            }
+            if (!PersistenceService.computeSha256(file).equals(diskSha)) {
+                return true; // changed while parsing: the parse may not match diskSha; its own event reloads
+            }
+            managed.updateState(reloaded, diskMtime, diskSha);
+            log.info("Reloaded portfolio '{}' after external change (revision={})", existingId, managed.revision());
+            return true;
+        } finally {
+            managed.lock().writeLock().unlock();
+        }
+    }
+
+    /**
+     * Somebody set, changed or removed the password outside Folio. The loaded state goes, and the file is opened
+     * like a new one: saving on with the old password would undo that change. Write lock only.
+     */
+    private boolean passwordChanged(ManagedPortfolio managed) {
+        log.info("The password of portfolio '{}' was changed outside Folio", managed.fileId());
+        unregisterUnderWriteLock(managed);
+        return false;
+    }
+
+    private void registerFile(Path file, char[] given) throws IOException {
+        String fileName = file.getFileName().toString();
+        Instant diskMtime = Files.getLastModifiedTime(file).toInstant();
+        String diskSha = PersistenceService.computeSha256(file);
+        LockedFile waiting = locked.get(file);
+        String id = waiting != null ? waiting.id() : allocateFileId(file);
+        String legacyId = legacyIds.containsKey(id) ? legacyIds.get(id) : allocateLegacyFileId(file);
+        boolean encrypted = adapter.isEncrypted(file);
+        // Folio saves with the password it has: one entered for a file that is plain by now must not encrypt it.
+        char[] entered = encrypted ? given : null;
+        char[] password = entered != null ? entered : resolvePassword(id, fileName);
+        // FOLIO_FILE_PASSWORDS may still name the file by its pre-#88 id.
+        if (password == null) password = resolvePassword(legacyId, fileName);
+        if (encrypted && password == null) {
+            lock(file, id, legacyId, "it is password protected");
+            return;
+        }
+        Client client;
+        try {
+            client = adapter.load(file, password);
+        } catch (PortfolioClientAdapter.WrongPasswordException e) {
+            if (entered != null) throw e;
+            lock(file, id, legacyId, "the password in FOLIO_FILE_PASSWORDS does not open it");
+            return;
+        } catch (Exception e) {
+            if (entered == null && locked.remove(file) != null) legacyIds.remove(id); // replaced by something unreadable
+            throw e;
+        }
+        ManagedPortfolio managed = new ManagedPortfolio(id, file, encrypted, password, client, diskMtime, diskSha,
+            lastRevisions.getOrDefault(id, 0L) + 1);
+        portfolios.put(id, managed);
+        legacyIds.put(id, legacyId);
+        pathToId.put(file, id);
+        locked.remove(file);
+        log.info("Loaded portfolio '{}' from {} (base={}, securities={}, accounts={}, portfolios={})",
+            id, fileName, client.getBaseCurrency(),
+            client.getSecurities().size(), client.getAccounts().size(), client.getPortfolios().size());
+    }
+
+    private void lock(Path file, String id, String legacyId, String reason) {
+        legacyIds.put(id, legacyId);
+        if (locked.put(file, new LockedFile(id, file.getFileName().toString())) == null) {
+            log.info("Portfolio '{}' stays locked: {}. Open it in the web UI.", id, reason);
+        }
+    }
+
+    /**
+     * Opens a locked file with the password somebody entered. Folio keeps it in memory only, to save the file with it;
+     * after a restart the file is locked again. A file that is open already is answered as it is.
+     */
+    public FileSummary unlock(String fileId, char[] password) throws IOException {
+        synchronized (unlocking) { // one try at a time, so parallel ones cannot pass the limit
+            Path file = locked.entrySet().stream().filter(e -> e.getValue().id().equals(fileId))
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+            if (file == null) return summary(require(fileId).fileId());
+            String name = file.getFileName().toString();
+            if (password.length == 0) throw wrongPassword(name);
+            WrongPasswords wrong = wrongPasswords.getOrDefault(fileId, WrongPasswords.NONE);
+            long waitSeconds = Duration.between(clock.instant(), wrong.blockedUntil()).toSeconds();
+            if (waitSeconds > 0) {
+                throw new ServiceExceptions.TooManyAttemptsException(ErrorCode.FILE_PASSWORD_ATTEMPTS,
+                    Map.of("name", name, "seconds", waitSeconds),
+                    "Too many wrong passwords for '" + name + "'. Try again in " + waitSeconds + " seconds.");
+            }
+            try {
+                load(file, password);
+            } catch (PortfolioClientAdapter.WrongPasswordException e) {
+                wrongPasswords.put(fileId, wrong.oneMore(clock.instant()));
+                log.warn("Wrong password for locked portfolio '{}'", fileId);
+                throw wrongPassword(name);
+            } catch (IOException | RuntimeException e) {
+                log.error("Failed to open locked portfolio '{}': {}", fileId, e.getMessage());
+                throw new ServiceExceptions.ValidationException(ErrorCode.FILE_INVALID, Map.of(),
+                    "Not a readable Portfolio Performance file.");
+            }
+            wrongPasswords.remove(fileId);
+            return summary(require(fileId).fileId());
+        }
+    }
+
+    static ServiceExceptions.ValidationException wrongPassword(String name) {
+        return new ServiceExceptions.ValidationException(ErrorCode.FILE_PASSWORD_WRONG, Map.of("name", name),
+            "The password does not open '" + name + "'.");
+    }
+
+    /** Password protected files that are not open, by name. */
+    public List<LockedFile> lockedFiles() {
+        return locked.values().stream().sorted(Comparator.comparing(LockedFile::name)).toList();
     }
 
     private void removeFile(Path path) {
         Path normalized = path.toAbsolutePath().normalize();
         String id = pathToId.get(normalized);
         if (id == null) {
+            synchronized (registration) {
+                LockedFile gone = Files.exists(normalized) ? null : locked.remove(normalized);
+                if (gone != null) legacyIds.remove(gone.id());
+            }
             return;
         }
         ManagedPortfolio managed = portfolios.get(id);
@@ -300,7 +428,8 @@ public class PortfolioRegistry implements AutoCloseable {
     }
 
     private String allocateFileId(Path path) {
-        return unique(fileIdBase(stemOf(path)), portfolios::containsKey);
+        return unique(fileIdBase(stemOf(path)),
+            id -> portfolios.containsKey(id) || locked.values().stream().anyMatch(l -> l.id().equals(id)));
     }
 
     /** The id the pre-#88 rule would have given this file, allocated against the files registered so far. */
@@ -367,8 +496,8 @@ public class PortfolioRegistry implements AutoCloseable {
     }
 
     /** Loads a file that Folio itself just created and returns its id (null when it could not be loaded). */
-    public String register(Path path) {
-        loadOrReloadFile(path);
+    public String register(Path path, char[] password) throws IOException {
+        load(path.toAbsolutePath().normalize(), password);
         return pathToId.get(path.toAbsolutePath().normalize());
     }
 
@@ -424,7 +553,13 @@ public class PortfolioRegistry implements AutoCloseable {
         return managed;
     }
 
-    private static PortfolioNotFoundException notFound(String fileId) {
+    private dev.folio.core.CodedException notFound(String fileId) {
+        for (LockedFile file : locked.values()) {
+            if (file.id().equals(fileId)) {
+                return new ServiceExceptions.FileLockedException(ErrorCode.FILE_LOCKED, Map.of("name", file.name()),
+                    "'" + file.name() + "' is password protected and locked. Only the user can open it, in Folio's web UI.");
+            }
+        }
         return new PortfolioNotFoundException(ErrorCode.FILE_NOT_FOUND, java.util.Map.of("file", fileId),
             "No portfolio file with id '" + fileId + "' is registered.");
     }

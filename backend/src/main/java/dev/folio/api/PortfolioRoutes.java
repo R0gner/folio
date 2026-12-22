@@ -36,6 +36,7 @@ import dev.folio.core.ops.ReportingPeriodOps.ReportingPeriodsReport;
 import dev.folio.core.ops.WatchlistOps.WatchlistsReport;
 import dev.folio.core.report.TradeQuery;
 import dev.folio.service.QuoteUpdateService.QuoteRefreshResult;
+import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import io.javalin.http.Context;
 import io.javalin.http.HandlerType;
 import java.net.URLEncoder;
@@ -69,7 +70,15 @@ public class PortfolioRoutes {
         int filesLoaded
     ) {}
 
-    public record FilesResponse(List<PortfolioRegistry.FileSummary> files) {}
+    /** @param locked password protected files nobody has opened since Folio started; they have no reports until then */
+    public record FilesResponse(List<PortfolioRegistry.FileSummary> files, List<PortfolioRegistry.LockedFile> locked) {}
+
+    public record UnlockFileRequest(String password) {
+        @Override
+        public String toString() {
+            return "UnlockFileRequest[]"; // never the password
+        }
+    }
 
     private final FolioConfig config;
     private final PortfolioRegistry registry;
@@ -94,7 +103,13 @@ public class PortfolioRoutes {
             registry.count()
         )).publicRoute();
 
-        api.get("/api/v1/files", FilesResponse.class, ctx -> new FilesResponse(registry.listFiles()));
+        api.get("/api/v1/files", FilesResponse.class, ctx ->
+            new FilesResponse(registry.listFiles(), registry.lockedFiles()));
+
+        // Writes nothing, so it works in read-only mode too. Not an MCP tool: a password has no place in a chat.
+        api.post("/api/v1/files/{id}/unlock", PortfolioRegistry.FileSummary.class, ctx ->
+            registry.unlock(ctx.pathParam("id"), unlockPassword(ctx))
+        ).body(UnlockFileRequest.class);
 
         api.get("/api/v1/files/{id}/accounts", AccountsSummary.class, ctx ->
             reports(ctx).getAccounts(ctx.pathParam("id"), asOfOrTo(ctx), currency(ctx))
@@ -352,5 +367,16 @@ public class PortfolioRoutes {
                 "Missing required query parameter '" + param + "' for " + context + ".");
         }
         return val.trim();
+    }
+
+    /** Jackson quotes a malformed body in its message, and that body may be the password. */
+    private static char[] unlockPassword(Context ctx) {
+        try {
+            String password = ctx.bodyAsClass(UnlockFileRequest.class).password();
+            if (password != null) return password.toCharArray();
+        } catch (Exception e) {
+            // answered below, without the cause
+        }
+        throw new InvalidQueryException("Expected a JSON object with 'password'.");
     }
 }

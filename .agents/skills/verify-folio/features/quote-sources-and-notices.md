@@ -38,6 +38,7 @@ Preconditions:
 
 - `FOLIO_READ_ONLY=true` blocks key save/remove, the prefs import and PP login/logout (`403 read-only`); the buttons show disabled with the reason as tooltip. Key checks stay available.
 - A `file-unreadable` warning (portfolio file broken by an external edit) also lands here; it clears itself once the file loads again.
+- A `file-locked` warning (password protected file nobody has opened since the start) has the password field in its sheet; the nightly refresh skips such a file.
 
 - Never test with real API keys in screenshots.
 - Never run the PP login against a real account in automated checks; the login can only be driven up to the authorize URL.

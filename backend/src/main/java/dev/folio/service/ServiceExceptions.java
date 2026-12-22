@@ -86,6 +86,19 @@ public final class ServiceExceptions {
         }
     }
 
+    /** The file is password protected and nobody has opened it since Folio started. */
+    public static class FileLockedException extends CodedException {
+        public FileLockedException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
+    }
+
+    public static class TooManyAttemptsException extends CodedException {
+        public TooManyAttemptsException(ErrorCode code, Map<String, Object> params, String message) {
+            super(code, params, message);
+        }
+    }
+
     public static class ForbiddenOriginException extends CodedException {
         public ForbiddenOriginException(String message) {
             super(message);

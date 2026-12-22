@@ -35,7 +35,7 @@ public class NoticeService {
     public record Notice(
         String id,
         @Doc(allowed = {"quote-source-missing", "quote-source-expired", "quote-key-rejected", "quote-refresh-failed",
-            "quote-feed-discontinued", "search-source-failed", "file-unreadable"}) String kind,
+            "quote-feed-discontinued", "search-source-failed", "file-unreadable", "file-locked"}) String kind,
         @Doc(allowed = {"warning", "error"}) String severity,
         int count,
         @Nullable String sourceId,
@@ -172,6 +172,12 @@ public class NoticeService {
                     name, error, null, "Portfolio file '" + name + "' cannot be read (" + error + "). Folio shows the "
                         + "last loaded state; repair the file or restore a backup.",
                     List.of(new NoticeItem(name, error, file.fileId(), null))));
+            }
+            for (PortfolioRegistry.LockedFile file : registry.lockedFiles()) {
+                unreadable.add(new Notice("file-locked:" + file.id(), "file-locked", "warning", 1, null, file.name(), null,
+                    null, "Portfolio file '" + file.name() + "' is locked: it gets no new prices and cannot be read or "
+                        + "changed until the user enters its password in the web UI.",
+                    List.of(new NoticeItem(file.name(), null, file.id(), null))));
             }
             notices.addAll(0, unreadable);
         }

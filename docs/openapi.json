@@ -195,6 +195,14 @@
         "operationId" : "postFilesImport",
         "parameters" : [
           {
+            "name" : "password",
+            "in" : "query",
+            "description" : "Password of an encrypted file",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
             "name" : "source",
             "in" : "query",
             "description" : "Who made the change, for the audit log",
@@ -222,6 +230,10 @@
                       "contentMediaType" : "application/octet-stream"
                     },
                     "description" : "Uploaded files (several allowed)"
+                  },
+                  "password" : {
+                    "type" : "string",
+                    "description" : "Password of an encrypted file"
                   },
                   "source" : {
                     "type" : "string",
@@ -333,6 +345,9 @@
           "409" : {
             "$ref" : "#/components/responses/Conflict"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -386,6 +401,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -460,6 +478,9 @@
           },
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -546,6 +567,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -622,6 +646,9 @@
           },
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -717,6 +744,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -759,6 +789,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -828,6 +861,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -870,6 +906,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -940,6 +979,9 @@
           "409" : {
             "$ref" : "#/components/responses/Conflict"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -982,6 +1024,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -1048,6 +1093,9 @@
           },
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -1125,6 +1173,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -1168,6 +1219,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -1210,6 +1264,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -1276,6 +1333,9 @@
           },
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -1357,6 +1417,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -1396,6 +1459,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -1519,6 +1585,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -1598,6 +1667,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -1715,6 +1787,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -1965,6 +2040,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -2202,6 +2280,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -2255,6 +2336,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -2389,6 +2473,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -2502,6 +2589,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -2603,6 +2693,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -2747,6 +2840,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -2832,6 +2928,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -2910,6 +3009,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -2972,6 +3074,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -3024,6 +3129,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -3066,6 +3174,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -3132,6 +3243,9 @@
           },
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -3225,6 +3339,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -3327,6 +3444,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -3419,6 +3539,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -3513,6 +3636,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -3606,6 +3732,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -3698,6 +3827,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -3805,6 +3937,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -3847,6 +3982,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -3910,6 +4048,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -3970,6 +4111,9 @@
           "409" : {
             "$ref" : "#/components/responses/Conflict"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -4012,6 +4156,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4081,6 +4228,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -4123,6 +4273,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4177,6 +4330,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4254,6 +4410,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -4304,6 +4463,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4384,6 +4546,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4477,6 +4642,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4579,6 +4747,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4690,6 +4861,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -4732,6 +4906,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -4907,6 +5084,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -5073,6 +5253,9 @@
           "404" : {
             "$ref" : "#/components/responses/NotFound"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -5157,6 +5340,9 @@
           "422" : {
             "$ref" : "#/components/responses/Unprocessable"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -5208,6 +5394,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -5276,6 +5465,83 @@
           "409" : {
             "$ref" : "#/components/responses/Conflict"
           },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}/unlock" : {
+      "post" : {
+        "operationId" : "postFilesByIdUnlock",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnlockFileRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FileSummary"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/TooLarge"
+          },
+          "422" : {
+            "$ref" : "#/components/responses/Unprocessable"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyAttempts"
+          },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
           },
@@ -5334,6 +5600,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "423" : {
+            "$ref" : "#/components/responses/Locked"
           },
           "500" : {
             "$ref" : "#/components/responses/ServerError"
@@ -8766,10 +9035,17 @@
             "items" : {
               "$ref" : "#/components/schemas/FileSummary"
             }
+          },
+          "locked" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LockedFile"
+            }
           }
         },
         "required" : [
-          "files"
+          "files",
+          "locked"
         ]
       },
       "HealthResponse" : {
@@ -10774,6 +11050,21 @@
           }
         }
       },
+      "LockedFile" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "name"
+        ]
+      },
       "LoginCompleteRequest" : {
         "type" : "object",
         "properties" : {
@@ -10932,7 +11223,8 @@
               "quote-refresh-failed",
               "quote-feed-discontinued",
               "search-source-failed",
-              "file-unreadable"
+              "file-unreadable",
+              "file-locked"
             ]
           },
           "severity" : {
@@ -15063,6 +15355,14 @@
           "writable"
         ]
       },
+      "UnlockFileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string"
+          }
+        }
+      },
       "UpdateInput" : {
         "type" : "object",
         "properties" : {
@@ -15575,6 +15875,26 @@
       },
       "Unprocessable" : {
         "description" : "Well-formed input that fails validation",
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemDetail"
+            }
+          }
+        }
+      },
+      "Locked" : {
+        "description" : "The file is password protected and not open (see POST /api/v1/files/{id}/unlock)",
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemDetail"
+            }
+          }
+        }
+      },
+      "TooManyAttempts" : {
+        "description" : "Too many wrong passwords in a row; try again later",
         "content" : {
           "application/problem+json" : {
             "schema" : {

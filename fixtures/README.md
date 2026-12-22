@@ -18,6 +18,7 @@ B=backend/build/install/folio-backend/bin/folio-fixtures
 $B --list
 $B edge-basic --out /tmp/edge.xml [--seed 42] [--format xml|portfolio] [--as-of 2025-12-31] [--scale 1]
 $B edge-basic --out /tmp/edge-x10.xml --amount-factor 10  # amounts and share counts x10; prices, ids, texts unchanged
+$B edge-basic --out /tmp/edge.portfolio --password secret  # encrypted like PP desktop does
 $B unicode,retired,plans --out-dir /tmp/scenarios  # one <preset>.xml per preset
 ./gradlew fixtures --args="large --out /tmp/large.xml"   # without installDist
 ```
