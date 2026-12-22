@@ -8,6 +8,17 @@
  */
 export type IsoDate = string & { readonly __isoDate: true };
 
+export interface AccountCost {
+  accountUuid: string;
+  kind: 'ACCOUNT' | 'PORTFOLIO';
+  name: string;
+  paid: number;
+  refunds: number;
+  net: number;
+  count: number;
+  lastDate: IsoDate | null;
+}
+
 export interface AccountEarnings {
   accountUuid: string;
   name: string;
@@ -329,6 +340,50 @@ export interface ContributorsReport {
   securitiesGain: number;
   otherGain: number;
   contributors: Contributor[];
+}
+
+export interface CostCalendar {
+  years: CostCalendarRow[];
+  monthTotals: CostCalendarCell[];
+  grandPaid: number;
+  grandRefunds: number;
+  grandNet: number;
+  grandCount: number;
+}
+
+export interface CostCalendarCell {
+  month: number;
+  paid: number;
+  refunds: number;
+  net: number;
+  count: number;
+}
+
+export interface CostCalendarRow {
+  year: number;
+  months: CostCalendarCell[];
+  paid: number;
+  refunds: number;
+  net: number;
+  count: number;
+}
+
+export interface CostReport {
+  fileId: string;
+  filter: string;
+  currency: string;
+  kind: 'FEES' | 'TAXES';
+  from: IsoDate;
+  to: IsoDate;
+  totalPaid: number;
+  totalRefunds: number;
+  netTotal: number;
+  byMonth: MonthlyCost[];
+  byQuarter: QuarterlyCost[];
+  byYear: YearlyCost[];
+  calendar: CostCalendar;
+  bySecurity: SecurityCost[];
+  byAccount: AccountCost[];
 }
 
 export interface CreateFileRequest {
@@ -962,6 +1017,16 @@ export interface LoginStart {
   authorizeUrl: string;
 }
 
+export interface MonthlyCost {
+  year: number;
+  month: number;
+  yearMonth: string;
+  paid: number;
+  refunds: number;
+  net: number;
+  count: number;
+}
+
 export interface MonthlyEarnings {
   year: number;
   month: number;
@@ -1196,6 +1261,16 @@ export interface ProblemDetail {
   params?: Record<string, unknown>;
 }
 
+export interface QuarterlyCost {
+  year: number;
+  quarter: number;
+  yearQuarter: string;
+  paid: number;
+  refunds: number;
+  net: number;
+  count: number;
+}
+
 export interface QuarterlyEarnings {
   year: number;
   quarter: number;
@@ -1316,6 +1391,17 @@ export interface SearchSource {
   name: string;
   state: 'PENDING' | 'DONE' | 'FAILED' | 'PAUSED' | 'SKIPPED';
   hits: number;
+}
+
+export interface SecurityCost {
+  securityUuid: string;
+  name: string;
+  isin: string | null;
+  paid: number;
+  refunds: number;
+  net: number;
+  count: number;
+  lastDate: IsoDate | null;
 }
 
 export interface SecurityDividends {
@@ -1732,6 +1818,14 @@ export interface YearReturns {
   year: number;
   months: (number | null)[];
   total: number;
+}
+
+export interface YearlyCost {
+  year: number;
+  paid: number;
+  refunds: number;
+  net: number;
+  count: number;
 }
 
 export interface YearlyEarnings {

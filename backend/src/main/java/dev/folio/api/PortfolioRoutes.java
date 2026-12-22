@@ -9,6 +9,7 @@ import dev.folio.api.openapi.ApiParam;
 import dev.folio.api.openapi.ApiRouter;
 import dev.folio.core.model.CoreModels.AccountsSummary;
 import dev.folio.core.model.CoreModels.ContributorsReport;
+import dev.folio.core.model.CoreModels.CostReport;
 import dev.folio.core.model.CoreModels.DividendsReport;
 import dev.folio.core.model.CoreModels.HoldingsReport;
 import dev.folio.core.model.CoreModels.InstrumentDetail;
@@ -149,6 +150,18 @@ public class PortfolioRoutes {
         api.get("/api/v1/files/{id}/dividends", DividendsReport.class, ctx -> {
             QueryParams.Range range = range(ctx);
             return calculations.getDividends(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
+
+        api.get("/api/v1/files/{id}/fees", CostReport.class, ctx -> {
+            QueryParams.Range range = range(ctx);
+            return calculations.getFees(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
+                currency(ctx));
+        }).query(FILTER, FROM, TO, CURRENCY);
+
+        api.get("/api/v1/files/{id}/taxes", CostReport.class, ctx -> {
+            QueryParams.Range range = range(ctx);
+            return calculations.getTaxes(ctx.pathParam("id"), ctx.queryParam("filter"), range.from(), range.to(),
                 currency(ctx));
         }).query(FILTER, FROM, TO, CURRENCY);
 

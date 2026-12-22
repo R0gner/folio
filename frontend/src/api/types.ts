@@ -7,6 +7,7 @@ import type { IsoDate, PeriodState } from './generated';
 
 export type {
   AccountingRulesResponse,
+  AccountCost,
   AccountEarnings,
   AccountItem as CashAccountSummary,
   AccountMutationResponse,
@@ -26,6 +27,8 @@ export type {
   ChangesetResponse as ChangesResponse,
   Contributor,
   ContributorsReport as ContributorsResponse,
+  CostCalendarCell,
+  CostReport as CostsResponse,
   Dashboard,
   DashboardInput,
   DashboardWidget,
@@ -53,6 +56,7 @@ export type {
   LedgerPosition,
   LedgerReport as LedgerResponse,
   LoginStart,
+  MonthlyCost,
   MonthlyReturnsReport as MonthlyReturnsResponse,
   MonthlyEarnings as DividendByMonth,
   Notice as FolioNotice,
@@ -67,6 +71,7 @@ export type {
   PeriodState as ReportingPeriod,
   PricePoint,
   ProblemDetail,
+  QuarterlyCost,
   QuarterlyEarnings as DividendByQuarter,
   QuoteRefreshResult as QuoteRefreshResponse,
   QuoteSourcesStatus,
@@ -90,6 +95,7 @@ export type {
   FeedTestResult,
   ReportingPeriodsReport as ReportingPeriodsResponse,
   RestoreResult as RestoreBackupResponse,
+  SecurityCost,
   SecurityDividends as DividendBySecurity,
   SourceStatus as QuoteSource,
   TaxonomiesReport as TaxonomiesResponse,
@@ -108,6 +114,7 @@ export type {
   WatchlistState as Watchlist,
   WatchlistsReport as WatchlistsResponse,
   WriteWarning,
+  YearlyCost,
   YearlyEarnings as DividendByYear,
 } from './generated';
 

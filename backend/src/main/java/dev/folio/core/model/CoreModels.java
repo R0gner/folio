@@ -563,6 +563,100 @@ public final class CoreModels {
         double shares
     ) {}
 
+    public record CostReport(
+        String fileId,
+        String filter,
+        String currency,
+        @Doc(allowed = {"FEES", "TAXES"}) String kind,
+        LocalDate from,
+        LocalDate to,
+        double totalPaid,
+        double totalRefunds,
+        double netTotal,
+        List<MonthlyCost> byMonth,
+        List<QuarterlyCost> byQuarter,
+        List<YearlyCost> byYear,
+        CostCalendar calendar,
+        List<SecurityCost> bySecurity,
+        List<AccountCost> byAccount
+    ) {}
+
+    public record MonthlyCost(
+        int year,
+        int month,
+        String yearMonth,
+        double paid,
+        double refunds,
+        double net,
+        int count
+    ) {}
+
+    public record QuarterlyCost(
+        int year,
+        int quarter,
+        String yearQuarter,
+        double paid,
+        double refunds,
+        double net,
+        int count
+    ) {}
+
+    public record YearlyCost(
+        int year,
+        double paid,
+        double refunds,
+        double net,
+        int count
+    ) {}
+
+    public record CostCalendar(
+        List<CostCalendarRow> years,
+        List<CostCalendarCell> monthTotals,
+        double grandPaid,
+        double grandRefunds,
+        double grandNet,
+        int grandCount
+    ) {}
+
+    public record CostCalendarRow(
+        int year,
+        List<CostCalendarCell> months,
+        double paid,
+        double refunds,
+        double net,
+        int count
+    ) {}
+
+    public record CostCalendarCell(
+        int month,
+        double paid,
+        double refunds,
+        double net,
+        int count
+    ) {}
+
+    public record SecurityCost(
+        String securityUuid,
+        String name,
+        @Nullable String isin,
+        double paid,
+        double refunds,
+        double net,
+        int count,
+        @Nullable LocalDate lastDate
+    ) {}
+
+    public record AccountCost(
+        String accountUuid,
+        @Doc(allowed = {"ACCOUNT", "PORTFOLIO"}) String kind,
+        String name,
+        double paid,
+        double refunds,
+        double net,
+        int count,
+        @Nullable LocalDate lastDate
+    ) {}
+
     public record TaxonomiesReport(
         String fileId,
         String filter,

@@ -2931,15 +2931,21 @@ features:
   pp_since: vor 2021
   view:
     status: partial
-    since: 0.1.0
-    note: Dividenden+Zinsen mit Steuern/netto; keine weiteren Modi, kein Umschalter
+    since: 0.4.0
+    note: Tabs Erträge (Dividenden+Zinsen), Gebühren und Steuern (Erstattungen abgezogen); keine Sparleistung/Trade-Modus
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
   api:
     status: partial
-    since: 0.1.0
-    note: Dividenden, Zinsen, Steuern, netto; keine Gebühren, Sparleistung, Trade-Modus
+    since: 0.4.0
+    note: /dividends, /fees und /taxes (Erstattungen abgezogen); keine Sparleistung/Trade-Modus
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/payments.md'
   - 'client: PaymentsViewModel.Mode'
@@ -3041,16 +3047,19 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: partial
+    status: done
     since: 0.4.0
-    note: Dividenden, Zinsen, Steuern, Netto je Konto auf der Dividenden-Seite; Gebühren folgen separat
+    note: Dividenden/Zinsen/Steuern, Gebühren und Steuern je Konto/Depot in den Tabs auf /dividends
+    history:
+    - v: 0.4.0
+      status: partial
   edit:
     status: n/a
     since: null
   api:
-    status: partial
+    status: done
     since: 0.4.0
-    note: byAccount auf GET /dividends (Dividenden, Zinsen, Steuern, Netto); Gebühren separat
+    note: byAccount auf GET /dividends, GET /fees und GET /taxes
     history:
     - v: 0.1.0
       status: partial

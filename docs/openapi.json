@@ -1366,6 +1366,86 @@
         }
       }
     },
+    "/api/v1/files/{id}/fees" : {
+      "get" : {
+        "operationId" : "getFilesByIdFees",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "from",
+            "in" : "query",
+            "description" : "First day of the period (YYYY-MM-DD)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "to",
+            "in" : "query",
+            "description" : "Last day of the period (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CostReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/holdings" : {
       "get" : {
         "operationId" : "getFilesByIdHoldings",
@@ -3388,6 +3468,86 @@
         }
       }
     },
+    "/api/v1/files/{id}/taxes" : {
+      "get" : {
+        "operationId" : "getFilesByIdTaxes",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), a depot or cash account UUID, and/or taxonomy categories <taxonomyId>:<categoryId>, comma-separated",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "from",
+            "in" : "query",
+            "description" : "First day of the period (YYYY-MM-DD)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "to",
+            "in" : "query",
+            "description" : "Last day of the period (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CostReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/taxonomies" : {
       "get" : {
         "operationId" : "getFilesByIdTaxonomies",
@@ -4803,6 +4963,54 @@
   },
   "components" : {
     "schemas" : {
+      "AccountCost" : {
+        "type" : "object",
+        "properties" : {
+          "accountUuid" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "ACCOUNT",
+              "PORTFOLIO"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "type" : "number"
+          },
+          "refunds" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          }
+        },
+        "required" : [
+          "accountUuid",
+          "kind",
+          "name",
+          "paid",
+          "refunds",
+          "net",
+          "count",
+          "lastDate"
+        ]
+      },
       "AccountEarnings" : {
         "type" : "object",
         "properties" : {
@@ -6058,6 +6266,197 @@
           "securitiesGain",
           "otherGain",
           "contributors"
+        ]
+      },
+      "CostCalendar" : {
+        "type" : "object",
+        "properties" : {
+          "years" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CostCalendarRow"
+            }
+          },
+          "monthTotals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CostCalendarCell"
+            }
+          },
+          "grandPaid" : {
+            "type" : "number"
+          },
+          "grandRefunds" : {
+            "type" : "number"
+          },
+          "grandNet" : {
+            "type" : "number"
+          },
+          "grandCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "years",
+          "monthTotals",
+          "grandPaid",
+          "grandRefunds",
+          "grandNet",
+          "grandCount"
+        ]
+      },
+      "CostCalendarCell" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "paid" : {
+            "type" : "number"
+          },
+          "refunds" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "month",
+          "paid",
+          "refunds",
+          "net",
+          "count"
+        ]
+      },
+      "CostCalendarRow" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "months" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CostCalendarCell"
+            }
+          },
+          "paid" : {
+            "type" : "number"
+          },
+          "refunds" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "year",
+          "months",
+          "paid",
+          "refunds",
+          "net",
+          "count"
+        ]
+      },
+      "CostReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "filter" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "FEES",
+              "TAXES"
+            ]
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "totalPaid" : {
+            "type" : "number"
+          },
+          "totalRefunds" : {
+            "type" : "number"
+          },
+          "netTotal" : {
+            "type" : "number"
+          },
+          "byMonth" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MonthlyCost"
+            }
+          },
+          "byQuarter" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuarterlyCost"
+            }
+          },
+          "byYear" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/YearlyCost"
+            }
+          },
+          "calendar" : {
+            "$ref" : "#/components/schemas/CostCalendar"
+          },
+          "bySecurity" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityCost"
+            }
+          },
+          "byAccount" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AccountCost"
+            }
+          }
+        },
+        "required" : [
+          "fileId",
+          "filter",
+          "currency",
+          "kind",
+          "from",
+          "to",
+          "totalPaid",
+          "totalRefunds",
+          "netTotal",
+          "byMonth",
+          "byQuarter",
+          "byYear",
+          "calendar",
+          "bySecurity",
+          "byAccount"
         ]
       },
       "CreateFileRequest" : {
@@ -8499,6 +8898,44 @@
           "authorizeUrl"
         ]
       },
+      "MonthlyCost" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "month" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "yearMonth" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "type" : "number"
+          },
+          "refunds" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "year",
+          "month",
+          "yearMonth",
+          "paid",
+          "refunds",
+          "net",
+          "count"
+        ]
+      },
       "MonthlyEarnings" : {
         "type" : "object",
         "properties" : {
@@ -9510,6 +9947,44 @@
           "status"
         ]
       },
+      "QuarterlyCost" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quarter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "yearQuarter" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "type" : "number"
+          },
+          "refunds" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "year",
+          "quarter",
+          "yearQuarter",
+          "paid",
+          "refunds",
+          "net",
+          "count"
+        ]
+      },
       "QuarterlyEarnings" : {
         "type" : "object",
         "properties" : {
@@ -9973,6 +10448,53 @@
           "name",
           "state",
           "hits"
+        ]
+      },
+      "SecurityCost" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "isin" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "paid" : {
+            "type" : "number"
+          },
+          "refunds" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name",
+          "isin",
+          "paid",
+          "refunds",
+          "net",
+          "count",
+          "lastDate"
         ]
       },
       "SecurityDividends" : {
@@ -11782,6 +12304,35 @@
           "year",
           "months",
           "total"
+        ]
+      },
+      "YearlyCost" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "paid" : {
+            "type" : "number"
+          },
+          "refunds" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "year",
+          "paid",
+          "refunds",
+          "net",
+          "count"
         ]
       },
       "YearlyEarnings" : {

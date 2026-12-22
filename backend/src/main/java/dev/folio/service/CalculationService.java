@@ -186,6 +186,16 @@ public class CalculationService {
             client -> adapter.computeDividends(fileId, client, filter, from, to, currency));
     }
 
+    public CostReport getFees(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "fees", filter, from, to, currency, null,
+            client -> adapter.computeFees(fileId, client, filter, from, to, currency));
+    }
+
+    public CostReport getTaxes(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
+        return computeCached(fileId, "taxes", filter, from, to, currency, null,
+            client -> adapter.computeTaxes(fileId, client, filter, from, to, currency));
+    }
+
     public TaxonomiesReport getTaxonomies(String fileId, String filter, LocalDate asOf, String currency) {
         return computeCached(fileId, "taxonomies", filter, null, asOf, currency, null,
             client -> adapter.computeTaxonomies(fileId, client, filter, asOf, currency));
