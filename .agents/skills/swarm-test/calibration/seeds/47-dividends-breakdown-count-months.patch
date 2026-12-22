@@ -2,12 +2,12 @@ diff --git a/frontend/src/components/domain/EarningsBySecuritySection.tsx b/fron
 index 0000000..1111111 100644
 --- a/frontend/src/components/domain/EarningsBySecuritySection.tsx
 +++ b/frontend/src/components/domain/EarningsBySecuritySection.tsx
-@@ -101,7 +101,7 @@ export function EarningsBySecuritySection() {
-         summary={
-           <>
-             <span className="font-medium text-fg">{t('dividends.breakdownTitle')}</span>
--            {data && ` · ${data.bySecurity.length}`}
-+            {data && ` · ${data.byMonth.length}`}
-           </>
-         }
-         sort={{
+@@ -96,7 +96,7 @@ export function EarningsBySecuritySection() {
+     ),
+   });
+ 
+-  const aside = data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined;
++  const aside = data ? t('dividends.securityCount', { count: data.byMonth.length }) : undefined;
+ 
+   return (
+     <PageSection title={t('dividends.breakdownTitle')} aside={aside}>

@@ -12,6 +12,8 @@ export const FROM_TABLET = `(width >= ${BREAKPOINT_REM.tablet}rem)`;
 export const BELOW_TABLET = `(width < ${BREAKPOINT_REM.tablet}rem)`;
 /** Tailwind `lg`: two panes side by side (`SplitView`, `MaskLayout`). */
 export const FROM_DESKTOP = `(width >= ${BREAKPOINT_REM.desktop}rem)`;
+/** Tailwind `xl`: wide desktop where secondary columns and full-precision matrix totals fit. */
+export const FROM_WIDE = `(width >= ${BREAKPOINT_REM.wide}rem)`;
 
 /** One-off check in an event handler or effect; components that render by it use `useMediaQuery`. */
 export const matchesMedia = (query: string): boolean => window.matchMedia(query).matches;

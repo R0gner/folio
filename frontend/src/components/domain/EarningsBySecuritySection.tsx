@@ -83,7 +83,7 @@ export function EarningsBySecuritySection() {
       <>
         <div className="text-sm font-medium text-fg truncate">{sec.name}</div>
         <div className="text-xs text-fg-muted truncate tabular-nums">
-          {sec.paymentsCount} {t('dividends.payments')}
+          {t('dividends.paymentsSummary', { count: sec.paymentsCount })}
           {sec.lastPaymentDate ? ` · ${formatDate(sec.lastPaymentDate, locale)}` : ''}
         </div>
       </>
@@ -95,15 +95,14 @@ export function EarningsBySecuritySection() {
     ),
   });
 
+  const aside = data ? t('dividends.securityCount', { count: data.bySecurity.length }) : undefined;
+
   return (
-    <PageSection>
+    <PageSection title={t('dividends.breakdownTitle')} aside={aside}>
       <ListHeader
-        summary={
-          <>
-            <span className="font-medium text-fg">{t('dividends.breakdownTitle')}</span>
-            {data && ` · ${data.bySecurity.length}`}
-          </>
-        }
+        className="md:hidden border-t border-b-0 border-border"
+        sticky={false}
+        summary={t('list.sort')}
         sort={{
           state: sort,
           options: [
@@ -126,6 +125,7 @@ export function EarningsBySecuritySection() {
           prefetchRow={(sec) => prefetchSecurity(sec.securityUuid)}
           getRowAriaLabel={(sec) => sec.name}
           emptyTitle={t('dividends.empty')}
+          borderedTop
           compact
         />
       ) : (

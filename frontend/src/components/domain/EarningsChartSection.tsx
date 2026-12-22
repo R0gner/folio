@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { DividendBarChart, type EarningsGroupMode } from '@/components/charts/DividendBarChart';
 import { PageSection } from '@/components/layout/Page';
-import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent, CardTitle } from '@/components/ui/Card';
 import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -24,8 +24,9 @@ export function EarningsChartSection() {
   const hasInterest = (data?.totalInterest ?? 0) !== 0;
 
   return (
-    <PageSection className="overflow-visible">
-      <CardHeader>
+    <PageSection
+      className="overflow-visible"
+      title={
         <div className="flex flex-wrap items-center gap-3">
           <CardTitle>{t('dividends.chartTitle')}</CardTitle>
           <div className="flex items-center gap-3 text-xs text-fg-muted">
@@ -41,6 +42,8 @@ export function EarningsChartSection() {
             )}
           </div>
         </div>
+      }
+      aside={
         <SegmentedControl
           value={groupMode}
           onValueChange={setGroupMode}
@@ -51,7 +54,8 @@ export function EarningsChartSection() {
             { value: 'annual', label: t('dividends.annual') },
           ]}
         />
-      </CardHeader>
+      }
+    >
       <CardContent
         className={`px-1 pb-2.5 md:px-4 md:pb-4 transition-opacity duration-150 ${
           dividendsQuery.isPlaceholderData ? 'opacity-80' : 'opacity-100'

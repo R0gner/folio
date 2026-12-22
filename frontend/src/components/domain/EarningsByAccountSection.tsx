@@ -126,7 +126,7 @@ export function EarningsByAccountSection() {
       <>
         <div className="text-sm font-medium text-fg truncate">{acc.name}</div>
         <div className="text-xs text-fg-muted truncate tabular-nums">
-          {acc.paymentsCount} {t('dividends.payments')}
+          {t('dividends.paymentsSummary', { count: acc.paymentsCount })}
           {acc.lastPaymentDate ? ` · ${formatDate(acc.lastPaymentDate, locale)}` : ''}
         </div>
       </>
@@ -145,15 +145,14 @@ export function EarningsByAccountSection() {
     ),
   });
 
+  const aside = data ? t('dividends.accountCount', { count: data.byAccount.length }) : undefined;
+
   return (
-    <PageSection>
+    <PageSection title={t('dividends.accountBreakdownTitle')} aside={aside}>
       <ListHeader
-        summary={
-          <>
-            <span className="font-medium text-fg">{t('dividends.accountBreakdownTitle')}</span>
-            {data && ` · ${data.byAccount.length}`}
-          </>
-        }
+        className="md:hidden border-t border-b-0 border-border"
+        sticky={false}
+        summary={t('list.sort')}
         sort={{
           state: sort,
           options: [
@@ -176,6 +175,7 @@ export function EarningsByAccountSection() {
           onRowClick={(acc) => openAccount(acc.accountUuid)}
           getRowAriaLabel={(acc) => acc.name}
           emptyTitle={t('dividends.empty')}
+          borderedTop
           compact
         />
       ) : (

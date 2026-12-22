@@ -40,9 +40,11 @@ describe('formatCurrency', () => {
     expect(plain(formatCurrency(-5, 'EUR', 'en', { signed: true }))).toBe('-€5.00');
     expect(plain(formatCurrency(0, 'EUR', 'en', { signed: true }))).toBe('€0.00');
   });
-  test('compact', () => {
+  test('compact and whole', () => {
     expect(formatCurrency(1_234_567, 'USD', 'en', { compact: true })).toBe('$1.2M');
     expect(plain(formatCurrency(1_234_567, 'USD', 'de', { compact: true }))).toBe('1,2 Mio. $');
+    expect(plain(formatCurrency(1234.56, 'EUR', 'en', { whole: true }))).toBe('€1,235');
+    expect(plain(formatCurrency(1234.56, 'EUR', 'de', { whole: true }))).toBe('1.235 €');
   });
   test('missing values show a dash', () => {
     expect(formatCurrency(null, 'EUR', 'en')).toBe('—');
