@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { DraftConflict } from '@/components/maintenance/DraftConflict';
 import { PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +11,8 @@ import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { SplitView, TabletBack } from '@/components/ui/SplitView';
+import type { DraftGuard } from '@/hooks/useDraft';
+import { useGuardedSave } from '@/hooks/useGuardedSave';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useReportUnsavedEdits } from '@/hooks/useUnsavedEdits';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -89,6 +92,8 @@ export function EditorPane({
   headerActions,
   children,
   onSubmit,
+  draft,
+  fileId,
   dirty,
   isNew,
   saving,
@@ -110,6 +115,10 @@ export function EditorPane({
   headerActions?: ReactNode;
   children: ReactNode;
   onSubmit: () => void;
+  /** The draft of a stored object: a save then stops when an edited field was changed elsewhere meanwhile. */
+  draft?: DraftGuard;
+  /** File the object belongs to, when that is not the selected one. */
+  fileId?: string;
   dirty: boolean;
   isNew: boolean;
   saving: boolean;
@@ -136,6 +145,9 @@ export function EditorPane({
   const { t } = useTranslation();
   // A mask reached by link while Folio takes no writes (read-only, demo) shows why and saves nothing.
   const writeLock = useWriteLockReason();
+  const guard = isNew ? undefined : draft;
+  const guarded = useGuardedSave(guard, onSubmit, fileId);
+  const busy = saving || guarded.checking;
   const isEmbedded = variant === 'embedded';
   const ready = canSave && !blocked;
   const blockedId = `${formId}-blocked`;
@@ -170,7 +182,7 @@ export function EditorPane({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            if (!writeLock && !saving && ready && (dirty || isNew)) onSubmit();
+            if (!writeLock && !busy && ready && (dirty || isNew)) guarded.save();
           }}
           className="px-3.5 py-4 md:px-5 flex flex-col gap-4"
         >
@@ -180,13 +192,12 @@ export function EditorPane({
           <fieldset disabled={Boolean(writeLock)} className="m-0 min-w-0 space-y-4 border-0 p-0">
             {children}
           </fieldset>
-          {mutation.isError && (
-            // Sticks above the action bar, so it is in view however long the form is. Scrolling to it is not enough:
-            // next to a longer list this pane is sticky and does not move with the page.
-            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 rounded-xl bg-surface">
-              <MutationError mutation={mutation} onReload={onReload} />
-            </div>
-          )}
+          {/* Sticks above the action bar, so it is in view however long the form is. Scrolling to it is not enough:
+              next to a longer list this pane is sticky and does not move with the page. */}
+          <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 rounded-xl bg-surface empty:hidden">
+            {guard && !writeLock && <DraftConflict guard={guard} saving={busy} canSave={ready} onSaveAnyway={onSubmit} />}
+            <MutationError mutation={mutation} onReload={onReload} />
+          </div>
         </form>
         {/* Phones: the bar is fixed to the screen bottom (sticky would ride up with the page's bottom padding
             once scrolled to the end), unless more content follows. */}
@@ -213,14 +224,14 @@ export function EditorPane({
           )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {(dirty || isNew) && (
-              <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving}>
+              <Button type="button" variant="secondary" onClick={onDiscard} disabled={busy}>
                 {isNew ? t('data.cancel') : t('data.discard')}
               </Button>
             )}
             <Button
               type="submit"
               form={formId}
-              busy={saving}
+              busy={busy}
               disabled={Boolean(writeLock) || !ready || (!dirty && !isNew)}
               title={writeLock ?? blocked}
               aria-describedby={blocked && !writeLock ? blockedId : undefined}

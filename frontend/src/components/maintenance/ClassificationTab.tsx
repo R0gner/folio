@@ -3,6 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { StructureTaxonomy } from '@/api/types';
+import { DraftConflict } from '@/components/maintenance/DraftConflict';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -10,6 +11,7 @@ import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/component
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Notice } from '@/components/ui/Notice';
 import { useDraft } from '@/hooks/useDraft';
+import { useGuardedSave } from '@/hooks/useGuardedSave';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDataChangesMutation, useTaxonomyStructureQuery, useWriteLockReason } from '@/hooks/useQueries';
 import { dataTaxonomyPath } from '@/lib/routes';
@@ -97,6 +99,18 @@ function AssignmentForm({
     sum <= 10000;
   const dirty = draft.dirty;
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  const save = () =>
+    draft.save(mutation, [
+      {
+        op: 'taxonomy.assign',
+        input: {
+          taxonomyId: taxonomy.id,
+          assignments: [{ uuid, categories: rows.map((r, i) => ({ categoryId: r.categoryId, weight: weights[i] ?? 10000 })) }],
+        },
+      },
+    ]);
+  const guarded = useGuardedSave(draft, save);
+  const saving = mutation.isPending || guarded.checking;
   const free = Math.max(0, 10000 - sum);
 
   return (
@@ -156,24 +170,14 @@ function AssignmentForm({
             <span className="flex-1" />
             {dirty && (
               <>
-                <Button variant="secondary" size="sm" onClick={() => draft.reset()}>
+                <Button variant="secondary" size="sm" disabled={saving} onClick={() => draft.reset()}>
                   {t('data.discard')}
                 </Button>
                 <Button
                   size="sm"
-                  busy={mutation.isPending}
+                  busy={saving}
                   disabled={!valid}
-                  onClick={() =>
-                    draft.save(mutation, [
-                      {
-                        op: 'taxonomy.assign',
-                        input: {
-                          taxonomyId: taxonomy.id,
-                          assignments: [{ uuid, categories: rows.map((r, i) => ({ categoryId: r.categoryId, weight: weights[i] ?? 10000 })) }],
-                        },
-                      },
-                    ])
-                  }
+                  onClick={guarded.save}
                 >
                   {t('data.save')}
                 </Button>
@@ -183,6 +187,7 @@ function AssignmentForm({
         )}
         {sum > 10000 && <p className="text-xs text-negative">{t('data.taxonomies.overAllocated')}</p>}
         {weights.some((w) => w === 0) && <p className="text-xs text-fg-muted">{t('data.taxonomies.zeroShare')}</p>}
+        {!writeLock && <DraftConflict guard={draft} saving={saving} canSave={valid} onSaveAnyway={save} />}
         <MutationError mutation={mutation} />
       </div>
     </PageSection>
