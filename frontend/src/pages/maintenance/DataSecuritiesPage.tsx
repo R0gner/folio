@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw } from 'lucide-react';
+import { CalendarClock, CandlestickChart, FileText, FlaskConical, PieChart, Plus, RefreshCw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentMetadata, PricePoint, SecurityEventInfo } from '@/api/types';
 import { ClassificationTab } from '@/components/maintenance/ClassificationTab';
+import { FindSourceStep } from '@/components/maintenance/FindSourceStep';
 import { EditorPane, FieldRow, MaskLayout, NoteField, NumberField } from '@/components/maintenance/MaskLayout';
 import { SecurityOfferStep } from '@/components/maintenance/SecurityOfferStep';
 import { SecuritySearchStep } from '@/components/maintenance/SecuritySearchStep';
@@ -46,8 +47,8 @@ import { currencyOptions } from '@/lib/currencies';
 import { asIsoDate } from '@/lib/dates';
 import { splitRatio } from '@/lib/splitRatio';
 import { formatDate, formatPrice } from '@/lib/format';
-import { prefillFrom, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
-import { SECURITY_EDIT_TABS, dataSecurityPath, type SecurityEditTab } from '@/lib/routes';
+import { feedDraftKey, prefillFrom, withWatchlist, type SecurityPrefill } from '@/lib/securitySearch';
+import { SECURITY_EDIT_TABS, dataSecurityPath, findSourcePath, type SecurityEditTab } from '@/lib/routes';
 
 /** Select value for "latest quote from the historical feed" (PP stores an empty latest feed). */
 const SAME_FEED = '__same';
@@ -60,9 +61,10 @@ const byName = (a: InstrumentMetadata, b: InstrumentMetadata) =>
  * Securities management: every security of the file with its master data, quote feeds, prices and events.
  * There is no view of all securities elsewhere (holdings show positions only), so this mask has its own
  * sidebar entry. List on the left, the editor of the selected security on the right from 1024 px. `create`
- * shows a step of "New security" there instead: the online search, one hit, or the empty form.
+ * shows a step of "New security" there instead: the online search, one hit, or the empty form. `findSource`
+ * shows the search for a quote source of the selected security.
  */
-export function DataSecuritiesPage({ create }: { create?: 'search' | 'hit' | 'manual' }) {
+export function DataSecuritiesPage({ create, findSource }: { create?: 'search' | 'hit' | 'manual'; findSource?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { target, key = '' } = useParams<{ target: string; key: string }>();
@@ -109,6 +111,7 @@ export function DataSecuritiesPage({ create }: { create?: 'search' | 'hit' | 'ma
                     key={target}
                     target={target}
                     tab={tab}
+                    findSource={findSource}
                     onTab={(next) => navigate(dataSecurityPath(target, next), { replace: true })}
                     instruments={data.instruments}
                     onDeleted={() => navigate(dataSecurityPath(), { replace: true })}
@@ -210,12 +213,14 @@ function SecurityList({
 function SecurityEditor({
   target,
   tab,
+  findSource,
   onTab,
   instruments,
   onDeleted,
 }: {
   target: string;
   tab: SecurityEditTab;
+  findSource?: boolean;
   onTab: (tab: SecurityEditTab) => void;
   instruments: readonly InstrumentMetadata[];
   onDeleted: () => void;
@@ -226,6 +231,7 @@ function SecurityEditor({
   if (!security) {
     return <MutationError mutation={{ isError: true, error: new Error(t('data.securities.notFound')) }} />;
   }
+  if (findSource) return <FindSourceStep security={security} />;
   const selectTab = (next: SecurityEditTab) => {
     onTab(next);
     if (matchesMedia(BELOW_TABLET) && tabsAnchorRef.current) {
@@ -441,6 +447,7 @@ interface FeedValues {
 function QuotesTab({ security }: { security: InstrumentMetadata }) {
   const { t } = useTranslation();
   const { selectedFileId, locale } = usePortfolio();
+  const navigate = useNavigate();
   const feedsQuery = useQuoteFeedsQuery();
   const mutation = useDataChangesMutation();
   const test = useTestQuoteFeedMutation();
@@ -456,7 +463,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
     }),
     [security],
   );
-  const draft = useDraft<FeedValues>(`folio.draft.${selectedFileId}.feed.${security.uuid}`, stored);
+  const draft = useDraft<FeedValues>(feedDraftKey(selectedFileId, security.uuid), stored);
   const v = draft.values;
   const urlBased = (id: string) => feeds.find((f) => f.id === id)?.urlBased ?? false;
   // Saved feeds that PP no longer ships still show by their id.
@@ -556,6 +563,10 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           {feedSelect('feed', t('data.securities.feed'), t('data.securities.feedHint'))}
           {feedSelect('latestFeed', t('data.securities.latestFeed'), liveHint)}
         </FieldRow>
+        <Button type="button" variant="secondary" size="sm" onClick={() => navigate(findSourcePath(security.uuid))}>
+          <Search className="h-3.5 w-3.5" aria-hidden="true" />
+          {t('findSource.open')}
+        </Button>
         {(urlBased(v.feed) || urlBased(v.latestFeed)) && (
           <FieldRow>
             {urlBased(v.feed) ? urlField('feedUrl') : <div />}

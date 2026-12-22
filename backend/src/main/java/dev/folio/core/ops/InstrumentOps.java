@@ -440,8 +440,8 @@ public final class InstrumentOps {
         return feed != null ? feed.getName() : id;
     }
 
-    /** Master data compared before/after {@code instrument.update} to record which fields changed. */
-    private static java.util.Map<String, Object> masterData(Security sec) {
+    /** Master data compared before/after a change to record which fields changed. */
+    static java.util.Map<String, Object> masterData(Security sec) {
         java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("name", sec.getName());
         m.put("isin", sec.getIsin());

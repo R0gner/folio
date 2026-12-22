@@ -13,6 +13,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
   - **Create by hand** (`/data/securities/manual?q=…`): the empty form with MANUAL quotes, with the searched text already in the field it fits.
   - `Create` sends one changeset: `instrument.createFromSearch` (or `instrument.create` by hand), plus `watchlist.update` when a watchlist is chosen.
 - `security-feeds` (tab `Quotes` / `Kurse`, `?tab=quotes`) picks the historical and latest quote feed from PP core's list (`GET /api/v1/quote-feeds`; latest can be "same as historical"). URL-based feeds (HTML table, JSON) get a URL field. `Test` downloads with the unsaved settings and changes nothing (`POST /instruments/test-feed`). Save writes `instrument.update` with `fetchQuotes`.
+- `security-find-source` (`Find a matching source` / `Passende Quelle suchen` on the `Quotes` tab, `/data/securities/{uuid}/source`) asks every search source for the security by its ISIN, else its ticker, and shows venue and quote source with last price, chart and `(current source)`, as in `New security`. Only venues in the security's currency are listed, its own first. `Use this source` writes `instrument.setQuoteSource` and goes back to the tab: feed, feed settings and ticker change, stored prices and a separate live source stay, new quotes load in the background. Refused, with nothing changed: no quotes, another currency, or a price more than twice or less than half the last stored close. A security without ISIN and ticker gets a button to its master data instead.
 - `security-prices` lists the stored prices newest first:
   - The `Add price` / `Kurs hinzufügen` row adds one close (`instrument.setPrices`). On a date that already has a price, a hint says it will be overwritten and the button reads `Overwrite` / `Überschreiben`.
   - Clicking a close edits it in place: Enter or leaving the field saves, Escape cancels.
@@ -25,7 +26,7 @@ The "Securities" / "Wertpapiere" mask (`/data/securities`) is the one place that
 
 - Sidebar: `Manage` / `Verwaltung` → `Securities` / `Wertpapiere`. The section is collapsed by default; the open page's entry stays visible.
 - Security page (`/securities/{uuid}`): ⋯ → `Edit security`.
-- Deep links: `/data/securities/{uuid}`, `?tab=quotes|events`, `/data/securities/new` and `/data/securities/manual`.
+- Deep links: `/data/securities/{uuid}`, `?tab=quotes|events`, `/data/securities/{uuid}/source`, `/data/securities/new` and `/data/securities/manual`.
 - Watchlist: `Add security` → `Search online for “…”`; the new security lands on that watchlist and the watchlist opens again.
 - Booking and savings plan mask: `Security` → `Search online for “…”`; import: a row under `Not in this file yet`. Both come back with the security.
 
@@ -41,6 +42,7 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 - **Split.** On the `Events` tab of a held security, enter a date after its last booking, type `Stock split`, ratio `2:1`, press `Apply split` and confirm. `GET /holdings` shows twice the shares at half the price and the same market value.
 - **New, by hand.** Open `/data/securities/new`, press `Create by hand`, enter Name `Test AG` and ISIN `DE0001234567`, then press `Create`. The URL becomes `/data/securities/{new uuid}`; Back leads to the list.
 - **New, by search.** The sources are on the internet, so the smoke (`npm run e2e -- --only /data/securities`) drives it with the answers in `frontend/scripts/search-fixtures.mjs`. With internet access: type `Bayer`, open a result, compare the preselected venue and source, press `Create`.
+- **Find a source.** Open a security's `Quotes` tab and press `Find a matching source`; the smoke does it with mocked answers (`npm run e2e -- --only /data/securities`). With internet access: Mercedes-Benz in `sample.xml` lists XETRA first with `Portfolio Performance (built-in) (current source)`; pick `Yahoo Finance`, press `Use this source`. The tab shows `Yahoo Finance`, the close of 2022-02-01 is still in the price table, and newer closes appear after some seconds.
 - **From the security page.** Open `/securities/{uuid}`, then ⋯ (`Actions`) → `Edit security`. The URL becomes `/data/securities/{uuid}`.
 - **Read-only.** With `FOLIO_READ_ONLY=true` the sidebar entry is gone. A deep link shows the read-only notice; there is no Save, no price form and no event form, and `New security` shows only the notice, no search.
 

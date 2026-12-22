@@ -61,9 +61,9 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { to: '/taxonomies', labelKey: 'nav.taxonomies', icon: PieChart, section: 'analysis' },
   { to: '/dividends', labelKey: 'nav.dividends', icon: Coins, section: 'analysis' },
   { to: '/trades', labelKey: 'nav.trades', icon: TrendingUp, section: 'analysis' },
+  { to: '/plans', labelKey: 'nav.plans', icon: CalendarSync, section: 'analysis' },
   { to: '/data/securities', labelKey: 'nav.dataSecurities', icon: Layers, section: 'data', writeOnly: true, editing: true },
   { to: '/data/taxonomies', labelKey: 'nav.dataTaxonomies', icon: Tags, section: 'data', writeOnly: true, editing: true },
-  { to: '/data/plans', labelKey: 'nav.dataPlans', icon: CalendarSync, section: 'data', writeOnly: true, editing: true },
   { to: '/data/dashboards', labelKey: 'nav.dataDashboards', icon: PanelsTopLeft, section: 'data', writeOnly: true, editing: true },
   { to: '/data/files', labelKey: 'nav.dataFiles', icon: FolderOpen, section: 'data', writeOnly: true, editing: true },
   { to: '/activity', labelKey: 'nav.activity', icon: History, section: 'data' },
@@ -121,11 +121,12 @@ const DETAIL_ROUTES: readonly DetailRoute[] = [
   { pattern: /^\/securities\/.+/, parent: '/holdings', sharedEntity: true },
   { pattern: /^\/holdings\/.+/, parent: '/holdings', sharedEntity: true },
   { pattern: /^\/accounts\/.+/, parent: '/accounts' },
+  { pattern: /^\/plans\/.+/, parent: '/plans' },
   // Masks without an analysis counterpart of their own: opened from ⋯ menus, they belong to the view they edit.
   { pattern: /^\/data\/transactions\/.+/, parent: '/transactions' },
   { pattern: /^\/data\/accounts(\/.*)?$/, parent: '/accounts' },
   { pattern: /^\/data\/securities\/.+/, parent: '/data/securities' },
-  { pattern: /^\/data\/plans\/.+/, parent: '/data/plans' },
+  { pattern: /^\/data\/plans(\/.*)?$/, parent: '/plans' },
   { pattern: /^\/data\/files\/.+/, parent: '/data/files' },
   { pattern: /^\/data\/dashboards\/.+/, parent: '/data/dashboards' },
   { pattern: /^\/data\/taxonomies\/.+/, parent: '/data/taxonomies' },
@@ -162,12 +163,14 @@ export interface ResolvedRoute {
  */
 export type TopBarScope = 'analysis' | 'object' | 'app';
 const ANALYSIS_PATHS = ['/', '/holdings', '/transactions', '/accounts', PERFORMANCE_PATH, '/taxonomies', '/dividends', '/trades', '/dashboards'];
+/** Lists that follow the filters while a page of one entry shows all of it. */
+const ANALYSIS_LIST_PATHS = ['/plans'];
 const APP_PATHS = ['/settings', '/activity', NOTICES_PATH];
 
 export function topBarScope(pathname: string): TopBarScope {
   const under = (base: string) => (base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(`${base}/`));
   if (APP_PATHS.some(under)) return 'app';
-  return ANALYSIS_PATHS.some(under) ? 'analysis' : 'object';
+  return ANALYSIS_LIST_PATHS.includes(pathname) || ANALYSIS_PATHS.some(under) ? 'analysis' : 'object';
 }
 
 function navFor(path: string): NavRoute | undefined {
@@ -222,6 +225,11 @@ export function dataSecurityPath(target?: string, tab?: SecurityEditTab): string
   return tab && tab !== 'master' ? `/data/securities/${target}?tab=${tab}` : `/data/securities/${target}`;
 }
 
+/** Search for a quote source of a security of the file. */
+export function findSourcePath(uuid: string): string {
+  return `/data/securities/${uuid}/source`;
+}
+
 /** What the "New security" pages carry from step to step, in the URL so that a reload keeps it. */
 export interface NewSecurityParams {
   /** The search text (search page), or what to start the empty form with (by hand). */
@@ -272,6 +280,11 @@ export function isAppPath(path: string): boolean {
 /** Files mask (`new` creates or imports one). */
 export function dataFilePath(target?: string): string {
   return target ? `/data/files/${encodeURIComponent(target)}` : '/data/files';
+}
+
+/** Savings plan with its bookings; plans are addressed by their unique name. */
+export function planPath(name: string): string {
+  return `/plans/${encodeURIComponent(name)}`;
 }
 
 /** Savings plan mask; plans are addressed by their unique name under `edit/`, so a plan named "new" still

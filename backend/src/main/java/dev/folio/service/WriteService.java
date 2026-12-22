@@ -103,7 +103,7 @@ public class WriteService {
         this.benchmarks = new BenchmarkService(registry);
         this.readAdapter = readAdapter;
         this.catalog = new OperationCatalog(writeAdapter, new PortfolioImportAdapter(),
-            (offer, manualQuotes) -> requireSearch().resolve(offer, manualQuotes));
+            this::requireSearch);
         this.executor = new MutationExecutor(config, registry, readAdapter, persistence, calculations, auditLog, catalog);
     }
 

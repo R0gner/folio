@@ -4,8 +4,6 @@ import type { PriceChartOptions } from '@/components/charts/priceChartOptions';
 import { MARKER_STYLES, PURCHASE_LINE_COLOR } from '@/components/charts/priceMarkers';
 import { BottomSheet } from '@/components/ui/Dialog';
 import { Switch } from '@/components/ui/Switch';
-import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { areAmountsHidden } from '@/lib/format';
 
 const glyph = (kind: keyof typeof MARKER_STYLES) => <span style={{ color: MARKER_STYLES[kind].color }}>{MARKER_STYLES[kind].glyph}</span>;
 
@@ -32,14 +30,9 @@ export function PriceChartOptionsSheet({
   hasPosition: boolean;
 }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
   const hints: Partial<Record<keyof PriceChartOptions, string>> = {
     logScale: t('instrument.chartOption.logScaleHint'),
-    purchasePrice: areAmountsHidden(locale)
-      ? t('instrument.chartOption.purchasePriceHidden')
-      : hasPosition
-        ? undefined
-        : t('instrument.chartOption.purchasePriceNone'),
+    purchasePrice: hasPosition ? undefined : t('instrument.chartOption.purchasePriceNone'),
   };
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={t('instrument.chartOptions')}>

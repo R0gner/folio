@@ -509,11 +509,14 @@ export function useInfiniteTransactionsQuery(params: {
   type?: string;
   search?: string;
   securityUuid?: string;
+  /** Name of a savings plan: everything it booked, whatever the filter. */
+  plan?: string;
   sortBy?: string;
   sortDir?: 'asc' | 'desc';
   pageSize?: number;
 }) {
-  const { selectedFileId, filter, currency } = usePortfolio();
+  const { selectedFileId, filter: chosen, currency } = usePortfolio();
+  const filter = params.plan === undefined ? chosen : 'all';
   const { authenticated } = useAuth();
   const pageSize = params.pageSize ?? 50;
 
@@ -526,6 +529,7 @@ export function useInfiniteTransactionsQuery(params: {
       params.type,
       params.search,
       params.securityUuid,
+      params.plan,
       params.sortBy,
       params.sortDir,
       pageSize,
@@ -538,6 +542,7 @@ export function useInfiniteTransactionsQuery(params: {
         type: params.type,
         search: params.search,
         securityUuid: params.securityUuid,
+        plan: params.plan,
         sortBy: params.sortBy,
         sortDir: params.sortDir,
         limit: pageSize,
@@ -822,6 +827,19 @@ export function useTransactionDraftQuery(uuid: string | undefined, live = true) 
     queryFn: () => api.getTransactionDraft(selectedFileId!, uuid!),
     enabled: live && Boolean(selectedFileId && uuid) && authenticated,
     retry: (count, error) => !isPermanentError(error) && count < 2,
+  });
+}
+
+/** Savings plans with amounts per month; `filter` replaces the one chosen in the app. */
+export function usePlansOverviewQuery(filterOverride?: string) {
+  const { selectedFileId, filter: chosen, currency } = usePortfolio();
+  const { authenticated } = useAuth();
+  const filter = filterOverride ?? chosen;
+  return useQuery({
+    queryKey: ['plans-overview', selectedFileId, filter, currency],
+    queryFn: () => api.getPlansOverview(selectedFileId!, { filter, currency }),
+    enabled: Boolean(selectedFileId) && authenticated,
+    placeholderData: keepPreviousData,
   });
 }
 

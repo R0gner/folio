@@ -810,15 +810,16 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: 'Kurse-Tab: „Passende Quelle suchen“ nach ISIN oder Ticker, alle Suchquellen, mit Kursvorschau; einzeln, nicht für mehrere auf einmal'
   api:
     status: partial
     since: 0.3.4
-    note: Kursquellen je Börse über /search/securities/{ISIN}, mit Kursvorschau; nur einzeln, übernehmen per instrument.update ohne Feed-Properties
+    note: Kursquellen je Börse über /search/securities/s~{uuid}, mit Kursvorschau; ab 0.4.0 übernehmen per instrument.setQuoteSource mit Feed-Properties; nur einzeln
   sources:
   - 'client: FindQuoteProviderDialog'
-  - 'folio: /files/{id}/search/securities/{key}'
+  - 'folio: /files/{id}/search/securities/{key}, instrument.setQuoteSource'
 - id: KUR-08
   area: KUR
   name: 'Kursquelle: PP-Kursdienst'
@@ -2020,9 +2021,9 @@ features:
   weight: 2
   pp_since: vor 2021
   view:
-    status: partial
-    since: 0.3.0
-    note: Liste in der Sparplan-Maske (Name, Wertpapier/Art, Intervall, Betrag; nächste/letzte Ausführung im Editor)
+    status: done
+    since: 0.4.0
+    note: Seite Sparpläne; dazu Summe pro Monat, bisher gebucht und Kachel
   edit:
     status: n/a
     since: null
@@ -2106,9 +2107,9 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: bisher nur über die API
+    status: done
+    since: 0.4.0
+    note: Seite des Sparplans
   edit:
     status: n/a
     since: null

@@ -371,6 +371,11 @@ public class SecuritySearchService implements OfferResolver, AutoCloseable {
     /** Recent quotes of an offer; what goes wrong at the feed is reported in {@code errors}. */
     public QuotePreview preview(String fileId, String offerId) {
         registry.require(fileId);
+        return quotes(offerId);
+    }
+
+    @Override
+    public QuotePreview quotes(String offerId) {
         return preview(find(offerId), offerId.trim());
     }
 

@@ -26,7 +26,7 @@
     "mobile": "Mobile navigation",
     "dataSecurities": "Securities",
     "dataTaxonomies": "Classifications",
-    "dataPlans": "Savings plans",
+    "plans": "Savings plans",
     "dataFiles": "Files",
     "dashboard": "Dashboard",
     "dataDashboards": "Dashboards"
@@ -304,6 +304,10 @@
         "name": "Payment calendar",
         "description": "Earnings by month and year, full width"
       },
+      "plans": {
+        "name": "Savings plans",
+        "description": "The next bookings, with the amount per month"
+      },
       "heading": {
         "name": "Heading",
         "description": "Divides the dashboard into sections"
@@ -327,7 +331,8 @@
       "securities_other": "{{count}} securities",
       "kind": "Show",
       "compare": "Return, compared",
-      "costMethod": "Cost method"
+      "costMethod": "Cost method",
+      "plans": "{{count}} savings plans"
     },
     "kpis": {
       "totalValue": "Total value",
@@ -453,7 +458,6 @@
       "events": "Events (splits, notes)",
       "purchasePrice": "Avg. purchase price",
       "purchasePriceNone": "No open position",
-      "purchasePriceHidden": "Hidden while amounts are hidden",
       "logScale": "Logarithmic scale",
       "logScaleHint": "Equal percentage changes have equal height"
     },
@@ -625,6 +629,38 @@
     "sellWithoutHoldings": "sold more than held",
     "transferWithoutHoldings": "transferred out more than held"
   },
+  "plans": {
+    "title": "Savings plans",
+    "manage": "Manage savings plans",
+    "edit": "Edit savings plan",
+    "count_one": "{{count}} savings plan",
+    "count_other": "{{count}} savings plans",
+    "noneActive": "No active savings plans",
+    "empty": "No savings plans for the selected filter",
+    "perMonth": {
+      "PURCHASE_OR_DELIVERY": "Purchases per month",
+      "DEPOSIT": "Deposits per month",
+      "REMOVAL": "Withdrawals per month",
+      "INTEREST": "Interest per month"
+    },
+    "monthly": "{{amount}} per month",
+    "interval": "Interval",
+    "next": "Next booking",
+    "last": "Last booking",
+    "booked": "Booked so far",
+    "bookedShort": "{{amount}} so far",
+    "due": "Due",
+    "dormant": "Dormant",
+    "dormantTitle": "Dormant savings plans",
+    "dormantHint": "Overdue by more than one interval. They do not count towards the monthly amounts.",
+    "details": "Details",
+    "account": "Depot · account",
+    "auto": "Automatic, once due",
+    "manual": "By hand",
+    "booking": "Booking",
+    "bookings": "Bookings",
+    "noBookings": "This savings plan has not booked anything yet."
+  },
   "auth": {
     "title": "Sign in to Folio",
     "description": "Enter your instance password to access your portfolios.",
@@ -748,6 +784,8 @@
       "instrument_create_other": "{{count}} securities created",
       "instrument_createFromSearch_one": "Security created",
       "instrument_createFromSearch_other": "{{count}} securities created",
+      "instrument_setQuoteSource_one": "Quote source changed",
+      "instrument_setQuoteSource_other": "Quote source of {{count}} securities changed",
       "instrument_update_one": "Security changed",
       "instrument_update_other": "{{count}} securities changed",
       "instrument_delete_one": "Security deleted",
@@ -1318,6 +1356,8 @@
     "search-source-unavailable": "{{source}} did not answer. Please try again in a moment.",
     "search-currency-required": "No source states the currency of “{{name}}”. Please choose one.",
     "search-currency-mismatch": "“{{name}}” is quoted in {{expected}} here, not in {{currency}}.",
+    "quote-source-empty": "{{source}} has no quotes for “{{name}}”.",
+    "quote-source-price-differs": "The quotes of {{source}} are far from the stored ones. It is probably another security.",
     "quote-source-unknown": "Folio does not know this quote source.",
     "quote-key-empty": "Please enter a key.",
     "prefs-no-keys": "The file holds no API key. Expected Portfolio Performance's {{file}} with keys entered.",
@@ -1660,7 +1700,6 @@
       "deleteText": "The depots and accounts stay. Dashboards that use this group lose their filter; in Portfolio Performance they then show everything."
     },
     "plans": {
-      "title": "Savings plans",
       "new": "New savings plan",
       "selectHint": "Select a savings plan",
       "none": "No savings plans",
@@ -1858,6 +1897,20 @@
     "currencyHint": "The quote source does not state it. A wrong currency makes every value wrong. London mostly quotes in pence (GBX).",
     "watchlist": "Watchlist",
     "noWatchlist": "None"
+  },
+  "findSource": {
+    "open": "Find a matching source",
+    "title": "Find quote source",
+    "hint": "Stored prices stay, new ones are added. Only venues in the currency of the security are listed.",
+    "current": "{{name}} (current source)",
+    "take": "Use this source",
+    "isCurrent": "This is the current source.",
+    "noQuotes": "This source has no quotes.",
+    "otherCurrency": "Quotes in {{quoted}}, security in {{currency}}",
+    "noneIn": "No venue in {{currency}} found",
+    "lastClose": "Last price {{price}} on {{date}}",
+    "noIdentifier": "Folio searches by ISIN or ticker. This security has neither.",
+    "toMasterData": "Enter ISIN"
   },
   "securityPicker": {
     "search": "Search security",

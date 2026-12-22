@@ -31,6 +31,8 @@ export function routes(ids) {
     ...(ids.security ? [`/securities/${ids.security}`, `/securities/${ids.security}?tab=dividends`] : []),
     // Mask editors (#492): new and existing objects, so a broken or unguarded editor fails here.
     '/data/transactions/new',
+    ...(ids.plan ? [`/plans/${encodeURIComponent(ids.plan)}`, `/data/plans/edit/${encodeURIComponent(ids.plan)}`] : []),
+    '/data/plans',
     '/data/plans/new',
     '/data/accounts',
     '/data/accounts/new-account',
@@ -88,6 +90,28 @@ export async function api(baseUrl, p) {
   return res.json();
 }
 
+/** Writes operations to a file of an instance the script started. */
+export async function change(baseUrl, fileId, changes) {
+  const res = await fetch(`${baseUrl}/api/v1/files/${fileId}/changes`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ changes }),
+  });
+  if (!res.ok) throw new Error(`could not prepare ${fileId}: HTTP ${res.status} ${await res.text()}`);
+}
+
+/** Savings plans in every state (the presets end in the past, so theirs are all dormant); returns the first one's name. */
+export async function createPlans(baseUrl, fileId, account) {
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const plan = (name, start, extra) => ({ op: 'plan.create', input: { name, type: 'DEPOSIT', accountUuid: account, start, amount: 250, ...extra } });
+  await change(baseUrl, fileId, [
+    plan('Smoke/test plan', day(10)),
+    plan('Smoke test due', day(-3), { intervalWeeks: 2 }),
+    plan('Smoke test dormant', '2024-01-02', { type: 'REMOVAL' }),
+  ]);
+  return 'Smoke/test plan';
+}
+
 /** Fixed, so that two instances have the same page. */
 const DASHBOARD_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -104,7 +128,7 @@ export async function createDashboard(baseUrl, fileId, depot) {
     tile('allocation', 6),
     tile('holdings', 6),
     tile('heading', 12, { title: 'Earnings' }),
-    ...[['earningsChart', 6], ['earningsList', 6], ['earningsCalendar', 12], ['costsChart', 12], ['monthly', 12], ['contributors', 12], ['calculation', 6], ['watchlist', 6]].map(([type, width]) => tile(type, width)),
+    ...[['earningsChart', 6], ['earningsList', 6], ['earningsCalendar', 12], ['costsChart', 12], ['monthly', 12], ['contributors', 12], ['calculation', 6], ['watchlist', 6], ['plans', 6]].map(([type, width]) => tile(type, width)),
     tile('performance', 12, { options: { mode: 'compare' } }),
     tile('note', 12, { options: { text: 'Two\nlines' } }),
     tile('from-the-future', 12),
@@ -120,11 +144,12 @@ export async function createDashboard(baseUrl, fileId, depot) {
 
 /** First account, depot, held security, and taxonomy category of a file, for the detail routes. */
 export async function detailIds(baseUrl, fileId) {
-  const [accounts, holdings, structure, groups] = await Promise.all([
+  const [accounts, holdings, structure, groups, { plans }] = await Promise.all([
     api(baseUrl, `/files/${fileId}/accounts`),
     api(baseUrl, `/files/${fileId}/holdings`),
     api(baseUrl, `/files/${fileId}/taxonomy-structure`),
     api(baseUrl, `/files/${fileId}/client-filters`),
+    api(baseUrl, `/files/${fileId}/plans`),
   ]);
   const tax = structure.taxonomies?.find((t) => t.categories?.length > 0);
   return {
@@ -132,6 +157,7 @@ export async function detailIds(baseUrl, fileId) {
     depot: accounts.portfolios[0]?.uuid,
     security: holdings.holdings[0]?.securityUuid,
     taxonomy: tax?.id,
+    plan: plans[0]?.name,
     category: tax?.categories[0]?.id,
     group: groups.filters[0]?.uuid,
     file: fileId,

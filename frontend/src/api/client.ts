@@ -42,6 +42,7 @@ import type {
   QuoteFeedList,
   QuotePreview,
   TaxonomyStructure,
+  PlansOverview,
   PlansReport,
   FeedTestInput,
   FeedTestResult,
@@ -599,6 +600,8 @@ export const api = {
     params?: CommonQueryParams & {
       type?: string;
       securityUuid?: string;
+      /** Name of a savings plan: only what it booked. */
+      plan?: string;
       search?: string;
       sortBy?: string;
       sortDir?: 'asc' | 'desc';
@@ -688,6 +691,7 @@ export const api = {
         currency: params?.currency,
         type: params?.type,
         securityUuid: params?.securityUuid,
+        plan: params?.plan,
         search: params?.search,
         sortBy: params?.sortBy,
         sortDir: params?.sortDir,
@@ -913,6 +917,13 @@ export const api = {
     request<TransactionDraft>(`/files/${encodeURIComponent(fileId)}/transactions/${encodeURIComponent(uuid)}`),
 
   /** Every taxonomy's category tree with weights, notes and all assignments (classification masks). */
+  /** Plans with their amount per month, status and what they booked so far. */
+  getPlansOverview: (fileId: string, params?: CommonQueryParams) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<PlansOverview>(`files/${encodeURIComponent(fileId)}/plans-overview.json`)
+      : request<PlansOverview>(
+          `/files/${encodeURIComponent(fileId)}/plans/overview${buildQuery({ filter: params?.filter, currency: params?.currency })}`,
+        ),
   getPlans: (fileId: string) => request<PlansReport>(`/files/${encodeURIComponent(fileId)}/plans`),
   getTaxonomyStructure: (fileId: string) =>
     request<TaxonomyStructure>(`/files/${encodeURIComponent(fileId)}/taxonomy-structure`),

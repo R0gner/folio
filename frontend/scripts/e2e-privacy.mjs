@@ -12,7 +12,7 @@
  * must differ, else the check is blind.
  */
 import { chromium } from 'playwright-core';
-import { api, createDashboard, detailIds, executablePath, launch, openShareImage, routes, settler } from './e2e-shared.mjs';
+import { api, change, createDashboard, detailIds, executablePath, launch, openShareImage, routes, settler } from './e2e-shared.mjs';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--scenario');
@@ -191,15 +191,6 @@ function leaks(a, b) {
     const shape = s.replace(PERCENT, '%');
     return !own.length || !others.some((o) => o.replace(PERCENT, '%') === shape && percents(o).every((p, i) => Math.abs(p.value - own[i].value) <= p.step * 1.01));
   });
-}
-
-async function change(baseUrl, fileId, changes) {
-  const res = await fetch(`${baseUrl}/api/v1/files/${fileId}/changes`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ changes }),
-  });
-  if (!res.ok) throw new Error(`could not prepare ${fileId}: HTTP ${res.status} ${await res.text()}`);
 }
 
 /**

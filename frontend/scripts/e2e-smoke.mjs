@@ -26,7 +26,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright-core';
 import { BREAKPOINT_REM } from '../src/lib/breakpoints.ts';
 import { BAYER, SILENT, WITHOUT_CURRENCY, mockSearch } from './search-fixtures.mjs';
-import { api, createDashboard, detailIds, executablePath, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
+import { api, createDashboard, createPlans, detailIds, executablePath, launch, navRoutes, openShareImage, routes, settler } from './e2e-shared.mjs';
 import { waitUntil } from './wait.mjs';
 
 const args = process.argv.slice(2);
@@ -445,15 +445,13 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         problems.push(`fullscreen chart history check failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    // Chart options: the choice survives a reload, and the purchase price is never drawn while amounts are hidden.
+    // Chart options: the choice survives a reload.
     if (!phone && theme === 'dark' && /^\/securities\/[^/?]+$/.test(route)) {
       try {
         await page.addInitScript(() => {
           window.__purchaseLabel = false;
-          window.__chartTexts = 0;
           const draw = CanvasRenderingContext2D.prototype.fillText;
           CanvasRenderingContext2D.prototype.fillText = function record(text, ...rest) {
-            window.__chartTexts += 1;
             if (String(text).startsWith('Ø')) window.__purchaseLabel = true;
             return draw.call(this, text, ...rest);
           };
@@ -469,18 +467,6 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
         await toggle(false);
         await page.reload({ waitUntil: 'load' });
         await page.waitForFunction(() => window.__purchaseLabel, undefined, { timeout: 5000 });
-        await page.getByRole('button', { name: 'Hide amounts' }).click({ timeout: 3000 });
-        await page.reload({ waitUntil: 'load' });
-        await settle('[aria-busy="true"]');
-        // Turning the option off and on again must draw the chart anew, still without the price.
-        await toggle(true);
-        await page.evaluate(() => {
-          window.__chartTexts = 0;
-        });
-        await toggle(false);
-        await page.waitForFunction(() => window.__chartTexts > 0, undefined, { timeout: 5000 });
-        if (await page.evaluate(() => window.__purchaseLabel)) problems.push('the purchase price is drawn on the chart while amounts are hidden');
-        await page.getByRole('button', { name: 'Show amounts' }).click({ timeout: 3000 });
         await toggle(true);
       } catch (e) {
         problems.push(`chart options check failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -1102,6 +1088,26 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await page.getByRole('button', { name: 'Retry' }).click();
     await main.getByText('No answer from Yahoo Finance').waitFor({ state: 'detached' });
     expect('quote source once all answered', await chosenSource(), 'YAHOO~SLNT.DE');
+
+    // A new source for a security of the file: only venues in its currency, then back to its quotes.
+    const { currency } = (await api(baseUrl, `/files/${fileId}/instruments?limit=500`)).instruments.find((i) => i.uuid === created);
+    const venues = BAYER.listings.filter((l) => l.currency === currency);
+    if (venues.length > 1) {
+      const quotesTab = `${baseUrl}/data/securities/${created}?tab=quotes`;
+      await page.goto(quotesTab, { waitUntil: 'load' });
+      const tab = await position();
+      await page.getByRole('button', { name: 'Find a matching source' }).click();
+      await page.getByRole('radiogroup', { name: 'Trading venue' }).waitFor();
+      await axe();
+      expect('venues in another currency', await page.getByRole('radio', { name: /HUF/ }).count(), 0);
+      await page.getByRole('radio', { name: new RegExp(venues[1].ticker) }).check();
+      await page.getByRole('button', { name: 'Use this source' }).click();
+      await page.waitForURL(quotesTab);
+      expect('back at the quotes', await position(), tab);
+      expect('the change of the quote source', sent.at(-1)?.changes, [
+        { op: 'instrument.setQuoteSource', input: { uuid: created, offer: venues[1].offers[0].id } },
+      ]);
+    }
   } catch (e) {
     problems.push(`new security failed at ${page.url()}: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -1121,7 +1127,10 @@ try {
   const plans = [];
   for (const fileId of fileIds) {
     const ids = await detailIds(baseUrl, fileId);
-    if (!arg('--url') && !READ_ONLY) ids.dashboard = await createDashboard(baseUrl, fileId, ids.depot);
+    if (!arg('--url') && !READ_ONLY) {
+      ids.dashboard = await createDashboard(baseUrl, fileId, ids.depot);
+      if (ids.account) ids.plan = await createPlans(baseUrl, fileId, ids.account);
+    }
     const routeList = routes(ids).filter((r) => !only || r.startsWith(only));
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);

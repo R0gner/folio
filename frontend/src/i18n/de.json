@@ -26,7 +26,7 @@
     "mobile": "Mobile Navigation",
     "dataSecurities": "Wertpapiere",
     "dataTaxonomies": "Klassifizierungen",
-    "dataPlans": "Sparpläne",
+    "plans": "Sparpläne",
     "dataFiles": "Dateien",
     "dashboard": "Dashboard",
     "dataDashboards": "Dashboards"
@@ -304,6 +304,10 @@
         "name": "Zahlungskalender",
         "description": "Erträge je Monat und Jahr, volle Breite"
       },
+      "plans": {
+        "name": "Sparpläne",
+        "description": "Die nächsten Buchungen mit dem Betrag pro Monat"
+      },
       "heading": {
         "name": "Überschrift",
         "description": "Gliedert das Dashboard in Abschnitte"
@@ -327,7 +331,8 @@
       "securities_other": "{{count}} Wertpapiere",
       "kind": "Zeigen",
       "compare": "Rendite im Vergleich",
-      "costMethod": "Kostenmethode"
+      "costMethod": "Kostenmethode",
+      "plans": "{{count}} Sparpläne"
     },
     "kpis": {
       "totalValue": "Gesamtwert",
@@ -453,7 +458,6 @@
       "events": "Ereignisse (Splits, Notizen)",
       "purchasePrice": "Ø Einstandskurs",
       "purchasePriceNone": "Kein offener Bestand",
-      "purchasePriceHidden": "Ausgeblendet, solange Beträge verborgen sind",
       "logScale": "Logarithmische Skala",
       "logScaleHint": "Gleiche prozentuale Änderungen sind gleich hoch"
     },
@@ -625,6 +629,38 @@
     "sellWithoutHoldings": "mehr verkauft als im Bestand",
     "transferWithoutHoldings": "mehr ausgebucht als im Bestand"
   },
+  "plans": {
+    "title": "Sparpläne",
+    "manage": "Sparpläne verwalten",
+    "edit": "Sparplan bearbeiten",
+    "count_one": "{{count}} Sparplan",
+    "count_other": "{{count}} Sparpläne",
+    "noneActive": "Keine aktiven Sparpläne",
+    "empty": "Keine Sparpläne für den gewählten Filter",
+    "perMonth": {
+      "PURCHASE_OR_DELIVERY": "Käufe pro Monat",
+      "DEPOSIT": "Einlagen pro Monat",
+      "REMOVAL": "Entnahmen pro Monat",
+      "INTEREST": "Zinsen pro Monat"
+    },
+    "monthly": "{{amount}} pro Monat",
+    "interval": "Intervall",
+    "next": "Nächste Buchung",
+    "last": "Letzte Buchung",
+    "booked": "Bisher gebucht",
+    "bookedShort": "bisher {{amount}}",
+    "due": "Fällig",
+    "dormant": "Ruht",
+    "dormantTitle": "Ruhende Sparpläne",
+    "dormantHint": "Mehr als ein Intervall überfällig. Sie zählen nicht in die Beträge pro Monat.",
+    "details": "Eckdaten",
+    "account": "Depot · Konto",
+    "auto": "Automatisch, sobald fällig",
+    "manual": "Von Hand",
+    "booking": "Buchung",
+    "bookings": "Buchungen",
+    "noBookings": "Dieser Sparplan hat noch nichts gebucht."
+  },
   "auth": {
     "title": "Bei Folio anmelden",
     "description": "Geben Sie das Passwort Ihrer Instanz ein, um auf Ihre Portfolios zuzugreifen.",
@@ -748,6 +784,8 @@
       "instrument_create_other": "{{count}} Wertpapiere angelegt",
       "instrument_createFromSearch_one": "Wertpapier angelegt",
       "instrument_createFromSearch_other": "{{count}} Wertpapiere angelegt",
+      "instrument_setQuoteSource_one": "Kursquelle gewechselt",
+      "instrument_setQuoteSource_other": "Kursquelle von {{count}} Wertpapieren gewechselt",
       "instrument_update_one": "Wertpapier geändert",
       "instrument_update_other": "{{count}} Wertpapiere geändert",
       "instrument_delete_one": "Wertpapier gelöscht",
@@ -1318,6 +1356,8 @@
     "search-source-unavailable": "{{source}} antwortet nicht. Bitte gleich noch einmal versuchen.",
     "search-currency-required": "Keine Quelle nennt die Währung von „{{name}}“. Bitte eine auswählen.",
     "search-currency-mismatch": "„{{name}}“ wird hier in {{expected}} gehandelt, nicht in {{currency}}.",
+    "quote-source-empty": "{{source}} liefert keine Kurse für „{{name}}“.",
+    "quote-source-price-differs": "Die Kurse von {{source}} weichen stark von den gespeicherten ab. Wahrscheinlich ist es ein anderes Wertpapier.",
     "quote-source-unknown": "Diese Kursquelle kennt Folio nicht.",
     "quote-key-empty": "Bitte einen API-Key eingeben.",
     "prefs-no-keys": "In der Datei steht kein API-Key. Erwartet wird {{file}} aus Portfolio Performance, mit eingetragenen Keys.",
@@ -1660,7 +1700,6 @@
       "deleteText": "Die Depots und Konten bleiben. Dashboards mit dieser Gruppe verlieren ihren Filter; in Portfolio Performance zeigen sie dann alles."
     },
     "plans": {
-      "title": "Sparpläne",
       "new": "Neuer Sparplan",
       "selectHint": "Sparplan auswählen",
       "none": "Keine Sparpläne",
@@ -1858,6 +1897,20 @@
     "currencyHint": "Die Kursquelle nennt sie nicht. Eine falsche Währung macht alle Werte falsch. London notiert meist in Pence (GBX).",
     "watchlist": "Watchlist",
     "noWatchlist": "Keine"
+  },
+  "findSource": {
+    "open": "Passende Quelle suchen",
+    "title": "Kursquelle suchen",
+    "hint": "Gespeicherte Kurse bleiben, neue kommen dazu. Zur Auswahl stehen nur Handelsplätze in der Währung des Wertpapiers.",
+    "current": "{{name}} (jetzige Quelle)",
+    "take": "Übernehmen",
+    "isCurrent": "Das ist die jetzige Quelle.",
+    "noQuotes": "Diese Quelle liefert keine Kurse.",
+    "otherCurrency": "Kurse in {{quoted}}, Wertpapier in {{currency}}",
+    "noneIn": "Kein Handelsplatz in {{currency}} gefunden",
+    "lastClose": "Letzter Kurs {{price}} am {{date}}",
+    "noIdentifier": "Folio sucht nach ISIN oder Ticker. Dieses Wertpapier hat beides nicht.",
+    "toMasterData": "ISIN eintragen"
   },
   "securityPicker": {
     "search": "Wertpapier suchen",

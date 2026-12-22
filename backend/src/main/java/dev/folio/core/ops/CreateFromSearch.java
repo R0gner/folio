@@ -14,6 +14,7 @@ import dev.folio.core.search.ResolvedOffer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityProperty;
@@ -43,11 +44,11 @@ final class CreateFromSearch {
     /** @param quotesPending the historical quotes are being loaded in the background and arrive with a later revision */
     public record Created(SecurityInfo security, boolean quotesPending) {}
 
-    static Operation<Input> operation(OfferResolver offers) {
+    static Operation<Input> operation(Supplier<? extends OfferResolver> offers) {
         return Operation.of("instrument.createFromSearch", "Create a security from an offer of the security search, "
                 + "with the feed settings Portfolio Performance uses. Its historical quotes load in the background afterwards.",
             Input.class, "INSTRUMENT_CREATED",
-            in -> offers.resolve(Inputs.required(in.offer(), "offer"), Boolean.TRUE.equals(in.manualQuotes())),
+            in -> offers.get().resolve(Inputs.required(in.offer(), "offer"), Boolean.TRUE.equals(in.manualQuotes())),
             (client, in, ctx) -> apply(client, in, ctx, (ResolvedOffer) ctx.prepared()));
     }
 

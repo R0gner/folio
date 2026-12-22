@@ -61,8 +61,8 @@ Use the cheapest layer that can answer a **data or validation** question, in thi
   actions; `edit` (light accent) = Edit; `danger` (red text) = Delete trigger; `dangerSolid` (filled red) = final
   destructive confirmation inside `ConfirmDialog` only; `ghost` = icon buttons and subtle inline actions.
 - **Action placement (Analysis views vs. Maintenance masks)**:
-  - **Analysis pages** (`/`, `/holdings`, `/accounts`, `/transactions`, `/trades`, `/dividends`, `/allocation`,
-    `/performance`): contextual actions belong in the topbar `⋯` menu — no filled "New …" button or FAB.
+  - **Analysis pages** (`/`, `/holdings`, `/accounts`, `/transactions`, `/trades`, `/dividends`, `/plans`,
+    `/taxonomies`, `/performance`): contextual actions belong in the topbar `⋯` menu — no filled "New …" button or FAB.
   - **Editing / Maintenance pages** (`/watchlists`, `/data/securities`, `/data/plans`, `/data/taxonomies`,
     `/data/files`, `/data/accounts`): actions belong **visibly** in the header, list, form, or action bar
     (`PrimaryAction`/FAB for New, visible Delete/Switch/Download/Save) — NOT hidden inside a `⋯` menu.

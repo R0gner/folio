@@ -1,8 +1,8 @@
 package dev.folio.core.live;
 
+import dev.folio.core.PpNumberUtil;
 import dev.folio.core.QuoteRequests;
 import dev.folio.core.search.QuoteProbe;
-import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,10 +20,6 @@ public final class YahooCheck {
     public static final String NO_QUOTE = GapReason.NO_QUOTE.id();
     public static final String OTHER_CURRENCY = "other-currency";
     public static final String PRICE_DIFFERS = "price-differs";
-
-    /** Further apart than any security moves in {@link #RECENT_DAYS}, splits aside. */
-    private static final double LARGEST_FACTOR = 2;
-    private static final int RECENT_DAYS = 30;
 
     private YahooCheck() {}
 
@@ -56,9 +52,8 @@ public final class YahooCheck {
         if (!QuoteProbe.fits(security.getCurrencyCode(), quote.currency())) return OTHER_CURRENCY;
         List<SecurityPrice> closes = security.getPrices();
         if (closes.isEmpty()) return null;
-        SecurityPrice last = closes.get(closes.size() - 1);
-        if (last.getValue() <= 0 || ChronoUnit.DAYS.between(last.getDate(), quote.price().getDate()) > RECENT_DAYS) return null;
-        double factor = quote.price().getValue() / (double) last.getValue();
-        return factor > LARGEST_FACTOR || factor < 1 / LARGEST_FACTOR ? PRICE_DIFFERS : null;
+        SecurityPrice price = quote.price();
+        return QuoteProbe.plausible(closes.get(closes.size() - 1), price.getDate(), PpNumberUtil.quoteValue(price.getValue()))
+            ? null : PRICE_DIFFERS;
     }
 }

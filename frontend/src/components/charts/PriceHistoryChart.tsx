@@ -3,7 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import type { InstrumentTransaction, IsoDate, PricePoint, SecurityEventInfo } from '@/api/types';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
-import { areAmountsHidden, formatPrice, formatPriceAxis } from '@/lib/format';
+import { formatPrice, formatPriceAxis } from '@/lib/format';
 import { EChart } from './EChart';
 import type { ECharts } from './echartsCore';
 import { estimatedAxisWidth, timeAxisLabels } from './timeAxis';
@@ -50,8 +50,7 @@ export function PriceHistoryChart({
     const surfaceBg = theme === 'dark' ? '#12141a' : '#ffffff';
     const { dates, closes, markers: allMarkers } = buildPriceAxis(prices, transactions, events);
     const markers = allMarkers.filter((m) => options[MARKER_STYLES[m.kind].option]);
-    // What the user paid is personal, unlike the price itself.
-    const purchase = options.purchasePrice && !areAmountsHidden(locale) ? purchasePrice : null;
+    const purchase = options.purchasePrice ? purchasePrice : null;
     const values = prices.map((p) => p.close);
     const log = options.logScale ? logAxis([...closes, ...markers.map((m) => m.markerY), purchase]) : null;
     const firstValue = values.length > 0 ? values[0] : 0;

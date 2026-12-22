@@ -83,7 +83,8 @@ public final class SearchModels {
     /**
      * A quote feed that serves a listing.
      *
-     * @param id opaque handle for the quote preview and for {@code instrument.createFromSearch}; it carries
+     * @param id opaque handle for the quote preview, {@code instrument.createFromSearch} and
+     *           {@code instrument.setQuoteSource}; it carries
      *           everything needed to repeat the lookup, so it outlives the server's cache
      */
     public record QuoteOffer(

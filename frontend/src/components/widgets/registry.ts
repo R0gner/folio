@@ -14,6 +14,7 @@ import { noteWidget } from './NoteWidget';
 import { performanceWidget } from './PerformanceWidget';
 import { securityPerformanceWidget } from './SecurityPerformanceWidget';
 import { watchlistWidget } from './WatchlistWidget';
+import { plansWidget } from './PlansWidget';
 import type { WidgetDefinition } from './widget';
 
 /**
@@ -34,6 +35,7 @@ const WIDGETS = {
   watchlist: watchlistWidget,
   earningsList: earningsListWidget,
   earningsCalendar: earningsCalendarWidget,
+  plans: plansWidget,
   heading: headingWidget,
   note: noteWidget,
 } satisfies Record<keyof typeof en.dashboards.widgets, WidgetDefinition>;
