@@ -84,7 +84,9 @@ function routes(ids) {
     '/data/securities/manual',
     ...(ids.file ? [`/data/files/${encodeURIComponent(ids.file)}`] : []),
     '/data/dashboards/new',
-    ...(ids.dashboard ? [`/dashboards/${ids.dashboard}`, `/data/dashboards/edit/${ids.dashboard}`] : []),
+    ...(ids.dashboard
+      ? [`/dashboards/${ids.dashboard}`, ...['', '/add', '/settings', '/tile/allocation-6'].map((level) => `/data/dashboards/edit/${ids.dashboard}${level}`)]
+      : []),
     '/data/taxonomies/new',
     ...(ids.taxonomy ? [`/data/taxonomies/${ids.taxonomy}`] : []),
     ...(ids.taxonomy && ids.category ? [`/data/taxonomies/${ids.taxonomy}?category=${ids.category}`] : []),
@@ -907,6 +909,74 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
  * quote source back to that watchlist, from a booking mask and from an import and back, and a security whose
  * currency nobody states.
  */
+/**
+ * Arranging tiles under real input: a finger on the handle of the phone's list and of the tablet's grid, the
+ * mouse anywhere on a tile, the arrow keys; then Undo after removing one, and Discard. Nothing is saved.
+ */
+async function checkDashboardEditor(browser, baseUrl, fileId, id) {
+  const combo = async (name, viewport, touch) => {
+    const context = await browser.newContext({ viewport, isMobile: name === 'phone', hasTouch: touch, locale: 'en-US', reducedMotion: 'reduce' });
+    await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const problems = [];
+    page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+    page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+    const items = page.getByRole('list', { name: 'Tiles' }).getByRole('listitem');
+    const handle = (i) => items.nth(i).getByRole('button').first();
+    const order = () => items.getByRole('button', { name: /^Move / }).evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')));
+    const expectOrder = async (what, expected) => {
+      const actual = await order();
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) problems.push(`${what}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+    };
+    const drag = async (from, to) => {
+      if (!touch) {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        await page.mouse.up();
+        return;
+      }
+      const cdp = await context.newCDPSession(page);
+      const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      await send('touchStart', [from]);
+      for (let i = 1; i <= 8; i++) await send('touchMove', [{ x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 }]);
+      await send('touchEnd', []);
+    };
+    const middle = async (locator) => {
+      const box = await locator.boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    try {
+      await page.goto(`${baseUrl}/data/dashboards/edit/${id}`, { waitUntil: 'load' });
+      await items.first().waitFor();
+      const start = await order();
+      const first = await items.first().boundingBox();
+      await drag(await middle(touch ? handle(3) : items.nth(3).getByRole('button').last()), { x: first.x + 5, y: first.y + 5 });
+      const dragged = [start[3], ...start.slice(0, 3), ...start.slice(4)];
+      await expectOrder('dragged the fourth tile to the front', dragged);
+      await handle(0).press('ArrowDown');
+      await expectOrder('moved it back one place by keyboard', [dragged[1], dragged[0], ...dragged.slice(2)]);
+      await items.first().getByRole('button').last().click();
+      await page.getByRole('button', { name: 'Remove tile' }).click();
+      await expectOrder('removed the first tile', [dragged[0], ...dragged.slice(2)]);
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await expectOrder('brought it back', [dragged[1], dragged[0], ...dragged.slice(2)]);
+      await page.getByRole('button', { name: 'Discard' }).click();
+      await expectOrder('discarded', start);
+    } catch (e) {
+      problems.push(`dashboard editor: ${e.message}`);
+    }
+    await context.close();
+    return { route: '/data/dashboards/edit/:id', combo: `${name} arranging`, problems, violations: [] };
+  };
+  return Promise.all([
+    combo('phone', { width: 375, height: 812 }, true),
+    combo('tablet', { width: 768, height: 1024 }, true),
+    combo('desktop', { width: 1280, height: 900 }, false),
+  ]);
+}
+
 async function checkNewSecurity(browser, baseUrl, fileId, created) {
   const { watchlists } = await api(baseUrl, `/files/${fileId}/watchlists`);
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
@@ -1060,12 +1130,12 @@ try {
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }
-    plans.push({ fileId, routeList, security: ids.security });
+    plans.push({ fileId, routeList, security: ids.security, dashboard: ids.dashboard });
   }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const { fileId, routeList, security } of plans) {
+  for (const { fileId, routeList, security, dashboard } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
     const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
     const [perCombo, ...others] = await Promise.all([
@@ -1073,6 +1143,7 @@ try {
       checkMaskDetailHeaders(browser, baseUrl, fileId, maskRoutes),
       checkTabletShell(browser, baseUrl, fileId, routeList.filter((r) => NAV.includes(r))),
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
+      dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
     ]);
     const combined = [...perCombo.flat(), ...others.flat()];
     results.push(...combined.map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));

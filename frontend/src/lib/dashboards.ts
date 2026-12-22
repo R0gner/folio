@@ -4,7 +4,9 @@ import { timeframeStart, todayIsoDate } from '@/lib/dates';
 /** Widths a tile can have, in columns of twelve: ¼, ⅓, ½, ⅔ and the full row. */
 export type WidgetWidth = 3 | 4 | 6 | 8 | 12;
 
-const TIMEFRAME_KEYS: readonly TimeframeKey[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
+export const WIDTH_LABELS: Record<WidgetWidth, string> = { 3: '¼', 4: '⅓', 6: '½', 8: '⅔', 12: '1/1' };
+
+export const TIMEFRAME_KEYS: readonly TimeframeKey[] = ['1M', '3M', 'YTD', '1Y', '3Y', '5Y', 'MAX'];
 
 export interface TilePlacement {
   /** Phones: columns of two. Only ¼ tiles stand side by side. */
@@ -64,7 +66,12 @@ export function parseFilter(filter: string): { depot: string; categories: string
   return { depot: parts.find((p) => !p.includes(':')) ?? 'all', categories: parts.filter((p) => p.includes(':')) };
 }
 
-export const DASHBOARD_TEMPLATES = ['overview', 'keyFigures', 'earnings'] as const;
+/** The filter value of one account or depot (or `all`) and categories; the reverse of `parseFilter`. */
+export function filterValue(depot: string, categories: readonly string[]): string {
+  return [...(depot === 'all' ? [] : [depot]), ...categories].join(',') || 'all';
+}
+
+export const DASHBOARD_TEMPLATES = ['overview', 'keyFigures', 'earnings', 'empty'] as const;
 export type DashboardTemplate = (typeof DASHBOARD_TEMPLATES)[number];
 
 type Tile = [type: string, width: WidgetWidth, options?: Record<string, string>];
@@ -83,6 +90,7 @@ const TEMPLATE_TILES: Record<DashboardTemplate, Tile[]> = {
     'maxDrawdown', 'volatility', 'fees', 'taxes',
   ].map(kpi),
   earnings: ['dividends', 'interest', 'realizedGain', 'unrealizedGain'].map(kpi),
+  empty: [],
 };
 
 function newWidgetId(): string {
@@ -90,17 +98,14 @@ function newWidgetId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** A new tile that follows the dashboard in everything. */
+export function newWidget(type: string, width: WidgetWidth, options: Record<string, string> = {}): DashboardWidget {
+  return { id: newWidgetId(), type, width, title: null, period: null, filter: null, options };
+}
+
 /** Tiles of a new dashboard made from a template. */
 export function templateWidgets(template: DashboardTemplate): DashboardWidget[] {
-  return TEMPLATE_TILES[template].map(([type, width, options = {}]) => ({
-    id: newWidgetId(),
-    type,
-    width,
-    title: null,
-    period: null,
-    filter: null,
-    options,
-  }));
+  return TEMPLATE_TILES[template].map((tile) => newWidget(...tile));
 }
 
 /** The shape the API takes back: what follows the app or its type is left out instead of being null. */
@@ -120,6 +125,8 @@ export function toDashboardInput(d: Omit<Dashboard, 'id'> & { id?: string }): Da
 }
 
 export const MAX_DASHBOARD_NAME = 60;
+export const MAX_WIDGET_TITLE = 60;
+export const MAX_WIDGETS = 60;
 
 /** `name`, or with a number behind it when a dashboard has that name already. */
 export function freeName(name: string, taken: readonly string[]): string {

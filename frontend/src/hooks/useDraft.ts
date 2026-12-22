@@ -20,6 +20,10 @@ export interface DraftOptions {
 const isEmpty = (value: unknown): boolean => isObject(value) && Object.keys(value as object).length === 0;
 const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Lists and objects by content: a list put back in its old order is no change. */
+export const sameValue = (a: unknown, b: unknown): boolean =>
+  a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
 /** Drops a draft under `key` and every further locale variant of it (Save and Discard). */
 export function clearStoredDraft(key: string, clearPrefix?: string): void {
   persistentStore.write(key, undefined);
@@ -39,7 +43,7 @@ export function useDraft<T extends object>(key: string, stored: T, opts: DraftOp
   const changed = useMemo(() => {
     const out: Partial<T> = {};
     for (const k of Object.keys(edits) as (keyof T)[]) {
-      if (edits[k] !== stored[k]) out[k] = edits[k];
+      if (!sameValue(edits[k], stored[k])) out[k] = edits[k];
     }
     return out;
   }, [edits, stored]);

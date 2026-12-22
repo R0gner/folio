@@ -15,6 +15,9 @@ const WIDGETS = {
   holdings: holdingsWidget,
 } satisfies Record<string, WidgetDefinition>;
 
+/** The types in the order they are offered. */
+export const WIDGET_TYPES: readonly string[] = Object.keys(WIDGETS);
+
 /** Undefined for a type this Folio does not know (stored by a newer version). */
 export function widgetDefinition(type: string): WidgetDefinition | undefined {
   return Object.hasOwn(WIDGETS, type) ? WIDGETS[type as keyof typeof WIDGETS] : undefined;

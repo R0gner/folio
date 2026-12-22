@@ -120,3 +120,9 @@ export function periodShortLabel(p: ReportingPeriod, t: TFunction): string {
       return t(`periods.short.${p.type}`);
   }
 }
+
+/** Short name of a stored period code: a preset, one of `periods`, else the code itself. */
+export function periodCodeLabel(code: string, periods: readonly ReportingPeriod[], t: TFunction): string {
+  const custom = periods.find((p) => p.code === code);
+  return custom ? periodShortLabel(custom, t) : t(`timeframes.${code}`, { defaultValue: code });
+}

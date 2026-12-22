@@ -15,6 +15,7 @@ import {
 import { setAppLanguage } from '@/i18n';
 import { isIsoDate } from '@/lib/dates';
 import type { SupportedLocale } from '@/lib/format';
+import { filterValue } from '@/lib/dashboards';
 
 const THEME_STORAGE_KEY = 'folio.theme';
 const FILE_STORAGE_KEY = 'folio.fileId';
@@ -279,7 +280,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     return { from: current.from, to: current.to };
   }, [timeframe, reportingPeriods]);
   const filter = useMemo(
-    () => [...(depotFilter === 'all' ? [] : [depotFilter]), ...categoryFilter].join(',') || 'all',
+    () => filterValue(depotFilter, categoryFilter),
     [depotFilter, categoryFilter],
   );
 

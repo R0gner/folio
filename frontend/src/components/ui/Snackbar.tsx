@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { cn } from '@/lib/cn';
 
 interface SnackbarProps {
   /** Shown while set; `null` hides it. */
@@ -10,13 +11,15 @@ interface SnackbarProps {
   /** Called after `duration` ms without an action (commit the pending change here). */
   onTimeout: () => void;
   duration?: number;
+  /** Phones: leave room for a page's fixed bar at the bottom (Save / Discard). */
+  aboveBar?: boolean;
 }
 
 /**
  * Bottom bar for a reversible action ("Apple entfernt · Rückgängig"), above the safe area. Not for
  * errors: those show inline (`MutationError`).
  */
-export function Snackbar({ message, actionLabel, onAction, onTimeout, duration = 5000 }: SnackbarProps) {
+export function Snackbar({ message, actionLabel, onAction, onTimeout, duration = 5000, aboveBar = false }: SnackbarProps) {
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(onTimeout, duration);
@@ -28,7 +31,10 @@ export function Snackbar({ message, actionLabel, onAction, onTimeout, duration =
     <div
       role="status"
       aria-live="polite"
-      className="folio-snackbar fixed inset-x-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:min-w-[360px] bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex items-center justify-between gap-3 rounded-xl border border-border-strong bg-surface px-4 py-3 shadow-2xl"
+      className={cn(
+        'folio-snackbar fixed inset-x-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:min-w-[360px] z-40 flex items-center justify-between gap-3 rounded-xl border border-border-strong bg-surface px-4 py-3 shadow-2xl',
+        aboveBar ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))]' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]',
+      )}
     >
       <span className="text-sm text-fg min-w-0 truncate">{message}</span>
       {actionLabel && onAction && (

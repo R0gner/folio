@@ -12,7 +12,7 @@ const DESKTOP_SPAN: Record<number, string> = {
 };
 
 /** The tiles of a dashboard in their order; `placeTiles` says how many stand side by side at each width. */
-export function WidgetGrid({ widgets, periods }: { widgets: readonly DashboardWidget[]; periods: readonly ReportingPeriod[] }) {
+export function WidgetGrid({ widgets, periods, fixed }: { widgets: readonly DashboardWidget[]; periods: readonly ReportingPeriod[]; fixed?: boolean }) {
   const places = placeTiles(widgets.map((w) => w.width));
   return (
     <div className="grid grid-cols-2 md:gap-5 lg:grid-cols-12">
@@ -23,6 +23,7 @@ export function WidgetGrid({ widgets, periods }: { widgets: readonly DashboardWi
             key={widget.id}
             widget={widget}
             periods={periods}
+            fixed={fixed}
             className={cn(
               // Phones: edge to edge, tiles divided by lines, blocks by a gap.
               'border-b border-border',

@@ -195,20 +195,28 @@
       "earnings": {
         "name": "Earnings",
         "description": "Dividends, interest and gains"
+      },
+      "empty": {
+        "name": "Empty",
+        "description": "Add the tiles yourself"
       }
     },
     "widgets": {
       "kpi": {
-        "name": "Key figure"
+        "name": "Key figure",
+        "description": "One figure on value, return, risk or costs"
       },
       "performance": {
-        "name": "Performance"
+        "name": "Performance",
+        "description": "Value or return over time"
       },
       "allocation": {
-        "name": "Allocation"
+        "name": "Allocation",
+        "description": "A donut by classification"
       },
       "holdings": {
-        "name": "Largest holdings"
+        "name": "Largest holdings",
+        "description": "The top 3, 5 or 10 by market value"
       }
     },
     "options": {
@@ -237,7 +245,41 @@
       "interest": "Interest",
       "fees": "Fees",
       "taxes": "Taxes"
-    }
+    },
+    "done": "Done",
+    "tiles": "Tiles",
+    "addTile": "Add tile",
+    "removeTile": "Remove tile",
+    "tileRemoved": "{{name}} removed",
+    "settings": "Name, period and filter",
+    "preview": "Preview",
+    "tileTitle": "Title",
+    "width": "Width on wide screens",
+    "widthHint": "On phones two ¼ tiles stand side by side; every other tile takes the full width.",
+    "position": "Position {{position}} of {{count}}",
+    "moveForward": "Move forward",
+    "moveBack": "Move back",
+    "followsDashboard": "Follows the dashboard",
+    "followsApp": "follows the period bar and filters",
+    "followsPeriodBar": "Follows the period bar",
+    "followsFilters": "Follows the filters at the top",
+    "scopeHint": "Applies to every tile that has no setting of its own.",
+    "ownFilter": "own filter",
+    "unknownType": "Unknown tile",
+    "taxonomyOfApp": "As chosen in the app",
+    "noWidgetsHint": "Add key figures, charts and lists, then put them in order.",
+    "arrangeHint": "Drag to arrange, tap to set up.",
+    "full": "A dashboard can have at most {{count}} tiles.",
+    "periods": {
+      "1M": "1 month",
+      "3M": "3 months",
+      "YTD": "This year",
+      "1Y": "1 year",
+      "3Y": "3 years",
+      "5Y": "5 years",
+      "MAX": "Everything"
+    },
+    "filePeriods": "Periods of this file"
   },
   "asOf": {
     "title": "Valuation date",

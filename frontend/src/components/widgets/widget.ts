@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
+import type { DashboardWidget } from '@/api/types';
 import type { QueryLike } from '@/components/ui/QueryState';
 import type { WidgetWidth } from '@/lib/dashboards';
 
@@ -41,6 +42,12 @@ export interface WidgetDefinition {
   useReport: () => QueryLike<unknown>;
   /** Fills the card: header (`WidgetHeader`) and body. */
   Content: ComponentType<WidgetContentProps>;
+}
+
+/** What a tile is called: the user's title, else what it shows. */
+export function widgetTitle(widget: DashboardWidget, definition: WidgetDefinition | undefined, t: TFunction): string {
+  if (widget.title) return widget.title;
+  return definition ? (definition.defaultTitle?.(widget.options, t) ?? t(`dashboards.widgets.${widget.type}.name`)) : widget.type;
 }
 
 /** Value of a `select` setting; an unknown stored value (another Folio version) falls back. */

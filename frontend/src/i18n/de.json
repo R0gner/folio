@@ -195,20 +195,28 @@
       "earnings": {
         "name": "Erträge",
         "description": "Dividenden, Zinsen und Gewinne"
+      },
+      "empty": {
+        "name": "Leer",
+        "description": "Kacheln selbst hinzufügen"
       }
     },
     "widgets": {
       "kpi": {
-        "name": "Kennzahl"
+        "name": "Kennzahl",
+        "description": "Ein Wert zu Vermögen, Rendite, Risiko oder Kosten"
       },
       "performance": {
-        "name": "Wertentwicklung"
+        "name": "Wertentwicklung",
+        "description": "Wert oder Rendite im Zeitverlauf"
       },
       "allocation": {
-        "name": "Aufteilung"
+        "name": "Aufteilung",
+        "description": "Ring nach einer Klassifizierung"
       },
       "holdings": {
-        "name": "Größte Positionen"
+        "name": "Größte Positionen",
+        "description": "Die größten 3, 5 oder 10 nach Marktwert"
       }
     },
     "options": {
@@ -237,7 +245,41 @@
       "interest": "Zinsen",
       "fees": "Gebühren",
       "taxes": "Steuern"
-    }
+    },
+    "done": "Fertig",
+    "tiles": "Kacheln",
+    "addTile": "Kachel hinzufügen",
+    "removeTile": "Kachel entfernen",
+    "tileRemoved": "{{name}} entfernt",
+    "settings": "Name, Zeitraum und Filter",
+    "preview": "Vorschau",
+    "tileTitle": "Titel",
+    "width": "Breite auf großen Bildschirmen",
+    "widthHint": "Am Handy stehen zwei ¼-Kacheln nebeneinander, jede andere nimmt die volle Breite.",
+    "position": "Position {{position}} von {{count}}",
+    "moveForward": "Nach vorn",
+    "moveBack": "Nach hinten",
+    "followsDashboard": "Folgt dem Dashboard",
+    "followsApp": "folgt Zeitleiste und Filtern",
+    "followsPeriodBar": "Folgt der Zeitleiste",
+    "followsFilters": "Folgt den Filtern oben",
+    "scopeHint": "Gilt für jede Kachel, die nichts Eigenes festlegt.",
+    "ownFilter": "eigener Filter",
+    "unknownType": "Unbekannte Kachel",
+    "taxonomyOfApp": "Wie in der App gewählt",
+    "noWidgetsHint": "Füge Kennzahlen, Diagramme und Listen hinzu und bringe sie in deine Reihenfolge.",
+    "arrangeHint": "Zum Anordnen ziehen, zum Einstellen antippen.",
+    "full": "Ein Dashboard kann höchstens {{count}} Kacheln haben.",
+    "periods": {
+      "1M": "1 Monat",
+      "3M": "3 Monate",
+      "YTD": "Dieses Jahr",
+      "1Y": "1 Jahr",
+      "3Y": "3 Jahre",
+      "5Y": "5 Jahre",
+      "MAX": "Gesamter Zeitraum"
+    },
+    "filePeriods": "Zeiträume dieser Datei"
   },
   "asOf": {
     "title": "Stichtag",

@@ -1,24 +1,21 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { Dashboard, DashboardsResponse } from '@/api/types';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import type { DashboardsResponse } from '@/api/types';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EditorPane } from '@/components/maintenance/MaskLayout';
 import { ChoiceList } from '@/components/ui/ChoiceList';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FabSpacer, PrimaryAction } from '@/components/ui/Fab';
-import { FormField } from '@/components/ui/FormField';
-import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { MutationError, QueryState } from '@/components/ui/QueryState';
 import { ReorderList } from '@/components/ui/ReorderList';
+import { DashboardNameField } from '@/components/widgets/DashboardNameField';
 import { useDraft } from '@/hooks/useDraft';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useDashboardsQuery, useSaveDashboardsMutation, useWriteLockReason } from '@/hooks/useQueries';
 import {
   DASHBOARD_TEMPLATES,
-  MAX_DASHBOARD_NAME,
   freeName,
   templateWidgets,
   type DashboardTemplate,
@@ -147,7 +144,9 @@ function NewDashboard({ data, onReload }: { data: DashboardsResponse; onReload: 
       {
         onSuccess: (res) => {
           draft.reset();
-          navigate(dashboardPath(res.dashboards[res.dashboards.length - 1].id), { replace: true });
+          const { id } = res.dashboards[res.dashboards.length - 1];
+          // Nothing to look at yet: straight on to adding tiles.
+          navigate(widgets.length > 0 ? dashboardPath(id) : dataDashboardPath(id), { replace: true });
         },
       },
     );
@@ -173,7 +172,7 @@ function NewDashboard({ data, onReload }: { data: DashboardsResponse; onReload: 
       }}
       canSave={Boolean(name.trim())}
     >
-      <NameField value={name} onChange={(value) => draft.set('name', value)} />
+      <DashboardNameField value={name} onChange={(value) => draft.set('name', value)} />
       <ChoiceList
         label={t('dashboards.template')}
         value={copied ? draft.values.source : template}
@@ -192,109 +191,5 @@ function NewDashboard({ data, onReload }: { data: DashboardsResponse; onReload: 
         ]}
       />
     </EditorPane>
-  );
-}
-
-function NameField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { t } = useTranslation();
-  return (
-    <FormField label={t('dashboards.name')} error={value.trim() ? null : t('dashboards.nameRequired')}>
-      {(field) => (
-        <Input {...field} value={value} maxLength={MAX_DASHBOARD_NAME} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
-      )}
-    </FormField>
-  );
-}
-
-export function EditDashboardPage() {
-  const { id = '' } = useParams<{ id: string }>();
-  const query = useDashboardsQuery();
-  return (
-    <Page>
-      <QueryState query={query}>
-        {(data) => {
-          const dashboard = data.dashboards.find((d) => d.id === id);
-          return dashboard ? (
-            <EditDashboard key={id} data={data} dashboard={dashboard} onReload={() => void query.refetch()} />
-          ) : (
-            <Navigate to={dataDashboardPath()} replace />
-          );
-        }}
-      </QueryState>
-    </Page>
-  );
-}
-
-function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse; dashboard: Dashboard; onReload: () => void }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { selectedFileId } = usePortfolio();
-  const save = useSaveDashboardsMutation();
-  const remove = useSaveDashboardsMutation();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const stored = useMemo(() => ({ name: dashboard.name }), [dashboard.name]);
-  const draft = useDraft(`folio.draft.${selectedFileId}.dashboard.${dashboard.id}`, stored);
-  const { dashboards, version } = data;
-  const name = draft.values.name.trim();
-
-  return (
-    <>
-      <EditorPane
-        formId="dashboard-edit"
-        variant="detail"
-        title={dashboard.name}
-        onSubmit={() =>
-          save.mutate(
-            { dashboards: dashboards.map((d) => (d === dashboard ? { ...d, name } : d)), version },
-            {
-              onSuccess: () => {
-                draft.reset();
-                navigate(dashboardPath(dashboard.id));
-              },
-            },
-          )
-        }
-        dirty={draft.dirty}
-        isNew={false}
-        saving={save.isPending}
-        onDiscard={() => {
-          draft.reset();
-          save.reset();
-        }}
-        onDelete={() => setConfirmDelete(true)}
-        mutation={save}
-        onReload={() => {
-          save.reset();
-          onReload();
-        }}
-        canSave={Boolean(name)}
-      >
-        <NameField value={draft.values.name} onChange={(value) => draft.set('name', value)} />
-      </EditorPane>
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={(open) => {
-          setConfirmDelete(open);
-          if (!open) remove.reset();
-        }}
-        title={t('dashboards.deleteTitle')}
-        description={t('dashboards.deleteText', { name: dashboard.name })}
-        confirmLabel={t('data.delete')}
-        tone="danger"
-        busy={remove.isPending}
-        error={remove.error}
-        onConfirm={() =>
-          remove.mutate(
-            { dashboards: dashboards.filter((d) => d !== dashboard), version },
-            {
-              onSuccess: () => {
-                draft.reset();
-                navigate(dataDashboardPath(), { replace: true });
-              },
-            },
-          )
-        }
-      />
-    </>
   );
 }

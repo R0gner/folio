@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearStoredDraft } from './useDraft';
+import { clearStoredDraft, sameValue } from './useDraft';
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -39,5 +39,14 @@ describe('clearStoredDraft', () => {
     expect(sessionStorage.getItem(`${base}en`)).toBeNull();
     expect(sessionStorage.getItem(other)).not.toBeNull();
     expect(sessionStorage.getItem(sibling)).not.toBeNull();
+  });
+});
+
+describe('sameValue', () => {
+  it('compares lists and objects by content, so an undone change leaves nothing to save', () => {
+    expect(sameValue([{ id: 'a' }, { id: 'b' }], [{ id: 'a' }, { id: 'b' }])).toBe(true);
+    expect(sameValue([{ id: 'b' }, { id: 'a' }], [{ id: 'a' }, { id: 'b' }])).toBe(false);
+    expect(sameValue('1', 1)).toBe(false);
+    expect(sameValue(null, [])).toBe(false);
   });
 });

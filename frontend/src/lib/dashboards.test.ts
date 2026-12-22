@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freeName, parseFilter, placeTiles, resolvePeriod, templateWidgets, toDashboardInput } from './dashboards';
+import { filterValue, freeName, parseFilter, placeTiles, resolvePeriod, templateWidgets, toDashboardInput } from './dashboards';
 
 const phone = (widths: number[]) => placeTiles(widths).map((p) => p.phone);
 const tablet = (widths: number[]) => placeTiles(widths).map((p) => p.tablet);
@@ -61,5 +61,14 @@ describe('freeName', () => {
     expect(freeName('Overview', [])).toBe('Overview');
     expect(freeName('Overview', ['overview', 'Overview 2'])).toBe('Overview 3');
     expect(freeName('x'.repeat(60), ['x'.repeat(60)])).toHaveLength(60);
+  });
+});
+
+describe('filterValue', () => {
+  it('puts back together what parseFilter takes apart', () => {
+    for (const filter of ['all', 'depot', 'tax:cat', 'depot,tax:a,tax:b']) {
+      const { depot, categories } = parseFilter(filter);
+      expect(filterValue(depot, categories)).toBe(filter);
+    }
   });
 });

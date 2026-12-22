@@ -18,7 +18,7 @@ export function WidgetMessage({ children, action }: { children: ReactNode; /** I
         ? action
         : canWrite && dashboardId && (
           <Button variant="secondary" size="sm" asChild>
-            <Link to={dataDashboardPath(dashboardId)}>{t('dashboards.edit')}</Link>
+            <Link to={dataDashboardPath(dashboardId)} state={{ fromDashboard: true }}>{t('dashboards.edit')}</Link>
           </Button>
         )}
     </div>

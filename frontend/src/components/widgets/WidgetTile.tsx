@@ -14,12 +14,14 @@ import { ScopeBadges } from './ScopeBadges';
 import { ScopeProvider } from './ScopeProvider';
 import { WidgetHeader } from './WidgetHeader';
 import { WidgetMessage } from './WidgetMessage';
-import type { WidgetDefinition } from './widget';
+import { widgetTitle, type WidgetDefinition } from './widget';
 
 interface WidgetTileProps {
   widget: DashboardWidget;
   /** Dates of the PP period codes the dashboards use. */
   periods: readonly ReportingPeriod[];
+  /** The dashboard fixes a period or filter: the page with more follows the app, so there is no link to it. */
+  fixed?: boolean;
   className?: string;
 }
 
@@ -29,14 +31,12 @@ const CARD = 'flex min-w-0 flex-col overflow-hidden bg-surface text-fg md:rounde
  * One tile of a dashboard. It loads once it is near the screen, applies the period and filter it fixes, and
  * shows its own error, so a tile that fails never takes the others with it.
  */
-export function WidgetTile({ widget, periods, className }: WidgetTileProps) {
+export function WidgetTile({ widget, periods, fixed = false, className }: WidgetTileProps) {
   const { t } = useTranslation();
   const [element, setElement] = useState<HTMLElement | null>(null);
   const near = useNearViewport(element);
   const definition = widgetDefinition(widget.type);
-  const title =
-    widget.title ??
-    (definition ? (definition.defaultTitle?.(widget.options, t) ?? t(`dashboards.widgets.${widget.type}.name`)) : widget.type);
+  const title = widgetTitle(widget, definition, t);
   const period = widget.period ? resolvePeriod(widget.period, periods) : null;
 
   return (
@@ -53,7 +53,7 @@ export function WidgetTile({ widget, periods, className }: WidgetTileProps) {
         </>
       ) : near ? (
         <ScopeProvider period={period} filter={widget.filter}>
-          <WidgetBody key={widget.type} definition={definition} widget={widget} title={title} periods={periods} />
+          <WidgetBody key={widget.type} definition={definition} widget={widget} title={title} periods={periods} fixed={fixed} />
         </ScopeProvider>
       ) : (
         <div aria-hidden="true" className={definition.placeholderClassName} />
@@ -62,15 +62,26 @@ export function WidgetTile({ widget, periods, className }: WidgetTileProps) {
   );
 }
 
-function WidgetBody({ definition, widget, title, periods }: { definition: WidgetDefinition; widget: DashboardWidget; title: string; periods: readonly ReportingPeriod[] }) {
+function WidgetBody({
+  definition,
+  widget,
+  title,
+  periods,
+  fixed,
+}: {
+  definition: WidgetDefinition;
+  widget: DashboardWidget;
+  title: string;
+  periods: readonly ReportingPeriod[];
+  fixed: boolean;
+}) {
   const { t } = useTranslation();
   const report = definition.useReport();
   const { Content, moreTo } = definition;
-  const fixed = Boolean(widget.period || widget.filter);
-  const aside = fixed ? (
+  const aside = widget.period || widget.filter ? (
     <ScopeBadges period={widget.period} filter={widget.filter} periods={periods} />
-  ) : moreTo ? (
-    // The page it leads to follows the app, so a tile with a period or filter of its own has no such link.
+  ) : moreTo && !fixed ? (
+    // A tile with a period or filter of its own has no such link either.
     <Button variant="ghost" size="iconSm" asChild className="-mr-2 shrink-0">
       <Link to={moreTo} aria-label={t('dashboards.more', { name: title })} title={t('dashboards.more', { name: title })}>
         <ArrowRight className="h-4 w-4" aria-hidden="true" />

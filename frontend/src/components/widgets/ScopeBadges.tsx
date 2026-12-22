@@ -4,7 +4,7 @@ import { useCategoryOptions } from '@/hooks/useCategoryOptions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useAccountsQuery } from '@/hooks/useQueries';
 import { parseFilter } from '@/lib/dashboards';
-import { periodLabel, periodShortLabel } from '@/lib/reportingPeriods';
+import { periodCodeLabel, periodLabel } from '@/lib/reportingPeriods';
 import type { ReportingPeriod } from '@/api/types';
 
 function ScopeBadge({ text, title = text }: { text: string; title?: string }) {
@@ -38,12 +38,7 @@ export function ScopeBadges({ period, filter, periods }: { period: string | null
   const scope = filter ? parseFilter(filter) : null;
   return (
     <span className="flex min-w-0 shrink-0 items-center gap-1">
-      {period &&
-        (custom ? (
-          <ScopeBadge text={periodShortLabel(custom, t)} title={periodLabel(custom, t, locale)} />
-        ) : (
-          <ScopeBadge text={t(`timeframes.${period}`, { defaultValue: period })} />
-        ))}
+      {period && <ScopeBadge text={periodCodeLabel(period, periods, t)} title={custom && periodLabel(custom, t, locale)} />}
       {scope && scope.depot !== 'all' && <DepotBadge id={scope.depot} />}
       {scope && scope.categories.length > 0 && <CategoryBadge />}
       {scope && scope.depot === 'all' && scope.categories.length === 0 && <ScopeBadge text={t('dashboards.wholePortfolio')} />}

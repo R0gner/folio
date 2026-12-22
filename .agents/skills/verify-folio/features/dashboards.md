@@ -9,8 +9,11 @@ Dashboards users put together themselves from tiles, next to the fixed `/` overv
 - `dashboard-tiles` `Key figure` (17 figures), `Performance` (value or return), `Allocation` (by classification, drill-down), `Largest holdings` (3, 5 or 10; a row opens the security). The arrow in a tile's header opens the page with more.
 - `dashboard-scope` tiles follow the timeframe bar and the top bar's filters. A tile (or the whole dashboard) with a period or filter of its own shows it as a badge in its header and has no arrow; a dashboard with a period of its own has no timeframe bar, one with a filter no filter controls in the top bar.
 - `dashboard-broken-tile` only the affected tile says so, the others keep working: `The account, depot or category chosen here no longer exists.`, `The classification chosen here no longer exists.`, `This version of Folio does not know this tile. It stays stored.`; a failed request shows `Retry`.
-- `dashboard-new` `/data/dashboards/new`: `Name` (prefilled from the choice) and `Start from`: `My overview`, `Key figures`, `Earnings` or `Copy of “<name>”`; `Create` opens the new dashboard.
-- `dashboard-manage` `/data/dashboards` (`Dashboards` under `Manage`): the list; the handle `Move <name> (arrow keys)` changes the order, saved at once; a name opens `/data/dashboards/edit/:id` with `Name`, `Save`, `Discard` and `Delete` (dialog `Delete dashboard?`).
+- `dashboard-new` `/data/dashboards/new`: `Name` (prefilled from the choice) and `Start from`: `My overview`, `Key figures`, `Earnings`, `Empty` or `Copy of “<name>”`; `Create` opens the new dashboard, an empty one its edit page.
+- `dashboard-manage` `/data/dashboards` (`Dashboards` under `Manage`): the list; the handle `Move <name> (arrow keys)` changes the order, saved at once; a name opens its edit page.
+- `dashboard-edit` `/data/dashboards/edit/:id`: the tiles in their order, `Add tile`, `Name, period and filter`, `Save`, `Discard`, `Delete` (dialog `Delete dashboard?`). Nothing changes in the dashboard before `Save`; unsaved changes survive a reload. From 1024 px the settings of what is selected stand beside the tiles; below that they are pages of their own (`…/settings`, `…/add`, `…/tile/:tile`) with `Done`, and Back returns to the tiles.
+- `dashboard-arrange` a list on phones, from 768 px a grid with the real widths. Drag the handle (`Move <name> (arrow keys)`) by finger, the whole tile by mouse; a line marks the place, Escape cancels, the page scrolls along at the edges. Without dragging: arrow keys on the handle, `Move forward` / `Move back` in the settings, on phones also a tap on the handle.
+- `dashboard-tile-settings` the tile itself with real figures on top, then its options, `Title`, `Width on wide screens` (only widths the tile stays readable at), `Timeframe`, `Accounts & depots` and `Category` (each follows the dashboard unless set), its position and `Remove tile` (`Undo` for five seconds).
 - `dashboard-conflict` when the dashboards changed elsewhere since the page loaded, saving is refused with `Reload`; what was typed stays.
 
 ## How to get to it (user POV)
@@ -26,6 +29,9 @@ Preconditions: a disposable instance (`$CTRL launch --run-id <id> --multi-file`)
 - **Scope:** press `1Y`: every tile changes. `PUT` a widget with `"period": "Y2024"`: its header shows the badge `2024` and it no longer follows the bar.
 - **Order:** with two dashboards on `/data/dashboards`, press ArrowUp on the second handle: the navigation and `GET …/dashboards` show the new order.
 - **Rename and delete:** ⋯ → `Edit dashboard`, change `Name`, `Save`: page title and navigation entry change. `Delete` → `Delete`: the entry is gone, the list opens.
+- **Arrange:** on the edit page drag the fourth tile to the front, press ArrowDown on its handle, `Save`: dashboard and `GET …/dashboards` show the new order. `./verify e2e` drags by touch and mouse at 375, 768 and 1280 px.
+- **Set up a tile:** open `TTWROR`, set `Timeframe` to `1 year`: the preview changes at once and gets the badge `1Y`; `Done`, `Save`.
+- **Add and remove:** `Add tile` → `Largest holdings` appends it and opens its settings; `Remove tile` → `Undo` brings it back.
 - **Missing depot:** `PUT` a widget with `"filter": "gone"`: only this tile shows the message and `Edit dashboard`.
 - **Other file:** on a dashboard switch the portfolio file: Folio goes to `/`.
 

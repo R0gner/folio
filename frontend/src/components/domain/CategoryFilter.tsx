@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -158,20 +158,21 @@ export function CategoryTree({
   );
 }
 
-/**
- * Desktop category filter: header trigger opening the tree in a side panel, applied with "Übernehmen".
- * Categories of one taxonomy combine with OR, different taxonomies with AND (backend `filter`).
- * Phones use the same tree as a level of the filter sheet (`MobileFilterSheet`).
- */
-export function CategoryFilter() {
+/** The category tree in a sheet (from md a side panel); the choice counts once applied. */
+export function CategorySheet({
+  value,
+  onApply,
+  trigger,
+}: {
+  value: readonly string[];
+  onApply: (categories: string[]) => void;
+  trigger: ReactNode;
+}) {
   const { t } = useTranslation();
-  const { setCategoryFilter } = usePortfolio();
-  const { tree, all, applied, label } = useCategoryOptions();
+  const { tree, all, applied } = useCategoryOptions(value);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<string[]>([]);
-
-  if (tree.length === 0) return null;
 
   const openSheet = (next: boolean) => {
     setOpen(next);
@@ -179,10 +180,6 @@ export function CategoryFilter() {
       setSearch('');
       setDraft(applied);
     }
-  };
-  const apply = () => {
-    setCategoryFilter(draft);
-    setOpen(false);
   };
 
   return (
@@ -197,10 +194,38 @@ export function CategoryFilter() {
           <Button variant="secondary" onClick={() => setDraft([])} disabled={draft.length === 0}>
             {t('controls.reset')}
           </Button>
-          <Button onClick={apply}>{t('controls.apply')}</Button>
+          <Button
+            onClick={() => {
+              onApply(draft);
+              setOpen(false);
+            }}
+          >
+            {t('controls.apply')}
+          </Button>
         </>
       }
       pinned={<CategorySearch value={search} onChange={setSearch} />}
+      trigger={trigger}
+    >
+      <CategoryTree tree={tree} all={all} draft={draft} onDraftChange={setDraft} search={search} />
+    </BottomSheet>
+  );
+}
+
+/**
+ * Desktop category filter: header trigger opening the tree in a side panel, applied with "Übernehmen".
+ * Categories of one taxonomy combine with OR, different taxonomies with AND (backend `filter`).
+ * Phones use the same tree as a level of the filter sheet (`MobileFilterSheet`).
+ */
+export function CategoryFilter() {
+  const { t } = useTranslation();
+  const { setCategoryFilter } = usePortfolio();
+  const { tree, applied, label } = useCategoryOptions();
+  if (tree.length === 0) return null;
+  return (
+    <CategorySheet
+      value={applied}
+      onApply={setCategoryFilter}
       trigger={
         <button
           type="button"
@@ -215,8 +240,6 @@ export function CategoryFilter() {
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
         </button>
       }
-    >
-      <CategoryTree tree={tree} all={all} draft={draft} onDraftChange={setDraft} search={search} />
-    </BottomSheet>
+    />
   );
 }
