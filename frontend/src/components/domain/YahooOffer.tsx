@@ -8,7 +8,7 @@ import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { MutationError } from '@/components/ui/QueryState';
 import { feedName } from '@/lib/feedName';
-import { useAnswerYahooOffer, useLiveTotal, useYahooOffer } from '@/hooks/useLive';
+import { useAnswerYahooOffer, useLiveGaps, useYahooOffer } from '@/hooks/useLive';
 
 interface Row {
   securityUuid: string;
@@ -110,8 +110,7 @@ export function YahooOfferSheet({ offer, open, onOpenChange }: { offer: YahooOff
 /** The one-time question on the overview; once answered it is only found in the settings. */
 export function YahooOfferNotice() {
   const { t } = useTranslation();
-  const { gaps } = useLiveTotal();
-  const offer = useYahooOffer(gaps);
+  const offer = useYahooOffer(useLiveGaps());
   const decline = useAnswerYahooOffer();
   const [open, setOpen] = useState(false);
   // The sheet stays for its result after the offer is answered.

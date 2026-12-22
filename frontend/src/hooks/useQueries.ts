@@ -442,11 +442,12 @@ export function useInstrumentDetailQuery(uuid: string | undefined) {
 
 /** A security as the file has it, without live quotes: what a mask edits. */
 export function useStoredInstrumentQuery(uuid: string) {
-  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+  const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['instrument-stored', selectedFileId, uuid, filter, currency, dateRange.from, dateRange.to],
-    queryFn: () => api.getInstrumentDetail(selectedFileId!, uuid, { filter, from: dateRange.from, to: dateRange.to, currency }),
+    queryKey: ['instrument-stored', selectedFileId, uuid],
+    // Everything stored, whatever period the charts show.
+    queryFn: () => api.getInstrumentDetail(selectedFileId!, uuid, { from: '1900-01-01' }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,

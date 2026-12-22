@@ -11,7 +11,7 @@ import { useCanWrite } from '@/hooks/useQueries';
 import { dataSecurityPath, securityPath, settingsPath } from '@/lib/routes';
 
 /** Securities without a live quote, each with the reason. A row opens where its quote sources are set. */
-export function LiveGapList({ gaps, onOpen }: { gaps: readonly LiveGap[]; onOpen?: () => void }) {
+function LiveGapList({ gaps, onOpen }: { gaps: readonly LiveGap[]; onOpen?: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const openSecurity = useOpenSecurity();
@@ -50,8 +50,18 @@ export function LiveGapList({ gaps, onOpen }: { gaps: readonly LiveGap[]; onOpen
   );
 }
 
-/** What the total value counts with its last closing price. */
-export function LiveGapsSheet({ gaps, open, onOpenChange }: { gaps: readonly LiveGap[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+/** What the total value counts with its last closing price. `inSettings`: opened from there, so no way back to it. */
+export function LiveGapsSheet({
+  gaps,
+  open,
+  onOpenChange,
+  inSettings,
+}: {
+  gaps: readonly LiveGap[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  inSettings?: boolean;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const close = () => onOpenChange(false);
@@ -61,16 +71,18 @@ export function LiveGapsSheet({ gaps, open, onOpenChange }: { gaps: readonly Liv
       onOpenChange={onOpenChange}
       title={t('live.gapsTitle')}
       footer={
-        <Button
-          variant="secondary"
-          className="w-full"
-          onClick={() => {
-            close();
-            navigate(settingsPath('quote-sources'));
-          }}
-        >
-          {t('live.openSettings')}
-        </Button>
+        !inSettings && (
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => {
+              close();
+              navigate(settingsPath('quote-sources'));
+            }}
+          >
+            {t('notices.toQuoteSources')}
+          </Button>
+        )
       }
     >
       <p className="pb-3 text-sm text-fg-muted">{t('live.gapsHint')}</p>

@@ -105,10 +105,10 @@
       {"role":"text","en":"Period","de":"Zeitraum","key":"periods.title","on":"OptionList"}
     ],
     "components/domain/QuoteSourcesSettings.tsx": [
-      {"role":"text","en":"Portfolio Performance account","de":"Portfolio Performance Konto","key":"quoteSources.ppAccount","on":"PageSection"},
+      {"role":"text","en":"Portfolio Performance account","de":"Portfolio-Performance-Konto","key":"quoteSources.ppAccount","on":"PageSection"},
       {"role":"textbox","en":"Address after signing in","de":"Adresse nach der Anmeldung","key":"quoteSources.pasteLabel","on":"FormField"},
       {"role":"text","en":"API keys","de":"API-Keys","key":"quoteSources.apiKeys","on":"PageSection"},
-      {"role":"text","en":"Take over from Portfolio Performance","de":"Aus Portfolio Performance übernehmen","key":"quoteSources.prefsTitle","on":"PageSection"}
+      {"role":"button","en":"Import from Portfolio Performance","de":"Aus Portfolio Performance importieren","key":"quoteSources.importPrefs","on":"Button"}
     ],
     "components/domain/SecurityPicker.tsx": [
       {"role":"searchbox","en":"Search security","de":"Wertpapier suchen","key":"securityPicker.search","on":"SearchInput"},
@@ -140,7 +140,7 @@
       {"role":"combobox","en":"Accounts & depots","de":"Konten & Depots","key":"controls.depotFilter","on":"SelectTrigger"},
       {"role":"text","en":"All Accounts & Depots","de":"Alle Konten & Depots","key":"controls.allDepots","on":"SelectValue"},
       {"role":"button","en":"Import","de":"Importieren","key":"controls.import","on":"Button"},
-      {"role":"button","en":"Refresh EoD quotes","de":"Kurse aktualisieren","key":"controls.refreshQuotes","on":"Button"},
+      {"role":"button","en":"Refresh quotes","de":"Kurse aktualisieren","key":"controls.refreshQuotes","on":"Button"},
       {"role":"button","en":"Sign out","de":"Abmelden","key":"controls.logout","on":"Button"}
     ],
     "components/layout/LoginScreen.tsx": [

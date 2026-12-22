@@ -1570,11 +1570,16 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     expect('quote source once all answered', await chosenSource(), 'YAHOO~SLNT.DE');
 
     // A new source for a security of the file: only venues in its currency, then back to its quotes.
-    const { currency } = (await api(baseUrl, `/files/${fileId}/instruments?limit=500`)).instruments.find((i) => i.uuid === created);
+    const { currency, priceCount } = (await api(baseUrl, `/files/${fileId}/instruments?limit=500`)).instruments.find((i) => i.uuid === created);
     const venues = BAYER.listings.filter((l) => l.currency === currency);
     if (venues.length > 1) {
       const quotesTab = `${baseUrl}/data/securities/${created}?tab=quotes`;
+      // The table lists every stored price (its first 50 rows), whatever period the charts show.
+      await page.evaluate(() => [localStorage, sessionStorage].forEach((s) => s.setItem('folio.timeframe', JSON.stringify('1M'))));
       await page.goto(quotesTab, { waitUntil: 'load' });
+      const prices = page.getByRole('button', { name: /^Edit price of/ });
+      await prices.first().waitFor();
+      expect('stored prices listed', await prices.count(), Math.min(50, priceCount));
       const tab = await position();
       await page.getByRole('button', { name: 'Find a matching source' }).click();
       await page.getByRole('radiogroup', { name: 'Trading venue' }).waitFor();

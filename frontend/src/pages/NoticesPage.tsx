@@ -330,17 +330,18 @@ function NoticeDetail({ notice, hint, onLeave }: { notice: FolioNotice; hint: st
   const { selectedFileId } = usePortfolio();
   const technical = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-key-rejected'
     || notice.kind === 'search-source-failed';
-  const canStop = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-feed-discontinued';
+  // One login or key fixes all of them; only a source that fails is looked at per security.
+  const perSecurity = notice.kind === 'quote-refresh-failed' || notice.kind === 'quote-feed-discontinued';
   return (
     <div className="space-y-4">
       {!technical && hint && <p className="text-sm text-fg-muted">{hint}</p>}
       {notice.items.length > 0 ? (
-        <ul className="space-y-4" aria-label={t('notices.affected')}>
+        <ul className={perSecurity ? 'space-y-4' : 'space-y-1.5'} aria-label={t('notices.affected')}>
           {notice.items.map((item) => (
             <li key={`${item.fileId}/${item.securityUuid ?? item.name}`} className="space-y-1.5">
               <div className="text-sm font-medium text-fg">{item.name}</div>
               {item.detail && <ErrorDetail text={item.detail} maxHeightClassName="max-h-32" />}
-              {item.securityUuid && item.fileId === selectedFileId && (
+              {perSecurity && item.securityUuid && item.fileId === selectedFileId && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -353,7 +354,7 @@ function NoticeDetail({ notice, hint, onLeave }: { notice: FolioNotice; hint: st
                   {t('notices.toSecurity')}
                 </Button>
               )}
-              {canStop && item.fileId && item.securityUuid && notice.sourceId && (
+              {perSecurity && item.fileId && item.securityUuid && notice.sourceId && (
                 <StopFetchAction fileId={item.fileId} uuid={item.securityUuid} feed={notice.sourceId} />
               )}
             </li>
