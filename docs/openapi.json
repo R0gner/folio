@@ -7682,6 +7682,15 @@
           "note" : {
             "type" : "string",
             "description" : "Free-text note (must not contain '[ref:')."
+          },
+          "exDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Ex-dividend date (YYYY-MM-DD), DIVIDENDS only."
+          },
+          "bookingSource" : {
+            "type" : "string",
+            "description" : "Where the booking comes from, e.g. a file name (PP's 'source'). Default: the 'source' of the request; an empty string stores none."
           }
         },
         "required" : [
@@ -9675,6 +9684,21 @@
               "string",
               "null"
             ]
+          },
+          "exDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date",
+            "description" : "Ex-dividend date of a dividend."
+          },
+          "bookingSource" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Where the booking comes from, e.g. the imported file (PP's 'source')."
           }
         },
         "required" : [
@@ -9691,7 +9715,9 @@
           "taxes",
           "portfolioName",
           "accountName",
-          "note"
+          "note",
+          "exDate",
+          "bookingSource"
         ]
       },
       "InstrumentsListReport" : {
@@ -9902,6 +9928,21 @@
               "string",
               "null"
             ]
+          },
+          "exDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date",
+            "description" : "Ex-dividend date of a dividend."
+          },
+          "bookingSource" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Where the booking comes from, e.g. the imported file (PP's 'source')."
           }
         },
         "required" : [
@@ -9920,7 +9961,9 @@
           "counterpartyUuid",
           "counterpartyName",
           "note",
-          "externalId"
+          "externalId",
+          "exDate",
+          "bookingSource"
         ]
       },
       "LedgerPosition" : {
@@ -14464,6 +14507,14 @@
               "string",
               "null"
             ]
+          },
+          "exDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date",
+            "description" : "Ex-dividend date of a dividend."
           }
         },
         "required" : [
@@ -14485,7 +14536,8 @@
           "fromAccountUuid",
           "toAccountUuid",
           "externalId",
-          "note"
+          "note",
+          "exDate"
         ]
       },
       "TransactionItem" : {
@@ -14626,6 +14678,21 @@
               "string",
               "null"
             ]
+          },
+          "exDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date",
+            "description" : "Ex-dividend date of a dividend."
+          },
+          "bookingSource" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Where the booking comes from, e.g. the imported file (PP's 'source')."
           }
         },
         "required" : [
@@ -14653,7 +14720,9 @@
           "fxRate",
           "crossTransactionUuid",
           "counterpartyUuid",
-          "counterpartyName"
+          "counterpartyName",
+          "exDate",
+          "bookingSource"
         ]
       },
       "TransactionsPage" : {

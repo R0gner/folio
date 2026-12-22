@@ -667,6 +667,7 @@
     }
   },
   "transactions": {
+    "exDate": "Ex-Tag",
     "title": "Buchungen",
     "searchPlaceholder": "Wertpapier, Konto oder Notiz suchen…",
     "fullAmounts": "Buchungen werden mit vollem Betrag gezeigt, auch wenn die Gruppe nur einen Anteil zählt.",
@@ -1083,6 +1084,8 @@
       "end": "Ende",
       "eventType": "Art",
       "firstDate": "Erster Kurs",
+      "bookingSource": "Quelle",
+      "exDate": "Ex-Tag",
       "fromAccount": "Von Konto",
       "lastDate": "Letzter Kurs",
       "ratio": "Verhältnis",
@@ -1174,7 +1177,8 @@
     "amountReporting": "Betrag (Berichtswährung)",
     "price": "Kurs",
     "counterparty": "Gegenseite",
-    "note": "Notiz"
+    "note": "Notiz",
+    "source": "Quelle"
   },
   "watchlists": {
     "title": "Watchlist",

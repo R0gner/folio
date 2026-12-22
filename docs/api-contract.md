@@ -1022,11 +1022,15 @@ A `filter` of depots, accounts or grouped accounts lists the real bookings with 
       "fxRate": null,
       "crossTransactionUuid": "acc-side-uuid",
       "counterpartyUuid": "3f1e2a9c-...",
-      "counterpartyName": "Verrechnungskonto"
+      "counterpartyName": "Verrechnungskonto",
+      "exDate": null,
+      "bookingSource": "contract-note.pdf"
     }
   ]
 }
 ```
+`exDate` is the ex-dividend date of a dividend; `bookingSource` says where the booking comes from (PP's "source", e.g. the
+imported file). Account statements and the bookings of a security carry both, too.
 `note` is the user's note; `externalId` is the `[ref:…]` marker stored with it in the PP note (not part of `note`).
 `crossTransactionUuid` / `counterpartyUuid` / `counterpartyName` describe the other side of a coupled entry
 (cash side of a buy, other account of a transfer, other depot of a security transfer). Both uuids can be
@@ -1284,7 +1288,9 @@ Supported `type` values:
 - Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; no `fees`/`taxes`). `amount`/`currency` are in the source account's currency. Between accounts of different currencies `fxRate` is required (target currency per 1 unit of source currency; target amount = `amount × fxRate`).
 - Depot transfer: `SECURITY_TRANSFER` (`PortfolioTransferEntry` with `portfolioUuid` -> `toPortfolioUuid`, `securityUuid`, `shares`, `amount` = value moved)
 
-Optional `time` (`HH:mm`) sets the booking time (default midnight).
+Optional `time` (`HH:mm`) sets the booking time (default midnight). Optional `exDate` is allowed on `DIVIDENDS` only
+(`422` elsewhere). Optional `bookingSource` names the booking's origin; without it the request's `source` is stored, `""`
+stores none.
 
 **Currency & `fxRate` convention:**
 - If `currency` is omitted, it defaults to the booking account's currency (or `client.baseCurrency` when no account applies).
@@ -1916,7 +1922,7 @@ Response `200`:
 | `instrument.deleteEvent` | `uuid`, `date`, `type`, optional `details` (needed only when events with different details match; of identical events one is deleted) |
 | `instrument.classify` | `uuid`, `assignments[]` (`taxonomyId`, `categoryId`, `weight`) |
 | `transactions.create` | `skipDuplicates`, `transactions[]` (as in `POST /transactions`) |
-| `transaction.update` | `uuid` (either side of a coupled entry) + any field of a create item; omitted fields keep their value. Re-booked with full validation, gets a **new** uuid (`result.previousUuid`, `result.uuid`) |
+| `transaction.update` | `uuid` (either side of a coupled entry) + any field of a create item; omitted fields keep their value (`exDate` and `bookingSource` included; `""` removes them). Re-booked with full validation, gets a **new** uuid (`result.previousUuid`, `result.uuid`) |
 | `transaction.delete` | `uuid` (either side; the coupled entry goes with it) |
 | `taxonomy.create` | `name` (unique), optional `template` (PP template id: `assetclasses`, `industry-gics`, `industry-gics-1st-level`, `industry-simple`, `kommer`, `regions`, `regions-msci`, `security-type`); result lists all categories with ids |
 | `taxonomy.update` | `id`, `name` |

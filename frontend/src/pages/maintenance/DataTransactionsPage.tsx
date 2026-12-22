@@ -178,7 +178,7 @@ function BookingForm({
   const isNew = target === NEW;
 
   const initial = useMemo<BookingValues>(() => {
-    if (stored) return { ...fromDraft(stored, locale), ...(isNew ? { date: todayIso(), time: '' } : {}) };
+    if (stored) return { ...fromDraft(stored, locale), ...(isNew ? { date: todayIso(), time: '', exDate: '' } : {}) };
     const known = <T extends { uuid: string }>(items: readonly T[], uuid: string | null) => (uuid && items.some((i) => i.uuid === uuid) ? uuid : '');
     const depot = known(accounts.portfolios, params.get('depot')) || (accounts.portfolios.find((p) => !p.retired)?.uuid ?? '');
     const reference = accounts.portfolios.find((p) => p.uuid === depot)?.referenceAccountUuid ?? '';
@@ -345,6 +345,12 @@ function BookingForm({
             </FormField>
           </div>
         </FieldRow>
+
+        {f.exDate && (
+          <FormField label={t('transactions.exDate')}>
+            {(field) => <Input {...field} type="date" value={v.exDate} onChange={(e) => setField('exDate', e.target.value)} />}
+          </FormField>
+        )}
 
         {f.security && (
           <SecurityField value={v.securityUuid} onChange={(next) => setField('securityUuid', next)} />

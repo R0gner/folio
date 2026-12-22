@@ -36,6 +36,7 @@ export function fieldsOf(type: BookingType) {
     shares: trade || g === 'dividend' || g === 'depotTransfer',
     /** Price per share drives the total (amount = shares × price ± fees ± taxes). */
     price: trade,
+    exDate: g === 'dividend',
     fees: trade || g === 'dividend',
     taxes: trade || g === 'dividend' || type === 'INTEREST',
   };
@@ -62,6 +63,7 @@ export interface BookingValues {
   amount: string;
   fxRate: string;
   note: string;
+  exDate: string;
 }
 
 export const EMPTY_BOOKING: BookingValues = {
@@ -81,6 +83,7 @@ export const EMPTY_BOOKING: BookingValues = {
   amount: '',
   fxRate: '',
   note: '',
+  exDate: '',
 };
 
 const round = (n: number, digits: number) => Math.round(n * 10 ** digits) / 10 ** digits;
@@ -137,6 +140,7 @@ export function fromDraft(d: TransactionDraft, locale: string): BookingValues {
     amount: formatNumberInput(d.amount, locale, 2),
     fxRate: formatNumberInput(d.fxRate, locale),
     note: d.note ?? '',
+    exDate: d.exDate ?? '',
   };
 }
 
@@ -188,6 +192,7 @@ function toInput(v: BookingValues, locale: string): Record<string, unknown> {
   }
   if (f.shares) input.shares = num(v.shares) ?? 0;
   if (f.fees) input.fees = num(v.fees) ?? 0;
+  if (f.exDate) input.exDate = v.exDate;
   if (f.taxes) input.taxes = num(v.taxes) ?? 0;
   input.fxRate = num(v.fxRate) ?? 0;
   return input;
@@ -200,5 +205,6 @@ export function toChanges(v: BookingValues, locale: string, uuid?: string): Chan
   // A new booking has no note to clear and no rate unless one was typed.
   if (!input.note) delete input.note;
   if (!input.fxRate) delete input.fxRate;
+  if (!input.exDate) delete input.exDate;
   return [{ op: 'transactions.create', input: { skipDuplicates: false, transactions: [input] } }];
 }

@@ -135,13 +135,18 @@ public class PortfolioWriteAdapter {
             }
 
             String note = ExternalIds.appendToNote(item.note(), extId);
+            if (item.exDate() != null && !"DIVIDENDS".equals(typeStr)) {
+                validationErrors.add("transactions[" + i + "]: 'exDate' is only supported on DIVIDENDS");
+                continue;
+            }
+            String itemSource = item.bookingSource() == null ? source : trimToNull(item.bookingSource());
             LocalDateTime dateTime = item.time() != null ? item.date().atTime(item.time()) : item.date().atStartOfDay();
             // Fix #14: Default currency to the booking account's currency before falling back to client baseCurrency
             String currency = resolveDefaultCurrency(client, typeStr, item, portfoliosByUuid, accountsByUuid);
 
             try {
                 PreparedWrite pw = prepareSingle(
-                    i, typeStr, item, dateTime, currency, note, source,
+                    i, typeStr, item, dateTime, currency, note, itemSource,
                     securitiesByUuid, portfoliosByUuid, accountsByUuid,
                     duplicateDetector, checkDate, checkTypes, checkCurrencies, checkSecurityValues
                 );
@@ -429,6 +434,7 @@ public class PortfolioWriteAdapter {
         }
         tx.setNote(note);
         tx.setSource(source);
+        if (item.exDate() != null) tx.setExDate(item.exDate().atStartOfDay());
 
         // Every account transaction with a security needs the forex unit when the currencies differ (PP's
         // CheckCurrenciesAction), not only dividends: fees, taxes and refunds on a USD security in a EUR account too.
@@ -520,13 +526,14 @@ public class PortfolioWriteAdapter {
             PortfolioTransaction src = e.getSourceTransaction();
             return new CreateTransactionItem("SECURITY_TRANSFER", dt.toLocalDate(), time, money(src), src.getCurrencyCode(),
                 shares(src), null, null, null, src.getSecurity().getUUID(), e.getSourcePortfolio().getUUID(),
-                e.getTargetPortfolio().getUUID(), null, null, null, noteAndRef[1], noteAndRef[0]);
+                e.getTargetPortfolio().getUUID(), null, null, null, noteAndRef[1], noteAndRef[0], null,
+                storedSource(tx));
         }
         if (cross instanceof AccountTransferEntry e) {
             AccountTransaction src = e.getSourceTransaction();
             return new CreateTransactionItem("TRANSFER", dt.toLocalDate(), time, money(src), src.getCurrencyCode(),
                 null, null, null, PpNumberUtil.transferFxRate(e), null, null, null, null, e.getSourceAccount().getUUID(),
-                e.getTargetAccount().getUUID(), noteAndRef[1], noteAndRef[0]);
+                e.getTargetAccount().getUUID(), noteAndRef[1], noteAndRef[0], null, storedSource(tx));
         }
         if (tx instanceof PortfolioTransaction pt) {
             return item(pt.getType().name(), dt, time, pt, pair.getOwner() instanceof Portfolio p ? p.getUUID() : null,
@@ -548,7 +555,14 @@ public class PortfolioWriteAdapter {
         return new CreateTransactionItem(type, dt.toLocalDate(), time, money(tx), tx.getCurrencyCode(),
             tx.getShares() != 0 ? shares(tx) : null, fees, taxes, fx,
             tx.getSecurity() != null ? tx.getSecurity().getUUID() : null, portfolioUuid, toPortfolioUuid, accountUuid,
-            fromAccountUuid, toAccountUuid, noteAndRef[1], noteAndRef[0]);
+            fromAccountUuid, toAccountUuid, noteAndRef[1], noteAndRef[0],
+            tx instanceof AccountTransaction at && at.getExDate() != null ? at.getExDate().toLocalDate() : null,
+            storedSource(tx));
+    }
+
+    /** The stored source in create terms: "" for none, so that booking the item again does not fill one in. */
+    private static String storedSource(Transaction tx) {
+        return tx.getSource() == null ? "" : tx.getSource();
     }
 
     private static double money(Transaction tx) {

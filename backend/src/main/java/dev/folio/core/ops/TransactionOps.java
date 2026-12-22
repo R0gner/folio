@@ -1,6 +1,8 @@
 package dev.folio.core.ops;
 
 import dev.folio.core.PortfolioWriteAdapter;
+import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.ErrorCode;
 import dev.folio.core.model.WriteModels.BatchTransactionCoreResult;
 import dev.folio.core.model.WriteModels.BatchTransactionRequest;
 import dev.folio.core.model.WriteModels.CreateTransactionItem;
@@ -47,7 +49,9 @@ public final class TransactionOps {
         @Doc("New source account UUID (TRANSFER).") String fromAccountUuid,
         @Doc("New target account UUID (TRANSFER).") String toAccountUuid,
         @Doc("New external id; empty string removes it.") String externalId,
-        @Doc("New note; empty string removes it.") String note
+        @Doc("New note; empty string removes it.") String note,
+        @Doc("New ex-dividend date (YYYY-MM-DD, DIVIDENDS only); empty string removes it.") String exDate,
+        @Doc("New source of the booking (e.g. a file name); empty string removes it.") String bookingSource
     ) {}
 
     /** The transaction is re-booked, so it gets a new UUID; {@code item} is what is booked now. */
@@ -61,7 +65,19 @@ public final class TransactionOps {
             pick(u.portfolioUuid(), c.portfolioUuid()), pick(u.toPortfolioUuid(), c.toPortfolioUuid()),
             pick(u.accountUuid(), c.accountUuid()), pick(u.fromAccountUuid(), c.fromAccountUuid()),
             pick(u.toAccountUuid(), c.toAccountUuid()), clearable(u.externalId(), c.externalId()),
-            clearable(u.note(), c.note()));
+            clearable(u.note(), c.note()), exDate(u, c), pick(u.bookingSource(), c.bookingSource()));
+    }
+
+    /** An ex-date belongs to dividends: it is dropped with a change to another type unless it was sent explicitly. */
+    private static LocalDate exDate(UpdateInput u, CreateTransactionItem c) {
+        if (u.exDate() == null) return u.type() == null || u.type().equalsIgnoreCase(c.type()) ? c.exDate() : null;
+        if (u.exDate().isBlank()) return null;
+        try {
+            return LocalDate.parse(u.exDate().trim());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new CoreValidationException(ErrorCode.INVALID_INPUT, java.util.Map.of(),
+                "'exDate' must be a date YYYY-MM-DD.");
+        }
     }
 
     private static <T> T pick(T update, T current) {
@@ -71,6 +87,10 @@ public final class TransactionOps {
     private static String clearable(String update, String current) {
         if (update == null) return current;
         return update.isBlank() ? null : update;
+    }
+
+    private static String trimToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     static List<Operation<?>> all(PortfolioWriteAdapter adapter) {
@@ -116,9 +136,12 @@ public final class TransactionOps {
                         new BatchTransactionRequest(null, false, ctx.source(), List.of(next)));
                     res.warnings().forEach(ctx::warn);
                     String newUuid = res.created().get(0).uuid();
+                    java.util.Map<String, Object> after = described(client, next);
+                    before.put("bookingSource", trimToNull(prev.bookingSource()));
+                    after.put("bookingSource", trimToNull(next.bookingSource()));
                     return OpOutcome.changed(newUuid, new Updated(uuid, newUuid, next, res.warnings()),
                         "Updated transaction " + uuid + " (now " + newUuid + ")").withAffected(List.of(uuid, newUuid))
-                        .on(targetOf(before)).withValues(FieldChange.between(before, described(client, next)));
+                        .on(targetOf(before)).withValues(FieldChange.between(before, after));
                 }),
             Operation.of("transaction.delete",
                 "Delete a transaction together with its coupled cross entry.",
@@ -151,6 +174,7 @@ public final class TransactionOps {
         m.put("account", nameOf(client.getAccounts(), t.accountUuid()));
         m.put("fromAccount", nameOf(client.getAccounts(), t.fromAccountUuid()));
         m.put("toAccount", nameOf(client.getAccounts(), t.toAccountUuid()));
+        m.put("exDate", t.exDate());
         m.put("note", t.note());
         return m;
     }

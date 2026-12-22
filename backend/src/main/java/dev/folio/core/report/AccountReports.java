@@ -232,6 +232,8 @@ public final class AccountReports {
             cpUuid,
             cpName,
             noteAndRef[0],
-            noteAndRef[1]);
+            noteAndRef[1],
+            ReportSupport.exDate(tx),
+            blankToNull(tx.getSource()));
     }
 }

@@ -47,7 +47,10 @@ public final class WriteModels {
         @Doc("Target cash account UUID (TRANSFER).") String toAccountUuid,
         @Doc("Stable broker reference; stored as [ref:...] in the note and used for idempotent retries.")
         String externalId,
-        @Doc("Free-text note (must not contain '[ref:').") String note
+        @Doc("Free-text note (must not contain '[ref:').") String note,
+        @Doc("Ex-dividend date (YYYY-MM-DD), DIVIDENDS only.") LocalDate exDate,
+        @Doc("Where the booking comes from, e.g. a file name (PP's 'source'). Default: the 'source' of the request; "
+            + "an empty string stores none.") String bookingSource
     ) {}
 
     public record CreatedTransactionSummary(
@@ -125,13 +128,14 @@ public final class WriteModels {
         @Nullable String fromAccountUuid,
         @Nullable String toAccountUuid,
         @Nullable String externalId,
-        @Nullable String note
+        @Nullable String note,
+        @Doc("Ex-dividend date of a dividend.") @Nullable LocalDate exDate
     ) {
         public static TransactionDraft of(String fileId, String uuid, CreateTransactionItem i) {
             return new TransactionDraft(fileId, uuid, i.type(), i.date(),
                 i.time() == null ? null : i.time().withNano(0).toString(), i.amount(), i.currency(),
                 i.shares(), i.fees(), i.taxes(), i.fxRate(), i.securityUuid(), i.portfolioUuid(), i.toPortfolioUuid(),
-                i.accountUuid(), i.fromAccountUuid(), i.toAccountUuid(), i.externalId(), i.note());
+                i.accountUuid(), i.fromAccountUuid(), i.toAccountUuid(), i.externalId(), i.note(), i.exDate());
         }
     }
 

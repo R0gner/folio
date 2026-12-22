@@ -488,6 +488,10 @@ export interface CreateTransactionItem {
   externalId?: string;
   /** Free-text note (must not contain '[ref:'). */
   note?: string;
+  /** Ex-dividend date (YYYY-MM-DD), DIVIDENDS only. */
+  exDate?: IsoDate;
+  /** Where the booking comes from, e.g. a file name (PP's 'source'). Default: the 'source' of the request; an empty string stores none. */
+  bookingSource?: string;
 }
 
 export interface CreatedTransactionSummary {
@@ -990,6 +994,10 @@ export interface InstrumentTransaction {
   portfolioName: string | null;
   accountName: string | null;
   note: string | null;
+  /** Ex-dividend date of a dividend. */
+  exDate: IsoDate | null;
+  /** Where the booking comes from, e.g. the imported file (PP's 'source'). */
+  bookingSource: string | null;
 }
 
 export interface InstrumentsListReport {
@@ -1045,6 +1053,10 @@ export interface LedgerEntry {
   counterpartyName: string | null;
   note: string | null;
   externalId: string | null;
+  /** Ex-dividend date of a dividend. */
+  exDate: IsoDate | null;
+  /** Where the booking comes from, e.g. the imported file (PP's 'source'). */
+  bookingSource: string | null;
 }
 
 export interface LedgerPosition {
@@ -2109,6 +2121,8 @@ export interface TransactionDraft {
   toAccountUuid: string | null;
   externalId: string | null;
   note: string | null;
+  /** Ex-dividend date of a dividend. */
+  exDate: IsoDate | null;
 }
 
 export interface TransactionItem {
@@ -2138,6 +2152,10 @@ export interface TransactionItem {
   crossTransactionUuid: string | null;
   counterpartyUuid: string | null;
   counterpartyName: string | null;
+  /** Ex-dividend date of a dividend. */
+  exDate: IsoDate | null;
+  /** Where the booking comes from, e.g. the imported file (PP's 'source'). */
+  bookingSource: string | null;
 }
 
 export interface TransactionsPage {

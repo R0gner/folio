@@ -160,7 +160,9 @@ public final class TransactionReports {
                     : tx.getUnit(Transaction.Unit.Type.GROSS_VALUE).map(u -> u.getExchangeRate().doubleValue()).orElse(null),
                 cross != null ? cross.getCrossTransaction(rawTx).getUUID() : null,
                 counterparty != null ? counterparty.uuid() : null,
-                counterparty != null ? counterparty.name() : null
+                counterparty != null ? counterparty.name() : null,
+                ReportSupport.exDate(tx),
+                blankToNull(tx.getSource())
             ));
         }
 

@@ -35,7 +35,14 @@ export interface Booking {
   /** Other side of a cross entry (depot of a buy, other account of a transfer). */
   counterpartyName?: string | null;
   note?: string | null;
+  /** Ex-dividend date of a dividend. */
+  exDate?: IsoDate | null;
+  /** Where the booking comes from (PP's source), e.g. the imported file. */
+  bookingSource?: string | null;
 }
+
+/** Source the web UI writes on its own bookings: says nothing to the reader. */
+const OWN_SOURCE = 'web-ui';
 
 /**
  * Detail sheet of one booking (event row), rendered inside `<RowSheet>`. "Zum Wertpapier" leads to the security unless the list
@@ -144,7 +151,9 @@ export function BookingSheet({
                   ? b.counterpartyName
                   : null,
             },
+            { label: t('transactions.exDate'), value: b.exDate ? formatDate(b.exDate, locale) : null },
             { label: t('sheet.note'), value: b.note },
+            { label: t('sheet.source'), value: b.bookingSource === OWN_SOURCE ? null : b.bookingSource },
           ]}
         />
       )}

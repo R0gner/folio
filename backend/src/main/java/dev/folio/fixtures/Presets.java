@@ -145,7 +145,9 @@ public final class Presets {
             for (int q : new int[] {3, 6, 9, 12}) {
                 LocalDate d = LocalDate.of(y, q, 15);
                 if (d.isAfter(b.asOf)) continue;
-                b.dividend(usd, usDiv, d, 100, 0.55, 0.15, 0);
+                AccountTransaction paid = b.dividend(usd, usDiv, d, 100, 0.55, 0.15, 0);
+                paid.setExDate(d.minusDays(14).atStartOfDay());
+                paid.setSource("Dividend_statement_" + d + "_with_a_rather_long_file_name.pdf");
                 b.dividend(eur, usDiv, d, 50, 0.55, 0.26375, 0); // forex dividend into EUR
             }
             LocalDate h = LocalDate.of(y, 5, 20);

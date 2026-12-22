@@ -141,6 +141,61 @@ class TransactionOpsTest {
     }
 
     @Test
+    void anUpdateKeepsTheSourceAndTheExDate() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode depot = app.get("/api/v1/files/sample/accounts").get("portfolios").get(0);
+            String eur = depot.get("referenceAccountUuid").asText();
+            String sec = app.changes("""
+                {"changes":[{"op":"instrument.create","input":{"name":"Payer","currency":"EUR"}}]}""", 200)
+                .get("results").get(0).get("uuid").asText();
+            String uuid = app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"DIVIDENDS","date":"2026-06-10","amount":9,"shares":3,"securityUuid":"%s","accountUuid":"%s",
+                   "exDate":"2026-06-01","bookingSource":"statement.pdf"}]}}]}""".formatted(sec, eur), 200)
+                .get("results").get(0).get("uuid").asText();
+
+            uuid = update(app, uuid, "\"amount\":10");
+            JsonNode tx = booking(app, uuid);
+            assertEquals("2026-06-01", tx.get("exDate").asText());
+            assertEquals("statement.pdf", tx.get("bookingSource").asText());
+            assertEquals("2026-06-01", app.get("/api/v1/files/sample/transactions/" + uuid).get("exDate").asText());
+
+            // PP reads both back
+            var client = new dev.folio.core.PortfolioClientAdapter().load(tempDir.resolve("sample.xml"), null);
+            String saved = uuid;
+            var stored = client.getAccounts().stream().flatMap(a -> a.getTransactions().stream())
+                .filter(t -> saved.equals(t.getUUID())).findFirst().orElseThrow();
+            assertEquals(java.time.LocalDate.of(2026, 6, 1).atStartOfDay(), stored.getExDate());
+            assertEquals("statement.pdf", stored.getSource());
+
+            // Cleared on request; a booking without a source gets none from a later update
+            uuid = update(app, uuid, "\"exDate\":\"\",\"bookingSource\":\"\"");
+            uuid = update(app, uuid, "\"amount\":11");
+            tx = booking(app, uuid);
+            assertTrue(tx.get("exDate").isNull() && tx.get("bookingSource").isNull(), tx.toString());
+
+            app.changes("""
+                {"changes":[{"op":"transaction.update","input":{"uuid":"%s","exDate":"01.06.2026"}}]}""".formatted(uuid), 422);
+            app.changes("""
+                {"changes":[{"op":"transactions.create","input":{"transactions":[
+                  {"type":"DEPOSIT","date":"2026-06-10","amount":9,"accountUuid":"%s","exDate":"2026-06-01"}]}}]}"""
+                .formatted(eur), 422);
+        }
+    }
+
+    private static String update(TestApp app, String uuid, String fields) throws Exception {
+        return app.changes("{\"changes\":[{\"op\":\"transaction.update\",\"input\":{\"uuid\":\"" + uuid + "\"," + fields + "}}]}", 200)
+            .at("/results/0/result/uuid").asText();
+    }
+
+    private static JsonNode booking(TestApp app, String uuid) throws Exception {
+        for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {
+            if (uuid.equals(t.get("uuid").asText())) return t;
+        }
+        throw new AssertionError("no booking " + uuid);
+    }
+
+    @Test
     void feesAndTaxesOnAForeignCurrencySecurityCarryTheForexUnit() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
             JsonNode accounts = app.get("/api/v1/files/sample/accounts");
