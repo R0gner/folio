@@ -31,7 +31,9 @@ from datetime import datetime, timezone
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 ROLES = ("planner", "tester", "critic", "reviewer", "fixer")
 CONFIG_ROLES = (*ROLES, "explorer")  # [roles.explorer]: optional other agent for the testers' `Explore:` tasks
-PHASE = {"planner": 0, "tester": 1, "critic": 1, "reviewer": 2, "fixer": 3}
+# Order in which waiting tasks start. Critics first (few, short, and the reviews wait for them), and a review that is
+# ready goes before more testers, so fixes can start while the run goes on. `claim` says what each role waits for.
+PHASE = {"critic": 0, "planner": 1, "reviewer": 2, "tester": 3, "fixer": 4}
 EXPLORE = "Explore:"  # title prefix of an exploratory tester task; its prompt gets prompts/explore.md
 SEVERITIES = ("high", "medium", "low")
 VERDICTS = ("verified", "not-reproduced", "rejected")
@@ -48,7 +50,7 @@ BODY_LIMIT = 60000  # GitHub caps issue/comment bodies at 65536 characters
 DEFAULTS = {
     "run": {
         "workers": 5,
-        "max_load": 0,  # no new agent while the 1 minute load is above this; 0 = no limit
+        "max_load": 0,  # no new agent while the 1 minute load is above this; "auto" = 1.5 per CPU thread, 0 = no limit
         "min_free_gb": 0,  # ... or while less memory is available
         "start_gap_seconds": 30,  # with a limit: one start at a time, so the load shows it before the next
         "task_timeout_minutes": 60,
@@ -194,7 +196,7 @@ CREATE TABLE IF NOT EXISTS clusters(
   key TEXT PRIMARY KEY, feature TEXT NOT NULL, title TEXT NOT NULL, severity TEXT NOT NULL,
   root_cause TEXT, verdict TEXT NOT NULL, repro_kind TEXT, repro TEXT, caught_by TEXT,
   body TEXT, existing_issue INTEGER, needs_decision INTEGER NOT NULL DEFAULT 0,
-  finding_ids TEXT NOT NULL DEFAULT '[]', task_id TEXT, imported_at REAL, kind TEXT);
+  finding_ids TEXT NOT NULL DEFAULT '[]', task_id TEXT, imported_at REAL, kind TEXT, on_main TEXT);
 CREATE TABLE IF NOT EXISTS filings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, cluster_key TEXT, action TEXT, number INTEGER,
   url TEXT, ts REAL);
@@ -213,7 +215,7 @@ class Store:
         self.c.execute("PRAGMA busy_timeout=30000")
         self.c.executescript(SCHEMA)
         cols = {r[1] for r in self.c.execute("PRAGMA table_info(clusters)").fetchall()}
-        for col, spec in (("needs_decision", "INTEGER NOT NULL DEFAULT 0"), ("kind", "TEXT")):
+        for col, spec in (("needs_decision", "INTEGER NOT NULL DEFAULT 0"), ("kind", "TEXT"), ("on_main", "TEXT")):
             if col not in cols:
                 self.c.execute(f"ALTER TABLE clusters ADD COLUMN {col} {spec}")
 
@@ -446,10 +448,13 @@ def claim(st: Store, cfg: dict, owner: str, role: str | None = None, roles=None)
             return {"task": None, "reason": reason, "detail": detail}
         open_by_phase = {r: 0 for r in ROLES}
         open_planners = set()  # features whose plan is not in yet
+        testing = set()  # features that still get findings
         for r in c.execute("SELECT role, feature, COUNT(*) n FROM tasks WHERE status IN ('pending','claimed') GROUP BY role, feature"):
             open_by_phase[r["role"]] += r["n"]
             if r["role"] == "planner":
                 open_planners.add(r["feature"])
+            if r["role"] in ("planner", "tester"):
+                testing.add(r["feature"])
         rows = c.execute("SELECT * FROM tasks WHERE status='pending'").fetchall()
         rows = sorted(rows, key=lambda r: (PHASE[r["role"]], r["priority"], r["created_at"], r["id"]))
         pick, blocked = None, {}
@@ -461,8 +466,11 @@ def claim(st: Store, cfg: dict, owner: str, role: str | None = None, roles=None)
                 # is done (v2 run 2: one rate-limited planner held 24 testers on another provider for 2 h 20 min).
                 if r["feature"] in open_planners:
                     continue
-            elif r["role"] != "critic" and any(open_by_phase[x] for x in ROLES if PHASE[x] < PHASE[r["role"]]):
-                continue  # an earlier phase still has open work
+            elif r["role"] == "reviewer":
+                if open_by_phase["critic"] or r["feature"] in testing:
+                    continue
+            elif r["role"] == "fixer" and any(open_by_phase[x] for x in ROLES if x != "fixer"):
+                continue
             g = limit_group(cfg, agent_role(cfg, r))
             if g not in blocked:
                 blocked[g] = group_block(st, cfg, g)
@@ -648,13 +656,15 @@ def public_text(st: Store, text: str) -> str:
 
 # ---------------------------------------------------------------- consolidation
 
-def consolidate_export(st: Store, cfg: dict, outdir: str, existing: list[dict]) -> dict:
+def consolidate_export(st: Store, cfg: dict, outdir: str, existing: list[dict], features=None) -> dict:
     os.makedirs(outdir, exist_ok=True)
     by_feature: dict[str, list[dict]] = {}
     for f in findings(st, "verdict IS NULL"):
         by_feature.setdefault(f["feature"], []).append(f)
     files = {}
     for feature, items in sorted(by_feature.items()):
+        if features is not None and feature not in features:
+            continue  # its reviewer may be reading the file right now
         groups: dict[str, list[int]] = {}
         for f in items:
             groups.setdefault(f["signature"], []).append(f["id"])
@@ -664,8 +674,10 @@ def consolidate_export(st: Store, cfg: dict, outdir: str, existing: list[dict]) 
                        "signature_groups": [{"signature": k, "finding_ids": v} for k, v in groups.items()]},
                       fh, indent=2, ensure_ascii=False)
         files[feature] = path
-    with open(os.path.join(outdir, "existing-issues.json"), "w", encoding="utf-8") as fh:
+    path = os.path.join(outdir, "existing-issues.json")
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(existing, fh, indent=2, ensure_ascii=False)
+    os.replace(path + ".tmp", path)  # other reviewers may be reading it
     return files
 
 
@@ -679,7 +691,7 @@ def consolidate_import(st: Store, path: str, task_id: str | None = None) -> dict
 def import_clusters(st: Store, c, data: dict, task_id: str | None) -> dict:
     feature = data.get("feature")
     errors = []
-    known = {r["id"]: r for r in st.q("SELECT id, feature FROM findings")}
+    known = {r["id"]: r for r in st.q("SELECT id, feature, created_at FROM findings")}
     seen: dict[int, str] = {}
     others = [dict(r) for r in st.q("SELECT * FROM clusters WHERE verdict='verified' AND task_id IS NOT ?", (task_id,))]
     joined = {o["key"] for o in others}  # another reviewer's root cause: findings are added, its text stays
@@ -724,7 +736,10 @@ def import_clusters(st: Store, c, data: dict, task_id: str | None) -> dict:
         elif fid in seen:
             errors.append(f"rejected: finding {fid} is also in {seen[fid]}")
         seen[fid] = "rejected"
+    # Findings that other features' testers added after this reviewer's export go to the feature's next review.
+    until = st.one("SELECT created_at FROM tasks WHERE id=?", (task_id,)) or float("inf")
     missing = [fid for fid, r in known.items() if feature and r["feature"] == feature and fid not in seen
+               and r["created_at"] <= until
                and st.one("SELECT verdict FROM findings WHERE id=?", (fid,)) is None]
     if missing:
         errors.append(f"findings of '{feature}' neither clustered nor rejected: {missing}")
@@ -766,6 +781,9 @@ def plan_filing(st: Store, cfg: dict, existing: list[dict], run_id: str) -> list
     for cl in st.q("SELECT * FROM clusters WHERE verdict='verified' ORDER BY severity='high' DESC, severity='medium' DESC, key"):
         cl = dict(cl)
         if (cl["key"], "created") in done or (cl["key"], "commented") in done:
+            continue
+        if (cl["on_main"] or "").startswith("fixed"):
+            plan.append({"action": "skip", "cluster": cl, "issue": None, "why": f"on the newest main: {cl['on_main']}"})
             continue
         target, why = None, ""
         if cl["key"] in by_key:
@@ -851,6 +869,7 @@ def seen_again_comment(cl: dict, run_id: str, closed: bool = False) -> str:
 def run_report(st: Store, run_id: str, plan: list[dict]) -> list[str]:
     """The transparency issue: summary plus the full raw findings table, split into chunks that fit GitHub."""
     target = {p["cluster"]["key"]: ("new" if p["action"] == "create" else
+                                     p["why"] if p["issue"] is None and p["action"] == "skip" else
                                      f"#{p['issue']}" + (" (intended)" if p["action"] == "skip" else "")) for p in plan}
     for r in st.q("SELECT cluster_key, number FROM filings WHERE run_id=? AND number IS NOT NULL", (run_id,)):
         target[r["cluster_key"]] = f"#{r['number']}"
@@ -889,13 +908,22 @@ def cmd_file(a, st: Store):
     cap = a.max_new if a.max_new is not None else cfg["github"]["max_new_issues"]
     if len(creates) > cap:
         die(f"{len(creates)} new issues planned, cap is {cap}: consolidate harder or raise --max-new", 6)
+    started = float(st.meta("run_started_at", 0) or 0)
+    unchecked = [p["cluster"]["key"] for p in creates + comments
+                 if p["cluster"]["severity"] != "low" and not p["cluster"]["on_main"]
+                 ] if started and now_ts() - started > RECHECK_AFTER_HOURS * 3600 else []
+    if unchecked and a.execute and not a.unchecked:
+        die(f"the run started more than {RECHECK_AFTER_HOURS} h ago; repeat these on the newest main first and record it with "
+            f"`on-main <key> open|fixed` (or pass --unchecked): {', '.join(unchecked)}", 7)
     report_done = st.one("SELECT 1 FROM filings WHERE run_id=? AND action='report'", (run_id,))
     report = run_report(st, run_id, plan)
     lines = [f"# Filing plan for run `{run_id}` ({'EXECUTE' if a.execute else 'dry run'})", "",
              f"{len(creates)} new issue(s), {len(comments)} 'seen again' comment(s), "
-             f"{len(skips)} skipped as intended behaviour, "
+             f"{len(skips)} skipped (intended behaviour or fixed on main), "
              f"{'no' if report_done else 'one'} run-report issue ({len(report)} part(s)); "
              f"deduped against {len(existing)} existing `{label}` issue(s).", ""]
+    if unchecked:
+        lines += [f"**Not repeated on the newest main yet:** {', '.join(unchecked)}", ""]
     decision_label = cfg["github"].get("decision_label", "zu klären")
     for p in plan:
         cl = p["cluster"]
@@ -904,7 +932,7 @@ def cmd_file(a, st: Store):
             lines += [f"## CREATE [{cl['feature']}] {cl['title']}", f"labels: {', '.join(lbls)}", "",
                       issue_body(st, cl, run_id), ""]
         elif p["action"] == "skip":
-            lines += [f"## SKIP {cl['key']}: matches #{p['issue']} ({p['why']})", ""]
+            lines += [f"## SKIP {cl['key']}: " + (f"matches #{p['issue']} ({p['why']})" if p["issue"] else p["why"]), ""]
         else:
             on = f"#{p['issue']}" if p["issue"] else f"the new issue for {p['into']}"
             lines += [f"## COMMENT on {on} ({p['why']}): {cl['key']}", seen_again_comment(cl, run_id, p["closed"]), ""]
@@ -951,7 +979,40 @@ def cmd_file(a, st: Store):
             gh("issue", "comment", str(num), "-R", repo, "--body-file", "-", input=part)
         st.c.execute("INSERT INTO filings(run_id,cluster_key,action,number,url,ts) VALUES(?,?,?,?,?,?)",
                      (run_id, None, "report", num, url, now_ts()))
-    out({"created": len(creates), "commented": len(comments), "skipped_intended": len(skips), "report": not report_done})
+    out({"created": len(creates), "commented": len(comments), "skipped": len(skips), "report": not report_done})
+
+
+RECHECK_AFTER_HOURS = 3  # run b: 32 of 80 high and medium causes were fixed on main before the run was over
+
+
+def cmd_on_main(a, st: Store):
+    for key in a.keys:
+        text = a.state + (f" ({a.ref})" if a.ref else "")
+        if not st.c.execute("UPDATE clusters SET on_main=? WHERE key=?", (text, key)).rowcount:
+            die(f"no cluster {key}")
+    out({"on_main": a.state, "keys": a.keys, "report": early_report(st)})
+
+
+def early_report(st: Store) -> str:
+    """EARLY.md: high and medium root causes as soon as they are verified, oldest first, so fixes start during the run."""
+    todo = st.q("SELECT * FROM findings WHERE severity='high' AND verdict IS NULL ORDER BY id")
+    rows = st.q("SELECT * FROM clusters WHERE verdict='verified' AND severity!='low' ORDER BY imported_at, key")
+    parts = [f"# Run {st.meta('run_id')}: high and medium root causes so far",
+             "Written by the runner after every review; do not edit. Tested is the run's checkout, not the newest main."]
+    if todo:
+        parts.append("## High, not reviewed yet: check these by hand\n" + "\n".join(
+            f"- F{f['id']} [{f['feature']}] {f['title']} (`runs/{f['task_id']}`)" for f in todo))
+    for r in rows:
+        ids = json.loads(r["finding_ids"])
+        shots = [e for f in findings(st, f"id IN ({','.join('?' * len(ids))})", ids) for e in f["evidence"]]
+        parts.append(f"## [{r['severity']}] {r['title']}\n`{r['key']}` · on the newest main: {r['on_main'] or 'not checked'}"
+                     + (" · needs a decision" if r["needs_decision"] else "")
+                     + f"\n\n**Root cause:** {r['root_cause'] or '-'}\n\n{r['body'] or ''}\n\n**Repro ({r['repro_kind']}):**\n```\n"
+                     f"{r['repro']}\n```\n**Check:** {r['caught_by']}\n\n**Evidence:** {', '.join(shots) or '-'}")
+    path = os.path.join(st.home, "EARLY.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n\n".join(parts) + "\n")
+    return path
 
 
 def ensure_labels(repo, label, decision_label="zu klären"):
@@ -1269,13 +1330,26 @@ def end_agent(st: Store, cfg: dict, r: Running, rc: int):
     return outcome
 
 
+def ready_for_review(st: Store) -> list[str]:
+    """Features a reviewer can take now: findings are waiting, the feature's own planner and testers and all critics (they
+    write under every feature) are finished. Findings that other features' testers add later get one more review at the end."""
+    busy = {(r["role"], r["feature"]) for r in st.q("SELECT role, feature FROM tasks WHERE status IN ('pending','claimed')")}
+    if any(role == "critic" for role, _ in busy):
+        return []
+    testing = {f for role, f in busy if role in ("planner", "tester")}
+    ready = []
+    for r in st.q("SELECT feature, MAX(created_at) newest FROM findings WHERE verdict IS NULL GROUP BY feature ORDER BY feature"):
+        f = r["feature"]
+        reviewed = st.one("SELECT MAX(created_at) FROM tasks WHERE role='reviewer' AND feature=?", (f,))
+        if ("reviewer", f) in busy or f in testing or (reviewed and (testing or r["newest"] <= reviewed)):
+            continue
+        ready.append(f)
+    return ready
+
+
 def maybe_consolidate(st: Store, cfg: dict, quiet=False) -> bool:
-    """When every planner/tester task is terminal: export the findings and queue one reviewer task per feature."""
-    if not cfg["run"]["auto_consolidate"] or st.meta("consolidation_queued"):
-        return False
-    if st.one("SELECT COUNT(*) FROM tasks WHERE role IN ('planner','tester','critic') AND status IN ('pending','claimed')"):
-        return False
-    if not st.one("SELECT COUNT(*) FROM tasks WHERE role='tester'"):
+    """Export the findings of every feature that is done and queue a reviewer for it."""
+    if not cfg["run"]["auto_consolidate"] or not ready_for_review(st):
         return False
     outdir = os.path.join(st.home, "consolidate")
     try:
@@ -1284,21 +1358,20 @@ def maybe_consolidate(st: Store, cfg: dict, quiet=False) -> bool:
         existing = []
         print("swarm: could not list existing issues for the reviewer; dedupe happens again at `file`", file=sys.stderr)
     with st.tx() as c:  # check, export and queue under one lock: several runners may arrive here together
-        if st.meta("consolidation_queued"):
-            return False
-        files = consolidate_export(st, cfg, outdir, existing)
+        files = consolidate_export(st, cfg, outdir, existing, ready_for_review(st))
         for feature, path in files.items():
             add_task(st, "reviewer", feature, f"Consolidate and verify findings of {feature}",
                      spec=f"Findings: {path}\nExisting issues: {os.path.join(outdir, 'existing-issues.json')}", priority=50, c=c)
-        st.set_meta("consolidation_queued", iso(), c)
-    if not quiet:
-        print(f"swarm: consolidation queued for {len(files)} feature(s)", file=sys.stderr)
-    return True
+    if files and not quiet:
+        print(f"swarm: review queued for {', '.join(files)}", file=sys.stderr)
+    return bool(files)
 
 
 def machine_block(cfg: dict) -> str | None:
     """Why the machine should not get another agent now (config run.max_load, run.min_free_gb)."""
     limit, free_min = cfg["run"]["max_load"], cfg["run"]["min_free_gb"]
+    if limit == "auto":
+        limit = 1.5 * (os.cpu_count() or 1)
     if limit and os.getloadavg()[0] > limit:
         return f"load {os.getloadavg()[0]:.1f} > {limit}"
     if free_min and os.path.exists("/proc/meminfo"):
@@ -1380,6 +1453,8 @@ def cmd_run(a, st: Store):
                 if rc is not None:
                     outcome = end_agent(st, cfg, r, rc)
                     log(f"end {tid} ({r.task['role']}) rc={rc} outcome={outcome} status={st.task(tid)['status']}")
+                    if r.task["role"] == "reviewer":
+                        early_report(st)
                     del running[tid]
             if stopping is None:
                 maybe_consolidate(st, cfg)
@@ -1487,7 +1562,9 @@ def cmd_init(a, st: Store):
                 spec += (f"\nDelta run: test what changed since {a.since} and its direct neighbours, not the whole "
                          f"feature. Changed files:\n" + "\n".join(f"- {x}" for x in code))
             added.append(add_task(st, "planner", feature, f"Plan tests for {feature}", spec))
-    if a.critic and not st.one("SELECT 1 FROM tasks WHERE role='critic'"):
+    if a.plan_features and "critic" not in cfg["roles"]:
+        print("swarm: no [roles.critic] in the config, so nobody compares the pages side by side", file=sys.stderr)
+    elif a.plan_features and not a.no_critic and not st.one("SELECT 1 FROM tasks WHERE role='critic'"):
         for name, spec in CRITIC_TOURS.items():
             added.append(add_task(st, "critic", "design", f"Design review: {name}", spec))
     if a.regression:
@@ -1528,9 +1605,9 @@ def cmd_plan_import(a, st):
     errs = [f"tasks[{i}]: needs feature, title and spec" for i, t in enumerate(items)
             if not (t.get("feature") and t.get("title") and t.get("spec"))]
     errs += [f"tasks[{i}]: role {t.get('role')} unknown" for i, t in enumerate(items) if t.get("role", "tester") not in ROLES]
-    explore = sum(t.get("title", "").startswith(EXPLORE) for t in items)
-    if os.environ.get("SWARM_ROLE") == "planner" and explore < len(items) // 2:
-        errs.append(f"{explore} of {len(items)} tasks are exploratory: about half must be, title '{EXPLORE} ...'")
+    planned = sum(not t.get("title", "").startswith(EXPLORE) for t in items)
+    if os.environ.get("SWARM_ROLE") == "planner" and planned > 1:
+        errs.append(f"{planned} of {len(items)} tasks are planned: at most one may be, the others are '{EXPLORE} ...'")
     if errs:
         out({"ok": False, "errors": errs})
         raise SystemExit(1)
@@ -1689,7 +1766,7 @@ def main(argv=None):
     x.add_argument("--only", help="comma-separated feature ids"); x.add_argument("--focus")
     x.add_argument("--since", metavar="REF", help="delta run: only features whose feature map page changed since REF")
     x.add_argument("--regression", metavar="N,N,...", help="one tester task that replays these fixed issues' repros")
-    x.add_argument("--critic", action="store_true", help="queue the design critic tasks (needs [roles.critic])")
+    x.add_argument("--no-critic", action="store_true", help="leave out the design critics that come with --plan-features")
     x.set_defaults(f=cmd_init)
 
     x = s.add_parser("add", help="add one task")
@@ -1736,7 +1813,14 @@ def main(argv=None):
 
     x = s.add_parser("file", help="file verified root causes + the run report (dry run unless --execute)")
     x.add_argument("--execute", action="store_true"); x.add_argument("--existing", help="JSON list (dry run/testing)")
-    x.add_argument("--max-new", type=int); x.set_defaults(f=cmd_file)
+    x.add_argument("--max-new", type=int)
+    x.add_argument("--unchecked", action="store_true", help="file high and medium causes of an old run without `on-main`")
+    x.set_defaults(f=cmd_file)
+    x = s.add_parser("on-main", help="record that root causes were repeated on the newest main (fixed ones are not filed)")
+    x.add_argument("keys", nargs="+", metavar="key"); x.add_argument("state", choices=["open", "fixed"])
+    x.add_argument("--ref", help="commit tested or PR that fixed it"); x.set_defaults(f=cmd_on_main)
+    x = s.add_parser("early", help="write EARLY.md now (the runner does it after every review)")
+    x.set_defaults(f=lambda a, st: out({"report": early_report(st)}))
 
     x = s.add_parser("run", help="keep N agents busy until the queue is empty, stopped or out of budget")
     x.add_argument("--workers", type=int); x.add_argument("--poll", type=float); x.set_defaults(f=cmd_run)

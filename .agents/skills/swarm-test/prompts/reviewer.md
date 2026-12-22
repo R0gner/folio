@@ -11,6 +11,9 @@ of **verified root causes**. Nothing reaches GitHub unless you verified it.
    `node {{CHECKOUT}}/.agents/skills/swarm-test/harness/folio-page.mjs contact-sheet --out {{WORKDIR}}/sheet.png <pngs>`.
 2. Group findings by root cause, not by wording. Other reviewers work on other features at the same time: when the
    import says your cluster looks like one of theirs, use their key if it is the same cause.
+   **Weigh the low ones.** You share the finders' taste, so ask of each: would a user notice it, stumble or be misled?
+   Yes: a cluster. No (a few pixels, a synonym nobody confuses, one look as good as the other): `rejected` with reason
+   `trifle`. Trifles that one change would fix together (one spacing token, one heading component) are one cluster.
 3. For each group, **reproduce it deterministically** on a fresh instance: an API call (`control-folio api` /
    curl), a fixtures preset that shows it, a minimal Playwright step (`folio-page.mjs digest` / `wait-for`), or
    a failing unit test idea. If it does not reproduce twice, verdict `not-reproduced`.

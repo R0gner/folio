@@ -276,13 +276,16 @@ class RunnerControlTest(Base):
             self.assertIn("load 21.0 > 20", swarm.machine_block(self.cfg))
         with mock.patch("os.getloadavg", return_value=(19.0, 50.0, 50.0)):
             self.assertIsNone(swarm.machine_block(self.cfg))
+            self.cfg["run"]["max_load"] = "auto"
+            with mock.patch("os.cpu_count", return_value=8):
+                self.assertIn("load 19.0 > 12", swarm.machine_block(self.cfg))
 
     def test_critics_run_beside_testers_and_before_reviewers(self):
         swarm.add_task(self.st, "reviewer", "f", "r", "s")
         swarm.add_task(self.st, "critic", "design", "c", "s")
         swarm.add_task(self.st, "tester", "f", "t", "s")
         swarm.add_task(self.st, "planner", "g", "p", "s")
-        self.assertEqual([self.claim()["task"]["role"] for _ in range(3)], ["planner", "critic", "tester"])
+        self.assertEqual([self.claim()["task"]["role"] for _ in range(3)], ["critic", "planner", "tester"])
         self.assertEqual(self.claim()["reason"], "waiting")
 
     def test_explorer_config_takes_the_exploratory_tasks_with_its_own_limits(self):
@@ -311,9 +314,8 @@ class RunnerControlTest(Base):
         self.assertNotIn("## Exploratory task", swarm.render_prompt(self.st, self.cfg, b, self.home))
         path = os.path.join(self.home, "tasks.json")
         plan = [{"feature": "f", "title": t, "spec": "s"} for t in ("one", "two", "three", "four")]
-        for titles, rc in ((0, 1), (2, 0)):
-            for i in range(titles):
-                plan[i]["title"] = "Explore: " + plan[i]["title"]
+        for titles, rc in ((2, 1), (3, 0)):
+            plan = [{**t, "title": f"Explore: {i}" if i < titles else "cases"} for i, t in enumerate(plan)]
             with open(path, "w") as f:
                 json.dump(plan, f)
             self.assertEqual(run_cli(self.home, "plan-import", path, env={"SWARM_ROLE": "planner"})[0], rc)
@@ -513,6 +515,30 @@ class ConsolidationTest(Seeded):
         other.c.close()
         self.assertEqual(self.st.one("SELECT COUNT(*) FROM tasks WHERE role='reviewer'"), 1)
 
+    def test_a_feature_is_reviewed_when_it_is_done_and_late_findings_once_more(self):
+        # run b: finished features waited 29 minutes on average for the last testers of the others
+        def reviews():
+            swarm.maybe_consolidate(self.st, self.cfg, quiet=True)
+            return [r["id"] for r in self.st.q("SELECT id FROM tasks WHERE role='reviewer' ORDER BY id")]
+        critic = swarm.add_task(self.st, "critic", "design", "c", "s")
+        other = swarm.add_task(self.st, "tester", "trades", "t", "s")
+        self.st.c.execute("UPDATE tasks SET status='done' WHERE id=?", (self.tid,))
+        self.assertEqual(reviews(), [], "critics write under every feature")
+        self.st.c.execute("UPDATE tasks SET status='done' WHERE id=?", (critic,))
+        self.assertEqual(reviews(), ["r-holdings-01"])
+        self.assertEqual(self.claim()["task"]["id"], "r-holdings-01", "before the tester of the other feature")
+        late = swarm.add_finding(self.st, other, {"title": "Seen in passing", "severity": "low", "feature": "holdings"})
+        done = {"feature": "holdings", "clusters": [self.cluster()], "rejected": [{"finding_id": self.f3, "reason": "x"}]}
+        self.assertTrue(swarm.consolidate_import(self.st, self.write(done), "r-holdings-01")["ok"], "the late one is not asked for")
+        self.st.c.execute("UPDATE tasks SET status='done' WHERE role='reviewer'")
+        self.assertEqual(reviews(), ["r-holdings-01"], "trades may still add more")
+        self.st.c.execute("UPDATE tasks SET status='done'")
+        self.assertEqual(reviews(), ["r-holdings-01", "r-holdings-02"])
+        with open(os.path.join(self.home, "consolidate", "findings-holdings.json")) as f:
+            self.assertEqual([x["id"] for x in json.load(f)["findings"]], [late])
+        self.st.c.execute("UPDATE tasks SET status='done'")
+        self.assertEqual(len(reviews()), 2, "a review that left findings open is not repeated for ever")
+
     def test_two_reviewers_importing_at_once_see_each_other(self):
         path, other, real = self.write({"feature": "holdings", "clusters": [self.cluster()],
                                         "rejected": [{"finding_id": self.f3, "reason": "setup"}]}), swarm.Store(self.home), swarm.check_class
@@ -568,13 +594,33 @@ class FilingTest(Seeded):
         self.assertEqual(rc, 0)
         self.assertIn("## SKIP holdings/legend-overlap: matches #9", outp)
         self.assertNotIn("## COMMENT on #9", outp)
-        self.assertIn("1 skipped as intended behaviour", outp)
+        self.assertIn("1 skipped (intended", outp)
 
     def test_needs_decision_adds_decision_label(self):
         self.st.c.execute("UPDATE clusters SET needs_decision=1 WHERE key='holdings/sort-arrow'")
         rc, outp, _ = run_cli(self.home, "file", "--existing", self.write(self.existing))
         self.assertEqual(rc, 0)
         self.assertIn("labels: agent-found, severity:low, zu klären", outp)
+
+    def test_old_runs_are_repeated_on_main_before_filing(self):
+        gh, log = self.fake_gh()
+        self.st.set_meta("run_started_at", time.time() - 4 * 3600)
+        rc, _, err = run_cli(self.home, "file", "--execute", env={"SWARM_GH": gh})
+        self.assertEqual(rc, 7)
+        self.assertIn("holdings/total-cent", err)
+        self.assertNotIn("holdings/sort-arrow", err, "low ones are not held back")
+        self.assertIn("not checked", self.early())
+        self.assertEqual(run_cli(self.home, "on-main", "holdings/total-cent", "fixed", "--ref", "#12")[0], 0)
+        self.assertIn("fixed (#12)", self.early())
+        self.assertNotIn("Sort arrow", self.early())
+        rc, plan, _ = run_cli(self.home, "file", "--existing", self.write([]))
+        self.assertIn("## SKIP holdings/total-cent: on the newest main: fixed (#12)", plan)
+        self.assertEqual(run_cli(self.home, "file", "--execute", env={"SWARM_GH": gh})[0], 0)
+        self.assertNotIn("off by one cent", " ".join(" ".join(c[0]) for c in read_calls(log)))
+
+    def early(self):
+        with open(swarm.early_report(self.st)) as f:
+            return f.read()
 
     def test_dry_run_prints_and_sends_nothing(self):
         ex = os.path.join(self.home, "existing.json")
@@ -688,6 +734,8 @@ max_tokens = 10_000_000
             for role in ("planner", "reviewer"):
                 self.assertGreater(st.one("SELECT MIN(a.tokens_in) FROM attempts a JOIN tasks t ON t.id=a.task_id"
                                           " WHERE t.role=?", (role,)), 0, role)
+            with open(os.path.join(home, "EARLY.md")) as f:
+                self.assertIn("## [high] Total shows zero after reload", f.read())
             rc, report, _ = run_cli(home, "report")
             self.assertIn("1 FAILED", report)
             self.assertIn("API golden test on the overview total", report)

@@ -1,26 +1,28 @@
 ---
 name: swarm-test
-description: "Run a model- and vendor-neutral agent test swarm against a disposable Folio: planners design test matrices per feature, cheap testers run them (deterministic layers first) and record findings locally, reviewers dedupe and reproduce them, and design critics compare pages side by side, and only verified root causes become GitHub issues (plus one run-report issue). Includes budget/rate-limit/load control, metrics per run, a calibration kit with planted bugs, and page helpers (digest, wait-for, tour, contact sheet, selector catalog). Use for overnight exploratory QA runs or to calibrate a new model/provider."
+description: "Run a model- and vendor-neutral agent test swarm against a disposable Folio: planners write tasks per feature, a strong model explores and a cheap one runs the planned checks, both record findings locally, reviewers dedupe and reproduce them, and design critics compare pages side by side, high and medium findings are reported while the run goes on, and only verified root causes become GitHub issues (plus one run-report issue). Includes budget/rate-limit/load control, metrics per run, a calibration kit with planted bugs, and page helpers (digest, wait-for, tour, contact sheet, selector catalog). Use for overnight exploratory QA runs or to calibrate a new model/provider."
 disable-model-invocation: true
 ---
 
-# Swarm test (v4)
+# Swarm test (v5)
 
 A swarm is a queue of agent tasks in SQLite (`swarm.py`, Python 3.11+ stdlib only) and a runner that keeps N agent
-CLIs busy. Phases run in order per feature: a feature's testers start as soon as that feature's plan is imported;
-reviewers start when every planner, tester and critic is finished:
+CLIs busy. The critics start first. Every feature goes through its phases on its own: its testers start as soon as its plan
+is imported, its reviewer as soon as its testers and the critics are finished (before more testers of other features):
 
 ```text
-plan (planner) → test (tester, critic) → consolidate (reviewer) → file (operator) → retro and metrics (operator)
+critic ─┐
+plan (planner) → test (explorer, tester) → review (reviewer) → EARLY.md → fix while it runs (operator)
+                                                             → check on main → file → retro and metrics (operator)
 ```
 
 | Role | Default model alias | Does |
 |---|---|---|
-| planner | `opus` | reads one feature map page + code, writes 3-6 tester task specs, half of them exploratory (`plan-import`) |
-| tester | a cheap, fast model (example config: DeepSeek V4.1 Flash via OpenCode; `haiku` on Claude Code) | runs one spec, records raw findings in the local DB (`finding-add`); never GitHub |
-| explorer | `opus` | optional config section: runs the testers' `Explore: ...` tasks instead of the tester model |
-| critic | `opus` | optional (`init --critic`): photographs neighbouring pages in three widths, judges looks and consistency, records findings |
-| reviewer | `sonnet` | per feature: groups findings by root cause, reproduces each deterministically, names the check that would have caught it (`consolidate-import`) |
+| planner | `opus` | reads one feature map page + code, writes 3 or 4 task specs, at most one of them planned, the others exploratory (`plan-import`) |
+| tester | a cheap model on a limit of its own (example config: DeepSeek V4.1 Flash via OpenCode; `haiku` on Claude Code) | runs the one planned spec of a feature, records raw findings in the local DB (`finding-add`); never GitHub |
+| explorer | `opus` | runs the `Explore: ...` tasks, nearly all of a run. Without this config section the tester model gets them |
+| critic | `opus` | always, two tasks (`init --no-critic` leaves them out): photographs neighbouring pages in three widths, judges looks and consistency, records findings |
+| reviewer | `opus` | per feature: groups findings by root cause, rejects trifles, reproduces each deterministically, names the check that would have caught it (`consolidate-import`) |
 | fixer | `opus` | optional, queued by hand: fixes one verified issue, check first |
 
 Files: `swarm.py` (queue, runner, findings, filing, report), `metrics.py` (numbers of a run), `prompts/` (`RULES.md` +
@@ -71,9 +73,10 @@ The tester runs as your user id and sees the swarm home (writable: queue databas
 (read-only) and the login copy; no Docker socket, no home directory, no other environment variables. Limits:
 `SWARM_CPUS` (1.5), `SWARM_MEMORY` (2500m), 512 processes. Stopping or timing out a task removes its containers.
 
-Prove the isolation before the first run: note some addresses that answer on the host (loopback, the bridge gateway,
-the LAN and VPN address, another container, the live instance), check them from a plain container on `folio-swarm`
-(many will answer), then through `run-tester.sh` (none may). Then run one tester task as a smoke test. Planners,
+Prove the isolation before the first run with a target of your own: start a throwaway web server on a free port of the host
+and one in another container, check them under the loopback, bridge, LAN and VPN address from a plain container on
+`folio-swarm` (some will answer), then through `run-tester.sh` (none may). Never probe other ports of the host for this,
+not even to show that they are blocked: something real may answer. Then run one tester task as a smoke test. Planners,
 reviewers, critics and explorers started by a plain host command are not isolated: they run with the operator's rights and only the prompt keeps them off other instances.
 
 ## 2. Configure roles
@@ -96,7 +99,7 @@ line with a `usage` object on the agent's stdout; CLIs without one count as 0 (u
 ```bash
 SK=.agents/skills/swarm-test
 S="python3 $SK/swarm.py --home ~/swarm/run-1"
-$S init --config my.toml --plan-features <checkout>/.agents/skills/verify-folio/features [--only holdings-and-instrument-detail,trades] [--focus "..."] [--critic]
+$S init --config my.toml --plan-features <checkout>/.agents/skills/verify-folio/features [--only holdings-and-instrument-detail,trades] [--focus "..."]
 $S doctor                     # config, agent CLIs on PATH, checkout built, playwright-core, selector catalog
 setsid nohup $S run > ~/swarm/run-1/runner.out 2>&1 &
 $S status                     # gate (go/stop/backoff/budget), workers, machine load, totals, running claims
@@ -105,7 +108,13 @@ $S stop / $S stop --clear     # stop file: no new claims, running agents finish
 ```
 
 **Machine load**: `[run] max_load` and `min_free_gb` hold back new tasks (never running ones) while the 1-minute load is
-above or the free memory below the limit; `start_gap_seconds` spaces the starts so each shows up in the load first.
+above or the free memory below the limit; `start_gap_seconds` spaces the starts so each shows up in the load first. Start
+with one worker per 4 CPU threads, `max_load = "auto"` (1.5 per thread) and `min_free_gb = 4`; when others use the machine
+too, go down with `workers` instead of raising the limit. Run b averaged 3.3 agents on 16 shared threads at that limit.
+
+**While it runs**: after every review the runner rewrites `<home>/EARLY.md`, the verified high and medium root causes with
+cause, repro and pictures, on top the high findings nobody has reviewed yet (repeat those by hand). Read it at least every
+30 minutes and hand the entries over for fixing at once. `$S early` writes it on demand.
 
 **Delta run**: `init ... --since <git ref>` queues planners only for features whose feature map page changed
 since the ref (the docs guard makes every feature PR touch its page) and puts the changed files into their specs.
@@ -157,13 +166,24 @@ Every finding carries a `--check-hint`: which deterministic check could have cau
 
 ## 5. Consolidate, file, retro
 
-When all planner/tester/critic tasks are finished the runner exports findings per feature
+As soon as a feature's testers and all critics are finished the runner exports its findings
 (`<home>/consolidate/findings-<feature>.json`) plus every open and closed `agent-found` issue (paginated, with
-the root-cause key of earlier runs) and queues one reviewer task per feature. Reviewers write `clusters.json`
+the root-cause key of earlier runs) and queues a reviewer task. What testers of
+other features add later gets one more review at the end. Reviewers write `clusters.json`
 (key `feature/slug`, `kind`, verdict `verified | not-reproduced | rejected`, `repro_kind` + exact `repro`, `caught_by`,
 optional `existing_issue`); `consolidate-import` rejects it unless every finding of the feature is in exactly one
 cluster or rejected and every verified cluster has a repro and a `caught_by`. A cluster that looks like one of another
 feature's is refused too: the reviewer uses that key, or says `distinct_from` if the cause differs.
+
+**Check on the newest main before you report.** Others fix things while a run goes on: 32 of the 80 high and medium causes of
+run b were fixed before it was over. Build a second checkout of the newest main, repeat the repros of the high and medium
+ones there and record the answer; fixed ones are not filed. Three hours after the start `file --execute` refuses high and
+medium causes without it. Report low ones with the commit they were tested on.
+
+```bash
+$S on-main <key>... open --ref <commit>      # still there
+$S on-main <key>... fixed --ref "#123"
+```
 
 ```bash
 $S file                       # dry run (default): prints every issue/comment it would send, writes filing/plan-dry-run.md
@@ -188,7 +208,8 @@ stops the filing. Re-running `file --execute` never files twice.
 (AGENTS.md section 6): a type or architecture rule, a lint/convention rule, a unit/golden/API test, the e2e smoke.
 A bug class that a check now catches should not need the swarm again.
 
-**Metrics**: after every run, spot-check 60 random screenshots yourself *before* reading the findings, run `metrics.py`,
+**Metrics**: after every run, spot-check 60 random screenshots yourself *before* reading the findings or `EARLY.md` (or have
+someone do it who has not read them), run `metrics.py`,
 add the row and what you change next to `calibration/runs.md` (definitions are there). Change a prompt only where the
 numbers or a transcript show the cause.
 
