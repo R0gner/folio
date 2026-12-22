@@ -267,9 +267,10 @@ public class CalculationService {
     }
 
     public RebalancingReport getRebalancing(String fileId, String taxonomyId, String filter, LocalDate asOf, String currency,
-                                            BigDecimal amountToInvest) {
-        return computeCached(fileId, "rebalancing", filter, null, asOf, currency, taxonomyId + "|" + amountToInvest.toPlainString(),
-            client -> adapter.computeRebalancing(fileId, client, taxonomyId, filter, asOf, currency, amountToInvest)
+                                            BigDecimal amountToInvest, boolean includeNotHeld) {
+        return computeCached(fileId, "rebalancing", filter, null, asOf, currency,
+            taxonomyId + "|" + amountToInvest.toPlainString() + "|" + includeNotHeld,
+            client -> adapter.computeRebalancing(fileId, client, taxonomyId, filter, asOf, currency, amountToInvest, includeNotHeld)
                 .orElseThrow(() -> taxonomyNotFound(fileId, taxonomyId)));
     }
 

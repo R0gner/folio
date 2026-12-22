@@ -79,6 +79,9 @@ class ReadParamsParityTest {
             JsonNode rest = app.get(path + "-1500.50");
             assertEquals(-1500.5, rest.path("amountToInvest").asDouble());
             assertEquals(rest, app.tool("folio_get_rebalancing", args + "-1500.5}"));
+            JsonNode held = app.get(path + "0&includeNotHeld=false");
+            assertEquals(held, app.tool("folio_get_rebalancing", args + "0,\"includeNotHeld\":false}"));
+            assertEquals(app.get(path + "0"), app.get(path + "0&includeNotHeld=true"), "the default is PP's");
         }
     }
 

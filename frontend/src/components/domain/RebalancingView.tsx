@@ -13,8 +13,9 @@ import type { DataTableColumn } from '@/components/ui/DataTable';
 import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
+import { Switch } from '@/components/ui/Switch';
 import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
-import { usePersistentState } from '@/hooks/usePersistentState';
+import { isBoolean, usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, usePrefetchSecurity, useRebalancingQuery } from '@/hooks/useQueries';
 import { isFlat } from '@/lib/categoryTree';
@@ -33,12 +34,14 @@ export function RebalancingView({ taxonomyId }: { taxonomyId: string }) {
 }
 
 function Rebalancing({ taxonomyId, amountKey }: { taxonomyId: string; amountKey: string }) {
+  const { t } = useTranslation();
   const [amount, setAmount] = usePersistentState(amountKey, 0, {
     storage: 'local',
     isValid: isAmountToInvest,
     removeWhen: (value) => value === 0,
   });
-  const query = useRebalancingQuery(taxonomyId, amount);
+  const [includeNotHeld, setIncludeNotHeld] = usePersistentState('folio.rebalancing.includeNotHeld', false, { storage: 'local', isValid: isBoolean });
+  const query = useRebalancingQuery(taxonomyId, amount, includeNotHeld);
   return (
     <QueryState
       query={query}
@@ -55,7 +58,19 @@ function Rebalancing({ taxonomyId, amountKey }: { taxonomyId: string; amountKey:
             <PositionSection
               report={report}
               // The demo's figures are fixed.
-              amount={!IS_DEMO_MODE && <AmountToInvest value={amount} currency={report.currency} onChange={setAmount} />}
+              controls={
+                !IS_DEMO_MODE && (
+                  <>
+                    <AmountToInvest value={amount} currency={report.currency} onChange={setAmount} />
+                    <Switch
+                      checked={includeNotHeld}
+                      onCheckedChange={setIncludeNotHeld}
+                      label={t('taxonomies.rebalancing.includeNotHeld')}
+                      className="w-full max-w-md justify-between text-left text-sm"
+                    />
+                  </>
+                )
+              }
               refreshing={query.isPlaceholderData}
             />
           </>
@@ -194,7 +209,7 @@ function actionText(position: RebalancingPosition, currency: string, locale: Dis
   return t(`taxonomies.rebalancing.${action}`, { amount });
 }
 
-function PositionSection({ report, amount, refreshing }: { report: RebalancingReport; amount: ReactNode; refreshing: boolean }) {
+function PositionSection({ report, controls, refreshing }: { report: RebalancingReport; controls: ReactNode; refreshing: boolean }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const openSecurity = useOpenSecurity();
@@ -252,7 +267,7 @@ function PositionSection({ report, amount, refreshing }: { report: RebalancingRe
         {positions.some((p) => p.ambiguous && p.change) && <p>{t('taxonomies.rebalancing.ambiguous')}</p>}
         {positions.some((p) => !p.exact) && <p>{t('taxonomies.rebalancing.inexact')}</p>}
       </div>
-      {amount && <div className="px-3.5 pb-4 md:px-5">{amount}</div>}
+      {controls && <div className="space-y-2 px-3.5 pb-4 md:px-5">{controls}</div>}
       <div className={cn('transition-opacity duration-150', refreshing && 'opacity-60')}>
         <PagedList
           rows={positions}

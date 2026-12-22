@@ -105,7 +105,7 @@ async function main() {
     for (const tax of taxonomies.taxonomies ?? []) {
       const tid = encodeURIComponent(tax.id);
       writeJson(`${fdir}/holdings-grouped/${tid}.json`, await fetchJson(`/files/${fid}/holdings?groupBy=${tid}`));
-      writeJson(`${fdir}/rebalancing/${tid}.json`, await fetchJson(`/files/${fid}/taxonomies/${tid}/rebalancing`));
+      writeJson(`${fdir}/rebalancing/${tid}.json`, await fetchJson(`/files/${fid}/taxonomies/${tid}/rebalancing?includeNotHeld=false`));
     }
 
     writeJson(`${fdir}/attributes.json`, await fetchJson(`/files/${fid}/attributes`));
