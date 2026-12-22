@@ -600,7 +600,7 @@ The figures of PP's risk widgets and its drawdown chart, measured on the accumul
 - `longestDrawdown` runs from a high to the next higher one, `longestRecovery` from a low to the next high; `open` = still going on at `to`. Both, and the `maxDrawdown*` dates, are `null` without any loss. `maxDrawdownRecovered` is `null` until the old high is reached again.
 - `currentDrawdown` is the last value of `series`. PP's widget shows 0 % instead when the return never was above 0 in the period.
 - `volatility` and `semiVolatility` cover the length of the period (PP's "Volatility"), `volatilityAnnualized` one year. They and `sharpeRatio` are `null` with fewer than two trading days to measure.
-- `sharpeRatio` = (IRR − `riskFreeRate`) / `volatilityAnnualized`. `riskFreeRate` is stored in the portfolio file (set in PP desktop), 0 when it has none.
+- `sharpeRatio` = (IRR − `riskFreeRate`) / `volatilityAnnualized`. `riskFreeRate` is stored in the portfolio file (`file.update riskFreeRate`, or the file's settings in PP desktop), 0 when it has none.
 - `highestValue` is the largest total value in the period, deposits included: PP's "All Time High" widget. `belowHighestValue` is the distance of the last total value to it, so a removal counts too (unlike `currentDrawdown`); `null` while the value never was above 0.
 - Without any holding in the period every figure except `riskFreeRate` is `null` and `series` is empty.
 
@@ -1927,7 +1927,7 @@ Response `200`:
 
 | Operation | Input (see `GET /api/v1/operations` for the schema) |
 |---|---|
-| `file.update` | `baseCurrency` (only while the file has no transactions) |
+| `file.update` | `baseCurrency` (only while the file has no transactions), `riskFreeRate` (ratio per year greater than -1 and at most 1, `0.02` = 2 %; the client property PP desktop uses for its Sharpe ratio) |
 | `account.create` | `name` (unique), `currency` (default base currency), `note` |
 | `account.update` | `uuid`, `name`, `currency` (only without transactions), `note`, `retired` |
 | `account.delete` | `uuid` (only without transactions and when no depot references it) |

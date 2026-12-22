@@ -63,10 +63,7 @@ const METRICS = {
   semiVolatility: ({ report: { figures: f }, locale }) => ({ value: percent(f.semiVolatility, locale), notes: [] }),
   sharpeRatio: ({ report: { figures: f }, locale, t }) => ({
     value: formatRatio(f.sharpeRatio, locale),
-    notes: [
-      t('performance.riskNotes.riskFreeRate', { rate: percent(f.riskFreeRate, locale) }),
-      t('performance.riskNotes.riskFreeRateSource'),
-    ],
+    notes: [t('performance.riskNotes.riskFreeRate', { rate: percent(f.riskFreeRate, locale) })],
   }),
   highestValue: ({ report: { figures: f, currency }, locale }) => ({
     value: formatCurrency(f.highestValue, currency, locale),

@@ -124,7 +124,7 @@ export function valueLine(v: AuditChange['values'][number], t: TFunction, locale
     // Dates and plain numbers come as ISO / Java strings; show them in the UI language.
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseIsoDate(s as IsoDate).toLocaleDateString(locale);
     const n = /^(-?\d+(?:\.\d+)?)( %| [A-Z]{3})?$/.exec(s);
-    if (n?.[2] === ' %') return `${formatNumberInput(Number(n[1]), locale, 2)} %`;
+    if (n?.[2] === ' %') return `${formatNumberInput(Number(n[1]), locale)} %`;
     if (n) return formatPlainNumber(Number(n[1]), locale) + (n[2] ?? '');
     return s;
   };

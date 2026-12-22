@@ -233,7 +233,8 @@
       "volatility": "Wie stark die täglichen Renditen um ihren Durchschnitt schwanken. Höher heißt unruhiger.",
       "semiVolatility": "Wie die Volatilität, aber nur für die Tage unter dem Durchschnitt.",
       "sharpeRatio": "Wie viel Rendite über einer risikofreien Anlage jede Einheit Volatilität gebracht hat. Höher ist besser.",
-      "highestValue": "Der höchste Gesamtwert im Zeitraum, Einzahlungen eingeschlossen."
+      "highestValue": "Der höchste Gesamtwert im Zeitraum, Einzahlungen eingeschlossen.",
+      "belowHighestValue": "Wie weit der Gesamtwert am Ende des Zeitraums unter seinem höchsten Stand liegt, Auszahlungen eingeschlossen."
     },
     "riskNotes": {
       "days_one": "{{count}} Tag",
@@ -243,8 +244,14 @@
       "notRecovered": "noch nicht aufgeholt",
       "lastHigh": "Letztes Hoch am {{date}}",
       "returnThen": "Rendite damals {{value}}",
-      "riskFreeRate": "Risikofreier Zins {{rate}}",
-      "riskFreeRateSource": "änderbar in Portfolio Performance"
+      "riskFreeRate": "Risikofreier Zins {{rate}}"
+    },
+    "riskFreeRate": {
+      "edit": "Risikofreien Zins ändern",
+      "title": "Risikofreier Zins",
+      "label": "Zins pro Jahr in %",
+      "hint": "Was eine sichere Anlage gebracht hätte, zum Beispiel Tagesgeld. Gilt für die ganze Datei, auch in Portfolio Performance.",
+      "invalid": "Gib eine Zahl zwischen -100 und 100 ein."
     }
   },
   "dashboards": {
@@ -1158,7 +1165,8 @@
       "shares": "Stück",
       "toAccount": "An Konto",
       "toDepot": "An Depot",
-      "type": "Buchungsart"
+      "type": "Buchungsart",
+      "riskFreeRate": "Risikofreier Zins"
     },
     "opWithFields": "{{op}}: {{fields}}",
     "quoted": "„{{name}}“",

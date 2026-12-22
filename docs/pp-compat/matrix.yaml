@@ -2841,13 +2841,13 @@ features:
     status: done
     since: 0.4.0
   edit:
-    status: open
-    since: null
-    note: risikofreier Zins (Client-Property)
-  api:
-    status: partial
+    status: done
     since: 0.4.0
-    note: risikofreier Zins aus der Datei lesbar, nicht änderbar
+    note: risikofreier Zins im Abschnitt Risiko änderbar (Client-Property)
+  api:
+    status: done
+    since: 0.4.0
+    note: file.update riskFreeRate
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: WidgetFactory.SHARPE_RATIO, EditClientPropertiesDialog'
