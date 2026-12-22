@@ -228,12 +228,14 @@ async function tour(flags) {
   const slug = (r) => r.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'overview';
   const shot = (view, r) => path.join(String(flags.out), `${view}-${slug(r)}.png`);
   fs.mkdirSync(String(flags.out), { recursive: true });
+  const { BREAKPOINT_REM } = await import(path.join(ROOT, 'frontend/src/lib/breakpoints.ts'));
+  const desktopPx = BREAKPOINT_REM.desktop * 16;
   const { chromium } = playwright();
   const browser = await chromium.launch({ executablePath: executablePath(), args: ['--no-sandbox'] });
   await Promise.all(views.map(async (view) => {
     const [size, theme, language] = view.split('-');
     const viewport = viewportOf({ viewport: size });
-    const touch = viewport.width < 1024;
+    const touch = viewport.width < desktopPx;
     const ctx = await browser.newContext({
       viewport,
       hasTouch: touch,
