@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
 
@@ -10,6 +12,8 @@ export interface KpiCardProps {
   icon?: ReactNode;
   loading?: boolean;
   className?: string;
+  /** Route that explains the figure; the whole card becomes the link. */
+  to?: string;
 }
 
 export function KpiCard({
@@ -20,17 +24,23 @@ export function KpiCard({
   icon,
   loading = false,
   className,
+  to,
 }: KpiCardProps) {
-  return (
+  const card = (
     <div
       className={cn(
         'bg-surface text-fg px-3.5 py-3 md:p-4 md:rounded-xl md:border md:border-border transition-colors min-w-0',
+        to && 'h-full group-hover:bg-surface-hover group-active:bg-surface-hover',
         className,
       )}
     >
       <div className="flex items-center justify-between gap-1.5">
         <span className="text-[11px] md:text-xs font-medium text-fg-muted truncate">{label}</span>
-        {icon && <span className="text-fg-subtle shrink-0 hidden sm:inline-flex">{icon}</span>}
+        {to ? (
+          <ChevronRight className="h-3.5 w-3.5 text-fg-subtle shrink-0" aria-hidden="true" />
+        ) : (
+          icon && <span className="text-fg-subtle shrink-0 hidden sm:inline-flex">{icon}</span>
+        )}
       </div>
       {loading ? (
         <div className="mt-2 space-y-1.5">
@@ -58,5 +68,14 @@ export function KpiCard({
         </div>
       )}
     </div>
+  );
+  if (!to) return card;
+  return (
+    <Link
+      to={to}
+      className="group block min-w-0 focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
+      {card}
+    </Link>
   );
 }

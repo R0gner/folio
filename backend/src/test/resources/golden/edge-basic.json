@@ -56,6 +56,46 @@
     "maxDrawdownFrom" : "2024-06-18",
     "maxDrawdownTo" : "2024-07-30"
   },
+  "calculation" : {
+    "INITIAL_VALUE" : {
+      "amount" : 0.0
+    },
+    "CAPITAL_GAINS" : {
+      "amount" : 4121.35,
+      "Generic World Equity ETF" : 4121.35
+    },
+    "REALIZED_CAPITAL_GAINS" : {
+      "amount" : 1612.5,
+      "Generic World Equity ETF" : 1612.5
+    },
+    "EARNINGS" : {
+      "amount" : 51.95,
+      "Generic World Equity ETF" : 33.75,
+      "INTEREST" : 18.2
+    },
+    "FEES" : {
+      "amount" : -4.5,
+      "Generic World Equity ETF" : -4.5
+    },
+    "TAXES" : {
+      "amount" : -26.1,
+      "Generic World Equity ETF" : -21.3,
+      "OTHER" : -4.8
+    },
+    "CURRENCY_GAINS" : {
+      "amount" : 0.0
+    },
+    "TRANSFERS" : {
+      "amount" : 9500.0,
+      "DEPOSITS" : 10000.0,
+      "REMOVALS" : -500.0
+    },
+    "FINAL_VALUE" : {
+      "amount" : 15255.2,
+      "Generic World Equity ETF" : 7833.6,
+      "Cash Account" : 7421.6
+    }
+  },
   "monthlyReturns" : [ {
     "year" : 2023,
     "months" : [ 0.00865, -0.03068458, 0.00956326, -0.00592675, 0.01559315, 0.06713497, 0.03378315, 0.03574921, 0.079899, -0.05568884, 0.03539671, 0.0378049 ],

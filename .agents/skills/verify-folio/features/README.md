@@ -48,6 +48,7 @@ Keep implementation details out of the map. Document only user paths, stable han
 - [`first-start.md`](first-start.md) — empty data folder: welcome screen to import a PP file or create a new portfolio.
 - [`quote-sources-and-notices.md`](quote-sources-and-notices.md) — PP account login, API keys (typed, uploaded or mounted desktop prefs), Alerts (warnings + errors) with nav badge.
 - [`settings.md`](settings.md) — Settings page: theme, language, default currency, quote sources and accounting rules.
+- [`performance.md`](performance.md) — How a period's result came about: calculation from the initial to the final value.
 - [`trades.md`](trades.md) — Native FIFO-matched open & closed trades (`TradeCollector`), KPIs, status filters, sorting, and per-security Trades table.
 - [`dividends-and-taxonomies.md`](dividends-and-taxonomies.md) — Monthly/annual dividend breakdown and taxonomy Donut/Treemap allocation views.
 - [`transactions-feed.md`](transactions-feed.md) — Searchable, type-filterable, paginated transaction history across accounts and depots.

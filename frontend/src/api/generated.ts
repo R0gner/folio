@@ -177,6 +177,31 @@ export interface BrokerHoldingInput {
   shares?: number;
 }
 
+export interface CalculationBooking {
+  date: IsoDate;
+  type: string;
+  accountName: string | null;
+  securityName: string | null;
+  amount: number;
+}
+
+export interface CalculationItem {
+  /** What the part stands for */
+  kind: 'SECURITY' | 'ACCOUNT' | 'INTEREST' | 'OTHER' | 'CURRENCY' | 'DEPOSITS' | 'REMOVALS';
+  uuid: string | null;
+  name: string | null;
+  amount: number;
+  currencyGain: number | null;
+  bookings: CalculationBooking[];
+}
+
+export interface CalculationLine {
+  /** Line, in display order */
+  type: 'INITIAL_VALUE' | 'CAPITAL_GAINS' | 'REALIZED_CAPITAL_GAINS' | 'EARNINGS' | 'FEES' | 'TAXES' | 'CURRENCY_GAINS' | 'TRANSFERS' | 'DIFFERENCE' | 'FINAL_VALUE';
+  amount: number;
+  items: CalculationItem[];
+}
+
 export interface CashHoldingItem {
   accountUuid: string;
   name: string;
@@ -929,6 +954,16 @@ export interface PatchAccountRequest {
   name?: string;
   note?: string;
   referenceAccountUuid?: string;
+}
+
+export interface PerformanceCalculation {
+  fileId: string;
+  filter: string;
+  currency: string;
+  from: IsoDate;
+  to: IsoDate;
+  absoluteGain: number;
+  lines: CalculationLine[];
 }
 
 export interface PerformanceKpis {

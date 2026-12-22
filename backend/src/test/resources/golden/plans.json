@@ -98,6 +98,50 @@
     "maxDrawdownFrom" : "2025-05-08",
     "maxDrawdownTo" : "2025-07-23"
   },
+  "calculation" : {
+    "INITIAL_VALUE" : {
+      "amount" : 0.0
+    },
+    "CAPITAL_GAINS" : {
+      "amount" : 106.56,
+      "Generic Bond ETF (savings plan)" : -762.56,
+      "Generic EM ETF (savings plan)" : 178.75,
+      "Generic Gold ETC (savings plan)" : 14.18,
+      "Generic World ETF (savings plan)" : 676.19
+    },
+    "REALIZED_CAPITAL_GAINS" : {
+      "amount" : 0.0
+    },
+    "EARNINGS" : {
+      "amount" : 320.0,
+      "INTEREST" : 320.0
+    },
+    "FEES" : {
+      "amount" : -41.0,
+      "Generic Bond ETF (savings plan)" : -5.0,
+      "Generic World ETF (savings plan)" : -36.0
+    },
+    "TAXES" : {
+      "amount" : 0.0
+    },
+    "CURRENCY_GAINS" : {
+      "amount" : 0.0
+    },
+    "TRANSFERS" : {
+      "amount" : 55300.0,
+      "DEPOSITS" : 76000.0,
+      "REMOVALS" : -20700.0
+    },
+    "FINAL_VALUE" : {
+      "amount" : 55685.56,
+      "Salary Account" : 25300.0,
+      "Plan Cash" : 12145.0,
+      "Generic World ETF (savings plan)" : 9240.19,
+      "Generic EM ETF (savings plan)" : 4978.75,
+      "Generic Bond ETF (savings plan)" : 3232.44,
+      "Generic Gold ETC (savings plan)" : 789.18
+    }
+  },
   "monthlyReturns" : [ {
     "year" : 2024,
     "months" : [ 5.9665E-4, -0.0025674, 0.00102665, 8.6068E-4, 0.00227888, 0.00287774, 6.1894E-4, 0.00543947, 0.00457336, -0.00305227, -0.00152718, 0.00172449 ],

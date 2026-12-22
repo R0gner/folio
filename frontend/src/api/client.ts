@@ -21,6 +21,7 @@ import type {
   ImportResponse,
   InstrumentDetailResponse,
   OverviewResponse,
+  PerformanceCalculationResponse,
   PerformanceResponse,
   ProblemDetail,
   NoticeList,
@@ -343,6 +344,20 @@ export const api = {
         )
       : request<PerformanceResponse>(
           `/files/${encodeURIComponent(fileId)}/performance${buildQuery({
+            filter: params?.filter,
+            from: params?.from,
+            to: params?.to,
+            currency: params?.currency,
+          })}`,
+        ),
+
+  getPerformanceCalculation: (fileId: string, params?: CommonQueryParams) =>
+    IS_DEMO_MODE
+      ? fetchDemoJson<PerformanceCalculationResponse>(
+          `files/${encodeURIComponent(fileId)}/performance-calculation/${resolveDemoTimeframe(params?.from)}.json`,
+        )
+      : request<PerformanceCalculationResponse>(
+          `/files/${encodeURIComponent(fileId)}/performance/calculation${buildQuery({
             filter: params?.filter,
             from: params?.from,
             to: params?.to,

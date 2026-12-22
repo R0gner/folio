@@ -7,10 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.folio.core.ClientViews;
 import dev.folio.core.PortfolioClientAdapter;
+import dev.folio.core.model.CoreModels.CalculationBooking;
+import dev.folio.core.model.CoreModels.CalculationItem;
+import dev.folio.core.model.CoreModels.CalculationLine;
 import dev.folio.core.model.CoreModels.Contributor;
 import dev.folio.core.model.CoreModels.ContributorsReport;
 import dev.folio.core.model.CoreModels.MonthlyReturnsReport;
+import dev.folio.core.model.CoreModels.PerformanceCalculation;
+import dev.folio.core.model.CoreModels.PerformanceKpis;
 import dev.folio.core.model.CoreModels.YearReturns;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -27,6 +33,9 @@ import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
 import name.abuchen.portfolio.util.Interval;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The reports that take a period's result apart, checked against direct Portfolio Performance core calls. */
 class PerformanceBreakdownTest {
@@ -35,6 +44,9 @@ class PerformanceBreakdownTest {
     private static final LocalDate FROM = LocalDate.of(2019, 3, 12);
     private static final LocalDate TO = LocalDate.of(2021, 8, 17);
     private static Client client;
+
+    @TempDir
+    Path tempDir;
 
     @BeforeAll
     static void load() throws Exception {
@@ -130,6 +142,69 @@ class PerformanceBreakdownTest {
             }
         }
         assertFalse(ADAPTER.computeContributors("sample", client, "all", FROM, TO, null).contributors().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sample", "edge-basic", "retired", "oversell", "plans", "multi-currency"})
+    void theCalculationAddsUpToTheFinalValueOnEveryLevel(String file) throws Exception {
+        Client c = file.equals("sample") ? client : preset(file);
+        List<String> filters = new ArrayList<>(List.of("all"));
+        c.getPortfolios().forEach(p -> filters.add(p.getUUID()));
+        c.getAccounts().forEach(a -> filters.add(a.getUUID()));
+        for (String filter : filters) {
+            for (LocalDate from : new LocalDate[] {null, LocalDate.of(2020, 5, 14), LocalDate.of(2024, 6, 30)}) {
+                for (String currency : List.of("EUR", "USD")) {
+                    String where = filter + " from " + from + " " + currency;
+                    PerformanceCalculation report = ADAPTER.computePerformanceCalculation(file, c, filter, from, null, currency);
+                    var pp = new ClientPerformanceSnapshot(ClientViews.applyFilter(c, filter),
+                        ClientViews.createConverter(c, currency), Interval.of(report.from(), report.to()));
+
+                    double sum = 0;
+                    for (CalculationLine line : report.lines()) {
+                        if (!line.type().equals("FINAL_VALUE")) sum += line.amount();
+                        if (line.type().equals("DIFFERENCE")) {
+                            // Converted bookings are rounded one by one; anything larger needs one of PP's known gaps.
+                            boolean knownGap = file.equals("oversell") || (file.equals("multi-currency") && currency.equals("USD"));
+                            assertTrue(knownGap || Math.abs(line.amount()) <= 0.2, where + " gap " + line.amount());
+                            assertTrue(knownGap || !isSingleCurrency(c, currency), where + " has nothing to convert");
+                            continue;
+                        }
+                        boolean cost = line.type().equals("FEES") || line.type().equals("TAXES");
+                        long expected = pp.getValue(CategoryType.valueOf(line.type())).getAmount();
+                        assertEquals((cost ? -expected : expected) / 100.0, line.amount(), 0.001, where + " " + line.type());
+                        assertEquals(line.amount(), line.items().stream().mapToDouble(CalculationItem::amount).sum(), 0.001,
+                            where + " " + line.type());
+                        for (CalculationItem item : line.items()) {
+                            if (List.of("SECURITY", "ACCOUNT", "CURRENCY").contains(item.kind())) {
+                                assertEquals(List.of(), item.bookings(), where);
+                                continue;
+                            }
+                            assertEquals(item.amount(), item.bookings().stream().mapToDouble(CalculationBooking::amount).sum(),
+                                0.03, where + " " + line.type() + " " + item.kind());
+                        }
+                    }
+                    assertEquals(report.lines().getLast().amount(), sum, 0.001, where);
+                    assertEquals("FINAL_VALUE", report.lines().getLast().type());
+
+                    PerformanceKpis kpis = ADAPTER.computePeriodReports(file, c, filter, from, null, currency)
+                        .performance().kpis();
+                    assertEquals(kpis.absoluteGain(), report.absoluteGain(), 0.001, where);
+                    assertEquals(kpis.startValue(), report.lines().getFirst().amount(), 0.001, where);
+                    assertEquals(kpis.endValue(), report.lines().getLast().amount(), 0.001, where);
+                }
+            }
+        }
+    }
+
+    private Client preset(String name) throws Exception {
+        Path file = tempDir.resolve(name + ".xml");
+        Files.write(file, WriteHarness.presetXml(name));
+        return ADAPTER.load(file, null);
+    }
+
+    private static boolean isSingleCurrency(Client c, String currency) {
+        return c.getAccounts().stream().allMatch(a -> a.getCurrencyCode().equals(currency))
+            && c.getSecurities().stream().allMatch(s -> currency.equals(s.getCurrencyCode()));
     }
 
     /** Interest, account fees and taxes, currency gains on cash: what no security earned. */

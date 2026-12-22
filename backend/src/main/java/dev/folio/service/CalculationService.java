@@ -79,6 +79,12 @@ public class CalculationService {
             managed -> adapter.computeMonthlyReturns(fileId, managed.client(), filter, from, to, currency));
     }
 
+    public PerformanceCalculation getPerformanceCalculation(String fileId, String filter, LocalDate from, LocalDate to,
+                                                            String currency) {
+        return computeCached(fileId, "performance-calculation", filter, from, to, currency, null,
+            managed -> adapter.computePerformanceCalculation(fileId, managed.client(), filter, from, to, currency));
+    }
+
     public ContributorsReport getContributors(String fileId, String filter, LocalDate from, LocalDate to, String currency) {
         return computeCached(fileId, "contributors", filter, from, to, currency, null,
             managed -> adapter.computeContributors(fileId, managed.client(), filter, from, to, currency));

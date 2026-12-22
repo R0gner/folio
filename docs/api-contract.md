@@ -466,6 +466,36 @@ Query params: `filter`, `from`, `to`, `currency`.
 ```
 *Note:* `netTransfers` sums the transfers after `from`: flows booked on `from` itself are already part of `startValue` (PP values the start day after its bookings), so `endValue - startValue - netTransfers == absoluteGain`. `cashflows` contains only dates within `[from, to]` that have non-zero net transferals (`PerformanceIndex.getTransferals()`), respecting `filter` and `currency`. `items` lists the underlying `DEPOSIT`, `REMOVAL`, `DELIVERY_INBOUND`, and `DELIVERY_OUTBOUND` events on that date with signed `amount` (+ inflow, - outflow).
 
+### `GET /api/v1/files/{id}/performance/calculation`
+Query params: `filter`, `from`, `to`, `currency`.
+
+How the initial value became the final value, PP's "Performance calculation" (FIFO, taxes included). `lines` always come in this order: `INITIAL_VALUE`, `CAPITAL_GAINS` (unrealized), `REALIZED_CAPITAL_GAINS`, `EARNINGS`, `FEES`, `TAXES`, `CURRENCY_GAINS` (cash in other currencies), `TRANSFERS`, optionally `DIFFERENCE`, `FINAL_VALUE`.
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "from": "2025-12-09",
+  "to": "2026-12-09",
+  "absoluteGain": 10720.65,
+  "lines": [
+    { "type": "INITIAL_VALUE", "amount": 105200.00, "items": [
+      { "kind": "SECURITY", "uuid": "c770a389-...", "name": "iShares Core MSCI Europe UCITS ETF EUR (Dist)", "amount": 101780.00, "currencyGain": null, "bookings": [] },
+      { "kind": "ACCOUNT", "uuid": "3f1e2a9c-...", "name": "Verrechnungskonto", "amount": 3420.00, "currencyGain": null, "bookings": [] }
+    ] },
+    { "type": "FEES", "amount": -12.00, "items": [
+      { "kind": "OTHER", "uuid": null, "name": null, "amount": -12.00, "currencyGain": null, "bookings": [
+        { "date": "2026-03-31", "type": "FEES", "accountName": "Verrechnungskonto", "securityName": null, "amount": -12.00 }
+      ] }
+    ] }
+  ]
+}
+```
+- Amounts are signed by what they do to the value (fees, taxes and removals negative), so all lines before `FINAL_VALUE` add up to it exactly, and the lines from `CAPITAL_GAINS` to `CURRENCY_GAINS` add up to `absoluteGain` (the same figure as in `/performance`). The `items` of a line add up to the line.
+- `DIFFERENCE` only appears when PP's own figures leave a gap: every converted booking is rounded, a trade in a foreign currency may carry another exchange rate than the day's, or more shares were sold than held. PP desktop does not show it.
+- `items[].kind`: `SECURITY` and `ACCOUNT` (with `uuid` and `name`), `CURRENCY` (`name` is the code), and `INTEREST`, `OTHER` (fees or taxes of no security), `DEPOSITS`, `REMOVALS`, which list their `bookings`, newest first. Deliveries count as deposits and removals.
+- `currencyGain` is the part of a capital gain that comes from the exchange rate.
+
 ### `GET /api/v1/files/{id}/performance/monthly`
 Query params: `filter`, `from`, `to`, `currency`.
 
@@ -504,7 +534,7 @@ What each security added to the period's result, best first: every security held
   ]
 }
 ```
-`gain` is PP's delta of the security: price gains, realized gains and dividends minus its fees and taxes. `closed` means no shares are left at `to`. `totalGain` equals `kpis.absoluteGain` of `/performance`; `otherGain` is the part no security earned (interest, account fees and taxes, currency gains on cash), so `securitiesGain + otherGain == totalGain`.
+`gain` is PP's delta of the security: price gains, realized gains and dividends minus its fees and taxes. `closed` means no shares are left at `to`. `totalGain` equals `kpis.absoluteGain` of `/performance`; `otherGain` is the rest, earned by no security (interest, account fees and taxes, currency gains on cash; also the gap `/performance/calculation` lists as `DIFFERENCE`), so `securitiesGain + otherGain == totalGain`.
 
 ---
 
@@ -1480,7 +1510,7 @@ Rows PP cannot read (impossible date, row shorter than the header) are reported 
 - Enforces `AuthMiddleware`, `enforceSameOrAllowedOrigin`, and `FOLIO_READ_ONLY` on mutating tools.
 - JSON-RPC: only a message without an `id` member is a notification (`202`, no body); `"id": null` is a request and gets an answer. `tools/call` with a missing or unknown tool `name` is a JSON-RPC error `-32602`, as is an unknown file id, resource or prompt; failures of a known tool are a result with `isError: true`. The request body is limited to 1 MB like every JSON body: a larger one is error `-32600` "Request too large" (import bigger CSV/PDF files with the REST multipart upload).
 - Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`.
-- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
+- Tools: `folio_list_files`, `folio_list_accounts`, `folio_get_ledger`, `folio_list_holdings`, `folio_get_overview`, `folio_list_transactions`, `folio_list_trades`, `folio_list_instruments`, `folio_list_taxonomies`, `folio_get_performance`, `folio_get_performance_calculation`, `folio_get_monthly_returns`, `folio_list_contributors`, `folio_get_instrument`, `folio_list_dividends`, `folio_get_taxonomy_history`, `folio_list_watchlists`, `folio_list_reporting_periods`, `folio_list_plans`, `folio_list_attributes`, `folio_search_securities`, `folio_get_search_hit`, `folio_preview_quotes`, `folio_list_backups`, `folio_get_audit_log`, `folio_get_accounting_rules`, `folio_save_accounting_rules`, `folio_create_instrument`, `folio_update_instrument`, `folio_assign_taxonomies`, `folio_create_transactions`, `folio_delete_transaction`, `folio_reconcile_portfolio`, `folio_test_quote_feed`, `folio_describe_operations`, `folio_apply_changes`, `folio_create_file`, `folio_refresh_quotes`, `folio_list_notices`, `folio_restore_backup`. PDF/CSV imports run over MCP as `import.pdf` / `import.csv` changes in `folio_apply_changes` (file bytes base64). `tools/list` is authoritative and lists every argument a tool reads (read tools: the query parameters of their REST twin, `type` also as an array); write tool schemas are generated from the operation input records.
 - Resources: `folio://accounting-rules` (global rules saved with `scope: "global"`, else the starter template), `folio://files/{id}/accounting-rules` (the rules a file uses: file scope, then global, then the template; the web UI saves file scope).
 - `folio_get_audit_log` takes `limit` and `offset` like `GET /audit`.
 - Prompts: `folio-broker-sync` (args: optional `fileId`, `broker`).

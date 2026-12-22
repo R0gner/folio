@@ -2585,16 +2585,18 @@ features:
   weight: 3
   pp_since: vor 2021
   view:
-    status: open
-    since: null
-    note: keine Herleitung in der UI (nur abs. Performance + Dividenden als KPI); Komponenten nur per API /overview
+    status: done
+    since: 0.3.4
+    note: Seite Performance; jede Zeile öffnet Wertpapiere, Konten oder Buchungen
   edit:
     status: n/a
     since: null
   api:
-    status: partial
-    since: 0.1.0
-    note: Komponenten (Kursgewinne, Dividenden, Zinsen, Gebühren, Steuern) als KPIs; keine Währungsgewinne, keine Herleitung
+    status: done
+    since: 0.3.4
+    history:
+    - v: 0.1.0
+      status: partial
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'client: PerformanceView'
@@ -2607,15 +2609,15 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.3.4
+    note: Anfangs-/Endbestand, Erträge, Gebühren, Steuern je Position in der Berechnung; keine eigenen Tabellen
   edit:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
-    note: keine Berechnungsdetails je Position
+    status: done
+    since: 0.3.4
   sources:
   - 'handbuch: en/reference/view/reports/performance/calculation.md'
   - 'client: CalculationLineItemPane'

@@ -224,6 +224,11 @@ public class McpRoutes {
                 yield calculations.getPerformance(reqStr(args, "fileId"), optStr(args, "filter"),
                     range.from(), range.to(), optCurrency(args));
             }
+            case "folio_get_performance_calculation" -> {
+                QueryParams.Range range = optRange(args);
+                yield calculations.getPerformanceCalculation(reqStr(args, "fileId"), optStr(args, "filter"),
+                    range.from(), range.to(), optCurrency(args));
+            }
             case "folio_get_monthly_returns" -> {
                 QueryParams.Range range = optRange(args);
                 yield calculations.getMonthlyReturns(reqStr(args, "fileId"), optStr(args, "filter"),
@@ -484,6 +489,8 @@ public class McpRoutes {
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), List.of("fileId"))));
         tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series. Same as GET /performance.",
+            objSchema(periodProps(), List.of("fileId"))));
+        tools.add(tool("folio_get_performance_calculation", "How the initial value of a period became the final value: unrealized and realized gains, earnings, fees, taxes, currency gains and transfers, each with the securities or bookings behind it. Same as GET /performance/calculation.",
             objSchema(periodProps(), List.of("fileId"))));
         tools.add(tool("folio_get_monthly_returns", "Returns (TTWROR) per calendar month and year. The first and last month of the period count in full. Same as GET /performance/monthly.",
             objSchema(periodProps(), List.of("fileId"))));
