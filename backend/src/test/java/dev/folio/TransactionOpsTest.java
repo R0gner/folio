@@ -254,6 +254,71 @@ class TransactionOpsTest {
         }
     }
 
+    /** Swarm finding E15: a rate booked at 0.92 stayed with the booking when security or account changed. */
+    @Test
+    void aRateHoldsOnlyForItsTwoCurrencies() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            JsonNode depot = app.get("/api/v1/files/sample/accounts").get("portfolios").get(0);
+            String eur = depot.get("referenceAccountUuid").asText();
+            JsonNode made = app.changes("""
+                {"changes":[{"op":"instrument.create","input":{"name":"US Corp","currency":"USD"}},
+                  {"op":"instrument.create","input":{"name":"Euro Corp","currency":"EUR"}},
+                  {"op":"instrument.create","input":{"name":"UK Corp","currency":"GBP"}},
+                  {"op":"account.create","input":{"name":"USD Cash","currency":"USD"}},
+                  {"op":"account.create","input":{"name":"Second EUR","currency":"EUR"}}]}""", 200).get("results");
+            String usSec = made.get(0).get("uuid").asText();
+            String euSec = made.get(1).get("uuid").asText();
+            String ukSec = made.get(2).get("uuid").asText();
+            String usd = made.get(3).get("uuid").asText();
+            String eur2 = made.get(4).get("uuid").asText();
+
+            // A rate where nothing is converted is refused for every type instead of being dropped silently.
+            for (String type : new String[] {"BUY", "SELL", "DELIVERY_INBOUND", "DIVIDENDS", "FEES"}) {
+                String item = """
+                    {"type":"%s","date":"2026-06-01","amount":552.92,"shares":4,"fxRate":%s,"securityUuid":"%s",
+                     "portfolioUuid":"%s","accountUuid":"%s"}""";
+                JsonNode err = app.changes(create(item.formatted(type, "0.92", euSec, depot.get("uuid").asText(), eur)), 422);
+                assertTrue(err.toString().contains("No fxRate applies"), type + ": " + err);
+            }
+            app.changes(create("""
+                {"type":"DEPOSIT","date":"2026-06-01","amount":5,"fxRate":0.92,"accountUuid":"%s"}""".formatted(eur)), 422);
+
+            String uuid = app.changes(create("""
+                {"type":"BUY","date":"2026-06-02","amount":552.92,"shares":4,"fxRate":0.92,"securityUuid":"%s",
+                 "portfolioUuid":"%s","accountUuid":"%s"}""".formatted(usSec, depot.get("uuid").asText(), eur)), 200)
+                .at("/results/0/uuid").asText();
+            // Same pair: the rate stays
+            uuid = update(app, uuid, "\"accountUuid\":\"" + eur2 + "\",\"note\":\"x\"");
+            assertEquals(0.92, stored(app, uuid).get("fxRate").asDouble(), 1e-9);
+            // Another pair: the old rate is no answer
+            JsonNode err = app.changes("""
+                {"changes":[{"op":"transaction.update","input":{"uuid":"%s","securityUuid":"%s"}}]}""".formatted(uuid, ukSec), 422);
+            assertTrue(err.toString().contains("requires fxRate"), err.toString());
+            // One currency: the rate goes, the booking takes the currency of its new account
+            uuid = update(app, uuid, "\"accountUuid\":\"" + usd + "\",\"amount\":601");
+            JsonNode now = stored(app, uuid);
+            assertTrue(now.get("fxRate").isNull(), now.toString());
+            assertEquals("USD", now.get("currency").asText());
+            assertEquals(601.0, now.get("amount").asDouble(), 1e-9);
+
+            String transfer = app.changes(create("""
+                {"type":"TRANSFER","date":"2026-06-03","amount":100,"fxRate":1.1,"fromAccountUuid":"%s","toAccountUuid":"%s"}"""
+                .formatted(eur, usd)), 200).at("/results/0/uuid").asText();
+            transfer = update(app, transfer, "\"toAccountUuid\":\"" + eur2 + "\"");
+            now = stored(app, transfer);
+            assertTrue(now.get("fxRate").isNull(), now.toString());
+            assertEquals(100.0, now.get("amount").asDouble(), 1e-9);
+        }
+    }
+
+    private static String create(String item) {
+        return "{\"changes\":[{\"op\":\"transactions.create\",\"input\":{\"skipDuplicates\":false,\"transactions\":[" + item + "]}}]}";
+    }
+
+    private static JsonNode stored(TestApp app, String uuid) throws Exception {
+        return app.get("/api/v1/files/sample/transactions/" + uuid);
+    }
+
     private static JsonNode findTx(TestApp app, String uuid) throws Exception {
         for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {
             if (uuid.equals(t.get("uuid").asText())) return t;

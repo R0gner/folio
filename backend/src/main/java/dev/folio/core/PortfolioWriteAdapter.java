@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
@@ -500,7 +501,62 @@ public class PortfolioWriteAdapter {
                 Money.of(sec.getCurrencyCode(), forexAmt),
                 rate
             ));
+        } else if (fxRate != null && fxRate > 0 && fxRate != 1.0) {
+            // Dropping it would hide that the amount was probably converted with it.
+            throw new CoreValidationException("No fxRate applies: "
+                + (sec != null ? "the security and the booking are both in " + currency : "the booking has no security"));
         }
+    }
+
+    /**
+     * What an update does not name but what depends on what it changed: the currency follows the account (or depot)
+     * it came from, and a stored rate holds only for its two currencies. Without this, another account would keep the
+     * old currency and another security the old rate.
+     */
+    public CreateTransactionItem carriedOver(Client client, CreateTransactionItem stored, CreateTransactionItem next,
+                                             boolean currencyGiven, boolean rateGiven) {
+        String currency = next.currency();
+        if (!currencyGiven && !defaultCurrency(client, stored).equals(defaultCurrency(client, next))) {
+            currency = defaultCurrency(client, next);
+        }
+        Double rate = next.fxRate();
+        if (!rateGiven) {
+            Optional<String> pair = ratePair(client, next, currency);
+            if (pair.isEmpty() || !pair.equals(ratePair(client, stored, stored.currency()))) rate = null;
+        }
+        return new CreateTransactionItem(next.type(), next.date(), next.time(), next.amount(), currency, next.shares(),
+            next.fees(), next.taxes(), rate, next.securityUuid(), next.portfolioUuid(), next.toPortfolioUuid(),
+            next.accountUuid(), next.fromAccountUuid(), next.toAccountUuid(), next.externalId(), next.note(),
+            next.exDate(), next.bookingSource());
+    }
+
+    /** The currency a booking gets when none is given. */
+    private static String defaultCurrency(Client client, CreateTransactionItem item) {
+        String type = canonicalType(item.type());
+        if ("SECURITY_TRANSFER".equals(type)) {
+            return find(client.getSecurities(), Security::getUUID, item.securityUuid()).map(Security::getCurrencyCode)
+                .orElse(client.getBaseCurrency());
+        }
+        Optional<Account> account = find(client.getAccounts(), Account::getUUID,
+            "TRANSFER".equals(type) ? item.fromAccountUuid() : item.accountUuid());
+        return account.or(() -> find(client.getPortfolios(), Portfolio::getUUID, item.portfolioUuid())
+                .map(Portfolio::getReferenceAccount))
+            .map(Account::getCurrencyCode).orElse(client.getBaseCurrency());
+    }
+
+    /** The two currencies a booking's rate converts between; empty when it needs none. */
+    private static Optional<String> ratePair(Client client, CreateTransactionItem item, String currency) {
+        String type = canonicalType(item.type());
+        if ("SECURITY_TRANSFER".equals(type)) return Optional.empty();
+        Optional<String> other = "TRANSFER".equals(type)
+            ? find(client.getAccounts(), Account::getUUID, item.toAccountUuid()).map(Account::getCurrencyCode)
+            : find(client.getSecurities(), Security::getUUID, item.securityUuid()).map(Security::getCurrencyCode);
+        return other.filter(code -> !code.equalsIgnoreCase(currency)).map(code -> code + "/" + currency);
+    }
+
+    private static <T> Optional<T> find(List<T> items, java.util.function.Function<T, String> uuidOf, String uuid) {
+        return uuid == null ? Optional.empty()
+            : items.stream().filter(i -> uuid.trim().equals(uuidOf.apply(i))).findFirst();
     }
 
     private static final List<String> SUPPORTED_TYPES = List.of("BUY", "SELL", "DELIVERY_INBOUND",

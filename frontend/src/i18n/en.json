@@ -1832,7 +1832,6 @@
       "toAccount": "To account",
       "fxRate": "Exchange rate ({{to}} per {{from}})",
       "fxRateShort": "Exchange rate",
-      "fxRateTransfer": "Exchange rate ({{to}} per {{from}})",
       "typeFixed": "This type cannot be changed: delete the transaction and enter it again.",
       "duplicate": "Duplicate",
       "deleteTitle": "Delete transaction?",

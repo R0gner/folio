@@ -1832,7 +1832,6 @@
       "toAccount": "Nach Konto",
       "fxRate": "Wechselkurs ({{to}} je {{from}})",
       "fxRateShort": "Wechselkurs",
-      "fxRateTransfer": "Wechselkurs ({{to}} je {{from}})",
       "typeFixed": "Dieser Typ lässt sich nicht ändern: Buchung löschen und neu anlegen.",
       "duplicate": "Duplizieren",
       "deleteTitle": "Buchung löschen?",

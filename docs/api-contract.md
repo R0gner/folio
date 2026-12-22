@@ -1338,7 +1338,8 @@ stores none.
 
 **Currency & `fxRate` convention:**
 - If `currency` is omitted, it defaults to the booking account's currency (or `client.baseCurrency` when no account applies).
-- When `security.currency != transaction.currency`, `fxRate` is required for every type that carries a security (BUY/SELL, deliveries, DIVIDENDS and also FEES, TAXES and their refunds), like PP desktop's exchange rate field; missing it is a `422`. It follows Portfolio Performance's `GROSS_VALUE` convention: **transaction (account) currency per 1 unit of security currency** (`amount ≈ forexAmount × fxRate`; e.g., a EUR account buying a USD stock uses `fxRate ≈ 0.92`, NOT `1.08`).
+- When `security.currency != transaction.currency`, `fxRate` is required for every type that carries a security (BUY/SELL, deliveries, DIVIDENDS and also FEES, TAXES and their refunds), like PP desktop's exchange rate field; missing it is a `422`. It follows Portfolio Performance's `GROSS_VALUE` convention: **transaction (account) currency per 1 unit of security currency** (`amount ≈ forexAmount × fxRate`; e.g., a EUR account buying a USD stock uses `fxRate ≈ 0.92`, NOT `1.08`). A `fxRate` other than 1 where nothing is converted (both currencies equal, or no security) is a `422`: the amount was probably computed with it.
+- `transaction.update` keeps a stored `fxRate` only while its two currencies stay; for another pair it must be sent again (`422` without it). A new account brings its own currency unless `currency` is sent.
 
 **Idempotency & Dry-Run:**
 - `externalId` is stored portably in `transaction.note` as `[ref:<externalId>]`. User `note` must not contain `[ref:` (rejected with `422`).
