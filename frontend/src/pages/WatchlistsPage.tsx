@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Columns3, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { PeriodChange, Watchlist, WatchlistEntry } from '@/api/types';
-import { PriceChange } from '@/components/domain/PriceChange';
+import type { SecurityPriceFigures, Watchlist } from '@/api/types';
 import { SecurityPickerSheet } from '@/components/domain/SecurityPicker';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
-import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
+import { ConfigurableList, type FixedColumn } from '@/components/ui/ConfigurableList';
 import type { DataTableColumn } from '@/components/ui/DataTable';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BottomSheet, ModalDialog } from '@/components/ui/Dialog';
@@ -21,11 +20,11 @@ import { EmptyState, ListSkeleton, MutationError, QueryState } from '@/component
 import { Snackbar } from '@/components/ui/Snackbar';
 import { SplitView } from '@/components/ui/SplitView';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
-import { useLiveSecurities, useQuoteTimes } from '@/hooks/useLive';
+import { useLiveSecurities } from '@/hooks/useLive';
 import { usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePageActions } from '@/hooks/usePageActions';
 import { isString, usePersistentState } from '@/hooks/usePersistentState';
-import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { usePriceColumns } from '@/components/domain/usePriceColumns';
 import {
   useCanWrite,
   usePrefetchSecurity,
@@ -36,13 +35,11 @@ import {
 } from '@/hooks/useQueries';
 import { securityPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
-import { formatDate, formatPrice } from '@/lib/format';
 import type { PageAction } from '@/lib/pageActions';
 
 /** Columns until a watchlist has its own (same as the backend's default). */
 const DEFAULT_COLUMNS = ['price', 'change:1D'];
 const WATCHLISTS_PATH = '/watchlists';
-const PERIODS: readonly PeriodChange['period'][] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y'];
 
 type Dialog = 'create' | 'delete' | 'columns' | 'switch' | 'add' | null;
 
@@ -238,9 +235,9 @@ function WatchlistPane({
   const { mutate } = mutation;
   useLiveSecurities(useMemo(() => watchlist.securities.map((s) => s.uuid), [watchlist]));
   const fixed = useNameColumn();
-  const defs = useColumnDefs();
-  const [pending, setPending] = useState<WatchlistEntry | null>(null);
-  const pendingRef = useRef<{ entry: WatchlistEntry; list: string } | null>(null);
+  const defs = usePriceColumns(ownFigures);
+  const [pending, setPending] = useState<SecurityPriceFigures | null>(null);
+  const pendingRef = useRef<{ entry: SecurityPriceFigures; list: string } | null>(null);
   // Removed entries stay hidden while their write runs and the list refetches (no flash back).
   const [writing, setWriting] = useState<ReadonlySet<string>>(new Set());
 
@@ -260,7 +257,7 @@ function WatchlistPane({
         }),
     });
   }, [mutate]);
-  const remove = (entry: WatchlistEntry) => {
+  const remove = (entry: SecurityPriceFigures) => {
     if (pendingRef.current) commit();
     pendingRef.current = { entry, list: watchlist.name };
     setPending(entry);
@@ -380,7 +377,7 @@ function WatchlistPane({
   );
 }
 
-function useNameColumn(): FixedColumn<WatchlistEntry> {
+function useNameColumn(): FixedColumn<SecurityPriceFigures> {
   const { t } = useTranslation();
   return useMemo(
     () => ({
@@ -409,49 +406,7 @@ function useNameColumn(): FixedColumn<WatchlistEntry> {
   );
 }
 
-const changeOf = (e: WatchlistEntry, period: PeriodChange['period']) => e.changes.find((c) => c.period === period);
-
-/** Every column a watchlist can show: the latest price and its change over each period. */
-function useColumnDefs(): ColumnDef<WatchlistEntry>[] {
-  const { t } = useTranslation();
-  const { locale } = usePortfolio();
-  const quoteTimeOf = useQuoteTimes();
-  return useMemo(() => {
-    const changeGroup = t('watchlists.changeGroup');
-    return [
-      {
-        id: 'price',
-        label: t('watchlists.price'),
-        header: t('watchlists.price'),
-        group: t('watchlists.price'),
-        sortValue: (e) => e.latestPrice,
-        cell: (e) => (
-          <>
-            <div className="text-fg">{formatPrice(e.latestPrice, e.currency, locale)}</div>
-            {e.latestPriceDate && <div className="text-[11px] text-fg-subtle">{quoteTimeOf(e.uuid, e.latestPriceDate) ?? formatDate(e.latestPriceDate, locale)}</div>}
-          </>
-        ),
-        compact: (e) => formatPrice(e.latestPrice, e.currency, locale),
-      },
-      ...PERIODS.map((period): ColumnDef<WatchlistEntry> => {
-        const change = (e: WatchlistEntry) => {
-          const c = changeOf(e, period);
-          return c ? <PriceChange pct={c.pct} previousDate={c.since} /> : null;
-        };
-        return {
-          id: `change:${period}`,
-          label: t('watchlists.changeLong', { period: t(`watchlists.periodLong.${period}`) }),
-          short: t(`watchlists.period.${period}`),
-          header: t(`watchlists.period.${period}`),
-          group: changeGroup,
-          sortValue: (e) => changeOf(e, period)?.pct ?? null,
-          cell: change,
-          compact: change,
-        };
-      }),
-    ];
-  }, [t, locale, quoteTimeOf]);
-}
+const ownFigures = (entry: SecurityPriceFigures) => entry;
 
 /** Below 1024 px: the watchlists to switch to, and a new one. */
 function SwitchSheet({
@@ -568,7 +523,7 @@ function DeleteDialog({
 /** The open watchlist's columns; saved in the file with the list (PP keeps column setups there too). */
 function ColumnsDialog({ open, onClose, watchlist }: { open: boolean; onClose: () => void; watchlist: Watchlist }) {
   const mutation = useWatchlistMutation();
-  const defs = useColumnDefs();
+  const defs = usePriceColumns(ownFigures);
   const options = useMemo(() => defs.map(({ id, label, short, group }) => ({ id, label, short, group })), [defs]);
   return (
     <ColumnsEditor

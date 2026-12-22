@@ -180,7 +180,7 @@ Every `<Button>` carries one explicit semantic role.
 ### Lists & Master/Detail Containers
 
 - **`ListHeader` + `PagedList`:** `ListHeader` sits directly above `PagedList` outside `QueryState` (preserving input focus while typing) in fixed order: summary/count → mobile sort → search → filter (`FilterGroup` chips) → view switch. Every `PagedList` declares `rowType` (`object` | `aggregate` | `event` | `choice` | `display`) enforcing "one row = one action" (rows that lead to a page pass `getRowHref` with its path, for a new tab), and auto-loads via `InfiniteScrollSentinel`. A list divided into categories passes `groups`: a category is a tinted row with its subtotals under the same columns, and the row is the button that folds it (Holdings, "Group"). A matrix passes `layout`: a table only where its columns fit, else cards that list the filled cells (Earnings, "By year"), never a table that scrolls sideways.
-- **`ConfigurableList` + `ColumnsEditor`:** User-chosen, ordered columns persisted per list; brings its own `ListHeader` with a sort control on phones.
+- **`ConfigurableList` + `ColumnsEditor`:** User-chosen, ordered columns; brings its own `ListHeader` with a sort control on phones (`header` adds search and filter). `useColumnChoice` keeps the choice on the device and gives the ⋯ entry `Customize columns`; `usePriceColumns` has the price columns every list of securities offers. A list whose rows are no `ConfigurableList` (Holdings with its categories) uses the same three parts with `PagedList`.
 - **`ReorderList`:** Any list the user puts in order. The handle of a row can be dragged (the rows stay still, a line marks the drop position), takes the arrow keys, and opens up/down buttons when pressed, so no move depends on dragging (WCAG 2.2, 2.5.7). Never hand-roll drag sorting or add a library for it. A grid of tiles uses the same behaviour through `useReorder` with a `locate` of its own (`TileArrangement`).
 - **`SplitView`:** Resizable two-pane layout active from `lg` (1024 px) with persisted pane width.
 
@@ -220,7 +220,7 @@ A mask is the form for one object. Every mask is an `EditorPane` (`components/ma
 | **Delete** | `variant="danger"` with the trash icon, only for a stored object, its icon on the left edge of the fields; always asks through `ConfirmDialog`. |
 | **Phones** | The fixed bar holds only Cancel/Discard and Save. Delete and the further actions stand at the end of the form, so four buttons never share a row and Delete is not next to Save. |
 
-**Lists of a mask** are a `MaskList`: name, facts below, at most one value at the right, chevron; the same row on every width and no column heads (an overview with several columns stays a `PagedList` whose phone row is built with `MaskRow`). Lists the user puts in order are a `ReorderList`.
+**Lists of a mask** are a `MaskList`: name, facts below, at most one value at the right, chevron; the same row on every width and no column heads (an overview with several columns stays a `PagedList` whose phone row is built with `MaskRow`; the securities list gets heads once the user adds columns). Lists the user puts in order are a `ReorderList`.
 
 **New** is always the page's `PrimaryAction`: filled button in the page header from `md`, `Fab` on phones, never a link inside a card. It stays enabled while the form for a new object is open.
 

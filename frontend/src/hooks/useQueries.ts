@@ -785,6 +785,21 @@ export function useAddPortfolioFileMutation() {
   });
 }
 
+/** Price figures of every security for the columns of a list; loads only while one is shown. */
+export function useSecurityPricesQuery({ to, enabled }: { to?: string; enabled: boolean }) {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  const live = livePrices(to);
+  return useQuery({
+    meta: live.meta,
+    queryKey: ['security-prices', selectedFileId, to],
+    queryFn: () => api.getSecurityPrices(selectedFileId!, { to, ...live.params }),
+    enabled: enabled && !IS_DEMO_MODE && Boolean(selectedFileId) && authenticated,
+    staleTime: LIST_STALE_TIME,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useWatchlistsQuery() {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();

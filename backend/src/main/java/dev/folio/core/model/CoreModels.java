@@ -1,5 +1,6 @@
 package dev.folio.core.model;
 
+import dev.folio.core.PriceRange;
 import dev.folio.core.ops.Doc;
 import dev.folio.core.ops.PlanOps.PlanState;
 import java.time.LocalDate;
@@ -434,6 +435,10 @@ public final class CoreModels {
         /** Latest quote as of {@code to}; null when the security has no quote. */
         Double currentPrice,
         @Nullable LocalDate currentPriceDate,
+        /** Highest and lowest price ever, up to {@code to}, in {@code securityCurrency}; null without prices. */
+        @Nullable PriceRange allTimeRange,
+        /** Highest and lowest price of the period, in {@code securityCurrency}; null without prices in it. */
+        @Nullable PriceRange periodRange,
         double marketValue,
         /** Cost basis of shares held at {@code to} (taxes and fees included) under {@code costMethod}. */
         double costBasis,
@@ -520,7 +525,11 @@ public final class CoreModels {
         InstrumentPosition position,
         List<PricePoint> prices,
         List<InstrumentTransaction> transactions,
-        List<SecurityEventInfo> events
+        List<SecurityEventInfo> events,
+        /** Highest and lowest price ever, up to the end of the period; null without prices. */
+        @Nullable PriceRange allTimeRange,
+        /** Highest and lowest price of the period; null without prices in it. */
+        @Nullable PriceRange periodRange
     ) {}
 
     public record SecurityEventInfo(

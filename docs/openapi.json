@@ -4341,6 +4341,83 @@
         }
       }
     },
+    "/api/v1/files/{id}/security-prices" : {
+      "get" : {
+        "operationId" : "getFilesByIdSecurityPrices",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "asOf",
+            "in" : "query",
+            "description" : "Valuation day (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "to",
+            "in" : "query",
+            "description" : "Last day of the period (YYYY-MM-DD, default today)",
+            "schema" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          {
+            "name" : "prices",
+            "in" : "query",
+            "description" : "live: also use the quotes GET /live has loaded; without any the same as stored",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "live",
+                "stored"
+              ],
+              "default" : "stored"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SecurityPricesReport"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/taxes" : {
       "get" : {
         "operationId" : "getFilesByIdTaxes",
@@ -9709,6 +9786,26 @@
             "items" : {
               "$ref" : "#/components/schemas/SecurityEventInfo"
             }
+          },
+          "allTimeRange" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/PriceRange"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "periodRange" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/PriceRange"
+              },
+              {
+                "type" : "null"
+              }
+            ]
           }
         },
         "required" : [
@@ -9718,7 +9815,9 @@
           "position",
           "prices",
           "transactions",
-          "events"
+          "events",
+          "allTimeRange",
+          "periodRange"
         ]
       },
       "InstrumentMetadata" : {
@@ -12047,6 +12146,36 @@
           "close"
         ]
       },
+      "PriceRange" : {
+        "type" : "object",
+        "properties" : {
+          "high" : {
+            "type" : "number"
+          },
+          "highDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "low" : {
+            "type" : "number"
+          },
+          "lowDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fromHigh" : {
+            "type" : "number",
+            "description" : "Distance of the last price of the span to the high, e.g. -0.12 for 12 % below; 0 at the high."
+          }
+        },
+        "required" : [
+          "high",
+          "highDate",
+          "low",
+          "lowDate",
+          "fromHigh"
+        ]
+      },
       "ProblemDetail" : {
         "type" : "object",
         "properties" : {
@@ -13513,6 +13642,26 @@
             ],
             "format" : "date"
           },
+          "allTimeRange" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/PriceRange"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "periodRange" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/PriceRange"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "marketValue" : {
             "type" : "number"
           },
@@ -13631,6 +13780,8 @@
           "shares",
           "currentPrice",
           "currentPriceDate",
+          "allTimeRange",
+          "periodRange",
           "marketValue",
           "costBasis",
           "averagePurchasePrice",
@@ -13696,6 +13847,130 @@
           "from",
           "to",
           "costMethod",
+          "securities"
+        ]
+      },
+      "SecurityPriceFigures" : {
+        "type" : "object",
+        "properties" : {
+          "uuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "isin" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "ticker" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "retired" : {
+            "type" : "boolean"
+          },
+          "latestPrice" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "latestPriceDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "changePct" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "previousPriceDate" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodChange"
+            }
+          },
+          "allTimeRange" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/PriceRange"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "Highest and lowest price ever; null without prices."
+          },
+          "limit" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/LimitState"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The limit price that is reached, or else the closest one; null without any."
+          }
+        },
+        "required" : [
+          "uuid",
+          "name",
+          "isin",
+          "ticker",
+          "currency",
+          "retired",
+          "latestPrice",
+          "latestPriceDate",
+          "changePct",
+          "previousPriceDate",
+          "changes",
+          "allTimeRange",
+          "limit"
+        ]
+      },
+      "SecurityPricesReport" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "securities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityPriceFigures"
+            }
+          }
+        },
+        "required" : [
+          "fileId",
+          "asOf",
           "securities"
         ]
       },
@@ -15237,83 +15512,6 @@
           "uuid"
         ]
       },
-      "WatchlistEntry" : {
-        "type" : "object",
-        "properties" : {
-          "uuid" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "isin" : {
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
-          "ticker" : {
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
-          "currency" : {
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
-          "retired" : {
-            "type" : "boolean"
-          },
-          "latestPrice" : {
-            "type" : [
-              "number",
-              "null"
-            ]
-          },
-          "latestPriceDate" : {
-            "type" : [
-              "string",
-              "null"
-            ],
-            "format" : "date"
-          },
-          "changePct" : {
-            "type" : [
-              "number",
-              "null"
-            ]
-          },
-          "previousPriceDate" : {
-            "type" : [
-              "string",
-              "null"
-            ],
-            "format" : "date"
-          },
-          "changes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/PeriodChange"
-            }
-          }
-        },
-        "required" : [
-          "uuid",
-          "name",
-          "isin",
-          "ticker",
-          "currency",
-          "retired",
-          "latestPrice",
-          "latestPriceDate",
-          "changePct",
-          "previousPriceDate",
-          "changes"
-        ]
-      },
       "WatchlistState" : {
         "type" : "object",
         "properties" : {
@@ -15330,7 +15528,7 @@
           "securities" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/WatchlistEntry"
+              "$ref" : "#/components/schemas/SecurityPriceFigures"
             }
           }
         },

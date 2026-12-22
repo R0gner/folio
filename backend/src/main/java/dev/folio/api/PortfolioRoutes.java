@@ -1,5 +1,6 @@
 package dev.folio.api;
 
+import dev.folio.core.SecurityPrices.SecurityPricesReport;
 import dev.folio.core.ClientFilters.ClientFiltersReport;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.QuoteStatus.QuoteStatusReport;
@@ -173,6 +174,9 @@ public class PortfolioRoutes {
             return reports(ctx).getInstrumentDetail(ctx.pathParam("id"), ctx.pathParam("uuid"), ctx.queryParam("filter"),
                 range.from(), range.to(), currency(ctx));
         }).query(FILTER, FROM, TO, CURRENCY, PRICES);
+
+        api.get("/api/v1/files/{id}/security-prices", SecurityPricesReport.class,
+            ctx -> reports(ctx).getSecurityPrices(ctx.pathParam("id"), asOfOrTo(ctx))).query(AS_OF, TO, PRICES);
 
         api.get("/api/v1/files/{id}/dividends", DividendsReport.class, ctx -> {
             QueryParams.Range range = range(ctx);

@@ -970,6 +970,8 @@ export interface InstrumentDetail {
   prices: PricePoint[];
   transactions: InstrumentTransaction[];
   events: SecurityEventInfo[];
+  allTimeRange: PriceRange | null;
+  periodRange: PriceRange | null;
 }
 
 export interface InstrumentMetadata {
@@ -1523,6 +1525,15 @@ export interface PricePoint {
   close: number;
 }
 
+export interface PriceRange {
+  high: number;
+  highDate: IsoDate;
+  low: number;
+  lowDate: IsoDate;
+  /** Distance of the last price of the span to the high, e.g. -0.12 for 12 % below; 0 at the high. */
+  fromHigh: number;
+}
+
 export interface ProblemDetail {
   type?: string;
   title?: string;
@@ -1867,6 +1878,8 @@ export interface SecurityPerformanceItem {
   shares: number;
   currentPrice: number | null;
   currentPriceDate: IsoDate | null;
+  allTimeRange: PriceRange | null;
+  periodRange: PriceRange | null;
   marketValue: number;
   costBasis: number;
   averagePurchasePrice: number | null;
@@ -1900,6 +1913,30 @@ export interface SecurityPerformanceReport {
   /** Cost method used for cost basis, gains and dividend yield on cost */
   costMethod: 'fifo' | 'moving_average';
   securities: SecurityPerformanceItem[];
+}
+
+export interface SecurityPriceFigures {
+  uuid: string;
+  name: string;
+  isin: string | null;
+  ticker: string | null;
+  currency: string | null;
+  retired: boolean;
+  latestPrice: number | null;
+  latestPriceDate: IsoDate | null;
+  changePct: number | null;
+  previousPriceDate: IsoDate | null;
+  changes: PeriodChange[];
+  /** Highest and lowest price ever; null without prices. */
+  allTimeRange: PriceRange | null;
+  /** The limit price that is reached, or else the closest one; null without any. */
+  limit: LimitState | null;
+}
+
+export interface SecurityPricesReport {
+  fileId: string;
+  asOf: IsoDate;
+  securities: SecurityPriceFigures[];
 }
 
 export interface SecurityQuoteStatus {
@@ -2259,25 +2296,11 @@ export interface UpdateInput {
   fetchQuotes?: boolean;
 }
 
-export interface WatchlistEntry {
-  uuid: string;
-  name: string;
-  isin: string | null;
-  ticker: string | null;
-  currency: string | null;
-  retired: boolean;
-  latestPrice: number | null;
-  latestPriceDate: IsoDate | null;
-  changePct: number | null;
-  previousPriceDate: IsoDate | null;
-  changes: PeriodChange[];
-}
-
 export interface WatchlistState {
   name: string;
   /** Table columns in display order (defaults until set, see watchlist.update `columns`). */
   columns: string[];
-  securities: WatchlistEntry[];
+  securities: SecurityPriceFigures[];
 }
 
 export interface WatchlistsReport {

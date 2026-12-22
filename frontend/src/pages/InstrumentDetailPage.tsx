@@ -19,6 +19,7 @@ import { InstrumentMasterDataSection } from '@/components/domain/InstrumentMaste
 import { RowSheet } from '@/components/ui/DetailSheet';
 import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
+import { PriceRangeFigures } from '@/components/domain/PriceRangeFigures';
 import { PriceChartOptionsSheet } from '@/components/domain/PriceChartOptionsSheet';
 import { PriceHeadline, ScrubTradeLines } from '@/components/domain/PriceScrubReadout';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
@@ -501,6 +502,8 @@ export function InstrumentDetailPage() {
           />
         </section>
       )}
+
+      {data && !day.active && <PriceRangeFigures detail={data} />}
 
       {/* On phones the tabs and the master data together fill the screen, so changing to a short or empty tab
           keeps the tabs pinned under the 48px top bar. */}
