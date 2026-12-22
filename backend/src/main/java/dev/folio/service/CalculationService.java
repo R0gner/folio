@@ -44,12 +44,21 @@ public class CalculationService {
         long liveVersion
     ) {}
 
+    /** What a report values securities with. */
+    public enum Prices {
+        /** The prices of the file. */
+        STORED,
+        /** Those plus the live quotes {@link LiveService} has loaded; without any the same as {@link #STORED}. */
+        LIVE
+    }
+
     private final PortfolioRegistry registry;
     private final PortfolioClientAdapter adapter;
     private final @Nullable LivePortfolios live;
     private final AsyncCache<CacheKey, Object> cache;
     /** Bumped by {@link #invalidateAll()}, so a calculation still running across it is never served. */
-    private final AtomicLong generation = new AtomicLong();
+    private final AtomicLong generation;
+    private final Prices prices;
 
     public CalculationService(PortfolioRegistry registry, PortfolioClientAdapter adapter) {
         this(registry, adapter, null);
@@ -64,16 +73,28 @@ public class CalculationService {
             .maximumSize(500)
             .expireAfterWrite(Duration.ofMinutes(10))
             .buildAsync();
+        this.generation = new AtomicLong();
+        this.prices = Prices.STORED;
+    }
+
+    private CalculationService(CalculationService shared, Prices prices) {
+        this.registry = shared.registry;
+        this.adapter = shared.adapter;
+        this.live = shared.live;
+        this.cache = shared.cache;
+        this.generation = shared.generation;
+        this.prices = prices;
+    }
+
+    /** The same reports, valued with {@code wanted}. */
+    public CalculationService with(Prices wanted) {
+        return wanted == prices ? this : new CalculationService(this, wanted);
     }
 
     /** Value and change of the last trading day with the live quotes loaded so far. */
     LiveReports.Day getLiveDay(String fileId, String filter, String currency) {
-        return computeCached(fileId, "live-day", filter, null, null, currency, null, liveView(fileId),
+        return computeCached(fileId, "live-day", filter, null, null, currency, null,
             client -> LiveReports.day(fileId, client, filter, currency));
-    }
-
-    private LivePortfolios.@Nullable View liveView(String fileId) {
-        return live == null ? null : live.current(fileId);
     }
 
     public AccountsSummary getAccounts(String fileId, LocalDate asOf, String currency) {
@@ -202,14 +223,10 @@ public class CalculationService {
      * writer, but nobody waiting here holds a lock that writer needs. A failure reaches the requests already waiting
      * (same question, same answer) and is forgotten before they wake up, so the next request computes again.
      */
+    @SuppressWarnings("unchecked")
     private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to,
                                 String currency, String extra, Function<Client, T> compute) {
-        return computeCached(fileId, op, filter, from, to, currency, extra, null, compute);
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to, String currency,
-                                String extra, LivePortfolios.@Nullable View view, Function<Client, T> compute) {
+        LivePortfolios.View view = prices == Prices.LIVE && live != null ? live.current(fileId) : null;
         ManagedPortfolio managed = registry.require(fileId);
         CacheKey key = new CacheKey(fileId, managed.revision(), generation.get(), LocalDate.now(), op, filter, from, to, currency, extra,
             view == null ? 0 : view.version());

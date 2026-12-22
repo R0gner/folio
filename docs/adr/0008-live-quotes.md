@@ -29,6 +29,9 @@ with the next booking. The roadmap planned a server-sent event stream.
 5. **A change of one day needs the close of the day before.** If the file lacks it, Folio loads the missing closing
    prices into the copy first and holds the live quote back until they are there.
 
+6. **Reports exist once.** `prices=live` runs the same report on the copy (`CalculationService.with`). The version of
+   the quotes is part of the cache key, so a report is computed again only when a quote changed.
+
 ## Consequences
 
 - One more client in memory per file somebody looks at, dropped 45 minutes after the last look.

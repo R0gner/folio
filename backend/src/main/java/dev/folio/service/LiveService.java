@@ -23,7 +23,7 @@ public final class LiveService {
 
     public LiveService(LivePortfolios portfolios, CalculationService calculations) {
         this.portfolios = portfolios;
-        this.calculations = calculations;
+        this.calculations = calculations.with(CalculationService.Prices.LIVE);
     }
 
     /**

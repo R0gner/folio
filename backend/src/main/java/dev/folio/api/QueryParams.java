@@ -3,6 +3,7 @@ package dev.folio.api;
 import dev.folio.api.openapi.ApiParam;
 import dev.folio.core.ClientViews;
 import dev.folio.core.ErrorCode;
+import dev.folio.service.CalculationService.Prices;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -41,6 +42,9 @@ public final class QueryParams {
     public static final ApiParam AS_OF = ApiParam.date("asOf", "Valuation day (YYYY-MM-DD, default today)");
     public static final ApiParam CURRENCY = ApiParam.string("currency",
         "ISO 4217 reporting currency (default: the file's base currency)");
+    public static final Set<String> PRICES_VALUES = Set.of("stored", "live");
+    public static final ApiParam PRICES = ApiParam.oneOf("prices",
+        "live: also use the quotes GET /live has loaded; without any the same as stored", PRICES_VALUES, "stored");
     public static final ApiParam LIMIT = ApiParam.integer("limit", "Page size", 1, MAX_LIMIT, 100);
     public static final ApiParam OFFSET = ApiParam.integer("offset", "Rows to skip", 0, Integer.MAX_VALUE, 0);
     public static final ApiParam SOURCE = ApiParam.string("source", "Who made the change, for the audit log");
@@ -137,6 +141,10 @@ public final class QueryParams {
             .filter(s -> !s.isEmpty())
             .map(s -> s.toUpperCase(Locale.ROOT))
             .collect(Collectors.toSet());
+    }
+
+    public static Prices prices(String raw) {
+        return "live".equals(lowerEnum("prices", raw, "stored", PRICES_VALUES)) ? Prices.LIVE : Prices.STORED;
     }
 
     /** Comma-separated UUIDs. */
