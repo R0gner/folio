@@ -21,6 +21,7 @@ import { useRowSheet } from '@/hooks/useRowSheet';
 import { KpiCard } from '@/components/domain/KpiCard';
 import { PriceRangeFigures } from '@/components/domain/PriceRangeFigures';
 import { PriceChartOptionsSheet } from '@/components/domain/PriceChartOptionsSheet';
+import { RiskFigureList } from '@/components/domain/Risk';
 import { PriceHeadline, ScrubTradeLines } from '@/components/domain/PriceScrubReadout';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { WatchlistButton } from '@/components/domain/WatchlistButton';
@@ -55,6 +56,7 @@ import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, form
 import { shareSubtitle } from '@/lib/shareImage/subtitle';
 import { shareCountText } from '@/lib/shareCount';
 import { netTotals } from '@/lib/netTotals';
+import { SECURITY_RISK_METRICS, securityRiskFigure } from '@/lib/riskMetrics';
 import { SECURITY_TABS, type SecurityTab } from '@/lib/routes';
 
 const TX_FIELDS = ['date', 'type', 'portfolio', 'account', 'shares', 'fees', 'taxes', 'amount'] as const;
@@ -506,6 +508,17 @@ export function InstrumentDetailPage() {
       )}
 
       {data && !day.active && <PriceRangeFigures detail={data} />}
+
+      {data?.risk && !day.active && (
+        <PageSection title={t('performance.risk')} aside={t('instrument.riskHint')} detached>
+          <div className={cn('@container', fadeClass)}>
+            <RiskFigureList
+              metrics={SECURITY_RISK_METRICS}
+              figureOf={(metric) => securityRiskFigure(metric, { figures: data.risk!, locale, t })}
+            />
+          </div>
+        </PageSection>
+      )}
 
       {/* On phones the tabs and the master data together fill the screen, so changing to a short or empty tab
           keeps the tabs pinned under the 48px top bar. */}

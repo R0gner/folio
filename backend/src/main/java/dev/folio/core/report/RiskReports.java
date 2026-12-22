@@ -5,6 +5,7 @@ import dev.folio.core.model.CoreModels.DrawdownPoint;
 import dev.folio.core.model.CoreModels.RiskFigures;
 import dev.folio.core.model.CoreModels.RiskReport;
 import dev.folio.core.model.CoreModels.RiskSpan;
+import dev.folio.core.model.CoreModels.SecurityRisk;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,7 +13,9 @@ import java.util.List;
 import name.abuchen.portfolio.math.Risk;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientProperties;
+import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
+import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
 import name.abuchen.portfolio.util.Interval;
 
 /** The figures of PP's risk widgets and its drawdown chart. */
@@ -41,6 +44,38 @@ public final class RiskReports {
             series.isEmpty() ? nothingHeld(riskFreeRate) : figures(index, riskFreeRate), series);
     }
 
+    /**
+     * PP's risk columns of a security. Null when it was not held in {@code interval} (PP then answers 0 everywhere,
+     * also for a dividend paid after the sale) or has no quote that could have moved.
+     */
+    static SecurityRisk ofSecurity(LazySecurityPerformanceRecord rec, Interval interval) {
+        boolean held = rec.getLineItems().stream().anyMatch(item -> item.getSecurityPosition().isPresent()
+            || item.getTransaction().filter(PortfolioTransaction.class::isInstance).isPresent());
+        if (!held || ReportSupport.quoteOrNull(rec.getLatestSecurityPrice()) == null) return null;
+        LocalDate[] dates = interval.getStart().datesUntil(interval.getEnd().plusDays(1)).toArray(LocalDate[]::new);
+        return shared(rec.getDrawdown(), rec.getVolatility(), dates);
+    }
+
+    /** What PP measures for a security as well as for the whole portfolio. */
+    private static SecurityRisk shared(Risk.Drawdown drawdown, Risk.Volatility volatility, LocalDate[] dates) {
+        double[] drawdowns = drawdown.getMaxDrawdownSerie();
+        // Without a loss PP reports the whole period as below a high for a constant value (a cash account).
+        boolean lost = drawdown.getMaxDrawdown() > 0;
+        Interval largest = drawdown.getIntervalOfMaxDrawdown();
+        // PP: fewer than two returns are nothing to measure a spread from, not an absence of risk. A total value
+        // below zero has no volatility either (NaN), but PP then still answers 0 for the downside.
+        boolean measurable = volatility.getCount() > 1 && Double.isFinite(volatility.getStandardDeviation());
+        return new SecurityRisk(
+            PpNumberUtil.rate(-drawdown.getMaxDrawdown()),
+            lost ? largest.getStart() : null,
+            lost ? largest.getEnd() : null,
+            lost ? recovered(dates, drawdowns, largest.getEnd()) : null,
+            lost ? span(drawdown.getMaxDrawdownDuration(), dates, drawdowns[drawdowns.length - 1]) : null,
+            measurable ? PpNumberUtil.rate(volatility.getStandardDeviation()) : null,
+            measurable ? PpNumberUtil.rate(volatility.getAnnualizedStandardDeviation()) : null,
+            measurable ? PpNumberUtil.rate(volatility.getSemiDeviation()) : null);
+    }
+
     private static RiskFigures nothingHeld(double riskFreeRate) {
         return new RiskFigures(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
             PpNumberUtil.rate(riskFreeRate));
@@ -51,36 +86,31 @@ public final class RiskReports {
         Risk.Drawdown drawdown = index.getDrawdown();
         double[] drawdowns = drawdown.getMaxDrawdownSerie();
         double current = drawdowns[drawdowns.length - 1];
-        // Without a loss PP reports the whole period as below a high for a constant value (a cash account).
-        boolean lost = drawdown.getMaxDrawdown() > 0;
-        Interval largest = drawdown.getIntervalOfMaxDrawdown();
+        SecurityRisk shared = shared(drawdown, index.getVolatility(), dates);
 
         int lastHigh = lastHigh(index);
         int highestValue = highestValue(index.getTotals());
 
-        // PP: fewer than two returns are nothing to measure a spread from, not an absence of risk. A total value
-        // below zero has no volatility either (NaN), but PP then still answers 0 for the downside.
-        Risk.Volatility volatility = index.getVolatility();
-        boolean measurable = volatility.getCount() > 1 && Double.isFinite(volatility.getStandardDeviation());
-        double annualized = volatility.getAnnualizedStandardDeviation();
-
         return new RiskFigures(
-            PpNumberUtil.rate(-drawdown.getMaxDrawdown()),
-            lost ? largest.getStart() : null,
-            lost ? largest.getEnd() : null,
-            lost ? recovered(dates, drawdowns, largest.getEnd()) : null,
-            lost ? span(drawdown.getMaxDrawdownDuration(), dates, current) : null,
-            lost ? span(drawdown.getLongestRecoveryTime(), dates, current) : null,
+            shared.maxDrawdown(),
+            shared.maxDrawdownHigh(),
+            shared.maxDrawdownLow(),
+            shared.maxDrawdownRecovered(),
+            shared.longestDrawdown(),
+            shared.longestDrawdown() != null ? span(drawdown.getLongestRecoveryTime(), dates, current) : null,
             PpNumberUtil.rate(current),
             dates[lastHigh],
             PpNumberUtil.rate(index.getAccumulatedPercentage()[lastHigh]),
             PpNumberUtil.amount(index.getTotals()[highestValue]),
             dates[highestValue],
             belowHighest(index.getTotals(), highestValue),
-            measurable ? PpNumberUtil.rate(volatility.getStandardDeviation()) : null,
-            measurable ? PpNumberUtil.rate(annualized) : null,
-            measurable ? PpNumberUtil.rate(volatility.getSemiDeviation()) : null,
-            measurable ? PpNumberUtil.rate((index.getPerformanceIRR() - riskFreeRate) / annualized) : null,
+            shared.volatility(),
+            shared.volatilityAnnualized(),
+            shared.semiVolatility(),
+            shared.volatility() != null
+                ? PpNumberUtil.rate((index.getPerformanceIRR() - riskFreeRate)
+                    / index.getVolatility().getAnnualizedStandardDeviation())
+                : null,
             PpNumberUtil.rate(riskFreeRate));
     }
 

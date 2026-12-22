@@ -564,7 +564,7 @@ public class McpRoutes {
             objSchema(withProps(periodProps(), "prices", pricesProp(),
                 "costMethod", enumProp("Cost basis method: fifo (default) or moving_average", QueryParams.COST_METHOD_VALUES)),
                 List.of("fileId"))));
-        tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions and events. Same as GET /instruments/{uuid}.",
+        tools.add(tool("folio_get_instrument", "Everything about one security: master data, position and gains, price history, transactions, events, risk of the holding in the period (maximum and longest drawdown, volatility, semivolatility) and the trading days without a stored quote. Same as GET /instruments/{uuid}.",
             objSchema(withProps(periodProps(), "prices", pricesProp(), "uuid", strProp("Security UUID")), List.of("fileId", "uuid"))));
         tools.add(tool("folio_list_dividends", "Dividends and interest per period, per security, per account and per month/quarter/year. Same as GET /dividends.",
             objSchema(periodProps(), List.of("fileId"))));
