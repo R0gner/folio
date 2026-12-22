@@ -90,9 +90,10 @@ export function PerformancePanel() {
             <Button
               variant="ghost"
               size="sm"
-              disabled={comparison.full}
-              title={comparison.full ? t('overview.compareLimit', { max: MAX_BENCHMARKS }) : undefined}
-              onClick={() => setPickerOpen(true)}
+              disabled={comparison.full && chartMode === 'percent'}
+              title={comparison.full && chartMode === 'percent' ? t('overview.compareLimit', { max: MAX_BENCHMARKS }) : undefined}
+              // With no room for another one it leads to those there are.
+              onClick={() => (comparison.full ? setChartMode('percent') : setPickerOpen(true))}
             >
               <Plus className="h-4 w-4" />
               {t('overview.compare')}

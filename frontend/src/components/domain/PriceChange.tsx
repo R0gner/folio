@@ -7,19 +7,19 @@ import { formatDate, formatPercent, percentSign } from '@/lib/format';
 export const PERCENT_TEXT = { [-1]: 'text-negative', 0: 'text-fg-muted', 1: 'text-positive' } as const;
 
 /**
- * Change of the latest price against the price before it (backend `changePct`). `compact` adds a
- * short "1T" tag (lists); the full form stands alone next to the price date. The tooltip always
+ * Change of the latest price against the price before it (backend `changePct`). `period` adds a
+ * short tag ("1T") where no column head names it. The tooltip always
  * names the previous price's date.
  */
 export function PriceChange({
   pct,
   previousDate,
-  compact = false,
+  period,
   className,
 }: {
   pct: number | null;
   previousDate: IsoDate | null;
-  compact?: boolean;
+  period?: string;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -29,7 +29,7 @@ export function PriceChange({
   return (
     <span className={cn('inline-flex items-baseline gap-1 tabular-nums', className)} title={since}>
       <span className={PERCENT_TEXT[percentSign(pct)]}>{formatPercent(pct, locale, { signed: true, isRatio: true })}</span>
-      {compact && <span className="text-[10px] font-medium text-fg-subtle">{t('priceChange.day')}</span>}
+      {period && <span className="text-[10px] font-medium text-fg-subtle">{period}</span>}
     </span>
   );
 }

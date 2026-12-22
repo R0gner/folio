@@ -67,6 +67,12 @@ describe('freeName', () => {
     expect(freeName('Overview', ['overview', 'Overview 2'])).toBe('Overview 3');
     expect(freeName('x'.repeat(60), ['x'.repeat(60)])).toHaveLength(60);
   });
+  it('cuts neither through an emoji nor behind a space', () => {
+    const emoji = `${'x'.repeat(57)}🚀!`;
+    expect(freeName(emoji, [emoji])).toBe(`${'x'.repeat(57)} 2`);
+    const space = `${'x'.repeat(57)} yy`;
+    expect(freeName(space, [space])).toBe(`${'x'.repeat(57)} 2`);
+  });
 });
 
 describe('filterValue', () => {

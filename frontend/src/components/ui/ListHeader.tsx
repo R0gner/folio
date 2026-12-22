@@ -109,6 +109,23 @@ export function ListHeader<F extends string>({
     </div>
   );
 
+  const filterButton = filter && (
+    <button
+      type="button"
+      className={cn(ICON_BUTTON, filter.activeCount > 0 && 'text-accent')}
+      aria-label={
+        filter.activeCount > 0 ? t('list.filterActive', { count: filter.activeCount }) : t('list.filterList')
+      }
+      title={t('list.filterList')}
+      onClick={() => setFilterOpen(true)}
+    >
+      <Filter className="h-5 w-5" />
+      {filter.activeCount > 0 && (
+        <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+      )}
+    </button>
+  );
+
   return (
     <div
       className={cn(
@@ -124,6 +141,7 @@ export function ListHeader<F extends string>({
           {searchField}
           {/* Phones: the count joins once something is typed, so the placeholder has the row until then. */}
           {search.value && <span className="px-2 text-xs text-fg-muted tabular-nums whitespace-nowrap">{summary}</span>}
+          {filterButton}
           <button type="button" className={ICON_BUTTON} aria-label={t('list.closeSearch')} onClick={closeSearch}>
             <X className="h-5 w-5" />
           </button>
@@ -171,22 +189,7 @@ export function ListHeader<F extends string>({
               <Search className="h-5 w-5" />
             </button>
           )}
-          {filter && (
-            <button
-              type="button"
-              className={cn(ICON_BUTTON, filter.activeCount > 0 && 'text-accent')}
-              aria-label={
-                filter.activeCount > 0 ? t('list.filterActive', { count: filter.activeCount }) : t('list.filterList')
-              }
-              title={t('list.filterList')}
-              onClick={() => setFilterOpen(true)}
-            >
-              <Filter className="h-5 w-5" />
-              {filter.activeCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
-              )}
-            </button>
-          )}
+          {filterButton}
           {views && (
             <div
               role="group"

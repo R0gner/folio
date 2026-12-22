@@ -112,6 +112,8 @@ export function useReorder({
       cancelAnimationFrame(frame);
       cancelDrag.current = null;
       setDrag(null);
+      // A drag by finger has no closing click: the next press starts afresh, also where nothing can be dragged.
+      if (dragged.current) window.addEventListener('pointerdown', () => (dragged.current = false), { capture: true, once: true });
     };
     const cancel = () => {
       end();

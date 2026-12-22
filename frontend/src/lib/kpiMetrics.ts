@@ -54,7 +54,10 @@ const METRICS = {
   absoluteGain: (c) => ({
     ...amount('absoluteGain', true)(c),
     // The gain belongs to the period; the invested capital does not (it counts from the first booking on).
-    subValue: c.t('overview.since', { date: formatDate(c.report.from, c.locale) }),
+    subValue:
+      c.report.to < todayIsoDate()
+        ? `${formatDate(c.report.from, c.locale)} – ${formatDate(c.report.to, c.locale)}`
+        : c.t('overview.since', { date: formatDate(c.report.from, c.locale) }),
   }),
   ttwror: ({ report: { kpis }, locale }) => ({
     value: formatPercent(kpis.ttwror, locale, { signed: true, isRatio: true }),

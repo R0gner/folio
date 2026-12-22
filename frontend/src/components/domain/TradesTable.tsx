@@ -158,7 +158,6 @@ export function TradesTable({
       },
       {
         id: 'entryDate',
-        secondary: true,
         header: t('trades.start'),
         sortKey: 'entryDate',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',

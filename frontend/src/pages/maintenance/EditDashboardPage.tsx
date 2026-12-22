@@ -33,11 +33,15 @@ import { dashboardPath, dataDashboardPath, type DashboardEditLevel } from '@/lib
 export function EditDashboardPage() {
   const { id = '' } = useParams<{ id: string }>();
   const query = useDashboardsQuery();
+  // Deleted elsewhere while it is open here: unsaved work on it stays.
+  const [last, setLast] = useState<Dashboard>();
+  const stored = query.data?.dashboards.find((d) => d.id === id);
+  if (stored && stored !== last) setLast(stored);
   return (
     <Page>
       <QueryState query={query}>
         {(data) => {
-          const dashboard = data.dashboards.find((d) => d.id === id);
+          const dashboard = stored ?? (last?.id === id ? last : undefined);
           return dashboard ? (
             <EditDashboard key={id} data={data} dashboard={dashboard} onReload={() => void query.refetch()} />
           ) : (
@@ -78,6 +82,7 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
   const draft = useDraft<Values>(`folio.draft.${selectedFileId}.dashboard.${dashboard.id}`, stored);
   useReportUnsavedEdits(draft.dirty);
   const { dashboards, version } = data;
+  const deleted = !dashboards.some((d) => d.id === dashboard.id);
   const { name, period, filter, widgets } = draft.values;
   const setWidgets = (next: DashboardWidget[]) => draft.set('widgets', next);
   // The file's periods, and those in use that are no longer among them.
@@ -176,6 +181,7 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
     />
   );
 
+  if (deleted && !draft.dirty && save.isIdle) return <Navigate to={dataDashboardPath()} replace />;
   if (lost) return <Navigate to={dataDashboardPath(dashboard.id)} replace state={state} />;
 
   if (level && !wide) {
@@ -210,18 +216,19 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
         variant="detail"
         wide
         title={dashboard.name}
-        onSubmit={() =>
+        onSubmit={() => {
+          const edited = { ...dashboard, ...draft.values, name: name.trim() };
           draft.save(
             save,
-            { dashboards: dashboards.map((d) => (d === dashboard ? { ...d, ...draft.values, name: name.trim() } : d)), version },
+            { dashboards: deleted ? [...dashboards, edited] : dashboards.map((d) => (d === dashboard ? edited : d)), version },
             {
               onSuccess: () => {
                 if (state?.fromDashboard) navigate(-1);
                 else navigate(dashboardPath(dashboard.id), { replace: true });
               },
             },
-          )
-        }
+          );
+        }}
         draft={draft}
         dirty={draft.dirty}
         isNew={false}
@@ -231,7 +238,7 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
           save.reset();
           setRemoved(null);
         }}
-        onDelete={() => setConfirmDelete(true)}
+        onDelete={deleted ? undefined : () => setConfirmDelete(true)}
         mutation={save}
         onReload={() => {
           save.reset();
@@ -239,6 +246,7 @@ function EditDashboard({ data, dashboard, onReload }: { data: DashboardsResponse
         }}
         blocked={name.trim() ? undefined : t('dashboards.nameRequired')}
       >
+        {deleted && <Notice tone="warning">{t('dashboards.deletedElsewhere')}</Notice>}
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
           <div className="min-w-0 space-y-3">
             <button

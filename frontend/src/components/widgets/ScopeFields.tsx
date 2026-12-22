@@ -21,17 +21,20 @@ interface ScopeFieldsProps {
   /** What happens without a choice: a tile follows its dashboard, a dashboard the app. */
   followPeriod: string;
   followFilter: string;
+  /** The filter followed without a choice, where it is known: fixing one part keeps the other as it was. */
+  followed?: string | null;
   /** False for a tile that shows the same for every period. */
   withPeriod?: boolean;
   onChange: (patch: { period?: string | null; filter?: string | null }) => void;
 }
 
 /** Period, account or depot, and categories a tile or dashboard fixes, or that it follows. */
-export function ScopeFields({ period, filter, periods, followPeriod, followFilter, withPeriod = true, onChange }: ScopeFieldsProps) {
+export function ScopeFields({ period, filter, periods, followPeriod, followFilter, followed = null, withPeriod = true, onChange }: ScopeFieldsProps) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const { groups, nameOf } = useScopeOptions();
   const scope = filter ? parseFilter(filter) : null;
+  const start = parseFilter(filter ?? followed ?? 'all');
   const categories = useCategoryOptions(scope?.categories ?? []);
   const known = TIMEFRAME_KEYS.some((k) => k === period) || periods.some((p) => p.code === period);
   const depot = scope && scope.depot !== 'all' ? scope.depot : null;
@@ -75,7 +78,7 @@ export function ScopeFields({ period, filter, periods, followPeriod, followFilte
         {(field) => (
           <Select
             value={scope?.depot ?? FOLLOW}
-            onValueChange={(v) => onChange({ filter: v === FOLLOW ? null : filterValue(v, scope?.categories ?? []) })}
+            onValueChange={(v) => onChange({ filter: v === FOLLOW ? null : filterValue(v, start.categories) })}
           >
             <SelectTrigger {...field} className="w-full">
               <SelectValue placeholder={t('data.transactions.choose')} />
@@ -94,7 +97,7 @@ export function ScopeFields({ period, filter, periods, followPeriod, followFilte
           {(field) => (
             <CategorySheet
               value={scope?.categories ?? []}
-              onApply={(next) => onChange({ filter: next.length === 0 && !scope ? null : filterValue(scope?.depot ?? 'all', next) })}
+              onApply={(next) => onChange({ filter: next.length === 0 && !scope ? null : filterValue(start.depot, next) })}
               trigger={
                 <button
                   {...field}
