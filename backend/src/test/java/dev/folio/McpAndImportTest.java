@@ -524,6 +524,62 @@ class McpAndImportTest {
     }
 
     @Test
+    void importBooksOnTheSecurityChosenForAnUnknownOne() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String csv = """
+                Date;Type;Value;Transaction Currency;Shares;ISIN;Security Name
+                2025-01-15;BUY;100;EUR;10;XFZZZZZZZZZ9;Renamed fund
+                2025-02-15;BUY;50;EUR;5;;Fund without ISIN
+                """;
+            JsonNode preview = csvPreview(http, app.baseUrl(), "generic", csv);
+            assertEquals(2, preview.get("newSecurities").size(), preview.toString());
+            String key = preview.at("/newSecurities/0/key").asText();
+            assertEquals("XFZZZZZZZZZ9", preview.at("/newSecurities/0/isin").asText());
+            assertTrue(preview.at("/newSecurities/0/securityUuid").isNull(), preview.toString());
+            assertTrue(preview.at("/newSecurities/1/isin").isNull(), preview.toString());
+            assertEquals(key, preview.at("/items/0/newSecurityKey").asText());
+
+            JsonNode before = JSON.readTree(http.send(HttpRequest.newBuilder(
+                URI.create(app.baseUrl() + "/api/v1/files/sample/instruments")).build(), HttpResponse.BodyHandlers.ofString()).body());
+            String uuid = null;
+            String foreign = null;
+            for (JsonNode i : before.get("instruments")) {
+                if ("EUR".equals(i.path("currency").asText())) uuid = i.get("uuid").asText();
+                else if (!i.path("currency").asText().isEmpty()) foreign = i.get("uuid").asText();
+            }
+            String url = app.baseUrl() + "/api/v1/files/sample/import/csv?preset=generic&dryRun=";
+            JsonNode assigned = JSON.readTree(postCsv(http, url + "true" + securities(key, uuid), csv).body());
+            assertFalse(assigned.at("/items/0/newSecurity").asBoolean(true), assigned.toString());
+            assertEquals(key, assigned.at("/items/0/newSecurityKey").asText(), assigned.toString());
+            assertEquals(uuid, assigned.at("/newSecurities/0/securityUuid").asText(), assigned.toString());
+            assertTrue(assigned.at("/items/1/newSecurity").asBoolean(), assigned.toString());
+
+            // PP refuses a booking whose security is in another currency.
+            if (foreign != null) {
+                JsonNode wrong = JSON.readTree(postCsv(http, url + "true" + securities(key, foreign), csv).body());
+                assertFalse(wrong.at("/items/0/importable").asBoolean(true), wrong.toString());
+            }
+            assertEquals(422, postCsv(http, url + "true" + securities(key, "nope"), csv).statusCode());
+            assertEquals(400, postCsv(http, url + "true&securities=x", csv).statusCode());
+
+            JsonNode done = JSON.readTree(postCsv(http, url + "false" + securities(key, uuid), csv).body());
+            assertEquals(2, done.get("importedCount").asInt(), done.toString());
+            JsonNode after = JSON.readTree(http.send(HttpRequest.newBuilder(
+                URI.create(app.baseUrl() + "/api/v1/files/sample/instruments")).build(), HttpResponse.BodyHandlers.ofString()).body());
+            assertEquals(before.get("instruments").size() + 1, after.get("instruments").size(), "only the unassigned one is created");
+            assertFalse(after.toString().contains("Renamed fund"));
+            assertTrue(csvPreview(http, app.baseUrl(), "generic", csv).at("/items/0/newSecurity").asBoolean(), "the assignment is not stored");
+            assertTrue(JSON.readTree(postCsv(http, url + "true" + securities(key, uuid), csv).body()).at("/items/0/duplicate").asBoolean());
+        }
+    }
+
+    private static String securities(String key, String uuid) {
+        return "&securities=" + java.net.URLEncoder.encode("[{\"key\":\"" + key + "\",\"securityUuid\":\"" + uuid + "\"}]",
+            StandardCharsets.UTF_8);
+    }
+
+    @Test
     void importTakesAChoiceOfThousandsOfItemsAsFormField() throws Exception {
         try (RunningApp app = startApp(false)) {
             StringBuilder csv = new StringBuilder("Date;Type;Value;Transaction Currency\n");

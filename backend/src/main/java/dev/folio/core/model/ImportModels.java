@@ -25,11 +25,18 @@ public final class ImportModels {
         @Doc("Cash account UUIDs, one per currency: a booking goes to the one in its currency") @Nullable List<String> accountUuids
     ) {}
 
+    /** A security of the file that stands for one the documents name. */
+    public record ImportSecurity(
+        @Doc(value = "newSecurities[].key of a dry run", required = true) String key,
+        @Doc(value = "UUID of a security of the file", required = true) String securityUuid
+    ) {}
+
     /** How to import, the same for PDF and CSV. Null means the default. */
     public record ImportOptions(
         @Nullable String portfolioUuid,
         @Nullable String accountUuid,
         @Nullable List<ImportTarget> targets,
+        @Nullable List<ImportSecurity> securities,
         @Nullable Boolean skipDuplicates,
         @Nullable List<String> items,
         @Nullable Boolean convertToDelivery,
@@ -73,6 +80,17 @@ public final class ImportModels {
         }
     }
 
+    /** A security of the documents that the file does not know. */
+    public record ImportNewSecurity(
+        @Doc("Names it in 'securities' of the import; the same in every document") String key,
+        @Nullable String name,
+        @Nullable String isin,
+        @Nullable String wkn,
+        @Nullable String ticker,
+        @Nullable String currency,
+        @Doc("Security of the file its bookings go to; null: the import creates a new one") @Nullable String securityUuid
+    ) {}
+
     public record ImportedItemPreview(
         @Doc("Stays the same for the same document, whatever else the batch holds; names the item in 'items' of the import")
         String id,
@@ -85,6 +103,8 @@ public final class ImportModels {
         @Nullable String ticker,
         @Doc("The file does not have this security yet: booking the item creates it from the document's data")
         boolean newSecurity,
+        @Doc("newSecurities[].key of its security, also when that is assigned to one of the file; null when the file knows it")
+        @Nullable String newSecurityKey,
         double shares,
         double amount,
         double fees,
@@ -111,7 +131,8 @@ public final class ImportModels {
         int skippedDuplicates,
         List<String> createdTransactionUuids,
         List<ImportedFileSummary> files,
-        List<ImportedItemPreview> items
+        List<ImportedItemPreview> items,
+        @Doc("Securities the file did not know before the import, in order of the items") List<ImportNewSecurity> newSecurities
     ) {}
 
     public record ImportResponse(
@@ -122,6 +143,7 @@ public final class ImportModels {
         int importedCount,
         int skippedDuplicates,
         List<ImportedFileSummary> files,
-        List<ImportedItemPreview> items
+        List<ImportedItemPreview> items,
+        @Doc("Securities the file did not know before the import, in order of the items") List<ImportNewSecurity> newSecurities
     ) {}
 }

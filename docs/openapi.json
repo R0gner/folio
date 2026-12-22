@@ -1790,6 +1790,14 @@
             }
           },
           {
+            "name" : "securities",
+            "in" : "query",
+            "description" : "Securities of the file to book on instead of creating new ones, a JSON array of {key, securityUuid} with newSecurities[].key of a dry run",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
             "name" : "convertToDelivery",
             "in" : "query",
             "description" : "Book purchases and sales as deliveries, without a cash account (default false)",
@@ -1889,6 +1897,10 @@
                   "targets" : {
                     "type" : "string",
                     "description" : "Targets for single documents or banks, a JSON array of {document|bank, portfolioUuid, accountUuids}"
+                  },
+                  "securities" : {
+                    "type" : "string",
+                    "description" : "Securities of the file to book on instead of creating new ones, a JSON array of {key, securityUuid} with newSecurities[].key of a dry run"
                   },
                   "convertToDelivery" : {
                     "type" : "boolean",
@@ -2039,6 +2051,14 @@
             }
           },
           {
+            "name" : "securities",
+            "in" : "query",
+            "description" : "Securities of the file to book on instead of creating new ones, a JSON array of {key, securityUuid} with newSecurities[].key of a dry run",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
             "name" : "convertToDelivery",
             "in" : "query",
             "description" : "Book purchases and sales as deliveries, without a cash account (default false)",
@@ -2122,6 +2142,10 @@
                   "targets" : {
                     "type" : "string",
                     "description" : "Targets for single documents or banks, a JSON array of {document|bank, portfolioUuid, accountUuids}"
+                  },
+                  "securities" : {
+                    "type" : "string",
+                    "description" : "Securities of the file to book on instead of creating new ones, a JSON array of {key, securityUuid} with newSecurities[].key of a dry run"
                   },
                   "convertToDelivery" : {
                     "type" : "boolean",
@@ -9219,6 +9243,61 @@
           "file"
         ]
       },
+      "ImportNewSecurity" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "Names it in 'securities' of the import; the same in every document"
+          },
+          "name" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "isin" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "wkn" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "ticker" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "currency" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "securityUuid" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Security of the file its bookings go to; null: the import creates a new one"
+          }
+        },
+        "required" : [
+          "key",
+          "name",
+          "isin",
+          "wkn",
+          "ticker",
+          "currency",
+          "securityUuid"
+        ]
+      },
       "ImportProblem" : {
         "type" : "object",
         "properties" : {
@@ -9297,6 +9376,13 @@
             "items" : {
               "$ref" : "#/components/schemas/ImportedItemPreview"
             }
+          },
+          "newSecurities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportNewSecurity"
+            },
+            "description" : "Securities the file did not know before the import, in order of the items"
           }
         },
         "required" : [
@@ -9307,7 +9393,8 @@
           "importedCount",
           "skippedDuplicates",
           "files",
-          "items"
+          "items",
+          "newSecurities"
         ]
       },
       "ImportResult" : {
@@ -9489,6 +9576,13 @@
             "type" : "boolean",
             "description" : "The file does not have this security yet: booking the item creates it from the document's data"
           },
+          "newSecurityKey" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "newSecurities[].key of its security, also when that is assigned to one of the file; null when the file knows it"
+          },
           "shares" : {
             "type" : "number"
           },
@@ -9567,6 +9661,7 @@
           "isin",
           "ticker",
           "newSecurity",
+          "newSecurityKey",
           "shares",
           "amount",
           "fees",

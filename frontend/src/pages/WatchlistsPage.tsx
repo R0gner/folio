@@ -616,7 +616,7 @@ function AddSecuritySheet({
       offered={(i) => !listed.has(i.uuid) && !i.retired}
       onPick={(uuid) => mutation.mutate([{ op: 'watchlist.update', input: { name: watchlist.name, add: [uuid] } }])}
       disabled={mutation.isPending}
-      error={<MutationError mutation={mutation} />}
+      intro={<MutationError mutation={mutation} />}
       icon={() => Plus}
       search={{ watchlist: watchlist.name, returnTo: WATCHLISTS_PATH }}
     />

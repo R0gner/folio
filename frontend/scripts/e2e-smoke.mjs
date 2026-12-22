@@ -1582,6 +1582,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     // The import knows the security from the second preview on.
     let previews = 0;
     let imported;
+    let assigned;
     const cash = (await api(baseUrl, `/files/${fileId}/accounts`)).accounts.find((a) => a.currency === 'EUR' && !a.retired);
     const inEuro = { portfolioUuid: null, accounts: [{ currency: 'EUR', accountUuid: cash?.uuid ?? null }] };
     const field = (route, name) => new RegExp(`name="${name}"\\s+(\\S.*)`).exec(route.request().postData())?.[1].trim();
@@ -1593,10 +1594,12 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
       const commit = /name="dryRun"\s+false/.test(route.request().postData());
       if (commit) imported = [field(route, 'items'), field(route, 'convertToDelivery'), field(route, 'importNotes')];
       else previews++;
-      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews === 1, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
-      const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, shares: 0 };
+      assigned = JSON.parse(field(route, 'securities')).find((x) => x.key === 'isin:X')?.securityUuid ?? null;
+      const newSecurities = [{ key: 'isin:X', name: 'BAYER AG NA', isin: BAYER.isin, wkn: null, ticker: null, currency: 'EUR', securityUuid: assigned }];
+      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: !assigned, newSecurityKey: 'isin:X', shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
+      const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, newSecurityKey: null, shares: 0 };
       const items = [item, { ...deposit, id: 'a-2', index: 1, duplicate: true }, { ...deposit, id: 'a-3', index: 2, importable: false, warnings: ['Wrong currency'] }];
-      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ document: 'a', ...inEuro, filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items } });
+      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ document: 'a', ...inEuro, filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items, newSecurities } });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: /^Import/ }).click();
@@ -1609,7 +1612,10 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     expect('import error visible without scrolling', refusedBox.y > 0 && refusedBox.y + refusedBox.height < footerTop, true);
     await dialog.getByRole('button', { name: 'Remove empty.csv' }).click();
     await dialog.locator('input[type="file"]').setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Value') });
-    const missing = dialog.getByRole('link', { name: 'Search BAYER AG NA online' });
+    const missing = dialog.getByRole('button', { name: 'Choose a security for BAYER AG NA' });
+    const picker = page.getByRole('dialog', { name: 'BAYER AG NA' });
+    // Again if it did not open: a tap right after the last one counts as its repeat.
+    const pick = () => waitUntil(async () => (await picker.isVisible()) || (await missing.click(), picker.isVisible()), { label: 'the security picker of the import' });
     await missing.waitFor();
     await dialog.getByText('Line 3: Value is missing').waitFor();
     await axe();
@@ -1618,16 +1624,27 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await dialog.getByText('Wrong currency').waitFor();
     await dialog.getByRole('checkbox', { name: /Duplicate/ }).click();
     expect('import with the duplicate ticked by hand', await ticked(), 'true,true,true');
-    await missing.click();
+    await pick();
+    const inFile = picker.getByRole('list').getByRole('button').first();
+    const inFileName = (await inFile.locator('span span').first().textContent()).trim();
+    await axe();
+    await inFile.click();
+    await missing.filter({ hasText: inFileName }).waitFor();
+    expect('import books on the security of the file', typeof assigned, 'string');
+    await pick();
+    await picker.getByRole('button', { name: 'Create it from the document instead' }).click();
+    await missing.filter({ hasText: 'will be created' }).waitFor();
+    await pick();
+    await picker.getByRole('button', { name: 'Search online' }).click();
     await createBayer();
     await dialog.getByText('a.csv').waitFor();
-    await waitUntil(() => previews === 2, { label: 'the second import preview' });
-    await missing.waitFor({ state: 'detached' });
+    await waitUntil(() => previews === 4, { label: 'the import preview after the search' });
+    await missing.filter({ hasText: createdName }).waitFor();
     expect('import back on its page', (await position()).path, before.path);
     expect('what was ticked is kept over the search', await ticked(), 'true,true,true');
     await dialog.getByText('Options', { exact: true }).click();
     await dialog.getByRole('switch', { name: 'Book purchases and sales as deliveries' }).click();
-    await waitUntil(() => previews === 3, { label: 'the preview with deliveries' });
+    await waitUntil(() => previews === 5, { label: 'the preview with deliveries' });
     await dialog.getByRole('button', { name: /^Import 2 / }).click();
     await dialog.getByText('2 transactions imported · 1 left out').waitFor();
     expect('imported items and options', imported, ['a-1,a-2', 'true', 'true']);
@@ -1639,7 +1656,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/pdf/, (route) => {
       targets = JSON.parse(field(route, 'targets')).map((t) => t.document ?? t.bank);
       const files = [['b', 'Bank B'], ['c', 'Bank B'], ['d', 'Bank D']].map(([document, extractorLabel]) => ({ document, ...inEuro, filename: `${document}.pdf`, extractorLabel, csvType: null, itemCount: 1, errors: [], problems: [] }));
-      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files, items: [] };
+      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files, items: [], newSecurities: [] };
       return route.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify({ type: 'result', response })}\n` });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
