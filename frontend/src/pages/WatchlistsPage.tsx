@@ -6,6 +6,7 @@ import { PriceChange } from '@/components/domain/PriceChange';
 import { SecurityPickerSheet } from '@/components/domain/SecurityPicker';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ColumnsEditor } from '@/components/ui/ColumnsEditor';
 import { ConfigurableList, type ColumnDef, type FixedColumn } from '@/components/ui/ConfigurableList';
@@ -362,13 +363,19 @@ function useNameColumn(): FixedColumn<WatchlistEntry> {
       sortValue: (e) => e.name,
       cell: (e) => (
         <>
-          <div className="font-medium text-fg truncate">{e.name}</div>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-medium text-fg truncate">{e.name}</span>
+            {e.retired && <Badge className="text-[10px] px-1.5 py-0 shrink-0">{t('instrument.inactive')}</Badge>}
+          </div>
           <div className="text-[11px] text-fg-subtle truncate">{[e.ticker, e.isin].filter(Boolean).join(' · ')}</div>
         </>
       ),
       mobile: (e) => (
         <>
-          <div className="text-sm font-medium text-fg truncate">{e.name}</div>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-sm font-medium text-fg truncate">{e.name}</span>
+            {e.retired && <Badge className="text-[10px] px-1.5 py-0 shrink-0">{t('instrument.inactive')}</Badge>}
+          </div>
           <div className="text-[11px] text-fg-muted truncate">{e.ticker ?? e.isin ?? e.currency}</div>
         </>
       ),

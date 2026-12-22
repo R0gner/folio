@@ -7,6 +7,7 @@ import static dev.folio.core.PpNumberUtil.round4;
 import dev.folio.core.ClientViews;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
+import dev.folio.core.QuoteSourceCatalog;
 import dev.folio.core.model.CoreModels.InstrumentDetail;
 import dev.folio.core.model.CoreModels.InstrumentMetadata;
 import dev.folio.core.model.CoreModels.InstrumentPosition;
@@ -61,6 +62,8 @@ public final class InstrumentReports {
         Interval interval = scope.interval(from, to);
 
         PriceChange price = PriceChange.of(security, interval.getEnd());
+        String feed = blankToNull(security.getFeed());
+        String latestFeed = blankToNull(security.getLatestFeed());
         SecurityInfo secInfo = new SecurityInfo(
             security.getUUID(),
             security.getName(),
@@ -68,7 +71,12 @@ public final class InstrumentReports {
             blankToNull(security.getWkn()),
             blankToNull(security.getTickerSymbol()),
             security.getCurrencyCode(),
-            security.getFeed(),
+            feed,
+            feed != null ? blankToNull(QuoteSourceCatalog.feedName(feed)) : null,
+            latestFeed,
+            latestFeed != null ? blankToNull(QuoteSourceCatalog.feedName(latestFeed)) : null,
+            blankToNull(security.getTargetCurrencyCode()),
+            blankToNull(security.getCalendar()),
             blankToNull(security.getNote()),
             security.isRetired(),
             price.latestValue(),

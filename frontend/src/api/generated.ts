@@ -1445,6 +1445,11 @@ export interface SecurityInfo {
   ticker: string | null;
   currency: string | null;
   feed: string | null;
+  feedName: string | null;
+  latestFeed: string | null;
+  latestFeedName: string | null;
+  targetCurrency: string | null;
+  calendar: string | null;
   note: string | null;
   retired: boolean;
   latestPrice: number | null;
@@ -1786,6 +1791,7 @@ export interface WatchlistEntry {
   isin: string | null;
   ticker: string | null;
   currency: string | null;
+  retired: boolean;
   latestPrice: number | null;
   latestPriceDate: IsoDate | null;
   changePct: number | null;
