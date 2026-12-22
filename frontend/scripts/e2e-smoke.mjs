@@ -1398,6 +1398,56 @@ async function checkDashboardEditor(browser, baseUrl, fileId, id) {
   ]);
 }
 
+/**
+ * The arrow of a tile opens the page on what the tile shows, not on what the app was left at: classification,
+ * tab, filter and period. The dashboard is mocked, nothing is written.
+ */
+async function checkTileLinks(browser, baseUrl, fileId, depot) {
+  const { taxonomies } = await api(baseUrl, `/files/${fileId}/taxonomies`);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', reducedMotion: 'reduce' });
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  setTimeouts(page);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  const tile = (type, more) => ({ id: type, type, width: 6, title: type, period: null, filter: null, options: {}, ...more });
+  const dashboard = (widgets) => ({ id: 'links', name: 'Links', period: null, filter: null, widgets });
+  const classification = page.getByRole('combobox', { name: 'Taxonomy', exact: true });
+  let widgets = [];
+  await context.route(/\/files\/[^/]+\/dashboards$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), dashboards: [dashboard(widgets)] } });
+  });
+  const follow = async (name) => {
+    await page.goto(`${baseUrl}/dashboards/links`, { waitUntil: 'load' });
+    await page.getByRole('link', { name: `Open the page for ${name}`, exact: true }).click();
+    // The params are taken over, then gone.
+    await page.waitForURL((url) => !url.pathname.startsWith('/dashboards') && !/taxonomy=|period=|filter=/.test(url.search));
+  };
+  try {
+    for (const { id, name } of taxonomies) {
+      widgets = [tile('rebalancing', { options: { taxonomy: id } }), tile('allocation', { options: { taxonomy: id } })];
+      for (const type of ['rebalancing', 'allocation']) {
+        await follow(type);
+        await classification.filter({ hasText: name }).waitFor();
+        if ((new URL(page.url()).searchParams.get('tab') === 'rebalancing') !== (type === 'rebalancing')) problems.push(`${type}: opened ${page.url()}`);
+      }
+    }
+    widgets = [tile('calculation', { period: '3Y', filter: depot })];
+    const loaded = page.waitForRequest((r) => {
+      const url = new URL(r.url());
+      return url.pathname.endsWith('/performance/securities') && url.searchParams.get('filter') === depot && url.searchParams.has('from');
+    });
+    await follow('calculation');
+    await loaded;
+    await page.getByRole('button', { name: '3Y', exact: true, pressed: true }).waitFor();
+  } catch (e) {
+    problems.push(`tile links: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/dashboards/:id', combo: 'tile links, desktop', problems, violations: [] };
+}
+
 /** The search and the choice step on a wide screen, where the mask is sticky next to a list that can be longer. */
 async function checkNewSecurityDesktop(browser, baseUrl, fileId, created) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, locale: 'en-US', reducedMotion: 'reduce' });
@@ -1576,6 +1626,104 @@ async function checkLockedFile(browser, baseUrl, fileId, dataDir) {
   fs.rmSync(file, { force: true });
   await waitUntil(async () => !(await api(baseUrl, '/files')).files.some((f) => f.id === 'protected'), { label: 'the file to go' });
   return { route: '/data/files', combo: 'locked file', problems, violations: [] };
+}
+
+/**
+ * Two files and two tabs: a link opens the file of the tab it is in, not the one another tab chose last, and that
+ * stays over a reload. A plain click stays in the tab, without a reload.
+ */
+async function checkLinksKeepTheFile(browser, baseUrl, fileId) {
+  const empty = 'new-tab-check';
+  const created = await fetch(`${baseUrl}/api/v1/files`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: empty, baseCurrency: 'EUR' }),
+  });
+  if (!created.ok) throw new Error(`second file: HTTP ${created.status}`);
+  const problems = [];
+  const context = await browser.newContext({ viewport: VIEWPORTS.desktop, locale: 'en-US', reducedMotion: 'reduce' });
+  context.setDefaultTimeout(5000);
+  const page = await context.newPage();
+  const switcher = (tab) => tab.getByRole('combobox', { name: 'Portfolio file' });
+  let step = 'choose a file in each tab';
+  const choose = async (tab, name) => {
+    await tab.goto(`${baseUrl}/holdings`, { waitUntil: 'load' });
+    await switcher(tab).click();
+    await tab.getByRole('option', { name }).click();
+    await switcher(tab).filter({ hasText: name }).waitFor();
+  };
+  try {
+    await choose(page, fileId);
+    const other = await context.newPage();
+    await choose(other, empty);
+    await other.close();
+    const row = page.locator('#folio-main tbody tr[tabindex="0"]').first();
+    const link = page.getByRole('link', { name: 'Accounts & Depots' });
+    const ways = {
+      'Ctrl+click on a row': () => row.click({ modifiers: ['Control'] }),
+      'middle click on a row': () => row.click({ button: 'middle' }),
+      'Ctrl+click on a link': () => link.click({ modifiers: ['Control'] }),
+      'middle click on a link': () => link.click({ button: 'middle' }),
+    };
+    for (const [way, act] of Object.entries(ways)) {
+      step = way;
+      const [tab] = await Promise.all([context.waitForEvent('page'), act()]);
+      await switcher(tab).filter({ hasText: fileId }).waitFor();
+      if (new URL(tab.url()).searchParams.has('file')) problems.push(`${way}: the file stays in the address`);
+      await tab.reload();
+      await switcher(tab).filter({ hasText: fileId }).waitFor();
+      await tab.close();
+    }
+    step = 'a plain click after that';
+    await page.evaluate(() => (window.sameDocument = true));
+    await link.click();
+    await page.waitForURL(`${baseUrl}/accounts`);
+    if (!(await page.evaluate(() => window.sameDocument))) problems.push('a plain click on a link reloads the page');
+    step = 'a file nobody has';
+    await page.goto(`${baseUrl}/holdings?file=nobody`, { waitUntil: 'load' });
+    await switcher(page).filter({ hasText: empty }).waitFor(); // the last choice of any tab
+  } catch (e) {
+    problems.push(`stuck at "${step}": ${e.message}`);
+  }
+  await context.close();
+  await fetch(`${baseUrl}/api/v1/files/${empty}?deleteBackups=true`, { method: 'DELETE' });
+  return { route: '/holdings', combo: 'new tab with two files', problems, violations: [] };
+}
+
+/** Dividends of a security: the total is that of the rows shown, whatever the period. */
+async function checkDividendTotal(browser, baseUrl, fileId) {
+  const { payments } = await api(baseUrl, `/files/${encodeURIComponent(fileId)}/dividends`);
+  const counts = new Map();
+  for (const p of payments) if (p.type === 'DIVIDENDS' && p.securityUuid) counts.set(p.securityUuid, (counts.get(p.securityUuid) ?? 0) + 1);
+  // A short list shows all its rows at once.
+  const [uuid] = [...counts].filter(([, n]) => n > 1).sort((x, y) => x[1] - y[1])[0] ?? [];
+  if (!uuid) return [];
+  const problems = [];
+  const context = await browser.newContext({ viewport: VIEWPORTS.phone, locale: 'en-US', reducedMotion: 'reduce' });
+  context.setDefaultTimeout(5000);
+  await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
+  const page = await context.newPage();
+  const amount = (text) => Number(text.replace(/[^\d.-]/g, ''));
+  const seen = new Set();
+  try {
+    await page.goto(`${baseUrl}/securities/${uuid}?tab=dividends`, { waitUntil: 'load' });
+    for (const period of ['Max', '3Y']) {
+      await page.getByRole('button', { name: period, exact: true }).click();
+      await page.locator('#folio-main [aria-busy="true"]').waitFor({ state: 'detached' });
+      const total = page.locator('#folio-main span.font-semibold.text-positive').first();
+      const rows = page.locator('#folio-main [role="button"][tabindex="0"] .font-semibold.text-positive');
+      await waitUntil(async () => {
+        const sum = (await rows.allInnerTexts()).reduce((s, x) => s + amount(x), 0);
+        return sum > 0 && Math.abs(sum - amount(await total.innerText())) < 0.005;
+      }, { label: `the total of the rows with ${period}` });
+      seen.add(await total.innerText());
+    }
+    if (seen.size < 2) problems.push(`the total is ${[...seen][0]} for Max and for 3Y`);
+  } catch (e) {
+    problems.push(`dividend total: ${e.message}`);
+  }
+  await context.close();
+  return { route: '/securities/:uuid?tab=dividends', combo: 'phone', problems, violations: [] };
 }
 
 async function checkNewSecurity(browser, baseUrl, fileId, created) {
@@ -1882,12 +2030,12 @@ try {
     if (!routeList.length) {
       throw new Error(`No routes matched${only ? ` --only ${only}` : ''}${fileIds.length > 1 ? ` for file ${fileId}` : ''}; refusing to run zero page checks`);
     }
-    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard, plan: ids.plan });
+    plans.push({ fileId, routeList, security: ids.security, category: ids.category, dashboard: ids.dashboard, depot: ids.depot, plan: ids.plan });
   }
   const combos = Object.keys(VIEWPORTS).flatMap((v) => THEMES.map((t) => [v, t]));
   const browser = await chromium.launch({ executablePath: executablePath() });
   const results = [];
-  for (const { fileId, routeList, security, category, dashboard, plan } of plans) {
+  for (const { fileId, routeList, security, category, dashboard, depot, plan } of plans) {
     const maskRoutes = routeList.filter(isMaskDetailRoute);
     const wizard = !READ_ONLY && security && routeList.includes('/data/securities/new');
     const [perCombo, ...others] = await Promise.all([
@@ -1898,13 +2046,16 @@ try {
       security && category && routeList.includes('/holdings') ? checkGroupedHoldings(browser, baseUrl, fileId) : [],
       routeList.includes('/settings') ? checkTheme(browser, baseUrl, fileId, security) : [],
       routeList.includes('/dividends') ? checkEarningsMatrix(browser, baseUrl, fileId) : [],
+      launched && routeList.includes('/dividends') ? checkDividendTotal(browser, baseUrl, fileId) : [],
       wizard ? checkNewSecurity(browser, baseUrl, fileId, security) : [],
       wizard ? checkNewSecurityDesktop(browser, baseUrl, fileId, security) : [],
       dashboard && routeList.includes(`/data/dashboards/edit/${dashboard}`) ? checkDashboardEditor(browser, baseUrl, fileId, dashboard) : [],
+      depot && dashboard && routeList.includes(`/dashboards/${dashboard}`) ? checkTileLinks(browser, baseUrl, fileId, depot) : [],
     ]);
     // On its own: its writes would reload what the other checks look at.
     if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));
     if (launched && fileId === fileIds[0] && routeList.includes('/data/files')) others.push(await checkLockedFile(browser, baseUrl, fileId, launched.dataDir));
+    if (launched && !READ_ONLY && fileId === fileIds[0] && routeList.includes('/holdings')) others.push(await checkLinksKeepTheFile(browser, baseUrl, fileId));
     const combined = [...perCombo.flat(), ...others.flat()];
     results.push(...combined.map((r) => ({ ...r, combo: fileIds.length > 1 ? `${fileId} ${r.combo}` : r.combo })));
   }

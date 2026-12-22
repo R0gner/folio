@@ -17,10 +17,10 @@ import {
 import { setAppLanguage } from '@/i18n';
 import { isIsoDate } from '@/lib/dates';
 import { filterValue } from '@/lib/dashboards';
+import { setLinkedFile, storeFile, storedFiles } from '@/lib/newTabFile';
 import { displayLocale, type SupportedLocale } from '@/lib/format';
 
 const THEME_STORAGE_KEY = 'folio.theme';
-const FILE_STORAGE_KEY = 'folio.fileId';
 
 function savedThemeChoice(): ThemeChoice {
   try {
@@ -88,13 +88,7 @@ function isTimeframe(value: unknown): boolean {
 export function PortfolioProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation();
   const [files, setFilesState] = useState<PortfolioFileSummary[]>([]);
-  const [selectedFileId, setSelectedFileIdState] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(FILE_STORAGE_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const [selectedFileId, setSelectedFileIdState] = useState<string | null>(() => storedFiles()[0] ?? null);
   const { authenticated } = useAuth();
   const [depotFilter, setDepotFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
@@ -166,7 +160,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         if (current && incoming.some((f) => f.id === current)) {
           return current;
         }
-        return incoming[0].id;
+        return storedFiles().find((id) => incoming.some((f) => f.id === id)) ?? incoming[0].id;
       });
     } else {
       setSelectedFileIdState(null);
@@ -177,11 +171,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     setSelectedFileIdState(id);
     setDepotFilter('all');
     setCategoryFilter([]);
-    try {
-      localStorage.setItem(FILE_STORAGE_KEY, id);
-    } catch {
-      // ignore
-    }
+    storeFile(id);
   }, []);
 
   const selectedFile = useMemo(
@@ -190,6 +180,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   );
 
   const activeFileId = selectedFile?.id ?? null;
+  useEffect(() => setLinkedFile(files.length > 1 ? activeFileId : null), [files.length, activeFileId]);
 
   const handleFileDeleted = useCallback(
     (deletedFileId: string, remainingFiles: PortfolioFileSummary[]): PortfolioFileSummary | null => {
@@ -214,11 +205,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         setSelectedFileIdState(null);
         setDepotFilter('all');
         setCategoryFilter([]);
-        try {
-          localStorage.removeItem(FILE_STORAGE_KEY);
-        } catch {
-          // ignore
-        }
+        storeFile(null);
         return null;
       }
       const sorted = [...remainingFiles].sort((a, b) => a.name.localeCompare(b.name, language));

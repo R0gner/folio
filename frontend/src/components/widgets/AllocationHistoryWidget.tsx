@@ -9,7 +9,7 @@ import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useTaxonomyHistoryQuery } from '@/hooks/useQueries';
 import { formatPercent } from '@/lib/format';
 import { TaxonomyTile } from './TaxonomyTile';
-import { reportOf, TAXONOMY_OPTION, useTileTaxonomy } from './useTileTaxonomy';
+import { reportOf, TAXONOMY_OPTION, useTaxonomyLink, useTileTaxonomy } from './useTileTaxonomy';
 import { selectValue, type WidgetContentProps, type WidgetDefinition, type WidgetOptions } from './widget';
 
 const OPTIONS: WidgetDefinition['options'] = [
@@ -86,7 +86,7 @@ export const allocationHistoryWidget: WidgetDefinition = {
   defaultWidth: 12,
   options: OPTIONS,
   placeholderClassName: 'min-h-[340px]',
-  moreTo: '/taxonomies',
+  useMoreTo: (options) => useTaxonomyLink('/taxonomies?view=history', options),
   useReport,
   Content: AllocationHistoryContent,
 };

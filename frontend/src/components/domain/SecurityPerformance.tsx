@@ -58,6 +58,13 @@ function signedTone(value: number | null | undefined): string {
   return value > 0 ? 'text-positive' : 'text-negative';
 }
 
+/** As in PP, cost basis and average price follow the period; only from the first booking on they are what was paid. */
+function useCostHint(): string | undefined {
+  const { t } = useTranslation();
+  const { dateRange } = usePortfolio();
+  return dateRange.from ? t('performance.costBasisHint') : undefined;
+}
+
 /**
  * Per-security performance table (PP's Performance → Securities). Reads period, filter and currency from
  * `usePortfolio()`, so it works on the Performance page and as a dashboard tile.
@@ -73,6 +80,7 @@ export function SecurityPerformanceTable({
 }) {
   const { t } = useTranslation();
   const { currency: selectedCurrency, locale } = usePortfolio();
+  const costHint = useCostHint();
   const prefetchSecurity = usePrefetchSecurity();
   const sheet = useRowSheet<SecurityPerformanceItem>();
 
@@ -196,6 +204,7 @@ export function SecurityPerformanceTable({
         id: 'costBasis',
         secondary: true,
         header: t('performance.colCostBasis'),
+        hint: costHint,
         align: 'right',
         sortKey: 'costBasis',
         cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
@@ -226,7 +235,7 @@ export function SecurityPerformanceTable({
             : '—',
       },
     ],
-    [t, locale, currency],
+    [t, locale, currency, costHint],
   );
 
   const renderMobileRow = (s: SecurityPerformanceItem) => ({
@@ -363,6 +372,7 @@ function SecurityPerformanceSheet({
 }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
+  const costHint = useCostHint();
   const openSecurity = useOpenSecurity();
 
   const subtitle = item
@@ -473,10 +483,12 @@ function SecurityPerformanceSheet({
         },
         {
           label: t('performance.colCostBasis'),
+          hint: costHint,
           value: !item.closed || item.costBasis !== 0 ? formatCurrency(item.costBasis, currency, locale) : null,
         },
         {
           label: t('instrument.averagePrice'),
+          hint: costHint,
           value:
             item.averagePurchasePrice !== null ? formatPrice(item.averagePurchasePrice, currency, locale) : null,
         },

@@ -277,7 +277,7 @@
       {"role":"region","en":"Position Summary","de":"Positionsübersicht","key":"instrument.positionSummary","on":"section"},
       {"role":"text","en":"Market Value","de":"Marktwert","key":"instrument.marketValue","on":"KpiCard"},
       {"role":"text","en":"Cost Basis","de":"Einstandswert","key":"instrument.costBasis","on":"KpiCard"},
-      {"role":"text","en":"Dividends","de":"Dividenden","key":"instrument.dividendsReceived","on":"KpiCard"},
+      {"role":"text","en":"Dividends (gross)","de":"Dividenden (brutto)","key":"instrument.dividendsReceived","on":"KpiCard"},
       {"role":"text","en":"Total P&L","de":"Gesamt-G/V","key":"trades.totalPnl","on":"span"},
       {"role":"text","en":"Status","de":"Status","key":"trades.status","on":"FilterGroup"}
     ],

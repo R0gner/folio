@@ -23,6 +23,7 @@ import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
 import { useCategoryOptions } from '@/hooks/useCategoryOptions';
 import { useColumnChoice } from '@/components/ui/useColumnChoice';
+import { useLinkParams } from '@/hooks/useLinkParams';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
 import { usePageActions, useShareImage } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -319,6 +320,9 @@ function useHoldingColumns(currency: string, pricesOf: (row: HoldingsRow) => Sec
 
 const noPrices = () => undefined;
 
+/** What a link here hands over: the classification to group by. */
+const LINK_PARAMS = ['taxonomy'];
+
 export function HoldingsPage() {
   const { t } = useTranslation();
   const { currency, locale, filter } = usePortfolio();
@@ -350,6 +354,8 @@ export function HoldingsPage() {
     storage: 'local',
     isValid: (v) => v === null || isString(v),
   });
+  const applyLink = useCallback((params: URLSearchParams) => setGroupBy(params.get('taxonomy')), [setGroupBy]);
+  useLinkParams(LINK_PARAMS, applyLink);
   const [folded, setFolded] = usePersistentState<string[]>('folio.holdings.folded', [], {
     storage: 'local',
     isValid: (v) => Array.isArray(v) && v.every(isString),
