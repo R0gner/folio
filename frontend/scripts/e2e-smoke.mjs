@@ -476,6 +476,8 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       try {
         await page.getByRole('button', { name: 'Collapse sidebar' }).click({ timeout: 3000 });
         await page.reload({ waitUntil: 'load' });
+        // On a slow machine the click waits for the page to finish drawing.
+        await settle('[aria-busy="true"]');
         await page.getByRole('button', { name: 'Expand sidebar' }).click({ timeout: 3000 });
         await settle('[aria-busy="true"]');
       } catch (e) {
