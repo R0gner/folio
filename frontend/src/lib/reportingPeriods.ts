@@ -26,10 +26,11 @@ export type PeriodFormType = (typeof PERIOD_FORM_TYPES)[number];
 
 export interface PeriodDraft {
   type: PeriodFormType;
-  years: number;
-  months: number;
-  days: number;
-  year: number;
+  /** Null: the field is empty. */
+  years: number | null;
+  months: number | null;
+  days: number | null;
+  year: number | null;
   from: string;
   to: string;
 }
@@ -53,19 +54,20 @@ export const MAX_PERIOD_YEARS = 100;
 export const MAX_PERIOD_DAYS = 36_500;
 
 export function periodCode(d: PeriodDraft): string | null {
+  const { years, months, days, year } = { years: d.years ?? 0, months: d.months ?? 0, days: d.days ?? 0, year: d.year ?? 0 };
   switch (d.type) {
     case 'LAST_YEARS_MONTHS':
-      return d.years > 0 || d.months > 0 ? `L${d.years}Y${d.months}` : null;
+      return years > 0 || months > 0 ? `L${years}Y${months}` : null;
     case 'LAST_DAYS':
-      return d.days > 0 ? `D${d.days}` : null;
+      return days > 0 ? `D${days}` : null;
     case 'LAST_TRADING_DAYS':
-      return d.days > 0 ? `T${d.days}` : null;
+      return days > 0 ? `T${days}` : null;
     case 'SINCE':
       return d.from ? `S${d.from}` : null;
     case 'FROM_TO':
       return d.from && d.to && d.from <= d.to ? `F${d.from}_${d.to}` : null;
     case 'YEAR':
-      return d.year > 1900 ? `Y${d.year}` : null;
+      return year > 1900 && year <= 9999 ? `Y${year}` : null;
     default:
       return FIXED_CODES[d.type] ?? null;
   }

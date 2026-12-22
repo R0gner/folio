@@ -51,3 +51,4 @@ Preconditions:
 - The risk-free rate is a property of the portfolio file, shared with PP desktop, so a change moves the Sharpe ratio everywhere (also dashboard tiles). A file without one counts with 0 %.
 - A period with fewer than two trading days has no volatility and no Sharpe ratio (`—`). In a period that only lost, `Current drawdown` is the loss since the first day, while PP's widget shows 0 %.
 - `Volatility` grows with the length of the period, like PP's widget of that name; the figure `p.a.` below it is comparable between periods.
+- `Winners` and `Losers` keep their heading when nobody is in them (`No security with a loss.`). A calculation line opens only when something behind it is not zero. The sort sheet on phones spells the figures out (`Unrealized gain`), its button keeps the short column name.

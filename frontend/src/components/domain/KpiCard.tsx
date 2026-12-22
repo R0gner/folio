@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { FigureInfo } from '@/components/domain/FigureInfo';
@@ -92,7 +92,13 @@ export function KpiCard({
           </div>
           {subValue && (
             <div className="mt-1 text-[11px] md:text-xs text-fg-muted tabular-nums leading-snug break-words">
-              {subValue}
+              {/* A line that does not fit breaks between its parts, not inside a date. */}
+              {subValue.split(' · ').map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' · '}
+                  <span className="inline-block">{part}</span>
+                </Fragment>
+              ))}
             </div>
           )}
         </div>

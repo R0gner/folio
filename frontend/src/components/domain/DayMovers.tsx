@@ -69,7 +69,7 @@ export function DayMoverLists({ day, merged = false }: { day: DayPeriod | undefi
             </div>
           </div>
         ) : (
-          <ContributorList title={t('trades.security')} rows={all} empty="" {...shared} />
+          <ContributorList title={t('trades.security')} rows={all} empty="" className="border-t border-border" {...shared} />
         )
       }
     </QueryState>

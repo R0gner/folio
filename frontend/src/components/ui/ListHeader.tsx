@@ -14,6 +14,8 @@ import { cn } from '@/lib/cn';
 export interface SortOption<T extends string> {
   value: T;
   label: string;
+  /** For the button in the row, where `label` is too long for it. */
+  short?: string;
   /** The list's own order: has no direction to flip. */
   plain?: boolean;
 }
@@ -84,7 +86,8 @@ export function ListHeader<F extends string>({
       <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <Input
         type="search"
-        autoFocus={!fromTablet}
+        // Only when opened by a tap, not for a search kept from the last visit.
+        autoFocus={!fromTablet && searchOpen}
         value={search.value}
         onChange={(e) => search.onChange(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && (fromTablet ? search.onChange('') : closeSearch())}
@@ -162,7 +165,7 @@ export function ListHeader<F extends string>({
               aria-label={`${t('list.sort')}: ${activeSort.label}`}
               className="md:hidden inline-flex items-center gap-1 h-11 px-2 rounded-lg text-sm font-medium text-fg hover:bg-surface-hover cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <span className="truncate max-w-[140px]">{activeSort.label}</span>
+              <span className="truncate max-w-[140px]">{activeSort.short ?? activeSort.label}</span>
               {activeSort.plain ? null : sort.state.sortDir === 'desc' ? (
                 <ArrowDown className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
               ) : (

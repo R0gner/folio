@@ -53,6 +53,7 @@ Preconditions:
 
 ## Gotchas
 
+- A greyed out `1D` says why on hover (`title`) and below the bar after a tap, until another period is chosen.
 - The price range of a period does not count the price of its start day (PP: the day the period starts from), so the chart's first point can lie outside it.
 - The demo shows the risk of a security only for `Max`: its exported data has no other period.
 - With a past `Valuation date` the price columns are those of that day, the all-time high included.

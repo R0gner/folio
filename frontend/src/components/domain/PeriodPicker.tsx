@@ -102,7 +102,11 @@ export function PeriodPicker({
 
   const set = <K extends keyof PeriodDraft>(key: K, value: PeriodDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
-  const num = (value: string) => Math.max(0, parseWholeNumber(value) ?? 0);
+  /** Null for an empty field, so that it can be cleared before typing. */
+  const num = (value: string, max: number) => {
+    const parsed = parseWholeNumber(value);
+    return parsed === null ? null : Math.min(max, Math.max(0, parsed));
+  };
 
   const footer =
     view === 'form' ? (
@@ -184,14 +188,14 @@ export function PeriodPicker({
             <div className="grid grid-cols-2 gap-3">
               <FormField label={t('periods.fields.years')}>
                 {(field) => (
-                  <Input {...field} type="number" inputMode="numeric" min={0} max={MAX_PERIOD_YEARS} value={draft.years}
-                    onChange={(e) => set('years', Math.min(MAX_PERIOD_YEARS, num(e.target.value)))} />
+                  <Input {...field} type="number" inputMode="numeric" min={0} max={MAX_PERIOD_YEARS} value={draft.years ?? ''}
+                    onChange={(e) => set('years', num(e.target.value, MAX_PERIOD_YEARS))} />
                 )}
               </FormField>
               <FormField label={t('periods.fields.months')}>
                 {(field) => (
-                  <Input {...field} type="number" inputMode="numeric" min={0} max={11} value={draft.months}
-                    onChange={(e) => set('months', Math.min(11, num(e.target.value)))} />
+                  <Input {...field} type="number" inputMode="numeric" min={0} max={11} value={draft.months ?? ''}
+                    onChange={(e) => set('months', num(e.target.value, 11))} />
                 )}
               </FormField>
             </div>
@@ -199,16 +203,20 @@ export function PeriodPicker({
           {(draft.type === 'LAST_DAYS' || draft.type === 'LAST_TRADING_DAYS') && (
             <FormField label={t('periods.fields.days')}>
               {(field) => (
-                <Input {...field} type="number" inputMode="numeric" min={1} max={MAX_PERIOD_DAYS} value={draft.days}
-                  onChange={(e) => set('days', Math.min(MAX_PERIOD_DAYS, num(e.target.value)))} />
+                <Input {...field} type="number" inputMode="numeric" min={1} max={MAX_PERIOD_DAYS} value={draft.days ?? ''}
+                  onChange={(e) => set('days', num(e.target.value, MAX_PERIOD_DAYS))} />
               )}
             </FormField>
           )}
           {draft.type === 'YEAR' && (
-            <FormField label={t('periods.fields.year')}>
+            <FormField
+              label={t('periods.fields.year')}
+              // From the fourth digit on: nobody is told off while typing.
+              error={(draft.year ?? 0) >= 1000 && !code ? t('periods.problems.year') : null}
+            >
               {(field) => (
-                <Input {...field} type="number" inputMode="numeric" value={draft.year}
-                  onChange={(e) => set('year', num(e.target.value))} />
+                <Input {...field} type="number" inputMode="numeric" value={draft.year ?? ''}
+                  onChange={(e) => set('year', num(e.target.value, Infinity))} />
               )}
             </FormField>
           )}
@@ -220,7 +228,10 @@ export function PeriodPicker({
                 )}
               </FormField>
               {draft.type === 'FROM_TO' && (
-                <FormField label={t('periods.fields.to')}>
+                <FormField
+                  label={t('periods.fields.to')}
+                  error={draft.from && draft.to && !code ? t('periods.problems.order') : null}
+                >
                   {(field) => (
                     <Input {...field} type="date" value={draft.to} onChange={(e) => set('to', e.target.value)} />
                   )}

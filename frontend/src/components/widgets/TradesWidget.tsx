@@ -1,5 +1,6 @@
 import { TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { TradeItem } from '@/api/types';
 import { SecurityRows } from '@/components/domain/SecurityRows';
 import { EmptyState, ListSkeleton } from '@/components/ui/QueryState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -39,6 +40,10 @@ function TradesContent({ options, title, aside }: WidgetContentProps) {
   const { locale, filter } = usePortfolio();
   const { data } = useReport(options);
   const count = Number(selectValue({ options: OPTIONS }, options, 'count'));
+  const trades = data?.trades.slice(0, count) ?? [];
+  /** The depot, where the tile shows trades of the same security from several. */
+  const depotOf = ({ securityUuid, portfolioName }: TradeItem) =>
+    trades.some((other) => other.securityUuid === securityUuid && other.portfolioName !== portfolioName) ? portfolioName : null;
   return (
     <>
       <WidgetHeader title={title} aside={aside} />
@@ -50,11 +55,11 @@ function TradesContent({ options, title, aside }: WidgetContentProps) {
         ) : (
           <SecurityRows
             tab="trades"
-            rows={data.trades.slice(0, count).map((trade) => ({
+            rows={trades.map((trade) => ({
               key: trade.id,
               uuid: trade.securityUuid,
               name: trade.securityName,
-              detail: `${formatDate(trade.exitDate ?? trade.entryDate, locale, 'short')} · ${formatTradeDuration(trade, locale)}`,
+              detail: [formatDate(trade.exitDate ?? trade.entryDate, locale, 'short'), depotOf(trade), formatTradeDuration(trade, locale)].filter(Boolean).join(' · '),
               value: formatCurrency(trade.profitLoss, trade.currency, locale, { signed: true }),
               change: trade.returnPct,
             }))}

@@ -213,6 +213,7 @@
     "statusClosed": "Sold",
     "colTtwror": "TTWROR",
     "colIrr": "IRR",
+    "unrealizedGain": "Unrealized gain",
     "colUnrealized": "Unrealized",
     "colRealized": "Realized",
     "colCostBasis": "Cost basis",
@@ -221,6 +222,7 @@
     "colDivYieldCost": "Div % (cost)",
     "colFees": "Fees",
     "colTaxes": "Taxes",
+    "perYear": "{{value}} p.a.",
     "ttwrorAnnualized": "TTWROR p.a.",
     "holdingsGain": "Holdings gain / loss",
     "divYieldCost": "Dividend yield (cost)",
@@ -489,7 +491,7 @@
       },
       "rebalancing": {
         "name": "Target and actual",
-        "description": "How far each category is from its target weight"
+        "description": "Rebalancing: how far each category is from its target weight"
       },
       "dayMovers": {
         "name": "Biggest movers",
@@ -748,7 +750,7 @@
       "months": "Months {{year}}"
     },
     "quarterLabel": "Q{{quarter}} {{year}}",
-    "chartTitle": "Dividend Income",
+    "chartTitle": "Dividends and interest",
     "calendarTitle": "Payment Calendar",
     "year": "Year",
     "total": "Total",
@@ -814,7 +816,8 @@
     "categories": "Categories",
     "unassigned": "Unassigned",
     "overAssigned": "Assigned to more than 100%: {{names}}. This counts with more than its value, so the categories do not add up to the total value.",
-    "empty": "No taxonomies configured in this portfolio file",
+    "empty": "No classification yet",
+    "emptyHint": "A classification sorts your securities and accounts into categories, for example by region or asset class.",
     "chartType": "Chart type",
     "breadcrumb": "Allocation breadcrumb",
     "tabsLabel": "Allocation views",
@@ -853,7 +856,7 @@
       "payOut": "Reduce by {{amount}}",
       "keep": "No change",
       "excluded": "Excluded",
-      "noPositions": "Nothing in this taxonomy can be bought or sold",
+      "noPositions": "Nothing in this classification can be bought or sold",
       "amountToInvest": "Amount to invest or withdraw ({{currency}})",
       "amountToInvestHint": "Optional. It is spread over the buys and sells below. The targets above stay as they are.",
       "direction": "Invest or withdraw",
@@ -1388,7 +1391,6 @@
     }
   },
   "share": {
-    "earnings": "Dividends and interest",
     "moreYears_one": "+{{count}} more year",
     "moreYears_other": "+{{count}} more years",
     "priceChange": "Change in the period",
@@ -1772,6 +1774,10 @@
       "to": "To",
       "since": "Since",
       "year": "Year"
+    },
+    "problems": {
+      "order": "The end is before the start",
+      "year": "Enter a year from 1901 to 9999"
     }
   },
   "errors": {
@@ -1900,6 +1906,7 @@
     "missing": "Missing: {{field}}",
     "check": "Please check: {{field}}",
     "numberProblems": {
+      "missing": "Enter a number",
       "notANumber": "Not a valid number",
       "negative": "Must not be negative",
       "zero": "Must be more than 0"

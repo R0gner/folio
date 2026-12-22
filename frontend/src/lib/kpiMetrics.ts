@@ -59,9 +59,9 @@ const METRICS = {
         ? `${formatDate(c.report.from, c.locale)} – ${formatDate(c.report.to, c.locale)}`
         : c.t('overview.since', { date: formatDate(c.report.from, c.locale) }),
   }),
-  ttwror: ({ report: { kpis }, locale }) => ({
+  ttwror: ({ report: { kpis }, locale, t }) => ({
     value: formatPercent(kpis.ttwror, locale, { signed: true, isRatio: true }),
-    subValue: kpis.ttwrorAnnualized === null ? undefined : `${formatIrr(kpis.ttwrorAnnualized, locale)} p.a.`,
+    subValue: kpis.ttwrorAnnualized === null ? undefined : t('performance.perYear', { value: formatIrr(kpis.ttwrorAnnualized, locale) }),
     trend: percentTrend(kpis.ttwror),
   }),
   ttwrorAnnualized: ({ report: { kpis }, locale }) => ({

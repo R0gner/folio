@@ -61,7 +61,7 @@ function AllocationHistoryContent({ options, ...header }: WidgetContentProps) {
                   {latest.slice(0, NAMED).map(({ id, name, color, weight }) => (
                     <li key={id} className="flex min-w-0 max-w-full items-center gap-1.5">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
-                      <span className="max-w-40 truncate">{name}</span>
+                      <span className="truncate">{name}</span>
                       <span className="tabular-nums text-fg">{formatPercent(weight, locale, { isRatio: true, fractionDigits: 1 })}</span>
                     </li>
                   ))}

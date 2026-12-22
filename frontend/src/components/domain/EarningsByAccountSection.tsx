@@ -15,11 +15,13 @@ import { accountPath } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate } from '@/lib/format';
 
-const ACCOUNT_FIELDS = ['name', 'paymentsCount', 'taxes', 'netAmount', 'totalAmount'] as const;
+const ACCOUNT_FIELDS = ['name', 'paymentsCount', 'dividends', 'interest', 'taxes', 'netAmount', 'totalAmount'] as const;
 type AccountSortField = (typeof ACCOUNT_FIELDS)[number];
 const ACCOUNT_COMPARATORS: Record<AccountSortField, Comparator<AccountEarnings>> = {
   name: byText((a) => a.name),
   paymentsCount: byNumber((a) => a.paymentsCount),
+  dividends: byNumber((a) => a.dividends),
+  interest: byNumber((a) => a.interest),
   taxes: byNumber((a) => a.taxes),
   netAmount: byNumber((a) => a.netAmount),
   totalAmount: byNumber((a) => a.totalAmount),
@@ -75,6 +77,7 @@ export function EarningsByAccountSection() {
           secondary: true,
           header: t('dividends.dividendsLabel'),
           align: 'right',
+          sortKey: 'dividends',
           cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
           cell: (acc) => formatCurrency(acc.dividends, activeCurrency, locale),
         },
@@ -83,6 +86,7 @@ export function EarningsByAccountSection() {
           secondary: true,
           header: t('dividends.interestLabel'),
           align: 'right',
+          sortKey: 'interest',
           cellClassName: 'tabular-nums text-fg-muted whitespace-nowrap',
           cell: (acc) => formatCurrency(acc.interest, activeCurrency, locale),
         },

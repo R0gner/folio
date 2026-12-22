@@ -120,7 +120,10 @@ export function ContributorList({
   return (
     <section aria-label={title} className={cn('min-w-0', className)}>
       {rows.length === 0 ? (
-        <p className="px-3.5 py-4 text-sm text-fg-muted md:px-5">{empty}</p>
+        <div className="space-y-2 px-3.5 py-3 md:px-5">
+          <h3 className="text-xs font-medium text-fg-muted">{title}</h3>
+          <p className="text-sm text-fg-muted">{empty}</p>
+        </div>
       ) : (
         <PagedList
           rows={all ? rows : rows.slice(0, TOP)}
