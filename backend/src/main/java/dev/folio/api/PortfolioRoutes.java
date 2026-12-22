@@ -25,6 +25,7 @@ import dev.folio.core.model.CoreModels.SecurityPerformanceReport;
 import dev.folio.core.model.CoreModels.TaxonomiesReport;
 import dev.folio.core.model.CoreModels.TaxonomyHistoryReport;
 import dev.folio.core.model.CoreModels.TradesReport;
+import dev.folio.core.model.CoreModels.PlansOverview;
 import dev.folio.core.model.CoreModels.TransactionsPage;
 import dev.folio.core.ops.AttributeOps.AttributesReport;
 import dev.folio.core.ops.PlanOps.PlansReport;
@@ -187,6 +188,9 @@ public class PortfolioRoutes {
         api.get("/api/v1/files/{id}/client-filters", ClientFiltersReport.class,
             ctx -> calculations.getClientFilters(ctx.pathParam("id")));
         api.get("/api/v1/files/{id}/plans", PlansReport.class, ctx -> calculations.getPlans(ctx.pathParam("id")));
+        api.get("/api/v1/files/{id}/plans/overview", PlansOverview.class, ctx ->
+            calculations.getPlansOverview(ctx.pathParam("id"), ctx.queryParam("filter"), currency(ctx))
+        ).query(FILTER, CURRENCY);
         api.get("/api/v1/files/{id}/attributes", AttributesReport.class,
             ctx -> calculations.getAttributes(ctx.pathParam("id")));
 
@@ -207,16 +211,18 @@ public class PortfolioRoutes {
             String currency = currency(ctx);
             Set<String> types = QueryParams.types(ctx.queryParam("type"));
             String securityUuid = ctx.queryParam("securityUuid");
+            String plan = ctx.queryParam("plan");
             String search = ctx.queryParam("search");
             String sortBy = QueryParams.lowerEnum("sortBy", ctx.queryParam("sortBy"), "date", QueryParams.TX_SORT_BY);
             String sortDir = QueryParams.lowerEnum("sortDir", ctx.queryParam("sortDir"), "desc", QueryParams.SORT_DIR);
             int limit = intParam(ctx, "limit", 100, 1, QueryParams.MAX_LIMIT);
             int offset = intParam(ctx, "offset", 0, 0, Integer.MAX_VALUE);
             return calculations.getTransactions(
-                id, filter, range.from(), range.to(), currency, types, securityUuid, search, sortBy, sortDir, limit, offset);
+                id, filter, range.from(), range.to(), currency, types, securityUuid, plan, search, sortBy, sortDir, limit, offset);
         }).query(FILTER, LIST_FROM, TO, CURRENCY,
             ApiParam.string("type", "Comma-separated transaction types (e.g. BUY,SELL)"),
             ApiParam.string("securityUuid", "Only transactions of this security"),
+            ApiParam.string("plan", "Only bookings of the savings plan with this name (not with a category filter)"),
             ApiParam.string("search", "Text search over security, account, depot and note"),
             ApiParam.oneOf("sortBy", "Sort field", QueryParams.TX_SORT_BY, "date"),
             ApiParam.oneOf("sortDir", "Sort direction", QueryParams.SORT_DIR, "desc"),

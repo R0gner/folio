@@ -1231,6 +1231,27 @@ export interface PeriodState {
   to: IsoDate;
 }
 
+export interface PlanMonthlyTotal {
+  type: 'PURCHASE_OR_DELIVERY' | 'DEPOSIT' | 'REMOVAL' | 'INTEREST';
+  /** Sum of the plans' monthlyAmount. */
+  monthlyAmount: number;
+  planCount: number;
+}
+
+export interface PlanOverviewItem {
+  plan: PlanState;
+  portfolioName: string | null;
+  accountName: string | null;
+  /** UPCOMING: the next execution is ahead. DUE: it is today or up to one interval ago. DORMANT: more than one interval overdue; PP cannot pause a plan. */
+  status: 'UPCOMING' | 'DUE' | 'DORMANT';
+  /** Amount per execution spread over an average month, at today's rate. Calculated by Folio, PP has no such figure. */
+  monthlyAmount: number | null;
+  /** Sum of the plan's bookings in the plan's currency; sales and deleted bookings are not taken into account. */
+  bookedTotal: number | null;
+  /** bookedTotal in the reporting currency, each booking at the rate of its day. */
+  bookedTotalInReportingCurrency: number;
+}
+
 export interface PlanState {
   name: string;
   type: string;
@@ -1250,6 +1271,16 @@ export interface PlanState {
   lastExecution: IsoDate | null;
   nextExecution: IsoDate | null;
   transactionCount: number;
+}
+
+export interface PlansOverview {
+  fileId: string;
+  filter: string;
+  currency: string;
+  /** Per plan type that has any, without dormant plans. Types are not added up: a deposit usually pays for a purchase. */
+  totals: PlanMonthlyTotal[];
+  /** By next execution, dormant plans last. */
+  plans: PlanOverviewItem[];
 }
 
 export interface PlansReport {

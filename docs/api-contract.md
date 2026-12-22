@@ -904,6 +904,7 @@ Query params:
 - `currency`: reporting currency
 - `type`: comma-separated transaction types (e.g. `BUY,SELL,DIVIDENDS,DEPOSIT,REMOVAL,DELIVERY_INBOUND,DELIVERY_OUTBOUND,INTEREST,FEES,TAXES,TRANSFER_IN,TRANSFER_OUT`)
 - `securityUuid`: filter by instrument UUID
+- `plan`: name of a savings plan; only the bookings it created (`400 plan-not-found` for an unknown name; not combinable with a category filter)
 - `search`: case-insensitive substring match against security name, ISIN, account/portfolio name, or note
 - `sortBy`: sort column — `date` (default), `type`, `security`, `account`, `shares`, `amount`, `fees`, `taxes` (unknown value returns `400 bad-request`)
 - `sortDir`: sort direction — `desc` (default) or `asc` (unknown value returns `400 bad-request`)
@@ -1790,11 +1791,39 @@ Response `200`:
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 
-Read models for these: `GET /api/v1/files/{id}/reporting-periods` (`stored` false while PP defaults are shown; `periods[]` of `code`, `type`, `params`, `from`, `to` as of today, `from` being PP's exclusive interval start, so passing it on reproduces PP desktop; MCP `folio_list_reporting_periods`), `GET /api/v1/files/{id}/watchlists` (each list: `name`, `columns` (defaults `price`, `change:1D` until set), `securities`; each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`, `changes[]` of `period` (`1D` = against the previous price; `1W` … `5Y` = against the last price on or before that span before the latest price's date; `YTD` = against the last price of the previous year), `pct` and `since` (the reference price's date), `null` without a price that old; price fields `null` without prices). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/client-filters` (PP desktop's grouped accounts, in the order of the file: `filters[]` of `uuid`, `name`, `elements[]` of `uuid`, `kind` `PORTFOLIO` or `ACCOUNT`, `name`, `sharePercent`; `unknownElements` counts entries whose depot or account is gone, which are skipped as in PP; `usable` is false when none is left. Pass `uuid` as `filter`; MCP `folio_list_client_filters`), `GET /api/v1/files/{id}/plans`
-(interval, amounts, `lastExecution`, `nextExecution`, `transactionCount`) and
+Read models for these: `GET /api/v1/files/{id}/reporting-periods` (`stored` false while PP defaults are shown; `periods[]` of `code`, `type`, `params`, `from`, `to` as of today, `from` being PP's exclusive interval start, so passing it on reproduces PP desktop; MCP `folio_list_reporting_periods`), `GET /api/v1/files/{id}/watchlists` (each list: `name`, `columns` (defaults `price`, `change:1D` until set), `securities`; each entry: `uuid`, `name`, `isin`, `ticker`, `currency`, `latestPrice`, `latestPriceDate`, `changePct` as a ratio against the price before the latest, `previousPriceDate`, `changes[]` of `period` (`1D` = against the previous price; `1W` … `5Y` = against the last price on or before that span before the latest price's date; `YTD` = against the last price of the previous year), `pct` and `since` (the reference price's date), `null` without a price that old; price fields `null` without prices). `GET /instruments/{uuid}` carries the same `changePct` / `previousPriceDate` in `security`, `GET /api/v1/files/{id}/plans`
+(interval, amounts, `lastExecution`, `nextExecution`, `transactionCount`), `GET /api/v1/files/{id}/plans/overview` (below) and
 `GET /api/v1/files/{id}/attributes` (`types[]` with `kind`/`target`/`writable`, `values[]` per entity); MCP
 `folio_list_watchlists`, `folio_list_plans`, `folio_list_attributes`. Attribute types of kinds Folio cannot
 write (e.g. PP's limit price, logo, bookmark) are listed with `writable: false`.
+
+### `GET /api/v1/files/{id}/plans/overview`
+Query params: `filter` (plans whose depot or cash account is one of the filtered ones or in a filtered group, with their full amounts; with categories, plans whose security is in them), `currency`.
+```json
+{
+  "fileId": "sample",
+  "filter": "all",
+  "currency": "EUR",
+  "totals": [{ "type": "PURCHASE_OR_DELIVERY", "monthlyAmount": 942.79, "planCount": 5 }],
+  "plans": [
+    {
+      "plan": { "name": "Monthly World ETF", "type": "PURCHASE_OR_DELIVERY", "amount": 250.0, "currency": "EUR", "intervalMonths": 1, "lastExecution": "2025-12-15", "nextExecution": "2026-01-15", "transactionCount": 24 },
+      "portfolioName": "Plan Depot",
+      "accountName": "Plan Cash",
+      "status": "UPCOMING",
+      "monthlyAmount": 250.0,
+      "bookedTotal": 6000.0,
+      "bookedTotalInReportingCurrency": 6000.0
+    }
+  ]
+}
+```
+- `plan` has the fields of `GET /plans` (shortened above). Dates and bookings come from PP core.
+- `status`: `UPCOMING`, `DUE` (next execution today or up to one interval ago) or `DORMANT` (more than one interval overdue). PP cannot pause a plan, so an abandoned one stays in the file; dormant plans are listed last and do not count into `totals`.
+- `monthlyAmount` is Folio's own figure, PP has none: amount / n for every n months, amount × 365.25 / 7 / 12 / n for every n weeks, converted at today's rate. `null` when the plan has no currency.
+- `bookedTotal` adds up the plan's bookings in its currency, `bookedTotalInReportingCurrency` each at the rate of its day. It is not the invested capital: sales and deleted bookings are not taken into account.
+- `totals` has one entry per type and is not added up further: a deposit usually pays for a purchase.
+- MCP: `folio_list_plans` with `overview: true`.
 
 MCP: `folio_describe_operations` (optional `op`) returns the same catalog; `folio_apply_changes`
 takes `fileId`, `dryRun`, `source` and `changes` exactly like the REST body (default source `mcp`).

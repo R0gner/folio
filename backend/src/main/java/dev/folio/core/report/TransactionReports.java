@@ -6,15 +6,21 @@ import static dev.folio.core.PpNumberUtil.round2;
 import static dev.folio.core.PpNumberUtil.round4;
 
 import dev.folio.core.ClientViews;
+import dev.folio.core.CoreErrors.CoreNotFoundException;
+import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.ErrorCode;
 import dev.folio.core.ExternalIds;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.TransactionItem;
 import dev.folio.core.model.CoreModels.TransactionsPage;
+import dev.folio.core.ops.PlanOps;
 import dev.folio.core.report.ReportSupport.TxOwner;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
@@ -39,10 +45,14 @@ public final class TransactionReports {
      */
     static List<TransactionPair<?>> matchingPairs(Client rawClient, String normalizedFilter,
                                                   LocalDate from, LocalDate to,
-                                                  Set<String> types, String securityUuid, String search) {
+                                                  Set<String> types, String securityUuid, String plan, String search) {
         // Depot/account filters list the real bookings like PP desktop; only category filters need PP's
         // filtered client (weighted, synthetic copies).
         Predicate<TransactionPair<?>> listed = ClientViews.listingFilter(rawClient, normalizedFilter);
+        if (blankToNull(plan) != null) {
+            if (listed == null) throw new IllegalArgumentException("'plan' cannot be combined with a category filter.");
+            listed = listed.and(bookedBy(rawClient, plan));
+        }
         Client client = listed != null ? rawClient : ClientViews.applyFilter(rawClient, normalizedFilter);
 
         String searchLower = search != null && !search.isBlank() ? search.trim().toLowerCase(Locale.ROOT) : null;
@@ -86,14 +96,14 @@ public final class TransactionReports {
 
     public static TransactionsPage transactions(String fileId, Client rawClient, String filter,
                                                 LocalDate from, LocalDate to, String requestedCurrency,
-                                                Set<String> types, String securityUuid, String search,
+                                                Set<String> types, String securityUuid, String plan, String search,
                                                 String sortBy, String sortDir,
                                                 int limit, int offset) {
         String normalizedFilter = ClientViews.normalizeFilter(filter);
         String currency = ClientViews.resolveCurrency(rawClient, requestedCurrency);
         CurrencyConverter converter = ClientViews.createConverter(rawClient, currency);
         boolean isFilteredClient = ClientViews.listingFilter(rawClient, normalizedFilter) == null;
-        List<TransactionPair<?>> pairs = matchingPairs(rawClient, normalizedFilter, from, to, types, securityUuid, search);
+        List<TransactionPair<?>> pairs = matchingPairs(rawClient, normalizedFilter, from, to, types, securityUuid, plan, search);
 
         // Filtered clients copy cross entries; resolve them on the raw model so counterparty uuids are the
         // real, writable ones.
@@ -159,6 +169,16 @@ public final class TransactionReports {
 
         return new TransactionsPage(fileId, normalizedFilter, currency,
             page.total(), page.limit(), page.offset(), page.items());
+    }
+
+    private static Predicate<TransactionPair<?>> bookedBy(Client client, String plan) {
+        Set<Transaction> booked = Collections.newSetFromMap(new IdentityHashMap<>());
+        try {
+            booked.addAll(PlanOps.require(client, plan).getTransactions());
+        } catch (CoreNotFoundException e) {
+            throw new CoreValidationException(ErrorCode.PLAN_NOT_FOUND, Map.of("name", plan), e.getMessage());
+        }
+        return pair -> booked.contains(pair.getTransaction());
     }
 
     private static Comparator<TransactionItem> comparator(String sortBy, String sortDir) {

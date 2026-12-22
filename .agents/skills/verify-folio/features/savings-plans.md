@@ -6,6 +6,7 @@ The "Savings plans" / "Sparpläne" mask (`/data/plans`) lists and edits PP inves
 
 - `plans-list` lists plans by name with security (or type), interval and amount. Each row's accessible name includes the name, subtitle and formatted amount shown in the row, so speech input can activate a row by any visible text. From 1024 px the list sits left and the editor right; below that, one pane at a time.
 - `plan-edit` edits name, type (only when creating: security, deposit, removal, interest), security, depot, cash account ("No account" makes a security plan a delivery plan), first execution, interval (1–12 months or 1–52 weeks), amount, fees, taxes, "book automatically" (PP's auto-generate flag: Folio books due executions itself shortly after start and then hourly, like PP does on open; source `savings-plan-auto` in the activity log, with a backup before each write; not in read-only mode) and note. The security is picked from the file or searched online (`security-field` in [data maintenance](data-maintenance.md)). The header shows next and last execution and the number of bookings. Delete keeps the bookings already made. Ops: `plan.create|update|delete`; read: `GET /api/v1/files/{id}/plans`.
+- `plans-overview` (API only so far): `GET /api/v1/files/{id}/plans/overview` adds amount per month, amount booked so far and status (`UPCOMING`, `DUE`, `DORMANT`) per plan and the monthly totals per type without dormant plans; `GET /transactions?plan={name}` lists what a plan booked. MCP: `folio_list_plans` with `overview: true`, `folio_list_transactions` with `plan`.
 - `plan-execute` (`Book due` / `Fällige buchen`) books every execution due up to today (`plan.execute`) and reports how many bookings it created. It is disabled when nothing is due or the form has unsaved changes.
 
 ## How to get to it (user POV)
@@ -25,6 +26,7 @@ Preconditions: Folio is launched via `control-folio launch` on a disposable fixt
 
 ## Gotchas
 
+- The `plans` preset ends on 2025-12-31, so later most of its plans are `DORMANT` (more than one interval overdue) and do not count into the monthly totals. Book a plan's due executions, or create one that starts today, to see it active.
 - Renaming changes the URL, because the name is the plan's address.
 - `autoGenerate` plans are booked by `PlanAutoBookingService` (backend): one `plan.execute` changeset per due plan, nothing written when nothing is due; a plan that fails (e.g. no price yet) is retried next hour.
 - A plan whose security is inactive (retired) still books, manually and automatically, without a warning. This is intended: PP does the same (#531, closed as not planned). Do not report it as a bug.

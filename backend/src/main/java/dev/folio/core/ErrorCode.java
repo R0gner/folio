@@ -54,6 +54,7 @@ public enum ErrorCode {
     INSTRUMENT_CURRENCY_LOCKED("instrument-currency-locked"),
     INSTRUMENT_HAS_TRANSACTIONS("instrument-has-transactions"),
     INSTRUMENT_IN_PLAN("instrument-in-plan"),
+    PLAN_NOT_FOUND("plan-not-found"),
     SEARCH_OFFER_INVALID("search-offer-invalid"),
     SEARCH_OFFER_GONE("search-offer-gone"),
     SEARCH_HIT_NOT_FOUND("search-hit-not-found"),

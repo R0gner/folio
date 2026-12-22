@@ -3387,6 +3387,68 @@
         }
       }
     },
+    "/api/v1/files/{id}/plans/overview" : {
+      "get" : {
+        "operationId" : "getFilesByIdPlansOverview",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), or comma-separated: UUIDs of depots, cash accounts and grouped accounts (GET /client-filters), several of them together; and/or taxonomy categories <taxonomyId>:<categoryId>, which narrow them",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlansOverview"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/quotes/refresh" : {
       "post" : {
         "operationId" : "postFilesByIdQuotesRefresh",
@@ -4247,6 +4309,14 @@
             "name" : "securityUuid",
             "in" : "query",
             "description" : "Only transactions of this security",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "plan",
+            "in" : "query",
+            "description" : "Only bookings of the savings plan with this name (not with a category filter)",
             "schema" : {
               "type" : "string"
             }
@@ -10122,6 +10192,89 @@
           "to"
         ]
       },
+      "PlanMonthlyTotal" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [
+              "PURCHASE_OR_DELIVERY",
+              "DEPOSIT",
+              "REMOVAL",
+              "INTEREST"
+            ]
+          },
+          "monthlyAmount" : {
+            "type" : "number",
+            "description" : "Sum of the plans' monthlyAmount."
+          },
+          "planCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [
+          "type",
+          "monthlyAmount",
+          "planCount"
+        ]
+      },
+      "PlanOverviewItem" : {
+        "type" : "object",
+        "properties" : {
+          "plan" : {
+            "$ref" : "#/components/schemas/PlanState"
+          },
+          "portfolioName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "accountName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [
+              "UPCOMING",
+              "DUE",
+              "DORMANT"
+            ],
+            "description" : "UPCOMING: the next execution is ahead. DUE: it is today or up to one interval ago. DORMANT: more than one interval overdue; PP cannot pause a plan."
+          },
+          "monthlyAmount" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Amount per execution spread over an average month, at today's rate. Calculated by Folio, PP has no such figure."
+          },
+          "bookedTotal" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Sum of the plan's bookings in the plan's currency; sales and deleted bookings are not taken into account."
+          },
+          "bookedTotalInReportingCurrency" : {
+            "type" : "number",
+            "description" : "bookedTotal in the reporting currency, each booking at the rate of its day."
+          }
+        },
+        "required" : [
+          "plan",
+          "portfolioName",
+          "accountName",
+          "status",
+          "monthlyAmount",
+          "bookedTotal",
+          "bookedTotalInReportingCurrency"
+        ]
+      },
       "PlanState" : {
         "type" : "object",
         "properties" : {
@@ -10235,6 +10388,41 @@
           "lastExecution",
           "nextExecution",
           "transactionCount"
+        ]
+      },
+      "PlansOverview" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "filter" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "totals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlanMonthlyTotal"
+            },
+            "description" : "Per plan type that has any, without dormant plans. Types are not added up: a deposit usually pays for a purchase."
+          },
+          "plans" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlanOverviewItem"
+            },
+            "description" : "By next execution, dormant plans last."
+          }
+        },
+        "required" : [
+          "fileId",
+          "filter",
+          "currency",
+          "totals",
+          "plans"
         ]
       },
       "PlansReport" : {

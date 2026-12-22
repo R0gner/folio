@@ -1250,6 +1250,7 @@
     "instrument-not-found": "Dieses Wertpapier gibt es nicht (mehr).",
     "taxonomy-not-found": "Diese Klassifizierung gibt es nicht (mehr).",
     "filter-category-not-found": "Die Kategorie im Filter gibt es nicht (mehr).",
+    "plan-not-found": "Den Sparplan „{{name}}“ gibt es nicht (mehr).",
     "filter-not-found": "Das Konto oder Depot im Filter gibt es nicht (mehr).",
     "transaction-not-found": "Diese Buchung gibt es nicht (mehr).",
     "request-too-large": "Die Anfrage ist zu groß für den Server.",

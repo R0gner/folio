@@ -43,7 +43,7 @@ public final class CsvExport {
                                       Set<String> types, String securityUuid, String search) {
         String normalizedFilter = ClientViews.normalizeFilter(filter);
         List<TransactionPair<?>> pairs = TransactionReports.matchingPairs(
-            rawClient, normalizedFilter, from, to, types, securityUuid, search);
+            rawClient, normalizedFilter, from, to, types, securityUuid, null, search);
         List<Transaction> txs = new ArrayList<>(pairs.size());
         for (TransactionPair<?> pair : pairs) {
             txs.add(pair.getTransaction());

@@ -178,7 +178,7 @@ public final class PlanOps {
         return new PlansReport(fileId, client.getPlans().stream().map(PlanOps::state).toList());
     }
 
-    static InvestmentPlan require(Client client, String name) {
+    public static InvestmentPlan require(Client client, String name) {
         String n = Inputs.required(name, "name");
         for (InvestmentPlan p : client.getPlans()) {
             if (p.getName() != null && p.getName().trim().equalsIgnoreCase(n)) return p;
@@ -260,7 +260,7 @@ public final class PlanOps {
         return m;
     }
 
-    private static PlanState state(InvestmentPlan p) {
+    public static PlanState state(InvestmentPlan p) {
         Security sec = p.getSecurity();
         Portfolio portfolio = p.getPortfolio();
         Account account = p.getAccount();
