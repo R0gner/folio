@@ -1542,18 +1542,21 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     // The import knows the security from the second preview on.
     let previews = 0;
     let imported;
+    const cash = (await api(baseUrl, `/files/${fileId}/accounts`)).accounts.find((a) => a.currency === 'EUR' && !a.retired);
+    const inEuro = { portfolioUuid: null, accounts: [{ currency: 'EUR', accountUuid: cash?.uuid ?? null }] };
+    const field = (route, name) => new RegExp(`name="${name}"\\s+(\\S.*)`).exec(route.request().postData())?.[1].trim();
     const leftOut = { code: 'missing-field', line: 3, field: 'value', value: null, message: 'Line 3: Missing required field: Value' };
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/csv/, (route) => {
       if (route.request().postData()?.includes('filename="empty.csv"')) {
         return route.fulfill({ status: 422, json: { type: 'about:blank', title: 'Validation failed', status: 422, detail: 'A non-empty CSV file is required.', code: 'csv-empty' } });
       }
       const commit = /name="dryRun"\s+false/.test(route.request().postData());
-      if (commit) imported = /name="items"\s+(\S+)/.exec(route.request().postData())?.[1];
+      if (commit) imported = [field(route, 'items'), field(route, 'convertToDelivery'), field(route, 'importNotes')];
       else previews++;
-      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews === 1, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [] };
+      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews === 1, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
       const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, shares: 0 };
       const items = [item, { ...deposit, id: 'a-2', index: 1, duplicate: true }, { ...deposit, id: 'a-3', index: 2, importable: false, warnings: ['Wrong currency'] }];
-      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items } });
+      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ document: 'a', ...inEuro, filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items } });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: /^Import/ }).click();
@@ -1582,10 +1585,36 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await missing.waitFor({ state: 'detached' });
     expect('import back on its page', (await position()).path, before.path);
     expect('what was ticked is kept over the search', await ticked(), 'true,true,true');
+    await dialog.getByText('Options', { exact: true }).click();
+    await dialog.getByRole('switch', { name: 'Book purchases and sales as deliveries' }).click();
+    await waitUntil(() => previews === 3, { label: 'the preview with deliveries' });
     await dialog.getByRole('button', { name: /^Import 2 / }).click();
     await dialog.getByText('2 transactions imported · 1 left out').waitFor();
-    expect('imported items', imported, 'a-1,a-2');
+    expect('imported items and options', imported, ['a-1,a-2', 'true', 'true']);
     await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.waitFor({ state: 'detached' });
+
+    // Two banks in one import: a target each, and one more for a single file of the first.
+    let targets;
+    await context.route(/\/api\/v1\/files\/[^/]+\/import\/pdf/, (route) => {
+      targets = JSON.parse(field(route, 'targets')).map((t) => t.document ?? t.bank);
+      const files = [['b', 'Bank B'], ['c', 'Bank B'], ['d', 'Bank D']].map(([document, extractorLabel]) => ({ document, ...inEuro, filename: `${document}.pdf`, extractorLabel, csvType: null, itemCount: 1, errors: [], problems: [] }));
+      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files, items: [] };
+      return route.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify({ type: 'result', response })}\n` });
+    });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: /^Import/ }).click();
+    await dialog.locator('input[type="file"]').setInputFiles(['b', 'c', 'd'].map((n) => ({ name: `${n}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from(n) })));
+    await dialog.getByRole('region', { name: 'Bank D' }).waitFor();
+    await dialog.getByRole('combobox', { name: 'Separate target for a file' }).click();
+    await page.getByRole('option', { name: 'c.pdf' }).click();
+    await dialog.getByRole('region', { name: 'c.pdf' }).waitFor();
+    await waitUntil(() => targets?.includes('c'), { label: 'the preview with a target for one file' });
+    await axe();
+    await dialog.getByRole('button', { name: 'Shared target' }).click();
+    await dialog.getByRole('region', { name: 'c.pdf' }).waitFor({ state: 'detached' });
+    expect('import on after "Shared target" sends no target for the file', targets.includes('c'), false);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     await dialog.waitFor({ state: 'detached' });
 
     await page.goto(`${baseUrl}/data/securities`, { waitUntil: 'load' });
