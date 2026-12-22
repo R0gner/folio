@@ -78,9 +78,12 @@ export async function openShareImage(page, phone) {
     await opened.waitFor({ state: 'detached', timeout: 3000 });
     return null;
   }
+  const menuNode = await opened.elementHandle();
   await entry.click({ timeout: 3000 });
   const sheet = page.getByRole('dialog', { name: 'Share image' });
   await sheet.locator('img').waitFor({ timeout: 5000 });
+  // Closed, the menu stays in the page for a moment; a caller reading all texts would sometimes find its entries.
+  await page.waitForFunction((node) => !node.isConnected, menuNode, { timeout: 3000 });
   return sheet;
 }
 
