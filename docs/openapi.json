@@ -9011,6 +9011,46 @@
           "file"
         ]
       },
+      "ImportProblem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other"
+          },
+          "line" : {
+            "type" : [
+              "integer",
+              "null"
+            ],
+            "format" : "int32",
+            "description" : "Line of the CSV file; such a row is not imported"
+          },
+          "field" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "Portfolio Performance's code of the CSV field, e.g. date, value, shares"
+          },
+          "value" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "line",
+          "field",
+          "value",
+          "message"
+        ]
+      },
       "ImportResponse" : {
         "type" : "object",
         "properties" : {
@@ -9124,22 +9164,39 @@
               "null"
             ]
           },
+          "csvType" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "description" : "CSV read by Portfolio Performance's general importer: the kind of rows, e.g. account-transaction"
+          },
           "itemCount" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Bookings found in the file; new securities are not counted"
           },
           "errors" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportProblem"
+            },
+            "description" : "The same errors with a code and their values, for display"
           }
         },
         "required" : [
           "filename",
           "extractorLabel",
+          "csvType",
           "itemCount",
-          "errors"
+          "errors",
+          "problems"
         ]
       },
       "ImportedItemPreview" : {

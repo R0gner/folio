@@ -849,6 +849,17 @@ export interface ImportFileProgress {
   file: ImportedFileSummary;
 }
 
+export interface ImportProblem {
+  /** unsupported, unreadable, missing-field, missing-security, invalid-value, row-too-short or other */
+  code: string;
+  /** Line of the CSV file; such a row is not imported */
+  line: number | null;
+  /** Portfolio Performance's code of the CSV field, e.g. date, value, shares */
+  field: string | null;
+  value: string | null;
+  message: string;
+}
+
 export interface ImportResponse {
   fileId: string;
   dryRun: boolean;
@@ -875,8 +886,13 @@ export type ImportStreamLine = ImportFileLine | ImportResultLine | ImportErrorLi
 export interface ImportedFileSummary {
   filename: string;
   extractorLabel: string | null;
+  /** CSV read by Portfolio Performance's general importer: the kind of rows, e.g. account-transaction */
+  csvType: string | null;
+  /** Bookings found in the file; new securities are not counted */
   itemCount: number;
   errors: string[];
+  /** The same errors with a code and their values, for display */
+  problems: ImportProblem[];
 }
 
 export interface ImportedItemPreview {

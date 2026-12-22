@@ -1735,8 +1735,10 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
     {
       "filename": "scalable-buy-2026-03.pdf",
       "extractorLabel": "Baader Bank / Scalable Capital",
+      "csvType": null,
       "itemCount": 2,
-      "errors": []
+      "errors": [],
+      "problems": []
     }
   ],
   "items": [
@@ -1763,6 +1765,8 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 }
 ```
 
+`itemCount` counts the bookings of the file, not the securities it brings along. `errors` are PP's messages for a file or rows it could not read; such rows are left out. `problems` has the same entries in the same order for display: `code` (`unsupported`, `unreadable`, `missing-field`, `missing-security`, `invalid-value`, `row-too-short`, `other`), for a CSV row its `line`, the `field` (PP's code: `date`, `value`, `shares`, ...) and the refused `value`, and PP's English `message`. `csvType` (`account-transaction`, `portfolio-transaction`, ...) is set when PP's general CSV importer read the file, whose `extractorLabel` is only the name of that row type.
+
 `newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one.
 
 `duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
@@ -1782,6 +1786,8 @@ Content-Type: `multipart/form-data`
   - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
     detection below for every amount column. Any other value is `422`.
   - `language`: optional UI language tag (`de`, `en`, ...); only a tie-breaker, see below. The web UI sends its language.
+
+The delimiter is a comma, or, when that gives a single column, the first of `;`, tab and `|` that gives more. A file without any content is `422` `csv-empty`.
 
 Amount columns of PP's CSV importer (`generic`, `auto` fallback, PP configurations; shares, value, fees,
 taxes, exchange rate, ...) are parsed with one of PP's own amount formats, chosen per column in this order:

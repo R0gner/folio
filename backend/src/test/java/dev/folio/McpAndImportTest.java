@@ -335,10 +335,51 @@ class McpAndImportTest {
             assertEquals("2024-02-29", leap.at("/items/0/date").asText());
             assertEquals(1, leap.at("/files/0/errors").size(), leap.toString());
 
+            // What is wrong comes as a code with its values, so the UI can say it in the user's language.
+            JsonNode problem = leap.at("/files/0/problems/0");
+            assertEquals("invalid-value", problem.get("code").asText(), leap.toString());
+            assertEquals(3, problem.get("line").asInt());
+            assertEquals("date", problem.get("field").asText());
+            assertEquals("2025-02-29", problem.get("value").asText());
+            assertEquals("account-transaction", leap.at("/files/0/csvType").asText());
+
             // A row shorter than the header is a file error, not a 500.
             JsonNode shortRow = csvPreview(http, base, "generic", header + "2026-06-15;Deposit\n");
             assertEquals(0, shortRow.get("items").size(), shortRow.toString());
             assertFalse(shortRow.at("/files/0/errors").isEmpty(), shortRow.toString());
+            assertEquals("row-too-short", shortRow.at("/files/0/problems/0/code").asText(), shortRow.toString());
+        }
+    }
+
+    @Test
+    void csvPreviewCountsBookingsOnlyAndNamesEveryRowItLeavesOut() throws Exception {
+        try (RunningApp app = startApp(false)) {
+            HttpClient http = HttpClient.newHttpClient();
+            String base = app.baseUrl();
+            for (String separator : new String[] {";", ",", "\t", "|"}) {
+                String csv = """
+                    Date;Type;Value;Transaction Currency;Shares;ISIN;Security Name
+                    2025-01-15;BUY;1234.56;EUR;10;XFZZZZZZZZZ9;New fund
+                    2025-01-16;BUY
+                    2025-13-17;BUY;12;EUR;10;XFZZZZZZZZZ9;New fund
+                    2025-01-18;BUY;5.00;EUR;1
+                    """.replace(";", separator);
+                JsonNode res = csvPreview(http, base, "auto", csv);
+                assertEquals(1, res.get("items").size(), res.toString());
+                assertEquals(1, res.at("/files/0/itemCount").asInt(), "the new security is not a booking: " + res);
+                JsonNode problems = res.at("/files/0/problems");
+                assertEquals(3, problems.size(), res.toString());
+                assertEquals("missing-field 3 value", problems.at("/0/code").asText() + " " + problems.at("/0/line").asInt()
+                    + " " + problems.at("/0/field").asText(), res.toString());
+                assertEquals("invalid-value 4 date 2025-13-17", problems.at("/1/code").asText() + " " + problems.at("/1/line").asInt()
+                    + " " + problems.at("/1/field").asText() + " " + problems.at("/1/value").asText(), res.toString());
+                assertEquals("missing-security 5", problems.at("/2/code").asText() + " " + problems.at("/2/line").asInt(), res.toString());
+            }
+
+            HttpResponse<String> empty = TestApp.postMultipart(
+                http, base + "/api/v1/files/sample/import/csv?dryRun=true", "file", "empty.csv", "text/csv", new byte[0]);
+            assertEquals(422, empty.statusCode(), empty.body());
+            assertEquals("csv-empty", JSON.readTree(empty.body()).get("code").asText(), empty.body());
         }
     }
 

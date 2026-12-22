@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
+import { ImportFileStatus, ImportProblems } from '@/components/domain/ImportFileStatus';
 import { TransactionBadge } from '@/components/ui/TransactionBadge';
 import { IMPORT_RETURN, usePickedSecurity } from '@/hooks/useNewSecurity';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
@@ -325,6 +326,14 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
   const unmatched =
     newSecurities.some((it) => it.isin === resumed?.isin) && instruments?.find((i) => i.uuid === picked);
 
+  const error =
+    localError ??
+    (importMutation.isError ? errorMessage(importMutation.error) : mixedBanks ? t('import.mixedBanksError') : undefined);
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
+
   const previewColumns = useMemo<DataTableColumn<ImportPreviewItem>[]>(
     () => [
       {
@@ -466,6 +475,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                     })}
                   </p>
                 </div>
+                {/* Said again after the import: these rows still have to be booked by hand. */}
+                <ImportProblems problems={committed.files.flatMap((f) => f.problems)} className="text-left" />
                 {committed.backupId && (
                   <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-fg-muted">
                     <span>{t('import.backupCreated')}:</span>
@@ -483,6 +494,13 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                   hint={t('import.dropzoneHint')}
                   buttonLabel={t('import.selectFiles')}
                 />
+
+                {/* Right below where the files were picked, so a phone shows it without scrolling past the target fields. */}
+                {error && (
+                  <div ref={errorRef}>
+                    <ErrorBanner message={error} />
+                  </div>
+                )}
 
                 {/* Selected files with recognized bank, errors and remove buttons */}
                 {selectedFiles.length > 0 && (
@@ -513,27 +531,18 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                             <div className="min-w-0 flex-1">
                               <div className="truncate font-medium text-fg">{f.name}</div>
                               {result ? (
-                                <div
-                                  className={cn('mt-0.5 break-words', recognized ? 'text-fg-muted' : 'text-negative')}
-                                  title={result.errors.join('\n') || undefined}
-                                >
-                                  {recognized
-                                    ? result.extractorLabel
-                                      ? t('import.fileRecognized', { bank: result.extractorLabel, count: result.itemCount })
-                                      : t('import.fileItems', { count: result.itemCount })
-                                    : t('import.fileUnrecognized')}
-                                </div>
+                                <ImportFileStatus result={result} />
                               ) : (
-                                analyzing && (
-                                  <div className="mt-0.5 text-fg-subtle animate-pulse">{t('import.fileAnalyzing')}</div>
-                                )
+                                <div className={cn('mt-0.5', analyzing ? 'text-fg-subtle animate-pulse' : 'text-negative')}>
+                                  {analyzing ? t('import.fileAnalyzing') : importMutation.isError && t('import.fileFailed')}
+                                </div>
                               )}
                             </div>
                             <Button
                               type="button"
                               variant="ghost"
                               size="iconSm"
-                              className="shrink-0 -my-1 tap:-my-2.5"
+                              className="self-start shrink-0 -my-1 tap:-my-2.5"
                               aria-label={t('import.removeFile', { name: f.name })}
                               onClick={() => handleRemoveFile(i)}
                               disabled={committing}
@@ -639,17 +648,6 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                     />
                   </div>
                 </div>
-
-                {/* Error Feedback */}
-                {mixedBanks && (
-                  <p className="text-xs text-negative break-words" role="alert">
-                    {t('import.mixedBanksError')}
-                  </p>
-                )}
-
-                {(localError || importMutation.isError) && (
-                  <ErrorBanner message={localError || errorMessage(importMutation.error)} />
-                )}
 
                 {/* Preview Result */}
                 {preview && (
