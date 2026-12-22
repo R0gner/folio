@@ -1957,15 +1957,16 @@ features:
   weight: 1
   pp_since: vor 2021
   view:
-    status: open
-    since: null
+    status: partial
+    since: 0.4.0
+    note: Aufteilung als Bild (PNG); weitere Diagramme und CSV fehlen
   edit:
     status: n/a
     since: null
   api:
     status: partial
     since: 0.1.0
-    note: alle Berichte als JSON; kein CSV, kein Diagrammbild
+    note: alle Berichte als JSON; kein CSV; Diagrammbilder entstehen nur im Browser
   sources:
   - 'handbuch: en/reference/view/accounts/all-transactions.md'
   - 'client: TableViewerCSVExporter, TimelineChartCSVExporter'

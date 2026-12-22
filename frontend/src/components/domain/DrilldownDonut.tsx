@@ -2,17 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLocation } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } from '@/api/types';
+import type { IsoDate, TaxonomyCategory, TaxonomyDetail, TaxonomyPositionItem } from '@/api/types';
 import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart';
 import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
+import { ringShareModel } from '@/components/share/ringShareModel';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useOpenSecurity } from '@/hooks/useAppNavigation';
 import { persistentStore } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { useShareImage } from '@/hooks/usePageActions';
 import { useRepeatGuard } from '@/hooks/useRepeatGuard';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent } from '@/lib/format';
 
 const isStringArray = (v: unknown) => Array.isArray(v) && v.every((item) => typeof item === 'string');
 
@@ -66,6 +68,8 @@ interface DrilldownDonutProps {
   legendColumns?: 1 | 2;
   /** Fill the parent's height (flex column): the chart keeps its size, the legend takes the rest and scrolls. */
   fill?: boolean;
+  /** The day of the values, on the page whose ⋯ menu shares this donut as an image. */
+  shareAsOf?: IsoDate;
   /** Keeps the opened category apart from another donut of the same page and taxonomy. */
   storageScope?: string;
 }
@@ -80,12 +84,13 @@ export function DrilldownDonut({
   legendClassName = 'max-h-[220px]',
   legendColumns = 1,
   fill = false,
+  shareAsOf,
   storageScope = '',
 }: DrilldownDonutProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const openSecurity = useOpenSecurity();
-  const { locale, selectedFileId } = usePortfolio();
+  const { locale, selectedFileId, filter } = usePortfolio();
 
   const storageKey = `folio:donut-path:${selectedFileId ?? 'default'}:${location.pathname}:${storageScope && `${storageScope}:`}${taxonomy.id}`;
   const prevTaxIdRef = useRef<string>(taxonomy.id);
@@ -224,6 +229,31 @@ export function DrilldownDonut({
   ]
     .filter(Boolean)
     .join(' · ');
+
+  const shareModel = useMemo(
+    () =>
+      shareAsOf && entries.length > 0
+        ? ringShareModel(
+            {
+              title: activeCategory?.name ?? taxonomy.name,
+              subtitle: [
+                activeCategory && taxonomy.name,
+                t('overview.asOf', { date: formatDate(shareAsOf, locale) }),
+                filter !== 'all' && t('share.partOfPortfolio'),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              entries,
+              total: { label: t('common.total'), value: currentTotal, currency },
+              note: entryCountLabel.split(' · '),
+              hasNegative,
+            },
+            t,
+          )
+        : null,
+    [shareAsOf, entries, activeCategory, taxonomy.name, t, locale, filter, currentTotal, currency, entryCountLabel, hasNegative],
+  );
+  useShareImage(shareModel);
 
   return (
     <>

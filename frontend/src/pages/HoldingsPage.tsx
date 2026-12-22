@@ -7,6 +7,7 @@ import { DonutChart, type DonutSliceInput } from '@/components/charts/DonutChart
 import { DonutLegend } from '@/components/charts/DonutLegend';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { AS_OF_STICKY_TOP, AsOfNotice, AsOfPicker } from '@/components/domain/AsOfPicker';
+import { ringShareModel } from '@/components/share/ringShareModel';
 import { Page, PageSection } from '@/components/layout/Page';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -17,12 +18,13 @@ import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState
 import { FilterGroup, ListHeader } from '@/components/ui/ListHeader';
 import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
 import { isOneOf, isString, usePersistentState } from '@/hooks/usePersistentState';
+import { useShareImage } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useHoldingsQuery, usePrefetchSecurity } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
 import { cn } from '@/lib/cn';
 import { isIsoDate, todayIsoDate } from '@/lib/dates';
-import { formatCurrency, formatPercent, formatPrice, formatShares } from '@/lib/format';
+import { formatCurrency, formatDate, formatPercent, formatPrice, formatShares } from '@/lib/format';
 
 const MAX_DONUT_SLICES = 10;
 const OTHER_SLICE_ID = '__other__';
@@ -461,7 +463,7 @@ function HoldingsDonut({
   emptyTitle: string;
 }) {
   const { t } = useTranslation();
-  const { locale } = usePortfolio();
+  const { locale, filter } = usePortfolio();
 
   const slices: DonutSliceInput[] = useMemo(() => {
     const open = data.holdings.filter((h) => h.marketValue > 0).sort(BY_VALUE_DESC);
@@ -505,6 +507,27 @@ function HoldingsDonut({
   const [activeId, setActiveId] = useState<string | null>(null);
   const hasNegative = data.holdings.some((h) => h.marketValue < 0) || data.cashValue < 0;
   const legendItems = useMemo(() => slices.map((s) => ({ ...s, clickable: s.id !== OTHER_SLICE_ID && s.id !== CASH_SLICE_ID })), [slices]);
+
+  const shareModel = useMemo(
+    () =>
+      slices.length > 0
+        ? ringShareModel(
+            {
+              title: t('holdings.title'),
+              subtitle: [t('overview.asOf', { date: formatDate(data.asOf, locale) }), filter !== 'all' && t('share.partOfPortfolio')]
+                .filter(Boolean)
+                .join(' · '),
+              entries: slices,
+              total: { label: t('common.total'), value: data.totalValue, currency },
+              note: [t('holdings.count', { count: data.holdings.length })],
+              hasNegative,
+            },
+            t,
+          )
+        : null,
+    [slices, data, currency, hasNegative, filter, locale, t],
+  );
+  useShareImage(shareModel);
 
   if (slices.length === 0) {
     return <EmptyState title={emptyTitle} />;

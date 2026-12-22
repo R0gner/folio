@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect } from 'react';
 import type { PageAction } from '@/lib/pageActions';
+import type { ShareModel } from '@/lib/shareImage/model';
 
 interface PageActionsContextValue {
   setActions: (actions: readonly PageAction[]) => void;
+  setShareModel: (model: ShareModel | null) => void;
 }
 
 export const PageActionsContext = createContext<PageActionsContextValue | null>(null);
@@ -18,4 +20,17 @@ export function usePageActions(actions: readonly PageAction[]): void {
     ctx.setActions(actions);
     return () => ctx.setActions([]);
   }, [ctx, actions]);
+}
+
+/**
+ * Adds "Share image" to the top bar's ⋯ menu for the view on screen, also without write access. Pass a memoized
+ * model, null while there is nothing to share. One view per page may call it with a model.
+ */
+export function useShareImage(model: ShareModel | null): void {
+  const ctx = useContext(PageActionsContext);
+  useEffect(() => {
+    if (!ctx || !model) return;
+    ctx.setShareModel(model);
+    return () => ctx.setShareModel(null);
+  }, [ctx, model]);
 }

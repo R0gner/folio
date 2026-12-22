@@ -146,6 +146,7 @@ export function TaxonomiesPage() {
                     legendClassName={fillHeight !== undefined ? 'flex-1 min-h-0' : 'max-h-[220px] lg:max-h-[264px]'}
                     legendColumns={2}
                     fill={fillHeight !== undefined}
+                    shareAsOf={taxonomiesQuery.data?.asOf}
                   />
                 ) : (
                   <>

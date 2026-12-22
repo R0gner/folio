@@ -858,6 +858,18 @@
       "DIVIDEND_PAYMENT": "Dividend"
     }
   },
+  "share": {
+    "title": "Share image",
+    "showAmounts": "Show amounts",
+    "share": "Share",
+    "save": "Save",
+    "copied": "Copied",
+    "preview": "Preview of the image",
+    "more": "+{{count}} more",
+    "partOfPortfolio": "Part of the portfolio",
+    "renderFailed": "The image could not be created.",
+    "sendFailed": "That did not work. Save the image instead."
+  },
   "common": {
     "resizePane": "Adjust width",
     "total": "Total",
