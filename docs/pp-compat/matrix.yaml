@@ -1943,11 +1943,11 @@ features:
     status: n/a
     since: null
   edit:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
   api:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
   sources:
   - 'handbuch: en/reference/file/export.md'
   - 'client: ImportTaxonomiesHandler'

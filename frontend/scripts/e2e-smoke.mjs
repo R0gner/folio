@@ -727,7 +727,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     }
     // Interactive touch EditableTitle check (phone dark on /data/taxonomies/:id): tapping either the
     // pencil button or the title heading must open and keep open the inline rename input.
-    if (phone && theme === 'dark' && !READ_ONLY && /^\/data\/taxonomies\/(?!new$)[^/?]+$/.test(route)) {
+    if (phone && theme === 'dark' && !READ_ONLY && /^\/data\/taxonomies\/(?!(?:new|import)$)[^/?]+$/.test(route)) {
       const renameInput = page.getByRole('textbox', { name: 'Rename classification' });
       const pencilBtn = page.getByRole('button', { name: 'Rename classification' });
       const cancelBtn = page.getByRole('button', { name: 'Cancel' });

@@ -36,6 +36,7 @@ public enum ErrorCode {
     CLIENT_FILTER_NOT_FOUND("client-filter-not-found"),
     FILTER_CATEGORY_NOT_FOUND("filter-category-not-found"),
     TAXONOMY_EXISTS("taxonomy-exists"),
+    TAXONOMY_FILE_INVALID("taxonomy-file-invalid"),
     CATEGORY_EXISTS("category-exists"),
     TRANSACTION_NOT_FOUND("transaction-not-found"),
     BACKUP_NOT_FOUND("backup-not-found"),
