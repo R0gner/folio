@@ -175,7 +175,46 @@
     "yearTotal": "Total",
     "gain": "Gain",
     "sold": "Sold",
-    "showAllYears": "Show all years"
+    "showAllYears": "Show all years",
+    "securities": "Securities",
+    "securitiesCount_one": "{{count}} security",
+    "securitiesCount_other": "{{count}} securities",
+    "securitiesEmpty": "No securities were held or booked in this period.",
+    "securitiesFilterEmpty": "No securities match your filter.",
+    "costMethod": "Cost method",
+    "costMethodFifo": "FIFO",
+    "costMethodMovingAvg": "Moving avg.",
+    "filterPositionStatus": "Positions",
+    "statusAll": "All",
+    "statusOpen": "Open",
+    "statusClosed": "Sold",
+    "colTtwror": "TTWROR",
+    "colIrr": "IRR",
+    "colUnrealized": "Unrealized",
+    "colRealized": "Realized",
+    "colCostBasis": "Cost basis",
+    "colDividends": "Dividends",
+    "colDivYieldCost": "Div % (cost)",
+    "colFees": "Fees",
+    "colTaxes": "Taxes",
+    "ttwrorAnnualized": "TTWROR p.a.",
+    "holdingsGain": "Holdings gain / loss",
+    "divYieldCost": "Dividend yield (cost)",
+    "divYieldValue": "Dividend yield (market value)",
+    "divYieldYear": "Dividend yield p.a.",
+    "divPaymentsCount": "Dividend payments",
+    "lastDividend": "Last dividend",
+    "divPeriodicity": "Payment frequency",
+    "periodicity": {
+      "ANNUAL": "Annual",
+      "SEMIANNUAL": "Semi-annual",
+      "QUARTERLY": "Quarterly",
+      "MONTHLY": "Monthly",
+      "IRREGULAR": "Irregular",
+      "INDEFINITE": "Indefinite",
+      "NONE": "None",
+      "UNKNOWN": "Unknown"
+    }
   },
   "dashboards": {
     "title": "Dashboards",
@@ -250,6 +289,10 @@
         "name": "Winners and losers",
         "description": "The securities that gained and lost most"
       },
+      "securityPerformance": {
+        "name": "Securities performance",
+        "description": "Return, gains, costs and dividends per security"
+      },
       "calculation": {
         "name": "Calculation",
         "description": "From the initial to the final value"
@@ -288,7 +331,8 @@
       "securities_one": "{{count}} security",
       "securities_other": "{{count}} securities",
       "kind": "Show",
-      "compare": "Return, compared"
+      "compare": "Return, compared",
+      "costMethod": "Cost method"
     },
     "kpis": {
       "totalValue": "Total value",

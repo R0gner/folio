@@ -175,7 +175,46 @@
     "yearTotal": "Gesamt",
     "gain": "Gewinn",
     "sold": "Verkauft",
-    "showAllYears": "Alle Jahre anzeigen"
+    "showAllYears": "Alle Jahre anzeigen",
+    "securities": "Wertpapiere",
+    "securitiesCount_one": "{{count}} Wertpapier",
+    "securitiesCount_other": "{{count}} Wertpapiere",
+    "securitiesEmpty": "In diesem Zeitraum wurden keine Wertpapiere gehalten oder gebucht.",
+    "securitiesFilterEmpty": "Kein Wertpapier passt zum Filter.",
+    "costMethod": "Kostenmethode",
+    "costMethodFifo": "FIFO",
+    "costMethodMovingAvg": "Gleitender Ø",
+    "filterPositionStatus": "Positionen",
+    "statusAll": "Alle",
+    "statusOpen": "Offen",
+    "statusClosed": "Verkauft",
+    "colTtwror": "TTWROR",
+    "colIrr": "IZF",
+    "colUnrealized": "Nicht real.",
+    "colRealized": "Realisiert",
+    "colCostBasis": "Einstand",
+    "colDividends": "Erträge",
+    "colDivYieldCost": "Div % (Einst.)",
+    "colFees": "Gebühren",
+    "colTaxes": "Steuern",
+    "ttwrorAnnualized": "TTWROR p. a.",
+    "holdingsGain": "Kursgewinn Bestand",
+    "divYieldCost": "Dividendenrendite (Einstand)",
+    "divYieldValue": "Dividendenrendite (Marktwert)",
+    "divYieldYear": "Dividendenrendite p. a.",
+    "divPaymentsCount": "Dividendenzahlungen",
+    "lastDividend": "Letzte Zahlung",
+    "divPeriodicity": "Zahlungsrhythmus",
+    "periodicity": {
+      "ANNUAL": "Jährlich",
+      "SEMIANNUAL": "Halbjährlich",
+      "QUARTERLY": "Vierteljährlich",
+      "MONTHLY": "Monatlich",
+      "IRREGULAR": "Unregelmäßig",
+      "INDEFINITE": "Unbestimmt",
+      "NONE": "Keine",
+      "UNKNOWN": "Unbekannt"
+    }
   },
   "dashboards": {
     "title": "Dashboards",
@@ -250,6 +289,10 @@
         "name": "Gewinner und Verlierer",
         "description": "Die Wertpapiere mit dem größten Gewinn und Verlust"
       },
+      "securityPerformance": {
+        "name": "Wertpapier-Performance",
+        "description": "Rendite, Gewinne, Kosten und Dividenden je Wertpapier"
+      },
       "calculation": {
         "name": "Berechnung",
         "description": "Vom Anfangswert zum Endwert"
@@ -288,7 +331,8 @@
       "securities_one": "{{count}} Wertpapier",
       "securities_other": "{{count}} Wertpapiere",
       "kind": "Zeigen",
-      "compare": "Rendite im Vergleich"
+      "compare": "Rendite im Vergleich",
+      "costMethod": "Kostenmethode"
     },
     "kpis": {
       "totalValue": "Gesamtwert",
@@ -370,7 +414,7 @@
   },
   "holdings": {
     "title": "Bestände",
-    "searchPlaceholder": "Nach Name, Ticker oder ISIN suchen…",
+    "searchPlaceholder": "Name, Ticker oder ISIN suchen…",
     "includeZero": "Geschlossene Positionen anzeigen",
     "security": "Wertpapier",
     "shares": "Stück",

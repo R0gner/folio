@@ -75,7 +75,7 @@ export function ListHeader<F extends string>({
   };
 
   const searchField = search && (
-    <div className="relative flex-1 min-w-0 md:flex-initial md:w-56 lg:w-64">
+    <div className="relative flex-1 min-w-0 md:flex-initial md:w-76">
       <Search className="h-4 w-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <Input
         type="search"

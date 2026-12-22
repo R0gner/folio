@@ -9,12 +9,13 @@ The Performance page explains the result of the selected period and filter: PP's
 - `calculation-difference` shows a `Difference` line before `Final value` only when PP's own figures leave a gap.
 - `monthly-returns` is one table of years (newest first) and months with the return of the year: six years, the rest behind `Show all years`. In a narrow container a year becomes a block of two lines with six months. The tint is full at ±7 %; `—` is a month before the first holding or after the period. A tooltip shows two decimals.
 - `contributors` lists `Winners` and `Losers` (five each, `Show all <n>` for the rest) with gain and TTWROR; a row opens the security, `Sold` marks a security that is no longer held. `Other` is the part of the total gain that belongs to no security.
+- `security-performance` is PP's Performance → Securities table (`GET /api/v1/files/{id}/performance/securities?costMethod=fifo|moving_average`, MCP `folio_list_security_performance`): a per-device `FIFO` / `Moving avg.` segmented toggle (default `FIFO`, stored in `localStorage`), search, position status filter (`All`/`Open`/`Sold`), and sortable columns (name, TTWROR, IRR, gain, dividends on tablets; plus unrealized and realized gains, cost basis and dividend yield on cost from `xl` 1280 px; the table never scrolls sideways). On phones each row shows name, return and gain. Clicking any row opens a detail sheet with all figures (also fees, taxes, annualized TTWROR, holdings gain, yields on value and per year, payments and their frequency, shares, prices) and `Open security`. Amounts and share counts follow privacy mode.
 
 ## How to get to it (user POV)
 
 - Choose `Performance` in the sidebar section `Analysis` or in the phone drawer (route `/performance`).
 - Tap the `Total Gain` figure on the Overview; Back returns there.
-- API: `GET /api/v1/files/{id}/performance/calculation?from=&to=&filter=&currency=`; MCP `folio_get_performance_calculation`. The sections below use `/performance/monthly` and `/performance/contributors` (MCP `folio_get_monthly_returns`, `folio_list_contributors`).
+- API: `GET /api/v1/files/{id}/performance/calculation?from=&to=&filter=&currency=`; MCP `folio_get_performance_calculation`. The sections below use `/performance/monthly`, `/performance/contributors` and `/performance/securities` (MCP `folio_get_monthly_returns`, `folio_list_contributors`, `folio_list_security_performance`).
 
 ## Driving it with control-folio
 
@@ -28,6 +29,7 @@ Preconditions:
 - **API.** `$CTRL api GET "/api/v1/files/multi-currency/performance/calculation"`: the amounts of all `lines` before `FINAL_VALUE` add up to it; `absoluteGain` equals `kpis.absoluteGain` of `/performance`.
 - **Monthly returns.** `$CTRL browser open /performance --viewport 1440x900`: the table `Monthly returns` has a row per year with twelve months and `Total`; the totals equal `years[].total` of `$CTRL api GET "/api/v1/files/multi-currency/performance/monthly"`.
 - **Winners and losers.** Click a row under `Winners`: the security page opens; Back returns. All gains plus `Other` add up to `Total Gain`.
+- **Securities table.** Scroll to `Securities`: switch between `FIFO` and `Moving avg.` (persisted across reload), sort by clicking a column header (or `Sort` on phone), click a security row to open its detail sheet with all metrics and `Open security`.
 - **Phone.** `$CTRL browser open /performance --viewport 375x812`, `$CTRL browser audit`: `horizontalOverflow` is `false`, `errors` is `[]`.
 - **Empty.** With the file `empty` the section reads `There is nothing to calculate for this period.`
 
