@@ -434,7 +434,7 @@ export const api = {
           })}`,
         ),
 
-  /** `benchmarks`: UUIDs of the securities to compare with (the demo has none). */
+  /** `benchmarks`: ids of what to compare with (the demo has none). */
   getPerformance: (fileId: string, params?: CommonQueryParams & { benchmarks?: readonly string[] }) =>
     IS_DEMO_MODE
       ? fetchDemoJson<PerformanceResponse>(
@@ -454,10 +454,10 @@ export const api = {
   getBenchmarks: (fileId: string) =>
     request<BenchmarksResponse>(`/files/${encodeURIComponent(fileId)}/benchmarks`),
 
-  saveBenchmarks: (fileId: string, securityUuids: string[]) =>
+  saveBenchmarks: (fileId: string, ids: string[]) =>
     request<BenchmarksResponse>(`/files/${encodeURIComponent(fileId)}/benchmarks`, {
       method: 'PUT',
-      body: JSON.stringify({ securityUuids } satisfies SaveBenchmarksRequest),
+      body: JSON.stringify({ ids } satisfies SaveBenchmarksRequest),
     }),
 
   getPerformanceCalculation: (fileId: string, params?: CommonQueryParams) =>

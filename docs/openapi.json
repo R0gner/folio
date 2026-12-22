@@ -3181,7 +3181,7 @@
           {
             "name" : "benchmarks",
             "in" : "query",
-            "description" : "UUIDs of up to 3 securities to compare with, comma-separated",
+            "description" : "Up to 3 lines to compare with, comma-separated: uuid of a security, depot, cash account or grouped account; '<depotUuid>:with-account' for a depot with its reference account; '<taxonomyId>:<categoryId>' for a category; 'all' for the whole portfolio",
             "schema" : {
               "type" : "string"
             }
@@ -6658,29 +6658,56 @@
           "warnings"
         ]
       },
-      "BenchmarkSecurity" : {
+      "Benchmark" : {
         "type" : "object",
         "properties" : {
-          "securityUuid" : {
+          "id" : {
             "type" : "string"
           },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "SECURITY",
+              "PORTFOLIO",
+              "DEPOT",
+              "DEPOT_WITH_ACCOUNT",
+              "ACCOUNT",
+              "GROUP",
+              "CATEGORY"
+            ]
+          },
           "name" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Empty for the whole portfolio."
           }
         },
         "required" : [
-          "securityUuid",
+          "id",
+          "kind",
           "name"
         ]
       },
       "BenchmarkSeries" : {
         "type" : "object",
         "properties" : {
-          "securityUuid" : {
+          "id" : {
             "type" : "string"
           },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "SECURITY",
+              "PORTFOLIO",
+              "DEPOT",
+              "DEPOT_WITH_ACCOUNT",
+              "ACCOUNT",
+              "GROUP",
+              "CATEGORY"
+            ]
+          },
           "name" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Empty for the whole portfolio."
           },
           "lastDate" : {
             "type" : [
@@ -6688,7 +6715,7 @@
               "null"
             ],
             "format" : "date",
-            "description" : "Day of the last value; null without prices in the period."
+            "description" : "Day of the last value; null without prices or holdings in the period."
           },
           "values" : {
             "type" : "array",
@@ -6698,11 +6725,12 @@
                 "null"
               ]
             },
-            "description" : "Accumulated return per point of `series`; null before the first and after the last price."
+            "description" : "Accumulated return per point of `series`; null before the first and after the last price or holding."
           }
         },
         "required" : [
-          "securityUuid",
+          "id",
+          "kind",
           "name",
           "lastDate",
           "values"
@@ -6717,7 +6745,7 @@
           "benchmarks" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/BenchmarkSecurity"
+              "$ref" : "#/components/schemas/Benchmark"
             },
             "description" : "In the order chosen."
           }
@@ -11234,7 +11262,7 @@
             "items" : {
               "$ref" : "#/components/schemas/BenchmarkSeries"
             },
-            "description" : "One per security in `benchmarks`, in that order."
+            "description" : "One per id in `benchmarks`, in that order."
           }
         },
         "required" : [
@@ -12643,16 +12671,16 @@
       "SaveBenchmarksRequest" : {
         "type" : "object",
         "properties" : {
-          "securityUuids" : {
+          "ids" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             },
-            "description" : "Up to 3 securities of the file; replaces the stored choice."
+            "description" : "Up to 3 ids as in the `benchmarks` parameter of the performance; replaces the stored choice."
           }
         },
         "required" : [
-          "securityUuids"
+          "ids"
         ]
       },
       "SaveDashboardsRequest" : {

@@ -9,6 +9,8 @@ export interface CategoryNode {
   /** Filter value `<taxonomyId>:<categoryId>`; the taxonomy itself uses its bare id. */
   key: string;
   name: string;
+  /** Null for a taxonomy, and for a category without one. */
+  color: string | null;
   children: CategoryNode[];
   /** Taxonomy and ancestor names, for search results. */
   path: string[];
@@ -20,6 +22,7 @@ function toNodes(taxonomyId: string, categories: TaxonomyCategory[], path: strin
     .map((c) => ({
       key: `${taxonomyId}:${c.id}`,
       name: c.name,
+      color: c.color,
       path,
       children: toNodes(taxonomyId, c.children, [...path, c.name]),
     }));
@@ -27,7 +30,7 @@ function toNodes(taxonomyId: string, categories: TaxonomyCategory[], path: strin
 
 function buildTree(taxonomies: TaxonomyDetail[]): CategoryNode[] {
   return taxonomies
-    .map((tax) => ({ key: tax.id, name: tax.name, path: [], children: toNodes(tax.id, tax.categories, [tax.name]) }))
+    .map((tax) => ({ key: tax.id, name: tax.name, color: null, path: [], children: toNodes(tax.id, tax.categories, [tax.name]) }))
     .filter((t) => t.children.length > 0);
 }
 

@@ -125,6 +125,14 @@
     "comparePortfolio": "Mein Portfolio",
     "compareRemove": "{{name}} nicht mehr vergleichen",
     "compareNoPrices": "keine Kurse",
+    "compareNoHoldings": "kein Bestand",
+    "compareSearch": "Wertpapier, Depot, Kategorie suchen",
+    "compareNone": "Nichts Passendes in dieser Datei",
+    "compareSections": {
+      "securities": "Wertpapiere",
+      "scopes": "Depots & Konten",
+      "categories": "Kategorien"
+    },
     "compareLimit": "Höchstens {{max}} Vergleiche",
     "compareUntil": "bis {{date}}",
     "transfersOf": "Ein-/Auszahlungen: {{amount}}"
@@ -1173,6 +1181,12 @@
     "preview": "Vorschau des Bildes",
     "more": "+{{count}} weitere",
     "partOfPortfolio": "Teil des Portfolios",
+    "scopes": {
+      "depot": "Depot",
+      "depotWithAccount": "Depot mit Konto",
+      "account": "Konto",
+      "group": "Gruppierte Konten"
+    },
     "renderFailed": "Das Bild konnte nicht erstellt werden.",
     "sendFailed": "Das hat nicht geklappt. Speichere das Bild stattdessen."
   },
@@ -1591,6 +1605,7 @@
     "file-invalid": "Das ist keine Portfolio-Performance-Datei (.portfolio oder .xml).",
     "file-encrypted": "„{{name}}“ ist mit Passwort geschützt. Speichere sie in Portfolio Performance ohne Passwort oder setze FOLIO_FILE_PASSWORDS auf dem Server.",
     "file-too-large": "Die Datei ist größer als {{mb}} MB.",
+    "benchmark-not-found": "Einen der Vergleiche gibt es nicht (mehr).",
     "instrument-not-found": "Dieses Wertpapier gibt es nicht (mehr).",
     "taxonomy-not-found": "Diese Klassifizierung gibt es nicht (mehr).",
     "filter-category-not-found": "Die Kategorie im Filter gibt es nicht (mehr).",

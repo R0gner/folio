@@ -92,7 +92,7 @@ public final class FileSidecars {
         return dataDir.resolve("dashboards").resolve(fileId + ".json");
     }
 
-    /** The securities the performance chart is compared with: {@code <dataDir>/benchmarks/<fileId>.json}. */
+    /** What the performance chart is compared with: {@code <dataDir>/benchmarks/<fileId>.json}. */
     public static Path benchmarksFile(Path dataDir, String fileId) {
         return dataDir.resolve("benchmarks").resolve(fileId + ".json");
     }

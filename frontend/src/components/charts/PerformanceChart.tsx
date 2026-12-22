@@ -23,6 +23,8 @@ interface PerformanceChartProps {
   mode: 'percent' | 'value';
   currency: string;
   className?: string;
+  /** Name of the main line between others: that of the applied filter; without one it is the user's portfolio. */
+  portfolioName?: string | null;
   /** Lines to compare with, only drawn in percent mode; the portfolio then has a fixed colour too. */
   benchmarks?: readonly ChartBenchmark[];
 }
@@ -43,6 +45,7 @@ export function PerformanceChart({
   mode,
   currency,
   className,
+  portfolioName,
   benchmarks = NO_BENCHMARKS,
 }: PerformanceChartProps) {
   const { theme, locale } = usePortfolio();
@@ -310,7 +313,7 @@ export function PerformanceChart({
                 `<div style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="flex:none;width:8px;height:8px;border-radius:50%;background:${color}"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(name)}</span><span style="font-weight:600;padding-left:8px">${formatPercent(value, locale, { signed: true, isRatio: true })}</span></div>`;
               return `<div style="font-variant-numeric:tabular-nums;line-height:1.5;max-width:258px">
                 <div style="font-size:11px;color:${tokens.mutedColor}">${dateLabel}</div>
-                ${row(tokens.accent, t('overview.comparePortfolio'), pt.accumulatedReturn)}
+                ${row(tokens.accent, portfolioName ?? t('overview.comparePortfolio'), pt.accumulatedReturn)}
                 ${compared.map((b) => row(b.color, b.name, b.values[idx] ?? null)).join('')}
               </div>`;
             }
@@ -375,7 +378,7 @@ export function PerformanceChart({
       series: chartSeries,
     };
     return { option, barAtMouse };
-  }, [series, cashflows, mode, currency, theme, locale, t, finePointer, benchmarks]);
+  }, [series, cashflows, mode, currency, theme, locale, t, finePointer, benchmarks, portfolioName]);
 
   useEffect(() => {
     barAtMouseRef.current = barAtMouse;

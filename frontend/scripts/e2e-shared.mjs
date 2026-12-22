@@ -133,6 +133,16 @@ export async function createPlans(baseUrl, fileId, account) {
   return 'Smoke/test plan';
 }
 
+async function put(baseUrl, path, body) {
+  const res = await fetch(`${baseUrl}/api/v1${path}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`PUT ${path}: HTTP ${res.status} ${await res.text()}`);
+  return res.json();
+}
+
 /** Fixed, so that two instances have the same page. */
 const DASHBOARD_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -158,13 +168,11 @@ export async function createDashboard(baseUrl, fileId, depot) {
     tile('note', 12, { options: { text: 'Two\nlines' } }),
     tile('from-the-future', 12),
   ];
-  const res = await fetch(`${baseUrl}/api/v1/files/${fileId}/dashboards`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dashboards: [{ id: DASHBOARD_ID, name: 'Smoke test', widgets }] }),
-  });
-  if (!res.ok) throw new Error(`creating a dashboard: HTTP ${res.status} ${await res.text()}`);
-  return (await res.json()).dashboards[0].id;
+  // What the comparing tile and the overview's chart show.
+  const tax = (await api(baseUrl, `/files/${fileId}/taxonomy-structure`)).taxonomies?.find((t) => t.categories?.length > 0);
+  await put(baseUrl, `/files/${fileId}/benchmarks`, { ids: ['all', ...(depot ? [depot] : []), ...(tax ? [`${tax.id}:${tax.categories[0].id}`] : [])] });
+  const saved = await put(baseUrl, `/files/${fileId}/dashboards`, { dashboards: [{ id: DASHBOARD_ID, name: 'Smoke test', widgets }] });
+  return saved.dashboards[0].id;
 }
 
 /** First account, depot, held security, and taxonomy category of a file, for the detail routes. */

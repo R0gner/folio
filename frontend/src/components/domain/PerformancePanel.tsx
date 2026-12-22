@@ -8,21 +8,22 @@ import { PerformanceChart } from '@/components/charts/PerformanceChart';
 import { getChartThemeTokens } from '@/components/charts/chartTheme';
 import { BenchmarkChips } from '@/components/domain/BenchmarkChips';
 import { benchmarkView } from '@/components/domain/benchmarkView';
+import { ComparisonPickerSheet } from '@/components/domain/ComparisonPicker';
 import { PortfolioDayCurve } from '@/components/domain/DayPanel';
-import { SecurityPickerSheet } from '@/components/domain/SecurityPicker';
 import { TimeframeBar } from '@/components/domain/TimeframeBar';
 import { overviewShareModel } from '@/components/share/overviewShareModel';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, MutationError } from '@/components/ui/QueryState';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useBenchmarks } from '@/hooks/useBenchmarks';
+import { comparedSecurities, useBenchmarks } from '@/hooks/useBenchmarks';
 import { usePortfolioDay } from '@/hooks/useDayView';
 import { useLiveSecurities } from '@/hooks/useLive';
 import { usePickedSecurity } from '@/hooks/useNewSecurity';
 import { useShareImage } from '@/hooks/usePageActions';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery, usePerformanceQuery } from '@/hooks/useQueries';
+import { useFilterName } from '@/hooks/useScopeOptions';
 import { MAX_BENCHMARKS } from '@/lib/benchmarks';
 import { cn } from '@/lib/cn';
 import { hasPerformance } from '@/lib/performance';
@@ -38,15 +39,16 @@ export function PerformancePanel() {
   const [chartMode, setChartMode] = useState<'percent' | 'value'>(picked ? 'percent' : 'value');
   const [pickerOpen, setPickerOpen] = useState(false);
   const comparison = useBenchmarks(picked);
+  const filterName = useFilterName();
   const day = usePortfolioDay();
-  const comparing = !day.active && chartMode === 'percent' && comparison.uuids.length > 0;
-  useLiveSecurities(comparing ? comparison.uuids : []);
+  const comparing = !day.active && chartMode === 'percent' && comparison.ids.length > 0;
+  useLiveSecurities(comparing ? comparedSecurities(comparison.chosen) : []);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
-  const performanceQuery = usePerformanceQuery(comparing ? comparison.uuids : undefined, !day.active);
+  const performanceQuery = usePerformanceQuery(comparing ? comparison.ids : undefined, !day.active);
   const { chosen, slots } = comparison;
   const { lines, chips } = useMemo(
-    () => benchmarkView(performanceQuery.data, chosen, slots),
-    [performanceQuery.data, chosen, slots],
+    () => benchmarkView(performanceQuery.data, chosen, slots, t),
+    [performanceQuery.data, chosen, slots, t],
   );
   const report = useOverviewQuery().data;
   // A shared image shows a period, not a day.
@@ -60,7 +62,7 @@ export function PerformancePanel() {
               series: performance.series,
               mode: chartMode,
               subtitle: shareSubtitle({ from: performance.from, to: performance.to, filter }, t, locale),
-              comparison: comparing ? { portfolioColor: getChartThemeTokens(theme).accent, lines, chips } : undefined,
+              comparison: comparing ? { partial: filter !== 'all', portfolioColor: getChartThemeTokens(theme).accent, lines, chips } : undefined,
             },
             t,
           )
@@ -113,7 +115,7 @@ export function PerformancePanel() {
       )}
       {comparing && (
         <BenchmarkChips
-          portfolio={{ color: getChartThemeTokens(theme).accent, value: performanceQuery.data?.kpis.ttwror }}
+          portfolio={{ name: filterName, color: getChartThemeTokens(theme).accent, value: performanceQuery.data?.kpis.ttwror }}
           benchmarks={chips}
           onRemove={comparison.remove}
         />
@@ -137,6 +139,7 @@ export function PerformancePanel() {
             cashflows={performanceQuery.data.cashflows}
             mode={chartMode}
             currency={performanceQuery.data.currency}
+            portfolioName={filterName}
             benchmarks={comparing ? lines : undefined}
             className={full ? 'flex-1 min-h-0 w-full' : 'h-[235px] sm:h-[290px]'}
           />
@@ -158,18 +161,15 @@ export function PerformancePanel() {
         {performanceCard(true)}
       </FullscreenCard>
       {pickerOpen && (
-        <SecurityPickerSheet
-          open
+        <ComparisonPickerSheet
           onOpenChange={setPickerOpen}
-          title={t('overview.compareWith')}
-          offered={(i) => !comparison.uuids.includes(i.uuid)}
-          onPick={(uuid) => {
-            comparison.add(uuid);
+          chosen={comparison.ids}
+          onPick={(benchmark) => {
+            comparison.add(benchmark);
             setChartMode('percent');
             setPickerOpen(false);
           }}
-          icon={() => Plus}
-          search={{ returnTo: pathname + search }}
+          returnTo={pathname + search}
         />
       )}
     </>

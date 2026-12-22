@@ -483,13 +483,25 @@ Query params: `filter`, `from`, `to`, `currency`, `benchmarks`.
     }
   ],
   "benchmarks": [
-    { "securityUuid": "c770a389-...", "name": "iShares Core MSCI Europe UCITS ETF EUR (Dist)", "lastDate": "2025-12-10", "values": [0.0, 0.00212] }
+    { "id": "c770a389-...", "kind": "SECURITY", "name": "iShares Core MSCI Europe UCITS ETF EUR (Dist)", "lastDate": "2025-12-10", "values": [0.0, 0.00212] }
   ]
 }
 ```
 *Note:* `netTransfers` sums the transfers after `from`: flows booked on `from` itself are already part of `startValue` (PP values the start day after its bookings), so `endValue - startValue - netTransfers == absoluteGain`. `cashflows` contains only dates after `from` up to `to` that have non-zero net transferals (`PerformanceIndex.getTransferals()`), respecting `filter` and `currency`. `items` lists the underlying `DEPOSIT`, `REMOVAL`, `DELIVERY_INBOUND`, and `DELIVERY_OUTBOUND` events on that date with signed `amount` (+ inflow, - outflow).
 
-`benchmarks` (query) names up to three securities of the file, comma-separated; more, or an unknown one (`instrument-not-found`), is a `400`. Each comes back as PP's benchmark series: what the security alone would have returned, in the report currency. `values` matches `series` point by point and is `null` before the first and after the last price (`lastDate`). A security whose prices start later joins the portfolio's line on that day, as in PP. Without prices in the period every value and `lastDate` are `null`. Inflation is a security with the feed `EUROSTATHICP`.
+`benchmarks` (query) names up to three lines to compare with, comma-separated; more, or an unknown one (`benchmark-not-found`), is a `400`. All are PP's own series in the report currency:
+
+| `id` | `kind` | Line |
+|---|---|---|
+| uuid of a security | `SECURITY` | what the security alone would have returned (buy and hold) |
+| `all` | `PORTFOLIO` | the whole portfolio (`name` is empty) |
+| uuid of a depot | `DEPOT` | the depot |
+| `<depotUuid>:with-account` | `DEPOT_WITH_ACCOUNT` | the depot with its current reference account |
+| uuid of a cash account | `ACCOUNT` | the account |
+| uuid of a grouped account | `GROUP` | the group with its shares |
+| `<taxonomyId>:<categoryId>` | `CATEGORY` | the category with its sub-categories and weights |
+
+A part of the portfolio does not depend on `filter`, which only sets the main line and, without `from`, the start of the period. `values` matches `series` point by point and is `null` before the first and after the last price (`lastDate`); for a part of the portfolio before its first and after its last day with a value or a booking. A security whose prices start later joins the portfolio's line on that day, as in PP. Without prices or holdings in the period every value and `lastDate` are `null`. Inflation is a security with the feed `EUROSTATHICP`.
 
 ### `GET /api/v1/files/{id}/performance/calculation`
 Query params: `filter`, `from`, `to`, `currency`.
@@ -1649,12 +1661,12 @@ Response (`200 OK`):
 ```
 
 ### `GET /api/v1/files/{id}/benchmarks`
-The securities the web UI compares the performance with: `{ "fileId": "sample", "benchmarks": [{ "securityUuid": "c770a389-...", "name": "..." }] }`,
-in the order chosen, without securities deleted since. Kept in `<dataDir>/benchmarks/<fileId>.json`, not in the portfolio file, so all devices show the same.
+What the web UI compares the performance with: `{ "fileId": "sample", "benchmarks": [{ "id": "c770a389-...", "kind": "SECURITY", "name": "..." }] }` (ids and kinds as in `GET /performance`),
+in the order chosen, without what was deleted since. Kept in `<dataDir>/benchmarks/<fileId>.json`, not in the portfolio file, so all devices show the same.
 
 ### `PUT /api/v1/files/{id}/benchmarks`
-Replaces the choice: `{ "securityUuids": ["c770a389-..."] }`, up to three, answers like the `GET`. An empty list compares with nothing.
-The last write wins; there is no `version`. No audit entry, no new revision. `422` for an unknown security or more than three, `403` in read-only mode.
+Replaces the choice: `{ "ids": ["c770a389-...", "all"] }`, up to three, answers like the `GET`. An empty list compares with nothing.
+The last write wins; there is no `version`. No audit entry, no new revision. `422` for an unknown id (`benchmark-not-found`) or more than three, `403` in read-only mode.
 
 ### `GET /api/v1/files/{id}/dashboards`
 The dashboards users build in the web UI, in display order (ADR 0007). They live in `<dataDir>/dashboards/<fileId>.json`,

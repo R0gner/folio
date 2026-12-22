@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import name.abuchen.portfolio.model.Client;
-import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 
 /**
@@ -19,7 +18,7 @@ public record PeriodReports(OverviewReport overview, PerformanceReport performan
     public static PeriodReports of(String fileId, Client rawClient, String filter,
                                    LocalDate from, LocalDate to, String requestedCurrency,
                                    List<String> benchmarks) {
-        List<Security> compared = BenchmarkReports.resolve(rawClient, benchmarks);
+        List<BenchmarkReports.Resolved> compared = BenchmarkReports.resolve(rawClient, benchmarks);
         ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
         PerformanceIndex index = PerformanceIndex.forClient(
             scope.client(), scope.converter(), scope.interval(from, to), new ArrayList<>());

@@ -9,7 +9,7 @@
 - `share-send`: `Share` opens the system's dialog on touch devices that can share files, `Copy` puts the PNG on the clipboard elsewhere. Both need HTTPS or `localhost`.
 - `share-save` downloads `<title>-<date>.png`, always available.
 - `share-allocation`: Allocation in its donut view, on the category that is open; Holdings in its donut view. Up to 20 rows, then `+7 more`. Negative categories are in the list, not in the ring. With an account, depot or category filter the image says `Part of the portfolio`.
-- `share-overview`: the performance chart of the Overview with total value, gain, TTWROR, IRR and drawdown. Without amounts it shows the return curve instead of the value; with a comparison the benchmarks and their returns.
+- `share-overview`: the performance chart of the Overview with total value, gain, TTWROR, IRR and drawdown. Without amounts it shows the return curve instead of the value; with a comparison the benchmarks and their returns, where accounts, depots and groups are only called `Account`, `Depot 1`, `Depot 2`, … because their names are private.
 - `share-security`: price chart of a security with the change in the period, price and ISIN; no bookings. Also a button beside the chart. Needs two prices.
 - `share-earnings`: Income & Costs, the open tab: bars by the chosen grouping, sums, securities with their number of bookings. Without amounts the bars have no scale.
 - `share-holdings`: Holdings in its list view, in the order on screen: weight and gain in percent, the value with amounts. All accounts are one row `Cash`; a search leaves out cash and total. Grouped by a classification, the image has the categories (bold, with their color) and below them the positions of those that are unfolded; accounts are one row `Cash` per category.

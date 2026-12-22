@@ -540,9 +540,9 @@ public class McpRoutes {
             objSchema(Map.of("fileId", strProp("Portfolio file ID"), "includeRetired", boolProp("Include retired instruments (default true)")), List.of("fileId"))));
         tools.add(tool("folio_list_taxonomies", "List all taxonomies and full category trees (including empty categories with 0 value) with valid taxonomyId and categoryId values.",
             objSchema(withProps(Map.of("fileId", strProp("Portfolio file ID"), "filter", strProp(FILTER_DOC), "asOf", strProp("ISO date"), "currency", strProp("ISO currency")), "prices", pricesProp()), List.of("fileId"))));
-        tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series, optionally with securities (ETF, index, inflation) to compare with. Same as GET /performance.",
+        tools.add(tool("folio_get_performance", "Performance over a period: TTWROR, IRR, absolute gain, max drawdown, volatility and the daily series, optionally with securities (ETF, index, inflation), accounts, depots or categories to compare with. Same as GET /performance.",
             objSchema(withProps(periodProps(), "prices", pricesProp(), "benchmarks",
-                strProp("UUIDs of up to 3 securities to compare with, comma-separated")), List.of("fileId"))));
+                strProp(QueryParams.BENCHMARKS_DOC)), List.of("fileId"))));
         tools.add(tool("folio_get_performance_calculation", "How the initial value of a period became the final value: unrealized and realized gains, earnings, fees, taxes, currency gains and transfers, each with the securities or bookings behind it. Same as GET /performance/calculation.",
             objSchema(withProp(periodProps(), "prices", pricesProp()), List.of("fileId"))));
         tools.add(tool("folio_get_monthly_returns", "Returns (TTWROR) per calendar month and year. The first and last month of the period count in full. Same as GET /performance/monthly.",
