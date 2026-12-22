@@ -464,10 +464,12 @@ export function useInstrumentAtMaxQuery(uuid: string | undefined, enabled = true
 export function useStoredInstrumentQuery(uuid: string) {
   const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
+  // Everything stored, whatever period the charts show, also a price dated in the future by mistake.
+  const last = useInstrumentsQuery().data?.instruments.find((i) => i.uuid === uuid)?.latestPriceDate;
+  const to = last && last > todayIsoDate() ? last : undefined;
   return useQuery({
-    queryKey: ['instrument-stored', selectedFileId, uuid],
-    // Everything stored, whatever period the charts show.
-    queryFn: () => api.getInstrumentDetail(selectedFileId!, uuid, { from: '1900-01-01' }),
+    queryKey: ['instrument-stored', selectedFileId, uuid, to],
+    queryFn: () => api.getInstrumentDetail(selectedFileId!, uuid, { from: '1900-01-01', to }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,

@@ -2,6 +2,7 @@ import { ApiError, NetworkError } from '@/api/client';
 import type { WriteWarning } from '@/api/types';
 import i18n from '@/i18n';
 import { feedName } from '@/lib/feedName';
+import { formatShares, type DisplayLocale } from '@/lib/format';
 
 /**
  * Human-readable message of a thrown value, in the user's language: API errors with a `code`
@@ -29,9 +30,11 @@ export function errorCode(error: unknown): string | undefined {
 }
 
 /** Non-fatal write warning in the user's language; falls back to the backend's English message. */
-export function warningMessage(warning: WriteWarning): string {
+export function warningMessage(warning: WriteWarning, locale: DisplayLocale): string {
   const key = `warnings.${warning.code}`;
-  return i18n.exists(key) ? i18n.t(key, warning.params) : warning.message;
+  const { shares } = warning.params;
+  const params = typeof shares === 'number' ? { ...warning.params, shares: formatShares(shares, locale) } : warning.params;
+  return i18n.exists(key) ? i18n.t(key, params) : warning.message;
 }
 
 /** Codes of a write based on an old `version`: the data changed elsewhere since it was loaded (#317). */

@@ -2013,8 +2013,9 @@
       "deleteFrom": "Löschen von",
       "deleteTo": "bis",
       "deletePricesTitle": "Kurse löschen?",
-      "deletePricesRange": "Alle Kurse von {{from}} bis {{to}} werden gelöscht.",
-      "deletePricesAll": "Alle {{count}} Kurse werden gelöscht.",
+      "deletePricesRange_one": "{{count}} Kurs vom {{from}} wird gelöscht.",
+      "deletePricesRange_other": "{{count}} Kurse von {{from}} bis {{to}} werden gelöscht.",
+      "deletePricesAll": "Alle {{count}} Kurse von {{from}} bis {{to}} werden gelöscht.",
       "eventType": "Art",
       "eventText": "Text",
       "eventTypes": {

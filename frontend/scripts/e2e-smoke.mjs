@@ -2462,6 +2462,120 @@ async function checkMovedPlan(browser, baseUrl, fileId, account) {
   return { route: '/plans/:name', combo: 'renamed and deleted', problems, violations: [] };
 }
 
+/** The price list shows and deletes what is stored, whatever period is chosen, and the security mask never drops or hides input. */
+async function checkSecurityMask(browser, baseUrl, fileId) {
+  const { instruments } = await api(baseUrl, `/files/${fileId}/instruments`);
+  const { uuid, priceCount } = instruments.reduce((a, b) => (b.priceCount > a.priceCount ? b : a));
+  const { prices } = await api(baseUrl, `/files/${fileId}/instruments/${uuid}?from=1900-01-01`);
+  const day = (date) => new Date(`${date}T00:00Z`).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+  const note = `A letter of the bank about ${'a long matter '.repeat(8)}`;
+  await change(baseUrl, fileId, [{ op: 'instrument.addEvent', input: { uuid, date: '2026-01-05', type: 'NOTE', details: note } }]);
+  const problems = [];
+  const expect = (what, actual, wanted) => {
+    if (actual !== wanted) problems.push(`${what}: ${JSON.stringify(actual)} instead of ${JSON.stringify(wanted)}`);
+  };
+  for (const phone of [false, true]) {
+    const context = await browser.newContext({
+      ...(phone ? { viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 640 } }),
+      locale: 'en-US',
+      reducedMotion: 'reduce',
+    });
+    await context.addInitScript((f) => {
+      localStorage.setItem('folio.fileId', f);
+      for (const s of [localStorage, sessionStorage]) s.setItem('folio.timeframe', JSON.stringify('1M'));
+    }, fileId);
+    const page = await context.newPage();
+    setTimeouts(page);
+    page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+    const main = page.locator('#folio-main');
+    const open = (tab) => page.goto(`${baseUrl}/data/securities/${uuid}${tab ? `?tab=${tab}` : ''}`, { waitUntil: 'load' });
+    const date = main.getByLabel('Date', { exact: true });
+    let step = 'the stored quotes';
+    try {
+      await open('quotes');
+      const edit = main.getByRole('button', { name: /^Edit price of/ });
+      await edit.first().waitFor();
+      expect('stored prices listed', await edit.count(), Math.min(50, priceCount));
+      await main.getByText(`${priceCount.toLocaleString('en-US')} quotes`, { exact: true }).waitFor();
+      const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+      const remove = main.getByRole('button', { name: 'Delete', exact: true });
+      await remove.click();
+      await dialog
+        .getByText(`All ${priceCount.toLocaleString('en-US')} quotes from ${day(prices[0].date)} to ${day(prices[priceCount - 1].date)} are deleted.`)
+        .waitFor();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await main.getByLabel('to', { exact: true }).fill(prices[0].date);
+      await remove.click();
+      await dialog.getByText(`1 quote from ${day(prices[0].date)} is deleted.`).waitFor();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+      step = 'a wrong correction';
+      await edit.first().click();
+      const cell = main.getByRole('textbox', { name: /^Edit price of/ });
+      await cell.fill('125.x');
+      await cell.press('Enter');
+      await main.getByRole('alert').waitFor();
+      expect('the wrong correction', await cell.inputValue(), '125.x');
+      await cell.press('Escape');
+      await cell.waitFor({ state: 'detached' });
+
+      step = 'a new price';
+      await date.fill(prices[0].date);
+      const close = main.getByLabel(/^Close \(/);
+      await close.fill('123,456.78');
+      await main.getByText('This date already has a price').waitFor();
+      const [a, b] = [await date.boundingBox(), await close.boundingBox()];
+      if (Math.abs(a.y - b.y) > 1) problems.push(`date and price are not on one line: ${a.y} and ${b.y}`);
+      if (await close.evaluate((el) => el.scrollWidth > el.clientWidth)) problems.push('the price field cuts the number');
+      await page.reload({ waitUntil: 'load' });
+      await close.waitFor();
+      expect('the typed price after a reload', await close.inputValue(), '123,456.78');
+
+      step = 'the events';
+      await open('events');
+      const text = main.getByText(note.trim());
+      await text.waitFor();
+      const [words, bin] = [await text.boundingBox(), await main.getByRole('button', { name: /^Remove/ }).first().boundingBox()];
+      if (words.x + words.width > bin.x + 1) problems.push(`the note runs under the bin: ${words.x + words.width} and ${bin.x}`);
+      await date.fill('2026-01-06');
+      await main.getByLabel('Text', { exact: true }).fill('Draft');
+      await page.reload({ waitUntil: 'load' });
+      await date.waitFor();
+      expect('the typed note after a reload', await main.getByLabel('Text', { exact: true }).inputValue(), 'Draft');
+
+      step = 'a share above 100 %';
+      await open('classification');
+      const share = main.getByLabel('Share', { exact: true }).first();
+      if (!(await share.count())) await main.getByRole('button', { name: 'Assign category' }).first().click();
+      await share.fill('140');
+      await main.getByText('The shares add up to more than 100 %.').waitFor();
+
+      if (!phone) {
+        step = 'the focus above the bar';
+        await open();
+        await main.getByLabel('Name', { exact: true }).focus();
+        const bar = main.locator('[data-mask-footer]');
+        for (let i = 0; i < 40; i++) {
+          await page.keyboard.press('Tab');
+          const hidden = await bar.evaluate((el) => {
+            const field = document.activeElement;
+            if (!field?.closest('form')) return null;
+            // Its middle: the browser brings the line with the cursor of a text area into view, not the whole area.
+            const { top, bottom } = field.getBoundingClientRect();
+            return (top + bottom) / 2 > el.getBoundingClientRect().top ? field.id || field.tagName : false;
+          });
+          if (hidden === null) break;
+          if (hidden) problems.push(`the focused field ${i} (${hidden}) is behind the bar`);
+        }
+      }
+    } catch (e) {
+      problems.push(`${phone ? 'phone' : 'desktop'}, stuck at "${step}": ${e.message}`);
+    }
+    await context.close();
+  }
+  return { route: '/data/securities/:uuid', combo: 'stored quotes, input', problems, violations: [] };
+}
+
 /** Save stays where it is once there is something to discard, so a tap meant for it never hits Discard. */
 async function checkRulesBar(browser, baseUrl, fileId) {
   const context = await browser.newContext({ viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
@@ -2539,6 +2653,7 @@ try {
     ]);
     // On its own: its writes would reload what the other checks look at.
     if (plan && routeList.some((r) => r.startsWith('/data/plans/edit/'))) others.push(await checkStaleDraft(browser, baseUrl, fileId, plan));
+    if (!arg('--url') && !READ_ONLY && routeList.includes('/data/securities')) others.push(await checkSecurityMask(browser, baseUrl, fileId));
     if (plan && routeList.includes('/plans')) others.push(await checkMovedPlan(browser, baseUrl, fileId, account));
     if (launched && fileId === fileIds[0] && routeList.includes('/data/files')) others.push(await checkLockedFile(browser, baseUrl, fileId, launched.dataDir));
     if (launched && !READ_ONLY && fileId === fileIds[0] && routeList.includes('/holdings')) others.push(await checkLinksKeepTheFile(browser, baseUrl, fileId));
