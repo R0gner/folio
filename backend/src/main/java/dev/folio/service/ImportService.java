@@ -45,13 +45,15 @@ public class ImportService {
                                     boolean dryRun, String source) throws IOException {
         ChangesetResponse res = executor.executeOne(fileId, executor.catalog().get("import.csv"),
             new ImportOps.CsvInput(upload, preset, numberFormat, language,
-                options.portfolioUuid(), options.accountUuid(), options.skipDuplicates(), options.items()),
+                options.portfolioUuid(), options.accountUuid(), options.targets(),
+                options.skipDuplicates(), options.items(), options.convertToDelivery(), options.removeDividends(), options.importNotes()),
             dryRun, defaultSource(source, "csv-import"));
         return toResponse(fileId, res);
     }
 
     private static ImportOps.PdfInput pdfInput(List<UploadedFile> uploads, ImportOptions options) {
-        return new ImportOps.PdfInput(uploads, options.portfolioUuid(), options.accountUuid(), options.skipDuplicates(), options.items());
+        return new ImportOps.PdfInput(uploads, options.portfolioUuid(), options.accountUuid(), options.targets(),
+                options.skipDuplicates(), options.items(), options.convertToDelivery(), options.removeDividends(), options.importNotes());
     }
 
     private static ImportResponse toResponse(String fileId, ChangesetResponse res) {

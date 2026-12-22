@@ -93,9 +93,10 @@ public final class LiveQuoteSource {
         QuoteFeed feed = feed(security, feedId);
         if (feed == null) return Lookup.none(GapReason.MANUAL);
         String ticker = QuoteDownload.latestTicker(security);
-        if (!isLive(feed, security, ticker)) return Lookup.none(GapReason.END_OF_DAY_ONLY);
+        // Before the kind of source: without credentials not even its closing prices arrive.
         GapReason credentials = missingCredentials(feedId, ticker);
         if (credentials != null) return Lookup.none(credentials);
+        if (!isLive(feed, security, ticker)) return Lookup.none(GapReason.END_OF_DAY_ONLY);
         return new Lookup<>(new FeedRequest<>(key("latest", security, feedId, ticker, security.getLatestFeedURL()),
             feed.getLatestGroupingCriterion(security), DAILY_QUOTA.contains(feedId) ? PP_DESKTOP_PACE : Duration.ZERO,
             () -> {

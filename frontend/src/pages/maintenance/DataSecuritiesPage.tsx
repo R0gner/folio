@@ -38,6 +38,7 @@ import { isBoolean, isString, usePersistentState } from '@/hooks/usePersistentSt
 import { useLiveSecurity } from '@/hooks/useLive';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import {
+  useCanWrite,
   useDataChangesMutation,
   useStoredInstrumentQuery,
   useInstrumentsQuery,
@@ -256,9 +257,10 @@ function QuoteProblem({ uuid }: { uuid: string }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const navigate = useNavigate();
+  const canWrite = useCanWrite();
   const status = useQuoteStatusQuery().data?.securities.find((s) => s.uuid === uuid);
   if (!status?.needsAttention) return null;
-  const credentials = status.state === 'needs-login' || status.state === 'needs-key';
+  const credentials = canWrite && (status.state === 'needs-login' || status.state === 'needs-key');
   return (
     <Notice
       tone="warning"
@@ -580,7 +582,10 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
           when: liveState.quote.when,
         })
       : !draft.dirty && liveState.gap
-        ? t(`live.gap.${liveState.gap}`)
+        ? // The notice above says it for both.
+          v.latestFeed === SAME_FEED && (liveState.gap === 'needs-login' || liveState.gap === 'needs-key')
+          ? undefined
+          : t(`live.gap.${liveState.gap}`)
         : feeds.length > 0
           ? t(liveFeed === MANUAL ? 'live.gap.manual' : canBeLive ? 'live.feedLive' : 'live.gap.end-of-day-only')
           : undefined;
@@ -747,7 +752,7 @@ function PriceTable({ security, writeLock }: { security: InstrumentMetadata; wri
           <FormField label={t('data.securities.date')} hint={exists ? t('data.securities.overwrites') : undefined}>
             {(f) => <Input {...f} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
           </FormField>
-          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} />
+          <NumberField label={t('data.securities.close', { currency: security.currency ?? '' })} value={close} onChange={setClose} positive />
           <Button type="submit" disabled={!date || closeValue === null || closeValue <= 0} busy={mutation.isPending}>
             {exists ? t('data.securities.overwrite') : t('data.securities.setPrice')}
           </Button>

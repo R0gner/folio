@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IS_DEMO_MODE, api, failWhenOffline } from '@/api/client';
+import { IS_DEMO_MODE, api, failWhenOffline, type ImportSettings } from '@/api/client';
 import type {
   Benchmark,
   BenchmarksResponse,
@@ -432,11 +432,12 @@ export function useInstrumentDetailQuery(uuid: string | undefined) {
 
 /** A security as the file has it, without live quotes: what a mask edits. */
 export function useStoredInstrumentQuery(uuid: string) {
-  const { selectedFileId, filter, currency, dateRange } = usePortfolio();
+  const { selectedFileId } = usePortfolio();
   const { authenticated } = useAuth();
   return useQuery({
-    queryKey: ['instrument-stored', selectedFileId, uuid, filter, currency, dateRange.from, dateRange.to],
-    queryFn: () => api.getInstrumentDetail(selectedFileId!, uuid, { filter, from: dateRange.from, to: dateRange.to, currency }),
+    queryKey: ['instrument-stored', selectedFileId, uuid],
+    // Everything stored, whatever period the charts show.
+    queryFn: () => api.getInstrumentDetail(selectedFileId!, uuid, { from: '1900-01-01' }),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
@@ -1059,8 +1060,7 @@ export function useImportMutation() {
       files: File[];
       preset?: CsvImportPreset;
       dryRun: boolean;
-      portfolioUuid?: string;
-      accountUuid?: string;
+      settings?: ImportSettings;
       items?: string[];
       onFile?: (progress: ImportFileProgress) => void;
     }) => {
@@ -1070,8 +1070,7 @@ export function useImportMutation() {
           file: params.files[0],
           preset: params.preset,
           dryRun: params.dryRun,
-          portfolioUuid: params.portfolioUuid,
-          accountUuid: params.accountUuid,
+          settings: params.settings,
           items: params.items,
           source: 'web-ui',
           language,
@@ -1080,8 +1079,7 @@ export function useImportMutation() {
       return api.importPdf(selectedFileId, {
         files: params.files,
         dryRun: params.dryRun,
-        portfolioUuid: params.portfolioUuid,
-        accountUuid: params.accountUuid,
+        settings: params.settings,
         items: params.items,
         source: 'web-ui',
         onFile: params.onFile,

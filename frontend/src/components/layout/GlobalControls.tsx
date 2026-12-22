@@ -38,14 +38,15 @@ function FilterControls({ filters }: { filters: boolean }) {
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      {/* The names give way when the bar is full, so that no button behind them leaves the screen. */}
+      <div className="flex min-w-0 items-center gap-2">
         {fileSwitcher && (
           <Select value={selectedFileId} onValueChange={setSelectedFileId} disabled={unsaved}>
             <SelectTrigger
               size="sm"
               aria-label={t('controls.portfolioFile')}
               title={unsaved ? t('controls.fileLockedUnsaved') : undefined}
-              className="max-w-24 lg:max-w-[170px]"
+              className="min-w-0 max-w-24 lg:max-w-[170px]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -66,7 +67,7 @@ function FilterControls({ filters }: { filters: boolean }) {
             size="sm"
             aria-label={t('controls.depotFilter')}
             title={depotFilter === 'all' ? undefined : (nameOf(depotFilter) ?? undefined)}
-            className="max-w-28 lg:max-w-[200px]"
+            className="min-w-0 max-w-28 lg:max-w-[200px]"
           >
             <SelectValue placeholder={t('controls.allDepots')} />
           </SelectTrigger>
@@ -81,7 +82,7 @@ function FilterControls({ filters }: { filters: boolean }) {
         </>
         )}
       </div>
-      <div className="h-4 w-px bg-border" aria-hidden="true" />
+      <div className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
     </>
   );
 }
@@ -96,27 +97,33 @@ export function SettingsControls({ layout, onOpenImport, scope = 'analysis' }: C
   const isMobile = layout === 'mobile';
 
   const failedCount = refreshMutation.data?.failedSecurities ?? 0;
+  // Not asked at all: no failure, but no new prices either.
+  const lockedCount = refreshMutation.data?.missingCredentials ?? 0;
   const refresh = refreshMutation.isPending
     ? 'busy'
     : refreshMutation.isError
       ? 'failed'
       : refreshMutation.isSuccess
-        ? failedCount > 0 ? 'partial' : 'done'
+        ? failedCount + lockedCount > 0 ? 'partial' : 'done'
         : 'idle';
   const refreshLabel = {
     busy: t('controls.refreshingQuotes'),
     failed: t('controls.quotesRefreshFailed'),
-    partial: t('controls.quotesPartlyRefreshed', { count: failedCount }),
+    partial: [
+      failedCount > 0 && t('controls.quotesPartlyRefreshed', { count: failedCount }),
+      lockedCount > 0 && t('controls.quotesNotAsked', { count: lockedCount }),
+    ].filter(Boolean).join(', '),
     done: t('controls.quotesRefreshed'),
     idle: t('controls.refreshQuotes'),
   }[refresh];
   const refreshDetail = refresh === 'failed' ? errorMessage(refreshMutation.error) : undefined;
   // The label stays fixed so the header never jumps; the state shows in the icon, tooltip and status line.
-  // Only a failure keeps its text visible: that is the state that must stand out.
+  // Only a failure keeps its text visible: that is the state that must stand out. The full-width phone button has
+  // no tooltip and room for every state.
   const refreshTitle = refresh === 'idle' ? refreshLabel : [refreshLabel, refreshDetail].filter(Boolean).join(': ');
 
   return (
-    <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex items-center gap-2')}>
+    <div className={cn(isMobile ? 'flex flex-col gap-4' : 'flex shrink-0 items-center gap-2')}>
       {/* Import PDF / CSV (disabled in demo / read-only mode, never hidden on portfolio pages) */}
       {onOpenImport && scope !== 'app' && (
         <Button
@@ -157,7 +164,7 @@ export function SettingsControls({ layout, onOpenImport, scope = 'analysis' }: C
           <RefreshCw className="h-3.5 w-3.5" />
         )}
         <span className={cn(!isMobile && 'hidden xl:inline', refresh === 'failed' && 'text-negative')}>
-          {refresh === 'failed' ? refreshLabel : t('controls.refreshQuotes')}
+          {refresh === 'failed' || isMobile ? refreshLabel : t('controls.refreshQuotes')}
         </span>
       </Button>
       )}
@@ -190,7 +197,7 @@ export function GlobalControls({ layout, onOpenImport, scope = 'analysis' }: Con
       className={cn(
         layout === 'mobile'
           ? 'flex flex-col gap-4'
-          : 'flex items-center gap-2 lg:gap-3 justify-end',
+          : 'flex min-w-0 items-center gap-2 lg:gap-3 justify-end',
       )}
     >
       {layout === 'desktop' && scope !== 'app' && <FilterControls filters={scope === 'analysis'} />}

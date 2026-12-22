@@ -600,7 +600,7 @@ The figures of PP's risk widgets and its drawdown chart, measured on the accumul
 - `longestDrawdown` runs from a high to the next higher one, `longestRecovery` from a low to the next high; `open` = still going on at `to`. Both, and the `maxDrawdown*` dates, are `null` without any loss. `maxDrawdownRecovered` is `null` until the old high is reached again.
 - `currentDrawdown` is the last value of `series`. PP's widget shows 0 % instead when the return never was above 0 in the period.
 - `volatility` and `semiVolatility` cover the length of the period (PP's "Volatility"), `volatilityAnnualized` one year. They and `sharpeRatio` are `null` with fewer than two trading days to measure.
-- `sharpeRatio` = (IRR − `riskFreeRate`) / `volatilityAnnualized`. `riskFreeRate` is stored in the portfolio file (set in PP desktop), 0 when it has none.
+- `sharpeRatio` = (IRR − `riskFreeRate`) / `volatilityAnnualized`. `riskFreeRate` is stored in the portfolio file (`file.update riskFreeRate`, or the file's settings in PP desktop), 0 when it has none.
 - `highestValue` is the largest total value in the period, deposits included: PP's "All Time High" widget. `belowHighestValue` is the distance of the last total value to it, so a removal counts too (unlike `currentDrawdown`); `null` while the value never was above 0.
 - Without any holding in the period every figure except `riskFreeRate` is `null` and `series` is empty.
 
@@ -724,7 +724,7 @@ Query params: `filter`, `from`, `to`, `currency`.
 }
 ```
 
-`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
+`position` always covers all time up to today (like Holdings: cost basis = purchase cost); `from`/`to` only select `prices` (from the start day on, the value the period starts from; the latest quote ends the list like PP's price chart, and without `from` a security that has no bookings gets its whole history) and `transactions` (from the day after it). `price` is the booked amount per share in the transaction currency (fees and taxes included). `grossPricePerShare` is the execution price as PP shows it (gross value per share, fees and taxes excluded, forex unit honored) in the security's quote currency; it is set for depot bookings with shares (buy, sell, deliveries) and `null` otherwise. The price chart places trade markers at it. `security.currency` is `null` for securities without currency (PP indices such as `Dax`); their detail loads like any other (`grossPricePerShare` stays `null`).
 
 ---
 
@@ -1049,6 +1049,8 @@ A `filter` of depots, accounts or grouped accounts lists the real bookings with 
 `exDate` is the ex-dividend date of a dividend; `bookingSource` says where the booking comes from (PP's "source", e.g. the
 imported file). Account statements and the bookings of a security carry both, too.
 `note` is the user's note; `externalId` is the `[ref:…]` marker stored with it in the PP note (not part of `note`).
+`accountUuid` / `accountName` name the cash account a booking moves money on; they are `null` for deliveries and depot
+transfers, which move none.
 `crossTransactionUuid` / `counterpartyUuid` / `counterpartyName` describe the other side of a coupled entry
 (cash side of a buy, other account of a transfer, other depot of a security transfer). Both uuids can be
 passed to `transaction.update` and `transaction.delete`. Buys and sells are listed once (depot side, with
@@ -1158,7 +1160,7 @@ Response (`200 OK`):
   "missingCredentials": 0
 }
 ```
-`updatedSecurities` counts securities with a new closing price or latest quote. `skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, ones whose quote source has no API key / PP login in Folio, and ones edited during the download. `missingCredentials` counts securities with such a source for either feed; that source is not asked and appears in the notices, the other feed still loads. A security with a failed feed counts in `failedSecurities`, also when it brought some prices or the other feed did. Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
+`updatedSecurities` counts securities with a new closing price or latest quote. `skippedSecurities` counts every security the refresh did not fetch: retired ones, ones without a feed or with the manual feed, ones whose quote source has no API key / PP login in Folio, and ones edited during the download. `missingCredentials` counts securities somebody needs prices for (as `needsAttention` in the quote status) with such a source for either feed; that source is not asked and appears in the notices, the other feed still loads. A security with a failed feed counts in `failedSecurities`, also when it brought some prices or the other feed did. Error texts in `errors[]` (and in the log and notices) have stored API keys masked (`••••1234`).
 
 ### `GET /api/v1/files/{id}/live`
 Value and change of the last trading day with live quotes. Query: `filter`, `currency` (as for the overview), `securities` (comma-separated uuids to load besides the held ones, e.g. of a watchlist), `focus` (uuid of the one security whose quote is loaded every minute). Unknown uuids are ignored. The answer comes at once with the quotes there are; only this request makes Folio load any, so the first answer usually says `refreshing`.
@@ -1239,7 +1241,7 @@ PP core fetches all prices; Folio only hands it credentials, stored in `<dataDir
 | `POST /api/v1/quote-sources/pp/logout` | | status |
 
 ### `GET /api/v1/notices` (UI: "Meldungen" / Alerts)
-Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT), `search-source-failed` (a source with a stored key failed `count` ≥ 3 searches in a row, `detail` = its last error; gone after the next search that works or a key change), `file-unreadable` (a loaded file changed on disk and no longer parses; `sourceName` = file name, `detail` and `items[0].detail` = the parse error, `items[0].fileId`; Folio keeps serving the last loaded state, writes answer `409 file-unreadable`; gone once the file loads again). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
+Two levels, like a log: `notices` are **warnings** computed from the current state (never stored or dismissed): `{id,kind,severity:"warning",count,sourceId,sourceName,detail,action,message,items[{name,detail,fileId,securityUuid}]}` (`items` at most 50). Kinds: `quote-source-missing` (`detail` = `account`|`api_key`, `items` = securities that need the login/key and whose prices count: held, watched, in an active savings plan or an exchange rate), `quote-source-expired`, `quote-key-rejected`, `quote-refresh-failed` (per feed, `items` = affected securities with their error), `quote-feed-discontinued` (PORTFOLIO-REPORT), `search-source-failed` (a source with a stored key failed `count` ≥ 3 searches in a row, `detail` = its last error; gone after the next search that works or a key change), `file-unreadable` (a loaded file changed on disk and no longer parses; `sourceName` = file name, `detail` and `items[0].detail` = the parse error, `items[0].fileId`; Folio keeps serving the last loaded state, writes answer `409 file-unreadable`; gone once the file loads again). `errorLog` are **errors**: unexpected backend failures (500s, crashes inside PP core, failing background jobs), grouped by place + exception + first frame: `{id,where,type,message,count,firstAt,lastAt,resolved,stackTrace}`, persisted in `<dataDir>/logs/errors.json`, open until marked done, reopened when they recur. Plus `warnings`/`errors` counts. MCP: `folio_list_notices`.
 
 - `POST /api/v1/notices/errors/{id}/resolve` marks one error done; `POST /api/v1/notices/errors/resolve` all. Both return the list.
 
@@ -1301,7 +1303,7 @@ Supported `type` values:
 - Portfolio-only: `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` (`PortfolioTransaction`)
 - Account-only: `DEPOSIT`, `REMOVAL`, `DIVIDENDS`, `INTEREST`, `INTEREST_CHARGE`, `TAXES`, `TAX_REFUND`, `FEES`, `FEES_REFUND` (`AccountTransaction`, optional `securityUuid`, `shares`, `taxes`, `fees` — as in PP, `taxes` units are allowed on `DIVIDENDS` and `INTEREST`, `fees` units on `DIVIDENDS` only). `FEES_REFUND` is PP core's name and what reads return; `FEE_REFUND` is accepted as an alias. Type names are case-insensitive; an unknown type is `422` listing the supported ones.
 - Every given reference (`portfolioUuid`, `accountUuid`, `securityUuid`, ...) must exist, also where the type does not use it (`422 Unknown portfolioUuid`).
-- `amount`, `fees`, `taxes` are stored with 2 decimals, `shares` with 8: a non-zero value that rounds to 0 there, or one too large for PP to store, is `422` instead of being changed.
+- `amount`, `fees`, `taxes` are stored with 2 decimals, `shares` with 8: a non-zero value that rounds to 0 there, or one too large for PP to store, is `422` instead of being changed. A negative `amount`, `shares`, `fees`, `taxes` or `fxRate` is `422` too: the type says which way the money goes.
 - Cash transfer: `TRANSFER` (`AccountTransferEntry` with `fromAccountUuid` -> `toAccountUuid`; no `fees`/`taxes`). `amount`/`currency` are in the source account's currency. Between accounts of different currencies `fxRate` is required (target currency per 1 unit of source currency; target amount = `amount × fxRate`).
 - Depot transfer: `SECURITY_TRANSFER` (`PortfolioTransferEntry` with `portfolioUuid` -> `toPortfolioUuid`, `securityUuid`, `shares`, `amount` = value moved)
 
@@ -1749,10 +1751,16 @@ Content-Type: `multipart/form-data`
 - Query or form params:
   - `dryRun`: boolean (default `true`; OR-combined between query and form)
   - `portfolioUuid`: optional target depot UUID (defaults to first active portfolio)
-  - `accountUuid`: optional target cash account UUID (defaults to target portfolio's reference account or first active account)
+  - `accountUuid`: optional target cash account UUID for bookings in its currency; see `accounts` below
   - `skipDuplicates`: boolean (default `true`)
   - `items`: optional, comma-separated `items[].id` of a dry run. Imports exactly these, also duplicates, and ignores
     `skipDuplicates`; an empty value imports none; missing means every item
+  - `targets`: optional JSON array `[{"document","bank","portfolioUuid","accountUuids"}]` for documents that go elsewhere:
+    `document` is `files[].document`, `bank` is `files[].extractorLabel` of a dry run. The entry naming the document counts,
+    then the one naming its bank, then `portfolioUuid`/`accountUuid`. Not a JSON array: `400`
+  - `convertToDelivery`: boolean (default `false`), books purchases and sales as deliveries, without a cash account
+  - `removeDividends`: boolean (default `false`), adds a withdrawal of the same amount to every dividend
+  - `importNotes`: boolean (default `true`), keeps the notes of the documents
   - `source`: optional audit actor label (default `"pdf-import"`)
   - `stream`: boolean (default `false`, dry run only). Answers `application/x-ndjson`: one line
     `{"type":"file","progress":{"index","done","total","file":ImportFileResult}}` per document as soon as it
@@ -1776,12 +1784,15 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
   "skippedDuplicates": 1,
   "files": [
     {
+      "document": "9f2c41d07b3e",
       "filename": "scalable-buy-2026-03.pdf",
       "extractorLabel": "Baader Bank / Scalable Capital",
       "csvType": null,
       "itemCount": 2,
       "errors": [],
-      "problems": []
+      "problems": [],
+      "portfolioUuid": "…",
+      "accounts": [{ "currency": "EUR", "accountUuid": "…" }]
     }
   ],
   "items": [
@@ -1804,7 +1815,10 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
       "duplicate": false,
       "duplicateReason": null,
       "sameDocumentAs": null,
-      "warnings": []
+      "warnings": [],
+      "portfolioUuid": "…",
+      "accountUuid": "…",
+      "missingTarget": null
     }
   ]
 }
@@ -1814,7 +1828,9 @@ Response (`200 OK` on `dryRun=true`, `201 Created` on `dryRun=false`):
 
 `newSecurity` marks items whose security the file does not have (PP looks for the ISIN, ticker, WKN and name): booking them creates it from the document's data. Create it before (`instrument.create`, `instrument.createFromSearch`) with the item's ISIN and the import books on that one.
 
-`id` names an item by the content of its document and its position in it, so it stays the same when other files join or leave the batch. `importable` is `false` when PP reports an error for the item, as in its import review (e.g. a booking in USD for an account in EUR; `warnings` has PP's message), and for `sameDocumentAs`. Such items are never booked; naming one in `items`, or an id the documents do not have, is `422` `import-preview-outdated` and imports nothing. A new security is created only when an imported booking needs it.
+A booking goes to an account in its own currency: the one given for it, else the depot's reference account, else the first active account in that currency. `files[].accounts` lists that account for every currency of the document, `null` when there is none. An item's `portfolioUuid` and `accountUuid` say where it goes (`null`: it needs none; an account or depot named by a CSV row comes first). `missingTarget` (`account`, `depot`) marks items without a possible target; they are not `importable`.
+
+`id` names an item by the content of its document and its position in it, so it stays the same when other files join or leave the batch. `importable` is `false` when PP reports an error for the item, as in its import review (`warnings` has PP's message), when `missingTarget` is set, and for `sameDocumentAs`. Such items are never booked; naming one in `items`, or an id the documents do not have, is `422` `import-preview-outdated` and imports nothing. A new security is created only when an imported booking needs it.
 
 `duplicate` marks items PP recognises as already booked (`duplicateReason` is PP's message); they are skipped while `skipDuplicates` is on. A file byte-identical to an earlier file of the same request carries `sameDocumentAs` (the earlier file name, `duplicateReason` "Same document as ...") on every item: those items are `duplicate` and never booked, whatever `skipDuplicates` says.
 
@@ -1831,6 +1847,7 @@ Content-Type: `multipart/form-data`
   - `skipDuplicates`: boolean (default `true`)
   - `items`: optional, comma-separated `items[].id` of a dry run. Imports exactly these, also duplicates, and ignores
     `skipDuplicates`; an empty value imports none; missing means every item
+  - `targets`, `convertToDelivery`, `removeDividends`, `importNotes`: as for PDF
   - `source`: optional audit actor label (default `"csv-import"`)
   - `numberFormat`: optional, `1.234,56` (decimal comma) or `1,234.56` (decimal point); overrides the
     detection below for every amount column. Any other value is `422`.
@@ -1927,7 +1944,7 @@ Response `200`:
 
 | Operation | Input (see `GET /api/v1/operations` for the schema) |
 |---|---|
-| `file.update` | `baseCurrency` (only while the file has no transactions) |
+| `file.update` | `baseCurrency` (only while the file has no transactions), `riskFreeRate` (ratio per year greater than -1 and at most 1, `0.02` = 2 %; the client property PP desktop uses for its Sharpe ratio) |
 | `account.create` | `name` (unique), `currency` (default base currency), `note` |
 | `account.update` | `uuid`, `name`, `currency` (only without transactions), `note`, `retired` |
 | `account.delete` | `uuid` (only without transactions and when no depot references it) |
@@ -1974,8 +1991,8 @@ Response `200`:
 | `attributeType.update` | `id`, `target` (optional: `SECURITY`, `ACCOUNT`, `DEPOT`, `PLAN`), `name`, `columnLabel`. PP's built-in `logo` uses one id for several targets: an id that exists for more than one target needs `target`, else `422` naming the targets |
 | `attributeType.delete` | `id`, `target` (as in update; its values are removed everywhere) |
 | `attributes.set` | `uuid` (security, cash account, depot) or `plan` (name), `values` (type id → value, `null` removes) |
-| `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates` |
-| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates` |
+| `import.pdf` | `files[]` (`filename`, base64 `bytes`), `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
+| `import.csv` | `file`, `preset`, `numberFormat`, `language`, `portfolioUuid`, `accountUuid`, `skipDuplicates`, `items`, `targets[]`, `convertToDelivery`, `removeDividends`, `importNotes` |
 
 Refs are also substituted in object keys, so `attributes.set` can use `{"values": {"$ter": 0.002}}`.
 

@@ -110,6 +110,12 @@ public class PortfolioWriteAdapter {
                 validationErrors.add("transactions[" + i + "]: 'amount' must be >= 0");
                 continue;
             }
+            // PP has no negative units: they would be dropped and the price per share rewritten.
+            String negative = negativeField(item);
+            if (negative != null) {
+                validationErrors.add("transactions[" + i + "]: '" + negative + "' must be >= 0");
+                continue;
+            }
 
             String typeStr = canonicalType(item.type());
             String extId = trimToNull(item.externalId());
@@ -194,6 +200,14 @@ public class PortfolioWriteAdapter {
         }
 
         return new BatchTransactionCoreResult(created, skipped, warnings);
+    }
+
+    private static String negativeField(CreateTransactionItem item) {
+        if (item.shares() != null && item.shares() < 0) return "shares";
+        if (item.fees() != null && item.fees() < 0) return "fees";
+        if (item.taxes() != null && item.taxes() < 0) return "taxes";
+        if (item.fxRate() != null && item.fxRate() < 0) return "fxRate";
+        return null;
     }
 
     private record PreparedWrite(

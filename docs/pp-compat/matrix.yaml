@@ -767,7 +767,7 @@ features:
   view:
     status: done
     since: 0.4.0
-    note: 'Verwaltung → Wertpapiere: Quelle, letzter Kurstag und Status je Wertpapier, Filter „Braucht Aufmerksamkeit“ (nur gehaltene, beobachtete, im Sparplan bespielte und Wechselkurse); Fehlertext im Kurse-Tab'
+    note: 'Verwaltung → Wertpapiere: Quelle, letzter Kurstag und Status je Wertpapier, Filter „Ohne neue Kurse“ (nur gehaltene, beobachtete, im Sparplan bespielte und Wechselkurse); Fehlertext im Kurse-Tab'
     history:
     - v: 0.2.8
       status: partial
@@ -1746,7 +1746,7 @@ features:
   edit:
     status: partial
     since: 0.2.7
-    note: Drag & Drop, Depot/Konto vorgewählt; Einträge einzeln wählbar; keine Bearbeitung der Positionen, eine Bank und ein Ziel je Lauf
+    note: Drag & Drop, Depot/Konto vorgewählt; Einträge einzeln wählbar; mehrere Banken je Lauf, Depot und Konten je Bank oder Datei; keine Bearbeitung der Positionen
   api:
     status: done
     since: 0.2.7
@@ -1769,12 +1769,12 @@ features:
   edit:
     status: partial
     since: 0.2.1
-    note: Vorschau, ein Zieldepot/-konto für den ganzen Import, ab 0.2.7 Datei entfernen; Einträge einzeln wählbar (Duplikate abgewählt, Fehler gesperrt wie in PP); keine Optionen (Einlieferung, Entnahme für Dividende),
-      keine Wertpapierzuordnung
+    note: Vorschau, Depot und ein Konto je Währung, je Bank oder Datei; Einträge einzeln wählbar (Duplikate abgewählt, Fehler gesperrt wie in PP); Optionen Einlieferung statt Kauf, Dividende entnehmen, Notizen;
+      Gegenkonto von Umbuchungen automatisch; keine Wertpapierzuordnung
   api:
     status: partial
     since: 0.2.1
-    note: dryRun, skipDuplicates, items (einzelne Einträge), portfolioUuid/accountUuid (MCP import.pdf/csv ab 0.2.8); keine Optionen
+    note: dryRun, skipDuplicates, items (einzelne Einträge), targets (Depot/Konten je Dokument oder Bank), convertToDelivery, removeDividends, importNotes; keine Wertpapierzuordnung
   sources:
   - 'handbuch: en/reference/file/import/pdf-import.md'
   - 'client: ReviewExtractedItemsPage, ImportController'
@@ -2841,13 +2841,13 @@ features:
     status: done
     since: 0.4.0
   edit:
-    status: open
-    since: null
-    note: risikofreier Zins (Client-Property)
-  api:
-    status: partial
+    status: done
     since: 0.4.0
-    note: risikofreier Zins aus der Datei lesbar, nicht änderbar
+    note: risikofreier Zins im Abschnitt Risiko änderbar (Client-Property)
+  api:
+    status: done
+    since: 0.4.0
+    note: file.update riskFreeRate
   sources:
   - 'handbuch: en/reference/view/reports/performance/dashboard.md'
   - 'client: WidgetFactory.SHARPE_RATIO, EditClientPropertiesDialog'

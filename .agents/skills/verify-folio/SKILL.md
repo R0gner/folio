@@ -78,7 +78,7 @@ Core harness commands:
 
 Stable handles (see `frontend/src/lib/routes.ts` and `frontend/src/i18n/en.json` when in doubt):
 - Sidebar group `Portfolio`: `"Overview"`, `"Holdings"`, `"Transactions"`, `"Accounts & Depots"`, `"Watchlist"`. Group `Analysis`: `"Allocation"`, `"Dividends"`, `"Trades"`. Pinned footer: `"Alerts"`, `"Log"`, `"Settings"`.
-- Top bar (Desktop): `"Accounts & depots"` filter, `"Category"` filter (only with taxonomies), file switcher (only with >1 file), `"Import"`, `"Refresh EoD quotes"`. Mobile: `"Filters"` opens the filter sheet.
+- Top bar (Desktop): `"Accounts & depots"` filter, `"Category"` filter (only with taxonomies), file switcher (only with >1 file), `"Import"`, `"Refresh quotes"`. Mobile: `"Filters"` opens the filter sheet.
 - Settings (`/settings`): tabs `"General"` (theme, language, reporting currency), `"Quote sources"`, `"Rules"`.
 - Overview chart controls: `"Return (%)"`, `"Value"`, `"1M"`, `"YTD"`, `"1Y"`, `"3Y"`, `"5Y"`, `"Max"`, `"Custom period"`.
 

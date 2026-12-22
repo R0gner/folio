@@ -32,6 +32,31 @@ import org.junit.jupiter.api.Test;
 /** Verifies security detail master data and retired flag against direct PP core Security fields. */
 class InstrumentMasterDataTest {
 
+    /** A watched security: its only stored price is older than the file's first booking, its latest quote newer. */
+    @Test
+    void maxShowsEveryPriceOfASecurityWithoutBookingsAndEndsAtTheLatestQuote() {
+        Client client = new Client();
+        client.setBaseCurrency("EUR");
+        Account cash = new Account("Cash");
+        cash.setCurrencyCode("EUR");
+        cash.addTransaction(new name.abuchen.portfolio.model.AccountTransaction(LocalDateTime.of(2020, 1, 2, 0, 0), "EUR",
+            Values.Amount.factorize(100), null, name.abuchen.portfolio.model.AccountTransaction.Type.DEPOSIT));
+        client.addAccount(cash);
+        Security sec = new Security("Index", null);
+        sec.addPrice(new SecurityPrice(LocalDate.of(2018, 1, 2), Values.Quote.factorize(24_824)));
+        sec.setLatest(new name.abuchen.portfolio.model.LatestSecurityPrice(LocalDate.of(2021, 1, 8), Values.Quote.factorize(31_097.97)));
+        client.addSecurity(sec);
+
+        LocalDate end = LocalDate.of(2026, 1, 1);
+        PortfolioClientAdapter adapter = new PortfolioClientAdapter();
+        InstrumentDetail max = adapter.computeInstrumentDetail("test", client, sec.getUUID(), "all", null, end, "EUR").orElseThrow();
+        assertEquals(sec.getPricesIncludingLatest().stream().map(SecurityPrice::getDate).toList(),
+            max.prices().stream().map(p -> p.date()).toList());
+        InstrumentDetail year = adapter.computeInstrumentDetail(
+            "test", client, sec.getUUID(), "all", LocalDate.of(2020, 6, 1), end, "EUR").orElseThrow();
+        assertEquals(1, year.prices().size(), "a chosen period keeps its start");
+    }
+
     @Test
     void securityDetailExposesAllMasterDataFieldsFromPpCore() {
         Client client = new Client();

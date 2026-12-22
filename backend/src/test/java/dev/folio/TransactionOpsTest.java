@@ -102,6 +102,15 @@ class TransactionOpsTest {
             JsonNode ledger = app.get("/api/v1/files/sample/accounts/" + newDepot + "/ledger");
             assertTrue(ledger.toString().contains(sec), "moved shares appear in the target depot");
 
+            // No cash moves with the shares, so neither side names a cash account.
+            int sides = 0;
+            for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {
+                if (!"xfer-1".equals(t.path("externalId").asText())) continue;
+                sides++;
+                assertTrue(t.get("accountUuid").isNull() && t.get("accountName").isNull(), t.toString());
+            }
+            assertTrue(sides > 0, "the transfer is listed");
+
             // FX transfer is visible with rate and counterparty; updating it re-books both sides
             JsonNode fx = null;
             for (JsonNode t : app.get("/api/v1/files/sample/transactions?limit=500").get("transactions")) {

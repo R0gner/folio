@@ -78,9 +78,9 @@ final class ReportSupport {
     }
 
     /**
-     * Who a transaction belongs to: the depot plus its cash account (the one a buy/sell was booked on,
-     * otherwise the depot's reference account) for portfolio transactions, the cash account for account
-     * transactions. Null for anything else.
+     * Who a transaction belongs to: the depot for portfolio transactions, for a buy or sell also the cash
+     * account it was booked on (deliveries and depot transfers move no cash, so they name none); the cash
+     * account for account transactions. Null for anything else.
      */
     record TxOwner(String source, String type, String portfolioUuid, String portfolioName,
                    String accountUuid, String accountName) {
@@ -93,7 +93,7 @@ final class ReportSupport {
                     Portfolio p = ReadOnlyPortfolio.unwrap(owner);
                     Account cash = pt.getCrossEntry() instanceof BuySellEntry e
                         ? ReadOnlyAccount.unwrap(e.getAccount())
-                        : p.getReferenceAccount();
+                        : null;
                     return new TxOwner("PORTFOLIO", pt.getType().name(), p.getUUID(), p.getName(),
                         cash != null ? cash.getUUID() : null, cash != null ? cash.getName() : null);
                 }

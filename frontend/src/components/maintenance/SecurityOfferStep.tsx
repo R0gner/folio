@@ -87,7 +87,7 @@ function OfferForm({
   const draft = useDraft<OfferChoice>(`folio.draft.${selectedFileId}.new-security.${hit.key}`, NO_CHOICE);
   const chosen = draft.values;
 
-  const listing = hit.listings.find((l) => listingId(l) === chosen.listing) ?? hit.listings[0];
+  const listing = hit.listings.find((l) => listingId(l) === chosen.listing) ?? hit.listings.find((l) => l.offers.length > 0) ?? hit.listings[0];
   const ready = useMemo(() => listing.offers.filter((o) => o.state === 'READY').map((o) => o.id), [listing]);
   const previews = useQuotePreviews(ready);
   const offer =

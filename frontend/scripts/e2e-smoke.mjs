@@ -239,6 +239,29 @@ async function checkScrollAfterReload(page, settle, problems) {
   });
 }
 
+/** Scroll position (phone, /transactions): a mask opened from the list and scrolled leaves the list where it was. */
+async function checkScrollAfterMask(page, settle, problems) {
+  for (const y of [0, 600]) {
+    // The touch ends the restoring of an earlier position, as with a real finger.
+    const top = await page.evaluate((to) => (dispatchEvent(new Event('touchstart')), scrollTo(0, to), scrollY), y);
+    // The position is recorded in the frame after the scroll event.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    await page.getByRole('button', { name: 'More', exact: true }).evaluate((el) => el.click());
+    await page.getByRole('button', { name: 'New transaction' }).evaluate((el) => el.click(), undefined, { timeout: 3000 });
+    await page.waitForFunction(() => location.pathname === '/data/transactions/new' && document.querySelector('form'), undefined, { timeout: 3000 });
+    await settle('[aria-busy="true"]');
+    const mask = await page.evaluate(() => (scrollTo(0, document.documentElement.scrollHeight), scrollY));
+    if (!mask) problems.push('the booking mask fits the screen, so this check proves nothing');
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    await page.goBack();
+    await page.waitForFunction(() => location.pathname === '/transactions' && document.querySelector('#folio-main li [role="button"]'), undefined, { timeout: 3000 });
+    await settle('[aria-busy="true"]');
+    await page.waitForFunction((want) => Math.abs(scrollY - want) <= 1, top, { timeout: 2000 }).catch(async () => {
+      problems.push(`Back from a mask scrolled to ${mask}: the list is at ${await page.evaluate(() => scrollY)} instead of ${top}`);
+    });
+  }
+}
+
 /**
  * Reordering by touch (phone, the gallery's column sheet): dragging the first handle past the second row
  * moves that row. The sheet has to stay: its swipe down to close must leave the handle alone.
@@ -584,6 +607,7 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       }
     }
     if (phone && theme === 'dark' && route === '/transactions') {
+      if (!READ_ONLY) await checkScrollAfterMask(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
       await checkScrollAfterReload(page, settle, problems).catch((e) => problems.push(`scroll position check stuck: ${e.message}`));
       await page.goto(baseUrl + route, { waitUntil: 'load' });
       await settle('[aria-busy="true"]');
@@ -1150,7 +1174,16 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
   const results = [];
   const width = BREAKPOINT_REM.tablet * 16;
   const context = await browser.newContext({ viewport: { width, height: 1024 }, hasTouch: true, locale: 'en-US', reducedMotion: 'reduce' });
-  await context.addInitScript(([f]) => localStorage.setItem('folio.fileId', f), [fileId]);
+  await context.addInitScript(([f]) => {
+    localStorage.setItem('folio.fileId', f);
+    localStorage.setItem('folio.amounts-hidden', 'true');
+  }, [fileId]);
+  // Two files, for the switcher: with it and the eye of hidden amounts the top bar is at its fullest.
+  await context.route(/\/api\/v1\/files$/, async (route) => {
+    const response = await route.fetch();
+    const { files } = await response.json();
+    await route.fulfill({ response, json: { files: [...files, { ...files[0], id: 'second' }] } });
+  });
   const page = await context.newPage();
   const sidebar = page.locator('aside:has(nav)');
   const menu = page.getByRole('button', { name: 'Open navigation menu' });
@@ -1170,6 +1203,13 @@ async function checkTabletShell(browser, baseUrl, fileId, navRoutes) {
           .map((el) => `${el.className || 'page'} by ${el.scrollWidth - el.clientWidth}px`),
       );
       if (wide.length) problems.push(`scrolls sideways: ${wide.join(', ')}`);
+      // Long names of the chosen file, account and category must not push the buttons after them out of the bar.
+      const outside = await page.locator('header').evaluate((bar) => {
+        for (const name of bar.querySelectorAll('[role="combobox"] > span:first-child, [aria-haspopup="dialog"] > .truncate')) name.textContent = 'A name that is far too long for this bar';
+        const room = bar.clientWidth - parseFloat(getComputedStyle(bar).paddingRight) + 1;
+        return [...bar.querySelectorAll('button, a')].filter((el) => el.offsetWidth && el.getBoundingClientRect().right > room).map((el) => el.getAttribute('aria-label') ?? el.textContent);
+      });
+      if (outside.length) problems.push(`top bar buttons beyond its right end: ${outside.join(', ')}`);
       const bare = await page.locator('tr[role="link"]').evaluateAll((rows) => rows.filter((row) => !row.closest('table.table-fixed') && !row.querySelector('.lucide-chevron-right')).length);
       if (bare) problems.push(`${bare} row(s) that open a page have no chevron`);
       if (route === '/') {
@@ -1542,18 +1582,21 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     // The import knows the security from the second preview on.
     let previews = 0;
     let imported;
+    const cash = (await api(baseUrl, `/files/${fileId}/accounts`)).accounts.find((a) => a.currency === 'EUR' && !a.retired);
+    const inEuro = { portfolioUuid: null, accounts: [{ currency: 'EUR', accountUuid: cash?.uuid ?? null }] };
+    const field = (route, name) => new RegExp(`name="${name}"\\s+(\\S.*)`).exec(route.request().postData())?.[1].trim();
     const leftOut = { code: 'missing-field', line: 3, field: 'value', value: null, message: 'Line 3: Missing required field: Value' };
     await context.route(/\/api\/v1\/files\/[^/]+\/import\/csv/, (route) => {
       if (route.request().postData()?.includes('filename="empty.csv"')) {
         return route.fulfill({ status: 422, json: { type: 'about:blank', title: 'Validation failed', status: 422, detail: 'A non-empty CSV file is required.', code: 'csv-empty' } });
       }
       const commit = /name="dryRun"\s+false/.test(route.request().postData());
-      if (commit) imported = /name="items"\s+(\S+)/.exec(route.request().postData())?.[1];
+      if (commit) imported = [field(route, 'items'), field(route, 'convertToDelivery'), field(route, 'importNotes')];
       else previews++;
-      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews === 1, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [] };
+      const item = { id: 'a-1', index: 0, filename: 'a.csv', type: 'BUY', date: '2026-03-02', securityName: 'BAYER AG NA', isin: BAYER.isin, ticker: null, newSecurity: previews === 1, shares: 2, amount: 50, fees: 0, taxes: 0, currency: 'EUR', importable: true, duplicate: false, duplicateReason: null, sameDocumentAs: null, warnings: [], portfolioUuid: null, accountUuid: inEuro.accounts[0].accountUuid, missingTarget: null };
       const deposit = { ...item, type: 'DEPOSIT', securityName: null, isin: null, newSecurity: false, shares: 0 };
       const items = [item, { ...deposit, id: 'a-2', index: 1, duplicate: true }, { ...deposit, id: 'a-3', index: 2, importable: false, warnings: ['Wrong currency'] }];
-      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items } });
+      return route.fulfill({ json: { fileId, dryRun: !commit, revision: 1, backupId: null, importedCount: commit ? 2 : 0, skippedDuplicates: 0, files: [{ document: 'a', ...inEuro, filename: 'a.csv', extractorLabel: 'Account Transactions', csvType: 'account-transaction', itemCount: 3, errors: [leftOut.message], problems: [leftOut] }], items } });
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: /^Import/ }).click();
@@ -1582,10 +1625,36 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await missing.waitFor({ state: 'detached' });
     expect('import back on its page', (await position()).path, before.path);
     expect('what was ticked is kept over the search', await ticked(), 'true,true,true');
+    await dialog.getByText('Options', { exact: true }).click();
+    await dialog.getByRole('switch', { name: 'Book purchases and sales as deliveries' }).click();
+    await waitUntil(() => previews === 3, { label: 'the preview with deliveries' });
     await dialog.getByRole('button', { name: /^Import 2 / }).click();
     await dialog.getByText('2 transactions imported · 1 left out').waitFor();
-    expect('imported items', imported, 'a-1,a-2');
+    expect('imported items and options', imported, ['a-1,a-2', 'true', 'true']);
     await dialog.getByRole('button', { name: 'Done' }).click();
+    await dialog.waitFor({ state: 'detached' });
+
+    // Two banks in one import: a target each, and one more for a single file of the first.
+    let targets;
+    await context.route(/\/api\/v1\/files\/[^/]+\/import\/pdf/, (route) => {
+      targets = JSON.parse(field(route, 'targets')).map((t) => t.document ?? t.bank);
+      const files = [['b', 'Bank B'], ['c', 'Bank B'], ['d', 'Bank D']].map(([document, extractorLabel]) => ({ document, ...inEuro, filename: `${document}.pdf`, extractorLabel, csvType: null, itemCount: 1, errors: [], problems: [] }));
+      const response = { fileId, dryRun: true, revision: 1, backupId: null, importedCount: 0, skippedDuplicates: 0, files, items: [] };
+      return route.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify({ type: 'result', response })}\n` });
+    });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: /^Import/ }).click();
+    await dialog.locator('input[type="file"]').setInputFiles(['b', 'c', 'd'].map((n) => ({ name: `${n}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from(n) })));
+    await dialog.getByRole('region', { name: 'Bank D' }).waitFor();
+    await dialog.getByRole('combobox', { name: 'Separate target for a file' }).click();
+    await page.getByRole('option', { name: 'c.pdf' }).click();
+    await dialog.getByRole('region', { name: 'c.pdf' }).waitFor();
+    await waitUntil(() => targets?.includes('c'), { label: 'the preview with a target for one file' });
+    await axe();
+    await dialog.getByRole('button', { name: 'Shared target' }).click();
+    await dialog.getByRole('region', { name: 'c.pdf' }).waitFor({ state: 'detached' });
+    expect('import on after "Shared target" sends no target for the file', targets.includes('c'), false);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     await dialog.waitFor({ state: 'detached' });
 
     await page.goto(`${baseUrl}/data/securities`, { waitUntil: 'load' });
@@ -1616,11 +1685,16 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     expect('quote source once all answered', await chosenSource(), 'YAHOO~SLNT.DE');
 
     // A new source for a security of the file: only venues in its currency, then back to its quotes.
-    const { currency } = (await api(baseUrl, `/files/${fileId}/instruments?limit=500`)).instruments.find((i) => i.uuid === created);
+    const { currency, priceCount } = (await api(baseUrl, `/files/${fileId}/instruments?limit=500`)).instruments.find((i) => i.uuid === created);
     const venues = BAYER.listings.filter((l) => l.currency === currency);
     if (venues.length > 1) {
       const quotesTab = `${baseUrl}/data/securities/${created}?tab=quotes`;
+      // The table lists every stored price (its first 50 rows), whatever period the charts show.
+      await page.evaluate(() => [localStorage, sessionStorage].forEach((s) => s.setItem('folio.timeframe', JSON.stringify('1M'))));
       await page.goto(quotesTab, { waitUntil: 'load' });
+      const prices = page.getByRole('button', { name: /^Edit price of/ });
+      await prices.first().waitFor();
+      expect('stored prices listed', await prices.count(), Math.min(50, priceCount));
       const tab = await position();
       await page.getByRole('button', { name: 'Find a matching source' }).click();
       await page.getByRole('radiogroup', { name: 'Trading venue' }).waitFor();

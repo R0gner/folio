@@ -42,7 +42,9 @@ class QuoteSourcesTest {
         // PP's sample symbols work without login; one real symbol on the PP feed needs it.
         Path fixture = Path.of(System.getProperty("folio.fixtures.dir", "../fixtures"), "sample.xml");
         Files.writeString(dataDir.resolve("sample.xml"), Files.readString(fixture)
-            .replace("<tickerSymbol>IQQY.DE</tickerSymbol>", "<tickerSymbol>IQQY.XX</tickerSymbol>"));
+            .replace("<tickerSymbol>IQQY.DE</tickerSymbol>", "<tickerSymbol>IQQY.XX</tickerSymbol>")
+            // Neither held nor watched: nobody misses its prices.
+            .replace("<tickerSymbol>DTG.DE</tickerSymbol>", "<tickerSymbol>DTG.XX</tickerSymbol>"));
         try (TestApp app = TestApp.start(dataDir)) {
             JsonNode notices = app.get("/api/v1/notices");
             JsonNode pp = find(notices, "quote-source-missing:PP");

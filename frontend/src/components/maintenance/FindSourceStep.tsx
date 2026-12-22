@@ -85,7 +85,8 @@ function Search({ security, leave }: { security: InstrumentMetadata; leave: () =
   const query = useSearchHitQuery(fileHitKey(security.uuid));
   const report = query.isPlaceholderData ? undefined : query.data;
   const incomplete = report && report.sources.some(isSilent) && <SilentSources report={report} query={query} />;
-  const hit = report && { ...report.hit, listings: listingsIn(report.hit.listings, security) };
+  // A venue nobody has quotes for leaves nothing to choose here.
+  const hit = report && { ...report.hit, listings: listingsIn(report.hit.listings, security).filter((l) => l.offers.length > 0) };
   if (hit?.listings.length) return <OfferForm security={security} hit={hit} incomplete={incomplete} leave={leave} />;
   return (
     <Frame security={security}>
@@ -95,7 +96,7 @@ function Search({ security, leave }: { security: InstrumentMetadata; leave: () =
         errorClassName="px-3.5 pb-4 md:px-5"
       >
         {() => (
-          <EmptyState title={security.currency ? t('findSource.noneIn', { currency: security.currency }) : t('newSecurity.noVenue')} />
+          <EmptyState title={security.currency ? t('findSource.noneIn', { currency: security.currency }) : t('findSource.none')} />
         )}
       </QueryState>
       {incomplete && <div className="px-3.5 pb-4 md:px-5">{incomplete}</div>}

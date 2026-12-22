@@ -1,5 +1,5 @@
 import type { Change, TransactionDraft } from '@/api/types';
-import { formatNumberInput, parseNumber } from './numberInput';
+import { formatNumberInput, numberProblem, parseNumber } from './numberInput';
 
 export { formatNumberInput, parseNumber } from './numberInput';
 
@@ -88,6 +88,10 @@ export const EMPTY_BOOKING: BookingValues = {
 
 const round = (n: number, digits: number) => Math.round(n * 10 ** digits) / 10 ** digits;
 
+/** A number that cannot be used changes no other field: the total would follow a fee of -5 or `abc` read as 0. */
+const usable = (v: BookingValues, locale: string, fields: readonly ('shares' | 'price' | 'fees' | 'taxes' | 'fxRate' | 'amount')[]) =>
+  fields.every((field) => numberProblem(v[field], locale) === null);
+
 /** Gross value in the booking currency: shares × price, converted with the exchange rate when there is one. */
 function gross(v: BookingValues, locale: string): number | null {
   const shares = parseNumber(v.shares, locale);
@@ -99,7 +103,7 @@ function gross(v: BookingValues, locale: string): number | null {
 
 /** Total as PP computes it for a trade: gross ± fees ± taxes (null while shares or price are missing). */
 export function computeAmount(v: BookingValues, locale: string): number | null {
-  if (!fieldsOf(v.type).price) return null;
+  if (!fieldsOf(v.type).price || !usable(v, locale, ['shares', 'price', 'fees', 'taxes', 'fxRate'])) return null;
   const g = gross(v, locale);
   if (g === null) return null;
   const costs = (parseNumber(v.fees, locale) ?? 0) + (parseNumber(v.taxes, locale) ?? 0);
@@ -110,7 +114,7 @@ export function computeAmount(v: BookingValues, locale: string): number | null {
 export function computePrice(v: BookingValues, locale: string): number | null {
   const amount = parseNumber(v.amount, locale);
   const shares = parseNumber(v.shares, locale);
-  if (amount === null || !shares) return null;
+  if (amount === null || !shares || !usable(v, locale, ['shares', 'fees', 'taxes', 'fxRate', 'amount'])) return null;
   const costs = (parseNumber(v.fees, locale) ?? 0) + (parseNumber(v.taxes, locale) ?? 0);
   const fx = parseNumber(v.fxRate, locale) || 1;
   const g = ADDS_COSTS.has(v.type) ? amount - costs : amount + costs;
@@ -148,6 +152,10 @@ export function fromDraft(d: TransactionDraft, locale: string): BookingValues {
 const bookingAmount = (v: BookingValues, locale: string) =>
   v.type === 'SECURITY_TRANSFER' && !v.amount.trim() ? 0 : parseNumber(v.amount, locale);
 
+/** Deliveries and depot transfers may carry no value; everything else books an amount above 0 (#502). */
+export const amountMayBeZero = (type: BookingType): boolean =>
+  type === 'DELIVERY_INBOUND' || type === 'DELIVERY_OUTBOUND' || type === 'SECURITY_TRANSFER';
+
 /** Field that blocks saving, or null when the form is complete (the server validates everything again). */
 export function missingField(v: BookingValues, locale: string): keyof BookingValues | null {
   const f = fieldsOf(v.type);
@@ -158,16 +166,13 @@ export function missingField(v: BookingValues, locale: string): keyof BookingVal
   if (f.account && !v.accountUuid) return 'accountUuid';
   if (f.fromToAccount && !v.fromAccountUuid) return 'fromAccountUuid';
   if (f.fromToAccount && !v.toAccountUuid) return 'toAccountUuid';
-  // Every visible number field must parse: an unreadable price, fee or tax would otherwise be dropped silently.
-  const typed = (field: 'shares' | 'price' | 'fees' | 'taxes' | 'fxRate') => v[field].trim() !== '' && parseNumber(v[field], locale) === null;
+  // Every visible number field must parse and not be negative: it would otherwise be dropped silently.
   for (const field of ['shares', 'price', 'fees', 'taxes', 'fxRate'] as const) {
-    if ((field === 'fxRate' || f[field]) && typed(field)) return field;
+    if ((field === 'fxRate' || f[field]) && numberProblem(v[field], locale)) return field;
   }
   if (f.shares && groupOf(v.type).id !== 'dividend' && !(parseNumber(v.shares, locale) ?? 0)) return 'shares';
-  // '0' and '-0' parse but book nothing (#502); only deliveries and depot transfers may carry no value.
   const amount = bookingAmount(v, locale);
-  const zeroOk = v.type === 'DELIVERY_INBOUND' || v.type === 'DELIVERY_OUTBOUND' || v.type === 'SECURITY_TRANSFER';
-  if (amount === null || amount < 0 || (amount === 0 && !zeroOk)) return 'amount';
+  if (amount === null || amount < 0 || (amount === 0 && !amountMayBeZero(v.type))) return 'amount';
   return null;
 }
 

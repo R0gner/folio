@@ -52,6 +52,7 @@ import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.CrossEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
@@ -85,6 +86,11 @@ public class PortfolioImportAdapter {
             int total = uploads.size();
             List<Path> pdfs = new ArrayList<>();
             List<String> names = new ArrayList<>();
+            List<String> documents = new ArrayList<>();
+            // A byte-identical copy of an earlier document in the same batch (picked twice under two names)
+            // is the same booking for sure: its items are marked and never booked.
+            Map<String, String> firstByContent = new HashMap<>();
+            List<String> copyOf = new ArrayList<>();
             for (int i = 0; i < total; i++) {
                 UploadedFile u = uploads.get(i);
                 String safeName = sanitizeFilename(u.filename(), "upload-" + i + ".pdf");
@@ -92,6 +98,10 @@ public class PortfolioImportAdapter {
                 Files.write(pdf, u.bytes());
                 pdfs.add(pdf);
                 names.add(safeName);
+                String hash = sha256(u.bytes());
+                String earlier = firstByContent.putIfAbsent(hash, safeName);
+                copyOf.add(earlier);
+                documents.add(documentId(hash, earlier == null ? 0 : i));
             }
             // Each document gets its own assistant (PP post-processing never merges across files, so
             // every file keeps its own result). Building one instantiates every bank extractor and
@@ -101,7 +111,7 @@ public class PortfolioImportAdapter {
             int[] done = {0};
             List<FileExtraction> perFile = IntStream.range(0, total).parallel()
                 .mapToObj(i -> {
-                    FileExtraction result = extractFile(client, pdfs.get(i), names.get(i));
+                    FileExtraction result = extractFile(client, pdfs.get(i), names.get(i), documents.get(i));
                     synchronized (progressLock) {
                         onFile.accept(new ImportFileProgress(i, ++done[0], total, result.summary()));
                     }
@@ -110,19 +120,13 @@ public class PortfolioImportAdapter {
                 .toList();
             LOG.info("PDF import: extracted {} file(s) in {} ms", total, (System.nanoTime() - started) / 1_000_000);
 
-            // A byte-identical copy of an earlier document in the same batch (picked twice under two names)
-            // is the same booking for sure: its items are marked and never booked.
-            Map<String, String> firstByContent = new HashMap<>();
             List<ImportedFileSummary> fileSummaries = new ArrayList<>();
             List<ExtractedRecord> allItems = new ArrayList<>();
             for (int i = 0; i < total; i++) {
                 FileExtraction file = perFile.get(i);
-                String hash = sha256(uploads.get(i).bytes());
-                String sameAs = firstByContent.putIfAbsent(hash, names.get(i));
-                String document = documentId(hash, sameAs == null ? 0 : i);
                 fileSummaries.add(file.summary());
                 for (ExtractedRecord rec : file.records()) {
-                    allItems.add(rec.of(document, sameAs));
+                    allItems.add(rec.of(documents.get(i), copyOf.get(i)));
                 }
             }
             shareNewSecurities(client, allItems);
@@ -134,7 +138,7 @@ public class PortfolioImportAdapter {
 
     private record FileExtraction(ImportedFileSummary summary, List<ExtractedRecord> records) {}
 
-    private static FileExtraction extractFile(Client client, Path pdf, String name) {
+    private static FileExtraction extractFile(Client client, Path pdf, String name, String document) {
         File txt = pdf.resolveSibling(pdf.getFileName() + ".txt").toFile();
         Map<File, List<Exception>> errors = new HashMap<>();
         Map<Extractor, List<Extractor.Item>> items;
@@ -167,7 +171,7 @@ public class PortfolioImportAdapter {
             }
         }
         List<ImportProblem> problems = summarizePdfErrors(errors.getOrDefault(txt, List.of()));
-        return new FileExtraction(new ImportedFileSummary(name, label, null, count, problems), records);
+        return new FileExtraction(new ImportedFileSummary(document, name, label, null, count, problems), records);
     }
 
     /**
@@ -281,7 +285,7 @@ public class PortfolioImportAdapter {
             }
             int bookings = (int) items.stream().filter(it -> !(it instanceof Extractor.SecurityItem)).count();
             List<ImportedFileSummary> fileSummaries = List.of(
-                new ImportedFileSummary(safeName, extractorLabel, csvType, bookings, problems));
+                new ImportedFileSummary(document, safeName, extractorLabel, csvType, bookings, problems));
 
             return evaluateAndApply(client, records, fileSummaries, options);
         } finally {
@@ -476,48 +480,16 @@ public class PortfolioImportAdapter {
 
     private ImportCoreResult evaluateAndApply(Client client, List<ExtractedRecord> extracted,
                                               List<ImportedFileSummary> fileSummaries, ImportOptions options) {
-        Portfolio targetPortfolio = resolvePortfolio(client, options.portfolioUuid());
-        Account targetAccount = resolveAccount(client, options.accountUuid(), targetPortfolio);
         Set<String> chosen = options.items() == null ? null : Set.copyOf(options.items());
         Set<String> importableIds = new HashSet<>();
-
-        ImportAction.Context context = new ImportAction.Context() {
-            @Override
-            public Account getAccount(String currencyCode) {
-                if (targetAccount != null) return targetAccount;
-                if (currencyCode != null) {
-                    for (Account a : client.getActiveAccounts()) {
-                        if (currencyCode.equalsIgnoreCase(a.getCurrencyCode())) return a;
-                    }
-                }
-                return client.getAccounts().isEmpty() ? null : client.getAccounts().get(0);
-            }
-
-            @Override
-            public Portfolio getPortfolio() {
-                return targetPortfolio;
-            }
-
-            @Override
-            public Account getSecondaryAccount(String currencyCode) {
-                for (Account a : client.getActiveAccounts()) {
-                    if (targetAccount == null || !a.getUUID().equals(targetAccount.getUUID())) {
-                        return a;
-                    }
-                }
-                return targetAccount;
-            }
-
-            @Override
-            public Portfolio getSecondaryPortfolio() {
-                for (Portfolio p : client.getActivePortfolios()) {
-                    if (targetPortfolio == null || !p.getUUID().equals(targetPortfolio.getUUID())) {
-                        return p;
-                    }
-                }
-                return targetPortfolio;
-            }
-        };
+        ImportTargets targets = new ImportTargets(client, options);
+        Map<String, ImportTargets.Target> targetOf = new HashMap<>();
+        // Account per currency of each document, as far as its bookings leave the choice open.
+        Map<String, Map<String, Account>> accountsOf = new HashMap<>();
+        for (ImportedFileSummary file : fileSummaries) {
+            targetOf.put(file.document(), targets.of(file.document(), file.extractorLabel()));
+            accountsOf.put(file.document(), new LinkedHashMap<>());
+        }
 
         DetectDuplicatesAction dupDetector = new DetectDuplicatesAction(client);
         CheckTransactionDateAction checkDate = new CheckTransactionDateAction();
@@ -525,11 +497,12 @@ public class PortfolioImportAdapter {
         CheckCurrenciesAction checkCurrencies = new CheckCurrenciesAction();
         CheckSecurityRelatedValuesAction checkSecVals = new CheckSecurityRelatedValuesAction();
         InsertAction insertAction = new InsertAction(client);
+        insertAction.setRemoveDividends(Boolean.TRUE.equals(options.removeDividends()));
 
         Set<Security> known = securitiesOf(client);
         List<ImportedItemPreview> previews = new ArrayList<>();
         List<Extractor.Item> toInsertSecurity = new ArrayList<>();
-        List<Extractor.Item> toInsertTransactions = new ArrayList<>();
+        Map<Extractor.Item, ImportAction.Context> toInsertTransactions = new LinkedHashMap<>();
         List<String> createdUuids = new ArrayList<>();
         int skippedDuplicates = 0;
         Map<String, Integer> positions = new HashMap<>();
@@ -539,7 +512,7 @@ public class PortfolioImportAdapter {
 
         int idx = 0;
         for (ExtractedRecord rec : extracted) {
-            Extractor.Item item = rec.item();
+            Extractor.Item item = Boolean.TRUE.equals(options.convertToDelivery()) ? asDelivery(rec.item()) : rec.item();
             if (item instanceof Extractor.SecurityItem) {
                 toInsertSecurity.add(item);
                 continue;
@@ -549,23 +522,31 @@ public class PortfolioImportAdapter {
                 continue;
             }
 
+            if (Boolean.FALSE.equals(options.importNotes())) item.setNote(null);
+            ImportTargets.Target context = targetOf.get(rec.document());
+            Destination destination = Destination.of(item, context);
+            if (destination.accountCurrency() != null && item.getAccountPrimary() == null) {
+                accountsOf.get(rec.document()).putIfAbsent(destination.accountCurrency(), destination.account());
+            }
+
             String sameDocumentAs = rec.sameDocumentAs();
             // As in PP's import review: an entry with an error cannot be imported, whoever picks it.
-            boolean importable = !item.isFailure() && sameDocumentAs == null;
+            boolean importable = !item.isFailure() && sameDocumentAs == null && destination.missing() == null;
             List<String> warnings = new ArrayList<>();
             if (item.isFailure() && item.getFailureMessage() != null) {
                 warnings.add(item.getFailureMessage());
             }
 
-            // Run PP validation checks
-            for (ImportAction check : List.of(checkDate, checkTypes, checkCurrencies, checkSecVals)) {
+            // PP's checks need the accounts.
+            for (ImportAction check : destination.missing() != null ? List.<ImportAction>of()
+                : List.of(checkDate, checkTypes, checkCurrencies, checkSecVals)) {
                 ImportAction.Status st = item.apply(check, context);
                 if (st == null || st.getCode() == ImportAction.Status.Code.OK) continue;
                 if (st.getCode() == ImportAction.Status.Code.ERROR) importable = false;
                 if (st.getMessage() != null && !warnings.contains(st.getMessage())) warnings.add(st.getMessage());
             }
 
-            ImportAction.Status dupStatus = item.apply(dupDetector, context);
+            ImportAction.Status dupStatus = destination.missing() != null ? null : item.apply(dupDetector, context);
             boolean isDup = sameDocumentAs != null
                 || (dupStatus != null && dupStatus.getCode() == ImportAction.Status.Code.WARNING);
             String dupReason = sameDocumentAs != null ? "Same document as " + sameDocumentAs
@@ -575,14 +556,14 @@ public class PortfolioImportAdapter {
             if (importable) importableIds.add(id);
             if (item.getSecurity() != null) mentioned.add(item.getSecurity());
             if (wanted && importable) {
-                toInsertTransactions.add(item);
+                toInsertTransactions.put(item, context);
                 if (item.getSecurity() != null) needed.add(item.getSecurity());
             } else if (isDup) {
                 skippedDuplicates++;
             }
 
             boolean newSecurity = item.getSecurity() != null && !known.contains(item.getSecurity());
-            previews.add(toPreview(id, idx++, rec.filename(), item, newSecurity, importable, isDup, dupReason, sameDocumentAs, warnings));
+            previews.add(toPreview(id, idx++, rec.filename(), item, newSecurity, importable, isDup, dupReason, sameDocumentAs, warnings, destination));
         }
 
         List<String> refused = chosen == null ? List.of() : chosen.stream().filter(id -> !importableIds.contains(id)).sorted().toList();
@@ -596,10 +577,11 @@ public class PortfolioImportAdapter {
         // Securities first, then transactions. One whose bookings are all left out is not created either.
         for (Extractor.Item secItem : toInsertSecurity) {
             Security security = secItem.getSecurity();
-            if (needed.contains(security) || !mentioned.contains(security)) secItem.apply(insertAction, context);
+            if (needed.contains(security) || !mentioned.contains(security)) secItem.apply(insertAction, targets.of("", null));
         }
-        for (Extractor.Item txItem : toInsertTransactions) {
-            ImportAction.Status st = txItem.apply(insertAction, context);
+        for (Map.Entry<Extractor.Item, ImportAction.Context> entry : toInsertTransactions.entrySet()) {
+            Extractor.Item txItem = entry.getKey();
+            ImportAction.Status st = txItem.apply(insertAction, entry.getValue());
             if (st == null || st.getCode() != ImportAction.Status.Code.ERROR) {
                 importedCount++;
                 String uuid = extractUuid(txItem.getSubject());
@@ -609,12 +591,72 @@ public class PortfolioImportAdapter {
             }
         }
 
-        return new ImportCoreResult(importedCount, skippedDuplicates, createdUuids, fileSummaries, previews);
+        List<ImportedFileSummary> files = fileSummaries.stream().map(file -> {
+            Portfolio portfolio = targetOf.get(file.document()).getPortfolio();
+            List<ImportTargetAccount> accounts = accountsOf.get(file.document()).entrySet().stream()
+                .map(e -> new ImportTargetAccount(e.getKey(), e.getValue() == null ? null : e.getValue().getUUID()))
+                .toList();
+            return file.withTarget(portfolio == null ? null : portfolio.getUUID(), accounts);
+        }).toList();
+        return new ImportCoreResult(importedCount, skippedDuplicates, createdUuids, files, previews);
+    }
+
+    /**
+     * Where an item goes: what its document says itself (a CSV can name accounts), else the target of the
+     * document. {@code accountCurrency}: null when it needs no account. {@code missing}: what the file has none of.
+     */
+    private record Destination(String accountCurrency, Account account, Portfolio portfolio, String missing) {
+        static Destination of(Extractor.Item item, ImportTargets.Target target) {
+            Annotated subject = item.getSubject();
+            String currency = switch (subject) {
+                case BuySellEntry e -> e.getAccountTransaction().getCurrencyCode();
+                case AccountTransferEntry e -> e.getSourceTransaction().getCurrencyCode();
+                case AccountTransaction t -> t.getCurrencyCode();
+                default -> null;
+            };
+            Account account = currency == null ? null
+                : item.getAccountPrimary() != null ? item.getAccountPrimary() : target.getAccount(currency);
+            boolean noAccount = currency != null && account == null
+                || subject instanceof AccountTransferEntry t && item.getAccountSecondary() == null
+                    && target.getSecondaryAccount(t.getTargetTransaction().getCurrencyCode()) == null;
+
+            boolean needsDepot = subject instanceof BuySellEntry || subject instanceof PortfolioTransaction
+                || subject instanceof PortfolioTransferEntry;
+            Portfolio portfolio = !needsDepot ? null
+                : item.getPortfolioPrimary() != null ? item.getPortfolioPrimary() : target.getPortfolio();
+            boolean noDepot = needsDepot && portfolio == null
+                || subject instanceof PortfolioTransferEntry && item.getPortfolioSecondary() == null
+                    && target.getSecondaryPortfolio() == null;
+            return new Destination(currency, account, portfolio, noAccount ? "account" : noDepot ? "depot" : null);
+        }
+    }
+
+    /**
+     * A purchase or sale as a delivery, with the fields PP's {@code InsertAction} copies. Done before the checks and
+     * not by that action, so the preview shows what will be booked and no cash account is needed.
+     */
+    private static Extractor.Item asDelivery(Extractor.Item item) {
+        if (!(item.getSubject() instanceof BuySellEntry entry)) return item;
+        PortfolioTransaction from = entry.getPortfolioTransaction();
+        PortfolioTransaction delivery = new PortfolioTransaction();
+        delivery.setType(from.getType() == PortfolioTransaction.Type.BUY
+            ? PortfolioTransaction.Type.DELIVERY_INBOUND : PortfolioTransaction.Type.DELIVERY_OUTBOUND);
+        delivery.setDateTime(from.getDateTime());
+        delivery.setSecurity(from.getSecurity());
+        delivery.setMonetaryAmount(from.getMonetaryAmount());
+        delivery.setNote(from.getNote());
+        delivery.setSource(from.getSource());
+        delivery.setShares(from.getShares());
+        delivery.addUnits(from.getUnits());
+        Extractor.TransactionItem converted = new Extractor.TransactionItem(delivery);
+        if (item.isFailure()) converted.setFailureMessage(item.getFailureMessage());
+        converted.setPortfolioPrimary(item.getPortfolioPrimary());
+        return converted;
     }
 
     private static ImportedItemPreview toPreview(String id, int index, String filename, Extractor.Item item,
                                                  boolean newSecurity, boolean importable, boolean duplicate, String dupReason, String sameDocumentAs,
-                                                 List<String> warnings) {
+                                                 List<String> warnings, Destination destination) {
         Annotated subject = item.getSubject();
         Security sec = item.getSecurity();
         String type = resolveTypeName(subject, item.getTypeInformation());
@@ -656,7 +698,10 @@ public class PortfolioImportAdapter {
             duplicate,
             dupReason,
             sameDocumentAs,
-            warnings
+            warnings,
+            destination.portfolio() == null ? null : destination.portfolio().getUUID(),
+            destination.account() == null ? null : destination.account().getUUID(),
+            destination.missing()
         );
     }
 
@@ -681,33 +726,6 @@ public class PortfolioImportAdapter {
         if (subject instanceof Transaction tx) return tx.getUUID();
         if (subject instanceof AccountTransferEntry ate) return ate.getSourceTransaction().getUUID();
         return null;
-    }
-
-    private static Portfolio resolvePortfolio(Client client, String portfolioUuid) {
-        if (portfolioUuid != null && !portfolioUuid.isBlank()) {
-            return client.getPortfolios().stream()
-                .filter(p -> portfolioUuid.trim().equals(p.getUUID()))
-                .findFirst()
-                .orElseThrow(() -> new CoreValidationException(ErrorCode.ACCOUNT_NOT_FOUND, Map.of(), "Unknown portfolioUuid: " + portfolioUuid));
-        }
-        List<Portfolio> active = client.getActivePortfolios();
-        if (!active.isEmpty()) return active.get(0);
-        return client.getPortfolios().isEmpty() ? null : client.getPortfolios().get(0);
-    }
-
-    private static Account resolveAccount(Client client, String accountUuid, Portfolio targetPortfolio) {
-        if (accountUuid != null && !accountUuid.isBlank()) {
-            return client.getAccounts().stream()
-                .filter(a -> accountUuid.trim().equals(a.getUUID()))
-                .findFirst()
-                .orElseThrow(() -> new CoreValidationException(ErrorCode.ACCOUNT_NOT_FOUND, Map.of(), "Unknown accountUuid: " + accountUuid));
-        }
-        if (targetPortfolio != null && targetPortfolio.getReferenceAccount() != null) {
-            return targetPortfolio.getReferenceAccount();
-        }
-        List<Account> active = client.getActiveAccounts();
-        if (!active.isEmpty()) return active.get(0);
-        return client.getAccounts().isEmpty() ? null : client.getAccounts().get(0);
     }
 
     /**

@@ -176,6 +176,29 @@ async function toApiError(res: Response, contentType: string): Promise<ApiError>
   return new ApiError(res.status, message, problem);
 }
 
+/** Form field `targets`: where the documents of one bank, or a single one, go. */
+export interface ImportRequestTarget {
+  document: string | null;
+  bank: string | null;
+  portfolioUuid: string | null;
+  accountUuids: string[];
+}
+
+/** Where an import goes and PP's options for all its entries. */
+export interface ImportSettings {
+  targets: ImportRequestTarget[];
+  convertToDelivery: boolean;
+  removeDividends: boolean;
+  importNotes: boolean;
+}
+
+function appendImportSettings(fd: FormData, settings: ImportSettings): void {
+  fd.append('targets', JSON.stringify(settings.targets));
+  fd.append('convertToDelivery', String(settings.convertToDelivery));
+  fd.append('removeDividends', String(settings.removeDividends));
+  fd.append('importNotes', String(settings.importNotes));
+}
+
 /** Reads an NDJSON PDF preview: reports each analyzed file, resolves with the final result. */
 async function requestImportStream(
   path: string,
@@ -1107,8 +1130,7 @@ export const api = {
     params: {
       files: File[];
       dryRun: boolean;
-      portfolioUuid?: string;
-      accountUuid?: string;
+      settings?: ImportSettings;
       /** Ids of the previewed items to import. */
       items?: string[];
       source?: string;
@@ -1122,8 +1144,7 @@ export const api = {
     }
     fd.append('dryRun', String(params.dryRun));
     if (params.items) fd.append('items', params.items.join(','));
-    if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
-    if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
+    if (params.settings) appendImportSettings(fd, params.settings);
     if (params.source) fd.append('source', params.source);
     const stream = params.dryRun && params.onFile !== undefined;
     const path = `/files/${encodeURIComponent(fileId)}/import/pdf${buildQuery({
@@ -1140,8 +1161,7 @@ export const api = {
       file: File;
       preset?: CsvImportPreset;
       dryRun: boolean;
-      portfolioUuid?: string;
-      accountUuid?: string;
+      settings?: ImportSettings;
       /** Ids of the previewed items to import. */
       items?: string[];
       source?: string;
@@ -1154,8 +1174,7 @@ export const api = {
     fd.append('dryRun', String(params.dryRun));
     if (params.items) fd.append('items', params.items.join(','));
     if (params.preset) fd.append('preset', params.preset);
-    if (params.portfolioUuid) fd.append('portfolioUuid', params.portfolioUuid);
-    if (params.accountUuid) fd.append('accountUuid', params.accountUuid);
+    if (params.settings) appendImportSettings(fd, params.settings);
     if (params.source) fd.append('source', params.source);
     if (params.language) fd.append('language', params.language);
     return request<ImportResponse>(

@@ -1040,7 +1040,7 @@ public final class CoreModels {
         List<String> errors,
         /** Failed securities with the feed that failed, for per-source notices. */
         List<QuoteFailure> failures,
-        /** Securities with a quote source that was not asked because it has no credentials in Folio yet. */
+        /** Held or otherwise used securities whose quote source was not asked because it has no credentials in Folio yet. */
         int missingCredentials,
         /** Names of securities whose stored closing prices gave way to the feed's new series. */
         List<String> replacedSeries

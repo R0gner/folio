@@ -28,6 +28,7 @@ import {
   EMPTY_BOOKING,
   type BookingType,
   type BookingValues,
+  amountMayBeZero,
   computeAmount,
   computePrice,
   fieldsOf,
@@ -253,6 +254,7 @@ function BookingForm({
     });
 
   const typeChoices = isNew ? BOOKING_GROUPS : [groupOf(v.type)];
+  const typeFixed = typeChoices.every((g) => g.types.length === 1);
   const activeOrSelected = <T extends { uuid: string; retired: boolean }>(items: readonly T[], selected: string) =>
     items.filter((i) => !i.retired || i.uuid === selected);
   const heading = title ?? `${t(`transactions.types.${v.type}`)} · ${security?.name ?? bookingAccount?.name ?? ''}`;
@@ -299,7 +301,7 @@ function BookingForm({
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
-        blocked={missing ? t('data.missing', { field: labels[missing] }) : undefined}
+        blocked={missing ? t(v[missing].trim() ? 'data.check' : 'data.missing', { field: labels[missing] }) : undefined}
         extraActions={
           !isNew && (
             <Button type="button" variant="ghost" onClick={() => onDuplicate(target)} disabled={draft.dirty}>
@@ -317,9 +319,9 @@ function BookingForm({
           </Notice>
         )}
         <FieldRow>
-          <FormField label={t('transactions.type')}>
+          <FormField label={t('transactions.type')} hint={typeFixed ? t('data.transactions.typeFixed') : undefined}>
             {(field) => (
-              <Select value={v.type} onValueChange={(next) => setField('type', next as BookingType)} disabled={typeChoices.every((g) => g.types.length === 1)}>
+              <Select value={v.type} onValueChange={(next) => setField('type', next as BookingType)} disabled={typeFixed}>
                 <SelectTrigger {...field} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -409,7 +411,7 @@ function BookingForm({
         {(f.shares || f.price) && (
           <FieldRow>
             {f.shares && (
-              <NumberField label={t('transactions.shares')} value={v.shares} onChange={(next) => setField('shares', next)} />
+              <NumberField label={t('transactions.shares')} value={v.shares} onChange={(next) => setField('shares', next)} positive={v.type !== 'DIVIDENDS'} />
             )}
             {f.price && (
               <NumberField
@@ -433,6 +435,7 @@ function BookingForm({
             }
             value={v.fxRate}
             onChange={(next) => setField('fxRate', next)}
+            positive={currenciesDiffer}
           />
         )}
 
@@ -447,6 +450,7 @@ function BookingForm({
           label={amountLabel}
           value={v.amount}
           onChange={(next) => setField('amount', next)}
+          positive={!amountMayBeZero(v.type)}
           className="font-semibold"
         />
 
