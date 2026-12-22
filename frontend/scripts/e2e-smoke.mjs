@@ -478,6 +478,11 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
       [...document.querySelectorAll('#folio-main td.max-w-0 *')].filter((el) => getComputedStyle(el).maxWidth.endsWith('px')).length,
     );
     if (capped) problems.push(`${capped} element(s) with a fixed maximum width in the name column`);
+    // The hidden name of a row is read out: a type in it is a word, never PP's code (DEPOSIT, FEES_REFUND).
+    const codes = await page.locator('#folio-main .sr-only').evaluateAll((els) =>
+      els.map((el) => el.textContent ?? '').filter((name) => /^(DEPOSIT|REMOVAL|INTEREST|FEES|TAX|TRANSFER|DIVIDEND|BUY|SELL|DELIVERY)[A-Z_]* /.test(name)),
+    );
+    if (codes.length) problems.push(`row named by a raw type code: ${codes[0]}`);
     // The placeholder says what can be searched for, so it has to fit.
     const cutPlaceholders = await page.locator('#folio-main input[type="search"]:visible').evaluateAll((inputs) =>
       inputs
@@ -2512,6 +2517,12 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
     await main.getByText('No answer from Yahoo Finance').waitFor({ state: 'detached' });
     expect('quote source once all answered', await chosenSource(), 'YAHOO~SLNT.DE');
 
+    await page.goto(`${baseUrl}/data/securities`, { waitUntil: 'load' });
+    await main.getByRole('button', { name: 'Search', exact: true }).click();
+    await page.getByPlaceholder('Name, ISIN, WKN, ticker').fill('no such security');
+    await main.getByText('No matching security found').waitFor();
+    await page.getByPlaceholder('Name, ISIN, WKN, ticker').fill('');
+
     // A new source for a security of the file: only venues in its currency, then back to its quotes.
     const { currency, priceCount } = (await api(baseUrl, `/files/${fileId}/instruments?limit=500`)).instruments.find((i) => i.uuid === created);
     const venues = BAYER.listings.filter((l) => l.currency === currency);
@@ -2526,6 +2537,7 @@ async function checkNewSecurity(browser, baseUrl, fileId, created) {
       const tab = await position();
       await page.getByRole('button', { name: 'Find a matching source' }).click();
       await page.getByRole('radiogroup', { name: 'Trading venue' }).waitFor();
+      await page.getByRole('heading', { name: 'Find a matching source' }).first().waitFor();
       await axe();
       expect('venues in another currency', await page.getByRole('radio', { name: /HUF/ }).count(), 0);
       await page.getByRole('radio', { name: new RegExp(venues[1].ticker) }).check();

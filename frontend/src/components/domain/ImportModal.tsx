@@ -529,7 +529,7 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                   </p>
                 </div>
                 {/* Said again after the import: these rows still have to be booked by hand. */}
-                <ImportProblems problems={committed.files.flatMap((f) => f.problems)} className="text-left" />
+                <ImportProblems done problems={committed.files.flatMap((f) => f.problems)} className="text-left" />
                 {saveTemplate.isSuccess && (
                   <p className="text-xs text-fg-muted">{t('import.columns.remembered', { name: saveTemplate.variables.name })}</p>
                 )}
@@ -557,7 +557,8 @@ export function ImportModal({ open, onOpenChange, initialFiles, initialError, re
                 {/* Right below where the files were picked, so a phone shows it without scrolling past the target fields. */}
                 {error && (
                   <div ref={errorRef}>
-                    <ErrorBanner message={error} />
+                    {/* A file that does not fit is no malfunction: the reason is the title. */}
+                    <ErrorBanner title={localError ?? undefined} message={localError ? undefined : error} />
                   </div>
                 )}
 

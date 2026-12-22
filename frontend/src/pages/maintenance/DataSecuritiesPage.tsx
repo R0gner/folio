@@ -287,7 +287,7 @@ function SecurityList({
       ),
     },
   };
-  const emptyTitle = t(attentionOnly && !search ? 'quoteStatus.allFine' : 'data.securities.none');
+  const emptyTitle = t(search.trim() ? 'data.securities.noMatch' : attentionOnly ? 'quoteStatus.allFine' : 'data.securities.none');
 
   if (columnIds.length === 0) {
     return (
@@ -548,7 +548,8 @@ function MasterForm({
         }}
         onDelete={() => setConfirmDelete(true)}
         mutation={mutation}
-        canSave={v.name.trim().length > 0 && attributes.valid}
+        canSave={attributes.valid}
+        blocked={v.name.trim() ? undefined : t('data.missing', { field: t('data.securities.name') })}
       >
         {text('name', t('data.securities.name'), { autoFocus: isNew })}
         <FieldRow>
@@ -781,7 +782,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
         </FieldRow>
         <Button type="button" variant="secondary" size="sm" onClick={() => navigate(findSourcePath(security.uuid))}>
           <Search className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('findSource.open')}
+          {t('findSource.title')}
         </Button>
         <FeedSettingsFields
           key={`feed ${v.feed} ${settings.length}`}

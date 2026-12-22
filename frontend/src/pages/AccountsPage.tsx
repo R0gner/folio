@@ -144,9 +144,13 @@ export function AccountsPage() {
                 )}
               </>
             ) : (
-              <Card>
-                <EmptyState title={t('accounts.selectHint')} />
-              </Card>
+              // Nothing to choose from an empty file: the list says so.
+              data &&
+              data.accounts.length + data.portfolios.length > 0 && (
+                <Card>
+                  <EmptyState title={t('accounts.selectHint')} />
+                </Card>
+              )
             )}
           </div>
         </SplitView>

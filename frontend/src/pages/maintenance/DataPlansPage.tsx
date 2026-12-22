@@ -117,7 +117,8 @@ function PlanList({ plans, selected, onSelect }: { plans: readonly PlanState[]; 
       onSelect={onSelect}
       name={(p) => p.name}
       facts={(p) => [
-        [p.securityName ?? t(`data.plans.types.${p.type}`, { defaultValue: p.type }), planInterval(p, t)].join(' · '),
+        p.securityName ?? t(`data.plans.types.${p.type}`, { defaultValue: p.type }),
+        planInterval(p, t),
       ]}
       value={(p) => formatCurrency(p.amount, p.currency, locale)}
       emptyTitle={t('data.plans.none')}

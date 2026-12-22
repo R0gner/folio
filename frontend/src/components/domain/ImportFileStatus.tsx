@@ -20,7 +20,12 @@ export function ImportFileStatus({ result }: { result: ImportFileResult }) {
   const source = csvType ? t(`import.csvTypes.${csvType}`, { defaultValue: t('import.presetGeneric') }) : extractorLabel;
   // A bank document nobody knows says so; a table was read, so its problems say what to change.
   const missing = csv?.missing.map((code) => t(`import.csvFields.${code}`, { defaultValue: code })).join(', ');
-  const failure = missing ? t('import.columns.missing', { fields: missing }) : csvType ? (problems.length > 0 ? t('import.csvNothingRead') : t('import.csvNoRows')) : problems[0];
+  const nothingRead = () => {
+    if (problems.length === 0) return t('import.csvNoRows');
+    // With every column found, the header and separator are right: only values are missing.
+    return t(csv && problems.every((p) => p.code.startsWith('missing-')) ? 'import.csvRowsIncomplete' : 'import.csvNothingRead');
+  };
+  const failure = missing ? t('import.columns.missing', { fields: missing }) : csvType ? nothingRead() : problems[0];
 
   return (
     <>
@@ -40,8 +45,8 @@ export function ImportFileStatus({ result }: { result: ImportFileResult }) {
   );
 }
 
-/** The rows an import leaves out; nothing when it takes them all. */
-export function ImportProblems({ problems, className }: { problems: readonly ImportProblem[]; className?: string }) {
+/** The rows an import leaves out, or left out once it is `done`; nothing when it takes them all. */
+export function ImportProblems({ problems, done = false, className }: { problems: readonly ImportProblem[]; done?: boolean; className?: string }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   if (problems.length === 0) return null;
@@ -59,7 +64,7 @@ export function ImportProblems({ problems, className }: { problems: readonly Imp
         )
       }
     >
-      {rows > 0 && <p className="font-medium">{t('import.rowsLeftOut', { count: rows })}</p>}
+      {rows > 0 && <p className="font-medium">{t(done ? 'import.rowsNotImported' : 'import.rowsLeftOut', { count: rows })}</p>}
       <ul className="max-h-60 overflow-y-auto break-words">
         {shown.map((p, i) => (
           <li key={i}>{importProblemText(p, t)}</li>
