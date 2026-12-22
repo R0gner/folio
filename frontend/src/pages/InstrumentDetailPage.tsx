@@ -221,7 +221,7 @@ export function InstrumentDetailPage() {
         secondary: true,
         header: t('transactions.portfolio'),
         sortKey: 'portfolio',
-        cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
+        cellClassName: 'text-xs text-fg-muted max-w-[300px] truncate',
         cell: (tx) => bookingPlace({ ...tx, accountName: null }) || '—',
       },
       {
