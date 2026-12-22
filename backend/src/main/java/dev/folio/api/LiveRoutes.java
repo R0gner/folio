@@ -6,7 +6,9 @@ import static dev.folio.api.QueryParams.FILTER;
 import dev.folio.api.openapi.ApiParam;
 import dev.folio.api.openapi.ApiRouter;
 import dev.folio.core.ErrorCode;
+import dev.folio.core.model.LiveModels.LiveDay;
 import dev.folio.core.model.LiveModels.LiveReport;
+import dev.folio.core.model.LiveModels.LiveSecurityDay;
 import dev.folio.core.model.LiveModels.LiveSettings;
 import dev.folio.core.model.LiveModels.YahooAnswer;
 import dev.folio.core.model.LiveModels.YahooOffer;
@@ -41,6 +43,11 @@ public class LiveRoutes {
         ).query(FILTER, CURRENCY,
             ApiParam.string("securities", "Comma-separated security UUIDs to load quotes for besides the held ones"),
             ApiParam.string("focus", "UUID of one security whose quote is loaded every minute instead of every five"));
+
+        api.get("/api/v1/files/{id}/live/day", LiveDay.class, ctx -> live.day(ctx.pathParam("id"),
+            ctx.queryParam("filter"), QueryParams.optionalCurrency(ctx.queryParam("currency")))).query(FILTER, CURRENCY);
+        api.get("/api/v1/files/{id}/live/securities/{uuid}", LiveSecurityDay.class, ctx ->
+            live.security(ctx.pathParam("id"), ctx.pathParam("uuid")));
 
         api.get("/api/v1/live-settings", LiveSettings.class, ctx -> live.settings());
         api.put("/api/v1/live-settings", LiveSettings.class, ctx -> {

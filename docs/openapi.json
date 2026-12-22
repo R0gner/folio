@@ -2765,6 +2765,120 @@
         }
       }
     },
+    "/api/v1/files/{id}/live/day" : {
+      "get" : {
+        "operationId" : "getFilesByIdLiveDay",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "filter",
+            "in" : "query",
+            "description" : "all (default), or comma-separated: UUIDs of depots, cash accounts and grouped accounts (GET /client-filters), several of them together; and/or taxonomy categories <taxonomyId>:<categoryId>, which narrow them",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "currency",
+            "in" : "query",
+            "description" : "ISO 4217 reporting currency (default: the file's base currency)",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiveDay"
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}/live/securities/{uuid}" : {
+      "get" : {
+        "operationId" : "getFilesByIdLiveSecuritiesByUuid",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "description" : "Portfolio file id (see GET /api/v1/files)",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "uuid",
+            "in" : "path",
+            "required" : true,
+            "description" : "UUID of the object in the portfolio file",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LiveSecurityDay"
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/ServerError"
+          },
+          "503" : {
+            "$ref" : "#/components/responses/Unavailable"
+          },
+          "default" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/files/{id}/live/yahoo-offer" : {
       "get" : {
         "operationId" : "getFilesByIdLiveYahooOffer",
@@ -9306,6 +9420,79 @@
           "entries"
         ]
       },
+      "LiveBar" : {
+        "type" : "object",
+        "properties" : {
+          "time" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "price" : {
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "time",
+          "price"
+        ]
+      },
+      "LiveDay" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "filter" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "As in LiveReport; 0 without a live quote."
+          },
+          "day" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date"
+          },
+          "previousValue" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Value without the change of the day: that of the day before plus deposits and removals; null without points."
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LivePoint"
+            },
+            "description" : "In order; the last one is the value of now. Empty when no held security has a course of the day."
+          },
+          "withoutCurve" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityName"
+            },
+            "description" : "Securities whose source states no course of the day; they count with their newest quote all day."
+          }
+        },
+        "required" : [
+          "fileId",
+          "filter",
+          "currency",
+          "version",
+          "day",
+          "previousValue",
+          "points",
+          "withoutCurve"
+        ]
+      },
       "LiveGap" : {
         "type" : "object",
         "properties" : {
@@ -9334,6 +9521,35 @@
           "securityUuid",
           "name",
           "reason"
+        ]
+      },
+      "LivePoint" : {
+        "type" : "object",
+        "properties" : {
+          "time" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "value" : {
+            "type" : "number"
+          },
+          "change" : {
+            "type" : "number",
+            "description" : "Against previousValue."
+          },
+          "changePct" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Ratio; null without a change to report."
+          }
+        },
+        "required" : [
+          "time",
+          "value",
+          "change",
+          "changePct"
         ]
       },
       "LiveQuote" : {
@@ -9372,6 +9588,10 @@
           },
           "feedId" : {
             "type" : "string"
+          },
+          "hasCurve" : {
+            "type" : "boolean",
+            "description" : "Whether `/live/securities/{uuid}` has the course of the day."
           }
         },
         "required" : [
@@ -9381,7 +9601,8 @@
           "changePct",
           "date",
           "quotedAt",
-          "feedId"
+          "feedId",
+          "hasCurve"
         ]
       },
       "LiveReport" : {
@@ -9446,6 +9667,10 @@
             ],
             "description" : "Ratio; null without a change to report."
           },
+          "hasCurve" : {
+            "type" : "boolean",
+            "description" : "Whether `/live/day` has points for this selection."
+          },
           "quotes" : {
             "type" : "array",
             "items" : {
@@ -9472,8 +9697,89 @@
           "totalValue",
           "dayChange",
           "dayChangePct",
+          "hasCurve",
           "quotes",
           "gaps"
+        ]
+      },
+      "LiveSecurityDay" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "As in LiveReport; 0 without a live quote."
+          },
+          "quote" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/LiveQuote"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "previousClose" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "The last close before the day of the quote."
+          },
+          "high" : {
+            "type" : [
+              "number",
+              "null"
+            ],
+            "description" : "Highest and lowest price of the day as the source states them."
+          },
+          "low" : {
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "opensAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time",
+            "description" : "Trading hours of the day; null when the source states none."
+          },
+          "closesAt" : {
+            "type" : [
+              "string",
+              "null"
+            ],
+            "format" : "date-time"
+          },
+          "bars" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LiveBar"
+            },
+            "description" : "One price per minute with a trade, in order; empty when the source has none."
+          }
+        },
+        "required" : [
+          "fileId",
+          "securityUuid",
+          "version",
+          "quote",
+          "previousClose",
+          "high",
+          "low",
+          "opensAt",
+          "closesAt",
+          "bars"
         ]
       },
       "LiveSettings" : {
@@ -11589,6 +11895,21 @@
           "ticker",
           "currency",
           "exchange"
+        ]
+      },
+      "SecurityName" : {
+        "type" : "object",
+        "properties" : {
+          "securityUuid" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "securityUuid",
+          "name"
         ]
       },
       "SecurityPerformanceItem" : {

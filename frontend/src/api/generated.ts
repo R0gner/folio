@@ -990,10 +990,39 @@ export interface LedgerReport {
   entries: LedgerEntry[];
 }
 
+export interface LiveBar {
+  time: string;
+  price: number;
+}
+
+export interface LiveDay {
+  fileId: string;
+  filter: string;
+  currency: string;
+  /** As in LiveReport; 0 without a live quote. */
+  version: number;
+  day: IsoDate | null;
+  /** Value without the change of the day: that of the day before plus deposits and removals; null without points. */
+  previousValue: number | null;
+  /** In order; the last one is the value of now. Empty when no held security has a course of the day. */
+  points: LivePoint[];
+  /** Securities whose source states no course of the day; they count with their newest quote all day. */
+  withoutCurve: SecurityName[];
+}
+
 export interface LiveGap {
   securityUuid: string;
   name: string;
   reason: 'manual' | 'end-of-day-only' | 'needs-login' | 'needs-key' | 'needs-plan' | 'no-quote' | 'closes-missing' | 'rate-limited' | 'error';
+}
+
+export interface LivePoint {
+  time: string;
+  value: number;
+  /** Against previousValue. */
+  change: number;
+  /** Ratio; null without a change to report. */
+  changePct: number | null;
 }
 
 export interface LiveQuote {
@@ -1006,6 +1035,8 @@ export interface LiveQuote {
   /** When the price was made; null when the source states only the day. */
   quotedAt: string | null;
   feedId: string;
+  /** Whether `/live/securities/{uuid}` has the course of the day. */
+  hasCurve: boolean;
 }
 
 export interface LiveReport {
@@ -1026,9 +1057,29 @@ export interface LiveReport {
   dayChange: number;
   /** Ratio; null without a change to report. */
   dayChangePct: number | null;
+  /** Whether `/live/day` has points for this selection. */
+  hasCurve: boolean;
   quotes: LiveQuote[];
   /** Securities without a live quote; they count with their last closing price. */
   gaps: LiveGap[];
+}
+
+export interface LiveSecurityDay {
+  fileId: string;
+  securityUuid: string;
+  /** As in LiveReport; 0 without a live quote. */
+  version: number;
+  quote: LiveQuote | null;
+  /** The last close before the day of the quote. */
+  previousClose: number | null;
+  /** Highest and lowest price of the day as the source states them. */
+  high: number | null;
+  low: number | null;
+  /** Trading hours of the day; null when the source states none. */
+  opensAt: string | null;
+  closesAt: string | null;
+  /** One price per minute with a trade, in order; empty when the source has none. */
+  bars: LiveBar[];
 }
 
 export interface LiveSettings {
@@ -1543,6 +1594,11 @@ export interface SecurityMarket {
   ticker: string | null;
   currency: string | null;
   exchange: string | null;
+}
+
+export interface SecurityName {
+  securityUuid: string;
+  name: string;
 }
 
 export interface SecurityPerformanceItem {

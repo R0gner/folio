@@ -1,13 +1,13 @@
 diff --git a/backend/src/main/java/dev/folio/core/report/DayChange.java b/backend/src/main/java/dev/folio/core/report/DayChange.java
-index 76f90ef..249698a 100644
+index 29996ca..366b334 100644
 --- a/backend/src/main/java/dev/folio/core/report/DayChange.java
 +++ b/backend/src/main/java/dev/folio/core/report/DayChange.java
-@@ -32,7 +32,7 @@ record DayChange(double amount, Double pct, LocalDate date) {
+@@ -35,7 +35,7 @@ record DayChange(double amount, Double pct, LocalDate date, double total) {
          PerformanceIndex index = PerformanceIndex.forClient(
              scope.client(), scope.converter(), Interval.of(day.minusDays(1), day), new ArrayList<>());
          long[] totals = index.getTotals();
 -        long diff = totals[1] - totals[0] - index.getTransferals()[1];
 +        long diff = totals[1] - totals[0];
-         return new DayChange(PpNumberUtil.amount(diff), PpNumberUtil.rate(index.getDeltaPercentage()[1]), day);
+         return new DayChange(PpNumberUtil.amount(diff), PpNumberUtil.rate(index.getDeltaPercentage()[1]), day,
+             PpNumberUtil.amount(totals[1]));
      }
- 

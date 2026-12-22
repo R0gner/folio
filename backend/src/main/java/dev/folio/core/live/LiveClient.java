@@ -1,11 +1,14 @@
 package dev.folio.core.live;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.LatestSecurityPrice;
 import name.abuchen.portfolio.model.Security;
@@ -62,6 +65,36 @@ public final class LiveClient {
             return result;
         } finally {
             lock.readLock().unlock();
+        }
+    }
+
+    /**
+     * The same report for earlier moments of {@code day} and, last, for the quotes of now. Every other report waits
+     * meanwhile and never sees an earlier price.
+     *
+     * @param moments the prices that changed since the moment before, by uuid of the security
+     * @param report  gets the client once and is then asked per moment
+     */
+    public <T> List<T> replay(LocalDate day, List<Map<String, Long>> moments, Function<Client, Supplier<T>> report) {
+        lock.writeLock().lock();
+        Map<Security, LatestSecurityPrice> now = new HashMap<>();
+        try {
+            Supplier<T> prepared = report.apply(client);
+            List<T> results = new ArrayList<>();
+            for (Map<String, Long> moment : moments) {
+                moment.forEach((uuid, price) -> {
+                    Security security = securities.get(uuid);
+                    now.putIfAbsent(security, security.getLatest());
+                    security.setLatest(new LatestSecurityPrice(day, price));
+                });
+                results.add(moment.isEmpty() && !results.isEmpty() ? results.get(results.size() - 1) : prepared.get());
+            }
+            now.forEach(Security::setLatest);
+            results.add(prepared.get());
+            return results;
+        } finally {
+            now.forEach(Security::setLatest);
+            lock.writeLock().unlock();
         }
     }
 

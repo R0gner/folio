@@ -7,6 +7,9 @@ import dev.folio.core.CoreErrors.CoreValidationException;
 import dev.folio.core.ErrorCode;
 import dev.folio.core.PortfolioClientAdapter;
 import dev.folio.core.model.CoreModels.*;
+import dev.folio.core.model.LiveModels.LiveDay;
+import dev.folio.core.model.LiveModels.LiveQuote;
+import dev.folio.core.model.LiveModels.LiveSecurityDay;
 import dev.folio.core.model.Nullable;
 import dev.folio.core.report.CsvExport;
 import dev.folio.core.report.LiveReports;
@@ -22,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import name.abuchen.portfolio.model.Client;
 
 /**
@@ -98,6 +102,27 @@ public class CalculationService {
     LiveReports.Day getLiveDay(String fileId, String filter, String currency) {
         return computeCached(fileId, "live-day", filter, null, null, currency, null,
             client -> LiveReports.day(fileId, client, filter, currency));
+    }
+
+    /** The moments of that day; empty without live quotes. */
+    LiveDay getLiveCurve(String fileId, String filter, String currency) {
+        LiveReports.Day day = getLiveDay(fileId, filter, currency);
+        LivePortfolios.View view = live == null ? null : live.current(fileId);
+        if (view == null) {
+            return new LiveDay(fileId, day.filter(), day.currency(), 0, day.day(), null, List.of(), List.of());
+        }
+        return computeCached(fileId, "live-curve", filter, null, null, currency, null, view.version(),
+            () -> LiveReports.curve(fileId, view.version(), view.client(), view.quotes(), filter, currency));
+    }
+
+    /** {@code quote} is what {@code /live} shows for it, null without a live quote. */
+    LiveSecurityDay getLiveSecurity(String fileId, String uuid, @Nullable LiveQuote quote) {
+        LivePortfolios.View view = quote == null || live == null ? null : live.current(fileId);
+        Function<Client, LiveSecurityDay> report = client -> LiveReports.security(fileId, client, uuid,
+            view == null ? 0 : view.version(), quote, view == null ? null : view.quotes().get(uuid))
+            .orElseThrow(() -> new PortfolioNotFoundException(ErrorCode.INSTRUMENT_NOT_FOUND,
+                java.util.Map.of("uuid", uuid), "No instrument with uuid '" + uuid + "' in file '" + fileId + "'."));
+        return view == null ? registry.readLocked(fileId, m -> report.apply(m.client())) : view.client().read(report);
     }
 
     public AccountsSummary getAccounts(String fileId, LocalDate asOf, String currency) {
@@ -292,30 +317,33 @@ public class CalculationService {
      * writer, but nobody waiting here holds a lock that writer needs. A failure reaches the requests already waiting
      * (same question, same answer) and is forgotten before they wake up, so the next request computes again.
      */
-    @SuppressWarnings("unchecked")
     private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to,
                                 String currency, String extra, Function<Client, T> compute) {
         LivePortfolios.View view = prices == Prices.LIVE && live != null ? live.current(fileId) : null;
+        return computeCached(fileId, op, filter, from, to, currency, extra, view == null ? 0 : view.version(), () ->
+            view != null ? view.client().read(compute) : registry.readLocked(fileId, m -> compute.apply(m.client())));
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T computeCached(String fileId, String op, String filter, LocalDate from, LocalDate to,
+                                String currency, String extra, long liveVersion, Supplier<T> compute) {
         ManagedPortfolio managed = registry.require(fileId);
         CacheKey key = new CacheKey(fileId, managed.revision(), generation.get(), LocalDate.now(), op, filter, from, to, currency, extra,
-            view == null ? 0 : view.version());
+            liveVersion);
         CompletableFuture<Object> own = new CompletableFuture<>();
         CompletableFuture<Object> existing = cache.asMap().putIfAbsent(key, own);
         if (existing != null) {
             return (T) await(existing);
         }
         try {
-            Function<Client, T> guarded = client -> {
-                try {
-                    return compute.apply(client);
-                } catch (CoreValidationException e) {
-                    throw new InvalidQueryException(e.code(), e.params(), e.getMessage());
-                } catch (IllegalArgumentException e) {
-                    throw new InvalidQueryException(e.getMessage());
-                }
-            };
-            T computed = view != null ? view.client().read(guarded)
-                : registry.readLocked(fileId, m -> guarded.apply(m.client()));
+            T computed;
+            try {
+                computed = compute.get();
+            } catch (CoreValidationException e) {
+                throw new InvalidQueryException(e.code(), e.params(), e.getMessage());
+            } catch (IllegalArgumentException e) {
+                throw new InvalidQueryException(e.getMessage());
+            }
             own.complete(computed);
             return computed;
         } catch (Throwable e) {

@@ -1050,8 +1050,8 @@ Value and change of the last trading day with live quotes. Query: `filter`, `cur
   "fileId": "sample", "filter": "all", "currency": "EUR",
   "version": 1718356500123, "status": "live", "nextPollSeconds": 300,
   "day": "2024-06-14", "quotedAt": "2024-06-14T09:15:00Z",
-  "totalValue": 10450.0, "dayChange": 40.0, "dayChangePct": 0.00384246,
-  "quotes": [{ "securityUuid": "...", "price": 104.0, "currency": "EUR", "changePct": 0.04, "date": "2024-06-14", "quotedAt": "2024-06-14T09:15:00Z", "feedId": "YAHOO" }],
+  "totalValue": 10450.0, "dayChange": 40.0, "dayChangePct": 0.00384246, "hasCurve": true,
+  "quotes": [{ "securityUuid": "...", "price": 104.0, "currency": "EUR", "changePct": 0.04, "date": "2024-06-14", "quotedAt": "2024-06-14T09:15:00Z", "feedId": "YAHOO", "hasCurve": true }],
   "gaps": [{ "securityUuid": "...", "name": "Some fund", "reason": "end-of-day-only" }]
 }
 ```
@@ -1076,6 +1076,21 @@ Held securities whose sources have closing prices only and that Yahoo Finance co
 { "fileId": "sample", "switched": ["..."], "refused": [{ "securityUuid": "...", "name": "Other ETF", "ticker": "XYZ.TG", "reason": "no-quote" }] }
 ```
 `refused[].reason`: `no-quote` (unknown ticker), `other-currency`, `price-differs` (more than twice or less than half the last close of the last 30 days: probably another security), `rate-limited`, `error`. If nothing was switched because Yahoo did not answer, the offer stays unanswered. `403` in read-only mode. The answer is kept in `<dataDir>/live-quotes/files/<fileId>.json`. Agents do the same per security with `instrument.update` and `latestFeed`.
+
+### `GET /api/v1/files/{id}/live/day`
+How the selection got to the day's change. Query: `filter`, `currency`. Values the quotes `/live` has loaded and loads none itself; ask again when `version` in `/live` changed.
+```json
+{ "fileId": "sample", "filter": "all", "currency": "EUR", "version": 1718356500123, "day": "2024-06-14", "previousValue": 10410.0,
+  "points": [{ "time": "2024-06-14T07:00:00Z", "value": 10421.5, "change": 11.5, "changePct": 0.0011047 }],
+  "withoutCurve": [{ "securityUuid": "...", "name": "Some coin" }] }
+```
+- PP values every point with the price each security had at that minute; before its first trade that is the close of the day before. Steps of five minutes, longer ones for a day around the clock. The last point is the value of now and has the figures of `/live`.
+- `previousValue` is the value without the day's change: that of the day before plus the deposits and removals of the day. PP books by day, so a purchase of today counts for the whole course.
+- `withoutCurve`: securities whose source states only its newest price. They count with it all day.
+- `points` is empty when no held security has a course (`hasCurve` in `/live`). Today only Yahoo Finance states one.
+
+### `GET /api/v1/files/{id}/live/securities/{uuid}`
+The day of one security: `quote` (as in `/live`), `previousClose`, `high`, `low`, `opensAt`, `closesAt` and `bars` (`{ "time", "price" }`, one per minute with a trade). It loads the quote like `/live` with this security as `focus`; `quote` is `null` until there is one. `404 instrument-not-found` for an unknown security.
 
 ### `GET /api/v1/live-settings`, `PUT /api/v1/live-settings`
 Whether Folio loads live quotes, for all files: `{ "enabled": true }` (default). `PUT` takes the same body; the last write wins, there is no `version`. `422` without `enabled`, `403` in read-only mode. Kept in `<dataDir>/live-quotes/settings.json`; a file Folio cannot read counts as off, so it never asks a source against the user's wish.

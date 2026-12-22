@@ -61,6 +61,7 @@ public final class LiveModels {
         double totalValue,
         double dayChange,
         @Doc("Ratio; null without a change to report.") Double dayChangePct,
+        @Doc("Whether `/live/day` has points for this selection.") boolean hasCurve,
         List<LiveQuote> quotes,
         @Doc("Securities without a live quote; they count with their last closing price.") List<LiveGap> gaps
     ) {}
@@ -72,8 +73,47 @@ public final class LiveModels {
         @Doc("Ratio to the close before; null without one.") Double changePct,
         LocalDate date,
         @Doc("When the price was made; null when the source states only the day.") @Nullable Instant quotedAt,
-        String feedId
+        String feedId,
+        @Doc("Whether `/live/securities/{uuid}` has the course of the day.") boolean hasCurve
     ) {}
+
+    public record LiveDay(
+        String fileId,
+        String filter,
+        String currency,
+        @Doc("As in LiveReport; 0 without a live quote.") long version,
+        @Nullable LocalDate day,
+        @Doc("Value without the change of the day: that of the day before plus deposits and removals; null without points.")
+        @Nullable Double previousValue,
+        @Doc("In order; the last one is the value of now. Empty when no held security has a course of the day.")
+        List<LivePoint> points,
+        @Doc("Securities whose source states no course of the day; they count with their newest quote all day.")
+        List<SecurityName> withoutCurve
+    ) {}
+
+    public record LivePoint(
+        Instant time,
+        double value,
+        @Doc("Against previousValue.") double change,
+        @Doc("Ratio; null without a change to report.") @Nullable Double changePct
+    ) {}
+
+    public record SecurityName(String securityUuid, String name) {}
+
+    public record LiveSecurityDay(
+        String fileId,
+        String securityUuid,
+        @Doc("As in LiveReport; 0 without a live quote.") long version,
+        @Nullable LiveQuote quote,
+        @Doc("The last close before the day of the quote.") @Nullable Double previousClose,
+        @Doc("Highest and lowest price of the day as the source states them.") @Nullable Double high,
+        @Nullable Double low,
+        @Doc("Trading hours of the day; null when the source states none.") @Nullable Instant opensAt,
+        @Nullable Instant closesAt,
+        @Doc("One price per minute with a trade, in order; empty when the source has none.") List<LiveBar> bars
+    ) {}
+
+    public record LiveBar(Instant time, double price) {}
 
     public record LiveGap(
         String securityUuid,

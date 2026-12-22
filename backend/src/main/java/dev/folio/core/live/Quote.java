@@ -2,6 +2,7 @@ package dev.folio.core.live;
 
 import dev.folio.core.model.Nullable;
 import java.time.Instant;
+import java.util.List;
 import name.abuchen.portfolio.model.LatestSecurityPrice;
 
 /**
@@ -9,10 +10,14 @@ import name.abuchen.portfolio.model.LatestSecurityPrice;
  *
  * @param quotedAt when the price was made; null when the source names only the day
  * @param currency the unit the source states; null when it states none. PP does not convert, except pence and pounds
+ * @param bars     the course of the day in minutes, in order; empty when the source has none
  * @param opensAt  start of the trading hours the source reports, null when it reports none
  */
 public record Quote(String feedId, LatestSecurityPrice price, @Nullable String currency, @Nullable Instant quotedAt,
-                    @Nullable Instant opensAt, @Nullable Instant closesAt) {
+                    @Nullable Instant opensAt, @Nullable Instant closesAt, List<Bar> bars) {
+
+    /** What was paid in the minute from {@code time} on, in PP's unit for quotes. */
+    public record Bar(Instant time, long price) {}
 
     /** Whether the source says that nothing is traded at {@code now}. */
     public boolean closedAt(Instant now) {

@@ -702,7 +702,7 @@ features:
   api:
     status: partial
     since: 0.2.2
-    note: latestFeed lesbar (0.2.2) und setzbar (0.2.8), wird ab 0.3.4 abgerufen; Tageshoch/-tief und Volumen nicht lesbar
+    note: latestFeed lesbar (0.2.2) und setzbar (0.2.8), wird ab 0.3.4 abgerufen; Tageshoch/-tief und Tagesverlauf über /live/securities/{uuid}, Volumen nicht lesbar
   sources:
   - 'handbuch: en/reference/file/new.md'
   - 'client: LatestQuoteProviderPage'
