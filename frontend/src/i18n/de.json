@@ -752,7 +752,10 @@
     "empty": "Diese Datei enthält keine Konten oder Depots.",
     "noneActive": "Keine aktiven Konten oder Depots. Wechsle auf „Alle“, um inaktive zu sehen.",
     "openItem": "{{name}} öffnen",
-    "details": "Details"
+    "details": "Details",
+    "balanceHistory": "Saldenverlauf",
+    "valueHistory": "Wertverlauf",
+    "noHistory": "Kein Verlauf im gewählten Zeitraum vorhanden."
   },
   "sheet": {
     "toSecurity": "Zum Wertpapier",

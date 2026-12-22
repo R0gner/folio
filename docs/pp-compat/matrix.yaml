@@ -1183,8 +1183,9 @@ features:
   weight: 2
   pp_since: '0.72'
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
+    note: Saldenverlauf-Diagramm im Kontoauszug (eigene Kontowährung, Zeitraum wählbar)
   edit:
     status: n/a
     since: null
@@ -1224,9 +1225,12 @@ features:
   weight: 2
   pp_since: '0.69'
   view:
-    status: partial
-    since: 0.1.0
-    note: über globalen Depotfilter im Übersichtsdiagramm; nicht im Depotauszug
+    status: done
+    since: 0.4.0
+    note: Wertverlauf-Diagramm (Marktwert und investiertes Kapital) im Depotauszug
+    history:
+    - v: 0.1.0
+      status: partial
   edit:
     status: n/a
     since: null
