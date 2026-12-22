@@ -57,7 +57,7 @@ Light mode uses a warm Notion-inspired palette (`:root`); Dark mode uses a Linea
 | `--folio-positive` / `-bg` | `#047857` / `rgba(5,150,105,0.1)` | `#34d399` / `rgba(52,211,153,0.12)` | Positive returns, success notices |
 | `--folio-negative` / `-bg` | `#cc2222` / `rgba(220,38,38,0.1)` | `#f87171` / `rgba(248,113,113,0.12)` | Negative returns, error messages, `variant="danger"` text |
 | `--folio-negative-solid` / `-fg` | `#cc2222` / `#ffffff` | `#f87171` / `#0b0c0f` | Filled destructive confirmation (`variant="dangerSolid"`), error badges, swipe-to-delete — guarantees WCAG AA ≥ 4.5:1 in both themes |
-| `--folio-warning` / `-bg` | `#d97706` / `rgba(217,119,6,0.12)` | `#fbbf24` / `rgba(251,191,36,0.12)` | PP data warnings, read-only notices, alert badges |
+| `--folio-warning` / `-bg` | `#a34a07` / `rgba(217,119,6,0.12)` | `#fbbf24` / `rgba(251,191,36,0.12)` | PP data warnings, read-only notices, alert badges |
 
 **Chart Token Alignment (`components/charts/chartTheme.ts`):** Neutral chart tones (`textColor`, `mutedColor`, `borderColor`, `tooltipBg`, `tooltipBorder`, `accent`) mirror `index.css` directly. Only `positive` (`#16a34a` / `#22c55e`) and `negative` (`#dc2626` / `#ef4444`) stay intentionally more saturated so thin ECharts strokes and area gradients stay crisp on both backgrounds.
 
