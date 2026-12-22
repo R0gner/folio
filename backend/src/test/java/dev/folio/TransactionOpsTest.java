@@ -110,6 +110,13 @@ class TransactionOpsTest {
                 assertTrue(t.get("accountUuid").isNull() && t.get("accountName").isNull(), t.toString());
             }
             assertTrue(sides > 0, "the transfer is listed");
+            JsonNode onSecurityPage = null;
+            for (JsonNode t : app.get("/api/v1/files/sample/instruments/" + sec).get("transactions")) {
+                if ("TRANSFER_OUT".equals(t.get("type").asText())) onSecurityPage = t;
+                else assertTrue(t.get("counterpartyName").isNull(), "only a transfer has another side: " + t);
+            }
+            assertNotNull(onSecurityPage);
+            assertEquals("New Broker", onSecurityPage.get("counterpartyName").asText());
 
             // FX transfer is visible with rate and counterparty; updating it re-books both sides
             JsonNode fx = null;

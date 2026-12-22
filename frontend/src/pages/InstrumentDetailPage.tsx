@@ -48,6 +48,7 @@ import { usePageActions, useShareImage } from '@/hooks/usePageActions';
 import { useEditActions } from '@/hooks/useEditActions';
 import { useInstrumentDetailQuery, useTradesQuery } from '@/hooks/useQueries';
 import { byNumber, byText, useSortState, useSortedRows, type Comparator } from '@/hooks/useSort';
+import { bookingPlace } from '@/lib/bookingPlace';
 import { BELOW_TABLET, matchesMedia } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatIrr, formatPercent, formatPrice, formatShares } from '@/lib/format';
@@ -221,7 +222,7 @@ export function InstrumentDetailPage() {
         header: t('transactions.portfolio'),
         sortKey: 'portfolio',
         cellClassName: 'text-xs text-fg-muted max-w-[180px] truncate',
-        cell: (tx) => tx.portfolioName || '—',
+        cell: (tx) => bookingPlace({ ...tx, accountName: null }) || '—',
       },
       {
         id: 'account',
@@ -663,7 +664,7 @@ export function InstrumentDetailPage() {
                           <span className="text-xs text-fg-muted tabular-nums">{formatDate(tx.date, locale)}</span>
                         </div>
                         <div className="text-xs text-fg-muted mt-1 truncate">
-                          {[tx.portfolioName, tx.accountName].filter(Boolean).join(' · ')}
+                          {bookingPlace(tx)}
                         </div>
                       </>
                     ),

@@ -38,7 +38,7 @@ Preconditions:
 
 - The API response uses `totalCount` and `transactions` (not `total` / `items`).
 - Under a depot/account filter the list shows the same bookings (uuid, type) as unfiltered, picked like PP desktop's "All transactions": owner or other side in the filter. A depot filter therefore shows no cash-account dividends, and an account filter lists the buys paid from it (depot side, `accountUuid` = that account). Holdings/Overview use PP's filtered view instead (see `depot-and-file-filtering`).
-- A transfer is listed once, as its `TRANSFER_OUT` leg with the other account/depot as counterparty (PP's `getAllTransactions()`), so the type filter has no `Transfer In` chip. `fxRate` of a cash transfer reads back as written (target per source currency).
+- A transfer is listed once, as `<from> → <to>` (also on the security page): its `TRANSFER_OUT` leg with the other account/depot as counterparty (PP's `getAllTransactions()`), so the type filter has no `Transfer In` chip. `fxRate` of a cash transfer reads back as written (target per source currency).
 - With a category filter the list comes from PP's filtered client instead, so amounts can be weighted. A group that counts only a share of an account shows the notice `Transactions show their full amount, even though the group counts only a share.` (see `depot-and-file-filtering`).
 - Search, chips and sort survive `browser open`: clear them before checking counts of another file in the same run.
 - Notes show without Folio's `[ref:…]` marker; the API returns it as `externalId`. Search still matches the marker.
