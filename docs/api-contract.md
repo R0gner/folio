@@ -1068,7 +1068,7 @@ Value and change of the last trading day with live quotes. Query: `filter`, `cur
 Held securities whose sources have closing prices only and that Yahoo Finance could give a live quote. `answered` says whether somebody accepted or declined before; the web UI asks once on the overview and then only keeps the offer in the settings.
 ```json
 { "fileId": "sample", "answered": false,
-  "securities": [{ "securityUuid": "...", "name": "Some ETF", "ticker": "ABC.DE", "source": "Portfolio Performance (built-in)", "reason": "end-of-day-only" }] }
+  "securities": [{ "securityUuid": "...", "name": "Some ETF", "ticker": "ABC.DE", "feed": "PP", "source": "Portfolio Performance (built-in)", "reason": "end-of-day-only" }] }
 ```
 `reason`: `end-of-day-only`, `needs-plan`. While live quotes are off, `securities` is empty.
 
@@ -1353,11 +1353,28 @@ Response (`201 Created`): `{ "fileId", "revision", "backupId", "quotesFetched", 
 Updates non-null metadata fields (`name`, `isin`, `wkn`, `ticker`, `currency`, `feed`, `feedUrl`, `note`, `retired`, optional `fetchQuotes`).
 Response (`200 OK`): `{ "fileId", "revision", "backupId", "quotesFetched", "security": { ...SecurityInfo } }`.
 
+### `GET /api/v1/quote-feeds`
+Every quote feed of PP core: `{ "feeds": [{ "id", "name", "urlBased", "live", "settings": [{ "name", "use", "required", "options" }] }] }`.
+`settings` is what the feed needs besides ticker and URL. PP keeps it in the security's feed properties and `name` is PP's own
+property name, so PP desktop reads and edits the same values. `use` says when the feed reads it: `HISTORICAL` (as `feed`), `LATEST`
+(as a separate `latestFeed`) or `BOTH`. Without a `required` one the feed returns nothing; `options` are the only values it
+knows (empty = free text).
+
+| Feed | Settings |
+|---|---|
+| `GENERIC-JSON` | `GENERIC-JSON-DATE`*, `-CLOSE`* (JSONPath), `-DATE-FORMAT`, `-DATE-TIMEZONE`, `-DATE-LOCALE`, `-FACTOR`, `-HIGH`, `-LOW`, `-VOLUME`; for a separate latest quote the same names with the suffix `-LATEST` |
+| `COINGECKO` | `COINGECKOCOINID` |
+| `QUANDL-DATASETS` | `QUANDLCODE`*, `QUANDLCLOSE` |
+| `MFAPI` | `SCHEMECODE`* |
+| `SIFTING` | `SIFTINGASSETCLASS` |
+| any feed that asks by ticker | `TICKER-SYMBOL-LATEST`: another ticker for the latest quote |
+
 ### `POST /api/v1/files/{id}/instruments/test-feed`
 Tries a quote feed configuration without saving anything (MCP: `folio_test_quote_feed`). Body: optional
-`uuid` of an existing security plus overrides `feed`, `feedUrl`, `ticker`, `isin`, `wkn`, `currency`.
-Response: `{ "feed", "priceCount", "firstDate", "lastDate", "lastPrices": [{ "date", "close" }], "errors": [] }`.
-`422` for `MANUAL` or an unknown feed.
+`uuid` of an existing security plus overrides `feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `feedProperties`, `ticker`, `isin`, `wkn`, `currency`.
+Response: `{ "feed", "priceCount", "firstDate", "lastDate", "lastPrices": [{ "date", "close" }], "errors": [], "latest": { "feed", "price": { "date", "close" }, "errors": [] } }`.
+`latest` is `null` unless the security has a feed of its own for the latest quote; its `price` is `null` when that feed has none.
+`422` for an unknown feed or property, and when both feeds are `MANUAL`.
 
 ### `PUT /api/v1/files/{id}/instruments/{uuid}/taxonomies`
 Query params: optional `dryRun=true|false` (OR-combined with body `dryRun`).
@@ -1590,6 +1607,7 @@ Returns full metadata for all securities in the portfolio (quote feeds, URLs, pr
       "feedUrl": null,
       "latestFeed": null,
       "latestFeedUrl": null,
+      "feedProperties": {},
       "retired": false,
       "note": null,
       "priceCount": 1420,
@@ -1783,10 +1801,10 @@ Response `200`:
 | `depot.create` | `name` (unique), `referenceAccountUuid`, `note` |
 | `depot.update` | `uuid`, `name`, `referenceAccountUuid`, `note`, `retired` |
 | `depot.delete` | `uuid` (only without transactions) |
-| `instrument.create` | `name`, `isin`, `wkn`, `ticker`, `currency`, `targetCurrency`, `calendar`, `feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `note`, `fetchQuotes` |
+| `instrument.create` | `name`, `isin`, `wkn`, `ticker`, `currency`, `targetCurrency`, `calendar`, `feed`, `feedUrl`, `latestFeed`, `latestFeedUrl`, `feedProperties` (settings of the feed by PP property name, see `GET /quote-feeds`; an unknown name is refused), `note`, `fetchQuotes` |
 | `instrument.createFromSearch` | `offer` (offer id of a search hit, section 15), `currency` (the unit the quotes come in, as `quote-preview` states it; required when the listing states none, any other currency is refused; left out, the security gets that unit), optional `name` (default: as the offer's source writes it, which can differ from the hit's `name`), `isin`, `wkn` (default: the hit's), `note`, `manualQuotes` (`true` = feed `MANUAL`). PP's own search result creates the security, so feed, feed URL and feed properties are what PP desktop stores. The offer is looked up before any lock is taken; the historical quotes load in the background after the commit and arrive with a later revision (`result.quotesPending`). Errors: `422 search-offer-invalid`, `search-currency-required`, `search-currency-mismatch`; `409 instrument-exists`; `404 search-offer-gone`; `503 search-source-unavailable` |
 | `instrument.setQuoteSource` | `uuid`, `offer` (offer id from `GET /search/securities/s~{uuid}`, section 15). The security takes over feed, feed URL, feed properties and ticker of the offer; name, ISIN, WKN, currency and stored prices stay, and so does a `latestFeed` of its own (it keeps asking for the ticker it knew). Nothing is changed when the new quotes would not continue the stored ones: `422 quote-source-empty` (no quotes), `search-currency-mismatch`, `quote-source-price-differs` (more than twice or less than half the last close, compared within 30 days). New quotes load in the background afterwards (`result.quotesPending`). Other errors as for `instrument.createFromSearch` |
-| `instrument.update` | `uuid` + any field of `instrument.create`, `retired` (empty string clears optional text fields) |
+| `instrument.update` | `uuid` + any field of `instrument.create`, `retired` (empty string clears optional text fields; `feedProperties` not named stay, an empty value removes one) |
 | `instrument.delete` | `uuid` (only without transactions and savings plans) |
 | `instrument.setPrices` | `uuid`, `prices[]` (`date`, `close`), insert or overwrite |
 | `instrument.deletePrices` | `uuid`, optional `from` / `to` (both omitted = all) |

@@ -84,7 +84,7 @@ public final class YahooOfferService {
             .filter(s -> gaps.containsKey(s.getUUID()) && OFFERED_FOR.contains(gaps.get(s.getUUID()).reason()))
             .filter(s -> hasTicker(s) && !YahooFinanceQuoteFeed.ID.equals(QuoteDownload.latestFeed(s)))
             .map(s -> new YahooCandidate(s.getUUID(), s.getName(), QuoteDownload.latestTicker(s),
-                QuoteSourceCatalog.feedName(QuoteDownload.latestFeed(s)), gaps.get(s.getUUID()).reason()))
+                QuoteDownload.latestFeed(s), QuoteSourceCatalog.feedName(QuoteDownload.latestFeed(s)), gaps.get(s.getUUID()).reason()))
             .toList());
         return new YahooOffer(fileId, store(registry.dataDir(), fileId).read().value().answered(), candidates);
     }

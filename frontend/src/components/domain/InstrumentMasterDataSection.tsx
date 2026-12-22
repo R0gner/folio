@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { CardContent } from '@/components/ui/Card';
 import { DetailFields, type DetailField } from '@/components/ui/DetailSheet';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
+import { feedName } from '@/lib/feedName';
 import { formatDate } from '@/lib/format';
 
 /** Calm master-data block at the end of a security detail page. */
@@ -12,16 +13,11 @@ export function InstrumentMasterDataSection({ security }: { security: SecurityIn
   const { t } = useTranslation();
   const { locale } = usePortfolio();
 
-  const quoteSource =
-    !security.feed || security.feed === 'MANUAL'
-      ? t('instrument.manualFeed')
-      : (security.feedName ?? security.feed);
+  const quoteSource = feedName(t, security.feed ?? 'MANUAL', security.feedName);
 
   const latestQuoteSource =
     security.latestFeed && security.latestFeed !== security.feed
-      ? security.latestFeed === 'MANUAL'
-        ? t('instrument.manualFeed')
-        : (security.latestFeedName ?? security.latestFeed)
+      ? feedName(t, security.latestFeed, security.latestFeedName)
       : null;
 
   const fields: DetailField[] = [

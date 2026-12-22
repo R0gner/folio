@@ -444,6 +444,8 @@ export interface CreateInput {
   latestFeed?: string;
   /** URL for a URL-based latest-quote feed. */
   latestFeedUrl?: string;
+  /** What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed. */
+  feedProperties?: Record<string, string>;
   /** Free-text note. */
   note?: string;
   /** Download historical quotes right after creating it. */
@@ -664,13 +666,30 @@ export interface ErrorEntry {
   stackTrace: string;
 }
 
+export interface FeedSetting {
+  /** PP's name of the feed property, the key in `feedProperties`. */
+  name: string;
+  /** Whether the feed reads it for the closing prices (as `feed`), for the latest quote (as `latestFeed`) or for both. */
+  use: 'HISTORICAL' | 'LATEST' | 'BOTH';
+  /** The feed returns nothing without it. */
+  required: boolean;
+  /** The only values the feed knows; empty = free text. */
+  options: string[];
+}
+
 export interface FeedTestInput {
   /** Existing security UUID to start from; the other fields override its settings for this test only. */
   uuid?: string;
-  /** PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC_JSON, PORTFOLIO_REPORT. */
+  /** PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC-JSON, PORTFOLIO_REPORT. */
   feed?: string;
   /** Feed URL for URL-based feeds. */
   feedUrl?: string;
+  /** Feed of the latest quote; tested as well unless it is empty (same as 'feed') or MANUAL. */
+  latestFeed?: string;
+  /** URL for a URL-based latest-quote feed. */
+  latestFeedUrl?: string;
+  /** What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed. */
+  feedProperties?: Record<string, string>;
   /** Ticker symbol. */
   ticker?: string;
   /** ISIN. */
@@ -688,6 +707,8 @@ export interface FeedTestResult {
   lastDate: IsoDate | null;
   lastPrices: PriceInput[];
   errors: string[];
+  /** The latest quote; null when it comes from 'feed' or is MANUAL. */
+  latest: LatestTest | null;
 }
 
 export interface FieldChange {
@@ -862,6 +883,7 @@ export interface InstrumentMetadata {
   feedUrl: string | null;
   latestFeed: string | null;
   latestFeedUrl: string | null;
+  feedProperties: Record<string, string>;
   retired: boolean;
   note: string | null;
   priceCount: number;
@@ -937,6 +959,12 @@ export interface KeysRequest {
   keys?: Record<string, string>;
   /** Optional: the source's `version` the change is based on (from GET /quote-sources); a newer one answers 409 keys-changed. Omitted = last write wins. */
   expectedVersion?: string;
+}
+
+export interface LatestTest {
+  feed: string;
+  price: PriceInput | null;
+  errors: string[];
 }
 
 export interface LedgerEntry {
@@ -1406,6 +1434,8 @@ export interface QuoteFeedInfo {
   urlBased: boolean;
   /** Whether it answers during the trading day, not only with closing prices. PORTFOLIO-PERFORMANCE does so for US tickers only, a page (`urlBased`) when it is set as `latestFeed`. */
   live: boolean;
+  /** What the feed needs besides ticker and URL. */
+  settings: FeedSetting[];
 }
 
 export interface QuoteFeedList {
@@ -1950,6 +1980,8 @@ export interface UpdateInput {
   latestFeed?: string;
   /** Latest-quote feed URL; empty string clears it. */
   latestFeedUrl?: string;
+  /** What the feed needs besides ticker and URL, by PP property name, e.g. GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed. Properties not named stay; an empty string clears one. */
+  feedProperties?: Record<string, string>;
   /** Note; empty string clears it. */
   note?: string;
   /** Retired (inactive) flag. */
@@ -2010,7 +2042,9 @@ export interface YahooCandidate {
   securityUuid: string;
   name: string;
   ticker: string;
-  /** Name of the feed that is asked for the latest quote now. */
+  /** Id of the feed that is asked for the latest quote now. */
+  feed: string;
+  /** PP's name of that feed. */
   source: string;
   reason: 'end-of-day-only' | 'needs-plan';
 }

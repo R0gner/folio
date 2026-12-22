@@ -21,6 +21,7 @@ import {
   useWriteLockReason,
 } from '@/hooks/useQueries';
 import { useRowSheet } from '@/hooks/useRowSheet';
+import { feedName } from '@/lib/feedName';
 import { formatTimestamp } from '@/lib/format';
 import { settingsPath } from '@/lib/routes';
 
@@ -28,7 +29,7 @@ import { settingsPath } from '@/lib/routes';
 function useNoticeText() {
   const { t } = useTranslation();
   return useCallback((n: FolioNotice) => {
-    const name = n.sourceName ?? n.sourceId ?? '';
+    const name = n.sourceId ? feedName(t, n.sourceId, n.sourceName) : (n.sourceName ?? '');
     switch (n.kind) {
       case 'quote-source-missing':
         return n.detail === 'account'

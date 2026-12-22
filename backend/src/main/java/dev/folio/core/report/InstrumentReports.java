@@ -5,6 +5,7 @@ import static dev.folio.core.PpNumberUtil.round2;
 import static dev.folio.core.PpNumberUtil.round4;
 
 import dev.folio.core.ClientViews;
+import dev.folio.core.FeedSettings;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
 import dev.folio.core.QuoteSourceCatalog;
@@ -223,6 +224,7 @@ public final class InstrumentReports {
                 blankToNull(s.getFeedURL()),
                 blankToNull(s.getLatestFeed()),
                 blankToNull(s.getLatestFeedURL()),
+                FeedSettings.read(s),
                 s.isRetired(),
                 blankToNull(s.getNote()),
                 priceCount,

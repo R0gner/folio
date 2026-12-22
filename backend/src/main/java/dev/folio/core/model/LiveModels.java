@@ -27,7 +27,8 @@ public final class LiveModels {
         String securityUuid,
         String name,
         String ticker,
-        @Doc("Name of the feed that is asked for the latest quote now.") String source,
+        @Doc("Id of the feed that is asked for the latest quote now.") String feed,
+        @Doc("PP's name of that feed.") String source,
         @Doc(allowed = {"end-of-day-only", "needs-plan"}) String reason
     ) {}
 

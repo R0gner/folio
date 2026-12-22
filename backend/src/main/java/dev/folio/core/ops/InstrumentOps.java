@@ -7,6 +7,7 @@ import static dev.folio.core.CoreStrings.trimToNull;
 import dev.folio.core.CoreErrors.CoreDuplicateException;
 import dev.folio.core.CoreErrors.CoreNotFoundException;
 import dev.folio.core.CoreErrors.CoreValidationException;
+import dev.folio.core.FeedSettings;
 import dev.folio.core.PortfolioWriteAdapter;
 import dev.folio.core.PpNumberUtil;
 import dev.folio.core.PriceChange;
@@ -36,6 +37,9 @@ public final class InstrumentOps {
 
     private InstrumentOps() {}
 
+    private static final String FEED_PROPERTIES = "What the feed needs besides ticker and URL, by PP property name, e.g. "
+        + "GENERIC-JSON-DATE and GENERIC-JSON-CLOSE (JSON paths). GET /quote-feeds lists them per feed.";
+
     public record CreateInput(
         @Doc(value = "Display name.", required = true) String name,
         @Doc("ISIN; must be unique in the file.") String isin,
@@ -48,6 +52,7 @@ public final class InstrumentOps {
         @Doc("URL for URL-based historical feeds.") String feedUrl,
         @Doc("PP quote feed id for the latest (intraday) quote. Empty = same as 'feed'.") String latestFeed,
         @Doc("URL for a URL-based latest-quote feed.") String latestFeedUrl,
+        @Doc(FEED_PROPERTIES) java.util.Map<String, String> feedProperties,
         @Doc("Free-text note.") String note,
         @Doc("Download historical quotes right after creating it.") Boolean fetchQuotes
     ) {}
@@ -65,6 +70,7 @@ public final class InstrumentOps {
         @Doc("Historical feed URL; empty string clears it.") String feedUrl,
         @Doc("Latest-quote feed id; empty string = same as 'feed'.") String latestFeed,
         @Doc("Latest-quote feed URL; empty string clears it.") String latestFeedUrl,
+        @Doc(FEED_PROPERTIES + " Properties not named stay; an empty string clears one.") java.util.Map<String, String> feedProperties,
         @Doc("Note; empty string clears it.") String note,
         @Doc("Retired (inactive) flag.") Boolean retired,
         @Doc("Download historical quotes after the update.") Boolean fetchQuotes
@@ -156,6 +162,7 @@ public final class InstrumentOps {
                     sec.setFeedURL(trimToNull(in.feedUrl()));
                     sec.setLatestFeed(trimToNull(in.latestFeed()) != null ? requireFeed(in.latestFeed()) : null);
                     sec.setLatestFeedURL(trimToNull(in.latestFeedUrl()));
+                    if (in.feedProperties() != null) FeedSettings.write(sec, in.feedProperties());
                     sec.setNote(trimToNull(in.note()));
                     client.addSecurity(sec);
                     boolean fetched = Boolean.TRUE.equals(in.fetchQuotes()) && !ctx.preview() && fetchHistorical(sec);
@@ -196,6 +203,7 @@ public final class InstrumentOps {
                         sec.setLatestFeed(trimToNull(in.latestFeed()) != null ? requireFeed(in.latestFeed()) : null);
                     }
                     if (in.latestFeedUrl() != null) sec.setLatestFeedURL(trimToNull(in.latestFeedUrl()));
+                    if (in.feedProperties() != null) FeedSettings.write(sec, in.feedProperties());
                     if (in.note() != null) sec.setNote(trimToNull(in.note()));
                     if (in.retired() != null) sec.setRetired(in.retired());
                     boolean fetch = Boolean.TRUE.equals(in.fetchQuotes());
@@ -440,6 +448,11 @@ public final class InstrumentOps {
         return feed != null ? feed.getName() : id;
     }
 
+    private static String feedProperties(Security sec) {
+        return trimToNull(FeedSettings.read(sec).entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+            .collect(java.util.stream.Collectors.joining(", ")));
+    }
+
     /** Master data compared before/after a change to record which fields changed. */
     static java.util.Map<String, Object> masterData(Security sec) {
         java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
@@ -454,6 +467,7 @@ public final class InstrumentOps {
         m.put("feedUrl", sec.getFeedURL());
         m.put("latestFeed", feedName(sec.getLatestFeed()));
         m.put("latestFeedUrl", sec.getLatestFeedURL());
+        m.put("feedProperties", feedProperties(sec));
         m.put("note", sec.getNote());
         m.put("retired", sec.isRetired());
         return m;
@@ -462,8 +476,11 @@ public final class InstrumentOps {
     public record FeedTestInput(
         @Doc("Existing security UUID to start from; the other fields override its settings for this test only.")
         String uuid,
-        @Doc("PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC_JSON, PORTFOLIO_REPORT.") String feed,
+        @Doc("PP quote feed id, e.g. YAHOO, GENERIC_HTML_TABLE, GENERIC-JSON, PORTFOLIO_REPORT.") String feed,
         @Doc("Feed URL for URL-based feeds.") String feedUrl,
+        @Doc("Feed of the latest quote; tested as well unless it is empty (same as 'feed') or MANUAL.") String latestFeed,
+        @Doc("URL for a URL-based latest-quote feed.") String latestFeedUrl,
+        @Doc(FEED_PROPERTIES) java.util.Map<String, String> feedProperties,
         @Doc("Ticker symbol.") String ticker,
         @Doc("ISIN.") String isin,
         @Doc("WKN.") String wkn,
@@ -471,7 +488,10 @@ public final class InstrumentOps {
     ) {}
 
     public record FeedTestResult(String feed, int priceCount, @Nullable LocalDate firstDate, @Nullable LocalDate lastDate,
-                                 List<PriceInput> lastPrices, List<String> errors) {}
+                                 List<PriceInput> lastPrices, List<String> errors,
+                                 @Doc("The latest quote; null when it comes from 'feed' or is MANUAL.") @Nullable LatestTest latest) {}
+
+    public record LatestTest(String feed, @Nullable PriceInput price, List<String> errors) {}
 
     /**
      * Downloads quotes for a throwaway copy of a security, so an agent can try a feed configuration
@@ -482,20 +502,24 @@ public final class InstrumentOps {
         if (trimToNull(in.currency()) != null) sec.setCurrencyCode(optionalCurrency(in.currency()));
         if (in.feed() != null) sec.setFeed(requireFeed(in.feed()));
         if (in.feedUrl() != null) sec.setFeedURL(trimToNull(in.feedUrl()));
+        if (in.latestFeed() != null) sec.setLatestFeed(trimToNull(in.latestFeed()) != null ? requireFeed(in.latestFeed()) : null);
+        if (in.latestFeedUrl() != null) sec.setLatestFeedURL(trimToNull(in.latestFeedUrl()));
+        if (in.feedProperties() != null) FeedSettings.write(sec, in.feedProperties());
         if (in.ticker() != null) sec.setTickerSymbol(trimToNull(in.ticker()));
         if (in.isin() != null) sec.setIsin(trimToNull(in.isin()));
         if (in.wkn() != null) sec.setWkn(trimToNull(in.wkn()));
         String feedId = sec.getFeed();
-        if (trimToNull(feedId) == null || QuoteFeed.MANUAL.equals(feedId)) {
+        boolean manual = trimToNull(feedId) == null || QuoteFeed.MANUAL.equals(feedId);
+        LatestTest latest = testLatest(sec);
+        if (manual && latest == null) {
             throw new CoreValidationException("Set a quote feed other than MANUAL to test.");
         }
-        QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
         List<String> errors = new ArrayList<>();
         List<SecurityPrice> prices = new ArrayList<>();
-        try {
+        if (!manual) try {
+            QuoteFeed feed = Factory.getQuoteFeedProvider(feedId);
             QuoteFeedData data = feed.previewHistoricalQuotes(sec);
             data.getErrors().forEach(e -> errors.add(String.valueOf(e.getMessage())));
-            data.getLatestPrices().forEach(p -> prices.add(new SecurityPrice(p.getDate(), p.getValue())));
             prices.addAll(data.getPrices());
         } catch (Exception e) {
             errors.add(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
@@ -503,9 +527,21 @@ public final class InstrumentOps {
         prices.sort(java.util.Comparator.comparing(SecurityPrice::getDate));
         List<PriceInput> last = prices.subList(Math.max(0, prices.size() - 5), prices.size()).stream()
             .map(p -> new PriceInput(p.getDate(), PpNumberUtil.quoteValue(p.getValue()))).toList();
-        return new FeedTestResult(feedId, prices.size(),
+        return new FeedTestResult(manual ? QuoteFeed.MANUAL : feedId, prices.size(),
             prices.isEmpty() ? null : prices.get(0).getDate(),
-            prices.isEmpty() ? null : prices.get(prices.size() - 1).getDate(), last, errors);
+            prices.isEmpty() ? null : prices.get(prices.size() - 1).getDate(), last, errors, latest);
+    }
+
+    private static @Nullable LatestTest testLatest(Security sec) {
+        String feedId = trimToNull(sec.getLatestFeed());
+        if (feedId == null || QuoteFeed.MANUAL.equals(feedId)) return null;
+        try {
+            return Factory.getQuoteFeedProvider(feedId).getLatestQuote(QuoteDownload.copyForLatest(sec))
+                .map(p -> new LatestTest(feedId, new PriceInput(p.getDate(), PpNumberUtil.quoteValue(p.getValue())), List.of()))
+                .orElseGet(() -> new LatestTest(feedId, null, List.of()));
+        } catch (Exception e) {
+            return new LatestTest(feedId, null, List.of(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+        }
     }
 
     public static Security require(Client client, String uuid) {

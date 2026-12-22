@@ -7,6 +7,7 @@ import { BottomSheet } from '@/components/ui/Dialog';
 import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { MutationError } from '@/components/ui/QueryState';
+import { feedName } from '@/lib/feedName';
 import { useAnswerYahooOffer, useLiveTotal, useYahooOffer } from '@/hooks/useLive';
 
 interface Row {
@@ -98,7 +99,7 @@ export function YahooOfferSheet({ offer, open, onOpenChange }: { offer: YahooOff
       ) : (
         <div className="space-y-3">
           <p className="text-sm text-fg-muted">{t('live.yahoo.explain')}</p>
-          <SecurityList rows={securities.map((s) => ({ ...s, reason: `${s.source}: ${t(`live.yahoo.why.${s.reason}`)}` }))} />
+          <SecurityList rows={securities.map((s) => ({ ...s, reason: `${feedName(t, s.feed, s.source)}: ${t(`live.yahoo.why.${s.reason}`)}` }))} />
           <MutationError mutation={answer} />
         </div>
       )}

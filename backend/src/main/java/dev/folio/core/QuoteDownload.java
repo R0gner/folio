@@ -153,9 +153,9 @@ public final class QuoteDownload {
     }
 
     /** Everything the quotes of a security depend on. */
-    private static List<String> source(Security s) {
+    private static List<Object> source(Security s) {
         return Arrays.asList(s.getFeed(), s.getFeedURL(), s.getLatestFeed(), s.getLatestFeedURL(), s.getTickerSymbol(),
-            s.getCurrencyCode());
+            s.getCurrencyCode(), FeedSettings.read(s));
     }
 
     /** Task.HistoricalTask */

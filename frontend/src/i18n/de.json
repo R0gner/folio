@@ -484,7 +484,6 @@
     "note": "Notiz",
     "status": "Status",
     "inactive": "Inaktiv",
-    "manualFeed": "Manuell",
     "transactions": "Buchungen dieses Wertpapiers",
     "noTransactions": "Keine Buchungen für dieses Wertpapier vorhanden."
   },
@@ -898,6 +897,7 @@
       "feedUrl": "Kursquelle",
       "latestFeed": "Kursquelle",
       "latestFeedUrl": "Kursquelle",
+      "feedProperties": "Einstellungen der Kursquelle",
       "note": "Notiz",
       "retired": "Inaktiv",
       "referenceAccount": "Verrechnungskonto",
@@ -1911,6 +1911,62 @@
     "lastClose": "Letzter Kurs {{price}} am {{date}}",
     "noIdentifier": "Folio sucht nach ISIN oder Ticker. Dieses Wertpapier hat beides nicht.",
     "toMasterData": "ISIN eintragen"
+  },
+  "feedNames": {
+    "MANUAL": "Manuell",
+    "PP": "Portfolio Performance",
+    "BITFINEX": "Bitfinex (Kryptobörse)",
+    "KRAKEN": "Kraken (Kryptobörse)",
+    "MEXC": "MEXC (Kryptobörse)",
+    "CREDITSUISSE_HTML_TABLE": "VIAC/CS-Fonds (nur mit Wohnsitz in der Schweiz)",
+    "EUROSTATHICP": "Eurostat: Verbraucherpreise (HVPI)",
+    "ECBSDW": "Europäische Zentralbank (Zinsindizes)",
+    "MFAPI": "Indische Fonds (mfapi.in)",
+    "GENERIC_HTML_TABLE": "Tabelle auf einer Webseite",
+    "YAHOO-ADJUSTEDCLOSE": "Yahoo Finance (bereinigter Schlusskurs)"
+  },
+  "feedSettings": {
+    "urlHint": "Platzhalter: {ISIN}, {TICKER}, {WKN}, {DATE:yyyy-MM-dd}, {PAGE}",
+    "more": "Weitere Angaben",
+    "default": "Standard",
+    "missing": "Es fehlt: {{field}}",
+    "testLatest": "Live-Kurs: {{price}} am {{date}}.",
+    "testLatestNone": "Kein Live-Kurs gefunden.",
+    "label": {
+      "GENERIC-JSON-DATE": "Pfad zu Datum",
+      "GENERIC-JSON-CLOSE": "Pfad zu Kurs",
+      "GENERIC-JSON-DATE-FORMAT": "Datumsformat",
+      "GENERIC-JSON-DATE-TIMEZONE": "Zeitzone des Datums",
+      "GENERIC-JSON-DATE-LOCALE": "Sprache des Datums",
+      "GENERIC-JSON-FACTOR": "Faktor für Kurse",
+      "GENERIC-JSON-HIGH": "Pfad zu Tageshoch",
+      "GENERIC-JSON-LOW": "Pfad zu Tagestief",
+      "GENERIC-JSON-VOLUME": "Pfad zu Volumen",
+      "COINGECKOCOINID": "CoinGecko-ID",
+      "QUANDLCODE": "Quandl-Code",
+      "QUANDLCLOSE": "Spalte mit dem Kurs",
+      "SCHEMECODE": "Scheme Code",
+      "SIFTINGASSETCLASS": "Anlageklasse",
+      "TICKER-SYMBOL": "Ticker für Live-Kurs"
+    },
+    "hint": {
+      "GENERIC-JSON-DATE": "JSONPath, z. B. $.data[*].date",
+      "GENERIC-JSON-CLOSE": "JSONPath, z. B. $.data[*].close",
+      "GENERIC-JSON-DATE-FORMAT": "z. B. dd.MM.yyyy; leer für 2026-01-31 oder Unix-Zeit",
+      "GENERIC-JSON-DATE-TIMEZONE": "z. B. Europe/Berlin oder +01:00",
+      "GENERIC-JSON-DATE-LOCALE": "Für Monatsnamen, z. B. de; leer für Englisch",
+      "GENERIC-JSON-FACTOR": "z. B. 0.01, wenn die Quelle Cent liefert",
+      "COINGECKOCOINID": "Nötig, wenn mehrere Coins den Ticker teilen",
+      "QUANDLCODE": "Datenbank/Datensatz, z. B. LBMA/GOLD",
+      "QUANDLCLOSE": "Leer für „Close“ oder „Net Asset Value“",
+      "TICKER-SYMBOL": "Nur wenn er vom Ticker der Schlusskurse abweicht"
+    },
+    "option": {
+      "stocks": "Aktien",
+      "forex": "Währungen",
+      "crypto": "Kryptowährungen",
+      "commodities": "Rohstoffe"
+    }
   },
   "securityPicker": {
     "search": "Wertpapier suchen",
