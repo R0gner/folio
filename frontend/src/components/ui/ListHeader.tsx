@@ -206,7 +206,7 @@ export function ListHeader<F extends string>({
       )}
 
       {sort && (
-        <BottomSheet open={sortOpen} onOpenChange={setSortOpen} title={t('list.sort')} phoneOnly>
+        <BottomSheet open={sortOpen} onOpenChange={setSortOpen} title={t('list.sort')} onlyBelow="tablet">
           <OptionList label={t('list.sort')}>
             {sort.options.map((opt) => {
               const active = opt.value === sort.state.sortBy;

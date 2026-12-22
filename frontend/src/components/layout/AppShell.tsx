@@ -22,7 +22,7 @@ import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useStaleScopeReset } from '@/hooks/useScopeOptions';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
-import { useOverlayFocus } from '@/hooks/useReturnFocus';
+import { useOverlayKeyboard } from '@/hooks/useReturnFocus';
 import { FROM_DESKTOP } from '@/lib/breakpoints';
 import { cn } from '@/lib/cn';
 import { useCanWrite, useDashboardsQuery, useNoticesQuery } from '@/hooks/useQueries';
@@ -102,7 +102,10 @@ function NavSectionHeading({
       title={collapsed ? label : undefined}
       className={cn(
         'group relative w-full flex items-end gap-1 rounded-md text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
-        compact ? 'h-6 px-2.5 pb-1' : 'h-7 px-3 pb-1.5',
+        // Drawer: 44 px on tablets; on phones, where all sections should fit, the tap area takes the gap above.
+        compact
+          ? "h-6 px-2.5 pb-1 before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 before:content-[''] md:h-11 md:items-center md:pb-0"
+          : 'h-7 px-3 pb-1.5',
       )}
     >
       <span
@@ -185,7 +188,7 @@ function NavItem({
       aria-current={isActive ? 'page' : undefined}
       className={cn(
         'flex items-center rounded-lg text-sm font-medium transition-colors',
-        variant === 'sidebar' ? 'gap-2.5 px-3 py-2 tap:min-h-11' : 'w-full gap-2.5 px-2.5 min-h-[38px] py-1.5 text-left',
+        variant === 'sidebar' ? 'gap-2.5 px-3 py-2 tap:min-h-11' : "relative w-full gap-2.5 px-2.5 min-h-[38px] md:min-h-11 py-1.5 text-left before:absolute before:inset-x-0 before:-inset-y-px before:content-['']",
         isActive
           ? 'bg-accent/12 text-accent'
           : cn('text-fg-muted hover:text-fg hover:bg-surface-hover', variant === 'drawer' && 'active:bg-surface-hover'),
@@ -243,7 +246,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = usePersistentState('folio.nav.collapsed', false, { storage: 'local', isValid: (v) => typeof v === 'boolean' });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
-  useOverlayFocus(mobileNavOpen, drawerRef);
+  useOverlayKeyboard(mobileNavOpen, drawerRef, () => setMobileNavOpen(false));
   useOverlayEntry(mobileNavOpen, () => setMobileNavOpen(false));
   // Widening to the permanent sidebar (a tablet turned to landscape) closes the drawer CSS hides there.
   const fromDesktop = useMediaQuery(FROM_DESKTOP);
@@ -402,20 +405,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setMobileNavOpen(false);
   }, [location.pathname]);
-
-  // Escape key handler for mobile drawer (never touches body overflow or pointer-events)
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMobileNavOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [mobileNavOpen]);
 
   const handleSettingsOpenChange = (open: boolean) => {
     if (open) dismissAllChartTooltips();
@@ -645,7 +634,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <BottomSheet
               open={settingsDrawerOpen}
               onOpenChange={handleSettingsOpenChange}
-              phoneOnly
+              onlyBelow="tablet"
               title={t('controls.more')}
               trigger={
                 <Button variant="ghost" size="icon" aria-label={t('controls.more')} className="h-11 w-11 text-fg-muted hover:text-fg">

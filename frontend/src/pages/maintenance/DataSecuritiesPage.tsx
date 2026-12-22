@@ -609,6 +609,7 @@ function QuotesTab({ security }: { security: InstrumentMetadata }) {
       <EditorPane
         formId="security-feed"
         variant="embedded"
+        contentBelow
         title={t('data.securities.tabs.quotes')}
         onSubmit={save}
         dirty={draft.dirty}

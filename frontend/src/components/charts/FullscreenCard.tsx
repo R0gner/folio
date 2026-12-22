@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { dismissAllChartTooltips } from '@/components/charts/chartTooltips';
 import { useAutoClose } from '@/hooks/useAutoClose';
 import { useOverlayEntry } from '@/hooks/useOverlayEntry';
-import { useOverlayFocus } from '@/hooks/useReturnFocus';
+import { useOverlayKeyboard } from '@/hooks/useReturnFocus';
 import { useScrollLock } from '@/hooks/useScrollLock';
 
 /**
@@ -28,7 +28,7 @@ export function FullscreenCard({
   children: ReactNode;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
-  useOverlayFocus(open, overlayRef);
+  useOverlayKeyboard(open, overlayRef, () => onOpenChange(false));
   useScrollLock(open);
   useAutoClose(open, onOpenChange);
   useOverlayEntry(open, () => onOpenChange(false));
@@ -36,15 +36,8 @@ export function FullscreenCard({
   useEffect(() => {
     if (!open) return;
     dismissAllChartTooltips();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onOpenChange(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      dismissAllChartTooltips();
-    };
-  }, [open, onOpenChange]);
+    return dismissAllChartTooltips;
+  }, [open]);
 
   if (!open || typeof document === 'undefined') return null;
 

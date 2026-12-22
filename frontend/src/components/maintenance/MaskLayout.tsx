@@ -100,6 +100,7 @@ export function EditorPane({
   blocked,
   extraActions,
   variant = 'pane',
+  contentBelow = false,
   submitLabel,
 }: {
   formId: string;
@@ -127,6 +128,8 @@ export function EditorPane({
   /** `detail` when the editor is the whole page (its title is the page's large title), `pane` next to a list,
    *  `embedded` below a header of its own (e.g. a tab of a larger editor; `title` then only names the form). */
   variant?: 'pane' | 'detail' | 'embedded';
+  /** More sections follow below the editor: on phones the bar then stays with the form instead of covering them. */
+  contentBelow?: boolean;
 }) {
   // A new item nobody typed into yet holds nothing to lose, so it does not lock the file switcher.
   useReportUnsavedEdits(dirty);
@@ -186,14 +189,14 @@ export function EditorPane({
           )}
         </form>
         {/* Phones: the bar is fixed to the screen bottom (sticky would ride up with the page's bottom padding
-            once scrolled to the end); embedded previews keep their bar inline so it never floats over a gallery. */}
-        {!isEmbedded && <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />}
+            once scrolled to the end), unless more content follows. */}
+        {!contentBelow && <div aria-hidden="true" className="h-[calc(2.5rem+env(safe-area-inset-bottom))] md:hidden" />}
         <div
           className={cn(
-            'flex items-center gap-2 border-t border-border bg-surface px-3.5 py-2.5 md:px-5 md:rounded-b-xl',
-            isEmbedded
-              ? 'rounded-b-xl'
-              : 'fixed inset-x-0 bottom-0 z-30 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:sticky md:inset-x-auto md:z-10 md:py-2.5',
+            'flex items-center gap-2 border-t border-border bg-surface px-3.5 py-2.5 md:px-5 md:rounded-b-xl md:sticky md:bottom-0 md:z-10',
+            contentBelow
+              ? 'max-md:sticky max-md:bottom-0 max-md:z-10'
+              : 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:pb-[calc(0.625rem+env(safe-area-inset-bottom))]',
           )}
         >
           {onDelete && !isNew && !writeLock && (

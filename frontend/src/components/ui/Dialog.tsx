@@ -3,7 +3,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { ChevronLeft, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { useAutoClose } from '@/hooks/useAutoClose';
+import { useAutoClose, type LayoutWidth } from '@/hooks/useAutoClose';
 import { useOverlayEntry } from '@/hooks/useOverlayEntry';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { useSwipeToClose } from '@/hooks/useSwipe';
@@ -55,10 +55,11 @@ interface SheetShellProps extends DialogBaseProps {
   /** Sub-level of an in-sheet navigation: "Zurück" top left replaces the close button; Back runs it too. */
   onBack?: () => void;
   /**
-   * Opened from a phone-only control: closes when the viewport widens to the desktop layout, so it
-   * neither lingers as a stretched sheet nor reopens by itself on the way back to phone width.
+   * Opened from a control that exists only below this width (`md:hidden`: tablet, `lg:hidden`: desktop):
+   * closes when the viewport reaches it, so it neither lingers without its control nor reopens by itself
+   * on the way back.
    */
-  phoneOnly?: boolean;
+  onlyBelow?: LayoutWidth;
 }
 
 /**
@@ -78,11 +79,11 @@ export function SheetShell({
   pinned,
   tall = false,
   onBack,
-  phoneOnly = false,
+  onlyBelow,
   children,
 }: SheetShellProps) {
   const { t } = useTranslation();
-  useAutoClose(open, onOpenChange, phoneOnly);
+  useAutoClose(open, onOpenChange, onlyBelow);
   useOverlayEntry(open, () => onOpenChange(false));
   useOverlayEntry(open && Boolean(onBack), () => onBack?.());
   // Callback ref: Radix mounts the portal content a render after `open` flips.
@@ -154,7 +155,7 @@ export function SheetShell({
 
 /** Bottom sheet on phones (filters, settings, pickers); a centered dialog of fixed width from md (`panel`: side panel). */
 export function BottomSheet(
-  props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall' | 'footer' | 'panel' | 'onBack' | 'phoneOnly'>,
+  props: DialogBaseProps & Pick<SheetShellProps, 'pinned' | 'tall' | 'footer' | 'panel' | 'onBack' | 'onlyBelow'>,
 ) {
   return <SheetShell {...props} />;
 }

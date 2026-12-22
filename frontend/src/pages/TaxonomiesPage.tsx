@@ -271,7 +271,7 @@ export function TaxonomiesPage() {
           onOpenChange={setTreeSheetOpen}
           title={t('taxonomies.categories')}
           tall
-          phoneOnly
+          onlyBelow="tablet"
         >
           <TaxonomyTree key={activeTaxonomy.id} taxonomy={activeTaxonomy} />
         </BottomSheet>

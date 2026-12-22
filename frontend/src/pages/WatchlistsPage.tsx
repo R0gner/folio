@@ -491,7 +491,7 @@ function SwitchSheet({
   const row =
     'w-full flex items-center gap-3 min-h-[48px] px-5 py-2 text-left text-sm hover:bg-surface-hover active:bg-surface-hover focus:outline-none focus-visible:bg-surface-hover cursor-pointer';
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={t('watchlists.lists')} phoneOnly>
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={t('watchlists.lists')} onlyBelow="desktop">
       <ul className="divide-y divide-border -mx-5" aria-label={t('watchlists.lists')}>
         {lists.map((w) => (
           <li key={w.name}>

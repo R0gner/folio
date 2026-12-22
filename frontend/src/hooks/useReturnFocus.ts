@@ -42,11 +42,23 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
 /**
  * Focus handling for overlays that are not Radix dialogs (mobile nav drawer, fullscreen chart):
  * moves focus into `container` (which needs `tabIndex={-1}`) when it opens, keeps Tab inside it,
- * and returns focus to the opener when it closes.
+ * and returns focus to the opener when it closes. Escape runs `close`, unless a sheet, dialog, select or
+ * menu above the overlay took it: Radix closes the top-most of those and calls `preventDefault`.
  */
-export function useOverlayFocus(open: boolean, container: RefObject<HTMLElement | null>) {
+export function useOverlayKeyboard(open: boolean, container: RefObject<HTMLElement | null>, close: () => void) {
   const restore = useReturnFocus(open);
   const wasOpen = useRef(false);
+  const latestClose = useRef(close);
+  latestClose.current = close;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) latestClose.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   useEffect(() => {
     const el = container.current;
