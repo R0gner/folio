@@ -12,6 +12,8 @@ import type {
   AuthStatusResponse,
   BackupsResponse,
   CsvImportPreset,
+  DashboardInput,
+  DashboardsResponse,
   DeleteFileResponse,
   DividendsResponse,
   FilesResponse,
@@ -60,6 +62,7 @@ import type {
   LoginCompleteRequest,
   LoginRequest,
   SaveAccountingRulesRequest,
+  SaveDashboardsRequest,
 } from './generated';
 import { timeframeStart } from '@/lib/dates';
 
@@ -718,6 +721,18 @@ export const api = {
     IS_DEMO_MODE
       ? Promise.resolve<WatchlistsResponse>({ fileId, watchlists: [] })
       : request<WatchlistsResponse>(`/files/${encodeURIComponent(fileId)}/watchlists`),
+
+  getDashboards: (fileId: string) =>
+    IS_DEMO_MODE
+      ? Promise.resolve<DashboardsResponse>({ fileId, version: '0', dashboards: [], periods: [] })
+      : request<DashboardsResponse>(`/files/${encodeURIComponent(fileId)}/dashboards`),
+
+  /** Replaces all dashboards of the file; `expectedVersion` is the version the edit started from. */
+  saveDashboards: (fileId: string, dashboards: DashboardInput[], expectedVersion: string) =>
+    request<DashboardsResponse>(`/files/${encodeURIComponent(fileId)}/dashboards`, {
+      method: 'PUT',
+      body: JSON.stringify({ dashboards, expectedVersion } satisfies SaveDashboardsRequest),
+    }),
 
   getReportingPeriods: (fileId: string) =>
     IS_DEMO_MODE

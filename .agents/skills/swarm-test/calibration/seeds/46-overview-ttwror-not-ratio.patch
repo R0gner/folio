@@ -1,13 +1,13 @@
-diff --git a/frontend/src/components/domain/OverviewKpis.tsx b/frontend/src/components/domain/OverviewKpis.tsx
-index ee8d5a3..3361cca 100644
---- a/frontend/src/components/domain/OverviewKpis.tsx
-+++ b/frontend/src/components/domain/OverviewKpis.tsx
-@@ -76,7 +76,7 @@ export function OverviewKpis() {
-         />
-         <KpiCard
-           label={t('overview.ttwror')}
--          value={formatPercent(kpis?.ttwror, locale, { signed: true, isRatio: true })}
-+          value={formatPercent(kpis?.ttwror, locale, { signed: true })}
-           subValue={
-             kpis?.ttwrorAnnualized !== null && kpis?.ttwrorAnnualized !== undefined
-               ? `${formatIrr(kpis.ttwrorAnnualized, locale)} p.a.`
+diff --git a/frontend/src/lib/kpiMetrics.ts b/frontend/src/lib/kpiMetrics.ts
+index e5bddd5..2acc5d9 100644
+--- a/frontend/src/lib/kpiMetrics.ts
++++ b/frontend/src/lib/kpiMetrics.ts
+@@ -51,7 +51,7 @@ const METRICS = {
+     subValue: `${c.t('overview.investedShort')} ${formatCurrency(c.report.kpis.investedCapital, c.report.currency, c.locale)}`,
+   }),
+   ttwror: ({ report: { kpis }, locale }) => ({
+-    value: formatPercent(kpis.ttwror, locale, { signed: true, isRatio: true }),
++    value: formatPercent(kpis.ttwror, locale, { signed: true }),
+     subValue: kpis.ttwrorAnnualized === null ? undefined : `${formatIrr(kpis.ttwrorAnnualized, locale)} p.a.`,
+     trend: trendOf(kpis.ttwror),
+   }),

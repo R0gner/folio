@@ -66,6 +66,8 @@ interface DrilldownDonutProps {
   legendColumns?: 1 | 2;
   /** Fill the parent's height (flex column): the chart keeps its size, the legend takes the rest and scrolls. */
   fill?: boolean;
+  /** Keeps the opened category apart from another donut of the same page and taxonomy. */
+  storageScope?: string;
 }
 
 export function DrilldownDonut({
@@ -78,13 +80,14 @@ export function DrilldownDonut({
   legendClassName = 'max-h-[220px]',
   legendColumns = 1,
   fill = false,
+  storageScope = '',
 }: DrilldownDonutProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const openSecurity = useOpenSecurity();
   const { locale, selectedFileId } = usePortfolio();
 
-  const storageKey = `folio:donut-path:${selectedFileId ?? 'default'}:${location.pathname}:${taxonomy.id}`;
+  const storageKey = `folio:donut-path:${selectedFileId ?? 'default'}:${location.pathname}:${storageScope && `${storageScope}:`}${taxonomy.id}`;
   const prevTaxIdRef = useRef<string>(taxonomy.id);
 
   const [pathByKey, setPathByKey] = useState<Record<string, string[]>>(() => ({

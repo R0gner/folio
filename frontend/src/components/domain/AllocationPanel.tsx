@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CHART_PALETTE } from '@/components/charts/chartTheme';
 import { DonutChart } from '@/components/charts/DonutChart';
@@ -17,27 +17,39 @@ import { pastPeriodEnd, usePortfolio } from '@/hooks/usePortfolioContext';
 import { useOverviewQuery, useTaxonomiesQuery } from '@/hooks/useQueries';
 import { formatCurrency, formatPercent } from '@/lib/format';
 
+interface AllocationPanelProps {
+  /** As a dashboard tile: its own title and header controls instead of the taxonomy switch. */
+  tile?: { id: string; title?: string; taxonomyId?: string; aside: ReactNode };
+}
+
+/** Same height as the header of the other tiles. */
+const TILE_HEADER = 'h-12 flex-nowrap py-0 md:py-0';
+
 /** Card content: the active taxonomy as a drill-down donut; files without one show their positions. */
-export function AllocationPanel() {
+export function AllocationPanel({ tile }: AllocationPanelProps) {
   const { t } = useTranslation();
   const { locale, dateRange, setSelectedTaxonomyId, resolveActiveTaxonomy } = usePortfolio();
   const { data: overview, isPending: overviewPending } = useOverviewQuery();
   // Valued at a past period's end, like the KPIs.
   const { data: taxonomyReport } = useTaxonomiesQuery(pastPeriodEnd(dateRange));
 
-  const selectedTaxonomy = useMemo(
-    () => resolveActiveTaxonomy(taxonomyReport?.taxonomies ?? []),
-    [resolveActiveTaxonomy, taxonomyReport],
-  );
+  const tileTaxonomyId = tile?.taxonomyId;
+  const selectedTaxonomy = useMemo(() => {
+    const taxonomies = taxonomyReport?.taxonomies ?? [];
+    return taxonomies.find((tax) => tax.id === tileTaxonomyId) ?? resolveActiveTaxonomy(taxonomies);
+  }, [resolveActiveTaxonomy, taxonomyReport, tileTaxonomyId]);
 
   if (taxonomyReport && selectedTaxonomy) {
     return (
       <DrilldownDonut
         taxonomy={selectedTaxonomy}
         currency={taxonomyReport.currency}
-        rootTitle={t('nav.taxonomies')}
+        rootTitle={tile ? (tile.title ?? selectedTaxonomy.name) : t('nav.taxonomies')}
+        storageScope={tile?.id}
         headerRight={
-          taxonomyReport.taxonomies.length > 1 ? (
+          tile ? (
+            tile.aside
+          ) : taxonomyReport.taxonomies.length > 1 ? (
             <Select value={selectedTaxonomy.id} onValueChange={setSelectedTaxonomyId}>
               <SelectTrigger
                 size="sm"
@@ -63,11 +75,12 @@ export function AllocationPanel() {
 
   if (overview && overview.allocation.slices.length > 0) {
     const { slices, taxonomyName } = overview.allocation;
-    const title = taxonomyName || t('overview.allocationChart');
+    const title = tile?.title ?? (taxonomyName || t('overview.allocationChart'));
     return (
       <>
-        <CardHeader>
+        <CardHeader className={tile && TILE_HEADER}>
           <CardTitle className="truncate">{title}</CardTitle>
+          {tile?.aside}
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -79,7 +92,12 @@ export function AllocationPanel() {
               centerValue={formatCurrency(overview.kpis.totalValue, overview.currency, locale)}
               centerLabel={t('common.total')}
             />
-            <ul className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
+            {/* Focusable, as it scrolls and has nothing to tab to inside. */}
+            <ul
+              tabIndex={0}
+              aria-label={title}
+              className="space-y-1.5 max-h-[140px] overflow-y-auto rounded-md pr-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            >
               {slices.map((slice, idx) => (
                 <li key={slice.id} className="flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
@@ -103,8 +121,9 @@ export function AllocationPanel() {
 
   return (
     <>
-      <CardHeader>
-        <CardTitle>{t('nav.taxonomies')}</CardTitle>
+      <CardHeader className={tile && TILE_HEADER}>
+        <CardTitle>{tile?.title ?? t('nav.taxonomies')}</CardTitle>
+        {tile?.aside}
       </CardHeader>
       <CardContent>
         {!overview && overviewPending && !taxonomyReport ? (

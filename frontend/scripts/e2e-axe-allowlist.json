@@ -18,7 +18,6 @@
     "/securities/:uuid?tab=dividends"
   ],
   "scrollable-region-focusable": [
-    "/",
     "/dev/components"
   ]
 }

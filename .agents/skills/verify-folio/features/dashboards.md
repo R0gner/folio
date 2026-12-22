@@ -1,0 +1,37 @@
+# Dashboards
+
+Dashboards users put together themselves from tiles, next to the fixed `/` overview. Each one is a page of its own (`/dashboards/:id`) with its own entry in the navigation; they are created, renamed, ordered and deleted under `/data/dashboards`. Stored beside the portfolio file (`GET|PUT /api/v1/files/{id}/dashboards`), never in it.
+
+## Sub-features
+
+- `dashboard-nav` navigation section `Dashboards` between `Portfolio` and `Analysis`, one entry per dashboard in the stored order; without dashboards the section is missing.
+- `dashboard-view` title, timeframe bar and the tiles. From 1024 px a row has twelve columns (¼, ⅓, ½, ⅔, full), from 768 px two, on phones only two ¼ tiles stand side by side. The order is the same everywhere; the last tile of a half-empty row fills it on phones and tablets. Tiles of a row are equally high. A tile loads once it is near the screen.
+- `dashboard-tiles` `Key figure` (17 figures), `Performance` (value or return), `Allocation` (by classification, drill-down), `Largest holdings` (3, 5 or 10; a row opens the security). The arrow in a tile's header opens the page with more.
+- `dashboard-scope` tiles follow the timeframe bar and the top bar's filters. A tile (or the whole dashboard) with a period or filter of its own shows it as a badge in its header and has no arrow; a dashboard with a period of its own has no timeframe bar, one with a filter no filter controls in the top bar.
+- `dashboard-broken-tile` only the affected tile says so, the others keep working: `The account, depot or category chosen here no longer exists.`, `The classification chosen here no longer exists.`, `This version of Folio does not know this tile. It stays stored.`; a failed request shows `Retry`.
+- `dashboard-new` `/data/dashboards/new`: `Name` (prefilled from the choice) and `Start from`: `My overview`, `Key figures`, `Earnings` or `Copy of “<name>”`; `Create` opens the new dashboard.
+- `dashboard-manage` `/data/dashboards` (`Dashboards` under `Manage`): the list; the handle `Move <name> (arrow keys)` changes the order, saved at once; a name opens `/data/dashboards/edit/:id` with `Name`, `Save`, `Discard` and `Delete` (dialog `Delete dashboard?`).
+- `dashboard-conflict` when the dashboards changed elsewhere since the page loaded, saving is refused with `Reload`; what was typed stays.
+
+## How to get to it (user POV)
+
+- ⋯ → `New dashboard` on the overview or a dashboard; ⋯ → `Edit dashboard` on a dashboard; `Manage` → `Dashboards`.
+- URLs `/dashboards/:id`, `/data/dashboards`, `/data/dashboards/new`, `/data/dashboards/edit/:id`.
+
+## Driving it with control-folio
+
+Preconditions: a disposable instance (`$CTRL launch --run-id <id> --multi-file`), no dashboards yet.
+
+- **Create:** on `/` open ⋯ (`Actions`, phones `More`) → `New dashboard` → `Create`. The page `My overview` opens with four key figures, chart, allocation and holdings; `GET /api/v1/files/sample/dashboards` lists it with 7 widgets; the navigation shows `Dashboards` → `My overview`.
+- **Scope:** press `1Y`: every tile changes. `PUT` a widget with `"period": "Y2024"`: its header shows the badge `2024` and it no longer follows the bar.
+- **Order:** with two dashboards on `/data/dashboards`, press ArrowUp on the second handle: the navigation and `GET …/dashboards` show the new order.
+- **Rename and delete:** ⋯ → `Edit dashboard`, change `Name`, `Save`: page title and navigation entry change. `Delete` → `Delete`: the entry is gone, the list opens.
+- **Missing depot:** `PUT` a widget with `"filter": "gone"`: only this tile shows the message and `Edit dashboard`.
+- **Other file:** on a dashboard switch the portfolio file: Folio goes to `/`.
+
+## Gotchas
+
+- Dashboards belong to one portfolio file; a second file has its own.
+- Without write access (read-only, demo) dashboards show, but ⋯ and `Manage` → `Dashboards` are missing; the edit URLs show the reason and every control is disabled.
+- An unknown id leads to `/`.
+- The server does not check widget types or options; a typo in a `PUT` shows as an unknown tile or falls back to the option's default.

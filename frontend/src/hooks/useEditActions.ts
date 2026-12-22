@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Landmark, Pencil, Plus, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PageAction } from '@/lib/pageActions';
-import { dataAccountPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath } from '@/lib/routes';
+import { dataAccountPath, dataDashboardPath, dataSecurityPath, dataTaxonomyPath, dataTransactionPath, newDashboardPath } from '@/lib/routes';
 import { useAccountsQuery, useCanWrite } from './useQueries';
 
 /**
@@ -21,7 +21,11 @@ export type EditContext =
   /** Security detail page. */
   | { kind: 'security'; uuid: string }
   /** Allocation view, `selected` = the taxonomy on screen. */
-  | { kind: 'taxonomies'; selected?: string };
+  | { kind: 'taxonomies'; selected?: string }
+  /** The overview: a dashboard of one's own to put next to it. */
+  | { kind: 'overview' }
+  /** One of the user's dashboards. */
+  | { kind: 'dashboard'; id: string };
 
 export function useEditActions(context: EditContext): readonly PageAction[] {
   const { t } = useTranslation();
@@ -38,7 +42,20 @@ export function useEditActions(context: EditContext): readonly PageAction[] {
       icon: Plus,
       onSelect: () => navigate(dataTransactionPath('new', params)),
     });
+    const newDashboard: PageAction = {
+      id: 'new-dashboard',
+      label: t('dashboards.new'),
+      icon: Plus,
+      onSelect: () => navigate(newDashboardPath()),
+    };
     switch (context.kind) {
+      case 'overview':
+        return [newDashboard];
+      case 'dashboard':
+        return [
+          { id: 'edit', label: t('dashboards.edit'), icon: Pencil, group: 'item', onSelect: () => navigate(dataDashboardPath(context.id)) },
+          newDashboard,
+        ];
       case 'transactions':
         return [newBooking()];
       case 'dividends':

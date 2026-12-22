@@ -7,6 +7,7 @@
   "nav": {
     "sections": {
       "portfolio": "Portfolio",
+      "dashboards": "Dashboards",
       "analysis": "Auswertung",
       "data": "Verwaltung"
     },
@@ -27,7 +28,9 @@
     "dataSecurities": "Wertpapiere",
     "dataTaxonomies": "Klassifizierungen",
     "dataPlans": "Sparpläne",
-    "dataFiles": "Dateien"
+    "dataFiles": "Dateien",
+    "dashboard": "Dashboard",
+    "dataDashboards": "Dashboards"
   },
   "controls": {
     "fileLockedUnsaved": "Ungespeicherte Änderungen: erst speichern oder verwerfen",
@@ -157,6 +160,84 @@
     "gain": "Gewinn",
     "sold": "Verkauft",
     "showAllYears": "Alle Jahre anzeigen"
+  },
+  "dashboards": {
+    "title": "Dashboards",
+    "new": "Neues Dashboard",
+    "edit": "Dashboard bearbeiten",
+    "name": "Name",
+    "nameRequired": "Ein Dashboard braucht einen Namen.",
+    "none": "Noch keine Dashboards",
+    "noneHint": "Stelle dir die Zahlen und Diagramme, die du am häufigsten ansiehst, auf einer eigenen Seite zusammen. Sie bekommt einen eigenen Eintrag in der Navigation.",
+    "orderHint": "In dieser Reihenfolge stehen die Dashboards in der Navigation. Zum Ändern ziehen.",
+    "template": "Ausgangspunkt",
+    "copyOf": "Kopie von „{{name}}“",
+    "widgetCount_one": "{{count}} Kachel",
+    "widgetCount_other": "{{count}} Kacheln",
+    "deleteTitle": "Dashboard löschen?",
+    "deleteText": "„{{name}}“ wird gelöscht. Dein Portfolio bleibt, wie es ist.",
+    "noWidgets": "Dieses Dashboard hat noch keine Kacheln",
+    "more": "Seite zu {{name}} öffnen",
+    "wholePortfolio": "Ganzes Portfolio",
+    "unknownWidget": "Diese Version von Folio kennt diese Kachel nicht. Sie bleibt gespeichert.",
+    "periodMissing": "Den hier gewählten Zeitraum gibt es nicht.",
+    "filterMissing": "Das hier gewählte Konto oder Depot oder die Kategorie gibt es nicht mehr.",
+    "taxonomyMissing": "Die hier gewählte Klassifizierung gibt es nicht mehr.",
+    "templates": {
+      "overview": {
+        "name": "Mein Überblick",
+        "description": "Kennzahlen, Wertentwicklung, Aufteilung und größte Positionen"
+      },
+      "keyFigures": {
+        "name": "Kennzahlen",
+        "description": "Zwölf Werte zu Vermögen, Rendite, Risiko und Kosten"
+      },
+      "earnings": {
+        "name": "Erträge",
+        "description": "Dividenden, Zinsen und Gewinne"
+      }
+    },
+    "widgets": {
+      "kpi": {
+        "name": "Kennzahl"
+      },
+      "performance": {
+        "name": "Wertentwicklung"
+      },
+      "allocation": {
+        "name": "Aufteilung"
+      },
+      "holdings": {
+        "name": "Größte Positionen"
+      }
+    },
+    "options": {
+      "metric": "Kennzahl",
+      "mode": "Anzeigen als",
+      "taxonomy": "Klassifizierung",
+      "count": "Anzahl",
+      "positions_one": "{{count}} Position",
+      "positions_other": "{{count}} Positionen"
+    },
+    "kpis": {
+      "totalValue": "Gesamtwert",
+      "dayChange": "Letzte Änderung",
+      "absoluteGain": "Gesamtgewinn",
+      "ttwror": "TTWROR",
+      "ttwrorAnnualized": "TTWROR p. a.",
+      "irr": "IZF (p. a.)",
+      "maxDrawdown": "Maximaler Rückgang",
+      "volatility": "Volatilität",
+      "cashValue": "Barbestand",
+      "securitiesValue": "Wertpapiere",
+      "investedCapital": "Investiertes Kapital",
+      "unrealizedGain": "Unrealisierter Gewinn",
+      "realizedGain": "Realisierter Gewinn",
+      "dividends": "Dividenden",
+      "interest": "Zinsen",
+      "fees": "Gebühren",
+      "taxes": "Steuern"
+    }
   },
   "asOf": {
     "title": "Stichtag",

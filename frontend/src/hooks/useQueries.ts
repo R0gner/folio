@@ -13,6 +13,7 @@ import type {
   Change,
   FeedTestInput,
   CsvImportPreset,
+  Dashboard,
   FilesResponse,
   ImportFileProgress,
   OverviewResponse,
@@ -22,6 +23,7 @@ import type {
   TradeSortField,
   TradeStatusFilter,
 } from '@/api/types';
+import { toDashboardInput } from '@/lib/dashboards';
 import { isPermanentError } from '@/lib/errors';
 import { localizeOverview, localizeTaxonomies, localizeTaxonomyHistory } from '@/lib/unassigned';
 import { useAuth } from './useAuth';
@@ -541,6 +543,36 @@ export function useWatchlistsQuery() {
     queryFn: () => api.getWatchlists(selectedFileId!),
     enabled: Boolean(selectedFileId) && authenticated,
     staleTime: 30_000,
+  });
+}
+
+/** The user's own dashboards of the file (navigation, dashboard pages); another device may have changed them. */
+export function useDashboardsQuery() {
+  const { selectedFileId } = usePortfolio();
+  const { authenticated } = useAuth();
+  return useQuery({
+    queryKey: ['dashboards', selectedFileId],
+    queryFn: () => api.getDashboards(selectedFileId!),
+    enabled: Boolean(selectedFileId) && authenticated,
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Saves all dashboards of the file at once; `version` is the one the edit started from (409 when it moved on). */
+export function useSaveDashboardsMutation() {
+  const { selectedFileId } = usePortfolio();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ dashboards, version }: { dashboards: (Omit<Dashboard, 'id'> & { id?: string })[]; version: string }) => {
+      if (!selectedFileId) throw new Error('No file selected');
+      return api.saveDashboards(selectedFileId, dashboards.map(toDashboardInput), version);
+    },
+    onSuccess: async (saved) => {
+      // A read still under way would put the old list back.
+      await queryClient.cancelQueries({ queryKey: ['dashboards', saved.fileId] });
+      queryClient.setQueryData(['dashboards', saved.fileId], saved);
+    },
   });
 }
 
