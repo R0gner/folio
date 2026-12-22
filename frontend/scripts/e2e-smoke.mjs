@@ -88,6 +88,34 @@ async function chartFill(page) {
   });
 }
 
+/** Amount to invest: text that is no number says so and keeps the chosen direction, a number applies and survives a reload. */
+async function checkAmountToInvest(page) {
+  const field = page.getByLabel(/^Amount to invest or withdraw/);
+  if (!(await field.count())) return; // no target weights in this file
+  const timeout = 5000;
+  // The amounts per category say what they are, and without sub-categories the dots line up with the title.
+  await page.getByText('Amount to target', { exact: true }).waitFor({ timeout });
+  const offset = await page.getByRole('tree').evaluate((tree) => {
+    if (tree.querySelector('[aria-expanded]')) return 0;
+    const title = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'Target and actual');
+    const dot = tree.querySelector('[role="treeitem"] .rounded-full');
+    return dot.getBoundingClientRect().left - title.getBoundingClientRect().left;
+  });
+  if (Math.abs(offset) > 1) throw new Error(`category dots start ${offset}px off the title`);
+  await field.fill('abc');
+  await page.getByText('Withdraw', { exact: true }).click({ timeout });
+  await page.getByText('Not a valid number').waitFor({ timeout });
+  const answer = page.waitForResponse((r) => r.url().includes('amountToInvest=-250'), { timeout });
+  await field.fill('250');
+  await field.press('Enter');
+  await answer;
+  await page.reload({ waitUntil: 'load' });
+  await field.waitFor({ timeout });
+  if ((await field.inputValue()) !== '250') throw new Error('lost on reload');
+  await field.fill('');
+  await field.press('Enter');
+}
+
 /**
  * Back and overlays (phone): with a sheet, dialog or the nav drawer open, Back closes the top-most one and
  * nothing else; closing it otherwise, or following a link inside it, leaves no history entry behind.
@@ -414,6 +442,9 @@ async function checkCombo(browser, baseUrl, fileId, routeList, viewportName, the
     }
     // Interactive touch navigation check (phone dark on '/'): proves hamburger tap opens the mobile drawer,
     // navigates to Holdings, and closes the drawer cleanly under real touch emulation (hasTouch: true).
+    if (phone && theme === 'dark' && route === '/taxonomies?tab=rebalancing') {
+      await checkAmountToInvest(page).catch((e) => problems.push(`amount to invest: ${e.message}`));
+    }
     if (phone && theme === 'dark' && route === '/') {
       const menuBtn = page.getByRole('button', { name: 'Open navigation menu' });
       const drawer = page.locator('#folio-mobile-nav-drawer');

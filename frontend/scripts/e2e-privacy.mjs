@@ -62,13 +62,15 @@ const comparable = (texts) => new Set(texts.map((s) => NOISE.reduce((text, [patt
 const frames = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 /** One browser window on one instance. */
-async function openWindow(browser, baseUrl, fileId, viewportName) {
+async function openWindow(browser, baseUrl, fileId, viewportName, factor) {
   const phone = viewportName === 'phone';
   const context = await browser.newContext({ viewport: VIEWPORTS[viewportName], isMobile: phone, hasTouch: phone, locale: 'en-US', colorScheme: 'light', reducedMotion: 'reduce' });
   await context.addInitScript((f) => localStorage.setItem('folio.fileId', f), fileId);
   // Holdings grouped: with the category rows, the list has every figure of the plain one.
   const grouping = (await api(baseUrl, `/files/${fileId}/taxonomy-structure`)).taxonomies?.find((t) => t.categories?.length > 0);
   if (grouping) await context.addInitScript((id) => localStorage.setItem('folio.holdings.groupBy', JSON.stringify(id)), grouping.id);
+  // An amount to invest on the Rebalancing tab, as if typed earlier.
+  await context.addInitScript(([f, amount]) => localStorage.setItem(`folio.rebalancing.invest.${f}.EUR`, amount), [fileId, String(1234 * factor)]);
   await context.addInitScript(recordCanvasText);
   const page = await context.newPage();
   const settle = settler(page);
@@ -211,7 +213,7 @@ async function prepare(baseUrl, fileId, factor) {
 }
 
 async function checkViewport(browser, instances, fileId, routeList, viewportName, failures) {
-  const windows = await Promise.all(instances.map((i) => openWindow(browser, i.baseUrl, fileId, viewportName)));
+  const windows = await Promise.all(instances.map((i, n) => openWindow(browser, i.baseUrl, fileId, viewportName, n === 0 ? 1 : FACTOR)));
   const both = (fn) => Promise.all(windows.map(fn));
   const stats = { pages: 0, popups: 0, sheets: 0, views: 0 };
   try {

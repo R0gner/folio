@@ -1,9 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { IS_DEMO_MODE } from '@/api/client';
 import type { RebalancingCategory, RebalancingPosition, RebalancingReport } from '@/api/types';
+import { AmountToInvest } from '@/components/domain/AmountToInvest';
 import { CategoryTree } from '@/components/domain/TaxonomyTree';
 import { PageSection } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -12,17 +14,31 @@ import { Notice } from '@/components/ui/Notice';
 import { PagedList } from '@/components/ui/PagedList';
 import { EmptyState, ListSkeleton, QueryState } from '@/components/ui/QueryState';
 import { useOpenAccount, useOpenSecurity } from '@/hooks/useAppNavigation';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { usePortfolio } from '@/hooks/usePortfolioContext';
 import { useCanWrite, usePrefetchSecurity, useRebalancingQuery } from '@/hooks/useQueries';
+import { isFlat } from '@/lib/categoryTree';
 import { formatCurrency, formatPercent, formatShares, type DisplayLocale } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { hasTargetWeights, positionAction, unevenCategoryIds } from '@/lib/rebalancing';
+import { hasTargetWeights, isAmountToInvest, positionAction, unevenCategoryIds } from '@/lib/rebalancing';
 import { accountPath, dataTaxonomyPath, securityPath } from '@/lib/routes';
 import { shareCountText } from '@/lib/shareCount';
 
 /** Target against actual weight of every category, and what to buy or sell to get there. Nothing is booked. */
 export function RebalancingView({ taxonomyId }: { taxonomyId: string }) {
-  const query = useRebalancingQuery(taxonomyId);
+  const { selectedFileId, currency } = usePortfolio();
+  // An amount is one of this file in this currency.
+  const key = `folio.rebalancing.invest.${selectedFileId}.${currency}`;
+  return <Rebalancing key={key} taxonomyId={taxonomyId} amountKey={key} />;
+}
+
+function Rebalancing({ taxonomyId, amountKey }: { taxonomyId: string; amountKey: string }) {
+  const [amount, setAmount] = usePersistentState(amountKey, 0, {
+    storage: 'local',
+    isValid: isAmountToInvest,
+    removeWhen: (value) => value === 0,
+  });
+  const query = useRebalancingQuery(taxonomyId, amount);
   return (
     <QueryState
       query={query}
@@ -36,7 +52,12 @@ export function RebalancingView({ taxonomyId }: { taxonomyId: string }) {
         hasTargetWeights(report) ? (
           <>
             <TargetSection key={report.taxonomyId} report={report} />
-            <PositionSection report={report} />
+            <PositionSection
+              report={report}
+              // The demo's figures are fixed.
+              amount={!IS_DEMO_MODE && <AmountToInvest value={amount} currency={report.currency} onChange={setAmount} />}
+              refreshing={query.isPlaceholderData}
+            />
           </>
         ) : (
           <PageSection>
@@ -141,9 +162,9 @@ export function TargetTree({ report }: { report: RebalancingReport }) {
       <div className="@container px-1.5 pb-2 md:px-3 [--tree-indent:0.625rem] md:[--tree-indent:1.25rem]">
         <div
           aria-hidden="true"
-          className="hidden @[36rem]:flex items-center gap-2 pr-3 pb-1.5 text-xs font-medium text-fg-muted border-b border-border"
+          className="flex items-center gap-2 pr-3 pb-1.5 text-xs font-medium text-fg-muted border-b border-border"
         >
-          <span className="flex-1 pl-10">{t('taxonomies.rebalancing.category')}</span>
+          <span className={cn('flex-1 min-w-0 truncate', isFlat(report.categories) ? 'pl-2' : 'pl-8')}>{t('taxonomies.rebalancing.category')}</span>
           <span className={WEIGHT_COLUMN}>{t('taxonomies.rebalancing.target')}</span>
           <span className={WEIGHT_COLUMN}>{t('taxonomies.rebalancing.actual')}</span>
           <span className={VALUE_COLUMN}>{t('taxonomies.rebalancing.targetValue')}</span>
@@ -173,7 +194,7 @@ function actionText(position: RebalancingPosition, currency: string, locale: Dis
   return t(`taxonomies.rebalancing.${action}`, { amount });
 }
 
-function PositionSection({ report }: { report: RebalancingReport }) {
+function PositionSection({ report, amount, refreshing }: { report: RebalancingReport; amount: ReactNode; refreshing: boolean }) {
   const { t } = useTranslation();
   const { locale } = usePortfolio();
   const openSecurity = useOpenSecurity();
@@ -214,7 +235,10 @@ function PositionSection({ report }: { report: RebalancingReport }) {
         align: 'right',
         cellClassName: 'tabular-nums whitespace-nowrap',
         cell: (p) => (
-          <span className={p.change ? 'font-semibold text-fg' : 'text-fg-muted'}>{actionText(p, currency, locale, t)}</span>
+          <>
+            <div className={p.change ? 'font-semibold text-fg' : 'text-fg-muted'}>{actionText(p, currency, locale, t)}</div>
+            {p.moreThanHeld && <div className="text-xs text-warning">{t('taxonomies.rebalancing.moreThanHeld')}</div>}
+          </>
         ),
       },
     ],
@@ -228,38 +252,44 @@ function PositionSection({ report }: { report: RebalancingReport }) {
         {positions.some((p) => p.ambiguous && p.change) && <p>{t('taxonomies.rebalancing.ambiguous')}</p>}
         {positions.some((p) => !p.exact) && <p>{t('taxonomies.rebalancing.inexact')}</p>}
       </div>
-      <PagedList
-        rows={positions}
-        columns={columns}
-        rowType="object"
-        getRowKey={(p) => p.uuid}
-        getRowHref={(p) => (p.kind === 'SECURITY' ? securityPath(p.uuid) : accountPath(p.uuid))}
-        onRowClick={(p) => (p.kind === 'SECURITY' ? openSecurity(p.uuid) : openAccount(p.uuid))}
-        prefetchRow={(p) => p.kind === 'SECURITY' && prefetchSecurity(p.uuid)}
-        getRowAriaLabel={(p) => `${p.name} ${actionText(p, currency, locale, t)}`}
-        emptyTitle={t('taxonomies.rebalancing.noPositions')}
-        borderedTop
-        renderMobileRow={(p) => ({
-          main: (
-            <>
-              <div className="text-sm font-medium text-fg truncate">{p.name}</div>
-              <div className="text-xs text-fg-muted truncate">{p.categories.join(' · ')}</div>
-            </>
-          ),
-          aside: (
-            <div className="tabular-nums whitespace-nowrap">
-              <div className={cn('text-sm', p.change ? 'font-semibold text-fg' : 'text-fg-muted')}>
-                {actionText(p, currency, locale, t)}
-              </div>
-              {p.changeShares ? (
-                <div className="text-xs text-fg-muted">
-                  {shareCountText(Math.abs(p.changeShares), t, locale, { maxDecimals: 2 })}
+      {amount && <div className="px-3.5 pb-4 md:px-5">{amount}</div>}
+      <div className={cn('transition-opacity duration-150', refreshing && 'opacity-60')}>
+        <PagedList
+          rows={positions}
+          columns={columns}
+          rowType="object"
+          getRowKey={(p) => p.uuid}
+          getRowHref={(p) => (p.kind === 'SECURITY' ? securityPath(p.uuid) : accountPath(p.uuid))}
+          onRowClick={(p) => (p.kind === 'SECURITY' ? openSecurity(p.uuid) : openAccount(p.uuid))}
+          prefetchRow={(p) => p.kind === 'SECURITY' && prefetchSecurity(p.uuid)}
+          getRowAriaLabel={(p) =>
+            [p.name, actionText(p, currency, locale, t), p.moreThanHeld && t('taxonomies.rebalancing.moreThanHeld')].filter(Boolean).join(' ')
+          }
+          emptyTitle={t('taxonomies.rebalancing.noPositions')}
+          borderedTop
+          renderMobileRow={(p) => ({
+            main: (
+              <>
+                <div className="text-sm font-medium text-fg truncate">{p.name}</div>
+                <div className="text-xs text-fg-muted truncate">{p.categories.join(' · ')}</div>
+              </>
+            ),
+            aside: (
+              <div className="tabular-nums whitespace-nowrap">
+                <div className={cn('text-sm', p.change ? 'font-semibold text-fg' : 'text-fg-muted')}>
+                  {actionText(p, currency, locale, t)}
                 </div>
-              ) : null}
-            </div>
-          ),
-        })}
-      />
+                {p.changeShares ? (
+                  <div className="text-xs text-fg-muted">
+                    {shareCountText(Math.abs(p.changeShares), t, locale, { maxDecimals: 2 })}
+                  </div>
+                ) : null}
+                {p.moreThanHeld && <div className="text-xs text-warning">{t('taxonomies.rebalancing.moreThanHeld')}</div>}
+              </div>
+            ),
+          })}
+        />
+      </div>
     </PageSection>
   );
 }

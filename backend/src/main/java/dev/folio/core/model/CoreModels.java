@@ -888,6 +888,8 @@ public final class CoreModels {
         /** Value of everything assigned in the taxonomy: what the target weights distribute. */
         double totalValue,
         double unassignedValue,
+        /** Spread over the positions on top, as asked for (negative: withdrawn); the categories do not include it. */
+        double amountToInvest,
         /** Whether the weights of the top-level categories add up to 100 %. */
         boolean weightsComplete,
         List<RebalancingCategory> categories,
@@ -924,6 +926,8 @@ public final class CoreModels {
         Double change,
         /** The same in shares at the price of the day; null without a price and for accounts. */
         Double changeShares,
+        /** True when more would have to go than there is: PP's solver knows no limits. */
+        boolean moreThanHeld,
         /** False when the targets cannot all be met; the amount is then the closest solution. */
         boolean exact,
         /** True when other amounts would meet the targets just as well. */

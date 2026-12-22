@@ -907,7 +907,7 @@ Returns all taxonomies in the portfolio file with hierarchical category allocati
 *Note:* `positions` lists all securities (`type: "security"`) and accounts (`type: "account"`) directly assigned to that category node (sorted descending by `marketValue`, in the active reporting `currency`, respecting `filter`). Multi-level taxonomies populate `children` (with their own `actualValue` and `positions`) as well as any direct `positions` at every level, including the `Unassigned` (`"$unassigned$"`) node when present. Like PP's taxonomy view, negative positions (loans, overdrawn accounts) count with their negative value, so top-level `actualWeight`s (including `Unassigned`, which can itself be negative) add up to 1 of the net `totalValue`; a single category can then exceed 100 %.
 
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/rebalancing`
-Query params: `filter`, `to` (or `asOf`), `currency`. MCP: `folio_get_rebalancing`.
+Query params: `filter`, `to` (or `asOf`), `currency`, `amountToInvest` (reporting currency, at most 2 decimals, negative to withdraw, default 0). MCP: `folio_get_rebalancing`.
 
 Target against actual value of every category, and what to buy or sell to get there, like PP's rebalancing view. The amounts per security come from PP's solver (`Rebalancer`). Nothing is booked. An unknown taxonomy is `404 taxonomy-not-found`.
 ```json
@@ -920,12 +920,13 @@ Target against actual value of every category, and what to buy or sell to get th
   "taxonomyName": "Asset Classes",
   "totalValue": 30000.0,
   "unassignedValue": 0.0,
+  "amountToInvest": 0.0,
   "weightsComplete": true,
   "categories": [
     { "id": "cat-uuid-1", "name": "Equity", "color": "#4f46e5", "targetWeight": 0.5, "actualWeight": 0.66666667, "targetValue": 15000.0, "actualValue": 20000.0, "change": -5000.0, "weightsComplete": true, "children": [] }
   ],
   "positions": [
-    { "kind": "SECURITY", "uuid": "c770a389-...", "name": "World ETF", "categories": ["Equity"], "value": 20000.0, "included": true, "change": -5000.0, "changeShares": -50.0, "exact": true, "ambiguous": false }
+    { "kind": "SECURITY", "uuid": "c770a389-...", "name": "World ETF", "categories": ["Equity"], "value": 20000.0, "included": true, "change": -5000.0, "changeShares": -50.0, "moreThanHeld": false, "exact": true, "ambiguous": false }
   ]
 }
 ```
@@ -934,6 +935,8 @@ Target against actual value of every category, and what to buy or sell to get th
 - `change` is target minus actual: positive = buy, negative = sell. The amounts of the categories are independent of whether a security can move them.
 - `weightsComplete: false`: the weights of the (sub-)categories do not add up to 100 %, so the amounts do not cancel out.
 - `positions` has one entry per security or cash account, buys first; what is neither held nor to be traded is left out. `included: false` is PP's "used for rebalancing" switched off: the position keeps its value and the others make up for it.
+- `amountToInvest` is spread over `positions` on top of what the targets ask for, so their changes add up to it as far as the targets can be met. As in PP, `categories` and `totalValue` do not include it.
+- `moreThanHeld: true`: a sell or withdrawal is larger than the position; PP's solver knows no limits. The amount is not cut.
 - `exact: false`: the targets cannot all be met, the amounts are the closest solution. `ambiguous: true`: several distributions meet the targets, for example two funds in one category; PP picks an even one.
 
 ### `GET /api/v1/files/{id}/taxonomies/{taxonomyId}/history`

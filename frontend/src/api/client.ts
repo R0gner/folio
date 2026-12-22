@@ -632,7 +632,7 @@ export const api = {
   getRebalancing: (
     fileId: string,
     taxonomyId: string,
-    params?: { filter?: string; currency?: string } & PriceParams,
+    params?: { filter?: string; currency?: string; amountToInvest?: number } & PriceParams,
   ) =>
     IS_DEMO_MODE
       ? fetchDemoJson<RebalancingReport>(
@@ -642,6 +642,7 @@ export const api = {
           `/files/${encodeURIComponent(fileId)}/taxonomies/${encodeURIComponent(taxonomyId)}/rebalancing${buildQuery({
             filter: params?.filter,
             currency: params?.currency,
+            amountToInvest: params?.amountToInvest || undefined,
             prices: params?.prices,
           })}`,
         ),

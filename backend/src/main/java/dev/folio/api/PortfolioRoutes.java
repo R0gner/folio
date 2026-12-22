@@ -211,8 +211,8 @@ public class PortfolioRoutes {
 
         api.get("/api/v1/files/{id}/taxonomies/{taxonomyId}/rebalancing", RebalancingReport.class, ctx ->
             reports(ctx).getRebalancing(ctx.pathParam("id"), ctx.pathParam("taxonomyId"), ctx.queryParam("filter"),
-                asOfOrTo(ctx), currency(ctx))
-        ).query(FILTER, AS_OF, TO, CURRENCY, PRICES);
+                asOfOrTo(ctx), currency(ctx), QueryParams.amount("amountToInvest", ctx.queryParam("amountToInvest")))
+        ).query(FILTER, AS_OF, TO, CURRENCY, PRICES, QueryParams.AMOUNT_TO_INVEST);
 
         api.get("/api/v1/files/{id}/taxonomies/{taxonomyId}/history", TaxonomyHistoryReport.class, ctx -> {
             QueryParams.Range range = range(ctx);

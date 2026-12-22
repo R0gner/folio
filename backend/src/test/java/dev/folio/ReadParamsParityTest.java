@@ -66,6 +66,23 @@ class ReadParamsParityTest {
     }
 
     @Test
+    void theAmountToInvestIsCheckedOnRestAndMcp() throws Exception {
+        try (TestApp app = TestApp.start(tempDir)) {
+            String id = app.get("/api/v1/files/sample/taxonomies").path("taxonomies").get(0).path("id").asText();
+            String path = "/api/v1/files/sample/taxonomies/" + id + "/rebalancing?amountToInvest=";
+            String args = "{\"fileId\":\"sample\",\"taxonomyId\":\"" + id + "\",\"amountToInvest\":";
+            for (String[] bad : new String[][] { { "1.005", "more than 2 decimals" }, { "1e13", "must be between" }, { "1,5", "Invalid amount" },
+                    { "NaN", "Invalid amount" } }) {
+                assertBadRequest(app, path + bad[0], bad[1]);
+                assertTrue(app.toolError("folio_get_rebalancing", args + "\"" + bad[0] + "\"}").contains(bad[1]), bad[0]);
+            }
+            JsonNode rest = app.get(path + "-1500.50");
+            assertEquals(-1500.5, rest.path("amountToInvest").asDouble());
+            assertEquals(rest, app.tool("folio_get_rebalancing", args + "-1500.5}"));
+        }
+    }
+
+    @Test
     void mcpPagingArgumentsFollowTheRestRules() throws Exception {
         try (TestApp app = TestApp.start(tempDir)) {
             String uuid = app.get("/api/v1/files/sample/accounts").get("accounts").get(0).get("uuid").asText();

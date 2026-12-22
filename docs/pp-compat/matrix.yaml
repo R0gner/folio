@@ -2414,15 +2414,16 @@ features:
   weight: 2
   pp_since: '0.86'
   view:
-    status: open
-    since: null
+    status: done
+    since: 0.4.0
+    note: Betrag zum Anlegen oder Entnehmen im Reiter „Rebalancing“, je Gerät und Datei gemerkt
   edit:
     status: n/a
     since: null
   api:
-    status: open
-    since: null
-    note: keine Verteilung eines Anlagebetrags
+    status: done
+    since: 0.4.0
+    note: amountToInvest
   sources:
   - 'client: TaxonomyModel.rebalance'
   - 'core: Rebalancer'

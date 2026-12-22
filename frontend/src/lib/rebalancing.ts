@@ -1,4 +1,5 @@
 import type { RebalancingCategory, RebalancingPosition, RebalancingReport } from '@/api/types';
+import { parseNumber } from '@/lib/numberInput';
 
 /**
  * Whether anyone has set targets. PP gives every new category 100 % (older files: 0 %), so several top-level
@@ -25,3 +26,23 @@ export function positionAction({ kind, included, change }: Pick<RebalancingPosit
   if (kind === 'ACCOUNT') return change > 0 ? 'payIn' : 'payOut';
   return change > 0 ? 'buy' : 'sell';
 }
+
+/** The API's limit. */
+const MAX_AMOUNT = 1e12;
+
+/**
+ * The typed amount to invest in whole cents, negative to withdraw; 0 for an empty field, null for no valid
+ * amount. A minus typed in the field also means withdrawing.
+ */
+export function amountToInvest(text: string, withdraw: boolean, locale: string): number | null {
+  if (!text.trim()) return 0;
+  const typed = parseNumber(text, locale);
+  if (typed === null || Math.abs(typed) > MAX_AMOUNT) return null;
+  const cents = Math.round(Math.abs(typed) * 100) / 100;
+  if (cents === 0) return 0;
+  return withdraw || typed < 0 ? -cents : cents;
+}
+
+/** For the stored amount: a number the API takes. */
+export const isAmountToInvest = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_AMOUNT;

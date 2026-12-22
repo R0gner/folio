@@ -5,6 +5,7 @@ import dev.folio.core.ClientViews;
 import dev.folio.core.ErrorCode;
 import dev.folio.service.CalculationService.Prices;
 import dev.folio.service.ServiceExceptions.InvalidQueryException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
@@ -24,6 +25,8 @@ public final class QueryParams {
     /** A validated period: either bound may be absent, {@code from} is never after {@code to}. */
     public record Range(LocalDate from, LocalDate to) {}
 
+    /** Far beyond any portfolio, and exact as cents in a double. */
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000000");
     public static final Set<String> TX_SORT_BY = Set.of(
         "date", "type", "security", "account", "shares", "amount", "fees", "taxes");
     public static final Set<String> TRADE_STATUS = Set.of("all", "open", "closed");
@@ -67,6 +70,9 @@ public final class QueryParams {
     public static final ApiParam SOURCE = ApiParam.string("source", "Who made the change, for the audit log");
     public static final ApiParam DRY_RUN = ApiParam.bool("dryRun", "Preview without saving");
 
+    public static final ApiParam AMOUNT_TO_INVEST = ApiParam.number("amountToInvest",
+        "Money to spread over the positions on top, in the reporting currency with at most 2 decimals; negative to withdraw (default 0)");
+
     public static final ApiParam BENCHMARKS = ApiParam.string("benchmarks",
         "UUIDs of up to 3 securities to compare with, comma-separated");
 
@@ -86,6 +92,24 @@ public final class QueryParams {
             throw new InvalidQueryException("Parameter '" + param + "' must be between " + min + " and " + max);
         }
         return val;
+    }
+
+    /** A signed amount of money with at most two decimals; zero when absent, without trailing zeros. */
+    public static BigDecimal amount(String param, String raw) {
+        if (raw == null || raw.isBlank()) return BigDecimal.ZERO;
+        BigDecimal value;
+        try {
+            value = new BigDecimal(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new InvalidQueryException("Invalid amount for '" + param + "': " + raw);
+        }
+        if (value.signum() == 0) return BigDecimal.ZERO;
+        if (value.abs().compareTo(MAX_AMOUNT) > 0) {
+            throw new InvalidQueryException("Parameter '" + param + "' must be between -" + MAX_AMOUNT + " and " + MAX_AMOUNT);
+        }
+        value = value.stripTrailingZeros();
+        if (value.scale() > 2) throw new InvalidQueryException("Parameter '" + param + "' has more than 2 decimals: " + raw);
+        return value;
     }
 
     public static LocalDate optionalDate(String param, String raw) {

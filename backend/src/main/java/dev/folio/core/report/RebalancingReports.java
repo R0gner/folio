@@ -4,6 +4,7 @@ import dev.folio.core.PpNumberUtil;
 import dev.folio.core.model.CoreModels.RebalancingCategory;
 import dev.folio.core.model.CoreModels.RebalancingPosition;
 import dev.folio.core.model.CoreModels.RebalancingReport;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,18 +35,21 @@ public final class RebalancingReports {
     private RebalancingReports() {}
 
     public static Optional<RebalancingReport> rebalancing(String fileId, Client rawClient, String taxonomyId,
-                                                          String filter, LocalDate asOf, String requestedCurrency) {
+                                                          String filter, LocalDate asOf, String requestedCurrency,
+                                                          BigDecimal amountToInvest) {
         Taxonomy taxonomy = rawClient.getTaxonomy(taxonomyId);
         if (taxonomy == null) return Optional.empty();
         ReportScope scope = ReportScope.of(fileId, rawClient, filter, requestedCurrency);
         LocalDate date = asOf != null ? asOf : LocalDate.now();
         ClientSnapshot snapshot = ClientSnapshot.create(scope.client(), scope.converter(), date);
-        RebalancingModel model = new RebalancingModel(taxonomy, snapshot);
+        RebalancingModel model = new RebalancingModel(taxonomy, snapshot,
+            Money.of(scope.currency(), Values.Amount.factorize(amountToInvest.doubleValue())));
         RebalancingModel.Category root = model.root();
         return Optional.of(new RebalancingReport(fileId, scope.filter(), scope.currency(), date,
             taxonomy.getId(), taxonomy.getName(),
             PpNumberUtil.money(root.actual),
             PpNumberUtil.money(snapshot.getMonetaryAssets().subtract(root.actual)),
+            amountToInvest.doubleValue(),
             weightsComplete(root),
             root.children.stream().map(child -> category(child, root)).toList(),
             positions(taxonomy, model.solution(), snapshot, scope.converter(), date)));
@@ -85,6 +89,7 @@ public final class RebalancingReports {
                 vehicle instanceof Security ? "SECURITY" : "ACCOUNT", vehicle.getUUID(), vehicle.getName(), names, value, included,
                 change == null ? null : PpNumberUtil.money(change),
                 change != null && vehicle instanceof Security security ? shares(security, change, converter, date) : null,
+                change != null && change.isNegative() && change.getAmount() + (held == null ? 0 : held.getValuation().getAmount()) < 0,
                 change == null || solution.isExact(vehicle),
                 change != null && solution.isAmbigous(vehicle)));
         });

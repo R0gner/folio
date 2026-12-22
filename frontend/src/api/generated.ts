@@ -1599,6 +1599,7 @@ export interface RebalancingPosition {
   included: boolean;
   change: number | null;
   changeShares: number | null;
+  moreThanHeld: boolean;
   exact: boolean;
   ambiguous: boolean;
 }
@@ -1612,6 +1613,7 @@ export interface RebalancingReport {
   taxonomyName: string;
   totalValue: number;
   unassignedValue: number;
+  amountToInvest: number;
   weightsComplete: boolean;
   categories: RebalancingCategory[];
   positions: RebalancingPosition[];
